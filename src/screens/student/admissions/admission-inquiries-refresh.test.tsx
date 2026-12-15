@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { AdmissionInquiry } from 'src/redux/student/admissions/admission-inquiries-api';
 
 import { Provider } from 'react-redux';
@@ -9,7 +10,7 @@ import { mswServer } from 'src/test/mswServer';
 import { configureStore } from '@reduxjs/toolkit';
 import { it, vi, expect, afterEach, beforeEach } from 'vitest';
 import { clearCachedAuthSession } from 'src/redux/session-cache';
-import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, within, waitFor, cleanup, fireEvent } from '@testing-library/react';
 
 import AdmissionInquiriesScreen from './admission-inquiries';
 
@@ -27,10 +28,12 @@ vi.mock('src/components/custom-breadcrumbs', () => ({
 vi.mock('src/components/custom-date-range-picker', () => ({ CustomDateRangePicker: () => null }));
 vi.mock('src/components/customizabaleTable', () => ({
   default: ({
+    columns,
     data,
     isLoading,
     noDataText,
   }: {
+    columns: IColumn[];
     data: AdmissionInquiry[];
     isLoading: boolean;
     noDataText: ReactNode;
@@ -39,7 +42,15 @@ vi.mock('src/components/customizabaleTable', () => ({
       <div role="status">Loading inquiries</div>
     ) : (
       <div>
-        {data.length ? data.map((row) => <p key={row.id}>{row.applicantName}</p>) : noDataText}
+        {data.length
+          ? data.map((row) => (
+              <section key={row.id} aria-label={row.applicantName}>
+                <p>{row.applicantName}</p>
+                {columns.find(({ id }) => id === 'status')?.render?.(row.status, row)}
+                {columns.find(({ id }) => id === 'actions')?.render?.(undefined, row)}
+              </section>
+            ))
+          : noDataText}
       </div>
     ),
 }));
@@ -80,7 +91,26 @@ vi.mock('./inquiry-management/use-inquiry-handoff', () => ({
   useInquiryHandoff: () => ({ moving: false, canMove: false, issue: null, move: vi.fn() }),
 }));
 vi.mock('./inquiry-management/inquiry-follow-up-dialog', () => ({
-  InquiryFollowUpDialog: () => null,
+  InquiryFollowUpDialog: ({
+    inquiry,
+    onStatusChanged,
+    onClose,
+  }: {
+    inquiry: AdmissionInquiry | null;
+    onStatusChanged?: (inquiryId: string, status: AdmissionInquiry['status']) => void;
+    onClose: () => void;
+  }) =>
+    inquiry && (
+      <button
+        type="button"
+        onClick={() => {
+          onStatusChanged?.(inquiry.id, 2);
+          onClose();
+        }}
+      >
+        Finish follow-up
+      </button>
+    ),
 }));
 vi.mock('./inquiry-management/inquiry-handoff-issue-dialog', () => ({
   InquiryHandoffIssueDialog: () => null,
@@ -88,10 +118,6 @@ vi.mock('./inquiry-management/inquiry-handoff-issue-dialog', () => ({
 vi.mock('./inquiry-management/admission-inquiry-management-page', () => ({
   AdmissionInquiryManagementPage: () => null,
 }));
-vi.mock('./inquiry-management/admission-inquiry-columns', () => ({
-  buildAdmissionInquiryColumns: () => [],
-}));
-
 const makeStore = () =>
   configureStore({
     reducer: {
@@ -99,7 +125,10 @@ const makeStore = () =>
       auth: (
         state = {
           user: {},
-          permissions: [{ name: 'Students.Admissions.Inquiries.View', isGranted: true }],
+          permissions: [
+            { name: 'Students.Admissions.Inquiries.View', isGranted: true },
+            { name: 'Students.Admissions.Inquiries.Add', isGranted: true },
+          ],
         }
       ) => state,
     },
@@ -108,7 +137,7 @@ const makeStore = () =>
 let store: ReturnType<typeof makeStore>;
 let records: { id: string; applicantName: string; standardId: string }[];
 let requests: URLSearchParams[];
-const rhea = { id: 'inq-3', applicantName: 'Rhea Panchal', standardId: 'class-8' };
+const rhea = { id: 'inq-3', applicantName: 'Rhea Panchal', standardId: 'class-8', status: 6 };
 const renderList = () =>
   render(
     <Provider store={store}>
@@ -137,6 +166,53 @@ afterEach(() => {
   cleanup();
   store.dispatch(api.util.resetApiState());
   clearCachedAuthSession();
+});
+
+it('shows status progress only on the changed inquiry until the list returns the new status', async () => {
+  const another = { id: 'inq-4', applicantName: 'Meera Shah', status: 0 };
+  let releaseStale!: () => void;
+  let releaseUpdated!: () => void;
+  const stale = new Promise<void>((resolve) => {
+    releaseStale = resolve;
+  });
+  const updated = new Promise<void>((resolve) => {
+    releaseUpdated = resolve;
+  });
+  let responseNumber = 0;
+  mswServer.use(
+    http.get('*/api/student/enrollment/admissions/inquiries', async () => {
+      responseNumber += 1;
+      const isFresh = responseNumber > 2;
+      if (responseNumber === 2) await stale;
+      if (isFresh) await updated;
+      return HttpResponse.json({
+        data: { totalCount: 2, items: [{ ...rhea, status: isFresh ? 2 : 6 }, another] },
+      });
+    })
+  );
+  try {
+    renderList();
+    const affected = within(await screen.findByRole('region', { name: rhea.applicantName }));
+    const unaffected = within(screen.getByRole('region', { name: another.applicantName }));
+    expect(affected.getByText('Not Interested')).toBeVisible();
+    fireEvent.click(affected.getByRole('button', { name: 'Follow-Up' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finish follow-up' }));
+    expect(
+      await affected.findByRole('progressbar', { name: 'Updating inquiry status' })
+    ).toBeVisible();
+    expect(unaffected.getByText('Pending')).toBeVisible();
+    expect(unaffected.queryByRole('progressbar')).not.toBeInTheDocument();
+
+    releaseStale();
+    await waitFor(() => expect(responseNumber).toBe(3));
+    expect(affected.getByRole('progressbar')).toBeVisible();
+    releaseUpdated();
+    expect(await affected.findByText('Interested')).toBeVisible();
+    expect(affected.queryByRole('progressbar')).not.toBeInTheDocument();
+  } finally {
+    releaseStale();
+    releaseUpdated();
+  }
 });
 
 it('refreshes a cached empty All Classes result after a specific class finds a new inquiry', async () => {

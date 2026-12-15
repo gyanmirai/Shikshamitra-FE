@@ -153,6 +153,7 @@ describe('copy fee structure payload', () => {
       'Annual fees copy 2'
     );
     expect(availableCopyName('Annual fees (2026)', [])).toBe('Annual fees 2026');
-    expect(availableCopyName('a'.repeat(256), ['a'.repeat(256)])).toHaveLength(256);
+    expect(availableCopyName('a'.repeat(256), ['a'.repeat(256)])).toHaveLength(60);
+    expect(availableCopyName('a'.repeat(256), ['a'.repeat(60)])).toBe(`${'a'.repeat(55)} copy`);
   });
 });

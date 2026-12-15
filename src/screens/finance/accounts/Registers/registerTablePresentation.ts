@@ -8,13 +8,16 @@ export function registerStatusOptions(income: boolean) {
 }
 
 export function toRegisterTableRow(row: AccountsActivityRow) {
-  const manual = row.source === 'Income' || row.source === 'Expense';
+  const hasCounterparty =
+    row.source === 'Income' || row.source === 'Expense' || row.source === 'Cash deposit';
   return {
     ...row,
     studentIdentity: row.studentId
       ? `${row.studentName || '—'}${row.grNumber ? ` (${row.grNumber})` : ''}`
       : '',
     classDivision: row.studentId ? row.classDivision || '' : '',
-    counterparty: manual ? (row.counterparty ?? (row.studentId ? '' : row.studentName)) : '',
+    counterparty: hasCounterparty
+      ? (row.counterparty ?? (row.studentId ? '' : row.studentName))
+      : '',
   };
 }

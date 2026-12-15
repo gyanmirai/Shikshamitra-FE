@@ -1,3 +1,4 @@
+import { NotificationTemplateInsights } from './NotificationTemplateInsights';
 import React, { useState } from 'react';
 import { Box, Card, Switch } from '@mui/material';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
@@ -132,6 +133,7 @@ const ExpenseTrackingNotificationManagement = ({ dialog, setIsViewMode }: any) =
 
   return (
     <Box sx={{ height: '100%' }}>
+      {!dialog.value && <NotificationTemplateInsights templates={tableData} />}
       {dialog.value ? (
         <Card sx={{ height: '100%', boxShadow: 'var(--shadows-4)' }}>
           <EditNotificationDialog

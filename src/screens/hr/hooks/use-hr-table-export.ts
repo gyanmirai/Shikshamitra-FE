@@ -40,6 +40,7 @@ export function useHrTableExport(table: string, query: Record<string, unknown>) 
       { format, columns, searchTerm, filters, sorts, signal }: TableExportRequest,
       queryOverride?: Record<string, unknown>
     ) => {
+      if (format === 'csv') throw new Error('HR table exports support Excel and PDF.');
       const captured = structuredClone({ ...currentQuery.current, ...queryOverride });
       if (table === 'hr-generated-report' || table === 'hr-generated-report-history')
         captured.criteria = reportTableCriteria(searchTerm, filters, sorts);

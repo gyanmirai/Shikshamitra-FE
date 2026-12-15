@@ -5,26 +5,33 @@ import type { StudentDirectoryItem } from 'src/redux/student/records/student-rec
 import { Link, Stack } from '@mui/material';
 import { Label } from 'src/components/label';
 import { RouterLink } from 'src/routes/components';
+import { formatStudentName } from 'src/utils/format-student-name';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 
 import StudentPhotoAvatar from '../components/student-photo-avatar';
+import {
+  lifecycleStatusOptions,
+  pendingDetailsStatusOption,
+} from './student-directory-column-filters';
 
 export const directoryStudentName = (student: StudentDirectoryItem) =>
-  [student.firstName, student.middleName, student.lastName].filter(Boolean).join(' ') ||
+  formatStudentName(student.firstName, student.middleName, student.lastName) ||
   'Restricted identity';
 
 export type DirectoryRowActions = (row: StudentDirectoryItem) => AdaptiveThreeDotsAction[];
 
 type Options = {
-  profileHref: (studentId: string) => string;
+  profileHref: (studentId: string, pendingDetails?: boolean) => string;
   rowActions?: DirectoryRowActions;
   compact?: boolean;
+  canFilterPendingDetails: boolean;
 };
 
 export const buildDirectoryColumns = ({
   profileHref,
   rowActions,
   compact = false,
+  canFilterPendingDetails,
 }: Options): IColumn[] => [
   {
     id: 'name',
@@ -44,6 +51,7 @@ export const buildDirectoryColumns = ({
           hasPhoto={!compact && row.hasPhoto && !row.maskedFields?.includes('Identity')}
           alt={directoryStudentName(row as StudentDirectoryItem)}
           lazy
+          showPhotoSkeleton={!compact}
           sx={{
             display: compact ? 'none' : 'flex',
             width: 32,
@@ -104,29 +112,45 @@ export const buildDirectoryColumns = ({
     id: 'status',
     label: 'Status',
     align: 'left',
-    minWidth: compact ? 96 : 112,
-    width: compact ? 96 : 112,
+    minWidth: compact ? 112 : 124,
+    width: compact ? 112 : 124,
     cellSx: compact ? { px: 1 } : undefined,
     headerSx: compact ? { px: 1 } : undefined,
     isSort: false,
     isFilter: true,
     filterType: 'enum',
-    enumOptions: [
-      { value: 6, label: 'Active' },
-      { value: 7, label: 'Inactive' },
-      { value: 8, label: 'Left' },
-    ],
+    enumOptions: canFilterPendingDetails
+      ? [...lifecycleStatusOptions, pendingDetailsStatusOption]
+      : lifecycleStatusOptions,
     sticky: true,
     stickyPosition: 'right',
-    render: (value) => (
-      <Label color={value === 'Enrolled' || value === 6 ? 'success' : 'default'}>
-        {typeof value === 'number'
-          ? ({ 6: 'Active', 7: 'Inactive', 8: 'Left' }[value] ?? 'Unknown')
-          : value === 'Enrolled'
-            ? 'Active'
-            : value || 'Unknown'}
-      </Label>
-    ),
+    render: (value, row) => {
+      const student = row as StudentDirectoryItem;
+      const active = value === 6 || value === 'Enrolled' || value === 'Active';
+      const status = active
+        ? 'Active'
+        : typeof value === 'number'
+          ? ({ 7: 'Inactive', 8: 'Left' }[value] ?? 'Unknown')
+          : value || 'Unknown';
+      return (
+        <Stack spacing={0.5} alignItems="flex-start">
+          <Label color={active ? 'success' : 'default'}>{status}</Label>
+          {active && (student.pendingDetailsCount ?? 0) > 0 && (
+            <Link
+              component={RouterLink}
+              href={profileHref(student.studentId, true)}
+              prefetch={false}
+              aria-label={`${pendingDetailsStatusOption.label} for ${directoryStudentName(student)}`}
+              color="inherit"
+              underline="none"
+              sx={{ '&:hover, &:focus-visible': { textDecoration: 'underline' } }}
+            >
+              <Label color="warning">{pendingDetailsStatusOption.label}</Label>
+            </Link>
+          )}
+        </Stack>
+      );
+    },
   },
   {
     id: 'actions',
@@ -134,12 +158,13 @@ export const buildDirectoryColumns = ({
     isSort: false,
     isFilter: false,
     align: 'left',
-    minWidth: compact ? 160 : 184,
-    width: compact ? 160 : 184,
-    cellSx: compact ? { px: 1 } : undefined,
-    headerSx: compact ? { px: 1 } : undefined,
+    minWidth: compact ? 204 : 160,
+    width: compact ? 204 : 160,
+    cellSx: { px: 1 },
+    headerSx: { px: 1 },
     sticky: true,
     stickyPosition: 'right',
+    stickyOnMobile: false,
     excludeFromExport: true,
     render: (_value, row) => {
       const actions = rowActions?.(row as StudentDirectoryItem) ?? [];
@@ -147,10 +172,18 @@ export const buildDirectoryColumns = ({
         <AdaptiveThreeDotsActions
           actions={actions}
           moreLabel={`More actions for ${directoryStudentName(row as StudentDirectoryItem)}`}
-          directActionLimit={2}
+          moreTooltip="More actions"
+          directActionLimit={3}
           collapseOnOverflow={false}
           placement="right-top"
-          sx={{ justifyContent: 'flex-end' }}
+          sx={{
+            justifyContent: 'flex-start',
+            gap: { xs: 0.5, sm: 1 },
+            '& .MuiIconButton-root': {
+              width: { xs: 44, sm: 30 },
+              height: { xs: 44, sm: 30 },
+            },
+          }}
         />
       );
     },

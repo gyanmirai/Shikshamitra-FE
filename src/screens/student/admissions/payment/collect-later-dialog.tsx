@@ -11,8 +11,8 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
+import { Stack, Button, TextField, DialogActions } from '@mui/material';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { Stack, Button, TextField, Typography, DialogActions } from '@mui/material';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 
 type Props = {
@@ -93,10 +93,6 @@ export function CollectLaterDialog({ busy, onClose, beforeSubmit, onSubmit }: Pr
           descriptionTooltip="Explain why collection should remain pending in Onboarding after admission is finalized."
         >
           <Stack spacing={2}>
-            <Typography variant="body2" color="text.secondary">
-              Move to the next admission step. Fee setup and collection remain pending in Onboarding
-              after admission is finalized.
-            </Typography>
             <ShakingTextField error={Boolean(formik.touched.reason && formik.errors.reason)}>
               <TextField
                 fullWidth

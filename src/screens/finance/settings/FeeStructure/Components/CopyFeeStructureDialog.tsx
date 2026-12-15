@@ -6,7 +6,7 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
 import { capitalizeFirstLetter } from 'src/utils/input-format';
-import { financeNameSchema, sanitizeFinanceName } from 'src/utils/finance-name';
+import { financeSettingNameSchema } from 'src/utils/finance-name';
 import CustomSelect from 'src/components/custom-select';
 import SubmitButton from 'src/components/submit-button';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -24,6 +24,7 @@ import {
 
 import { structureError } from '../feeStructureModel';
 import { availableCopyName, copyStructureCandidate } from '../copyFeeStructure';
+import { feeStructureNameMaxLength, feeStructureNameLengthError } from '../feeStructureModel';
 import { FinanceFieldSkeleton } from '../../../components/FinanceFormSkeleton';
 
 interface Props {
@@ -69,10 +70,10 @@ export default function CopyFeeStructureDialog({
           options.map((option) => option.value),
           'Select an available fee structure.'
         ),
-      name: financeNameSchema('Structure name')
+      name: financeSettingNameSchema('Structure name')
         .trim()
         .required('Enter a structure name.')
-        .max(256, 'Use at most 256 characters.'),
+        .max(feeStructureNameMaxLength, feeStructureNameLengthError),
     }),
     onSubmit: async (values, helpers) => {
       if (submitting.current || sources.isFetching || sources.isError || !policiesReady) return;
@@ -270,12 +271,17 @@ export default function CopyFeeStructureDialog({
                       onChange={(event) =>
                         formik.setFieldValue(
                           event.target.name,
-                          capitalizeFirstLetter(sanitizeFinanceName(event.target.value))
+                          capitalizeFirstLetter(event.target.value)
                         )
                       }
                       onBlur={formik.handleBlur}
+                      inputProps={{ maxLength: feeStructureNameMaxLength }}
                       error={nameError}
-                      helperText={nameError ? formik.errors.name : undefined}
+                      helperText={
+                        nameError
+                          ? formik.errors.name
+                          : `${formik.values.name.length} / ${feeStructureNameMaxLength} characters`
+                      }
                     />
                   </ShakingTextField>
                 </FormSectionCard>

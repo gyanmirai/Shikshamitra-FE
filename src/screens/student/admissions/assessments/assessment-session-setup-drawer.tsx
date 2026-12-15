@@ -11,6 +11,7 @@ import { useId, useRef, useState, useEffect } from 'react';
 import { LoadingButton } from 'src/components/loading-button';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import { StudentFeedback } from 'src/components/student-feedback';
+import { useFormikErrorFocus } from 'src/hooks/use-formik-error-focus';
 import { Box, Stack, Drawer, Button, Divider, Typography, IconButton } from '@mui/material';
 import { useStudentDrawerExit } from 'src/screens/student/components/use-student-drawer-exit';
 
@@ -175,6 +176,7 @@ function SessionSetupContent({
     validationSchema: sessionSetupSchema(resolvedScopes, rooms, session?.bookedCount ?? 0),
     onSubmit: submit,
   });
+  useFormikErrorFocus(form);
   const guard = useAdmissionCloseGuard(
     form.dirty || Boolean(pending.current),
     busy || form.isSubmitting,

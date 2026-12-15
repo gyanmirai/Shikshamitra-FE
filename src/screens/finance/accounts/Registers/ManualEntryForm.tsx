@@ -84,6 +84,7 @@ export default function ManualEntryForm({
   const [uncertain, setUncertain] = useState(false);
   const [refreshingCash, setRefreshingCash] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
+  const [confirmExpenseOpen, setConfirmExpenseOpen] = useState(false);
   const submitting = useRef(false);
   const requestKey = useRef<{ fingerprint: string; key: string } | null>(null);
   const pendingEntry = useRef<{
@@ -93,6 +94,7 @@ export default function ManualEntryForm({
   } | null>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const submitEntry = async (payload: NonNullable<typeof pendingEntry.current>) => {
+    if (submitting.current) return;
     submitting.current = true;
     setFailure('');
     try {
@@ -127,6 +129,7 @@ export default function ManualEntryForm({
       );
     } finally {
       submitting.current = false;
+      setConfirmExpenseOpen(false);
     }
   };
   const formik = useFormik<ManualEntryValues>({
@@ -163,7 +166,7 @@ export default function ManualEntryForm({
     },
     onSubmit: async (values) => {
       if (!access.canAdd) return;
-      if (submitting.current || stale || refreshingCash) return;
+      if (submitting.current || stale || refreshingCash || confirmExpenseOpen) return;
       if (uncertain && pendingEntry.current) {
         await submitEntry(pendingEntry.current);
         return;
@@ -233,7 +236,8 @@ export default function ManualEntryForm({
           categoryTags: [],
         },
       };
-      await submitEntry(pendingEntry.current);
+      if (income) await submitEntry(pendingEntry.current);
+      else setConfirmExpenseOpen(true);
     },
   });
   const cashExpense = !income && formik.values.paymentMethod === PaymentMethod.CASH;
@@ -779,6 +783,35 @@ export default function ManualEntryForm({
           </LoadingButton>
         </Box>
       </Card>
+      {confirmExpenseOpen && pendingEntry.current && (
+        <ConfirmDialog
+          open
+          icon="info"
+          title="Confirm Expense"
+          content={
+            <>
+              Record {formatNumber(pendingEntry.current.body.amount, 'INR', { fractionDigits: 2 })}{' '}
+              paid to{' '}
+              <strong>{pendingEntry.current.body.counterparty}</strong>?
+            </>
+          }
+          onClose={() => setConfirmExpenseOpen(false)}
+          action={
+            <LoadingButton
+              type="button"
+              variant="contained"
+              loading={isLoading}
+              disabled={!access.canAdd}
+              startIcon={<Iconify icon={GlobalIcons.submit} />}
+              onClick={async () => {
+                if (access.canAdd && pendingEntry.current) await submitEntry(pendingEntry.current);
+              }}
+            >
+              Record expense
+            </LoadingButton>
+          }
+        />
+      )}
       <ConfirmDialog
         open={discardOpen}
         icon="warning"

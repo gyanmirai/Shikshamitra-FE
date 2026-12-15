@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { Box, Stack, Button, Typography, LinearProgress } from '@mui/material';
+import { Box, Stack, Button, Skeleton, Typography } from '@mui/material';
 import { useGetStudentRecordPhotoPreviewQuery } from 'src/redux/student/records/student-record-changes-api';
 
 export default function RecordPhotoPreview({ studentId, uri }: { studentId: string; uri: string }) {
@@ -28,9 +28,11 @@ export default function RecordPhotoPreview({ studentId, uri }: { studentId: stri
       </StudentFeedback>
     );
   return (
-    <Stack spacing={1}>
+    <Stack spacing={1} role="group" aria-busy={query.isFetching} aria-label="Proposed student photo">
       <Typography variant="subtitle2">Proposed student photo</Typography>
-      {query.isFetching && <LinearProgress aria-label="Loading proposed student photo" />}
+      {query.isFetching && !query.currentData && (
+        <Skeleton variant="rounded" width={180} height={180} />
+      )}
       {query.isError && (
         <StudentFeedback
           notificationKey="STU-0812"

@@ -7,6 +7,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { getExportableColumns } from 'src/components/customizabaleTable/utils';
 
 import { AdmissionOfferingTable } from './admission-offering-table';
 import { AdmissionOfferingRowActions } from './admission-offering-row-actions';
@@ -134,18 +135,42 @@ describe('Offering table selection', () => {
         <AdmissionOfferingRowActions row={row} {...actions} />
       </ThemeProvider>
     );
-    const moreActions = screen.getByRole('button', { name: 'More actions for ADM-CLASS-2' });
-    fireEvent.mouseOver(moreActions);
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(/^More actions$/);
-    fireEvent.click(moreActions);
-    expect(screen.getByRole('menu', { name: 'More actions for ADM-CLASS-2' })).toBeVisible();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Deactivate' }));
+    expect(
+      screen.queryByRole('button', { name: 'More actions for ADM-CLASS-2' })
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
     expect(actions.onToggleActive).toHaveBeenCalledWith(row);
+    fireEvent.click(await screen.findByRole('button', { name: `Delete ${row.name || row.code}` }));
+    expect(actions.onDelete).toHaveBeenCalledWith(row);
   });
 
   it('limits pagination to the four supported page sizes', () => {
     render(<AdmissionOfferingTable {...props()} />);
     expect(tableProps.current.rowsPerPageOptions).toEqual([10, 25, 50, 100]);
+  });
+
+  it('places Applications next to the pinned Offering in the table and export', async () => {
+    const { buildAdmissionOfferingColumns } = await vi.importActual<
+      typeof import('./admission-offering-columns')
+    >('./admission-offering-columns');
+    const columns = buildAdmissionOfferingColumns(props());
+    expect(columns.slice(0, 2)).toMatchObject([
+      { id: 'name', sticky: true },
+      { id: 'applicationCount', label: 'Applications', filterType: 'number', isFilter: true },
+    ]);
+
+    expect(columns.find(({ id }) => id === 'actions')).toMatchObject({
+      sticky: true,
+      stickyPosition: 'right',
+      stickyOnMobile: false,
+    });
+
+    const visibleColumns = Object.fromEntries(columns.map(({ id }) => [id, true]));
+    expect(
+      getExportableColumns(columns, visibleColumns)
+        .slice(0, 2)
+        .map(({ label }) => label)
+    ).toEqual(['Offering', 'Applications']);
   });
 
   it('aligns the opening date, applications and actions with their left-aligned headings', async () => {

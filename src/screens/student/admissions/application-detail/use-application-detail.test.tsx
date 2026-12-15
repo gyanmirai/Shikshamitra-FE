@@ -135,6 +135,7 @@ vi.mock('src/redux/student/admissions/admission-applications-api', () => {
           { id: 'current-form', stageType: 1, formStageEnabled: true },
           { id: 'future-form', stageType: 1, formStageEnabled: true },
           { id: 'documents', stageType: 5, formStageEnabled: false },
+          { id: 'payment', stageType: 4, formStageEnabled: false },
         ],
       };
       return {
@@ -447,6 +448,11 @@ describe('application answer validation timing', () => {
     const { result } = renderHook(() => useApplicationDetail('application'));
     await act(async () => expect(await result.current.save()).toBe(true));
     expect(requests.update).not.toHaveBeenCalled();
+    expect(toast.info).toHaveBeenCalledWith({ message: 'No changes to save' });
+    toast.info.mockClear();
+    await act(async () => expect(await result.current.save('next')).toBe(true));
+    expect(toast.info).not.toHaveBeenCalled();
+    expect(requests.update).not.toHaveBeenCalled();
     await act(async () => result.current.setFieldValue('FirstName', 'Typed student'));
     requests.update.mockReturnValue({
       unwrap: async () => {
@@ -456,6 +462,78 @@ describe('application answer validation timing', () => {
     await act(async () => expect(await result.current.save()).toBe(false));
     expect(result.current.currentValues.FirstName).toBe('Typed student');
     expect(result.current.hasUnsavedAnswers).toBe(true);
+  });
+
+  it('blocks a draft save with invalid populated answers and keeps required blanks optional', async () => {
+    context.formOverride = {
+      academicYearStartDate: '2026-04-01',
+      minimumAgeYears: 9,
+      values: [],
+      definition: {
+        sections: [
+          {
+            id: 'student',
+            fields: [
+              { code: 'NAME', label: 'First name', fieldType: 0, required: true },
+              {
+                code: 'BIRTH',
+                label: 'Date of birth',
+                fieldType: 5,
+                bindingType: 0,
+                bindingKey: 'Applicant.DateOfBirth',
+                required: true,
+              },
+            ],
+          },
+          {
+            id: 'emergency',
+            fields: [
+              { code: 'PHONE', label: 'Emergency contact number', fieldType: 4, required: true },
+              { code: 'EMAIL', label: 'Emergency email', fieldType: 3, required: false },
+              { code: 'DATE', label: 'Emergency contact date', fieldType: 5, required: false },
+            ],
+          },
+        ],
+      },
+    };
+    const { result } = renderHook(() => useApplicationDetail('application'));
+    await act(async () => {
+      await result.current.setFieldValue('PHONE', '123');
+      await result.current.setFieldValue('EMAIL', 'invalid.email');
+      await result.current.setFieldValue('DATE', 'not-a-date');
+      await result.current.setFieldValue('BIRTH', '2018-04-01');
+    });
+
+    await act(async () => expect(await result.current.save()).toBe(false));
+    expect(requests.update).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(result.current.currentValues.PHONE).toBe('123');
+    expect(result.current.fieldErrors).toEqual({
+      PHONE: 'Emergency contact number must be a valid phone number.',
+      EMAIL: 'Emergency email must be a valid email address.',
+      DATE: 'Emergency contact date must be a valid date.',
+      BIRTH: 'The student must be at least 9 years old on 01/04/2026.',
+    });
+
+    await act(async () => {
+      await result.current.setFieldValue('PHONE', '9876543210');
+      await result.current.setFieldValue('EMAIL', ' CONTACT@EXAMPLE.COM ');
+      await result.current.setFieldValue('DATE', '2026-03-31');
+      await result.current.setFieldValue('BIRTH', '');
+    });
+    await act(async () => expect(await result.current.save()).toBe(true));
+    expect(requests.update).toHaveBeenCalledOnce();
+    expect(requests.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        values: expect.arrayContaining([
+          { fieldCode: 'PHONE', valueJson: '"9876543210"' },
+          { fieldCode: 'EMAIL', valueJson: '"contact@example.com"' },
+          { fieldCode: 'BIRTH', valueJson: '""' },
+        ]),
+      })
+    );
+    act(() => expect(result.current.validateStep('student')).toBe(false));
+    expect(result.current.fieldErrors.BIRTH).toBe('Date of birth is required.');
   });
 
   it('prevents two saves from posting the same projected values while the first save is pending', async () => {
@@ -599,6 +677,57 @@ describe('application answer validation timing', () => {
     );
   });
 
+  it('uses the application stamp after the joining-date save on the first deferral request', async () => {
+    context.stageId = 'payment';
+    context.applicationStageId = 'payment';
+    const { result } = renderHook(() => useApplicationDetail('application'));
+    const workflow = result.current.workflowQuery.data;
+    requests.applicationRefetch.mockReturnValue({
+      unwrap: async () => ({
+        ...application,
+        currentStageInstanceId: 'payment',
+        concurrencyStamp: 'after-joining-date-save',
+      }),
+    });
+    requests.workflowRefetch.mockReturnValue({ unwrap: async () => workflow });
+    requests.advance.mockReturnValue({ unwrap: async () => workflow });
+
+    await act(async () => {
+      expect(
+        await result.current.advance({ reason: 'Collect next week', deferFeeCollection: true })
+      ).toBe(true);
+    });
+
+    expect(requests.advance).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        concurrencyStamp: 'after-joining-date-save',
+        expectedCurrentStageInstanceId: 'payment',
+        reason: 'Collect next week',
+        deferFeeCollection: true,
+      })
+    );
+  });
+
+  it('stops deferral if the payment stage changed before submission', async () => {
+    context.stageId = 'payment';
+    context.applicationStageId = 'payment';
+    const { result } = renderHook(() => useApplicationDetail('application'));
+    const workflow = { ...result.current.workflowQuery.data, currentStageInstanceId: 'approval' };
+    requests.applicationRefetch.mockReturnValue({
+      unwrap: async () => ({ ...application, currentStageInstanceId: 'approval' }),
+    });
+    requests.workflowRefetch.mockReturnValue({ unwrap: async () => workflow });
+
+    await act(async () => {
+      expect(
+        await result.current.advance({ reason: 'Collect next week', deferFeeCollection: true })
+      ).toBe(false);
+    });
+
+    expect(requests.advance).not.toHaveBeenCalled();
+    expect(toast.info).toHaveBeenCalledOnce();
+  });
+
   it('refreshes a stale stage after the server rejects Continue without replaying it', async () => {
     context.stageId = 'documents';
     context.applicationStageId = 'documents';
@@ -730,6 +859,46 @@ describe('application answer validation timing', () => {
     expect(requests.update).not.toHaveBeenCalled();
   });
 
+  it('blocks Next and submission for a student below the class minimum age', async () => {
+    context.formOverride = {
+      academicYearStartDate: '2026-06-01',
+      minimumAgeYears: 13,
+      values: [{ fieldCode: 'BIRTH', valueJson: '"2022-01-02T00:00:00+05:30"' }],
+      definition: {
+        sections: [
+          {
+            id: 'student',
+            fields: [
+              {
+                code: 'BIRTH',
+                label: 'Date of birth',
+                fieldType: 5,
+                bindingType: 0,
+                bindingKey: 'Applicant.DateOfBirth',
+                required: true,
+              },
+            ],
+          },
+        ],
+      },
+    };
+    const { result } = renderHook(() => useApplicationDetail('application'));
+
+    act(() => expect(result.current.validateStep('student')).toBe(false));
+    expect(result.current.fieldErrors.BIRTH).toBe(
+      'The student must be at least 13 years old on 01/06/2026.'
+    );
+    await act(async () => result.current.submitApplication());
+    expect(requests.update).not.toHaveBeenCalled();
+    expect(requests.submit).not.toHaveBeenCalled();
+
+    await act(async () => result.current.setFieldValue('BIRTH', '2013-06-02T00:00:00+05:30'));
+    expect(result.current.fieldErrors.BIRTH).toBeTruthy();
+    await act(async () => result.current.setFieldValue('BIRTH', '2013-06-01T00:00:00+05:30'));
+    expect(result.current.fieldErrors.BIRTH).toBeUndefined();
+    act(() => expect(result.current.validateStep('student')).toBe(true));
+  });
+
   it('uses the selected value when change and blur run before another render', async () => {
     const { result } = renderHook(() => useApplicationDetail('application'));
     const { setFieldValue, setFieldTouched } = result.current;
@@ -750,6 +919,7 @@ describe('application answer validation timing', () => {
     await act(async () => result.current.submitApplication());
 
     expect(result.current.fieldErrors).toEqual({ City: 'City is required.' });
+    expect(result.current.errors).toEqual([]);
     expect(requests.update).not.toHaveBeenCalled();
     expect(requests.submit).not.toHaveBeenCalled();
   });

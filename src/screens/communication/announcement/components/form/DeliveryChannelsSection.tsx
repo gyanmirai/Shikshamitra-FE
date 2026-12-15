@@ -1,76 +1,86 @@
-import React, { memo } from 'react';
+import type { AnnouncementPreview } from 'src/redux/communication/announcement/schoolWiseAnnouncement';
+
 import { useFormikContext } from 'formik';
-import { SectionCard } from 'src/screens/hr/employee/employee-form-fields/InformationFields';
-import { Box, Grid, Checkbox, Typography, FormHelperText, FormControlLabel } from '@mui/material';
+import { GlobalIcons } from 'src/utils/icons';
+import { skipToken } from '@reduxjs/toolkit/query';
+import { FormSectionCard } from 'src/components/form-section-card';
+import { Alert, Stack, Button, Checkbox, Typography, FormControlLabel } from '@mui/material';
+import { useGetNotificationChannelOptionsQuery } from 'src/redux/communication/setting/notificationChannelSettingsApi';
 
-import type { ISchoolWiseAnnouncementFormValues } from '../../type';
+import type { ISchoolWiseAnnouncement } from '../../type';
 
-const DeliveryChannelsSection = () => {
-  const { values, errors, touched, setFieldValue } =
-    useFormikContext<ISchoolWiseAnnouncementFormValues>();
-
-  const channels = ['In-App', 'Email', 'SMS', 'Whatsapp'];
-  const labels: Record<string, string> = {
-    'In-App': 'In-App',
-    Email: 'Email',
-    SMS: 'SMS',
-    Whatsapp: 'Whatsapp',
-  };
-
-  const handleChannelChange = (type: string) => {
-    const current = values.notification_preferences || [];
-    if (current.includes(type)) {
-      setFieldValue(
-        'notification_preferences',
-        current.filter((c: string) => c !== type)
-      );
-    } else {
-      setFieldValue('notification_preferences', [...current, type]);
-    }
-  };
+export default function DeliveryChannelsSection({
+  academicYearId,
+  preview,
+}: {
+  academicYearId?: string;
+  preview?: AnnouncementPreview;
+}) {
+  const { values, setFieldValue, errors, touched } = useFormikContext<ISchoolWiseAnnouncement>();
+  const channels = useGetNotificationChannelOptionsQuery(academicYearId || skipToken);
+  const configured = channels.currentData ?? [];
+  const previouslySelected = channels.currentData
+    ? values.notification_preferences.filter(
+        (label) => !configured.some((option) => option.label === label)
+      )
+    : [];
+  const options = [
+    ...configured.map(({ label }) => ({ label, configured: true })),
+    ...previouslySelected.map((label) => ({ label, configured: false })),
+  ];
 
   return (
-    <SectionCard title="Delivery Channels">
-      <Grid size={{ xs: 12 }}>
-        <Box sx={{ display: 'flex', flexWrap: 'wrap' }}>
-          {channels.map((type) => (
+    <FormSectionCard
+      title="Channels"
+      icon={GlobalIcons.sendNotification}
+      descriptionTooltip="Choose from the channels saved in Communication settings. Delivery requires an active provider."
+    >
+      {channels.isFetching && <Typography variant="body2">Loading channels…</Typography>}
+      {channels.isError && (
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" size="small" onClick={() => channels.refetch()}>
+              Retry
+            </Button>
+          }
+        >
+          Could not load configured delivery channels.
+        </Alert>
+      )}
+      {channels.currentData?.length === 0 && (
+        <Alert severity="info">No delivery channels are configured.</Alert>
+      )}
+      <Stack direction="row" flexWrap="wrap" gap={1}>
+        {options.map(({ label, configured: isConfigured }) => {
+          const checked = values.notification_preferences.includes(label);
+          const count = preview?.channels.find((channel) => channel.label === label)?.reachable;
+          const availability = isConfigured ? label : `${label} (removed from settings)`;
+          return (
             <FormControlLabel
-              key={type}
+              key={label}
               control={
                 <Checkbox
-                  checked={values.notification_preferences.includes(type)}
-                  onChange={() => handleChannelChange(type)}
+                  checked={checked}
+                  onChange={() => {
+                    const next = checked
+                      ? values.notification_preferences.filter((value) => value !== label)
+                      : [...values.notification_preferences, label];
+                    setFieldValue('notification_preferences', next);
+                    if (!next.includes('In-App')) setFieldValue('isAllowAcknoledgement', false);
+                  }}
                 />
               }
-              label={
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  <Typography variant="body2">{labels[type]}</Typography>
-                </Box>
-              }
+              label={count == null ? availability : `${availability} (${count} reachable)`}
             />
-          ))}
-        </Box>
-        {touched.notification_preferences && errors.notification_preferences && (
-          <FormHelperText
-            error
-            sx={{
-              fontSize: '10px !important',
-              marginBottom: 0,
-              position: 'none',
-              marginLeft: ' 0px !important',
-              bottom: 0,
-            }}
-          >
-            {String(errors.notification_preferences)}
-          </FormHelperText>
-        )}
-      </Grid>
-    </SectionCard>
+          );
+        })}
+      </Stack>
+      {touched.notification_preferences && errors.notification_preferences && (
+        <Typography color="error" variant="caption">
+          {String(errors.notification_preferences)}
+        </Typography>
+      )}
+    </FormSectionCard>
   );
-};
-
-/**
- * Memoization Justification:
- * Pure UI component relying on Formik context. Memo prevents re-renders from parent re-renders unrelated to form state.
- */
-export default memo(DeliveryChannelsSection);
+}

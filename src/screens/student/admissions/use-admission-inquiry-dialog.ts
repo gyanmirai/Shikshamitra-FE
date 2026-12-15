@@ -271,7 +271,7 @@ export function useAdmissionInquiryDialog(onClose: () => void) {
           familySourceApplicantId
         );
         if (reportIdentityErrors(payload, formik.values)) return;
-        await create(payload).unwrap();
+        await create({ ...payload, expectedInquiryFormId: form?.id }).unwrap();
         shikshaMitraToast.success({ message: 'Inquiry created' });
         onClose();
       } catch (error) {

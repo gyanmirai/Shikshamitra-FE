@@ -1,19 +1,16 @@
 import type { IColumn } from 'src/components/customizabaleTable/types';
-import type {
-  AdmissionTrack,
-  AdmissionEntryMode,
-  BulkAdmissionOfferingResult,
-} from 'src/redux/student/admissions/admission-offerings-api';
+import type { BulkAdmissionOfferingResult } from 'src/redux/student/admissions/admission-offerings-api';
 
+import { useState } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { Box, Stack, Button, Typography } from '@mui/material';
+import CustomTooltip from 'src/components/custom-tooltip';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionCard } from 'src/components/form-section-card';
+import { Box, Stack, IconButton, Typography } from '@mui/material';
 
-import { admissionTrackLabels, admissionEntryModeLabels } from './admission-offering-model';
 import {
   bulkOfferingFieldLabels,
   getBulkOfferingFieldIssues,
@@ -28,8 +25,6 @@ type Props = {
   standardNameById: Record<string, string>;
   onEdit?: () => void;
   busy?: boolean;
-  track?: AdmissionTrack;
-  entryMode?: AdmissionEntryMode;
 };
 
 export function BulkAdmissionOfferingPreview({
@@ -38,9 +33,8 @@ export function BulkAdmissionOfferingPreview({
   standardNameById,
   onEdit,
   busy = false,
-  track = 0,
-  entryMode = 0,
 }: Props) {
+  const [collapsedPreview, setCollapsedPreview] = useState<Props['preview']>();
   const items = preview?.items ?? [];
   const blockedCount = items.filter((item) => !item.canSaveInactive).length;
   const fieldIssues = getBulkOfferingFieldIssues(preview, standardNameById);
@@ -113,12 +107,6 @@ export function BulkAdmissionOfferingPreview({
                 This class could not be validated. Go Back and preview it again.
               </Typography>
             ) : null}
-            {item.canSaveInactive && !item.canActivate && (
-              <Typography variant="caption" color="text.secondary">
-                You can create this offering now, but its configuration needs attention before
-                activation.
-              </Typography>
-            )}
           </Stack>
         );
       },
@@ -165,11 +153,24 @@ export function BulkAdmissionOfferingPreview({
       icon="mdi:clipboard-check-outline"
       title="Preview Offerings"
       descriptionTooltip="Check each class and offering code before creating the batch."
+      collapsible
+      expanded={collapsedPreview !== preview}
+      onExpandedChange={(expanded) => setCollapsedPreview(expanded ? undefined : preview)}
       action={
-        items.length ? (
-          <Label>
-            {items.length} Class{items.length === 1 ? '' : 'es'}
-          </Label>
+        items.length > 0 && onEdit ? (
+          <CustomTooltip title="Edit offering configuration">
+            <Box component="span" sx={{ display: 'inline-flex' }}>
+              <IconButton
+                type="button"
+                size="small"
+                aria-label="Edit offering configuration"
+                disabled={busy}
+                onClick={onEdit}
+              >
+                <Iconify icon={GlobalIcons.edit} width={18} aria-hidden />
+              </IconButton>
+            </Box>
+          </CustomTooltip>
         ) : undefined
       }
       titleTypographyProps={{ sx: { fontSize: { xs: '1rem', sm: '1.05rem' }, fontWeight: 700 } }}
@@ -180,51 +181,18 @@ export function BulkAdmissionOfferingPreview({
         </StudentFeedback>
       ) : (
         <>
-          <Stack
-            direction={{ xs: 'column', sm: 'row' }}
-            spacing={1}
-            alignItems={{ sm: 'center' }}
-            justifyContent="space-between"
-          >
-            <Stack spacing={1} sx={{ minWidth: 0 }}>
-              <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap' }}>
-                <Label>
-                  {items.length} Offering{items.length === 1 ? '' : 's'}
-                </Label>
-                <Label>{admissionTrackLabels[track]}</Label>
-                <Label>{admissionEntryModeLabels[entryMode]}</Label>
-              </Stack>
-              {canCreate ? (
-                <Typography variant="body2" color="text.secondary">
-                  Initial status: <Box component="strong">Inactive</Box>. Activate from the Offering
-                  List when ready.
-                </Typography>
-              ) : (
-                <Box>
-                  <Typography variant="subtitle2">
-                    {blockedCount
-                      ? `${blockedCount} of ${items.length} ${items.length === 1 ? 'class needs' : 'classes need'} changes`
-                      : 'This batch cannot be created yet.'}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Resolve the class issues before creating offerings.
-                  </Typography>
-                </Box>
-              )}
-            </Stack>
-            {onEdit && (
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={busy}
-                startIcon={<Iconify icon={GlobalIcons.edit} width={18} />}
-                onClick={onEdit}
-                sx={{ flexShrink: 0, alignSelf: { xs: 'flex-end', sm: 'center' } }}
-              >
-                Edit Selection
-              </Button>
-            )}
-          </Stack>
+          {!canCreate && (
+            <Box>
+              <Typography variant="subtitle2">
+                {blockedCount
+                  ? `${blockedCount} of ${items.length} ${items.length === 1 ? 'class needs' : 'classes need'} changes`
+                  : 'This batch cannot be created yet.'}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Resolve the class issues before creating offerings.
+              </Typography>
+            </Box>
+          )}
 
           {configurationIssues.length > 0 && (
             <Box sx={{ p: 1.5, borderRadius: 1, bgcolor: 'background.neutral' }}>

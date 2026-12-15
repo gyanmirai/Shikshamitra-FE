@@ -44,6 +44,8 @@ const mocks = vi.hoisted(() => ({
     refetch: vi.fn(),
   },
   errorToast: vi.fn(),
+  successToast: vi.fn(),
+  reopen: vi.fn(),
   dismissToast: vi.fn(),
   validate: vi.fn(),
   editProps: null as null | { open: boolean; editingCycle: AdmissionCycle | null },
@@ -54,6 +56,7 @@ const mocks = vi.hoisted(() => ({
     onRetryValidation?: () => void;
     onReviseWindow?: () => void;
     onClose: () => void;
+    onConfirm: (payload: { concurrencyStamp: string; newEndDate: string }) => Promise<void>;
   },
 }));
 
@@ -82,9 +85,7 @@ vi.mock('src/redux/student/admissions/admission-cycles-api', () => ({
       'Update',
       'Publish',
       'Close',
-      'Reopen',
       'Archive',
-      'Delete',
       'Clone',
       'UpdateAdmissionCycleWindow',
       'Schedule',
@@ -96,10 +97,11 @@ vi.mock('src/redux/student/admissions/admission-cycles-api', () => ({
       () => [vi.fn(), { isLoading: false }],
     ])
   ),
+  useReopenAdmissionCycleMutation: () => [mocks.reopen, { isLoading: false }],
   useValidateAdmissionCycleMutation: () => [mocks.validate, { isLoading: false }],
 }));
 vi.mock('src/components/toast', () => ({
-  shikshaMitraToast: { error: mocks.errorToast, dismiss: mocks.dismissToast },
+  shikshaMitraToast: { error: mocks.errorToast, dismiss: mocks.dismissToast, success: mocks.successToast },
 }));
 // Dialog workflows have their own tests. Keep the real table, toolbar, row actions,
 // skeletons, empty-state illustration and Student error presentation mounted here.
@@ -117,6 +119,11 @@ vi.mock('./admission-cycle-action-dialog', () => ({
 }));
 vi.mock('./admission-cycle-configuration-dialog', () => ({
   AdmissionCycleConfigurationDialog: () => null,
+}));
+vi.mock('./admission-settings-delete-dialog', () => ({
+  AdmissionSettingsDeleteDialog: ({ target }: { target: { kind: string; id: string } }) => (
+    <div role="dialog">{target.kind}/{target.id}</div>
+  ),
 }));
 vi.mock('./admission-numbering-dialog', () => ({ AdmissionNumberingDrawer: () => null }));
 
@@ -339,18 +346,14 @@ describe('Admission periods table states', () => {
     expect(screen.getByRole('button', { name: /full.?screen/i })).toBeInTheDocument();
   });
 
-  it('places Publish and Edit before the draft period menu', async () => {
+  it('shows Publish, Edit, and Delete directly on a draft period', () => {
     mocks.result.currentData = { items: [cycle], totalCount: 1 };
     renderScreen();
 
     const publish = screen.getByRole('button', { name: 'Publish' });
     const edit = screen.getByRole('button', { name: 'Edit' });
-    const more = screen.getByRole('button', { name: 'More actions for Fresh Admission' });
-    expect(within(publish.closest('td')!).getAllByRole('button')).toEqual([publish, edit, more]);
-    fireEvent.click(more);
-    expect(screen.queryByRole('menuitem', { name: 'Edit' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Publish' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Clone as Draft' })).not.toBeInTheDocument();
+    const remove = screen.getByRole('button', { name: 'Delete Fresh Admission' });
+    expect(within(publish.closest('td')!).getAllByRole('button')).toEqual([publish, edit, remove]);
   });
 
   it('retains records and headings without a visible refresh loader', () => {
@@ -422,6 +425,28 @@ describe('Admission periods table states', () => {
     expect(mocks.query).toHaveBeenLastCalledWith(expect.objectContaining({ status: 2 }));
   });
 
+  it('shows a compact success toast after reopening an admission cycle', async () => {
+    mocks.result.currentData = { items: [{ ...cycle, status: 2 }], totalCount: 1 };
+    mocks.reopen.mockReturnValueOnce({ unwrap: () => Promise.resolve() });
+    renderScreen();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reopen' }));
+    expect(mocks.guardedProps?.action).toBe('reopen');
+
+    await act(async () => {
+      await mocks.guardedProps?.onConfirm({
+        concurrencyStamp: cycle.concurrencyStamp,
+        newEndDate: '2027-02-28',
+      });
+    });
+
+    expect(mocks.successToast).toHaveBeenCalledExactlyOnceWith({
+      message: 'Admission cycle reopened',
+      compact: true,
+    });
+    expect(mocks.guardedProps?.action).toBeNull();
+  });
+
   it('announces API failure through the Student toast without a successful-empty result', async () => {
     mocks.result.currentData = undefined;
     mocks.result.isError = true;
@@ -458,7 +483,7 @@ describe('Admission periods table states', () => {
     expect(screen.getByRole('button', { name: 'Numbering' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: `Delete ${cycle.name}` })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /More actions/i })).not.toBeInTheDocument();
     expect(screen.getByText('Fresh Admission')).toBeInTheDocument();
   });
@@ -491,37 +516,41 @@ describe('Admission periods table states', () => {
     expect(screen.queryByRole('button', { name: 'Filter Actions' })).not.toBeInTheDocument();
   });
 
-  it('shows an ended application window in Status and omits the redundant Open label', () => {
+  it('shows one status for each published or closed application window', () => {
     mocks.result.currentData = {
       items: [
         { ...cycle, status: 1, windowStatus: 1, name: 'Accepting applications' },
         { ...cycle, id: 'cycle-2', status: 1, windowStatus: 2, name: 'Applications ended' },
+        { ...cycle, id: 'cycle-3', status: 1, windowStatus: 3, name: 'Applications closed' },
       ],
-      totalCount: 2,
+      totalCount: 3,
     };
     renderScreen();
 
     const table = within(screen.getByRole('table'));
     expect(table.queryByText('Window', { exact: true })).not.toBeInTheDocument();
     expect(table.queryByText('Open', { exact: true })).not.toBeInTheDocument();
-    expect(within(table.getByRole('row', { name: /Applications ended/ })).getByText('Closed')).toBeVisible();
+    [/Applications ended/, /Applications closed/].forEach((name) => {
+      const row = within(table.getByRole('row', { name }));
+      expect(row.getByText('Closed')).toBeVisible();
+      expect(row.queryByText('Published')).not.toBeInTheDocument();
+    });
     expect(within(table.getByRole('row', { name: /Accepting applications/ })).getByText('Published')).toBeVisible();
   });
 
-  it('explains unavailable Edit and Delete actions for a published cycle', async () => {
+  it('keeps Edit disabled and opens deletion review for a published cycle with linked records', async () => {
     mocks.result.currentData = { items: [{ ...cycle, status: 1, windowStatus: 1 }], totalCount: 1 };
     renderScreen();
 
     const edit = screen.getByRole('button', { name: 'Edit' });
-    const remove = screen.getByRole('button', { name: 'Delete' });
+    const remove = screen.getByRole('button', { name: `Delete ${cycle.name}` });
     expect(edit).toBeDisabled();
-    expect(remove).toBeDisabled();
+    expect(remove).toBeEnabled();
 
     fireEvent.mouseOver(edit.parentElement!);
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Published cycles cannot be edited.');
-    fireEvent.mouseLeave(edit.parentElement!);
-    fireEvent.mouseOver(remove.parentElement!);
-    await waitFor(() => expect(screen.getByRole('tooltip')).toHaveTextContent('Published cycles cannot be deleted.'));
+    fireEvent.click(remove);
+    expect(screen.getByRole('dialog')).toHaveTextContent('cycle/cycle-1');
   });
 
   it('restores both status chips from the same filters used by selectors and the server', () => {

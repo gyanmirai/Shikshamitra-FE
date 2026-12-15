@@ -46,6 +46,7 @@ import TransitionBatchForm from './transition-batch-form';
 import ReturningStudentForm from './returning-student-form';
 import RenewalPortalAccounts from './renewal-portal-accounts';
 import { recordsQueryUrl, positivePageValue } from './records-url-state';
+import { getApplicationWorkspaceUrl } from '../admissions/application-detail/application-return-url';
 
 export default function StudentRecordTransitions() {
   const router = useRouter();
@@ -528,7 +529,7 @@ export default function StudentRecordTransitions() {
                 {selected.admissionApplicationId && canViewApplications && (
                   <Button
                     component={RouterLink}
-                    href={`${studentPaths.enrollment.applications}/${selected.admissionApplicationId}`}
+                    href={getApplicationWorkspaceUrl(selected.admissionApplicationId, null)}
                     disabled={busy}
                   >
                     Open admission application

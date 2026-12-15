@@ -7,11 +7,11 @@ import { Label } from 'src/components/label';
 import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
 import { Chart, useChart } from 'src/components/chart';
+import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import {
   Box,
   Stack,
   Paper,
-  Alert,
   Button,
   Divider,
   Typography,
@@ -116,11 +116,11 @@ function AttendanceTrend({ data }: { data: AttendanceDashboard }) {
           </Box>
         </>
       ) : (
-        <Alert severity="info" sx={{ mt: 2 }}>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
           {available.length
-            ? 'No eligible staff on the available dates.'
+            ? 'No attendance trend for this period.'
             : 'No academic year could be resolved for this period.'}
-        </Alert>
+        </Typography>
       )}
       {hasStaff && data.unavailableDates.length > 0 && (
         <Typography variant="caption" color="text.secondary">
@@ -271,19 +271,19 @@ export function AttendanceDashboardContent({
           <Typography id="attendance-summary" component="h2" variant="h6">
             Daily Status
           </Typography>
-          {!unavailable && (
+          {!unavailable && summary.staffCount > 0 && (
             <Typography variant="body2" color="text.secondary">
               {formatCount(summary.staffCount)} eligible staff
             </Typography>
           )}
         </Stack>
         {unavailable ? (
-          <Alert severity="info">
+          <HrNotice>
             Staff scope could not be resolved for this date because the academic year is missing or
             overlaps another year.
-          </Alert>
+          </HrNotice>
         ) : summary.staffCount === 0 ? (
-          <Alert severity="info">No eligible staff in your scope for this date.</Alert>
+          <HrNotice>No eligible staff in your scope for this date.</HrNotice>
         ) : (
           <>
             <Box

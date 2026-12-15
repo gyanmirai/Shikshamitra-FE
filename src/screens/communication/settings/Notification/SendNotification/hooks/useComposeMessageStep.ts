@@ -1,11 +1,13 @@
 'use client';
 
 import type { FormikProps } from 'formik';
+import type { CommunicationPriorityOption } from 'src/redux/communication/setting/catalogSettingsApi';
 
 import { debounce } from 'lodash';
-import { useMemo, useCallback } from 'react';
+import { useMemo, useEffect, useCallback } from 'react';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { useGetImportanceLevelOptionsQuery } from 'src/redux/communication/setting/importanceLevel';
+import { importanceValue } from 'src/redux/communication/communicationMappers';
+import { useGetCommunicationPriorityOptionsQuery } from 'src/redux/communication/setting/catalogSettingsApi';
 import { useGetNotificationTemplatesQuery } from 'src/redux/communication/notification/notificationTemplateApi';
 
 import type { INotificationSendSchema } from '../Components/type';
@@ -23,12 +25,35 @@ export const useComposeMessageStep = (formik: FormikProps<INotificationSendSchem
     currentQueryAndMutation: useGetNotificationTemplatesQuery,
   });
 
-  const { data: importanceData } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetImportanceLevelOptionsQuery,
-  });
+  const priorities = useGetCommunicationPriorityOptionsQuery();
+  const { setFieldValue, setFieldTouched, touched, values } = formik;
+  const activePriorities = priorities.currentData;
+  const { priorityId, importance_level: legacyLevel } = values.selectedTemplate;
+  const priorityWasEdited = touched.selectedTemplate?.priorityId;
 
-  const { setFieldValue } = formik;
+  const applyPriority = useCallback(
+    (priority: CommunicationPriorityOption | null) => {
+      setFieldValue('selectedTemplate.priorityId', priority?.id ?? null);
+      if (!priority) setFieldTouched('selectedTemplate.priorityId', true, false);
+      setFieldValue('selectedTemplate.priorityName', priority?.name ?? null, false);
+      setFieldValue(
+        'selectedTemplate.priorityBadgeColor',
+        priority?.badgeColor ?? null,
+        false
+      );
+    },
+    [setFieldTouched, setFieldValue]
+  );
+
+  useEffect(() => {
+    if (!activePriorities || priorityId || priorityWasEdited) return;
+    const priorSelection =
+      legacyLevel !== '' && legacyLevel != null
+        ? activePriorities.find((item) => item.legacyLevel === importanceValue(legacyLevel))
+        : undefined;
+    const choice = priorSelection ?? activePriorities.find((item) => item.isDefault);
+    if (choice) applyPriority(choice);
+  }, [activePriorities, applyPriority, legacyLevel, priorityId, priorityWasEdited]);
 
   const templateData = useMemo(() => {
     if (Array.isArray(rawTemplateData)) return rawTemplateData;
@@ -62,20 +87,27 @@ export const useComposeMessageStep = (formik: FormikProps<INotificationSendSchem
       formik.setFieldValue('selectedTemplate.templateName', value?.templateName ?? '');
       formik.setFieldValue('selectedTemplate.subject', value?.subject ?? '');
       formik.setFieldValue('selectedTemplate.message', value?.message ?? value?.body ?? '');
-      if (value?.importance_level || value?.importanceLevel) {
-        formik.setFieldValue(
-          'selectedTemplate.importance_level',
-          value.importance_level ?? value.importanceLevel
-        );
-      }
+      const legacyPriority = value?.importance_level ?? value?.importanceLevel;
+      const templatePriority = activePriorities?.find(
+        (item) =>
+          item.id === value?.priorityId ||
+          (legacyPriority !== undefined &&
+            legacyPriority !== null &&
+            legacyPriority !== '' &&
+            item.legacyLevel === importanceValue(legacyPriority))
+      );
+      if (templatePriority) applyPriority(templatePriority);
     },
-    [formik]
+    [activePriorities, applyPriority, formik]
   );
 
   return {
     templateData,
     isTemplatesLoading,
-    importanceData,
+    activePriorities,
+    loadingPriorities: priorities.isFetching,
+    priorityLookupFailed: priorities.isError,
+    applyPriority,
     handleEditorChange,
     handleTemplateChange,
   };

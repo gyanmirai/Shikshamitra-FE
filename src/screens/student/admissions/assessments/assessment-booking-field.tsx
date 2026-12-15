@@ -24,7 +24,6 @@ type Props = {
   onChange: (value: string) => void;
   error?: string;
   disabled: boolean;
-  onAddSlot?: () => void;
   inlineBooking?: boolean;
 };
 
@@ -39,7 +38,6 @@ export function AssessmentBookingField({
   onChange,
   error,
   disabled,
-  onAddSlot,
   inlineBooking = false,
 }: Props) {
   const sessions = useGetAssessmentSessionsQuery(
@@ -76,12 +74,12 @@ export function AssessmentBookingField({
             </Button>
           }
         >
-          Unable to load sessions. Retry before booking.
+          Unable to load scheduled slots. Retry before booking.
         </StudentFeedback>
       )}
       <ShakingTextField error={Boolean(error)}>
         <CustomSelect
-          label="Assessment Session"
+          label={inlineBooking ? 'Scheduled slot' : 'Slot Name'}
           required
           value={value}
           onChange={(next) => {
@@ -98,60 +96,30 @@ export function AssessmentBookingField({
           }))}
           noOptionsMessage={
             inlineBooking
-              ? 'No slots available'
-              : 'No sessions available. Create a session under Admissions → Assessments.'
+              ? 'No scheduled slots available'
+              : 'No scheduled slots available. Assign a slot from Admissions → Assessments.'
           }
         />
       </ShakingTextField>
-      {inlineBooking &&
-        !sessions.isFetching &&
-        !sessions.isError &&
-        (available.length ? (
-          onAddSlot && (
+      {inlineBooking && !available.length && !sessions.isFetching && !sessions.isError && (
+        <EmptyContent
+          title="No scheduled slots available"
+          sx={{ py: 5, height: 'auto' }}
+          slotProps={{ img: { maxWidth: 64 } }}
+          action={
             <Button
-              aria-label="Add slot"
               size="small"
               variant="outlined"
-              sx={{ alignSelf: 'flex-end' }}
               disabled={disabled}
-              onClick={onAddSlot}
-              startIcon={<Iconify icon="mdi:plus" />}
+              onClick={sessions.refetch}
+              startIcon={<Iconify icon="mdi:refresh" />}
+              sx={{ mt: 2 }}
             >
-              Slot
+              Refresh
             </Button>
-          )
-        ) : (
-          <EmptyContent
-            title="No slots available"
-            sx={{ py: 5, height: 'auto' }}
-            slotProps={{ img: { maxWidth: 64 } }}
-            action={
-              <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
-                {onAddSlot && (
-                  <Button
-                    aria-label="Add slot"
-                    size="small"
-                    variant="contained"
-                    disabled={disabled}
-                    onClick={onAddSlot}
-                    startIcon={<Iconify icon="mdi:plus" />}
-                  >
-                    Slot
-                  </Button>
-                )}
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={disabled}
-                  onClick={sessions.refetch}
-                  startIcon={<Iconify icon="mdi:refresh" />}
-                >
-                  Refresh
-                </Button>
-              </Stack>
-            }
-          />
-        ))}
+          }
+        />
+      )}
       {isIndividual && (
         <>
           {slots.isError && (
@@ -184,7 +152,7 @@ export function AssessmentBookingField({
                   slot.endsAt
                 ).format('h:mm A')}`,
               }))}
-              noOptionsMessage="No Interview Slots Are Available. Choose Another Session."
+              noOptionsMessage="No interview times are available. Choose another slot."
             />
           </ShakingTextField>
         </>

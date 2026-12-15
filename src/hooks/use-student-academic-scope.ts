@@ -7,14 +7,20 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useSession } from 'next-auth/react';
 import { useSearchParams } from 'next/navigation';
-import { useGetBoardsQuery } from 'src/redux/board/boardApi';
 import { getScopedAcademicData } from 'src/utils/academicHierarchyUtils';
 import { useGetUserScopeHierarchyQuery } from 'src/redux/userScope/userScopeApi';
+import { useGetBoardsQuery, useGetAcademicHierarchyQuery } from 'src/redux/board/boardApi';
 
-export function useStudentAcademicScope() {
+type ScopeOptions = { completeYearHierarchy?: boolean };
+
+export function useStudentAcademicScope(
+  academicYearOverride?: AcademicYear | null,
+  { completeYearHierarchy = false }: ScopeOptions = {}
+) {
   const { data: session } = useSession();
   const params = useSearchParams();
-  const year = useSelector((state: RootState) => state.globalState.currentYear);
+  const headerYear = useSelector((state: RootState) => state.globalState.currentYear);
+  const year = academicYearOverride === undefined ? headerYear : academicYearOverride;
   const staffSession = session as {
     profile?: { sub?: string; tenantId?: string; tenantid?: string; tenant?: string };
     accessToken?: string;
@@ -37,7 +43,15 @@ export function useStudentAcademicScope() {
     },
     options
   );
-  const hierarchy = useGetBoardsQuery(undefined, options);
+  const boardsPage = useGetBoardsQuery(
+    undefined,
+    { ...options, skip: options.skip || completeYearHierarchy }
+  );
+  const yearHierarchy = useGetAcademicHierarchyQuery(
+    year?.id ?? '',
+    { ...options, skip: options.skip || !completeYearHierarchy }
+  );
+  const hierarchy = completeYearHierarchy ? yearHierarchy : boardsPage;
   const scopeData = scope.currentData;
   // The server generates a timestamp on every read, including focus refreshes.
   const scopeRevision = useMemo(

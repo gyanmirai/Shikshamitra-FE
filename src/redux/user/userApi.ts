@@ -1,11 +1,10 @@
 import { api } from 'src/redux/service';
 
-import type { UserDirectoryPage } from './types';
-import type { IdentityListQuery } from '../identity-list';
+import type { UserDirectoryPage, UserDirectoryQuery } from './types';
 
 export const userApi = api.injectEndpoints({
   endpoints: (builder) => ({
-    getUserDirectory: builder.query<UserDirectoryPage, IdentityListQuery>({
+    getUserDirectory: builder.query<UserDirectoryPage, UserDirectoryQuery>({
       query: (params) => ({ url: '/security/user-directory', params }),
     }),
     changePassword: builder.mutation({

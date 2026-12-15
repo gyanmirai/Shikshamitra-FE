@@ -1,3 +1,5 @@
+import type { CreateUpdateAdmissionForm } from 'src/redux/student/admissions/admission-forms-api';
+
 import { Formik } from 'formik';
 import { it, vi, expect } from 'vitest';
 import Dialog from '@mui/material/Dialog';
@@ -5,12 +7,13 @@ import DialogTitle from '@mui/material/DialogTitle';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { screen, waitFor } from '@testing-library/react';
 import { renderWithProviders } from 'src/test/test-utils';
+import { screen, waitFor, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
 import { FormBuilderSections } from './form-builder-sections';
 import { newField, getBlankAdmissionFormInitialValues } from './form-dialog-model';
+import { getNewAdmissionFormInitialValues } from './admission-form-template-catalog';
 
 vi.mock('src/components/iconify', () => ({
   Iconify: ({ icon }: { icon: string }) => <svg aria-hidden="true" data-icon={icon} />,
@@ -75,3 +78,38 @@ it('keeps settings above the builder dialog and its select menus above the setti
   );
   expect(screen.getByRole('dialog', { name: 'Form builder' })).toBeVisible();
 }, 15000);
+
+it('rejects a blank locked field label and retains the last valid copy if the editor is closed', async () => {
+  const draft: CreateUpdateAdmissionForm = getNewAdmissionFormInitialValues(0);
+  const section = draft.sections.find((item) =>
+    item.fields.some((field) => field.label === 'First name')
+  )!;
+  draft.sections = [
+    { ...section, fields: section.fields.filter((field) => field.label === 'First name') },
+  ];
+  renderWithProviders(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <Formik initialValues={draft} onSubmit={() => undefined}>
+        {(formik) => <FormBuilderSections formik={formik} />}
+      </Formik>
+    </ThemeProvider>
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit First name Field' }));
+  const label = await screen.findByRole('textbox', { name: 'Field Label' });
+  fireEvent.change(label, { target: { value: '   ' } });
+  expect(label).toHaveAccessibleDescription('Field label is required');
+  expect(screen.getByRole('button', { name: 'Done' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Close Field Settings' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('textbox', { name: 'Field Label' })).not.toBeInTheDocument()
+  );
+  expect(screen.getByRole('button', { name: 'Edit First name Field' })).toBeVisible();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit First name Field' }));
+  const reopenedLabel = await screen.findByRole('textbox', { name: 'Field Label' });
+  expect(reopenedLabel).toHaveValue('First name');
+  fireEvent.change(reopenedLabel, { target: { value: 'Given name' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  expect(await screen.findByRole('button', { name: 'Edit Given name Field' })).toBeVisible();
+}, 45000);

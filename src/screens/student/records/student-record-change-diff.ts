@@ -13,6 +13,20 @@ import { parseRuntimeOptionsSource } from 'src/screens/student/admissions/applic
 
 import { recordDiffValue, recordFieldLabel } from './record-diff';
 
+type RecordedSource = {
+  applicationId: string;
+  profileDefinitionId?: string;
+  values: Record<string, unknown>;
+};
+
+function sourceAtChange(recorded: RecordedSource, sources: RecordRegistrationSource[]) {
+  return sources.find(
+    (source) =>
+      source.applicationId === recorded.applicationId &&
+      source.definition?.id === (recorded.profileDefinitionId ?? source.formDefinitionId)
+  );
+}
+
 export function profileChangeDiff(change: RecordChange, sources: RecordRegistrationSource[]) {
   if (change.payloadMasked || !change.before || !change.proposed) return [];
   if (change.section === 'gr-number') {
@@ -36,15 +50,12 @@ export function profileChangeDiff(change: RecordChange, sources: RecordRegistrat
     );
   }
   if (['custom-details', 'registration-form'].includes(change.section)) {
-    const before = (change.before.sources ?? []) as {
-      applicationId: string;
-      values: Record<string, unknown>;
-    }[];
+    const before = (change.before.sources ?? []) as RecordedSource[];
     const after = (change.proposed.sources ?? []) as typeof before;
     return after.flatMap((source) => {
       const previous =
         before.find((item) => item.applicationId === source.applicationId)?.values ?? {};
-      const registration = sources.find((item) => item.applicationId === source.applicationId);
+      const registration = sourceAtChange(source, sources);
       const definition = registration?.definition;
       return Object.entries(source.values)
         .filter(([code, value]) => JSON.stringify(value) !== JSON.stringify(previous[code]))
@@ -55,8 +66,16 @@ export function profileChangeDiff(change: RecordChange, sources: RecordRegistrat
           const options = registration?.optionsByField?.[code];
           return {
             label: field?.label ?? recordFieldLabel(code),
-            before: field ? profileFieldValue(field, previous[code], options) : 'Value unavailable',
-            after: field ? profileFieldValue(field, value, options) : 'Value unavailable',
+            before: field
+              ? profileFieldValue(field, previous[code], options)
+              : source.profileDefinitionId
+                ? recordDiffValue(code, previous[code])
+                : 'Value unavailable',
+            after: field
+              ? profileFieldValue(field, value, options)
+              : source.profileDefinitionId
+                ? recordDiffValue(code, value)
+                : 'Value unavailable',
           };
         });
     });
@@ -101,13 +120,10 @@ export function useProfileChangeDiff(
     change.before &&
     change.proposed
   ) {
-    const before = (change.before.sources ?? []) as {
-      applicationId: string;
-      values: Record<string, unknown>;
-    }[];
+    const before = (change.before.sources ?? []) as RecordedSource[];
     const proposed = (change.proposed.sources ?? []) as typeof before;
     proposed.forEach((item) => {
-      const source = sources.find((candidate) => candidate.applicationId === item.applicationId);
+      const source = sourceAtChange(item, sources);
       if (!source?.definition) return;
       const previous =
         before.find((candidate) => candidate.applicationId === item.applicationId)?.values ?? {};
@@ -130,6 +146,7 @@ export function useProfileChangeDiff(
           inputs.push({
             studentId: change.studentId,
             submissionId: source.submissionId,
+            profileDefinitionId: item.profileDefinitionId,
             fieldCode: code,
             parentId: typeof parent === 'string' && guid.test(parent) ? parent : undefined,
             selectedIds: selectedIds.slice(offset, offset + 20),

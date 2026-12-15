@@ -1,20 +1,46 @@
 import type { StudentSummary } from 'src/redux/feeCollection/feeCollection';
 
-import { DetailGrid, DetailField, DetailSection } from 'src/screens/finance/components/detail-view';
+import { alpha } from '@mui/material/styles';
+import { Stack, Avatar, Typography } from '@mui/material';
 
-export const StudentFeesSummaryView = ({ student }: { student: StudentSummary }) => (
-  <DetailSection
-    title="Student Information"
-    icon="mdi:account-school-outline"
-    helpText="Student identity, class, division and primary contact details."
-  >
-    <DetailGrid desktopColumns={6}>
-      <DetailField label="Student name" value={student.name} />
-      <DetailField label="GR number" value={student.grNo} />
-      <DetailField label="Roll number" value={student.rollNo} />
-      <DetailField label="Class" value={student.standardName} />
-      <DetailField label="Division" value={student.divisionName} />
-      <DetailField label="Contact" value={student.mobileNo} />
-    </DetailGrid>
-  </DetailSection>
-);
+export function StudentFeesSummaryView({ student }: { student: StudentSummary }) {
+  const name = student.name?.trim() || 'Student';
+  const initials = name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => [...part][0])
+    .join('')
+    .toUpperCase();
+  const contact = student.mobileNo?.replace(/\d(?=(?:\D*\d){4})/g, '•');
+  const classAndDivision = [student.standardName, student.divisionName].filter(Boolean).join(' / ');
+
+  return (
+    <Stack direction="row" alignItems="center" spacing={1.5} sx={{ minWidth: 0 }}>
+      <Avatar
+        aria-hidden
+        sx={(theme) => ({
+          width: 40,
+          height: 40,
+          flexShrink: 0,
+          bgcolor: alpha(theme.palette.success.main, 0.12),
+          color: 'success.dark',
+          fontWeight: 700,
+          ...theme.applyStyles('dark', { color: 'success.light' }),
+        })}
+      >
+        {initials}
+      </Avatar>
+      <Stack spacing={0.25} sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+        <Typography component="h2" variant="subtitle1">
+          {name}
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {classAndDivision || '—'} · GR {student.grNo || '—'} · Roll {student.rollNo || '—'}
+        </Typography>
+        <Typography variant="caption" color="text.secondary">
+          Contact {contact || '—'}
+        </Typography>
+      </Stack>
+    </Stack>
+  );
+}

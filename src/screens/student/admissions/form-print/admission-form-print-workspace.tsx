@@ -349,7 +349,7 @@ export function AdmissionFormPrintWorkspace({
           }),
         }}
       >
-        <Typography variant="subtitle1" sx={{ mr: canEdit ? 0.5 : 'auto' }}>
+        <Typography variant="subtitle1" sx={{ mr: 0.5 }}>
           Print Preview
         </Typography>
         {canEdit ? (
@@ -427,15 +427,17 @@ export function AdmissionFormPrintWorkspace({
           gap={0.75}
           sx={{ ml: 'auto', minWidth: 0 }}
         >
-          <Stack direction="row" alignItems="center">
-            <Typography variant="caption" color="text.secondary">
-              {`${paperSizeLabel} · ${orientationLabel}`}
-            </Typography>
-            <InfoTooltipIcon
-              label="Print settings help"
-              title={`Select ${paperSizeLabel} and ${orientationLabel} in the print dialog. Use Fit to printable area if the edges are clipped.`}
-            />
-          </Stack>
+          {!readOnly && (
+            <Stack direction="row" alignItems="center">
+              <Typography variant="caption" color="text.secondary">
+                {`${paperSizeLabel} · ${orientationLabel}`}
+              </Typography>
+              <InfoTooltipIcon
+                label="Print settings help"
+                title={`Select ${paperSizeLabel} and ${orientationLabel} in the print dialog. Use Fit to printable area if the edges are clipped.`}
+              />
+            </Stack>
+          )}
           {!canEdit && (
             <Button
               size="small"

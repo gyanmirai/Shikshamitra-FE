@@ -2,6 +2,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
 import { hrPermissions } from '../../src/constants/hr-menus';
+import { defaultToastPreferences } from '../../src/components/toast/toast-preferences';
 
 const permissionNames = (value: unknown): string[] =>
   typeof value === 'string'
@@ -54,6 +55,8 @@ async function mockHr(page: Page) {
         expires: '2099-01-01T00:00:00Z',
         profile: { sub: employee.id, name: employee.fullName, role: 'admin' },
       };
+    } else if (url.pathname.endsWith('/me/preferences')) {
+      body = { toast: defaultToastPreferences };
     } else if (url.pathname.includes('/host/session-context')) {
       body = {
         accountMode: 'tenant',

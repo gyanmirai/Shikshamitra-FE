@@ -1,6 +1,12 @@
 import type { CollectFeeInput } from 'src/redux/feeCollection/feeCollection';
-import type { AssignmentHead } from 'src/redux/finance/studentFeeAssignment';
 import type { FeeProrationResult } from 'src/redux/finance/fee-proration-result';
+import type {
+  AssignmentHead,
+  AssignmentPolicy,
+  AssignmentCandidate,
+  AssignmentServicePeriod,
+  AssignmentPolicySelection,
+} from 'src/redux/finance/studentFeeAssignment';
 
 export type AdmissionCollectionAcademicYear = {
   id: string;
@@ -49,6 +55,12 @@ export type AdmissionFeeCollectionSummary = {
   structureName: string;
   structureRevision: number;
   totalAmount: number | null;
+  fullYearTotal?: number | null;
+  scheduledFeeAmount?: number | null;
+  concessionAmount?: number;
+  adjustmentCreditAmount?: number;
+  confirmedReceivedAmount?: number;
+  refundedAmount?: number;
   confirmedPaidAmount: number;
   pendingVerificationAmount: number;
   outstandingAmount: number | null;
@@ -61,16 +73,34 @@ export type AdmissionFeeCollectionSummary = {
     feeHeadName: string;
     totalAmount: number;
     paidAmount: number;
+    refundedAmount?: number;
     outstandingAmount: number;
     status: 'paid' | 'partial' | 'pending' | 'pendingVerification';
   }[];
   receipts: AdmissionCollectionReceipt[];
+  hasMoreReceipts?: boolean;
   variableFeeHeads?: AssignmentHead[];
+  assignmentEditor?: {
+    structure: AssignmentCandidate;
+    policyOptions: AssignmentPolicy[];
+    canOverrideDates: boolean;
+    canOverridePolicies: boolean;
+    isPrepared: boolean;
+  } | null;
+};
+
+export type AdmissionAssignmentConfiguration = {
+  expectedStructureId: string;
+  expectedOptionalHeadIds?: string[];
+  servicePeriods?: AssignmentServicePeriod[];
+  policies?: AssignmentPolicySelection[];
+  assignmentPolicyOverrideReason?: string;
 };
 
 export type AdmissionVariableFeeHead = {
   feeHeadId: string;
   amount: number;
+  isMonthlyRate?: boolean;
   zeroAmountReason?: string;
 };
 

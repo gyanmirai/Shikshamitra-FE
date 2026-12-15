@@ -14,7 +14,6 @@ import {
   Typography,
   IconButton,
   InputAdornment,
-  CircularProgress,
 } from '@mui/material';
 
 import { useAIRoomAssistant } from '../roomAvailability.hooks';
@@ -139,13 +138,13 @@ export const AIRoomAssistantPanel = ({
       <Button
         fullWidth
         variant="contained"
-        startIcon={
-          isLoading ? <CircularProgress size={16} color="inherit" /> : <Iconify icon="mdi:robot" />
-        }
+        loading={isLoading}
+        startIcon={<Iconify icon="mdi:robot" />}
+        aria-label={isLoading ? 'Analyzing…' : undefined}
         onClick={handleParse}
-        disabled={isLoading || !command.trim()}
+        disabled={!command.trim()}
       >
-        {isLoading ? 'Analyzing…' : 'Ask AI'}
+        Ask AI
       </Button>
 
       {error && (

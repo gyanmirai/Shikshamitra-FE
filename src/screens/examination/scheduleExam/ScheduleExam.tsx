@@ -9,12 +9,12 @@ import { useSelector } from 'react-redux';
 import { Box, Card } from '@mui/material';
 import { useState, useEffect } from 'react';
 import { useBoolean } from 'src/hooks/use-boolean';
-import { motion, AnimatePresence } from 'framer-motion';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { examScheduledStatus } from 'src/enums/exam-scheduled-status';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   scheduleExamApi,
   useDeleteExamMutation,
@@ -30,6 +30,7 @@ import type { IExamFormValues } from './type';
 
 const ScheduleExam = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) => {
   // State to control exam form visibility
+  const reduceMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
   const [isFormBusy, setIsFormBusy] = useState(false);
   // State to store currently selected exam for editing
@@ -169,8 +170,8 @@ const ScheduleExam = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) => 
             initial={{ opacity: 0, x: 40 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -40 }}
-            transition={{ duration: 0.28, ease: 'easeOut' }}
-            style={{ flex: 1, minHeight: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.28, ease: 'easeOut' }}
+            style={{ flex: 1, minHeight: 0, minWidth: 0 }}
           >
             <Card sx={{ height: '100%', boxShadow: 'none' }}>
               <NewExamForm
@@ -187,9 +188,10 @@ const ScheduleExam = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) => 
             initial={{ opacity: 0, x: -40 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 40 }}
-            transition={{ duration: 0.28, ease: 'easeOut' }}
+            transition={{ duration: reduceMotion ? 0 : 0.28, ease: 'easeOut' }}
             sx={{
-              height: '100%',
+              flex: 1,
+              minWidth: 0,
               display: 'flex',
               flexDirection: 'column',
               minHeight: '0',
@@ -244,7 +246,7 @@ const ScheduleExam = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) => 
           deleteDialog.onFalse();
           setSelectedExam(null);
         }}
-        title="Delete exam?"
+        title="Delete Exam?"
         content={
           <>
             This will delete exam <strong>{selectedExam?.examName}</strong>.
@@ -258,7 +260,7 @@ const ScheduleExam = ({ showBreadCumb = true }: { showBreadCumb?: boolean }) => 
             size="small"
             onClick={handleDeleteExam}
           >
-            Delete
+            Delete exam
           </LoadingButton>
         }
       />

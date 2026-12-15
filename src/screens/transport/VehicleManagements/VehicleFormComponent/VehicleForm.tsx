@@ -1,9 +1,11 @@
+import type { FormikProps } from 'formik';
 import type { RootState } from 'src/redux/store';
 
 import { Box } from '@mui/material';
 import { useSelector } from 'react-redux';
 import { useMemo, useState, useCallback } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { CustomStepperWithFormik } from 'src/components/custom-stepper';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import {
@@ -19,9 +21,11 @@ import VehicleGeneralStep from './VehicleGeneralStep';
 import VehicleDocumentsStep from './VehicleDocumentsStep';
 import VehicleMaintenanceStep from './VehicleMaintenanceStep';
 import { getInitialVehicleData } from './getInitialVehicleData';
+import { buildVehicleDocumentUpload } from './vehicle-documents';
 import { vehicleValidationSchema } from './vehicleValidationSchema';
 
 import type { IVehiclePayload } from '../Components/type';
+import type { VehicleDocumentStepStatus } from './VehicleDocumentsStep';
 
 const VehicleFormStepper = ({
   onClose,
@@ -35,7 +39,6 @@ const VehicleFormStepper = ({
   const { currentMedium } = useSelector((state: RootState) => state.globalState);
 
   const steps = ['Basic Information', 'Documents', 'Vehicle Maintenance'];
-  const stepComponents = [VehicleGeneralStep, VehicleDocumentsStep, VehicleMaintenanceStep];
 
   const initialValues = useMemo(() => getInitialVehicleData(editData), [editData]);
 
@@ -57,7 +60,7 @@ const VehicleFormStepper = ({
     async (
       isLastStep: boolean,
       values: IVehiclePayload,
-      formik: any,
+      formik: FormikProps<IVehiclePayload>,
       setIsLoading: (val: boolean) => void,
       isSaveButton: boolean = false
     ) => {
@@ -112,39 +115,39 @@ const VehicleFormStepper = ({
             throw new Error('Vehicle ID not found. Please complete Step 1 first.');
           }
 
-          // Upload or update documents in parallel
-          if (values.documents && values.documents.length > 0) {
-            const documentPromises = values.documents
-              .filter((doc: any) => doc?.file instanceof File && doc?.requiredDocumentId)
-              .map((doc: any) => {
-                const formData = new FormData();
-                formData.append('requiredDocumentId', doc.requiredDocumentId);
-                formData.append('file', doc.file);
-                formData.append('fileName', doc.fileName || doc.file.name);
+          const drafts = values.documents ?? [];
+          const scope = { vehicleId, academicMediumId };
+          const documentErrors: NonNullable<VehicleDocumentStepStatus['documentErrors']> = {};
+          if (drafts.length > 0) {
+            const outcomes = await Promise.allSettled(
+              drafts.map(({ id, requiredDocumentId, file }) => {
+                const body = buildVehicleDocumentUpload(requiredDocumentId, file);
+                return id
+                  ? updateVehicleDocument({ ...scope, documentId: id, body }).unwrap()
+                  : uploadVehicleDocument({ ...scope, body }).unwrap();
+              })
+            );
+            outcomes.forEach((outcome, index) => {
+              if (outcome.status === 'rejected') {
+                documentErrors[drafts[index].requiredDocumentId] = parseApiProblemDetail(
+                  outcome.reason
+                ).detail;
+              }
+            });
+            await formik.setValues(
+              {
+                ...values,
+                documents: drafts.filter(
+                  ({ requiredDocumentId }) => documentErrors[requiredDocumentId]
+                ),
+              },
+              false
+            );
+            formik.setStatus({ documentErrors });
+            if (Object.keys(documentErrors).length > 0) return;
 
-                if (doc.id) {
-                  return updateVehicleDocument({
-                    vehicleId,
-                    documentId: doc.id,
-                    academicMediumId,
-                    body: formData,
-                  }).unwrap();
-                }
-
-                return uploadVehicleDocument({
-                  vehicleId,
-                  academicMediumId,
-                  body: formData,
-                }).unwrap();
-              });
-            await Promise.all(documentPromises);
+            shikshaMitraToast.success({ message: 'Vehicle documents saved.' });
           }
-
-          shikshaMitraToast.success({
-            message: editData?.id
-              ? `Documents for "${values.registrationNo}" updated successfully.`
-              : `Documents for "${values.registrationNo}" uploaded successfully.`,
-          });
         }
         // Step 3: Vehicle Maintenance
         else if (activeStep === 2) {
@@ -244,16 +247,19 @@ const VehicleFormStepper = ({
       onSave={(isLastStep, value, formik, setIsLoading) =>
         handleSave(isLastStep, value, formik, setIsLoading, true)
       }
-      renderItem={({ formik, activeStep: step }) => {
-        const StepComponent = stepComponents[step];
-        return (
-          <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
-            <Box p={2}>
-              <StepComponent formik={formik} />
-            </Box>
-          </BackPopUpChecked>
-        );
-      }}
+      renderItem={({ formik, activeStep: step }) => (
+        <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
+          <Box p={2}>
+            {step === 0 ? (
+              <VehicleGeneralStep formik={formik} savedVehicle={editData} />
+            ) : step === 1 ? (
+              <VehicleDocumentsStep formik={formik} vehicleId={vehicleId} />
+            ) : (
+              <VehicleMaintenanceStep formik={formik} />
+            )}
+          </Box>
+        </BackPopUpChecked>
+      )}
     />
   );
 };

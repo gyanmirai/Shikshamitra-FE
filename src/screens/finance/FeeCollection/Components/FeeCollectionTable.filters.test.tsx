@@ -33,6 +33,17 @@ vi.mock('src/redux/service', async () => {
           });
         }
         requests.completed.push(args);
+        if (args.url === '/finance/work-context') {
+          return {
+            data: {
+              academicYearId: 'year',
+              canViewAllTenant: false,
+              scopeOptions: ['division-a', 'division-b'].map((divisionId) => ({
+                boardId: 'gseb', mediumId: 'english', standardId: 'class-3', divisionId,
+              })),
+            },
+          };
+        }
         if (args.url.includes('/standards')) {
           return {
             data: [
@@ -68,6 +79,7 @@ vi.mock('src/redux/service', async () => {
 });
 
 vi.mock('src/components/adaptive-three-dots-actions', () => ({ default: () => null }));
+vi.mock('src/screens/finance/components/FinanceInsights', () => ({ FinanceInsights: () => null }));
 vi.mock('@mui/material', () => ({
   Box: ({ children }: any) => <div>{children}</div>,
   Card: ({ children }: any) => <div>{children}</div>,
@@ -155,7 +167,7 @@ function setup() {
 }
 
 async function selectClass() {
-  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Class' })).toBeEnabled());
+  await screen.findByRole('option', { name: 'Class 3' });
   fireEvent.change(screen.getByRole('combobox', { name: 'Class' }), {
     target: { value: 'class-3' },
   });

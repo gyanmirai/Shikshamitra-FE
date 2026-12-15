@@ -29,11 +29,13 @@ export default function SetupWizard({
     saving,
     error,
     conflict,
-    command,
+    createUser,
     form,
     step,
     navigate,
     reload,
+    reloadFailed,
+    retry,
     exit,
     next,
     savedDraft,
@@ -104,17 +106,19 @@ export default function SetupWizard({
             severity="error"
             action={
               conflict ? (
-                <Button color="inherit" onClick={() => reload()}>
+                <Button color="inherit" loading={blocking} disabled={disabled} onClick={reload}>
                   Reload
                 </Button>
               ) : (
-                <Button color="inherit" onClick={() => navigate(step)}>
+                <Button color="inherit" loading={blocking} disabled={disabled} onClick={retry}>
                   Retry
                 </Button>
               )
             }
           >
-            {error}
+            {reloadFailed
+              ? 'Unable to reload saved setup. Your entries are still here. Try Reload again.'
+              : error}
           </Alert>
         )}
         <Box inert={disabled} sx={{ opacity: disabled ? 0.65 : 1 }}>
@@ -122,14 +126,7 @@ export default function SetupWizard({
           {step === 1 && <ProfileStep form={form} schoolCode={progress.schoolCode} />}
           {step === 2 && <YearStep form={form} />}
           {step === 3 && <StructureStep form={form} />}
-          {step === 4 && (
-            <UsersStep
-              progress={progress}
-              onCreate={async (input) => {
-                await command('users', input, form.values);
-              }}
-            />
-          )}
+          {step === 4 && <UsersStep progress={progress} onCreate={createUser} />}
           {step === 5 && <SchoolIdentityStep />}
           {step === 6 && (
             <ReviewStep

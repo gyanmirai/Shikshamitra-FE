@@ -1,8 +1,24 @@
-import { accountSettingHistoryRequest, type AccountSettingHistoryQuery } from '../accountSettingHistoryQuery';
-
-import { financeModuleType } from 'src/redux/tagTypes';
+import { incomeType, expenseType, financeModuleType } from 'src/redux/tagTypes';
 
 import { financeModuleApi } from '../financeModuleApi';
+import {
+  accountSettingHistoryRequest,
+  type AccountSettingHistoryQuery,
+} from '../accountSettingHistoryQuery';
+
+export interface BankAccountVersionImpact {
+  updatableIncomeCount: number;
+  updatableExpenseCount: number;
+  updatableUseCount: number;
+  existingUsesToken?: string | null;
+}
+
+export interface BankAccountExistingUsesUpdate {
+  updateExistingUses: true;
+  expectedExistingUseCount: number;
+  existingUsesToken: string;
+  existingUsesChangeReason: string;
+}
 
 export const bankAccountApi = financeModuleApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -40,6 +56,17 @@ export const bankAccountApi = financeModuleApi.injectEndpoints({
       query: (id: string) => ({ url: `/bank-accounts/${id}`, method: 'GET' }),
       providesTags: [financeModuleType.bankAccount],
     }),
+    getBankAccountVersionImpact: builder.query<
+      BankAccountVersionImpact,
+      { id: string; bankName: string }
+    >({
+      query: ({ id, bankName }) => ({
+        url: `/bank-accounts/${id}/version-impact`,
+        method: 'GET',
+        params: { bankName },
+      }),
+      providesTags: [financeModuleType.bankAccount],
+    }),
     postBankAccount: builder.mutation({
       query: ({ academicYearId, body }) => ({
         url: '/bank-accounts',
@@ -57,7 +84,18 @@ export const bankAccountApi = financeModuleApi.injectEndpoints({
         method: 'PUT',
         body,
       }),
-      invalidatesTags: [financeModuleType.bankAccount],
+      invalidatesTags: (_, error, { body }) => {
+        if (error) return [];
+        return body.updateExistingUses
+          ? [
+              financeModuleType.bankAccount,
+              financeModuleType.incomeTracking,
+              financeModuleType.expenseDetails,
+              incomeType.income,
+              expenseType.expense,
+            ]
+          : [financeModuleType.bankAccount];
+      },
     }),
     deleteBankAccount: builder.mutation({
       query: (bankAccountId: string) => ({
@@ -74,8 +112,17 @@ export const bankAccountApi = financeModuleApi.injectEndpoints({
       }),
       invalidatesTags: [financeModuleType.bankAccount],
     }),
+    setDefaultBankAccount: builder.mutation<unknown, { id: string; concurrencyStamp: string }>({
+      query: ({ id, concurrencyStamp }) => ({
+        url: `/bank-accounts/${id}/default`,
+        method: 'PUT',
+        body: { concurrencyStamp },
+      }),
+      invalidatesTags: [financeModuleType.bankAccount],
+    }),
     getBankAccountVersions: builder.query({
-      query: (input: AccountSettingHistoryQuery) => accountSettingHistoryRequest('bank-accounts', input),
+      query: (input: AccountSettingHistoryQuery) =>
+        accountSettingHistoryRequest('bank-accounts', input),
       providesTags: [financeModuleType.bankAccount],
     }),
   }),
@@ -86,9 +133,11 @@ export const {
   useGetBankAccountQuery,
   useGetBankAccountByIdQuery,
   useLazyGetBankAccountByIdQuery,
+  useGetBankAccountVersionImpactQuery,
   usePostBankAccountMutation,
   usePutBankAccountMutation,
   useDeleteBankAccountMutation,
   usePatchBankAccountStatusMutation,
+  useSetDefaultBankAccountMutation,
   useGetBankAccountVersionsQuery,
 } = bankAccountApi;

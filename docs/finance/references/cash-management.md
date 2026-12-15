@@ -3,7 +3,7 @@ module: finance
 domain: cash-management
 content_type: Reference
 status: active
-updated_on: 2026-11-26
+updated_on: 2026-12-11
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -20,15 +20,19 @@ Finance / Accounts / Cash Management at `/finance/accounts/cash-management` requ
 The globally selected academic year owns the available cash balance. Board, dependent Medium,
 Date range, search and column filters affect the displayed records and activity metrics. The shared
 `CustomDateRangePicker` starts with the current month when it belongs to the academic year, or the
-first academic month otherwise. Saved month links remain valid. Clear date range shows all dates.
-Changing Board clears Medium, and changing a display filter resets pagination. Filters, sorting,
-search and page selection remain URL-backed.
+first academic month otherwise. Saved month links remain valid. Select All dates inside the calendar
+to clear the draft date range. Changing Board clears the draft Medium selection. Clear resets the
+three popover fields, and Apply updates the table and returns to the first page. Closing the popover
+discards pending edits. Filters, sorting, search and page selection remain URL-backed.
 
-The header shows Collected, Spent, Deposited and Academic-year cash available. The available amount
-and Deposit cash action use the academic-year balance across all pages and display filters.
-View expenses opens a paged drawer with the cash expense allocations behind Spent and carries
-the current date and source filters. Monetary table values are right-aligned. The table shows
-receipt/source, payer, collected, deposited, remaining cash, receiving bank and collection date,
+The header shows Collected, Spent, Deposited and Academic-year cash available first. View expenses
+and Deposit cash are right-aligned, followed by the filter icon. The icon opens a popover with
+Board, Medium and Date range. The available amount and Deposit cash action use the academic-year
+balance across all pages and display filters.
+View expenses opens a paged drawer with one row per cash expense or paid cash refund. Multi-receipt
+payments list the matching receipts together. Refunds recorded without a receipt show **No linked source**.
+The drawer follows the current date and source filters. Amounts are right-aligned. The register shows
+receipt/source, payer, collected, remaining cash, receiving bank and collection date,
 with optional legacy transit through Columns. Row activation opens the shared details drawer.
 
 ## Deposit cash
@@ -60,6 +64,7 @@ balances; cash and register queries refresh after the mutation. Non-cash payment
 their existing evidence requirements. Manual cash Income remains held cash until deposited.
 
 Cash details retain collection evidence, amounts, bank deposits, notes and expense allocations.
+Bank Account Transactions and Incomes show a direct deposit under its batch reference. Open its View action to inspect the receipt references, payers and amounts included in the deposit.
 They have no approval action, approval status, or individual deposit button. Eligible legacy
 in-transit deposits retain bank-credit confirmation under the exact Reconcile grant and server
 capability; this does not introduce another step for new bulk deposits.

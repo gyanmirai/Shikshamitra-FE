@@ -8,13 +8,16 @@ import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceArchiveMessage } from 'src/screens/finance/components/FinanceArchiveMessage';
+import { FINANCE_ARCHIVE_AUDIT_NOTE } from 'src/screens/finance/components/finance-archive';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { Stack, Button, Typography } from '@mui/material';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
-import { Box, Stack, Button, TextField, Typography } from '@mui/material';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { usePatchConcessionTypeStatusMutation } from 'src/redux/finance/concessionType';
+
 
 import type { IConcessionTypeForm, IConcessionTableProps } from '../type';
 
@@ -64,11 +67,9 @@ const ConcessionTypeTable: React.FC<IConcessionTableProps> = ({
 
   const statusConfirm = useBoolean();
   const [statusData, setStatusData] = useState<null | IConcessionTypeForm>(null);
-  const [deactivationReason, setDeactivationReason] = useState('');
 
   const handleOpenStatusConfirm = (row: IConcessionTypeForm) => {
     setStatusData(row);
-    setDeactivationReason('');
     statusConfirm.onTrue();
   };
 
@@ -203,7 +204,7 @@ const ConcessionTypeTable: React.FC<IConcessionTableProps> = ({
                         label: `Delete ${concessionType.name}`,
                         icon: GlobalIcons.delete,
                         color: 'error.main',
-                        disabled: !canDeleteConcessionType(concessionType),
+
                         tooltip: canDeleteConcessionType(concessionType)
                           ? `Delete ${concessionType.name}`
                           : 'This concession type is in use and cannot be deleted.',
@@ -261,22 +262,22 @@ const ConcessionTypeTable: React.FC<IConcessionTableProps> = ({
         wrapperProps={{ sx: { flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' } }}
         tableContainerProps={{ sx: { height: 1 } }}
         isLoading={isLoading}
-        noDataText={
-          <>
-            No concession types found.
-            {canAdd ? (
-              <Button
-                size="small"
-                variant="text"
-                onClick={() => {
-                  addConcessionType.onTrue();
-                  setEditData(null);
-                }}
-              >
-                Add Concession Type
-              </Button>
-            ) : null}
-          </>
+        noDataText="No concession types found."
+        emptyAction={
+          canAdd ? (
+            <Button
+              size="small"
+              color="inherit"
+              variant="contained"
+              startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+              onClick={() => {
+                setEditData(null);
+                addConcessionType.onTrue();
+              }}
+            >
+              Concession Type
+            </Button>
+          ) : undefined
         }
         columns={columns}
         data={tableData || []}
@@ -293,63 +294,45 @@ const ConcessionTypeTable: React.FC<IConcessionTableProps> = ({
         onServerSearch={onServerSearch}
         searchFieldProps={{ placeholder: 'Search' }}
       />
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={statusConfirm.value}
+        icon={nextStatus ? 'info' : 'warning'}
         disableCancel={isStatusLoading}
         disableEscapeKeyDown={isStatusLoading}
-        disableBackdropClick={isStatusLoading}
+        disableBackdropClick={!nextStatus || isStatusLoading}
         onClose={() => {
           if (isStatusLoading) return;
           statusConfirm.onFalse();
           setStatusData(null);
-          setDeactivationReason('');
         }}
-        title={nextStatus ? 'Restore Concession Type' : 'Archive Concession Type'}
+        title={nextStatus ? 'Restore Concession Type' : 'Archive Concession Type?'}
         content={
           <Stack spacing={2}>
-            <Typography variant="body2">
-              {nextStatus ? 'Restore' : 'Archive'}{' '}
-              <Box component="span" fontWeight="bold" color="text.primary">
-                {statusData?.name}
-              </Box>
-              ?
-            </Typography>
-            {!nextStatus && (
-              <>
-                <Typography variant="body2" color="text.secondary">
-                  Existing concession requests will keep this type. It will be hidden from new
-                  requests until you restore it.
-                </Typography>
-                <TextField
-                  fullWidth
-                  multiline
-                  minRows={2}
-                  size="small"
-                  label="Archive reason"
-                  required
-                  value={deactivationReason}
-                  onChange={(event) => setDeactivationReason(event.target.value)}
-                />
-              </>
+            {nextStatus ? (
+              <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                Restore <strong>{statusData?.name}</strong>?
+              </Typography>
+            ) : (
+              <FinanceArchiveMessage name={statusData?.name} />
             )}
           </Stack>
         }
         action={
           <LoadingButton
+            type="button"
             startIcon={<Iconify icon={nextStatus ? 'mdi:restore' : 'mdi:archive-outline'} />}
             loading={isStatusLoading}
             variant="contained"
-            color={nextStatus ? 'primary' : 'warning'}
+            color="inherit"
             size="small"
-            disabled={!nextStatus && !deactivationReason.trim()}
             onClick={async () => {
-              if (!statusData) return;
+              if (!statusData || isStatusLoading) return;
               try {
                 await patchConcessionTypeStatus({
                   id: statusData.id,
                   body: {
                     isActive: nextStatus,
-                    deactivationReason: nextStatus ? null : deactivationReason.trim(),
+                    deactivationReason: nextStatus ? null : FINANCE_ARCHIVE_AUDIT_NOTE,
                     concurrencyStamp: statusData.concurrencyStamp,
                   },
                 }).unwrap();
@@ -358,10 +341,7 @@ const ConcessionTypeTable: React.FC<IConcessionTableProps> = ({
                 });
                 statusConfirm.onFalse();
                 setStatusData(null);
-                setDeactivationReason('');
               } catch (error) {
-                // Keep the dialog open so the user can correct the reason or refresh
-                // after a concurrency/status conflict.
                 const parsed = parseApiProblemDetail(error);
                 shikshaMitraToast.error({
                   message: parsed.detail || 'Unable to change concession type status.',

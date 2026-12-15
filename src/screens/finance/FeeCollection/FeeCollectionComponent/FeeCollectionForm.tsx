@@ -63,7 +63,7 @@ import SelectedCollectionItems from './SelectedCollectionItems';
 import FeeCollectionFormSkeleton from './FeeCollectionFormSkeleton';
 import FeeCollectionOutcomePanel from './FeeCollectionOutcomePanel';
 import { resolveCollectionItems } from './collectionAllocationOrder';
-import { collectionPaymentDetails } from './collectionPaymentDetails';
+import { collectionPaymentDetails, collectionPaymentCommandDetails } from './collectionPaymentDetails';
 import { useFinancePermissions } from '../../hooks/useFinancePermissions';
 import { paymentMethodsConfig } from '../Components/paymentConfigMethods';
 import FeeCollectionPreviewDialog from './preview/FeeCollectionPreviewDialog';
@@ -221,6 +221,7 @@ const FeeCollectComponentForm = ({
   onCancel,
   academicYear,
   collectionAdapter,
+  closeOnSuccess = false,
   onBusyChange,
   onDirtyChange,
 }: {
@@ -228,6 +229,7 @@ const FeeCollectComponentForm = ({
   onCancel?: (e: any, isSubmit: boolean) => void;
   academicYear?: FeeCollectionAcademicYear;
   collectionAdapter?: FeeCollectionAdapter;
+  closeOnSuccess?: boolean;
   onBusyChange?: (busy: boolean) => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) => {
@@ -243,6 +245,10 @@ const FeeCollectComponentForm = ({
   const [filters, setFilters] = useState<FeeLedgerFilters>(FEE_LEDGER_INITIAL_FILTERS);
   const selectionOwnership = useRef(createSelectionOwnership());
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [reviewedPayment, setReviewedPayment] = useState<{
+    contextKey: string;
+    command: Omit<CollectFeeInput, 'idempotencyKey' | 'studentId'>;
+  } | null>(null);
   const [expandedSummaryGroups, setExpandedSummaryGroups] = useState({
     fees: false,
     charges: false,
@@ -315,6 +321,13 @@ const FeeCollectComponentForm = ({
     student?.name?.trim() ||
     '';
   const contextKey = `${collectionAdapter?.contextKey ?? studentRecord?.id ?? ''}:${currentYear?.id ?? ''}`;
+  const receiptPreviewInput = useMemo(
+    () =>
+      !isAdaptedContext && reviewedPayment?.contextKey === contextKey && studentRecord?.id
+        ? { ...reviewedPayment.command, studentId: String(studentRecord.id) }
+        : undefined,
+    [contextKey, isAdaptedContext, reviewedPayment, studentRecord?.id]
+  );
 
   const {
     data: bankAccountsData,
@@ -759,7 +772,7 @@ const FeeCollectComponentForm = ({
       const totalPaise = toPaise(total);
       const paidPaise = toPaise(Number.isNaN(paid) ? 0 : paid);
       if (totalPaise > 0 && paidPaise > totalPaise) {
-        errors.payment = { amount: `Amount cannot exceed ₹${formatNumber(totalPaise / 100)}` };
+        errors.payment = { amount: `Amount cannot exceed ${formatNumber(totalPaise / 100, 'INR')}` };
       }
 
       const activeMethodFields =
@@ -818,9 +831,29 @@ const FeeCollectComponentForm = ({
         missingCollectionBank
       )
         return;
+      setReviewedPayment(null);
       setPreviewOpen(true);
     },
   });
+
+  const defaultBankId = bankAccountsData?.bankAccounts.find(
+    (account: { isDefault?: boolean }) => account.isDefault
+  )?.id;
+  const { setFieldValue: setCollectionFieldValue } = formik;
+  const paymentMethod = formik.values.payment.paymentMethod;
+  const receivingBank = formik.values.payment.details.bankAccount;
+  const receivingBankTouched = formik.touched.payment?.details?.bankAccount;
+  useEffect(() => {
+    if (
+      defaultBankId && paymentMethod && paymentMethod !== 'Cash' && !receivingBank &&
+      !receivingBankTouched && !bankAccountsFetching && !bankAccountsError && !adaptedOutcomeUnresolved
+    ) {
+      void setCollectionFieldValue('payment.details.bankAccount', defaultBankId, false);
+    }
+  }, [
+    defaultBankId, paymentMethod, receivingBank, receivingBankTouched, bankAccountsFetching,
+    bankAccountsError, adaptedOutcomeUnresolved, setCollectionFieldValue,
+  ]);
 
   const missingCollectionBank = isFinancePrerequisiteMissing({
     options: bankAccountsData?.bankAccounts,
@@ -1033,7 +1066,7 @@ const FeeCollectComponentForm = ({
       amount: receivedAmount,
       details: Object.fromEntries(
         Object.entries(
-          collectionPaymentDetails(
+          collectionPaymentCommandDetails(
             formik.values.payment.paymentMethod,
             formik.values.payment.details
           )
@@ -1088,8 +1121,7 @@ const FeeCollectComponentForm = ({
   };
 
   // Cash settles immediately; every non-cash collection awaits finance verification.
-  const prepareCollectionCommand = (): Omit<CollectFeeInput, 'studentId'> => {
-    if (submissionRef.current?.contextKey === contextKey) return submissionRef.current.command;
+  const buildCollectionCommand = (): Omit<CollectFeeInput, 'idempotencyKey' | 'studentId'> => {
     const receivedAmount = Number(String(formik.values.payment.amount || 0).replace(/[₹,\s]/g, ''));
 
     const paymentMethodNum = Number(
@@ -1104,6 +1136,9 @@ const FeeCollectComponentForm = ({
       feeHeadMap,
       receivedAmount
     );
+    if (toPaise(receivedAmount) <= 0 || toPaise(allocation.allocatedAmount) !== toPaise(receivedAmount)) {
+      throw new Error('The payment amount must match the total allocated to fees and charges.');
+    }
 
     const dueFeePayments = allocation.allocatedRows
       .filter((r): r is AllocatedFeeRow => r.type === 'fee' && r.principalPaidAmount > 0)
@@ -1151,7 +1186,7 @@ const FeeCollectComponentForm = ({
         amount: r.paidAmount,
       }));
 
-    return withIdempotencyKey({
+    return {
       academicYearId: currentYear?.id ?? '',
       notes: formik.values.remarks ?? undefined,
       paymentConfirmed: paymentMethodNum >= 3 ? false : undefined,
@@ -1168,7 +1203,7 @@ const FeeCollectComponentForm = ({
       lateFeePayments,
       chargePayments,
       payments: buildPaymentPayload(paymentMethodNum, receivedAmount),
-    });
+    };
   };
 
   const handleRecordPayment = async () => {
@@ -1178,7 +1213,15 @@ const FeeCollectComponentForm = ({
     setSubmitting(true);
     setCollectionError(null);
     try {
-      const collectResponse = await submitCollection(prepareCollectionCommand());
+      const collectResponse = await submitCollection(
+        submissionRef.current?.contextKey === contextKey
+          ? submissionRef.current.command
+          : withIdempotencyKey(
+              reviewedPayment?.contextKey === contextKey
+                ? reviewedPayment.command
+                : buildCollectionCommand()
+            )
+      );
 
       const receiptCount =
         Number(Boolean(collectResponse.feeReceiptId)) +
@@ -1195,7 +1238,7 @@ const FeeCollectComponentForm = ({
       });
       submissionRef.current = null;
       setCollectionOutcomeUncertain(false);
-      if (!collectionAdapter) {
+      if (!collectionAdapter || closeOnSuccess) {
         setPreviewOpen(false);
         resetCollectedDraft();
         onCancel?.(null, true);
@@ -2088,9 +2131,10 @@ const FeeCollectComponentForm = ({
                               })
                             )}
                             isLoading={isBankAccountsBusy}
-                            onChange={(value) =>
-                              formik.setFieldValue('payment.details.bankAccount', value)
-                            }
+                            onChange={(value) => {
+                              void formik.setFieldTouched('payment.details.bankAccount', true, false);
+                              void formik.setFieldValue('payment.details.bankAccount', value);
+                            }}
                             error={Boolean(
                               formik.touched.payment?.details?.bankAccount &&
                               formik.errors.payment?.details?.bankAccount
@@ -2434,8 +2478,8 @@ const FeeCollectComponentForm = ({
           {showOverAllocationWarning && (
             <Box sx={{ width: 1 }}>
               <Typography variant="caption" color="error" textAlign="center">
-                Total allocated <strong>(₹ {formatNumber(totalAllocated)})</strong> exceeds the
-                payable amount <strong>(₹{formatNumber(finalAmount)})</strong>. Please reduce
+                Total allocated <strong>({formatNumber(totalAllocated, 'INR')})</strong> exceeds the
+                payable amount <strong>({formatNumber(finalAmount, 'INR')})</strong>. Please reduce
                 payment amounts.
               </Typography>
             </Box>
@@ -2467,7 +2511,6 @@ const FeeCollectComponentForm = ({
             variant="contained"
             size="small"
             loading={collectLoading && !previewOpen}
-            loadingPosition="start"
             onClick={(e: any) => formik.handleSubmit(e)}
             startIcon={<Iconify icon={GlobalIcons.submit} width={18} />}
           >
@@ -2499,9 +2542,21 @@ const FeeCollectComponentForm = ({
         bankAccounts={bankAccountOptions}
         open={previewOpen}
         onClose={() => {
-          if (!submissionInFlight.current) setPreviewOpen(false);
+          if (!submissionInFlight.current) {
+            setReviewedPayment(null);
+            setPreviewOpen(false);
+          }
         }}
         onConfirm={handleRecordPayment}
+        receiptPreviewInput={receiptPreviewInput}
+        onPreviewReceipt={
+          !isAdaptedContext && studentRecord?.id
+            ? () => {
+                if (!receiptPreviewInput)
+                  setReviewedPayment({ contextKey, command: buildCollectionCommand() });
+              }
+            : undefined
+        }
         loading={collectLoading}
         formValues={allocationFormValues}
         student={collectionDisplayStudent(formData) ?? student}

@@ -40,6 +40,7 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
   default: () => [mocks.save, { isLoading: false }],
 }));
 vi.mock('src/redux/finance/refundPolicy', () => ({
+  useGetRefundPoliciesQuery: () => ({}),
   useGetRefundPolicyByIdQuery: () => ({ currentData: mocks.detail }),
   useGetRefundPolicyImpactQuery: () => ({}),
   useCreateRefundPolicyMutation: vi.fn(),
@@ -136,7 +137,8 @@ describe('policy prerequisite lifecycle', () => {
     );
     expect(mocks.refetchHeads).not.toHaveBeenCalled();
   });
-  it('refreshes proration heads without resetting policy identity or erasing existing rules', async () => {
+  it('keeps saved proration rules and lets staff configure new fee heads after a lookup refresh', async () => {
+    mocks.heads = [{ id: 'existing-active-head', name: 'Active tuition' }];
     mocks.detail = {
       policyName: 'Saved terms',
       academicYearId: 'year',
@@ -159,18 +161,46 @@ describe('policy prerequisite lifecycle', () => {
         editData: { id: 'saved', status: 'Draft' } as any,
       })
     );
-    expect(result.current.formik.values.feeHeadRules[0].feeHeadId).toBe('inactive');
+    expect(result.current.formik.values.feeHeadRules.map((rule) => rule.feeHeadId)).toEqual([
+      'existing-active-head',
+      'inactive',
+    ]);
     expect(result.current.prerequisites).toEqual([]);
     await act(async () => {
       await result.current.formik.setFieldValue('policyName', 'Unsaved terms');
     });
     mocks.heads = [{ id: 'new', name: 'New tuition' }];
     rerender();
-    await waitFor(() => expect(result.current.formik.values.feeHeadRules).toHaveLength(2));
     expect(result.current.formik.values.policyName).toBe('Unsaved terms');
-    expect(
-      result.current.formik.values.feeHeadRules.some((rule) => rule.feeHeadId === 'inactive')
-    ).toBe(true);
+    expect(result.current.formik.values.feeHeadRules.map((rule) => rule.feeHeadId)).toEqual([
+      'new',
+      'existing-active-head',
+      'inactive',
+    ]);
+    await act(async () => {
+      await result.current.formik.setFieldValue('feeHeadRules[0].ruleType', 'DailyProration');
+      await result.current.formik.setFieldValue('feeHeadRules[0].configuration', {
+        calculationBasis: 'CalendarDays',
+      });
+      await result.current.formik.setFieldValue('feeHeadRules[2].ruleType', 'NoProration');
+    });
+    await act(async () => {
+      await result.current.handleCustomSubmit();
+    });
+    expect(result.current.versionReview).toBeTruthy();
+    await act(async () => {
+      await result.current.versionReview?.save({
+        expectedPolicyVersion: 1,
+        updateExistingUses: false,
+      });
+    });
+    expect(mocks.save).toHaveBeenCalledWith({
+      id: 'saved',
+      body: expect.objectContaining({
+        policyName: 'Unsaved terms',
+        feeHeadRules: [expect.objectContaining({ feeHeadId: 'new', ruleType: 'Daily' })],
+      }),
+    });
   });
   it('does not infer missing proration setup from a failed or fetching lookup', () => {
     mocks.fetching = true;

@@ -9,6 +9,7 @@ import {
   profileRuleValues,
   serializeProfileField,
   profileSectionRowValues,
+  pendingRegistrationFields,
   updateTypedRepeatableValue,
   removeTypedRepeatableValue,
   visibleRegistrationSections,
@@ -22,6 +23,24 @@ const choices = JSON.stringify([
 const transportRule = JSON.stringify({ field: 'transport', operator: 'Equals', value: true });
 
 describe('frozen Student profile field values', () => {
+  it('marks only visible, editable, missing required details on an updated layout', () => {
+    const fields = ['school', 'sibling', 'masked', 'bus', 'amount', 'agree'].map((code) =>
+      customField(code, 0, {
+        required: true,
+        ...(code === 'bus' && { visibilityRuleJson: transportRule }),
+      })
+    );
+    const source = customSource(
+      [customSection(fields)],
+      { amount: 0, agree: false },
+      {
+        formEditableFieldCodes: ['school', 'masked', 'bus', 'amount', 'agree'],
+        formMaskedFieldCodes: ['masked'],
+      }
+    );
+    source.definition!.id = 'version-2';
+    expect(pendingRegistrationFields(source).map((item) => item.code)).toEqual(['school']);
+  });
   it.each(['country', 'state', 'city'])(
     'shows the captured %s name without rewriting the stored answer',
     (format) => {

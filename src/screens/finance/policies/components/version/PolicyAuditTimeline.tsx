@@ -1,16 +1,15 @@
 'use client';
 
 import dayjs from 'dayjs';
-import { useMemo, useState } from 'react';
-import { Label } from 'src/components/label';
+import { useId, useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import {
   Box,
   Stack,
   Paper,
-  Button,
   Collapse,
   Accordion,
+  ButtonBase,
   Typography,
   AccordionSummary,
   AccordionDetails,
@@ -56,13 +55,19 @@ const ACTION_ICONS: Record<string, string> = {
 
 export default function PolicyAuditTimeline({
   versions,
+  totalCount = versions.length,
   valueContext,
 }: {
   versions: PolicyVersion[];
+  totalCount?: number;
   valueContext: VersionValueContext;
 }) {
+  const id = useId();
+  const singleEvent = totalCount === 1 && versions.length === 1;
   const [collapsedDates, setCollapsedDates] = useState<Set<string>>(new Set());
-  const [expandedEvents, setExpandedEvents] = useState<Set<string>>(new Set());
+  const [expandedEvents, setExpandedEvents] = useState(
+    () => new Set(singleEvent ? [versions[0].eventId] : [])
+  );
   const grouped = useMemo(
     () =>
       versions.reduce<Record<string, PolicyVersion[]>>((groups, version) => {
@@ -84,59 +89,65 @@ export default function PolicyAuditTimeline({
   };
 
   return (
-    <Stack spacing={1.5}>
+    <Stack spacing={1.75} component="section" aria-label="Recorded activity">
       {Object.entries(grouped).map(([date, entries]) => {
-        const expanded = !collapsedDates.has(date);
-        const headingId = `policy-audit-date-${date}`;
-        const contentId = `policy-audit-events-${date}`;
+        const expanded = singleEvent || !collapsedDates.has(date);
+        const headingId = `${id}-date-${date}`;
+        const contentId = `${id}-events-${date}`;
+        const dateLabel =
+          date === 'unknown' ? (
+            'Date unavailable'
+          ) : (
+            <Box component="time" dateTime={date}>
+              {dayjs(date).format('D MMM YYYY')}
+            </Box>
+          );
         return (
-          <Paper
-            key={date}
-            variant="outlined"
-            sx={{ borderRadius: 1.5, overflow: 'hidden', bgcolor: 'background.paper' }}
-          >
-            <Button
-              fullWidth
-              color="inherit"
-              id={headingId}
-              aria-expanded={expanded}
-              aria-controls={contentId}
-              onClick={() => toggleDate(date)}
-              sx={{
-                px: 2,
-                py: 1.25,
-                minHeight: 48,
-                justifyContent: 'flex-start',
-                textAlign: 'left',
-                color: 'text.primary',
-                bgcolor: 'background.neutral',
-                borderRadius: 0,
-                '&:hover': { bgcolor: 'action.hover' },
-              }}
-            >
-              <Iconify
-                icon="mdi:calendar-blank-outline"
-                width={18}
-                sx={{ color: 'text.secondary', mr: 1 }}
-              />
-              <Typography variant="subtitle2" component="span">
-                {date === 'unknown' ? 'Date unavailable' : dayjs(date).format('DD-MM-YYYY')}
-              </Typography>
-              <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1 }}>
-                {entries.length} event{entries.length === 1 ? '' : 's'}
-              </Typography>
-              <Iconify
-                icon="eva:arrow-ios-downward-fill"
-                width={18}
-                sx={{ ml: 'auto', transform: expanded ? 'rotate(180deg)' : 'none' }}
-              />
-            </Button>
+          <Stack key={date} spacing={0.75}>
+            <Typography id={headingId} variant="caption" component="h3" color="text.secondary">
+              {singleEvent ? (
+                dateLabel
+              ) : (
+                <ButtonBase
+                  type="button"
+                  aria-expanded={expanded}
+                  aria-controls={contentId}
+                  onClick={() => toggleDate(date)}
+                  sx={{
+                    width: 1,
+                    minHeight: 32,
+                    justifyContent: 'flex-start',
+                    gap: 1,
+                    borderRadius: 1,
+                    color: 'inherit',
+                    font: 'inherit',
+                    '&:hover': { bgcolor: 'action.hover' },
+                    '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main' },
+                    '@media (any-pointer: coarse)': { minHeight: 44 },
+                  }}
+                >
+                  {dateLabel}
+                  <Box component="span" aria-hidden>
+                    ·
+                  </Box>
+                  <span>
+                    {entries.length} {entries.length === 1 ? 'event' : 'events'}
+                  </span>
+                  <Iconify
+                    icon="eva:arrow-ios-downward-fill"
+                    width={16}
+                    sx={{ ml: 'auto', transform: expanded ? 'rotate(180deg)' : 'none' }}
+                  />
+                </ButtonBase>
+              )}
+            </Typography>
             <Collapse in={expanded} unmountOnExit>
-              <Box
+              <Paper
                 id={contentId}
                 role="region"
+                variant="outlined"
                 aria-labelledby={headingId}
-                sx={{ borderTop: 1, borderColor: 'divider' }}
+                sx={{ borderRadius: 1.5, bgcolor: 'background.paper', overflow: 'hidden' }}
               >
                 {entries.map((version, index) => {
                   const timestamp = dayjs(version.createdAt);
@@ -146,11 +157,14 @@ export default function PolicyAuditTimeline({
                   const inspected = eventExpanded ? materializePolicyVersion(version) : version;
                   const hasChanges =
                     version.snapshotJson !== undefined || version.changedFields.length > 0;
-                  const detailLabel = hasChanges ? 'recorded changes' : 'event details';
+                  const detailLabel = hasChanges ? 'changes' : 'event details';
+                  const changeReason = version.changeReason?.trim();
+                  const isPositive = action.startsWith('activat') || action.startsWith('creat');
 
                   return (
                     <Accordion
                       key={version.eventId}
+                      slots={{ heading: 'h4' }}
                       disableGutters
                       expanded={eventExpanded}
                       onChange={(_event, isExpanded) =>
@@ -170,14 +184,15 @@ export default function PolicyAuditTimeline({
                       }}
                     >
                       <AccordionSummary
-                        id={`audit-${version.eventId}`}
-                        aria-controls={`audit-changes-${version.eventId}`}
+                        id={`${id}-event-${version.eventId}`}
+                        aria-controls={`${id}-changes-${version.eventId}`}
                         expandIcon={<Iconify icon="eva:arrow-ios-downward-fill" width={18} />}
                         sx={{
-                          px: { xs: 1.5, sm: 2 },
+                          minHeight: 52,
+                          px: { xs: 1, sm: 1.5 },
                           gap: 1,
                           '& .MuiAccordionSummary-content': {
-                            my: 1.25,
+                            my: 1,
                             alignItems: 'center',
                             flexWrap: 'wrap',
                             gap: 1,
@@ -185,53 +200,76 @@ export default function PolicyAuditTimeline({
                           },
                         }}
                       >
-                        <Label
-                          color="default"
-                          startIcon={
-                            <Iconify icon={ACTION_ICONS[action] || 'mdi:history'} width={14} />
-                          }
+                        <Box
+                          component="span"
+                          sx={(theme) => ({
+                            width: 32,
+                            height: 32,
+                            borderRadius: 1,
+                            display: 'grid',
+                            placeItems: 'center',
+                            flexShrink: 0,
+                            color: isPositive ? 'success.main' : 'text.secondary',
+                            bgcolor: isPositive ? 'success.lighter' : 'background.neutral',
+                            ...(isPositive &&
+                              theme.applyStyles('dark', {
+                                bgcolor: 'success.darker',
+                                color: 'success.light',
+                              })),
+                          })}
                         >
-                          {ACTION_LABELS[action] || 'Policy changed'}
-                        </Label>
+                          <Iconify icon={ACTION_ICONS[action] || 'mdi:history'} width={17} />
+                        </Box>
+                        <Stack
+                          component="span"
+                          sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
+                        >
+                          <Typography component="span" variant="subtitle2">
+                            {ACTION_LABELS[action] || 'Policy changed'}
+                          </Typography>
+                          <Typography component="span" variant="caption" color="text.secondary">
+                            {actor}
+                            {timestamp.isValid() && (
+                              <>
+                                {' · '}
+                                <Box component="time" dateTime={timestamp.toISOString()}>
+                                  {timestamp.format('hh:mm A')}
+                                </Box>
+                              </>
+                            )}
+                          </Typography>
+                        </Stack>
                         <Typography
                           component="span"
                           variant="caption"
-                          color="text.secondary"
-                          sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
-                        >
-                          by {actor}
-                          {timestamp.isValid() && (
-                            <>
-                              {' '}
-                              • <Box component="span">{timestamp.format('hh:mm A')}</Box>
-                            </>
-                          )}
-                        </Typography>
-                        <Typography
-                          component="span"
-                          variant="caption"
-                          color="text.secondary"
-                          sx={{ ml: 'auto', whiteSpace: 'nowrap' }}
+                          color="text.primary"
+                          sx={{ ml: 'auto', maxWidth: '40%', fontWeight: 'fontWeightMedium' }}
                         >
                           {eventExpanded ? `Hide ${detailLabel}` : `View ${detailLabel}`}
                         </Typography>
                       </AccordionSummary>
-                      <AccordionDetails sx={{ p: 2, borderTop: 1, borderColor: 'divider' }}>
-                        <Typography variant="caption" color="text.secondary" display="block">
-                          Change reason
-                        </Typography>
-                        <Typography
-                          variant="body2"
-                          sx={{ mt: 0.5, mb: 2, overflowWrap: 'anywhere' }}
-                        >
-                          {version.changeReason || 'No reason recorded'}
-                        </Typography>
+                      <AccordionDetails
+                        sx={{ px: { xs: 1, sm: 1.5 }, pl: { sm: 6.5 }, pt: 0, pb: 1 }}
+                      >
+                        {changeReason && (
+                          <Box sx={{ mb: 1 }}>
+                            <Typography variant="caption" color="text.secondary" display="block">
+                              Change reason
+                            </Typography>
+                            <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                              {changeReason}
+                            </Typography>
+                          </Box>
+                        )}
                         {eventExpanded &&
                           (hasChanges ? (
                             <VersionDiffTable
                               selectedVersion={inspected}
                               valueContext={valueContext}
                               showSummary={false}
+                              showChangesHeading={false}
+                              compact
+                              noChangesMessage="No changes recorded"
                             />
                           ) : (
                             <Typography variant="body2" color="text.secondary">
@@ -242,9 +280,9 @@ export default function PolicyAuditTimeline({
                     </Accordion>
                   );
                 })}
-              </Box>
+              </Paper>
             </Collapse>
-          </Paper>
+          </Stack>
         );
       })}
     </Stack>

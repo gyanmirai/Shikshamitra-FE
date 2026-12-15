@@ -105,11 +105,11 @@ const mount = (data = preview, committed = false) =>
 describe('assignment review evidence', () => {
   it('shows canonical totals, skipped heads and every installment without hidden paging', () => {
     mount();
-    expect(screen.getByText('Final amount').nextElementSibling).toHaveTextContent('₹ 1,000');
-    expect(screen.getByText('Total fees').nextElementSibling).toHaveTextContent('₹ 1,200');
+    expect(screen.getByText('Total fees').nextElementSibling).toHaveTextContent('₹ 1,000');
+    expect(screen.getByText('Scheduled fees').nextElementSibling).toHaveTextContent('₹ 1,200');
     expect(screen.getByText('Proration reduction').nextElementSibling).toHaveTextContent('₹ 200');
     expect(screen.getByRole('group', { name: 'Assignment total calculation' })).toHaveTextContent(
-      /Total fees\s*₹ 1,200\s*−\s*Proration reduction\s*₹ 200\s*=\s*Final amount\s*₹ 1,000/
+      /Scheduled fees\s*₹ 1,200\s*−\s*Proration reduction\s*₹ 200\s*=\s*Total fees\s*₹ 1,000/
     );
     expect(screen.queryByText('Before service adjustment')).not.toBeInTheDocument();
     expect(screen.queryByText('Service reduction')).not.toBeInTheDocument();
@@ -126,13 +126,13 @@ describe('assignment review evidence', () => {
     expect(tuition).toHaveAccessibleDescription('01 Apr 2026 – 31 Mar 2027');
     expect(within(tuition).getByText('01 Apr 2026 – 31 Mar 2027')).toBeVisible();
     fireEvent.click(tuition);
-    const schedule = within(screen.getByRole('table', { name: 'Tuition installments' }));
+    const schedule = within(screen.getByRole('table', { name: 'Tuition installments table' }));
     expect(schedule.getAllByRole('row')).toHaveLength(13);
     expect(schedule.getByText('Installment 12')).toBeInTheDocument();
     expect(schedule.getByRole('columnheader', { name: 'Service dates' })).toBeVisible();
     expect(
       within(schedule.getByRole('row', { name: /^Installment 1 / })).getByRole('cell', {
-        name: '05 Apr 2026 – 30 Apr 2026',
+        name: '05 - 30 Apr 2026',
       })
     ).toBeVisible();
     expect(
@@ -220,13 +220,17 @@ describe('assignment review evidence', () => {
     mount();
     const schedule = screen.getByRole('button', { name: 'View Tuition installments' });
     expect(schedule).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('table', { name: 'Tuition installments' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('table', { name: 'Tuition installments table' })
+    ).not.toBeInTheDocument();
     fireEvent.click(schedule);
     expect(schedule).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('table', { name: 'Tuition installments' })).toBeVisible();
+    expect(screen.getByRole('table', { name: 'Tuition installments table' })).toBeVisible();
     fireEvent.click(schedule);
-    expect(screen.queryByRole('table', { name: 'Tuition installments' })).not.toBeInTheDocument();
-    expect(screen.getByText('Final amount')).toBeVisible();
+    expect(
+      screen.queryByRole('table', { name: 'Tuition installments table' })
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('Total fees')).toBeVisible();
     expect(screen.getByText('School collection')).toBeVisible();
   });
 
@@ -237,7 +241,7 @@ describe('assignment review evidence', () => {
     expect(screen.getByText('Recorded amount')).toBeInTheDocument();
     expect(screen.queryByText('Daily proration')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'View Tuition installments' }));
-    const schedule = within(screen.getByRole('table', { name: 'Tuition installments' }));
+    const schedule = within(screen.getByRole('table', { name: 'Tuition installments table' }));
     expect(schedule.getByRole('columnheader', { name: 'Paid' })).toBeInTheDocument();
     expect(schedule.getByRole('columnheader', { name: 'Outstanding' })).toBeInTheDocument();
     expect(schedule.getAllByText('₹ 30')).toHaveLength(12);

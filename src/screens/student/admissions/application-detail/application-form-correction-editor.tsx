@@ -1,6 +1,6 @@
 'use client';
 
-import type { Ref } from 'react';
+import type { Ref, ComponentProps } from 'react';
 import type {
   AdmissionApplication,
   AdmissionApplicationForm,
@@ -37,8 +37,8 @@ import {
 } from './application-form-correction-model';
 
 export function ApplicationFormCorrectionEditor({
-  application,
-  form,
+  application: latestApplication,
+  form: latestForm,
   allowed,
   canRetry = true,
   blockedReason,
@@ -47,6 +47,14 @@ export function ApplicationFormCorrectionEditor({
   onRefresh,
   frameCloseRef,
   onFrameBusyChange,
+  inline = false,
+  fixedActionFooter = false,
+  refreshing = false,
+  resumeStepKey,
+  renderToolbarActions,
+  sectionActions,
+  reopen,
+  onDraftStateChange,
 }: {
   application: AdmissionApplication;
   form: AdmissionApplicationForm;
@@ -58,7 +66,21 @@ export function ApplicationFormCorrectionEditor({
   onRefresh: () => void;
   frameCloseRef?: Ref<() => void>;
   onFrameBusyChange?: (busy: boolean) => void;
+  inline?: boolean;
+  fixedActionFooter?: boolean;
+  refreshing?: boolean;
+  resumeStepKey?: string;
+  renderToolbarActions?: ComponentProps<typeof ApplicationRuntimeForm>['renderToolbarActions'];
+  sectionActions?: ComponentProps<typeof ApplicationRuntimeForm>['sectionActions'];
+  reopen?: { loading: boolean; run: () => void };
+  onDraftStateChange?: (state: { dirty: boolean; busy: boolean; unconfirmed: boolean }) => void;
 }) {
+  // The revision owned by the inline workspace resets this snapshot explicitly.
+  // A background refetch must not update the concurrency stamp of an unsaved edit.
+  const [snapshot] = useState(() => ({ application: latestApplication, form: latestForm }));
+  const { application, form } = inline
+    ? snapshot
+    : { application: latestApplication, form: latestForm };
   const [initialValues] = useState(() =>
     Object.fromEntries(
       form.values.map((item) => [item.fieldCode, readAdmissionFormValue(item.valueJson)])
@@ -101,14 +123,14 @@ export function ApplicationFormCorrectionEditor({
   latestValues.current = formik.values;
   const acceptsChanges = useRef(false);
   acceptsChanges.current = allowed && !conflict && !unconfirmed;
-  const locked = saving || readingPhoto || validating;
+  const locked = saving || readingPhoto || validating || refreshing;
   const cannotSave = locked || conflict || (unconfirmed ? !canRetry : !allowed);
   const dirty = formik.dirty || Boolean(unconfirmed);
   const router = useRouter();
   const guard = useUnsavedNavigation(dirty, {
-    push: router.push,
+    push: inline ? undefined : router.push,
     blockNavigation: locked,
-    guardContextChanges: true,
+    guardContextChanges: !inline,
     onNavigationApproved: () => {
       if (unconfirmed) onRefresh();
     },
@@ -145,6 +167,15 @@ export function ApplicationFormCorrectionEditor({
   };
   useImperativeHandle(frameCloseRef, () => close);
   useEffect(() => onFrameBusyChange?.(locked), [locked, onFrameBusyChange]);
+  useEffect(
+    () =>
+      onDraftStateChange?.({
+        dirty,
+        busy: locked || reasonOpen,
+        unconfirmed: Boolean(unconfirmed),
+      }),
+    [dirty, locked, onDraftStateChange, reasonOpen, unconfirmed]
+  );
   const validate = (sectionId?: string) => {
     const next = getCorrectionValidationErrors(form.definition, latestValues.current, sectionId);
     focusRequested.current = Object.values(next).some(Boolean);
@@ -220,6 +251,7 @@ export function ApplicationFormCorrectionEditor({
       <FormBusyRegion
         busy={saving || validating}
         fillContent
+        flattenFieldset={fixedActionFooter}
         showOverlay={validating}
         label={validating ? 'Checking form…' : 'Saving…'}
       >
@@ -236,17 +268,23 @@ export function ApplicationFormCorrectionEditor({
           ].filter(Boolean)}
           fieldErrors={fieldErrors}
           correctionMode
+          inlineCorrection={inline}
+          fixedActionFooter={fixedActionFooter}
+          resumeStepKey={resumeStepKey}
+          renderToolbarActions={renderToolbarActions}
+          sectionActions={dirty ? undefined : sectionActions}
+          onRefresh={inline ? onRefresh : undefined}
           submitLabel="Save changes"
           compact
           readOnly={!allowed || conflict || Boolean(unconfirmed)}
           saving={saving}
           submitting={false}
-          canSubmitForm={!cannotSave}
+          canSubmitForm={!cannotSave && (!inline || dirty)}
           showSaveDraft={false}
           managedFormStage={false}
-          canReopen={false}
-          reopening={false}
-          onReopen={() => undefined}
+          canReopen={Boolean(reopen) && !dirty}
+          reopening={Boolean(reopen?.loading)}
+          onReopen={reopen?.run ?? (() => undefined)}
           onSave={async () => false}
           onPhotoReadingChange={setReadingPhoto}
           onValidateStep={validate}
@@ -279,16 +317,18 @@ export function ApplicationFormCorrectionEditor({
           }}
           footerActions={
             <>
-              <Button
-                size="small"
-                variant="outlined"
-                color="inherit"
-                disabled={locked}
-                onClick={close}
-                startIcon={<Iconify icon={GlobalIcons.cancel} />}
-              >
-                Cancel
-              </Button>
+              {(!inline || dirty) && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="inherit"
+                  disabled={locked}
+                  onClick={close}
+                  startIcon={<Iconify icon={GlobalIcons.cancel} />}
+                >
+                  Cancel
+                </Button>
+              )}
               {unconfirmed && (
                 <Button
                   size="small"
@@ -309,7 +349,7 @@ export function ApplicationFormCorrectionEditor({
   );
   return (
     <>
-      {frameCloseRef ? (
+      {inline || frameCloseRef ? (
         editor
       ) : (
         <ApplicationFormCorrectionFrame busy={locked} onClose={close}>

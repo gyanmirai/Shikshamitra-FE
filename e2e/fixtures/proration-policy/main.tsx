@@ -10,9 +10,12 @@ import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { api } from 'src/redux/service';
 import { financePermissions } from 'src/constants/finance-menu';
+import { useGetRefundPoliciesQuery } from 'src/redux/finance/refundPolicy';
 import { useGetProrationPoliciesQuery } from 'src/redux/finance/prorationPolicy';
+import RefundPolicyDrawer from 'src/screens/finance/policies/components/RefundPolicyDrawer';
 import ProrationPolicyDrawer from 'src/screens/finance/policies/components/ProrationPolicyDrawer';
 import ProrationPolicyWorkspace from 'src/screens/finance/policies/workspaces/ProrationPolicyWorkspace';
+import RefundPolicyWorkspace from 'src/screens/finance/policies/workspaces/RefundPolicyWorkspace';
 import { Snackbar } from 'src/components/snackbar';
 import { useFormik } from 'formik';
 import { createRoot } from 'react-dom/client';
@@ -32,14 +35,17 @@ import {
 const store = configureStore({
   reducer: {
     [api.reducerPath]: api.reducer,
-    globalState: () => ({ currentYear: { id: 'synthetic-year' } }),
+    globalState: () => ({ currentYear: { id: 'synthetic-year', name: '2026-2027' } }),
     auth: () => ({
       permissions: [
         { name: financePermissions.policies.prorationPolicyActions.activate, isGranted: true },
         { name: financePermissions.policies.prorationPolicyActions.view, isGranted: true },
         { name: financePermissions.policies.prorationPolicyActions.clone, isGranted: true },
+        { name: financePermissions.policies.refundPolicyActions.create, isGranted: true },
+        { name: financePermissions.policies.refundPolicyActions.view, isGranted: true },
       ],
     }),
+    confirmPopup: () => ({ isChanges: false }),
   },
   middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(api.middleware),
 });
@@ -192,23 +198,61 @@ function Fixture() {
   );
 }
 
-function CloneFixture() {
+function WorkspaceFixture({ refund = false }: { refund?: boolean }) {
   return (
     <Box sx={{ height: '100vh', display: 'flex', flexDirection: 'column', p: 2, gap: 1 }}>
-      <Alert severity="info">Clone verification · synthetic policies · no backend writes</Alert>
+      <Alert severity="info">Policy verification · synthetic policies · no backend writes</Alert>
       <Box sx={{ flex: 1, minHeight: 0 }}>
-        <ProrationPolicyWorkspace />
+        {refund ? <RefundPolicyWorkspace /> : <ProrationPolicyWorkspace />}
       </Box>
       <Snackbar />
     </Box>
   );
 }
 
+function PolicyFormFixture() {
+  const academicYearId = 'synthetic-year';
+  const [drawer, setDrawer] = React.useState<'proration' | 'refund' | null>(null);
+  const { data: proration } = useGetProrationPoliciesQuery({ academicYearId });
+  const { data: refund } = useGetRefundPoliciesQuery({ academicYearId });
+
+  return (
+    <Stack spacing={2} alignItems="flex-start" sx={{ p: 3 }}>
+      <Typography variant="h5">Policy form verification</Typography>
+      <Button onClick={() => setDrawer('refund')}>Open refund create drawer</Button>
+      <Button onClick={() => setDrawer('proration')}>Open proration create drawer</Button>
+      <RefundPolicyDrawer
+        open={drawer === 'refund'}
+        onClose={() => setDrawer(null)}
+        academicYearId={academicYearId}
+      />
+      <ProrationPolicyDrawer
+        open={drawer === 'proration'}
+        onClose={() => setDrawer(null)}
+        academicYearId={academicYearId}
+      />
+      {[...(refund?.items ?? []), ...(proration?.items ?? [])].map((policy) => (
+        <Typography key={policy.id}>
+          {policy.policyName} · {policy.status}{policy.isDefault ? ' · Default' : ''}
+        </Typography>
+      ))}
+      <Snackbar />
+    </Stack>
+  );
+}
+
+const scenario = new URLSearchParams(window.location.search);
 createRoot(document.getElementById('root')!).render(
   <ThemeProvider theme={createTheme(defaultSettings)}>
     <CssBaseline />
     <Provider store={store}>
-      {new URLSearchParams(window.location.search).has('clone') ? <CloneFixture /> : <Fixture />}
+      {scenario.has('review') ? (
+        <PolicyFormFixture />
+      ) : scenario.has('refund') || scenario.has('clone') ? (
+        <WorkspaceFixture refund={scenario.has('refund')} />
+      ) : (
+        <Fixture />
+      )}
     </Provider>
   </ThemeProvider>
 );

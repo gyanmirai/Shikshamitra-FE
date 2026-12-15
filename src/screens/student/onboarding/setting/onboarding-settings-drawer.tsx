@@ -11,6 +11,18 @@ import CustomTooltip from 'src/components/custom-tooltip';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import { Box, Card, Stack, Button, Drawer, Divider, IconButton, Typography, CircularProgress } from '@mui/material';
 
+export const visuallyHiddenValidationText = {
+  position: 'absolute',
+  width: '1px',
+  height: '1px',
+  m: '-1px',
+  p: 0,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+} as const;
+
 export function SettingsDrawer({
   open,
   title,
@@ -26,6 +38,7 @@ export function SettingsDrawer({
   submitLabel = 'Apply configuration',
   submitIcon = GlobalIcons.submit,
   submitDisabled = false,
+  secondaryAction,
   onReset,
   resetDisabled = false,
   showCancel = true,
@@ -36,7 +49,7 @@ export function SettingsDrawer({
   description: string;
   descriptionDisplay?: 'inline' | 'tooltip';
   icon: string;
-  statusLabel: string;
+  statusLabel?: string;
   footerNote?: string;
   onClose: () => void;
   onExited?: () => void;
@@ -45,6 +58,7 @@ export function SettingsDrawer({
   submitLabel?: string;
   submitIcon?: string | null;
   submitDisabled?: boolean;
+  secondaryAction?: ReactNode;
   onReset?: () => void;
   resetDisabled?: boolean;
   showCancel?: boolean;
@@ -120,7 +134,7 @@ export function SettingsDrawer({
           </Box>
         </Stack>
         <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
-          {descriptionDisplay === 'inline' && (
+          {descriptionDisplay === 'inline' && statusLabel && (
             <Label
               color="default"
               variant="outlined"
@@ -195,6 +209,7 @@ export function SettingsDrawer({
               Cancel
             </Button>
           ) : null}
+          {secondaryAction}
           <LoadingButton
             variant="contained"
             size="small"

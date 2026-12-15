@@ -18,6 +18,8 @@ export interface PreviewColumn {
   id: string | null;
   label: string | null;
   align?: 'left' | 'center' | 'right';
+  sortable?: boolean;
+  wrap?: boolean;
 }
 
 export interface PreviewData {

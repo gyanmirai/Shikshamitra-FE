@@ -36,7 +36,6 @@ it('completes the assessment without forwarding the click event as workflow data
         canWaive: false,
       }}
       disabled={false}
-      canAdvance
       onAction={vi.fn()}
       onComplete={onComplete}
     />

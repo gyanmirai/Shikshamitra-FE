@@ -56,6 +56,10 @@ it('shows the unchanged reference and actual target stage and requires an audit 
   render(<ApplicationResumeJourneyDialog {...props} onSubmit={submit} />);
   expect(screen.getByText('APP-35')).toBeVisible();
   expect(screen.getByText('Document verification')).toBeVisible();
+  const details = screen.getByText('Applicant').closest('dl');
+  expect(details).toHaveStyle({ display: 'grid' });
+  expect(details).toContainElement(screen.getByText('APP-35'));
+  expect(details).toContainElement(screen.getByText('Document verification'));
   await user.click(screen.getByRole('button', { name: 'Resume Admission' }));
   expect(await screen.findByText('A reason is required')).toBeVisible();
   expect(submit).not.toHaveBeenCalled();

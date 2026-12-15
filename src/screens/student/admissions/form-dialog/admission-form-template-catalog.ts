@@ -51,6 +51,7 @@ export type AdmissionFormTemplateSummary = {
 
 type FieldInput = {
   code: string;
+  templateParentAttestation?: boolean;
   label: string;
   fieldType?: AdmissionFormField['fieldType'];
   required?: boolean;
@@ -105,6 +106,8 @@ function createField(
     fieldType: linked?.fieldType ?? input.fieldType ?? 0,
     bindingType,
     bindingKey: bindingKey ?? input.code,
+    templateParentAttestation:
+      bindingType === 1 ? (input.templateParentAttestation ?? false) : undefined,
     required: input.required ?? false,
     readOnly: false,
     displayOrder,
@@ -245,11 +248,17 @@ const guardianFields = (): FieldInput[] => [
 const declarationFields = (): FieldInput[] => [
   {
     code: 'DECLARATION_ACCEPTED',
+    templateParentAttestation: true,
     label: 'I confirm that the information provided is correct',
     fieldType: 9,
     required: true,
   },
-  { code: 'DECLARATION_NAME', label: 'Name of parent or guardian', required: true },
+  {
+    code: 'DECLARATION_NAME',
+    label: 'Name of parent or guardian',
+    required: true,
+    templateParentAttestation: true,
+  },
 ];
 
 const DEFINITIONS: TemplateDefinition[] = [
@@ -540,11 +549,17 @@ const DEFINITIONS: TemplateDefinition[] = [
             fields: [
               {
                 code: 'EMERGENCY_TREATMENT_CONSENT',
+                templateParentAttestation: true,
                 label: 'I authorize emergency medical care when required',
                 fieldType: 9,
                 required: true,
               },
-              { code: 'CONSENT_GUARDIAN_NAME', label: 'Parent or guardian name', required: true },
+              {
+                code: 'CONSENT_GUARDIAN_NAME',
+                label: 'Parent or guardian name',
+                required: true,
+                templateParentAttestation: true,
+              },
             ],
           },
         ]
@@ -827,6 +842,7 @@ const DEFINITIONS: TemplateDefinition[] = [
             fields: [
               {
                 code: 'PHOTO_CONSENT',
+                templateParentAttestation: true,
                 label: 'School photography and media consent',
                 fieldType: 6,
                 optionsJson: yesNo,
@@ -834,6 +850,7 @@ const DEFINITIONS: TemplateDefinition[] = [
               },
               {
                 code: 'TRIP_CONSENT',
+                templateParentAttestation: true,
                 label: 'Local educational visits consent',
                 fieldType: 6,
                 optionsJson: yesNo,
@@ -841,6 +858,7 @@ const DEFINITIONS: TemplateDefinition[] = [
               },
               {
                 code: 'EMERGENCY_CARE_CONSENT',
+                templateParentAttestation: true,
                 label: 'Emergency care consent',
                 fieldType: 6,
                 optionsJson: yesNo,
@@ -848,6 +866,7 @@ const DEFINITIONS: TemplateDefinition[] = [
               },
               {
                 code: 'DIGITAL_PLATFORM_CONSENT',
+                templateParentAttestation: true,
                 label: 'School digital platforms consent',
                 fieldType: 6,
                 optionsJson: yesNo,
@@ -855,6 +874,7 @@ const DEFINITIONS: TemplateDefinition[] = [
               },
               {
                 code: 'COMMUNICATION_CONSENT',
+                templateParentAttestation: true,
                 label: 'School communications consent',
                 fieldType: 6,
                 optionsJson: yesNo,

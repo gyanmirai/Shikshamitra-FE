@@ -4,11 +4,11 @@ import type { CalendarViewOption } from 'src/sections/calendar/calendar-view-swi
 import type { EventClickArg, CalendarOptions, EventSourceInput } from '@fullcalendar/core';
 
 import { Card } from '@mui/material';
+import React, { useState } from 'react';
 import Calendar from '@fullcalendar/react';
 import listPlugin from '@fullcalendar/list';
 // eslint-disable-next-line import/no-duplicates
 import dayGridPlugin from '@fullcalendar/daygrid';
-import React, { useState, useEffect } from 'react';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import timelinePlugin from '@fullcalendar/timeline';
 import interactionPlugin from '@fullcalendar/interaction';
@@ -67,16 +67,11 @@ const CommonCalender = ({
     onSelectRange,
 
     onResizeEvent,
-    onInitialView,
     setDate,
   } = useCalendar({
     initialView,
     initialDate,
   });
-
-  useEffect(() => {
-    onInitialView();
-  }, [onInitialView]);
 
   return (
     <Card sx={{ minHeight: '70vh', ...flexProps }} {...containerProps}>

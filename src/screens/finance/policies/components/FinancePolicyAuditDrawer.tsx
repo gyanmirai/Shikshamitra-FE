@@ -1,10 +1,8 @@
 'use client';
 
 import { alpha } from '@mui/material/styles';
-import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
-import { DetailField } from 'src/screens/finance/components/detail-view';
 import { Box, Alert, Paper, Stack, Drawer, Button, Typography } from '@mui/material';
 
 import FinancePolicySkeleton from './FinancePolicySkeleton';
@@ -74,77 +72,45 @@ export default function FinancePolicyAuditDrawer({
         }}
       >
         <FinancePolicyDrawerHeader
-          description="This read-only history shows who changed the policy and when. Expand an event to compare its recorded values."
+          description="This read-only history shows who changed the policy and when. Expand an event to compare its recorded values. A dash means no value was recorded."
           title="Policy Audit Trail"
           titleId="policy-audit-title"
           descriptionDisplay="tooltip"
           onClose={onClose}
         />
 
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          alignItems={{ xs: 'stretch', sm: 'center' }}
-          gap={{ xs: 1, sm: 2 }}
-          sx={{
-            px: 2,
-            py: 1.5,
-            bgcolor: 'background.paper',
-            borderBottom: 1,
-            borderColor: 'divider',
-            flexShrink: 0,
-          }}
-        >
-          <Typography
-            component="h3"
-            variant="subtitle1"
-            sx={{ flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere' }}
-          >
-            {policy.policyName}
-          </Typography>
-          <Box
-            sx={{
-              flexShrink: 0,
-              maxWidth: { sm: '40%' },
-              pl: { sm: 2 },
-              borderLeft: { sm: 1 },
-              borderLeftColor: { sm: 'divider' },
-            }}
-          >
-            <DetailField
-              label="Academic year"
-              value={policy.academicYearName || 'Current academic year'}
-            />
-          </Box>
-        </Stack>
-
-        <Box
-          sx={{
-            px: 2,
-            py: 1.5,
-            borderBottom: '1px solid',
-            borderColor: 'divider',
-            bgcolor: 'background.neutral',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 1,
-            flexShrink: 0,
-          }}
-        >
-          <Stack direction="row" alignItems="center" spacing={1}>
-            <Typography variant="subtitle2" component="h3">
-              Recorded Activity
-            </Typography>
-            {!isLoading && !isError && <Label color="default">{totalCount}</Label>}
-          </Stack>
-          <Typography variant="caption" color="text.secondary">
-            Newest First
-          </Typography>
-        </Box>
-
-        {/* Scrollable Timeline */}
         <Scrollbar sx={{ flex: 1, minHeight: 0 }} aria-busy={isLoading}>
-          <Box sx={{ p: 2 }}>
+          <Stack spacing={1.5} sx={{ p: { xs: 1.5, sm: 2 } }}>
+            <Stack
+              direction="row"
+              alignItems="baseline"
+              justifyContent="space-between"
+              flexWrap="wrap"
+              useFlexGap
+              columnGap={2}
+              rowGap={0.5}
+            >
+              <Typography
+                component="h3"
+                variant="subtitle1"
+                sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
+              >
+                {policy.policyName}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {policy.academicYearName ? (
+                  <>
+                    Academic year{' '}
+                    <Box component="strong" sx={{ color: 'text.primary' }}>
+                      {policy.academicYearName}
+                    </Box>
+                  </>
+                ) : (
+                  'Current academic year'
+                )}
+              </Typography>
+            </Stack>
+
             {isLoading ? (
               <FinancePolicySkeleton label="Loading policy activity" />
             ) : isError ? (
@@ -189,13 +155,21 @@ export default function FinancePolicyAuditDrawer({
                 </Typography>
               </Paper>
             ) : (
-              <PolicyAuditTimeline
-                key={`${policy.id}:${page}`}
-                versions={versions}
-                valueContext={valueContext}
-              />
+              <>
+                {totalCount > 1 && (
+                  <Typography variant="caption" color="text.secondary" align="right">
+                    Newest first
+                  </Typography>
+                )}
+                <PolicyAuditTimeline
+                  key={`${policy.id}:${page}`}
+                  versions={versions}
+                  totalCount={totalCount}
+                  valueContext={valueContext}
+                />
+              </>
             )}
-          </Box>
+          </Stack>
         </Scrollbar>
 
         {totalCount > pageSize && (

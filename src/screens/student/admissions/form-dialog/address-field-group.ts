@@ -136,6 +136,7 @@ export function addAddressFieldGroup(
   return {
     sections,
     selected,
+    groupFieldIds: editable.map(({ id }) => id),
     inheritedField: inherited.includes(selected) ? selected : undefined,
   };
 }

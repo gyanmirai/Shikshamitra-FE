@@ -1,6 +1,6 @@
-import React from 'react';
-import FuelTypeSettingScreen from 'src/screens/transport/settings/FuelType';
+import { redirect } from 'next/navigation';
+import { transportPaths } from 'src/constants/transport-menu';
 
-const FuelTypeSetting = () => <FuelTypeSettingScreen />;
-
-export default FuelTypeSetting;
+export default function FuelTypeSetting() {
+  redirect(transportPaths.settings.vehicleSettings);
+}

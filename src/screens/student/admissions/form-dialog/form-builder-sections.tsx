@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { FormikProps } from 'formik';
-import type { DragStartEvent } from '@dnd-kit/core';
+import type { DragStartEvent, CollisionDetection, KeyboardCoordinateGetter } from '@dnd-kit/core';
 import type {
   AdmissionFormField,
   CreateUpdateAdmissionForm,
@@ -31,6 +31,7 @@ import {
   useSensors,
   DragOverlay,
   closestCenter,
+  pointerWithin,
   PointerSensor,
   KeyboardSensor,
   defaultDropAnimationSideEffects,
@@ -46,6 +47,7 @@ import { FormBuilderFieldDragPreview } from './form-builder-field';
 import { FormBuilderCanvas } from './components/form-builder-canvas';
 import { FormBuilderWorkspace } from './components/form-builder-workspace';
 import { useFormBuilderCommands } from './hooks/use-form-builder-commands';
+import { getInquiryFieldPlacementTarget } from './form-builder-field-move';
 import { getLinkedFieldDeletionReasons } from './form-builder-linked-fields';
 import { useFormBuilderSelection } from './hooks/use-form-builder-selection';
 import { FormBuilderLivePreview } from './components/form-builder-live-preview';
@@ -70,6 +72,30 @@ const fieldDropAnimation = {
   duration: 180,
   easing: 'cubic-bezier(0.2, 0, 0, 1)',
   sideEffects: defaultDropAnimationSideEffects({ styles: { active: { opacity: '0.2' } } }),
+};
+
+const sectionDragTarget = (id: string | number) => String(id).startsWith('section:');
+
+const detectBuilderDrop: CollisionDetection = (args) => {
+  if (!sectionDragTarget(args.active.id)) return closestCenter(args);
+  const sectionArgs = {
+    ...args,
+    droppableContainers: args.droppableContainers.filter(({ id }) => sectionDragTarget(id)),
+  };
+  return args.pointerCoordinates ? pointerWithin(sectionArgs) : closestCenter(sectionArgs);
+};
+
+const getBuilderKeyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
+  const { active } = args.context;
+  if (!active || !sectionDragTarget(active.id)) return sortableKeyboardCoordinates(event, args);
+  // The sortable keyboard sensor ranks all measured targets, including nested fields.
+  const droppableRects = new Map(
+    [...args.context.droppableRects].filter(([id]) => sectionDragTarget(id))
+  );
+  return sortableKeyboardCoordinates(event, {
+    ...args,
+    context: { ...args.context, droppableRects },
+  });
 };
 
 export function FormBuilderSections({
@@ -136,6 +162,14 @@ export function FormBuilderSections({
   const [newStepId, setNewStepId] = useState<string | null>(null);
   const [mobilePanel, setMobilePanel] = useState<'fields' | 'form'>('form');
   const [sidePanel, setSidePanel] = useState<'settings' | null>(null);
+  const [invalidLabelDraft, setInvalidLabelDraft] = useState<{
+    fieldId: string | null;
+    value: string;
+  }>();
+  const closeFieldSettings = () => {
+    setInvalidLabelDraft(undefined);
+    setSidePanel(null);
+  };
   const [gridAnchor, setGridAnchor] = useState<HTMLElement | null>(null);
   const [navigationRequest, setNavigationRequest] = useState<BuilderNavigationRequest>();
 
@@ -159,12 +193,18 @@ export function FormBuilderSections({
     ? (formik.values.sections.find((section) => section.id === selection.selectedSectionId) ??
       formik.values.sections.find((section) => getSectionStepId(section) === selectedStepId))
     : undefined;
+  const inquiryFieldTarget =
+    selection.selectedSection &&
+    getInquiryFieldPlacementTarget(formik.values, selection.selectedSection)
+      ? selection.selectedSection
+      : undefined;
   const commands = useFormBuilderCommands(
     formik,
     authoredSection?.id ?? selection.selectedSectionId,
     selection.select,
     inheritedFields,
-    (field) => inheritance?.selectField(field)
+    (field) => inheritance?.selectField(field),
+    inquiryFieldTarget
   );
   const addStep = (afterStepId?: string) => {
     const stepId = commands.addStep(afterStepId);
@@ -260,7 +300,7 @@ export function FormBuilderSections({
   const { selectedSection } = selection;
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+    useSensor(KeyboardSensor, { coordinateGetter: getBuilderKeyboardCoordinates })
   );
   const handleDragStart = ({ active }: DragStartEvent) => {
     const activeId = String(active.id);
@@ -274,6 +314,18 @@ export function FormBuilderSections({
       .find((item) => item.id === fieldId);
     setActiveFieldDrag(field ? { field, width: active.rect.current.initial?.width } : null);
   };
+  const selectedBaseField =
+    selectedBaseLocation &&
+    builderFormik.values.sections[selectedBaseLocation.sectionIndex]?.fields[
+      selectedBaseLocation.fieldIndex
+    ];
+  const labelDraft =
+    invalidLabelDraft?.fieldId === selection.selectedFieldId ? invalidLabelDraft?.value : undefined;
+  const invalidFieldLabel = Boolean(
+    selectedBaseField &&
+    !selectedBaseField.inheritedFrom &&
+    !(labelDraft ?? selectedBaseField.label).trim()
+  );
   const settingsContent = (
     <Stack sx={{ height: 1, minHeight: 0 }}>
       <Stack
@@ -297,7 +349,7 @@ export function FormBuilderSections({
             }
           />
         </Stack>
-        <IconButton aria-label="Close Field Settings" onClick={() => setSidePanel(null)}>
+        <IconButton aria-label="Close Field Settings" onClick={closeFieldSettings}>
           <Iconify icon="mdi:close" />
         </IconButton>
       </Stack>
@@ -323,6 +375,17 @@ export function FormBuilderSections({
             formik={builderFormik}
             selectedLocation={selectedBaseLocation}
             navigationRequest={navigationRequest}
+            labelDraft={labelDraft}
+            onLabelDraftChange={(value) =>
+              setInvalidLabelDraft(
+                value === undefined
+                  ? undefined
+                  : {
+                      fieldId: selection.selectedFieldId,
+                      value,
+                    }
+              )
+            }
             linkedFieldReason={
               selection.selectedFieldId
                 ? getLinkedFieldDeletionReasons(
@@ -343,7 +406,8 @@ export function FormBuilderSections({
           size="small"
           variant="contained"
           startIcon={<Iconify icon={GlobalIcons.approvedIcon} width={18} aria-hidden />}
-          onClick={() => setSidePanel(null)}
+          disabled={invalidFieldLabel}
+          onClick={closeFieldSettings}
         >
           Done
         </Button>
@@ -353,7 +417,7 @@ export function FormBuilderSections({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCenter}
+      collisionDetection={detectBuilderDrop}
       onDragStart={handleDragStart}
       onDragEnd={(event) => {
         reorderFormBuilder(event, formik, selection.selectForReorder, projectForm);
@@ -402,7 +466,9 @@ export function FormBuilderSections({
                       .map((field) => field.bindingKey!)
                   ),
                 ]}
-                targetLabel={authoredSection?.name ?? selectedSection?.name}
+                targetLabel={
+                  inquiryFieldTarget?.name ?? authoredSection?.name ?? selectedSection?.name
+                }
                 loading={commands.systemFieldsQuery.isLoading}
                 error={commands.systemFieldsQuery.isError}
                 onAddField={commands.addField}
@@ -551,18 +617,25 @@ export function FormBuilderSections({
                     selectedFieldId={selection.selectedFieldId}
                     onSelect={selectCanvasField}
                     projectForm={projectForm}
-                    onMoveComplete={(sectionId, fieldId) => {
-                      selection.selectForReorder(sectionId, fieldId);
+                    onMoveComplete={(sectionId, fieldId, stepId) => {
+                      if (fieldId) selection.selectForReorder(sectionId, fieldId);
+                      else selectCanvasField(sectionId, null);
                       const section = effectiveForm.sections.find((item) => item.id === sectionId);
                       if (section)
                         setNavigationRequest((previous) => ({
-                          target: {
-                            kind: 'field',
-                            owner: 'registration',
-                            sectionId,
-                            fieldId,
-                            stepId: getSectionStepId(section),
-                          },
+                          target: fieldId
+                            ? {
+                                kind: 'field',
+                                owner: 'registration',
+                                sectionId,
+                                fieldId,
+                                stepId: getSectionStepId(section),
+                              }
+                            : {
+                                kind: 'section',
+                                sectionId,
+                                stepId: stepId ?? getSectionStepId(section),
+                              },
                           sequence: (previous?.sequence ?? 0) + 1,
                         }));
                     }}
@@ -609,7 +682,7 @@ export function FormBuilderSections({
         <Drawer
           anchor="right"
           open={sidePanel !== null}
-          onClose={() => setSidePanel(null)}
+          onClose={closeFieldSettings}
           // Portal order keeps settings above the wizard and newly opened menus above settings.
           sx={{ zIndex: theme.zIndex.modal }}
           slotProps={{

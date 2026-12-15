@@ -119,9 +119,9 @@ export default function FinancePolicyVersionDrawer({
 
         {/* Content Body */}
         {isLoading ? (
-          <Box sx={{ p: 2, overflow: 'auto', flex: 1, minHeight: 0 }}>
+          <Scrollbar sx={{ flex: 1, minHeight: 0, '& .simplebar-content': { p: 2 } }}>
             <FinancePolicySkeleton label="Loading policy version history" />
-          </Box>
+          </Scrollbar>
         ) : isError ? (
           <Box sx={{ p: 3 }}>
             <Alert

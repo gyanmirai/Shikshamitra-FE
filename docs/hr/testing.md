@@ -988,6 +988,20 @@ Browser checks should verify the compact school settings and Earning Component t
 Run `hr-failure.test.ts`, `hr-recovery-middleware.test.ts`, `hr-recovery-provider.test.tsx`, `SalaryStructureBuilder.test.tsx`, `salary-editor-screen.test.tsx`, `leave-request.utils.test.ts` and `use-unsaved-navigation.test.tsx`. Run scoped ESLint, `npm run ts`, both docs validators and an isolated production build.
 
 The synthetic payroll browser fixture at `e2e/hr/payroll-overview.config.ts` covers section-role setup, eligible reviewers, handoff, return, and the HR override reason.
+
+Run the Workbench acceptance scenarios against the approved Run Payroll V2 design and the current [workflow](workflows.md#run-payroll-preview-feedback).
+
+| Scenario | Expected result |
+| --- | --- |
+| Open a saved month with delayed register reads | The register stays busy without visible loading copy. Opening rows show staff names with one spaced progress indicator until payroll details arrive. Opening the month does not start a calculation. |
+| Recalculate stale payroll | A bottom-right warning appears without adding a register row. Stale data cannot be reviewed or locked. The warning clears when a current run is ready or the period changes. |
+| Open Payroll Checks | The drawer shows selected-month checks and registration access. Closing it preserves register criteria and restores focus. |
+| Review Payroll Activity | An authorized operator can retry a failed request, page through events with actor and action details, close with Escape, and reopen on the first page for another month. An operator without audit access has no activity action. |
+| Review, hand off, and finalize | Missing attendance blocks review. Approval and section handoffs include only eligible rows, and confirmation identifies the exact batch. |
+
+The browser fixture uses synthetic API responses.
+Verify authentication, tenant scope, persisted payroll actions, and audit events against a paired local backend with disposable school data.
+
 Run this regression with the focused Run Payroll and payroll client tests.
 
 For Run Payroll recovery, run `src/screens/hr/payroll/run-payroll` and `src/screens/hr/recovery` with `hr-recovery-middleware.test.ts`, using one Vitest worker. The hook cases cover FAILED jobs, safe polling/result-query reasons, unsafe diagnostics, forbidden/unconfirmed errors, known-code setup and explicit retries. Screen cases cover consistent toast/alert reasons, denied setup access and retained adjustment name/amount/reason while the selected staff setup link opens in a new tab. Setup contract tests deny each missing ancestor/action and unresolved permissions. Browser acceptance must additionally exercise the actual new tab and return without submitting real staff data.

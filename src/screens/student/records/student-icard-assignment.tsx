@@ -20,6 +20,7 @@ import { useGetICardAssignmentClassesQuery } from 'src/redux/student/records/stu
 import { directoryScope } from './student-directory-scope';
 import { recordsQueryUrl, positivePageValue } from './records-url-state';
 import StudentICardAssignmentRule from './student-icard-assignment-rule';
+import { studentAcademicFilterRowSx } from '../student-academic-filter-layout';
 import StudentICardAssignmentRoster, {
   rosterColumns,
   rosterPageSizes,
@@ -203,7 +204,7 @@ export default function StudentICardAssignment() {
         sx={{ flexShrink: 0 }}
       />
       <Paper variant="outlined" sx={{ p: 1, borderRadius: 2, flexShrink: 0 }}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+        <Box sx={studentAcademicFilterRowSx}>
           <CustomSelect
             fullWidth
             label="Board"
@@ -283,7 +284,7 @@ export default function StudentICardAssignment() {
               })
             }
           />
-        </Stack>
+        </Box>
       </Paper>
       {assignment && yearId ? (
         <StudentICardAssignmentRoster

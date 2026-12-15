@@ -18,8 +18,4 @@ export interface ElectiveGroupUsageDrawerProps {
   selectedGroup: IElectiveSubject | null;
   usageData?: ElectiveGroupUsageData | null;
   isLoading?: boolean;
-  onArchive?: (group: IElectiveSubject) => void;
-  canArchive?: boolean;
 }
-
-export type ElectiveGroupSubject = { name: string; color: string };

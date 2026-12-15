@@ -144,17 +144,6 @@ export function AdmissionOfferingFilters({
               ? `All classes${standards.length ? ` (${standards.length})` : ''}`
               : `${selectedClassIds.length} selected`
           }
-          MenuProps={{
-            PaperProps: { sx: { maxHeight: 360, maxWidth: 'calc(100% - 32px)' } },
-            MenuListProps: {
-              sx: {
-                display: 'grid',
-                gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
-                '& [data-select-all]': { gridColumn: '1 / -1' },
-                '& .MuiMenuItem-root': { whiteSpace: 'normal' },
-              },
-            },
-          }}
           isLoading={standardsQuery.isFetching && Boolean(values.mediumId)}
           disabled={!values.mediumId || standardsQuery.isError}
           onChange={(ids) =>

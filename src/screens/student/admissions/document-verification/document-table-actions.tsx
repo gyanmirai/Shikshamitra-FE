@@ -3,12 +3,12 @@ import type { AdmissionDocumentRequirement } from 'src/redux/student/admissions/
 import { useState } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import ThreeDotsActions from 'src/components/three-dots-actions';
-import { Button, MenuItem, MenuList, DialogActions } from '@mui/material';
+import { Button, DialogActions } from '@mui/material';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 
+import { useDocumentDownload } from './use-document-download';
 import { getDocumentTableFile } from './document-table-model';
-import { DocumentDownloadButton } from './document-download-button';
 import { DocumentEvidenceHistory } from './document-evidence-history';
 import {
   getDocumentReviewActions,
@@ -24,6 +24,7 @@ export function DocumentTableActions({
   permissions,
   onView,
   onAction,
+  onRecordPhysicalReceipt,
   disabled = false,
   readOnly = false,
   allowWaivers = false,
@@ -32,18 +33,29 @@ export function DocumentTableActions({
   permissions: ReturnType<typeof useDocumentPermissions>;
   onView?: () => void;
   onAction?: (action: DocumentAction) => void;
+  onRecordPhysicalReceipt?: () => void;
   disabled?: boolean;
   readOnly?: boolean;
   allowWaivers?: boolean;
 }) {
   const [historyOpen, setHistoryOpen] = useState(false);
+  const { downloading, run: download } = useDocumentDownload();
   const hasEvidence = requirement.evidence.length > 0;
   const file = getDocumentTableFile(requirement);
-  const canReadHistory = permissions.view && hasEvidence;
+  const fileName = file?.fileName;
+  const canReadHistory = permissions.view && (hasEvidence || Boolean(requirement.physicalReceipt));
   const canDownload = permissions.view && permissions.download && file?.canDownload;
   const canCollect = permissions.view && !readOnly;
   const canUpload = canCollect && requirement.canUpload && permissions.upload;
-  const uploadLabel = `${requirement.evidence.some((item) => item.fileName) ? 'Upload Replacement' : 'Upload Document'} for ${requirement.name}`;
+  const canRecordReceipt =
+    canCollect &&
+    permissions.original &&
+    requirement.canRecordPhysicalReceipt === true &&
+    !requirement.physicalReceipt &&
+    Boolean(onRecordPhysicalReceipt);
+  const uploadLabel = requirement.evidence.some((item) => item.fileName)
+    ? 'Upload replacement'
+    : 'Upload document';
   const collectionActions = canCollect
     ? getDocumentReviewActions(requirement, permissions, readOnly, allowWaivers).filter(
         (action) => action === 'original' || action === 'waive'
@@ -51,73 +63,80 @@ export function DocumentTableActions({
     : [];
   return (
     <>
-      <ThreeDotsActions
-        showViewIcon
-        showThreeDots={canReadHistory || Boolean(canDownload) || collectionActions.length > 0}
-        viewLabel={`View Document For ${requirement.name}`}
-        viewIcon={GlobalIcons.eye}
-        disableViewIcon={!permissions.view || !hasEvidence || !onView}
-        handleViewClick={onView}
+      <AdaptiveThreeDotsActions
+        directActionLimit={3}
+        placement="top-right"
         moreLabel={`More Actions For ${requirement.name}`}
+        moreTooltip="More actions"
         sx={{ justifyContent: 'flex-start' }}
-        directActions={
-          canUpload
+        actions={[
+          {
+            id: 'view',
+            label: 'View document',
+            ariaLabel: `View Document For ${requirement.name}`,
+            icon: GlobalIcons.eye,
+            disabled: !permissions.view || !hasEvidence || !onView,
+            onClick: onView,
+          },
+          ...(canUpload
             ? [
                 {
                   id: 'upload',
                   label: uploadLabel,
+                  ariaLabel: `${uploadLabel} for ${requirement.name}`,
                   icon: GlobalIcons.upload,
                   disabled: disabled || !onAction,
-                  tooltip: disabled ? 'Wait for the Current Update to Finish.' : uploadLabel,
+                  tooltip: disabled ? 'Wait for the current update to finish.' : uploadLabel,
                   onClick: () => {
                     if (!disabled) onAction?.('upload');
                   },
                 },
               ]
-            : []
-        }
-        actions={({ popover }) => (
-          <MenuList
-            dense
-            autoFocusItem={popover.open}
-            aria-label={`More Actions For ${requirement.name}`}
-          >
-            {canReadHistory && (
-              <MenuItem
-                onClick={() => {
-                  popover.onClose();
-                  setHistoryOpen(true);
-                }}
-              >
-                <Iconify icon="mdi:history" width={16} sx={{ mr: 1 }} />
-                History
-              </MenuItem>
-            )}
-            {canDownload && file?.fileName && (
-              <DocumentDownloadButton
-                menu
-                evidenceId={file.id}
-                fileName={file.fileName}
-                disabled={disabled}
-                onComplete={popover.onClose}
-              />
-            )}
-            {collectionActions.map((action) => (
-              <MenuItem
-                key={action}
-                disabled={disabled || !onAction}
-                onClick={() => {
-                  if (disabled || !onAction) return;
-                  popover.onClose();
-                  onAction(action);
-                }}
-              >
-                <Iconify icon={documentReviewActionIcons[action]} width={16} sx={{ mr: 1 }} />
-                {documentReviewActionLabels[action]}
-              </MenuItem>
-            ))}
-          </MenuList>
-        )}
+            : []),
+          ...(canRecordReceipt
+            ? [
+                {
+                  id: 'record-physical-copy',
+                  label: 'Mark physical copy received',
+                  icon: 'mdi:clipboard-check-outline',
+                  disabled,
+                  onClick: onRecordPhysicalReceipt,
+                },
+              ]
+            : []),
+          ...(canDownload && file && fileName
+            ? [
+                {
+                  id: 'download',
+                  label: 'Download',
+                  ariaLabel: `Download ${requirement.name}`,
+                  icon: 'mdi:download',
+                  disabled,
+                  loading: downloading,
+                  closeOnSuccess: true as const,
+                  onClick: () => download({ evidenceId: file.id, fileName }),
+                },
+              ]
+            : []),
+          ...(canReadHistory
+            ? [
+                {
+                  id: 'history',
+                  label: 'History',
+                  ariaLabel: `History for ${requirement.name}`,
+                  icon: 'mdi:history',
+                  onClick: () => setHistoryOpen(true),
+                },
+              ]
+            : []),
+          ...collectionActions.map((action) => ({
+            id: action,
+            label: documentReviewActionLabels[action],
+            icon: documentReviewActionIcons[action],
+            disabled: disabled || !onAction,
+            onClick: () => onAction?.(action),
+          })),
+        ]}
       />
       {historyOpen && canReadHistory && (
         <CustomDialog
@@ -133,6 +152,7 @@ export function DocumentTableActions({
           <DialogScrollContent>
             <DocumentEvidenceHistory
               evidence={requirement.evidence}
+              physicalReceipt={requirement.physicalReceipt}
               allowDownload={permissions.download}
             />
           </DialogScrollContent>

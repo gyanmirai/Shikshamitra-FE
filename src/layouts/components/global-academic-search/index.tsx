@@ -10,7 +10,7 @@ import { useAcademicSelection } from './use-academic-selection';
 import { useAcademicConfirmation } from './use-academic-confirmation';
 import { AcademicSelectionWrapper } from './academic-selection-wrapper';
 
-export default function GlobalAcademicSearch({ hidden = false }: { hidden?: boolean }) {
+export default function GlobalAcademicSearch() {
   const data = useAcademicOptions();
   const { selectedYearOption, selectedBoardMediumOption, applyAcademicOption } =
     useAcademicSelection(data);
@@ -18,6 +18,7 @@ export default function GlobalAcademicSearch({ hidden = false }: { hidden?: bool
   const { confirmationDialog, changeSelection } = useAcademicConfirmation({
     isYearOnly: data.isYearOnly,
     isStudentModule: data.isStudentModule,
+    isCommunicationModule: data.isCommunicationModule,
     options: data.options,
     selectedOption,
     applyAcademicOption,
@@ -31,15 +32,12 @@ export default function GlobalAcademicSearch({ hidden = false }: { hidden?: bool
       window.removeEventListener('onboarding-open-academic-dropdown', handleOpenDropdown);
   }, []);
 
-  // Keep academic loading, defaults and saved-scope normalization active when only the control is hidden.
-  if (hidden) return null;
-
   return (
     <Box
       data-onboarding="academic-year"
       sx={{
-        flex: data.isYearOnly ? '0 0 auto' : '1 1 160px',
-        minWidth: { xs: data.isYearOnly ? 136 : 0, md: data.isYearOnly ? 200 : 300 },
+        flex: data.isYearOnly ? '0 1 auto' : '1 1 160px',
+        minWidth: { xs: 0, md: data.isYearOnly ? 200 : 300 },
         width: data.isYearOnly ? { xs: 136, md: 200 } : '100%',
         maxWidth: data.isYearOnly ? 200 : 300,
       }}
@@ -53,7 +51,7 @@ export default function GlobalAcademicSearch({ hidden = false }: { hidden?: bool
             arrow
             title={
               !selectedOption
-                ? data.isStudentModule && data.isYearOnly
+                ? (data.isStudentModule || data.isCommunicationModule) && data.isYearOnly
                   ? 'Select academic year'
                   : 'Select Academic Year, Board and Medium'
                 : undefined

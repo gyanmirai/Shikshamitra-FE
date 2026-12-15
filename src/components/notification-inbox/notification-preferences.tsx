@@ -14,6 +14,7 @@ type Selection = { category: string; studentId: string | null };
 type Props = { owner: string; onClose: () => void; deviceSettings?: ReactNode };
 
 function categoryLabel(category: string) {
+  if (category === 'Student.Attendance') return 'Student Attendance';
   const name = category.split('.').at(-1) ?? category;
   if (name === 'Student360') return 'Student Academic 360';
   return name.replace(/([a-z])([A-Z])/g, '$1 $2');

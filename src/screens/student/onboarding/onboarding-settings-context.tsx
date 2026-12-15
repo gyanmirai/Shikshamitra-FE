@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import type { StudentOnboardingSettingsRecord } from 'src/redux/student/onboarding/student-onboarding-types';
 
 import { useMemo, useState, useContext, useCallback, createContext } from 'react';
 
@@ -32,6 +33,12 @@ type OnboardingSettingsContextValue = {
   applyReadinessAccess: (rules: ReadinessAccessRules) => Promise<void> | void;
   applyOnboardingProfile: (profile: OnboardingProfile) => Promise<void> | void;
   saveGrNumberConfiguration: (configuration: GrNumberConfiguration) => Promise<void> | void;
+  deleteGrNumberRule?: (ruleId: string) => Promise<void>;
+  deletableGrNumberRuleIds?: StudentOnboardingSettingsRecord['deletableGrNumberRuleIds'];
+  grNumberRuleDeleteBlockReasons?: StudentOnboardingSettingsRecord['grNumberRuleDeleteBlockReasons'];
+  deleteRollNumberRule?: (ruleId: string) => Promise<void>;
+  deletableRollNumberRuleIds?: StudentOnboardingSettingsRecord['deletableRollNumberRuleIds'];
+  rollNumberRuleDeleteBlockReasons?: StudentOnboardingSettingsRecord['rollNumberRuleDeleteBlockReasons'];
   setGrAssignmentMode: (mode: AssignmentModePolicy) => Promise<void> | void;
   saveRollNumberConfiguration: (configuration: RollNumberConfiguration) => Promise<void> | void;
   setRollAssignmentMode: (mode: AssignmentModePolicy) => Promise<void> | void;
@@ -123,6 +130,8 @@ export function OnboardingSettingsProvider({
   initialScope = defaultOnboardingConfigurationScope,
   onPersist,
   onRemoveOverride,
+  onDeleteNumberingRule,
+  scopeRecords,
 }: {
   children: ReactNode;
   initialSettings?: OnboardingSettingsConfiguration;
@@ -130,9 +139,16 @@ export function OnboardingSettingsProvider({
   initialScope?: OnboardingConfigurationScope;
   onPersist?: (
     scope: OnboardingConfigurationScope,
-    settings: OnboardingSettingsConfiguration
+    settings: OnboardingSettingsConfiguration,
+    feedback?: 'caller'
   ) => Promise<void>;
   onRemoveOverride?: (scope: OnboardingConfigurationScope) => Promise<void>;
+  onDeleteNumberingRule?: (
+    kind: 'gr' | 'roll',
+    scope: OnboardingConfigurationScope,
+    ruleId: string
+  ) => Promise<OnboardingSettingsConfiguration>;
+  scopeRecords?: ReadonlyMap<string, StudentOnboardingSettingsRecord>;
 }) {
   const [inheritedSettings] = useState(() => cloneInitialSettings(initialSettings));
   const [scope, setActiveScope] = useState(initialScope);
@@ -148,6 +164,7 @@ export function OnboardingSettingsProvider({
     overrides[scope.key] ?? (scope.level === 'academic-year' ? schoolSettings : inheritedSettings);
   const revision = revisions[scope.key] ?? 0;
   const isInherited = !overrides[scope.key];
+  const scopeRecord = scopeRecords?.get(scope.key);
 
   const setScope = useCallback((nextScope: OnboardingConfigurationScope) => {
     setActiveScope((current) =>
@@ -160,7 +177,10 @@ export function OnboardingSettingsProvider({
   }, []);
 
   const updateSettings = useCallback(
-    (updater: (current: OnboardingSettingsConfiguration) => OnboardingSettingsConfiguration) => {
+    (
+      updater: (current: OnboardingSettingsConfiguration) => OnboardingSettingsConfiguration,
+      feedback?: 'caller'
+    ) => {
       const currentSettings =
         overrides[scope.key] ??
         (scope.level === 'academic-year' ? schoolSettings : inheritedSettings);
@@ -178,7 +198,7 @@ export function OnboardingSettingsProvider({
         return undefined;
       }
 
-      return onPersist(scope, nextSettings).then(commit);
+      return onPersist(scope, nextSettings, feedback).then(commit);
     },
     [inheritedSettings, onPersist, overrides, schoolSettings, scope]
   );
@@ -205,6 +225,12 @@ export function OnboardingSettingsProvider({
 
     return onRemoveOverride(scope).then(commit);
   }, [onRemoveOverride, overrides, scope]);
+  const deleteNumberingRule = useCallback(async (kind: 'gr' | 'roll', ruleId: string) => {
+    if (isInherited || !onDeleteNumberingRule) return;
+    const next = await onDeleteNumberingRule(kind, scope, ruleId);
+    setOverrides((current) => ({ ...current, [scope.key]: cloneInitialSettings(next) }));
+    setRevisions((current) => ({ ...current, [scope.key]: (current[scope.key] ?? 0) + 1 }));
+  }, [isInherited, onDeleteNumberingRule, scope]);
   const applyReadinessAccess = useCallback(
     (rules: ReadinessAccessRules) =>
       updateSettings((current) => ({
@@ -272,7 +298,7 @@ export function OnboardingSettingsProvider({
                 configuration.status === 'published' && item.id === configuration.previousVersionId
                   ? { ...item, status: 'superseded' as const, isActive: false } : item), configuration],
         },
-      })),
+      }), 'caller'),
     [updateSettings]
   );
   const setGrAssignmentMode = useCallback(
@@ -301,7 +327,7 @@ export function OnboardingSettingsProvider({
                 configuration.status === 'published' && item.id === configuration.previousVersionId
                   ? { ...item, status: 'superseded' as const, isActive: false } : item), configuration],
         },
-      })),
+      }), 'caller'),
     [updateSettings]
   );
   const setRollAssignmentMode = useCallback(
@@ -340,6 +366,16 @@ export function OnboardingSettingsProvider({
       applyReadinessAccess,
       applyOnboardingProfile,
       saveGrNumberConfiguration,
+      deleteGrNumberRule: onDeleteNumberingRule && !isInherited
+        ? (id) => deleteNumberingRule('gr', id)
+        : undefined,
+      deletableGrNumberRuleIds: scopeRecord?.deletableGrNumberRuleIds,
+      grNumberRuleDeleteBlockReasons: scopeRecord?.grNumberRuleDeleteBlockReasons,
+      deleteRollNumberRule: onDeleteNumberingRule && !isInherited
+        ? (id) => deleteNumberingRule('roll', id)
+        : undefined,
+      deletableRollNumberRuleIds: scopeRecord?.deletableRollNumberRuleIds,
+      rollNumberRuleDeleteBlockReasons: scopeRecord?.rollNumberRuleDeleteBlockReasons,
       setGrAssignmentMode,
       saveRollNumberConfiguration,
       setRollAssignmentMode,
@@ -356,6 +392,9 @@ export function OnboardingSettingsProvider({
       applyReadinessAccess,
       applyOnboardingProfile,
       saveGrNumberConfiguration,
+      deleteNumberingRule,
+      onDeleteNumberingRule,
+      scopeRecord,
       setGrAssignmentMode,
       saveRollNumberConfiguration,
       setRollAssignmentMode,

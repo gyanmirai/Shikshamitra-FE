@@ -29,8 +29,8 @@ const store = configureStore({
   reducer: { [admissionInquiriesApi.reducerPath]: admissionInquiriesApi.reducer },
   middleware: (defaults) => defaults().concat(admissionInquiriesApi.middleware),
 });
-const preload = (id: string) =>
-  preloadInquiryWorkspace(store.dispatch as unknown as AppDispatch, id);
+const preload = (id: string, forEdit = true) =>
+  preloadInquiryWorkspace(store.dispatch as unknown as AppDispatch, id, forEdit);
 const settle = () =>
   Promise.all(store.dispatch(admissionInquiriesApi.util.getRunningQueriesThunk()));
 afterEach(async () => {
@@ -38,6 +38,12 @@ afterEach(async () => {
   store.dispatch(admissionInquiriesApi.util.resetApiState());
   state.urls = [];
   state.denied = false;
+});
+
+it('prefetches only saved detail in view mode', async () => {
+  preload('one', false);
+  await settle();
+  expect(state.urls).toEqual(['/student/enrollment/admissions/inquiries/one']);
 });
 
 it('starts only the existing detail and management reads alongside navigation', async () => {

@@ -82,14 +82,10 @@ export default function SubmissionAttachmentCard({ file }: { file: SubmissionAtt
           <IconButton
             size="small"
             aria-label={`Download ${file.name}`}
-            disabled={downloading}
+            loading={downloading}
             onClick={download}
           >
-            {downloading ? (
-              <CircularProgress size={18} />
-            ) : (
-              <Iconify icon={GlobalIcons.download} width={18} />
-            )}
+            <Iconify icon={GlobalIcons.download} width={18} />
           </IconButton>
         </Tooltip>
       </Stack>

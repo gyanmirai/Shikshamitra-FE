@@ -111,8 +111,9 @@ describe('Academic notification rules workspace', () => {
   it('keeps the table visible while the rules load without showing an empty list', () => {
     state.reads = { isFetching: true, currentData: undefined, error: undefined };
     render();
-    expect(screen.getByRole('table', { name: 'Academic notification rules table' })).toHaveAttribute('aria-busy', 'true');
-    expect(screen.getByText('Loading…')).toBeVisible();
+    const table = screen.getByRole('table', { name: 'Academic notification rules table' });
+    expect(table).toHaveAttribute('aria-busy', 'true');
+    expect(table.querySelector('tbody .MuiSkeleton-root')).toBeVisible();
     expect(screen.queryByText('0–0 of 0')).not.toBeInTheDocument();
     expect(screen.queryByText('No notification rules are available for this scope.')).not.toBeInTheDocument();
   });

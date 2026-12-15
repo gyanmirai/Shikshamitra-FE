@@ -39,6 +39,7 @@ type Props = {
   onNameChange: (value: string) => void;
   onNameBlur: () => void;
   onDelete: () => void;
+  onMove?: () => void;
   readOnly?: boolean;
   deleteDisabled?: boolean;
   deleteBlockedReason?: string;
@@ -60,6 +61,7 @@ export function FormBuilderSectionHeader({
   onNameChange,
   onNameBlur,
   onDelete,
+  onMove,
   readOnly = false,
   deleteDisabled = false,
   deleteBlockedReason,
@@ -154,6 +156,18 @@ export function FormBuilderSectionHeader({
           <Iconify icon={expanded ? 'mdi:chevron-up' : 'mdi:chevron-down'} width={20} />
         </IconButton>
       </CustomTooltip>
+      {readOnly && onMove && (
+        <CustomTooltip title="Move to step">
+          <IconButton
+            size="small"
+            aria-label={`Move ${name} to another step`}
+            onClick={onMove}
+            sx={{ width: 44, height: 44, flexShrink: 0 }}
+          >
+            <Iconify icon="mdi:transfer" width={18} />
+          </IconButton>
+        </CustomTooltip>
+      )}
       {readOnly ? null : settingsOpen ? (
         <CustomTooltip title="Finish Editing Heading">
           <IconButton
@@ -212,6 +226,21 @@ export function FormBuilderSectionHeader({
               <Iconify icon={GlobalIcons.edit} width={16} />
             </IconButton>
           </CustomTooltip>
+          {onMove && (
+            <CustomTooltip title="Move section">
+              <IconButton
+                size="small"
+                aria-label={`Move ${name} Section`}
+                sx={sectionActionButtonSx}
+                onClick={() => {
+                  actions.onClose();
+                  onMove();
+                }}
+              >
+                <Iconify icon="mdi:transfer" width={16} />
+              </IconButton>
+            </CustomTooltip>
+          )}
           <CustomTooltip
             title={
               deleteBlockedReason ||

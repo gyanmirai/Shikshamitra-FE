@@ -17,11 +17,12 @@ async function callLiveApi(path: string, body?: unknown) {
 }
 let liveContext: any;
 export const getLiveContext = () => liveContext;
+export const formattedStudentGrNumber = 'GR-00029';
 const eligibility = {
   totalPaid: 6000,
   totalRefundable: 6000,
   allowPartialRefund: false,
-  allowedPayoutMethods: ['Cash'],
+  allowedPayoutMethods: ['Cash', 'Cheque'],
   defaultExpenseCategoryId: 'synthetic-expense',
   defaultPayingBankAccountId: 'synthetic-bank',
   feeHeads: ['FH1', 'FH2'].map((feeHeadId) => ({
@@ -34,6 +35,7 @@ const eligibility = {
       sourceAllocationId: `${feeHeadId}-allocation-${month}`,
       sourceReceiptId: `receipt-${month}`,
       receiptNumber: `SYNTHETIC-00${month}`,
+      status: 1,
       total: 1000,
       paid: 1000,
       refunded: 0,
@@ -41,6 +43,29 @@ const eligibility = {
     })),
   })),
 };
+if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('collectionStatus')) {
+  Object.assign(eligibility, {
+    totalPaid: 560,
+    totalRefundable: 560,
+    feeHeads: [{
+      feeHeadId: 'transport', feeHeadName: 'Transport Fees',
+      months: [
+        { month: 5, year: 2027, paid: 220, status: '4' },
+        { month: 6, year: 2027, paid: 120, status: 1 },
+        { month: 4, year: 2026, paid: 220, status: 'Overdue' },
+      ].map((row, index) => ({
+        ...row,
+        dueFeeId: `due-${index}`,
+        sourceAllocationId: `allocation-${index}`,
+        sourceReceiptId: `receipt-${index}`,
+        receiptNumber: `SYNTHETIC-${index}`,
+        total: 320,
+        refunded: 0,
+        refundable: row.paid,
+      })),
+    }],
+  });
+}
 // Exercise the production refund form's three source types independently of API tests.
 if (
   typeof window !== 'undefined' &&
@@ -173,7 +198,8 @@ export const refundDetail = {
   id: 'refund-1',
   studentId: 'student',
   studentName: 'Synthetic Student',
-  studentGrNo: 1001,
+  studentGrNo: null,
+  studentGrNumber: formattedStudentGrNumber,
   studentRollNo: 5,
   standardName: 'VIII',
   divisionName: 'A',

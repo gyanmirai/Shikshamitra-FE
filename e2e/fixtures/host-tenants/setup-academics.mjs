@@ -68,6 +68,11 @@ export function createSetupAcademics() {
       send(200, { items: boards, totalCount: boards.length });
       return true;
     }
+    if (url.pathname === '/api/app/education-board/hierarchy' && method === 'GET') {
+      const academicYearId = url.searchParams.get('academicYearId');
+      send(200, { items: boards.filter((board) => board.academicYearId === academicYearId) });
+      return true;
+    }
     if (url.pathname === '/api/app/education-board' && method === 'POST') {
       const board = {
         ...body,

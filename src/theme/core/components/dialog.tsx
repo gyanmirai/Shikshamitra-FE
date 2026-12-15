@@ -1,5 +1,7 @@
 import { alpha, type Theme, type Components } from '@mui/material/styles';
 
+import { modalBackdropBlur } from './backdrop';
+
 // ----------------------------------------------------------------------
 
 const MuiDialog: Components<Theme>['MuiDialog'] = {
@@ -7,10 +9,7 @@ const MuiDialog: Components<Theme>['MuiDialog'] = {
    * STYLE
    *************************************** */
   styleOverrides: {
-    backdrop: {
-      backdropFilter: 'blur(4px)',
-      WebkitBackdropFilter: 'blur(4px)',
-    },
+    backdrop: modalBackdropBlur,
     paper: ({ ownerState, theme }) => ({
       boxShadow: theme.customShadows.dialog,
       borderRadius: +theme.shape.borderRadius * 2,

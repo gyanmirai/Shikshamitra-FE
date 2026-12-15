@@ -12,21 +12,30 @@ import type { ICollectionPolicyFormValues } from '../../types/finance-policy.typ
 
 export default function CollectionAllocationSection({
   formik,
+  disabled = false,
 }: {
   formik: FormikProps<ICollectionPolicyFormValues>;
+  disabled?: boolean;
 }) {
   const legacy = formik.values.allocationBasis === 'Legacy';
+  const priorityHelp =
+    'When no fees or charges are selected, the entered amount is allocated across outstanding fees in this priority. Selecting items limits the payment to those items. Ledger grouping does not change payment priority.';
   return (
     <SectionCard
       title="Automatic Payment Priority"
       icon={GlobalIcons.receiptIcon}
-      subtitle="When no fees or charges are selected, the entered amount is allocated across outstanding fees in this priority. Selecting items limits the payment to those items. Ledger grouping does not change payment priority."
+      subtitle={
+        legacy
+          ? `${priorityHelp} This policy retains its existing behavior until you select a new priority.`
+          : priorityHelp
+      }
     >
       <ShakingTextField
         error={Boolean(formik.touched.allocationBasis && formik.errors.allocationBasis)}
       >
         <CustomSelect
           fullWidth
+          disabled={disabled}
           size="small"
           label="Prioritize automatic payments by"
           required
@@ -40,14 +49,7 @@ export default function CollectionAllocationSection({
           onChange={(value) => formik.setFieldValue('allocationBasis', value)}
           onBlur={() => formik.setFieldTouched('allocationBasis', true)}
           error={Boolean(formik.touched.allocationBasis && formik.errors.allocationBasis)}
-          helperText={
-            (formik.touched.allocationBasis && formik.errors.allocationBasis) ||
-            (legacy
-              ? 'This policy retains its existing behavior. Choose a basis to enable automatic allocation.'
-              : formik.values.allocationBasis === 'FeeHead'
-                ? 'Follows the fee head sequence in the fee structure and pays each head’s earliest dues first.'
-                : 'Clears the earliest installment first, then moves to the next installment.')
-          }
+          helperText={(formik.touched.allocationBasis && formik.errors.allocationBasis) || undefined}
         />
       </ShakingTextField>
     </SectionCard>

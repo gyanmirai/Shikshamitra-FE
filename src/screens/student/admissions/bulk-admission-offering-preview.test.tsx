@@ -5,8 +5,8 @@ import { vi, it, expect, describe } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { screen, within } from '@testing-library/react';
 import { renderWithProviders } from 'src/test/test-utils';
+import { screen, within, waitFor } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
 import { BulkAdmissionOfferingPreview } from './bulk-admission-offering-preview';
@@ -44,18 +44,16 @@ const renderPreview = (result: BulkAdmissionOfferingResult | null, canCreate = t
   );
 
 describe('Bulk offering preview', () => {
-  it('uses the existing section card with clear class identity and inactive creation outcome', () => {
+  it('shows the preview table directly below the shared card header', () => {
     renderPreview(preview([item]));
     expect(
       screen.getByRole('heading', { name: 'Preview Offerings' }).closest('section')
     ).not.toBeNull();
-    expect(screen.getByText('1 Class')).toBeVisible();
-    expect(screen.getByText('1 Offering')).toBeVisible();
-    expect(screen.getByText('General')).toBeVisible();
-    expect(screen.getByText('Inquiry First')).toBeVisible();
-    expect(screen.getByText(/Initial status:/)).toHaveTextContent(
-      'Initial status: Inactive. Activate from the Offering List when ready.'
-    );
+    expect(screen.getByRole('button', { name: 'Preview Offerings information' })).toBeVisible();
+    ['1 Class', '1 Offering', 'General', 'Inquiry First'].forEach((text) => {
+      expect(screen.queryByText(text)).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Initial status:/)).not.toBeInTheDocument();
     const table = screen.getByRole('table', { name: 'Offerings to Create table' });
     expect(
       within(table)
@@ -75,21 +73,14 @@ describe('Bulk offering preview', () => {
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   });
 
-  it('shows the configured track and entry mode alongside the plural offering count', () => {
-    render(
-      <BulkAdmissionOfferingPreview
-        preview={preview([item, { ...item, standardId: 'class-2', code: 'ADM-CLASS-2' }])}
-        canCreate
-        standardNameById={{ 'class-1': 'Class 1', 'class-2': 'Class 2' }}
-        track={1}
-        entryMode={1}
-      />
-    );
+  it('shows each class in the table without batch count labels', () => {
+    renderPreview(preview([item, { ...item, standardId: 'class-2', code: 'ADM-CLASS-2' }]));
 
-    expect(screen.getByText('2 Classes')).toBeVisible();
-    expect(screen.getByText('2 Offerings')).toBeVisible();
-    expect(screen.getByText('RTE')).toBeVisible();
-    expect(screen.getByText('Direct Registration')).toBeVisible();
+    const table = within(screen.getByRole('table', { name: 'Offerings to Create table' }));
+    expect(table.getByRole('rowheader', { name: 'Class 1' })).toBeVisible();
+    expect(table.getByRole('rowheader', { name: 'Class 2' })).toBeVisible();
+    expect(screen.queryByText('2 Classes')).not.toBeInTheDocument();
+    expect(screen.queryByText('2 Offerings')).not.toBeInTheDocument();
   });
 
   it('shows each blocked class issue once in its own row instead of a repeated warning paragraph', () => {
@@ -130,7 +121,7 @@ describe('Bulk offering preview', () => {
       ])
     );
     expect(screen.getByText('Ready to Create')).toBeVisible();
-    expect(screen.getByText(/configuration needs attention before activation/)).toBeVisible();
+    expect(screen.queryByText(/configuration needs attention before activation/)).not.toBeInTheDocument();
     expect(screen.queryByText('Configuration Checks')).not.toBeInTheDocument();
     expect(screen.queryByText(/Select (a|an) (published workflow|inquiry form|registration form)/)).not.toBeInTheDocument();
   });
@@ -219,14 +210,71 @@ describe('Bulk offering preview', () => {
     expect(screen.getByText('Other Checks')).toBeVisible();
   });
 
-  it('provides an edit action and disables it during a request', async () => {
+  it('provides an icon-only edit action and disables it during a request', async () => {
     const onEdit = vi.fn();
     const props = { preview: preview([item]), canCreate: true, standardNameById: {}, onEdit };
     const view = render(<BulkAdmissionOfferingPreview {...props} />);
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Edit Selection' }));
+    const edit = screen.getByRole('button', { name: 'Edit offering configuration' });
+    expect(edit).toHaveTextContent(/^$/);
+    await userEvent.setup().click(edit);
     expect(onEdit).toHaveBeenCalledOnce();
     view.rerender(themed(<BulkAdmissionOfferingPreview {...props} busy />));
-    expect(screen.getByRole('button', { name: 'Edit Selection' })).toBeDisabled();
+    expect(edit).toBeDisabled();
+  });
+
+  it('collapses and expands the preview by keyboard while keeping the edit action available', async () => {
+    const user = userEvent.setup();
+    const onEdit = vi.fn();
+    render(
+      <BulkAdmissionOfferingPreview
+        preview={preview([item])}
+        canCreate
+        standardNameById={{ 'class-1': 'Class 1' }}
+        onEdit={onEdit}
+      />
+    );
+    const toggle = screen.getByRole('button', { name: 'Collapse Preview Offerings' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    toggle.focus();
+    await user.keyboard('{Enter}');
+    expect(toggle).toHaveAccessibleName('Expand Preview Offerings');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(screen.queryByRole('table')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Edit offering configuration' })).toBeVisible();
+    await user.keyboard(' ');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('rowheader', { name: 'Class 1' })).toBeVisible();
+    expect(onEdit).not.toHaveBeenCalled();
+  });
+
+  it('reveals new class issues when validation refreshes a collapsed preview', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderPreview(preview([item]));
+    await user.click(screen.getByRole('button', { name: 'Collapse Preview Offerings' }));
+    await waitFor(() => expect(screen.queryByRole('table')).not.toBeInTheDocument());
+
+    rerender(
+      themed(
+        <BulkAdmissionOfferingPreview
+          preview={preview(
+            [
+              {
+                ...item,
+                canSaveInactive: false,
+                errors: [
+                  { code: 'OfferingDuplicate', message: 'An offering now exists for this class.' },
+                ],
+              },
+            ],
+            false
+          )}
+          canCreate={false}
+          standardNameById={{ 'class-1': 'Class 1' }}
+        />
+      )
+    );
+    expect(screen.getByRole('button', { name: 'Collapse Preview Offerings' })).toBeVisible();
+    expect(screen.getByText('An offering now exists for this class.')).toBeVisible();
   });
 
   it('keeps the whole batch visible in a compact review table without pagination or utilities', () => {

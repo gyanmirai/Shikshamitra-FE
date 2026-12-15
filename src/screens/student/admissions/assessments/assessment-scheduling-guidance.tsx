@@ -82,10 +82,10 @@ export function AssessmentSchedulingGuidance({
     >
       {sessions.currentData.length
         ? 'No Assessment Slots Are Available for This Stage. '
-        : 'No Assessment Slot Has Been Created for This Stage. '}
+        : 'No assessment slot has been assigned for this stage. '}
       {canManageSessions
-        ? 'Create an Assessment Slot in Assessments, Then Book It for This Applicant Before Starting the Entrance Exam.'
-        : 'Ask an Admissions Administrator to Create an Available Slot, Then Book It for This Applicant Before Starting the Entrance Exam.'}
+        ? 'Assign a slot from Assessments before starting the entrance exam.'
+        : 'Ask an Admissions Administrator to assign a slot before starting the entrance exam.'}
     </StudentFeedback>
   );
 }

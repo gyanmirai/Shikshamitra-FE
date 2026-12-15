@@ -4,6 +4,7 @@ import type { RootState } from 'src/redux/store';
 import type { Board, Medium, Division, Standards, Organization } from 'src/types/school';
 
 import dayjs from 'dayjs';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
@@ -14,6 +15,7 @@ import { Box, Grid, Card, Button } from '@mui/material';
 import React, { useMemo, useState, useEffect } from 'react';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { useLazyGetFilterStudentsQuery } from 'src/redux/student';
+import { renderFinanceStudentOptionLabel } from 'src/screens/finance/components/FinanceStudentOption';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { PendingTotalReportsTitle } from 'src/enums/pending-total-reports';
 import { ResponsiveMultiSelect } from 'src/components/responsiveMultiSelect';
@@ -251,7 +253,9 @@ const PendingTotalReports = ({ report }: { report: any }) => {
       { id: 'all', name: 'All' },
       ...(StudentsData?.items || []).map((s: any) => ({
         id: s.id,
-        name: `${s.firstName} ${s.lastName}`,
+        name: formatStudentName(s.firstName, s.lastName),
+        grNo: s.grNo ?? s.grNumber,
+        rollNo: s.rollNo,
       })),
     ],
     [StudentsData]
@@ -489,6 +493,7 @@ const PendingTotalReports = ({ report }: { report: any }) => {
                     <ResponsiveMultiSelect
                       label="Students"
                       options={studentList}
+                      renderOptionLabel={renderFinanceStudentOptionLabel}
                       getOptionLabel={(o) => o.name}
                       getOptionValue={(o) => o.id}
                       disabled={!formik.values.divisions.length}

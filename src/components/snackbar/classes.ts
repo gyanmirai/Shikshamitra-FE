@@ -3,6 +3,7 @@
 export const toasterClasses = {
   root: 'toaster__root',
   toast: 'toaster__toast',
+  custom: 'toaster__custom',
   title: 'toaster__title',
   icon: 'toaster__icon',
   iconSvg: 'toaster__icon__svg',

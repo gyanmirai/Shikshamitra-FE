@@ -13,18 +13,18 @@ import { useBasicInformationWorkspace } from './use-basic-information-workspace'
 
 export default function BasicInformation() {
   const workspace = useBasicInformationWorkspace();
-  const { isSuperAdmin, form, close, detail, list, record, editData, ready } = workspace;
+  const { isHost, form, close, detail, list, record, editData, ready } = workspace;
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', gap: 1 }}>
       <CustomBreadcrumbs
         heading="Basic Information"
         description="Manage and create tenant information for schools, including institute details, contact information, and assets like logos and banners."
         links={[{ name: 'Institute Setup' }, { name: 'Basic Information' }]}
-        isBack={isSuperAdmin && form.value}
+        isBack={isHost && form.value}
         onBack={close}
         action={
-          isSuperAdmin &&
-          ready && (
+          ready &&
+          (workspace.canCreateHostTenants || (isHost && form.value)) && (
             <Button
               variant="contained"
               size="small"
@@ -38,9 +38,16 @@ export default function BasicInformation() {
       />
       {!ready ? (
         <Skeleton height={200} />
-      ) : isSuperAdmin ? (
-        form.value ? (
-          <BasicInformationForm handleClose={close} editData={editData} />
+      ) : isHost ? (
+        !workspace.canViewHostTenants ? (
+          <Alert severity="warning">You do not have permission to view tenants.</Alert>
+        ) : form.value ? (
+          <BasicInformationForm
+            handleClose={close}
+            editData={editData}
+            canSubmit={editData ? workspace.canUpdate : workspace.canCreateHostTenants}
+            canViewSchoolIdentity={false}
+          />
         ) : (
           <CustomizableTable
             tableId="institute-setup"
@@ -48,27 +55,12 @@ export default function BasicInformation() {
             isRefreshing={list.isFetching && !list.isLoading}
             error={list.error}
             onRetry={list.refetch}
-            columns={basicInformationColumns(workspace.edit, workspace.setImages)}
+            columns={basicInformationColumns(
+              workspace.canUpdate ? workspace.edit : undefined,
+              workspace.setImages
+            )}
             data={workspace.records}
-            noDataText={
-              <>
-                No Institute have been added yet.{' '}
-                <Box
-                  onClick={form.onTrue}
-                  color="primary.main"
-                  fontWeight={600}
-                  sx={{
-                    '&:hover': {
-                      cursor: 'pointer',
-                      color: 'primary.main',
-                      textDecoration: 'underline',
-                    },
-                  }}
-                >
-                  Add Institute
-                </Box>
-              </>
-            }
+            noDataText="No institutes have been added yet."
           />
         )
       ) : detail.isError ? (
@@ -76,7 +68,12 @@ export default function BasicInformation() {
           School profile could not be loaded.
         </Alert>
       ) : record ? (
-        <BasicInformationForm key={record.id} editData={record} />
+        <BasicInformationForm
+          key={record.id}
+          editData={record}
+          canSubmit={workspace.canUpdate}
+          canViewSchoolIdentity={workspace.canViewSchoolIdentity}
+        />
       ) : (
         <Skeleton height={200} />
       )}

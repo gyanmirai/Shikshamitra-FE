@@ -24,6 +24,9 @@ type Props = {
   onPassword: () => void;
   onProfile: () => void;
   onLeaveCenter: () => void;
+  onMyAttendance?: () => void;
+  onMyPayslips?: () => void;
+  onMyTraining?: () => void;
   onLibraryInbox?: () => void;
   onMyLibrary?: () => void;
 };
@@ -38,6 +41,9 @@ export function AccountMenuContent({
   onPassword,
   onProfile,
   onLeaveCenter,
+  onMyAttendance,
+  onMyPayslips,
+  onMyTraining,
   onLibraryInbox,
   onMyLibrary,
 }: Props) {
@@ -65,7 +71,21 @@ export function AccountMenuContent({
       <Divider />
       <MenuList
         aria-label="Account actions"
-        sx={{ p: 1, '& .MuiMenuItem-root': { gap: 1.5, minHeight: 48, borderRadius: 1 } }}
+        sx={{
+          p: 1,
+          '& .MuiMenuItem-root': {
+            boxSizing: 'border-box',
+            height: 'auto',
+            minHeight: 48,
+            gap: 1.5,
+            py: 1,
+            borderRadius: 1,
+            alignItems: 'center',
+            whiteSpace: 'normal',
+            overflowWrap: 'anywhere',
+            lineHeight: 1.35,
+          },
+        }}
       >
         {onMyLibrary && (
           <MenuItem onClick={onMyLibrary}>
@@ -89,21 +109,60 @@ export function AccountMenuContent({
               {action.label}
             </MenuItem>
           ))}
+        {onMyAttendance && (
+          <MenuItem onClick={onMyAttendance}>
+            <Iconify icon="mdi:calendar-check-outline" width={20} />
+            My attendance
+          </MenuItem>
+        )}
+        {onMyPayslips && (
+          <MenuItem onClick={onMyPayslips}>
+            <Iconify icon="mdi:file-document-outline" width={20} />
+            My payslips
+          </MenuItem>
+        )}
+        {onMyTraining && (
+          <MenuItem onClick={onMyTraining}>
+            <Iconify icon="mdi:certificate-outline" width={20} />
+            My training
+          </MenuItem>
+        )}
         <MenuItem onClick={onPassword}>
           <Iconify icon="solar:key-minimalistic-outline" width={20} />
           Change Password
         </MenuItem>
       </MenuList>
-      <Box sx={{ px: 1, pb: 1 }}>
+      <Divider aria-label="Account sign out" sx={{ mx: 2 }} />
+      <Box
+        sx={{
+          display: 'flex',
+          width: '100%',
+          flex: '0 0 auto',
+          boxSizing: 'border-box',
+          px: 1,
+          pt: 1,
+          pb: 1,
+        }}
+      >
         <SignOutButton
           onClose={onClose}
           variant="text"
           size="medium"
           startIcon={<Iconify icon="solar:logout-2-outline" width={20} />}
           sx={{
+            display: 'flex',
+            position: 'relative',
+            flex: '0 0 auto',
+            width: '100%',
             justifyContent: 'flex-start',
             px: 2,
+            py: 1,
+            boxSizing: 'border-box',
             minHeight: 48,
+            height: 'auto',
+            whiteSpace: 'normal',
+            overflowWrap: 'anywhere',
+            lineHeight: 1.35,
             color: 'error.dark',
             [stylesMode.dark]: { color: 'error.light' },
             '& .MuiButton-startIcon': { mr: 1.5 },

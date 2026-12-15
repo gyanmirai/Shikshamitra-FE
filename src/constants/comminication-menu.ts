@@ -1,6 +1,7 @@
 import { communicationPath } from 'src/routes/paths';
 
 import menuIconView from './icon-view';
+import { calendarPermissions } from './calendar-menu';
 import { defaultModulePermissionName } from './student-menu';
 
 const defaultCommunicationPermissionName = 'Communication.';
@@ -8,6 +9,9 @@ const defaultCommunicationPermissionName = 'Communication.';
 export const communicationPaths = {
   dashboard: '/communication/dashboard',
   announcements: '/communication/announcement',
+  schedules: '/communication/meetings',
+  personalSchedule: '/school-schedule',
+  groupManagement: '/communication/group-management',
   notification: {
     root: '',
     sent: '/communication/notification/send-notification',
@@ -19,6 +23,9 @@ export const communicationPaths = {
   settings: {
     root: '/communication/settings',
     announcementType: '/communication/settings/announcementType',
+    notificationChannels: '/communication/settings/notification-channels',
+    eventType: '/communication/settings/eventType',
+    holidayType: '/communication/settings/holidayType',
     deliveryChannelType: '/communication/settings/deliveryChannelType',
     importanceLevel: '/communication/settings/importanceLevel',
   },
@@ -28,6 +35,7 @@ export const communicationPermissions = {
   root: `${defaultModulePermissionName}Communication`,
   dashboard: `${defaultModulePermissionName}${defaultCommunicationPermissionName}Dashboard`,
   announcement: `${defaultModulePermissionName}${defaultCommunicationPermissionName}Announcements`,
+  groupManagement: calendarPermissions.groupManagement,
   notification: {
     root: `${defaultModulePermissionName}${defaultCommunicationPermissionName}Notification`,
     sent: `${defaultCommunicationPermissionName}Notification.SentNotification`,
@@ -39,12 +47,28 @@ export const communicationPermissions = {
   settings: {
     root: `${defaultModulePermissionName}${defaultCommunicationPermissionName}Settings`,
     announcementType: `${defaultCommunicationPermissionName}Settings.AnnouncementType`,
+    eventType: `${defaultCommunicationPermissionName}Settings.EventType`,
+    holidayType: `${defaultCommunicationPermissionName}Settings.HolidayType`,
+    priority: `${defaultCommunicationPermissionName}Settings.Priority`,
     providerSettings: `${defaultCommunicationPermissionName}Settings.ProviderSettings.View`,
     manageProviderSettings: `${defaultCommunicationPermissionName}Settings.ProviderSettings.Add`,
   },
 };
 
-const communicationModule = {
+export const communicationSettingsVisibility = [
+  communicationPermissions.root,
+  communicationPermissions.settings.root,
+];
+
+const providerSettingsItem = {
+  title: 'Provider Settings',
+  path: communicationPaths.settings.deliveryChannelType,
+  _action: 'settings-deliveryChannelType',
+  permissionName: communicationPermissions.settings.providerSettings,
+  icon: menuIconView('mdi:message-cog-outline'),
+};
+
+const createCommunicationModule = (includeProviderSettings: boolean) => ({
   [communicationPath]: [
     {
       subheader: '',
@@ -66,6 +90,23 @@ const communicationModule = {
           shortcutKeyName: 'Alt+C+A',
           permissionName: communicationPermissions.announcement,
           icon: menuIconView('mdi:bullhorn-outline'),
+        },
+        {
+          title: 'Meetings & events',
+          path: communicationPaths.schedules,
+          _action: 'meetings',
+          permissionName: communicationPermissions.root,
+          icon: menuIconView('mdi:calendar-clock-outline'),
+        },
+        {
+          title: 'Group Management',
+          path: communicationPaths.groupManagement,
+          _action: 'group-management',
+          shortcutKey: 'Alt+C+G',
+          shortcutKeyName: 'Alt+C+G',
+          permissionName: communicationPermissions.groupManagement,
+          requiredAllPermissions: [communicationPermissions.root],
+          icon: menuIconView('mdi:account-group-outline'),
         },
         {
           title: 'Notification',
@@ -138,25 +179,46 @@ const communicationModule = {
               _action: 'settings-announcementType',
               shortcutKey: 'Alt+C+S+5',
               shortcutKeyName: 'Alt+C+S+5',
-              permissionName: communicationPermissions.settings.announcementType,
+              permissionName: `${communicationPermissions.settings.announcementType}.View`,
+              requiredAllPermissions: communicationSettingsVisibility,
               icon: menuIconView('mdi:format-list-bulleted'),
             },
             {
-              title: 'Provider Settings',
-              path: communicationPaths.settings.deliveryChannelType,
-              _action: 'settings-deliveryChannelType',
-              shortcutKey: 'Alt+C+S+1',
-              shortcutKeyName: 'Alt+C+S+1',
-              permissionName: communicationPermissions.settings.providerSettings,
-              icon: menuIconView('mdi:message-cog-outline'),
+              title: 'Event Type',
+              path: communicationPaths.settings.eventType,
+              _action: 'settings-eventType',
+              permissionName: `${communicationPermissions.settings.eventType}.View`,
+              requiredAllPermissions: communicationSettingsVisibility,
+              icon: menuIconView('mdi:calendar-outline'),
             },
             {
-              title: 'Importance Levels',
+              title: 'Holiday Type',
+              path: communicationPaths.settings.holidayType,
+              _action: 'settings-holidayType',
+              permissionName: `${communicationPermissions.settings.holidayType}.View`,
+              requiredAllPermissions: communicationSettingsVisibility,
+              icon: menuIconView('mdi:calendar-star'),
+            },
+            ...(includeProviderSettings
+              ? [providerSettingsItem]
+              : [
+                  {
+                    title: 'Notification Channels',
+                    path: communicationPaths.settings.notificationChannels,
+                    _action: 'settings-notificationChannels',
+                    permissionName: communicationPermissions.settings.providerSettings,
+                    requiredAllPermissions: communicationSettingsVisibility,
+                    icon: menuIconView('mdi:message-cog-outline'),
+                  },
+                ]),
+            {
+              title: 'Priority',
               path: communicationPaths.settings.importanceLevel,
               _action: 'settings-importanceLevel',
               shortcutKey: 'Alt+C+S+2',
               shortcutKeyName: 'Alt+C+S+2',
-              permissionName: communicationPermissions.settings.providerSettings,
+              permissionName: `${communicationPermissions.settings.priority}.View`,
+              requiredAllPermissions: communicationSettingsVisibility,
               icon: menuIconView('mdi:priority-high'),
             },
           ],
@@ -164,6 +226,8 @@ const communicationModule = {
       ],
     },
   ],
-};
+});
 
-export default communicationModule;
+export const communicationSecurityModule = createCommunicationModule(true);
+
+export default createCommunicationModule(false);

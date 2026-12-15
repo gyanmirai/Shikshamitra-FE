@@ -1,17 +1,21 @@
 'use client';
 
-import type { RootState } from 'src/redux/store';
+import type { FormEvent } from 'react';
 
-import React from 'react';
+import { useId, useRef } from 'react';
 import { useFormik } from 'formik';
-import { useSelector } from 'react-redux';
+import { useRouter } from 'src/routes/hooks';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import SubmitButton from 'src/components/submit-button';
 import { shikshaMitraToast } from 'src/components/toast';
 import ShakingTextField from 'src/components/shaking-text-field';
-import { DialogScrollContent } from 'src/components/customDialog';
-import { Grid, Button, TextField, DialogActions } from '@mui/material';
-import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
+import { FormSectionCard } from 'src/components/form-section-card';
+import { useFormikErrorFocus } from 'src/hooks/use-formik-error-focus';
+import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
+import { Button, TextField, DialogActions } from '@mui/material';
+import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import {
   useAddZoneAreaOptionsMutation,
   useUpdateZoneAreaOptionsMutation,
@@ -20,135 +24,147 @@ import {
 import { zoneValidationSchema } from './ZoneValidationSchema';
 import { getZoneAreaInitialValues } from './zoneInitialValues';
 
-import type { IZoneAreaFormProps } from './type';
+import type { IZoneArea } from './type';
 
-const ZoneAreaForm: React.FC<IZoneAreaFormProps> = ({ open, onClose, editData }) => {
-  const currentMediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
-  const [addZoneAreaOptions, { isLoading: isAdding }] = useAddZoneAreaOptionsMutation();
-  const [updateZoneAreaOptions, { isLoading: isUpdating }] = useUpdateZoneAreaOptionsMutation();
+type Props = {
+  academicMediumId: string;
+  editData?: IZoneArea;
+  onClose: () => void;
+};
 
-  const formik = useFormik({
-    initialValues: getZoneAreaInitialValues(editData),
+export default function ZoneAreaForm({ academicMediumId, onClose, editData }: Props) {
+  const fieldId = useId();
+  const router = useRouter();
+  const saving = useRef(false);
+  const [add] = useAddZoneAreaOptionsMutation();
+  const [update] = useUpdateZoneAreaOptionsMutation();
+
+  const form = useFormik({
+    initialValues: getZoneAreaInitialValues(editData ?? null),
     validationSchema: zoneValidationSchema,
-    onSubmit: async (values) => {
+    onSubmit: async (values, helpers) => {
+      if (saving.current) return;
+      saving.current = true;
       try {
-        if (!currentMediumId) {
-          shikshaMitraToast.error({ message: 'Academic medium is required to save zone/area' });
-          return;
-        }
-
-        const payload = {
-          name: values.zoneName,
-          description: values.description || '',
-          isActive: true,
+        const body = {
+          name: values.zoneName.trim(),
+          description: values.description,
+          isActive: editData?.isActive ?? true,
         };
-
         if (editData) {
-          await updateZoneAreaOptions({
-            zoneAreaId: editData.id,
-            academicMediumId: currentMediumId,
-            body: payload,
-          }).unwrap();
-          shikshaMitraToast.success({
-            message: `Zone/Area: ${values.zoneName} updated successfully`,
-          });
+          await update({ zoneAreaId: editData.id, academicMediumId, body }).unwrap();
         } else {
-          await addZoneAreaOptions({
-            academicMediumId: currentMediumId,
-            body: payload,
-          }).unwrap();
-          shikshaMitraToast.success({
-            message: `Zone/Area: ${values.zoneName} added successfully`,
-          });
+          await add({ academicMediumId, body }).unwrap();
         }
-        onClose(null, true);
-      } catch (error: any) {
-        shikshaMitraToast.error({
-          message: error?.data?.message || 'Failed to save zone/area',
+        shikshaMitraToast.success({
+          message: editData ? 'Zone/Area updated.' : 'Zone/Area added.',
         });
+        onClose();
+      } catch (error) {
+        const problem = parseApiProblemDetail(error);
+        if (problem.errorCode === 'TR:Fee:090001') {
+          helpers.setFieldError('zoneName', 'A zone or area with this name already exists.');
+        } else {
+          shikshaMitraToast.error({ message: problem.detail });
+        }
+      } finally {
+        saving.current = false;
       }
     },
   });
+  useFormikErrorFocus(form);
+
+  const navigation = useUnsavedNavigation(form.dirty, {
+    push: router.push,
+    blockNavigation: form.isSubmitting,
+    guardContextChanges: true,
+    onNavigationApproved: onClose,
+  });
+  const requestClose = () => navigation.requestNavigation(() => {});
+  const nameError = form.touched.zoneName ? form.errors.zoneName : undefined;
+  const descriptionError = form.touched.description ? form.errors.description : undefined;
 
   return (
-    <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
-      <DialogScrollContent>
-        <Grid container spacing={2}>
-          {/* Zone/Area Name */}
-          <Grid size={{ xs: 12 }}>
-            <ShakingTextField
-              error={!!(formik.touched.zoneName && formik.errors.zoneName) || false}
-            >
+    <>
+      <CustomDialog
+        open
+        title={editData ? 'Edit Zone/Area' : 'Add Zone/Area'}
+        handleClose={requestClose}
+        closeButtonLabel="Close zone or area editor"
+        guardUnsavedChanges={false}
+        disableClose={form.isSubmitting}
+        formProps={{
+          noValidate: true,
+          onSubmit: (event) => form.handleSubmit(event as FormEvent<HTMLFormElement>),
+        }}
+      >
+        <DialogScrollContent dividers={false}>
+          <FormSectionCard title="Zone/Area Details" icon={GlobalIcons.transportRoute}>
+            <ShakingTextField error={Boolean(nameError)} animateOnError={false}>
               <TextField
+                id={`${fieldId}-name`}
                 fullWidth
-                label="Zone/Area Name *"
+                required
+                label="Zone/Area name"
                 name="zoneName"
                 size="small"
-                value={formik.values.zoneName}
-                onChange={(e) => {
-                  let value = e.target.value
-                    .replace(/[^a-zA-Z0-9\s]/g, '') // Allow letters, numbers, spaces
-                    .replace(/\s+/g, ' ') // Replace multiple spaces with single space
-                    .replace(/^\d+/, '') // Remove leading numbers
-                    .trimStart(); // Remove leading spaces
-                  value = value
+                value={form.values.zoneName}
+                onChange={(event) => {
+                  const name = event.target.value
+                    .replace(/[^a-zA-Z0-9\s]/g, '')
+                    .replace(/\s+/g, ' ')
+                    .replace(/^\d+/, '')
+                    .trimStart()
                     .split(' ')
                     .map((word) =>
                       word ? word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() : ''
                     )
                     .join(' ');
-
-                  formik.setFieldValue('zoneName', value);
+                  form.setFieldValue('zoneName', name);
                 }}
-                error={formik.touched.zoneName && Boolean(formik.errors.zoneName)}
-                helperText={formik.touched.zoneName && formik.errors.zoneName}
+                onBlur={form.handleBlur}
+                disabled={form.isSubmitting}
+                error={Boolean(nameError)}
+                helperText={nameError}
               />
             </ShakingTextField>
-          </Grid>
-          {/* Description */}
-          <Grid size={{ xs: 12 }}>
             <TextField
+              id={`${fieldId}-description`}
               fullWidth
               multiline
-              rows={3}
-              label="Description"
+              minRows={2}
+              label="Description (optional)"
               name="description"
               size="small"
-              value={formik.values.description}
-              onChange={formik.handleChange}
+              value={form.values.description}
+              onChange={form.handleChange}
+              onBlur={form.handleBlur}
+              disabled={form.isSubmitting}
+              error={Boolean(descriptionError)}
+              helperText={descriptionError}
             />
-          </Grid>
-        </Grid>
-      </DialogScrollContent>
-
-      <DialogActions sx={{ p: 2, boxShadow: 'var(--shadows-10)' }}>
-        <Button
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          onClick={() => onClose(null, false)}
-          variant="outlined"
-          size="small"
-        >
-          Cancel
-        </Button>
-        <Button
-          startIcon={
-            <Iconify
-              icon={editData ? GlobalIcons.edit : GlobalIcons.submit}
-              width={editData ? 16 : 20}
-              height={editData ? 16 : 20}
-            />
-          }
-          type="submit"
-          variant="contained"
-          size="small"
-          onClick={(e: any) => formik.handleSubmit(e)}
-          disabled={isAdding || isUpdating}
-        >
-          {isAdding || isUpdating ? 'Saving...' : editData ? 'Update' : 'Submit'}
-        </Button>
-      </DialogActions>
-    </BackPopUpChecked>
+          </FormSectionCard>
+        </DialogScrollContent>
+        <DialogActions>
+          <Button
+            type="button"
+            color="inherit"
+            variant="outlined"
+            size="small"
+            startIcon={<Iconify icon={GlobalIcons.cancel} />}
+            onClick={requestClose}
+            disabled={form.isSubmitting}
+          >
+            Cancel
+          </Button>
+          <SubmitButton
+            buttonText={editData ? 'Update' : 'Submit'}
+            startIcon={<Iconify icon={editData ? GlobalIcons.edit : GlobalIcons.submit} />}
+            loading={form.isSubmitting}
+          />
+        </DialogActions>
+      </CustomDialog>
+      {navigation.confirmation}
+    </>
   );
-};
-
-export default ZoneAreaForm;
+}

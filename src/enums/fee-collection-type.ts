@@ -75,7 +75,7 @@ export const FeeCollectionStatusTypeColors: Record<FeeCollectionStatusType, Labe
   [FeeCollectionStatusType.Overdue]: 'error',
   [FeeCollectionStatusType.Reversed]: 'default',
   [FeeCollectionStatusType.Partial]: 'info',
-  [FeeCollectionStatusType.InReconciliation]: 'primary',
+  [FeeCollectionStatusType.InReconciliation]: 'info',
   [FeeCollectionStatusType.Waived]: 'default',
   [FeeCollectionStatusType.NoFeeAssigned]: 'default',
   [FeeCollectionStatusType.Cancelled]: 'default',

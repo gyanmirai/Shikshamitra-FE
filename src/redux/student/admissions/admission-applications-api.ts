@@ -150,6 +150,13 @@ export type AdmissionApplicationListInput = {
 };
 export type AdmissionApplicationStage = {
   isTerminalStage?: boolean;
+  isAdmissionsReview?: boolean;
+  reviewRecommendation?: {
+    note?: string | null;
+    recordedBy: string;
+    recordedByName?: string | null;
+    recordedAt: string;
+  } | null;
   formStageEnabled?: boolean;
   documentCollectionAvailable?: boolean;
   paymentStageEnabled?: boolean;
@@ -195,6 +202,8 @@ export type AdmissionWorkflowRuntimeTransition = {
 };
 export type AdmissionApplicationWorkflow = {
   workflowDefinitionId: string;
+  principalFinalizationRequired?: boolean;
+  canFinalizeAsPrincipal?: boolean;
   status: 0 | 1 | 2 | 3 | 4;
   startedAt: string;
   completedAt?: string | null;
@@ -287,6 +296,8 @@ export type AdmissionApplicationForm = {
   status: 0 | 1 | 2;
   submittedAt?: string | null;
   academicYearId: string;
+  academicYearStartDate?: string | null;
+  minimumAgeYears?: number | null;
   definition: {
     printSettings?: AdmissionFormPrintSettings | null;
     inheritance?: AdmissionFormInheritance | null;
@@ -880,6 +891,21 @@ export const admissionApplicationsApi = api.injectEndpoints({
       transformResponse: (
         response: Result<AdmissionApplicationWorkflow> | AdmissionApplicationWorkflow
       ) => unwrap(response),
+      async onQueryStarted({ id }, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          // Apply the committed stage before the background reads finish.
+          dispatch(
+            admissionApplicationsApi.util.updateQueryData(
+              'getAdmissionApplicationWorkflow',
+              id,
+              () => data
+            )
+          );
+        } catch {
+          // Keep the current stage and its draft available when Advance fails.
+        }
+      },
       invalidatesTags: applicationMutationTags,
     }),
   }),

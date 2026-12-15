@@ -13,7 +13,9 @@ import FeeStructureWorkspaceDialog from './FeeStructureWorkspaceDialog';
 
 vi.mock('src/components/iconify', () => ({ Iconify: () => <svg aria-hidden="true" /> }));
 vi.mock('./ClassAccordionPanel', () => ({
-  default: function ClassPanel({ classId, onDirtyChange, onBusyChange, onPublished }: any) {
+  default: function ClassPanel({
+    classId, onDirtyChange, onBusyChange, onLoadingChange, onPublished,
+  }: any) {
     return (
       <div>
         <div>Selected class: {classId}</div>
@@ -25,6 +27,12 @@ vi.mock('./ClassAccordionPanel', () => ({
         </button>
         <button type="button" onClick={() => onBusyChange(false)}>
           Finish save
+        </button>
+        <button type="button" onClick={() => onLoadingChange(true)}>
+          Begin class load
+        </button>
+        <button type="button" onClick={() => onLoadingChange(false)}>
+          Finish class load
         </button>
         <button type="button" onClick={() => onPublished?.('Annual fees')}>
           Report publication
@@ -92,14 +100,19 @@ it('preserves the current class when a dirty switch is cancelled and guards dial
   const { onClose } = setup();
   fireEvent.click(screen.getByRole('button', { name: 'Change draft' }));
   fireEvent.click(screen.getByRole('tab', { name: 'Class 6' }));
-  fireEvent.click(
-    within(screen.getByRole('dialog', { name: 'Unsaved Changes' })).getByRole('button', {
-      name: 'Cancel',
-    })
+  const switchPrompt = screen.getByRole('dialog', { name: 'Discard Unsaved Changes?' });
+  expect(switchPrompt).toHaveAccessibleDescription(
+    'Switching classes will discard the unsaved changes to your fee structure.'
   );
+  fireEvent.click(within(switchPrompt).getByRole('button', { name: 'Keep editing' }));
   await waitFor(() =>
     expect(screen.getByRole('tab', { name: 'Class 5' })).toHaveAttribute('aria-selected', 'true')
   );
+  fireEvent.click(screen.getByRole('tab', { name: 'Class 6' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+  expect(screen.getByRole('tab', { name: 'Class 6' })).toHaveAttribute('aria-selected', 'true');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Change draft' }));
   fireEvent.click(screen.getByRole('button', { name: 'close' }));
   const confirm = screen.getByRole('dialog', { name: 'Discard unsaved changes?' });
   expect(onClose).not.toHaveBeenCalled();
@@ -117,6 +130,16 @@ it('blocks class switching and closing during a save then restores them', () => 
   fireEvent.click(screen.getByRole('button', { name: 'Finish save' }));
   fireEvent.click(screen.getByRole('button', { name: 'close' }));
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it('disables class switching during a list load and restores it when the request completes', () => {
+  setup();
+  const classTab = screen.getByRole('tab', { name: 'Class 6' });
+  fireEvent.click(screen.getByRole('button', { name: 'Begin class load' }));
+  expect(classTab).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'close' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Finish class load' }));
+  expect(classTab).toBeEnabled();
 });
 
 it('lets the user continue in the current class or exit after publication', async () => {

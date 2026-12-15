@@ -10,10 +10,44 @@ import type {
 
 export const communicationApi = api.injectEndpoints({
   endpoints: (builder) => ({
-    getCommunicationDashboard: builder.query<CommunicationDashboardDto, void>({
-      query: () => ({
+    requestCommunicationCampaignApproval: builder.mutation<unknown, string>({
+      query: (id) => ({
+        url: `/communication/campaigns/${encodeURIComponent(id)}/submit-for-approval`,
+        method: 'PUT',
+      }),
+      invalidatesTags: (_result, error) =>
+        error ? [] : [communicationType.communicationDashboard],
+    }),
+    approveCommunicationCampaign: builder.mutation<unknown, string>({
+      query: (id) => ({
+        url: `/communication/campaigns/${encodeURIComponent(id)}/approve`,
+        method: 'PUT',
+        body: {},
+      }),
+      invalidatesTags: (_result, error) =>
+        error ? [] : [communicationType.communicationDashboard],
+    }),
+    publishCommunicationCampaign: builder.mutation<unknown, string>({
+      query: (id) => ({
+        url: `/communication/campaigns/${encodeURIComponent(id)}/publish`,
+        method: 'PUT',
+      }),
+      invalidatesTags: (_result, error) =>
+        error
+          ? []
+          : [
+              communicationType.communicationDashboard,
+              communicationType.communicationDeliveryAttempts,
+            ],
+    }),
+    getCommunicationDashboard: builder.query<
+      CommunicationDashboardDto,
+      { academicYearId: string } | void
+    >({
+      query: (params) => ({
         url: '/communication/dashboard',
         method: 'GET',
+        params: params || undefined,
       }),
       providesTags: [communicationType.communicationDashboard],
     }),
@@ -29,6 +63,7 @@ export const communicationApi = api.injectEndpoints({
       CommunicationReplyDto,
       {
         id: string;
+        academicYearId?: string;
         data: {
           assignedToUserId?: string | null;
           assignedDepartment?: string | null;
@@ -37,9 +72,10 @@ export const communicationApi = api.injectEndpoints({
         };
       }
     >({
-      query: ({ id, data }) => ({
+      query: ({ id, academicYearId, data }) => ({
         url: `/communication/replies/${id}/assign`,
         method: 'PUT',
+        params: { academicYearId },
         body: data,
       }),
       invalidatesTags: [communicationType.communicationReplies],
@@ -64,6 +100,9 @@ export const communicationApi = api.injectEndpoints({
 });
 
 export const {
+  useRequestCommunicationCampaignApprovalMutation,
+  useApproveCommunicationCampaignMutation,
+  usePublishCommunicationCampaignMutation,
   useGetCommunicationDashboardQuery,
   useGetCommunicationRepliesQuery,
   useAssignCommunicationReplyMutation,

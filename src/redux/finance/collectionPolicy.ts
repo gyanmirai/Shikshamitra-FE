@@ -96,7 +96,7 @@ export const CollectionPolicyApi = api.injectEndpoints({
         method: 'PUT',
         body,
       }),
-      invalidatesTags: policyTags.changed,
+      invalidatesTags: policyTags.updated,
     }),
 
     cloneCollectionPolicy: builder.mutation({

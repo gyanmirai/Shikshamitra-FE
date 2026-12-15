@@ -1,11 +1,32 @@
 import React from 'react';
 import { afterEach, it, vi, expect } from 'vitest';
+import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 
 import CustomTooltip from './index';
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+it('gives info tooltips a faint shadow and preserves the standard tooltip shadow', () => {
+  const theme = createTheme();
+  render(
+    <ThemeProvider theme={theme}>
+      <CustomTooltip open title="Edit category">
+        <button type="button">Edit</button>
+      </CustomTooltip>
+      <CustomTooltip open title="How categories are used" subtleShadow>
+        <button type="button">Information</button>
+      </CustomTooltip>
+    </ThemeProvider>
+  );
+
+  expect(getComputedStyle(screen.getByText('Edit category')).boxShadow).toBe(theme.shadows[4]);
+  const infoTooltip = getComputedStyle(screen.getByText('How categories are used'));
+  expect(infoTooltip.boxShadow).toBe(theme.shadows[1]);
+  expect(infoTooltip.outlineStyle).toBe('solid');
+  expect(infoTooltip.outlineWidth).toBe('1px');
 });
 
 it('stays open while the pointer crosses from the trigger to the tooltip', () => {

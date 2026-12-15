@@ -5,6 +5,7 @@ import type { AdmissionForm } from 'src/redux/student/admissions/admission-forms
 import { useMemo, useState } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { FormSlider } from 'src/components/form-slider';
 import CustomSelect from 'src/components/custom-select';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { Card, Grid, Stack, Button, Typography, CardContent } from '@mui/material';
@@ -17,6 +18,7 @@ import { getAdmissionFormStepGroups } from '../form-dialog/form-step-groups';
 import { AdmissionSectionFields } from '../components/admission-section-fields';
 import { dependentAdmissionFieldValues } from '../admission-field-dependencies';
 import { getDynamicAdmissionValidationErrors } from '../admission-form-validation';
+import { getAdmissionValidationMessage } from '../admission-validation-message';
 import { AdmissionFormStepNavigation } from '../components/admission-form-step-navigation';
 import { useAdmissionAddressSync, isAdmissionCopiedAddressField } from '../admission-address-sync';
 import { localizeAdmissionSection, getAdmissionLanguageLabel } from '../form-dialog/form-languages';
@@ -46,7 +48,9 @@ export function FormPreviewContent({
 }: Props) {
   const fieldsPerRow = form.fieldsPerRow ?? 1;
   const { values } = formik;
-  const [activeStep, setActiveStep] = useState(0);
+  const [selection, setSelection] = useState<{ index: number; id?: string; backwards?: boolean }>({
+    index: 0,
+  });
   const { readingPhoto, onPhotoReading } = useAdmissionPhotoReads();
   const [language, setLanguage] = useState(form.defaultLanguage ?? 'en');
   const supportedLanguages = form.supportedLanguages?.length
@@ -76,10 +80,16 @@ export function FormPreviewContent({
       sections: step.sections.filter(({ section }) => visibleSections.includes(section)),
     }))
     .filter((step) => step.sections.length > 0);
-  const safeActiveStep = Math.min(activeStep, Math.max(visibleSteps.length - 1, 0));
+  const safeActiveStep = Math.min(selection.index, Math.max(visibleSteps.length - 1, 0));
+  const active = visibleSteps[safeActiveStep];
   const sectionsToRender = isStepper
-    ? (visibleSteps[safeActiveStep]?.sections.map(({ section }) => section) ?? [])
+    ? (active?.sections.map(({ section }) => section) ?? [])
     : visibleSections;
+  const changeStep = (index: number) => {
+    const next = visibleSteps[index];
+    if (readingPhoto || !next || index === safeActiveStep) return;
+    setSelection({ index, id: next.id, backwards: index < safeActiveStep });
+  };
   const updateField = (
     code: string,
     value: string,
@@ -145,7 +155,8 @@ export function FormPreviewContent({
               }
               error={
                 formik.touched[field.code] && typeof formik.errors[field.code] === 'string'
-                  ? field.translations?.[language]?.validationMessage || formik.errors[field.code]
+                  ? getAdmissionValidationMessage(field, language, form.defaultLanguage) ||
+                    formik.errors[field.code]
                   : undefined
               }
               onBlur={() => formik.setFieldTouched(field.code, true).catch(() => undefined)}
@@ -240,14 +251,21 @@ export function FormPreviewContent({
       activeStep={safeActiveStep}
       disabled={readingPhoto}
       steps={visibleSteps.map((step) => ({ id: step.id, name: step.name }))}
-      onStepChange={setActiveStep}
+      onStepChange={changeStep}
     />
+  );
+  const sectionContent = (
+    <Stack spacing={2} sx={{ flex: 1, minWidth: 0 }}>
+      {sectionsToRender.map(renderSection)}
+    </Stack>
   );
 
   return (
     <Card
       component={embedded ? 'div' : 'form'}
-      sx={fillAvailable ? { display: 'flex', flexDirection: 'column', flex: '1 0 auto' } : undefined}
+      sx={
+        fillAvailable ? { display: 'flex', flexDirection: 'column', flex: '1 0 auto' } : undefined
+      }
       onSubmit={embedded ? undefined : (event: FormEvent) => event.preventDefault()}
       onKeyDownCapture={(event: KeyboardEvent<HTMLElement>) => {
         if (
@@ -259,7 +277,9 @@ export function FormPreviewContent({
         }
       }}
     >
-      <CardContent sx={fillAvailable ? { display: 'flex', flexDirection: 'column', flex: 1 } : undefined}>
+      <CardContent
+        sx={fillAvailable ? { display: 'flex', flexDirection: 'column', flex: 1 } : undefined}
+      >
         <Stack
           component="header"
           direction={{ xs: 'column', sm: 'row' }}
@@ -323,9 +343,22 @@ export function FormPreviewContent({
                 {stepNavigation}
               </Stack>
             ))}
-          <Stack spacing={2} sx={{ flex: 1, minWidth: 0 }}>
-            {sectionsToRender.map(renderSection)}
-          </Stack>
+          {isStepper && active ? (
+            <FormSlider
+              step={safeActiveStep}
+              stepKey={active.id}
+              steps={visibleSteps}
+              appear={selection.id === active.id && selection.backwards !== undefined}
+              isBackClick={selection.backwards === true}
+              containerProps={{
+                sx: { p: 0, height: 'auto', flex: 1, minWidth: 0, overflowX: 'clip' },
+              }}
+            >
+              {sectionContent}
+            </FormSlider>
+          ) : (
+            sectionContent
+          )}
         </Stack>
         {isStepper && visibleSteps.length > 1 && (
           <Stack
@@ -341,7 +374,7 @@ export function FormPreviewContent({
               type="button"
               variant="outlined"
               disabled={readingPhoto || safeActiveStep === 0}
-              onClick={() => setActiveStep(Math.max(safeActiveStep - 1, 0))}
+              onClick={() => changeStep(safeActiveStep - 1)}
             >
               Previous
             </Button>
@@ -350,7 +383,7 @@ export function FormPreviewContent({
               type="button"
               variant="outlined"
               disabled={readingPhoto || safeActiveStep === visibleSteps.length - 1}
-              onClick={() => setActiveStep(Math.min(safeActiveStep + 1, visibleSteps.length - 1))}
+              onClick={() => changeStep(safeActiveStep + 1)}
             >
               Next
             </Button>

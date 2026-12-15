@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import type { DrawerProps } from '@mui/material/Drawer';
 
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
@@ -23,6 +24,7 @@ export default function StudentAssignmentDrawer({
   context,
   titleInfo,
   contentLayout = 'scroll',
+  sx,
 }: {
   title: string;
   busy: boolean;
@@ -30,18 +32,20 @@ export default function StudentAssignmentDrawer({
   open?: boolean;
   onExited?: () => void;
   children: ReactNode;
-  actions: ReactNode;
+  actions?: ReactNode;
   wide?: boolean;
   expanded?: boolean;
   context?: ReactNode;
   titleInfo?: string;
   contentLayout?: 'scroll' | 'workspace' | 'split';
+  sx?: DrawerProps['sx'];
 }) {
   const titleId = useId();
   const mounted = useRef(false);
   const isOpen = useRef(open);
   isOpen.current = open;
   const split = contentLayout === 'split';
+  const inset = split ? { xs: 1, sm: 1.5 } : expanded ? { xs: 2, sm: 3 } : 2;
   const [returnFocusTarget] = useState(() =>
     typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
       ? document.activeElement
@@ -76,6 +80,7 @@ export default function StudentAssignmentDrawer({
     <Drawer
       open={open}
       anchor="right"
+      sx={sx}
       onTransitionExited={onExited ? handleExited : undefined}
       ModalProps={{ disableRestoreFocus: Boolean(onExited) }}
       onClose={() => {
@@ -105,8 +110,8 @@ export default function StudentAssignmentDrawer({
         justifyContent="space-between"
         spacing={1}
         sx={{
-          px: expanded ? { xs: 2, sm: 3 } : 2,
-          py: expanded ? 2 : 1.5,
+          px: inset,
+          py: expanded && !split ? 2 : 1.5,
           flexShrink: 0,
           borderBottom: 1,
           borderColor: 'divider',
@@ -148,12 +153,10 @@ export default function StudentAssignmentDrawer({
             }),
           }}
         >
-          <Box sx={{ p: expanded ? { xs: 2, sm: 3 } : 2, height: split ? { lg: 1 } : undefined }}>
-            {children}
-          </Box>
+          <Box sx={{ p: inset, height: split ? { lg: 1 } : undefined }}>{children}</Box>
         </Scrollbar>
       )}
-      {contentLayout !== 'workspace' && (
+      {contentLayout !== 'workspace' && actions != null && (
         <Box component="footer" sx={{ flexShrink: 0, borderTop: 1, borderColor: 'divider' }}>
           {actions}
         </Box>

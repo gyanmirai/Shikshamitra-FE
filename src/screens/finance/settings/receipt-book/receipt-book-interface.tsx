@@ -7,6 +7,9 @@ export interface IReceiptBook {
   endingNumber: number | string; // From "Ending Number"
   description?: string; // From "Description"
   isActive?: boolean; // Optional toggle
+  usedInFeeStructureSetup?: boolean;
+  usedInFeeStructures?: boolean;
+  hasIssuedReceipts?: boolean;
   action?: string; // Optional action
   mediumId: string;
   boardId: string;

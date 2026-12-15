@@ -11,6 +11,12 @@ import { useRefreshFinancePrerequisites } from '../../hooks/useRefreshFinancePre
 import { policy } from '../../../../../e2e/fixtures/concession-request-ui/data';
 
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
+// Collection-only routing is not part of the concession drawer.
+vi.mock('src/redux/finance/financeRoutingApi', () => ({
+  useGetFinanceRoutingOptionsQuery: () => {
+    throw new Error('Concession policy details must not fetch collection routing');
+  },
+}));
 
 function RequestRefreshBoundary({
   children,
@@ -38,6 +44,8 @@ describe('concession policy field consistency', () => {
             policies={policies.map((item) => ({ ...item, applyOn: 'AllOutstanding' }))}
             types={[]}
             policyVersionId="version-2"
+            academicYearId="year-2026"
+            academicYearName="2026-2027"
             typeId=""
             onPolicyChange={onPolicyChange}
             onTypeChange={vi.fn()}
@@ -49,10 +57,11 @@ describe('concession policy field consistency', () => {
     );
     const view = screen.getByRole('button', { name: 'View selected concession policy' });
     await user.click(view);
-    expect(screen.getByRole('dialog', { name: 'Concession Policy' })).toBeVisible();
-    expect(
-      within(screen.getByRole('dialog', { name: 'Concession Policy' })).getByText('Sibling policy')
-    ).toBeVisible();
+    const drawer = screen.getByRole('dialog', { name: 'Sibling policy' });
+    expect(drawer).toBeVisible();
+    expect(drawer).toHaveClass('MuiDrawer-paper');
+    expect(within(drawer).getByText('2026-2027', { exact: true })).toBeVisible();
+    expect(within(drawer).getByRole('heading', { name: 'Sibling policy' })).toBeVisible();
     expect(screen.getByText('v2')).toBeVisible();
     expect(screen.getByText('25%')).toBeVisible();
     expect(screen.getByText('All unpaid installments')).toBeVisible();
@@ -69,6 +78,11 @@ describe('concession policy field consistency', () => {
       window.dispatchEvent(new Event('focus'));
     });
     expect(refreshEligibility).toHaveBeenCalledOnce();
+    await user.click(view);
+    await user.click(screen.getByRole('button', { name: 'Close Sibling policy' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(view).toHaveFocus();
+    expect(onPolicyChange).not.toHaveBeenCalled();
   });
   it('shows a readable selected-type helper when the API returns only its pending code', () => {
     render(
@@ -152,6 +166,36 @@ describe('concession policy field consistency', () => {
       version: 2,
     },
   ];
+
+  it('shows a policy loader before options arrive and keeps the selection visible during refresh', () => {
+    const props = {
+      types: [{ id: 'sibling', name: 'Sibling concession' }],
+      policyVersionId: 'version',
+      typeId: 'sibling',
+      onPolicyChange: vi.fn(),
+      onTypeChange: vi.fn(),
+      onPolicyBlur: vi.fn(),
+      onTypeBlur: vi.fn(),
+    };
+    const { rerender } = render(
+      <ConcessionPolicyFields {...props} policies={[]} policyLoading />
+    );
+    const loader = screen.getByRole('status', { name: 'Loading concession policies' });
+    expect(loader).toBeVisible();
+    expect(loader).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByRole('combobox', { name: 'Concession policy' })).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Concession type' })).toBeVisible();
+
+    rerender(<ConcessionPolicyFields {...props} policies={policies} policyLoading />);
+    const select = screen.getByRole('combobox', { name: 'Concession policy' });
+    expect(select).toHaveTextContent('Sibling policy');
+    expect(select).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('progressbar', { name: 'Loading concession policies' })).toBeVisible();
+
+    rerender(<ConcessionPolicyFields {...props} policies={policies} />);
+    expect(screen.queryByRole('progressbar', { name: 'Loading concession policies' })).toBeNull();
+    expect(select).not.toHaveAttribute('aria-disabled', 'true');
+  });
 
   it('shows policy names only and preserves each same-name option’s policy version', () => {
     const onPolicyChange = vi.fn();

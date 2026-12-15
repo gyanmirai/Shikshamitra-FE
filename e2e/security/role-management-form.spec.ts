@@ -87,6 +87,8 @@ test('native submit locks edits and close, retains failure, and retries once', a
     color: '#00B96B',
     employeeGroupAudience: 'Both',
     employeeOnboardingAssignable: false,
+    isDefault: false,
+    isPublic: false,
     extraProperties: { roleAudience: 'Employee', employeeOnboardingAssignable: false },
   });
 });
@@ -112,7 +114,13 @@ test('edit retains role metadata and delete opens the existing confirmation', as
   expect(state.writes[0]).toMatchObject({
     method: 'PUT',
     path: '/api/identity/roles/qa-role-1',
-    body: { employeeOnboardingAssignable: true, employeeGroupAudience: 'Teaching' },
+    body: {
+      employeeOnboardingAssignable: true,
+      employeeGroupAudience: 'Teaching',
+      isDefault: false,
+      isPublic: true,
+      concurrencyStamp: 'role-1-initial',
+    },
   });
   await page.getByRole('button', { name: 'More actions for QA Role 01', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Delete QA Role 01', exact: true }).click();
@@ -121,4 +129,46 @@ test('edit retains role metadata and delete opens the existing confirmation', as
   );
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
   expect((await (await request.get('/fixture/state')).json()).writes).toHaveLength(1);
+});
+
+test('concurrent role edits retain the draft and require reopening the current role', async ({
+  page,
+  request,
+}) => {
+  const openRole = async () => {
+    await page.getByRole('button', { name: 'More actions for QA Role 01', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Edit QA Role 01', exact: true }).click();
+  };
+  await openRole();
+  const dialog = page.getByRole('dialog', { name: 'Edit Role', exact: true });
+  await dialog.getByRole('checkbox', { name: 'Available for employee onboarding' }).check();
+  const { roles } = await (await request.get('/fixture/state')).json();
+  const otherEdit = await request.put('/api/identity/roles/qa-role-1', {
+    data: {
+      ...roles[0],
+      isDefault: true,
+      isPublic: false,
+      extraProperties: { ...roles[0].extraProperties, employeeGroupAudience: 'Teaching' },
+    },
+  });
+  expect(otherEdit.ok()).toBe(true);
+
+  await dialog.getByRole('button', { name: 'Submit', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText('This role changed while you were editing.');
+  await expect(
+    dialog.getByRole('checkbox', { name: 'Available for employee onboarding' })
+  ).toBeChecked();
+  const { roles: savedRoles } = await (await request.get('/fixture/state')).json();
+  expect(savedRoles[0]).toMatchObject({
+    isDefault: true,
+    isPublic: false,
+    concurrencyStamp: 'updated-1',
+    extraProperties: { employeeGroupAudience: 'Teaching' },
+  });
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Discard Changes', exact: true }).click();
+  await openRole();
+  await expect(dialog.getByRole('combobox', { name: /Employee Group Availability/ })).toHaveText(
+    'Teaching only'
+  );
 });

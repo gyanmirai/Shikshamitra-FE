@@ -79,7 +79,6 @@ export function DashboardShell({
                     color="inherit"
                     onClick={onRefresh}
                     loading={isRefreshing}
-                    loadingPosition="start"
                     disabled={isRefreshing}
                     startIcon={<Iconify icon="mdi:refresh" width={18} aria-hidden />}
                   >

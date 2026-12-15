@@ -231,17 +231,17 @@ export default function SeatLayoutCanvas({
 
         <Stack direction="row" spacing={1}>
           <Tooltip title="Zoom out">
-            <IconButton size="small" onClick={() => setZoom((z) => Math.max(0.7, z - 0.1))}>
+            <IconButton size="small" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.7, z - 0.1))}>
               <Iconify icon="mdi:magnify-minus-outline" width={16} />
             </IconButton>
           </Tooltip>
           <Tooltip title="Reset zoom">
-            <IconButton size="small" onClick={() => setZoom(1)}>
+            <IconButton size="small" aria-label="Reset zoom" onClick={() => setZoom(1)}>
               <Iconify icon="mdi:fit-to-page-outline" width={16} />
             </IconButton>
           </Tooltip>
           <Tooltip title="Zoom in">
-            <IconButton size="small" onClick={() => setZoom((z) => Math.min(1.35, z + 0.1))}>
+            <IconButton size="small" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(1.35, z + 0.1))}>
               <Iconify icon="mdi:magnify-plus-outline" width={16} />
             </IconButton>
           </Tooltip>

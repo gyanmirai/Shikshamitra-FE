@@ -26,6 +26,8 @@ import { AdmissionFormDialog } from './admission-form-dialog';
 import { AdmissionQueryError } from './admission-query-error';
 import { useFormListActions } from './form-list/use-form-list-actions';
 import { FormLifecycleDialog } from './form-list/form-lifecycle-dialog';
+import { AdmissionPublicationReview } from './admission-publication-review';
+import { AdmissionSettingsDeleteDialog } from './admission-settings-delete-dialog';
 import { AdmissionFormPublishDialog } from './admission-form-publish-dialog';
 import { AdmissionFormHistoryDialog } from './admission-form-history-dialog';
 import { normalizeAdmissionFormFilters } from './form-list/form-column-filters';
@@ -47,6 +49,7 @@ export default function AdmissionFormsScreen() {
   const actions = useFormListActions();
   const lifecycle = useFormLifecycleActions(actions.canManage);
   const [pendingVersion, setPendingVersion] = useState<AdmissionForm | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const requestedRestoreId = searchParams.get('restoreForm');
   const restoreEntryHandled = useRef<string | null>(null);
   const restoreEntry = useGetAdmissionFormQuery(requestedRestoreId ?? '', {
@@ -127,7 +130,7 @@ export default function AdmissionFormsScreen() {
     onCreateVersion: setPendingVersion,
     onArchive: (form) => lifecycle.request('archive', form),
     onRestore: (form) => lifecycle.request('restore', form),
-    onDelete: actions.requestDelete,
+    onDelete: (form) => setDeleteId(form.id),
   });
 
   return (
@@ -145,16 +148,12 @@ export default function AdmissionFormsScreen() {
         editorOpen={
           actions.dialog.value ||
           Boolean(
-            actions.pendingPublish ||
-            actions.pendingDelete ||
-            lifecycle.pending ||
-            pendingVersion
+            actions.pendingPublish || deleteId || lifecycle.pending || pendingVersion
           )
         }
         busy={
           actions.saving ||
           actions.publishing ||
-          actions.deleting ||
           Boolean(actions.creatingVersionId) ||
           lifecycle.busy
         }
@@ -300,12 +299,24 @@ export default function AdmissionFormsScreen() {
         onPublishNow={actions.saveAndPublish}
         checkUnchangedVersion={actions.checkUnchangedVersion}
       />
-      <AdmissionFormPublishDialog
-        form={actions.pendingPublish}
-        publishing={actions.publishing}
-        onClose={actions.clearPendingPublish}
-        onPublish={actions.confirmPublish}
-      />
+      {actions.pendingPublish && actions.pendingPublish.version > 1 ? (
+        actions.canPublish && (
+          <AdmissionPublicationReview
+            kind="forms"
+            formPurpose={actions.pendingPublish.purpose}
+            draftId={actions.pendingPublish.id}
+            name={actions.pendingPublish.name}
+            onClose={actions.clearPendingPublish}
+          />
+        )
+      ) : (
+        <AdmissionFormPublishDialog
+          form={actions.pendingPublish}
+          publishing={actions.publishing}
+          onClose={actions.clearPendingPublish}
+          onPublish={actions.confirmPublish}
+        />
+      )}
       <AdmissionFormHistoryDialog
         form={actions.historyForm}
         canRestore={actions.canPublish}
@@ -335,11 +346,12 @@ export default function AdmissionFormsScreen() {
         open={Boolean(pendingVersion)}
         onClose={() => setPendingVersion(null)}
         icon="warning"
-        title="Create new version?"
+        title="Edit published form?"
         content={
           <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-            Create a new editable draft of <strong>{pendingVersion?.name}</strong> from Version{' '}
-            {pendingVersion?.version}.
+            Open the editing draft of <strong>{pendingVersion?.name}</strong>. A new version will be
+            created if needed. Version {pendingVersion?.version} stays live until you review and
+            apply the changes.
           </Typography>
         }
         action={
@@ -355,45 +367,16 @@ export default function AdmissionFormsScreen() {
               }
             }}
           >
-            Create Version
+            Open draft
           </Button>
         }
       />
-      <ConfirmDialog
-        open={Boolean(actions.pendingDelete)}
-        onClose={actions.clearPendingDelete}
-        disableCancel={actions.deleting}
-        disableBackdropClick
-        disableEscapeKeyDown={actions.deleting}
-        aria-labelledby="admission-form-delete-title"
-        aria-describedby="admission-form-delete-description"
-        icon="error"
-        title={
-          <Box component="span" id="admission-form-delete-title">
-            Delete form draft?
-          </Box>
-        }
-        content={
-          <Stack spacing={1.5}>
-            <Typography variant="body2" id="admission-form-delete-description">
-              Delete <strong>{actions.pendingDelete?.name}</strong> and its sections and fields?
-            </Typography>
-          </Stack>
-        }
-        action={
-          <Button
-            color="error"
-            variant="contained"
-            size="small"
-            loading={actions.deleting}
-            disabled={actions.deleting}
-            startIcon={<Iconify icon="mdi:delete-outline" />}
-            onClick={actions.confirmDelete}
-          >
-            Delete Draft
-          </Button>
-        }
-      />
+      {actions.canDelete && deleteId && (
+        <AdmissionSettingsDeleteDialog
+          target={{ id: deleteId, kind: 'form' }}
+          onClose={() => setDeleteId(null)}
+        />
+      )}
     </Box>
   );
 }

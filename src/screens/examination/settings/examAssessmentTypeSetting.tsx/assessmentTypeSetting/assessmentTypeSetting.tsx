@@ -14,6 +14,7 @@ import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions
 import assessmentTypeTableData from 'src/json/academic/examination/assessmentTypeTableData.json';
 
 import AssessmentTypeForm from './assessmentTypeForm';
+import { useExaminationDiscardGuard } from '../../../use-examination-discard-guard';
 
 import type { IAssessmentType } from '../type';
 
@@ -78,15 +79,18 @@ const AssessmentTypeSettings = () => {
   };
 
   // Method to handle closing of the dialog with confirmation for unsaved changes
-  const handleClose = (_e: any, isSubmit?: boolean) => {
-    if (isSubmit || (isChanges && window.confirm('Are u sure to leave this page ?'))) {
+  const formClose = useExaminationDiscardGuard(
+    dialog.value && isChanges,
+    'Your unsaved changes to this assessment type will be lost.'
+  );
+  const handleClose = (_event?: unknown, submitted?: boolean) => {
+    const close = () => {
       dialog.onFalse();
       dispatch(setIsChanges(false));
       setSelectedAssessmentType(null);
-    } else if (!isChanges) {
-      dialog.onFalse();
-      setSelectedAssessmentType(null);
-    }
+    };
+    if (submitted) close();
+    else formClose.requestNavigation(close);
   };
 
   // Method to handle the deletion of an assessment type
@@ -210,6 +214,7 @@ const AssessmentTypeSettings = () => {
       />
 
       <CustomDialog
+        guardUnsavedChanges={false}
         title={selectedAssessmentType ? 'Update Assessment Type' : 'Add Assessment Type'}
         open={dialog.value}
         handleClose={dialog.onFalse}
@@ -222,12 +227,14 @@ const AssessmentTypeSettings = () => {
         />
       </CustomDialog>
 
+      {formClose.confirmation}
       <ConfirmDialog
         open={confirmDeleteDialog.value}
         onClose={() => {
           handleCloseDialog();
         }}
-        title="Delete"
+        title="Delete Assessment Type?"
+        icon="error"
         content="Are you sure you want to delete?"
         action={
           <Button
@@ -238,7 +245,7 @@ const AssessmentTypeSettings = () => {
               handleDelete(selectedAssessmentType);
             }}
           >
-            Yes
+            Delete assessment type
           </Button>
         }
       />

@@ -13,6 +13,29 @@ export interface NotificationInboxItem {
   acknowledgedAt: string | null;
   requiresReview?: boolean;
   requiresAcknowledgement?: boolean;
+  eventKey?: string | null;
+  sourceType?: string | null;
+  sourceId?: string | null;
+  studentId?: string | null;
+  schoolDate?: string | null;
+}
+
+export interface NotificationStudentRecord {
+  sourceType: 'Student.Attendance' | 'Student.Leave';
+  studentName: string;
+  date: string;
+  status: string;
+  endDate?: string | null;
+  decisionReason?: string | null;
+}
+
+export interface NotificationFinanceRecord {
+  studentId: string;
+  academicYearId: string;
+  studentName: string;
+  status: string;
+  receipts: { id: string; receiptNumber: string; isProvisional: boolean }[];
+  due?: { dueDate: string; outstandingAmount: number } | null;
 }
 
 export interface NotificationPreference {
@@ -32,7 +55,8 @@ export interface NotificationPreferenceOptions {
 }
 
 type InboxQuery = { owner: string; unreadOnly: boolean };
-type InboxCommand = { owner: string; id: string; action: 'read' | 'acknowledge' };
+type OwnedInboxItem = { owner: string; id: string };
+type InboxCommand = OwnedInboxItem & { action: 'read' | 'acknowledge' };
 
 const root = '/communication/notifications/me';
 const inboxTag = 'PersonalNotificationInbox' as const;
@@ -63,6 +87,33 @@ export const notificationSelfApi = api.enhanceEndpoints({ addTagTypes: [inboxTag
       providesTags: (_, __, owner) => [{ type: inboxTag, id: owner }],
       keepUnusedDataFor: 0,
     }),
+    personalNotificationStudentRecord: builder.query<NotificationStudentRecord, OwnedInboxItem>({
+      query: ({ owner, id }) => ({
+        url: `${root}/inbox/${encodeURIComponent(id)}/student-record`,
+        cache: 'no-store',
+        expectedSessionOwner: owner,
+      }),
+      keepUnusedDataFor: 0,
+    }),
+    personalNotificationFinanceRecord: builder.query<NotificationFinanceRecord, OwnedInboxItem>({
+      query: ({ owner, id }) => ({
+        url: `${root}/inbox/${encodeURIComponent(id)}/finance-record`,
+        cache: 'no-store',
+        expectedSessionOwner: owner,
+      }),
+      keepUnusedDataFor: 0,
+    }),
+    downloadPersonalNotificationReceipt: builder.mutation<Blob, {
+      owner: string; studentId: string; academicYearId: string; receiptId: string;
+    }>({
+      query: ({ owner, studentId, academicYearId, receiptId }) => ({
+        url: `/mobile/v1/finance/students/${encodeURIComponent(studentId)}/receipts/${encodeURIComponent(receiptId)}/pdf`,
+        params: { academicYearId },
+        cache: 'no-store',
+        expectedSessionOwner: owner,
+        responseHandler: (response) => response.ok ? response.blob() : response.json(),
+      }),
+    }),
     changePersonalNotificationItem: builder.mutation<NotificationInboxItem, InboxCommand>({
       query: ({ owner, id, action }) => ({
         url: `${root}/inbox/${encodeURIComponent(id)}/${action}`, method: 'POST', expectedSessionOwner: owner,
@@ -91,6 +142,9 @@ export const notificationSelfApi = api.enhanceEndpoints({ addTagTypes: [inboxTag
 export const {
   usePersonalNotificationInboxInfiniteQuery,
   usePersonalNotificationUnreadCountQuery,
+  usePersonalNotificationStudentRecordQuery,
+  usePersonalNotificationFinanceRecordQuery,
+  useDownloadPersonalNotificationReceiptMutation,
   useChangePersonalNotificationItemMutation,
   usePersonalNotificationPreferencesQuery,
   usePersonalNotificationPreferenceOptionsQuery,

@@ -143,16 +143,11 @@ it('keeps paid snapshots locked and confirmable without exposing a change action
   mocks.selected = true;
   mocks.locked = true;
   const ref = setup();
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Fee heads' }));
-  screen.getAllByRole('option').forEach((option) => {
-    expect(option).toHaveAttribute('aria-disabled', 'true');
-  });
-  expect(screen.getByRole('option', { name: /General Transport Fees/ })).toHaveAttribute(
-    'aria-selected',
-    'true'
+  fireEvent.click(screen.getByRole('button', { name: 'Expand Fee Structure' }));
+  expect(screen.getByRole('list', { name: 'Selected fee heads' })).toHaveTextContent(
+    'General Transport Fees'
   );
-  fireEvent.click(screen.getByRole('option', { name: /General Transport Fees/ }));
-  fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+  expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Change fee structure' })).not.toBeInTheDocument();
   await act(() => ref.current!.save());
   await waitFor(() => expect(mocks.confirm).toHaveBeenCalledOnce());
@@ -164,12 +159,11 @@ it('keeps paid snapshots locked and confirmable without exposing a change action
 it('allows a viewer to inspect all fee heads without enabling any selection changes', () => {
   mocks.selected = true;
   setup(false);
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Fee heads' }));
-  screen.getAllByRole('option').forEach((option) => {
-    expect(option).toHaveAttribute('aria-disabled', 'true');
-  });
-  expect(screen.getByRole('option', { name: /General Transport Fees/ })).toBeVisible();
-  fireEvent.click(screen.getByRole('option', { name: /General Transport Fees/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Expand Fee Structure' }));
+  expect(screen.getByRole('list', { name: 'Selected fee heads' })).toHaveTextContent(
+    'General Transport Fees'
+  );
+  expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   expect(mocks.confirm).not.toHaveBeenCalled();
   expect(screen.queryByRole('button', { name: 'Change fee structure' })).not.toBeInTheDocument();
 });

@@ -1,4 +1,4 @@
-import type { MouseEventHandler } from 'react';
+import type { ReactNode, MouseEventHandler } from 'react';
 
 import { Iconify } from 'src/components/iconify';
 import CustomTooltip from 'src/components/custom-tooltip';
@@ -9,6 +9,7 @@ type Props = {
   closeDisabled?: boolean;
   canViewActivity: boolean;
   historySelected: boolean;
+  leadingActions?: ReactNode;
   focused?: boolean;
   onActivity: () => void;
   onHistory: () => void;
@@ -21,6 +22,7 @@ export function ApplicationWorkspaceActions({
   closeDisabled = disabled,
   canViewActivity,
   historySelected,
+  leadingActions,
   focused,
   onActivity,
   onHistory,
@@ -56,7 +58,18 @@ export function ApplicationWorkspaceActions({
     </CustomTooltip>
   );
   return (
-    <Stack direction="row" spacing={0.75} alignItems="center" aria-label="Applicant Actions">
+    <Stack
+      role="group"
+      aria-label="Applicant Actions"
+      direction="row"
+      spacing={0.75}
+      alignItems="center"
+      justifyContent="flex-end"
+      useFlexGap
+      flexWrap="wrap"
+      sx={{ minWidth: 0 }}
+    >
+      {leadingActions}
       {canViewActivity && action('Notes & Follow-Ups', 'mdi:note-text-outline', onActivity)}
       {action('Application History', 'mdi:history', onHistory, historySelected)}
       {onFocus &&

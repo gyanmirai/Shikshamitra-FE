@@ -2,28 +2,15 @@ import type { FormikProps } from 'formik';
 import type { SalaryTemplateRule } from 'src/redux/hr/salary-template-api';
 
 import { useContext } from 'react';
-import { useGetPFQuery } from 'src/redux/PF/PFApi';
 import ShakingTextField from 'src/components/shaking-text-field';
+import { Box, Grid, Alert, Button, TextField, Typography } from '@mui/material';
 import { HrSetupTaskContext } from 'src/screens/hr/setup/hr-setup-editor-context';
-import {
-  Box,
-  Grid,
-  Alert,
-  Button,
-  Select,
-  Switch,
-  MenuItem,
-  TextField,
-  Typography,
-  InputLabel,
-  FormControl,
-  FormHelperText,
-  FormControlLabel,
-} from '@mui/material';
 
 import SalaryBasisChoice from './salary-basis-choice';
 import { EsiPolicyFields } from './esi-policy-fields';
 import SalaryTemplateRules from './salary-template-rules';
+import { hasPfDeduction } from './salary-template-form-model';
+import { PfRulePicker, usePfRuleOptions } from './pf-rule-picker';
 import { SectionCard } from '../../employee/employee-form-fields/InformationFields';
 
 import type { EditorValues } from './salary-template-form-model';
@@ -51,11 +38,8 @@ export default function SalaryTemplateConfigure({
   issues,
 }: Props) {
   const openTask = useContext(HrSetupTaskContext);
-  const { data: pfData, isError: pfError } = useGetPFQuery({});
-  const pfRules = (pfData?.items || []).filter((rule: { isActive: boolean }) => rule.isActive);
-  const pfFormulaPresent = formik.values.rules.some(
-    (rule) => rule.formulaType === 'EMPLOYEE_PROVIDENT_FUND'
-  );
+  const pfFormulaPresent = hasPfDeduction(formik.values.rules);
+  const pfOptions = usePfRuleOptions(previewMonth, formik.values.defaultPfRuleId, pfFormulaPresent);
   const common = { formik, readOnly, componentNames, expanded, onToggle, onReveal };
   return (
     <Box display="grid" gap={3}>
@@ -130,6 +114,7 @@ export default function SalaryTemplateConfigure({
               </Grid>
               <Grid size={{ xs: 12 }}>
                 <SalaryBasisChoice
+                  recommendCtc
                   label="Default salary basis"
                   value={formik.values.defaultSalaryBasis}
                   disabled={readOnly}
@@ -169,67 +154,31 @@ export default function SalaryTemplateConfigure({
             gridProps={{ spacing: 0 }}
           >
             <Box sx={{ width: 1, minWidth: 0 }}>
-              <Grid container spacing={2} sx={{ width: 1, minWidth: 0 }}>
-                <Grid size={{ xs: 12 }}>
-                  <FormControlLabel
-                    control={
-                      <Switch
-                        checked={formik.values.defaultPfApplicable}
-                        disabled={readOnly}
-                        onChange={(_, checked) =>
-                          formik.setFieldValue('defaultPfApplicable', checked)
-                        }
-                        inputProps={{ 'aria-label': 'PF applicable by default' }}
-                      />
-                    }
-                    label="PF applicable by default"
-                  />
-                </Grid>
-                <Grid size={{ xs: 12 }}>
-                  <FormControl
-                    size="small"
-                    fullWidth
-                    disabled={readOnly || !pfFormulaPresent || pfError}
-                    error={formik.touched.defaultPfRuleId && Boolean(formik.errors.defaultPfRuleId)}
-                  >
-                    <InputLabel id="salary-template-pf" shrink>
-                      Default PF rule
-                    </InputLabel>
-                    <Select
-                      size="small"
-                      notched
-                      labelId="salary-template-pf"
+              {pfFormulaPresent && (
+                <Box sx={{ mb: 2 }}>
+                  <ShakingTextField>
+                    <PfRulePicker
                       id="salary-default-pf-rule"
                       label="Default PF rule"
-                      {...formik.getFieldProps('defaultPfRuleId')}
-                      error={
-                        formik.touched.defaultPfRuleId && Boolean(formik.errors.defaultPfRuleId)
+                      month={previewMonth}
+                      value={formik.values.defaultPfRuleId}
+                      options={pfOptions}
+                      disabled={readOnly}
+                      validationError={
+                        formik.touched.defaultPfRuleId && formik.errors.defaultPfRuleId
                       }
-                    >
-                      {pfRules.map((rule: any) => (
-                        <MenuItem key={rule.id} value={rule.id}>
-                          {rule.name}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                    <FormHelperText>
-                      {(formik.touched.defaultPfRuleId && formik.errors.defaultPfRuleId) ||
-                        (!pfFormulaPresent ? 'Add a PF deduction to choose its default rule.' : '')}
-                    </FormHelperText>
-                  </FormControl>
-                </Grid>
-              </Grid>
-              {openTask && pfFormulaPresent && !pfError && (
-                <Button size="small" disabled={readOnly} onClick={() => openTask('pf')}>
-                  Create required PF rule
-                </Button>
+                      onBlur={() => formik.setFieldTouched('defaultPfRuleId')}
+                      onChange={(id) => formik.setFieldValue('defaultPfRuleId', id)}
+                    />
+                  </ShakingTextField>
+                  {openTask && !pfOptions.pending && !pfOptions.failed && (
+                    <Button size="small" disabled={readOnly} onClick={() => openTask('pf')}>
+                      Create PF rule
+                    </Button>
+                  )}
+                </Box>
               )}
-              {pfError ? (
-                <Alert severity="error" sx={{ mt: 2 }}>
-                  PF rules could not be loaded.
-                </Alert>
-              ) : null}
-              <Box sx={{ mt: 2 }}>
+              <Box>
                 <EsiPolicyFields
                   mode={formik.values.defaultEsiManagementMode}
                   policyId={formik.values.defaultEsiPolicyId}
@@ -279,9 +228,9 @@ export default function SalaryTemplateConfigure({
               >
                 <Box component="summary">How statutory rules apply</Box>
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                  PF and ESIC policies default from this template. ESIC eligibility remains based on
-                  staff enrollment, wage classifications, and the payroll month. Professional Tax
-                  uses effective statutory rules.
+                  Add or remove the provident fund deduction to include or exclude PF from the
+                  sample. Staff PF follows enrollment and school settings. ESIC uses staff
+                  enrollment, wage classifications, and the payroll month.
                 </Typography>
               </Box>
             </Box>

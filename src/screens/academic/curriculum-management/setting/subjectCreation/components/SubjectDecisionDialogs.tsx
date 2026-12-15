@@ -1,9 +1,6 @@
-import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
+import { Stack, TextField, Typography } from '@mui/material';
 import { shikshaMitraToast } from 'src/components/toast';
-import { LoadingButton } from 'src/components/loading-button';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { Box, Alert, TextField, Typography } from '@mui/material';
+import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 
 import { SubjectDeleteDialog } from './SubjectDeleteDialog';
 
@@ -45,7 +42,7 @@ export function SubjectDecisionDialogs({
 }: SubjectDecisionDialogProps) {
   return (
     <>
-      <ConfirmDialog
+      <AcademicArchiveDialog
         open={archiveOpen}
         onClose={() => {
           if (isArchiveLoading) return;
@@ -53,19 +50,13 @@ export function SubjectDecisionDialogs({
           onCloseArchive();
         }}
         title="Archive Subject"
-        icon="warning"
-        disableBackdropClick
-        disableEscapeKeyDown={isArchiveLoading}
-        disableCancel={isArchiveLoading}
+        titleInfo="After archiving, this subject is unavailable for new allocations and remains visible in existing records."
+        loading={isArchiveLoading}
         content={
-          <Box>
-            <Typography variant="body2" sx={{ mb: 1 }}>
+          <Stack spacing={2}>
+            <Typography variant="body2">
               Archive <strong>{selectedSubject?.name}</strong>?
             </Typography>
-            <Alert severity="warning" sx={{ mb: 2 }}>
-              Archived subjects will not be available for new allocations but will remain visible in
-              old records.
-            </Alert>
             <TextField
               fullWidth
               multiline
@@ -75,37 +66,25 @@ export function SubjectDecisionDialogs({
               value={archiveReason}
               onChange={(event) => setArchiveReason(event.target.value)}
             />
-          </Box>
+          </Stack>
         }
-        action={
-          <LoadingButton
-            loading={isArchiveLoading}
-            type="button"
-            startIcon={<Iconify icon={GlobalIcons.archive} width={16} />}
-            variant="contained"
-            color="inherit"
-            size="small"
-            onClick={async () => {
-              if (!selectedSubject) return;
-              try {
-                await archiveSubject({
-                  academicMediumId: currentMedium.id,
-                  id: selectedSubject?.id,
-                  body: { reason: archiveReason },
-                }).unwrap();
-                shikshaMitraToast.success({ message: 'Subject archived successfully.' });
-                onCloseArchive();
-                setSelectedSubject(null);
-              } catch (error: any) {
-                shikshaMitraToast.error({
-                  message: error?.data?.message || 'Failed to archive subject.',
-                });
-              }
-            }}
-          >
-            Archive
-          </LoadingButton>
-        }
+        onConfirm={async () => {
+          if (!selectedSubject) return;
+          try {
+            await archiveSubject({
+              academicMediumId: currentMedium.id,
+              id: selectedSubject?.id,
+              body: { reason: archiveReason },
+            }).unwrap();
+            shikshaMitraToast.success({ message: 'Subject archived successfully.' });
+            onCloseArchive();
+            setSelectedSubject(null);
+          } catch (error: any) {
+            shikshaMitraToast.error({
+              message: error?.data?.message || 'Failed to archive subject.',
+            });
+          }
+        }}
       />
 
       <SubjectDeleteDialog

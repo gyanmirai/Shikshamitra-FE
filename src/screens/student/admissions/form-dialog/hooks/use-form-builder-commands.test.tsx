@@ -1,6 +1,7 @@
 import type { FormikProps } from 'formik';
 import type {
   AdmissionFormField,
+  AdmissionFormSection,
   CreateUpdateAdmissionForm,
 } from 'src/redux/student/admissions/admission-forms-api';
 
@@ -19,6 +20,12 @@ vi.mock('src/redux/student/admissions/admission-forms-api', () => ({
   useGetAdmissionFormSystemFieldsQuery: () => ({
     data: [
       { key: 'Applicant.DateOfBirth', displayName: 'Date of Birth', fieldType: 5, readOnly: false },
+      {
+        key: 'Applicant.DisabilityDetails',
+        displayName: 'Disability details',
+        fieldType: 1,
+        readOnly: false,
+      },
     ],
   }),
 }));
@@ -28,18 +35,21 @@ function Commands({
   selectedSectionId,
   inheritedFields = [],
   onSelectInherited,
+  selectedInquirySection,
 }: {
   formik: FormikProps<CreateUpdateAdmissionForm>;
   selectedSectionId: string | null;
   inheritedFields?: AdmissionFormField[];
   onSelectInherited?: (field: AdmissionFormField) => void;
+  selectedInquirySection?: AdmissionFormSection;
 }) {
   const commands = useFormBuilderCommands(
     formik,
     selectedSectionId,
     () => undefined,
     inheritedFields,
-    onSelectInherited
+    onSelectInherited,
+    selectedInquirySection
   );
   const steps = getAdmissionFormStepGroups(formik.values.sections);
   return (
@@ -63,6 +73,9 @@ function Commands({
       </button>
       <button type="button" onClick={() => commands.addField(5, 'Applicant.DateOfBirth')}>
         Add birth date
+      </button>
+      <button type="button" onClick={() => commands.addField(1, 'Applicant.DisabilityDetails')}>
+        Add disability details
       </button>
       <button type="button" onClick={() => commands.addField(0, 'Applicant.FirstName')}>
         Add separate name
@@ -177,6 +190,78 @@ function renderCommands(empty = false) {
 }
 
 describe('useFormBuilderCommands', () => {
+  it('adds a Student field to the selected reused section without copying the source question', async () => {
+    const initial = getBlankAdmissionFormInitialValues(1);
+    const registrationSection = initial.sections[0];
+    registrationSection.fields.push({
+      ...newField(registrationSection.id, 0),
+      code: 'ADDRESS_COUNTRY',
+      bindingType: 0,
+      bindingKey: 'Address.Country',
+    });
+    const inquirySection = {
+      ...registrationSection,
+      id: 'reused-student-profile',
+      sourceSectionCode: 'STUDENT_PROFILE',
+      fields: [
+        {
+          ...newField('reused-student-profile', 0),
+          inheritedFrom: {
+            inquiryFormDefinitionId: 'inquiry-a',
+            sourceFieldCode: 'SOURCE_NAME',
+            fieldIdentity: 'source-name',
+          },
+        },
+      ],
+    };
+    initial.inheritance = {
+      enabled: true,
+      sources: [
+        {
+          inquiryFormDefinitionId: 'inquiry-a',
+          requiredFieldIdentities: [],
+          fieldMappings: [],
+          layouts: [],
+        },
+      ],
+    };
+    render(
+      <Formik initialValues={initial} onSubmit={() => undefined}>
+        {(formik) => (
+          <Commands
+            formik={formik}
+            selectedSectionId={registrationSection.id}
+            selectedInquirySection={inquirySection}
+          />
+        )}
+      </Formik>
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Add disability details' }));
+    const draft: CreateUpdateAdmissionForm = JSON.parse(screen.getByTestId('draft').textContent!);
+    expect(draft.sections.map(({ id }) => id)).toEqual(initial.sections.map(({ id }) => id));
+    expect(
+      draft.sections
+        .flatMap(({ fields }) => fields)
+        .find(({ bindingKey }) => bindingKey === 'Applicant.DisabilityDetails')
+    ).toMatchObject({ inquirySectionPlacements: { 'inquiry-a': 'STUDENT_PROFILE' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Add Address.City' }));
+    const updated: CreateUpdateAdmissionForm = JSON.parse(screen.getByTestId('draft').textContent!);
+    const address = updated.sections
+      .flatMap(({ fields }) => fields)
+      .filter(({ bindingKey }) => bindingKey?.startsWith('Address.'));
+    expect(address.map(({ bindingKey }) => bindingKey)).toEqual([
+      'Address.Country',
+      'Address.State',
+      'Address.City',
+    ]);
+    expect(
+      address.every(
+        ({ inquirySectionPlacements }) =>
+          inquirySectionPlacements?.['inquiry-a'] === 'STUDENT_PROFILE'
+      )
+    ).toBe(true);
+  });
+
   it.each([0, 1] as const)('adds linked groups once in a form of purpose %s', async (purpose) => {
     const initial = getBlankAdmissionFormInitialValues(purpose);
     const section = initial.sections[0];

@@ -3,21 +3,20 @@
 import type { ReactNode } from 'react';
 
 import { useId, useState } from 'react';
-import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
-import CustomTooltip from 'src/components/custom-tooltip';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import CustomAccordion from 'src/components/custom-accordian';
-import { Stack, Paper, Typography, IconButton, AccordionSummary } from '@mui/material';
+import { Stack, Paper, Typography, AccordionSummary } from '@mui/material';
+import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 
 interface Props {
   title: string;
-  helpText: string;
+  helpText?: string;
   helpLabel?: string;
   children: ReactNode;
   expanded?: boolean;
   onChange?: () => void;
   defaultExpanded?: boolean;
+  compact?: boolean;
 }
 
 export default function VersionHistorySection({
@@ -28,10 +27,12 @@ export default function VersionHistorySection({
   expanded,
   onChange,
   defaultExpanded = false,
+  compact = false,
 }: Props) {
   const id = useId();
   const [internalExpanded, setInternalExpanded] = useState(defaultExpanded);
   const isExpanded = expanded ?? internalExpanded;
+  const padding = compact ? 1.25 : { xs: 1.5, sm: 2 };
 
   return (
     <Paper
@@ -40,7 +41,12 @@ export default function VersionHistorySection({
         borderRadius: 2,
         overflow: 'hidden',
         '& > .MuiAccordion-root': { m: 0, borderRadius: 0 },
-        '& .MuiAccordionDetails-root': { p: { xs: 1.5, sm: 2 }, color: 'text.primary' },
+        [`& [id="${id}-content"] > .MuiAccordionDetails-root`]: {
+          px: padding,
+          pb: padding,
+          pt: 0,
+          color: 'text.primary',
+        },
       }}
     >
       <CustomAccordion
@@ -50,37 +56,55 @@ export default function VersionHistorySection({
         summary={
           <Stack
             id={`${id}-header`}
+            aria-labelledby={`${id}-title`}
             aria-controls={`${id}-content`}
             direction="row"
             alignItems="center"
-            sx={{ px: { xs: 1.5, sm: 2 } }}
+            sx={{
+              position: 'relative',
+              pl: padding,
+              pr: 4,
+              '& > .MuiIconButton-root': { zIndex: 1 },
+            }}
           >
             <AccordionSummary
-              id={`${id}-toggle`}
               aria-controls={`${id}-content`}
-              aria-label={title}
+              aria-labelledby={`${id}-title`}
               expandIcon={<ExpandMoreIcon sx={{ fontSize: 18 }} />}
               sx={{
-                flex: 1,
+                alignSelf: 'stretch',
+                position: 'static',
                 minWidth: 0,
                 p: 0,
-                '& .MuiAccordionSummary-content': { alignItems: 'center', gap: 1 },
+                ...(helpText && {
+                  width: 'auto',
+                  // Keep the toggle's click area across the header while the help sits by the title.
+                  '&::before': { content: '""', position: 'absolute', inset: 0 },
+                }),
+                minHeight: 44,
+                '&.Mui-expanded': { minHeight: 44 },
+                '& .MuiAccordionSummary-content': {
+                  alignItems: 'center',
+                  my: 0,
+                  '&.Mui-expanded': { my: 0 },
+                },
+                '& .MuiAccordionSummary-expandIconWrapper': {
+                  position: 'absolute',
+                  right: { xs: 12, sm: 16 },
+                },
               }}
             >
-              <Typography variant="subtitle1" component="h3" color="text.primary">
+              <Typography
+                id={`${id}-title`}
+                variant="subtitle1"
+                component="h3"
+                color="text.primary"
+                sx={{ overflowWrap: 'anywhere' }}
+              >
                 {title}
               </Typography>
             </AccordionSummary>
-            <CustomTooltip placement="right" arrow title={helpText}>
-              <IconButton size="small" aria-label={helpLabel}>
-                <Iconify
-                  icon={GlobalIcons.info}
-                  width={16}
-                  sx={{ color: 'info.main' }}
-                  aria-hidden
-                />
-              </IconButton>
-            </CustomTooltip>
+            {helpText && <InfoTooltipIcon title={helpText} label={helpLabel} compact nearIcon />}
           </Stack>
         }
         content={isExpanded ? children : null}

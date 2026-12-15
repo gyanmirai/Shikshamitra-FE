@@ -9,11 +9,11 @@ import CustomSelect from 'src/components/custom-select';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { studentPaths } from 'src/constants/student-menu';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Box, Stack, Button, IconButton } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { useUrlFilterValue } from 'src/hooks/use-url-filter-value';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
-import { Box, Stack, Button, IconButton, DialogActions } from '@mui/material';
 import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { academicClassFilterInput } from 'src/utils/student-academic-filter-query';
@@ -31,6 +31,7 @@ import { formatAdmissionReference } from './admission-reference';
 import { InquiryTimeline } from './inquiry-management/inquiry-timeline';
 import { inquiryDateRange } from './inquiry-management/inquiry-date-range';
 import { useInquiryHandoff } from './inquiry-management/use-inquiry-handoff';
+import { InquiryViewDialog } from './inquiry-management/inquiry-saved-details';
 import { InquiryFormSkeleton } from './inquiry-management/inquiry-form-skeleton';
 import { InquiryFollowUpDialog } from './inquiry-management/inquiry-follow-up-dialog';
 import { loadInquiryOverviewForm } from './inquiry-management/inquiry-overview-loader';
@@ -44,6 +45,7 @@ import {
   useAdmissionAcademicFilters,
 } from './admission-academic-filters';
 import {
+  normalizeInquiryStatus,
   INQUIRY_STATUS_OPTIONS,
   buildAdmissionInquiryRowOptions,
 } from './inquiry-management/admission-inquiry-list-options';
@@ -66,7 +68,7 @@ export default function AdmissionInquiriesScreen() {
   const academic = useAdmissionAcademicFilters();
   const previousYear = useRef(academic.academicYearId);
   const yearChanged = previousYear.current !== academic.academicYearId;
-  const yearChanging = Boolean(previousYear.current) && yearChanged;
+  const yearChanging = !academic.dashboardScope && Boolean(previousYear.current) && yearChanged;
   useEffect(() => {
     if (!yearChanged) return;
     previousYear.current = academic.academicYearId;
@@ -98,8 +100,14 @@ export default function AdmissionInquiriesScreen() {
     previousDateUrl.current = dateUrlKey;
   }, [dateUrlKey, restoringDateUrl]);
   const [rowsPerPage, setRowsPerPage] = useState(25);
-  const [selectedInquiry, setSelectedInquiry] = useState<AdmissionInquiry | null>(null);
+  const [selectedInquiry, setSelectedInquiry] = useState<{
+    inquiry: AdmissionInquiry;
+    mode: 'view' | 'edit';
+  } | null>(null);
   const [followUpInquiry, setFollowUpInquiry] = useState<AdmissionInquiry | null>(null);
+  const [statusRefreshes, setStatusRefreshes] = useState(
+    () => new Map<string, PromiseLike<unknown>>()
+  );
   const [siblingInquiry, setSiblingInquiry] = useState<AdmissionInquiry | null>(null);
   const [historyInquiry, setHistoryInquiry] = useState<AdmissionInquiry | null>(null);
   const [pendingInquiryOrigin, setPendingInquiryOrigin] = useState<string | null>(null);
@@ -144,7 +152,9 @@ export default function AdmissionInquiriesScreen() {
     (state: RootState) => state.auth.user?.sub as string | undefined
   );
   const { canView, canManage } = getAdmissionInquiryAccess(permissions);
-  const dashboardFollowUps = searchParams.get('dashboard') === 'inquiry-followups';
+  const dashboardPreset = searchParams.get('dashboard');
+  const dashboardFollowUps = dashboardPreset === 'inquiry-followups';
+  const dashboardOpen = dashboardPreset === 'open-inquiries';
   const listFilters = buildAdmissionInquiryListFilters(tableFilters, search, currentUserId, {
     excludePostApplication: !dashboardFollowUps,
   });
@@ -164,7 +174,8 @@ export default function AdmissionInquiriesScreen() {
       ...listFilters,
       creationTimeFrom: dates?.creationTimeFrom,
       creationTimeBefore: dates?.creationTimeBefore,
-      dashboardFollowUpsDue: searchParams.get('dashboard') === 'inquiry-followups' || undefined,
+      dashboardFollowUpsDue: dashboardFollowUps || undefined,
+      dashboardOpenOnly: dashboardOpen || undefined,
       divisionId: academic.dashboardScope ? searchParams.get('division') || undefined : undefined,
       isTransferred: dashboardFollowUps ? undefined : false,
       academicYearId: academic.academicYearId,
@@ -180,6 +191,25 @@ export default function AdmissionInquiriesScreen() {
       refetchOnMountOrArgChange: true,
     }
   );
+  const refreshInquiryStatus = (inquiryId: string, savedStatus: AdmissionInquiry['status']) => {
+    if (skipList) return;
+    const refresh = refetch().then(async (result) => {
+      const row = result.data?.items.find(({ id }) => id === inquiryId);
+      // A joined request can predate the save. Wait for a fresh response if it still has the old status.
+      if (result.isSuccess && row && normalizeInquiryStatus(row.status) !== savedStatus) {
+        await refetch();
+      }
+    });
+    setStatusRefreshes((current) => new Map(current).set(inquiryId, refresh));
+    const finish = () =>
+      setStatusRefreshes((current) => {
+        if (current.get(inquiryId) !== refresh) return current;
+        const pending = new Map(current);
+        pending.delete(inquiryId);
+        return pending;
+      });
+    void refresh.then(finish, finish);
+  };
   const {
     currentData: linkedInquiry,
     isError: linkedInquiryError,
@@ -192,15 +222,17 @@ export default function AdmissionInquiriesScreen() {
     [data?.items]
   );
   const openInquiry = useCallback(
-    (inquiry: AdmissionInquiry) => {
+    (inquiry: AdmissionInquiry, mode: 'view' | 'edit') => {
       if (canView) {
-        preloadInquiryWorkspace(dispatch, inquiry.id);
-        loadInquiryOverviewForm().catch(() => undefined);
+        preloadInquiryWorkspace(dispatch, inquiry.id, mode === 'edit');
+        if (mode === 'edit') loadInquiryOverviewForm().catch(() => undefined);
       }
       setPendingInquiryOrigin(linkedInquiryId);
-      setSelectedInquiry(inquiry);
+      setSelectedInquiry({ inquiry, mode });
       const next = new URL(window.location.href);
       next.searchParams.set('inquiryId', inquiry.id);
+      if (mode === 'edit') next.searchParams.set('inquiryMode', 'edit');
+      else next.searchParams.delete('inquiryMode');
       // Selecting an Inquiry changes client state on this route, not its server content.
       window.history.pushState(null, '', next);
     },
@@ -214,8 +246,9 @@ export default function AdmissionInquiriesScreen() {
       canMove: handoff.canMove,
       isMoving: handoff.moving,
       movingInquiryId: handoff.movingInquiryId,
+      isStatusRefreshing: (inquiryId) => statusRefreshes.has(inquiryId),
       ...rowOptions,
-      onManage: openInquiry,
+      onManage: (inquiry) => openInquiry(inquiry, 'edit'),
       onFollowUp: setFollowUpInquiry,
       onHistory: setHistoryInquiry,
       onCheckSiblings: canView ? setSiblingInquiry : undefined,
@@ -233,31 +266,40 @@ export default function AdmissionInquiriesScreen() {
     handoff.movingInquiryId,
     handoff.move,
     openInquiry,
+    statusRefreshes,
   ]);
-  const activeInquiry =
-    (pendingInquiryOrigin === linkedInquiryId ? selectedInquiry : null) ??
-    (linkedInquiry?.id === linkedInquiryId ? linkedInquiry : null);
-  if (activeInquiry) {
+  const pendingInquiry = pendingInquiryOrigin === linkedInquiryId ? selectedInquiry : null;
+  const mode =
+    canManage && (pendingInquiry?.mode ?? searchParams.get('inquiryMode')) === 'edit'
+      ? 'edit'
+      : 'view';
+  const closeInquiry = () => {
+    setPendingInquiryOrigin(null);
+    setSelectedInquiry(null);
+    const next = new URL(window.location.href);
+    next.searchParams.delete('inquiryId');
+    next.searchParams.delete('inquiryMode');
+    window.history.pushState(null, '', next);
+  };
+  const inquiryDetail = linkedInquiry?.id === linkedInquiryId ? linkedInquiry : undefined;
+  const activeInquiry = pendingInquiry?.inquiry ?? inquiryDetail;
+  if (mode === 'edit' && activeInquiry) {
     return (
       <AdmissionInquiryManagementPage
         key={activeInquiry.id}
         inquiry={activeInquiry}
-        onClose={() => {
-          setPendingInquiryOrigin(null);
-          setSelectedInquiry(null);
-          const next = new URL(window.location.href);
-          next.searchParams.delete('inquiryId');
-          window.history.pushState(null, '', next);
-        }}
+        onClose={closeInquiry}
       />
     );
   }
-  if (linkedInquiryId)
+  if (mode === 'edit' && linkedInquiryId)
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <CustomBreadcrumbs
           heading="Edit Inquiry"
-          description="Review and update the selected inquiry."
+          description="Review the selected inquiry."
+          isBack
+          onBack={closeInquiry}
           links={[
             { name: 'Inquiries', href: studentPaths.enrollment.inquiries },
             { name: 'Edit Inquiry' },
@@ -480,7 +522,7 @@ export default function AdmissionInquiriesScreen() {
             setRowsPerPage(nextRowsPerPage);
           }}
           isPagination
-          handleRowClick={(row) => openInquiry(row as AdmissionInquiry)}
+          handleRowClick={(row) => openInquiry(row as AdmissionInquiry, 'view')}
           rowProps={(row) => {
             const inquiry = row as AdmissionInquiry;
             return {
@@ -491,7 +533,7 @@ export default function AdmissionInquiriesScreen() {
                 if (event.target !== event.currentTarget) return;
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault();
-                  openInquiry(inquiry);
+                  openInquiry(inquiry, 'view');
                 }
               },
               sx: { cursor: 'pointer' },
@@ -508,11 +550,27 @@ export default function AdmissionInquiriesScreen() {
                 ? 'No Inquiries Match the Selected Search or Filters'
                 : dashboardFollowUps
                   ? 'No Inquiry Follow-Ups Are Due in This Scope'
-                  : 'No Inquiries Awaiting Admission Handoff'
+                  : dashboardOpen
+                    ? 'No Open Inquiries in the Selected Scope'
+                    : 'No Inquiries Awaiting Admission Handoff'
           }
         />
       </Box>
-      <InquiryFollowUpDialog inquiry={followUpInquiry} onClose={() => setFollowUpInquiry(null)} />
+      {mode === 'view' && (activeInquiry || linkedInquiryId) && (
+        <InquiryViewDialog
+          key={activeInquiry?.id ?? linkedInquiryId}
+          inquiry={inquiryDetail}
+          error={linkedInquiryError}
+          academicYearId={academic.academicYearId}
+          onRetry={refetchLinkedInquiry}
+          onClose={closeInquiry}
+        />
+      )}
+      <InquiryFollowUpDialog
+        inquiry={followUpInquiry}
+        onClose={() => setFollowUpInquiry(null)}
+        onStatusChanged={refreshInquiryStatus}
+      />
       {siblingInquiry && canView && (
         <InquiryListSiblingReview
           key={siblingInquiry.id}
@@ -534,6 +592,7 @@ export default function AdmissionInquiriesScreen() {
           maxWidth="md"
           hasForm={false}
           guardUnsavedChanges={false}
+          closeOnBackdropClick
           title={`Handling History: ${historyInquiry.applicantName}`}
           titleInfo="Review recorded staff handling, follow-up notes and communications for this inquiry."
           titleInfoPlacement="right"
@@ -542,17 +601,6 @@ export default function AdmissionInquiriesScreen() {
           <DialogScrollContent>
             <InquiryTimeline inquiryId={historyInquiry.id} />
           </DialogScrollContent>
-          <DialogActions>
-            <Button
-              size="small"
-              variant="outlined"
-              color="inherit"
-              startIcon={<Iconify icon="mdi:close" />}
-              onClick={() => setHistoryInquiry(null)}
-            >
-              Close
-            </Button>
-          </DialogActions>
         </CustomDialog>
       )}
     </Box>

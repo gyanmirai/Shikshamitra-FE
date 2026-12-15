@@ -6,13 +6,13 @@ import { defaultSettings } from 'src/components/settings/config-settings';
 
 import { IdentityAssetSummary } from './identity-asset-summary';
 
-import type { EffectiveIdentityAsset } from '../types';
+import type { IdentityKind, EffectiveIdentityAsset } from '../types';
 
 vi.mock('./identity-image', () => ({
   IdentityImage: () => <span role="img" aria-label="Authorized asset" />,
 }));
 const theme = createTheme(defaultSettings);
-const item: EffectiveIdentityAsset = {
+const item = {
   source: 'School default',
   selection: { mode: 1, principalName: 'Private principal', designation: 'Principal' },
   asset: {
@@ -24,12 +24,12 @@ const item: EffectiveIdentityAsset = {
     size: 12000,
     contentType: 'image/png',
   },
-};
-const show = (value?: EffectiveIdentityAsset, restricted = false) =>
+} satisfies EffectiveIdentityAsset;
+const show = (value?: EffectiveIdentityAsset, restricted = false, kind: IdentityKind = 'signature') =>
   render(
     <ThemeProvider theme={theme}>
       <IdentityAssetSummary
-        kind="signature"
+        kind={kind}
         label="Principal’s signature"
         context={{}}
         item={value}
@@ -39,6 +39,21 @@ const show = (value?: EffectiveIdentityAsset, restricted = false) =>
   );
 afterEach(cleanup);
 describe('identity asset overview visibility', () => {
+  it.each([
+    ['logo', 256, 256],
+    ['banner', 1400, 300],
+    ['signature', 320, 100],
+  ] as const)('does not warn about the %s frame size created by the editor', (kind, width, height) => {
+    show({ ...item, asset: { ...item.asset, width, height } }, false, kind);
+    expect(screen.getByText(`${width} × ${height} px · 11.72 KB`)).toBeVisible();
+    expect(screen.queryByText(/low-resolution image/i)).not.toBeInTheDocument();
+  });
+
+  it('shows one inline advisory for a saved image smaller than the signature frame', () => {
+    show({ ...item, asset: { ...item.asset, width: 160, height: 50 } });
+    expect(screen.getByText(/low-resolution image/i)).toBeVisible();
+  });
+
   it('keeps configured asset metadata together with its image and source', () => {
     show(item);
     expect(screen.getByRole('img')).toBeVisible();

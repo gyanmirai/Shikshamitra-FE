@@ -82,6 +82,65 @@ it('opens contextual details in a named drawer with shared student and adjustmen
   expect(screen.getByRole('heading', { name: 'Adjustment Information' })).toBeInTheDocument();
   expect(screen.getByText('ADJ-QA')).toBeInTheDocument();
 });
+it('keeps the three detail sections expanded initially and allows them to collapse independently', () => {
+  show();
+  const studentToggle = screen.getByRole('button', { name: 'Collapse Student Information' });
+  const adjustmentToggle = screen.getByRole('button', { name: 'Collapse Adjustment Information' });
+  const sourceToggle = screen.getByRole('button', { name: 'Collapse Source Fee Lines' });
+
+  expect(studentToggle).toHaveAttribute('aria-expanded', 'true');
+  expect(adjustmentToggle).toHaveAttribute('aria-expanded', 'true');
+  expect(sourceToggle).toHaveAttribute('aria-expanded', 'true');
+
+  fireEvent.click(studentToggle);
+  fireEvent.click(adjustmentToggle);
+
+  expect(screen.getByRole('button', { name: 'Expand Student Information' })).toHaveAttribute(
+    'aria-expanded',
+    'false'
+  );
+  expect(screen.getByRole('button', { name: 'Expand Adjustment Information' })).toHaveAttribute(
+    'aria-expanded',
+    'false'
+  );
+  expect(screen.getByRole('button', { name: 'Collapse Source Fee Lines' })).toHaveAttribute(
+    'aria-expanded',
+    'true'
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Expand Student Information' }));
+  expect(screen.getByRole('button', { name: 'Collapse Student Information' })).toHaveAttribute(
+    'aria-expanded',
+    'true'
+  );
+});
+it('adds independent collapse controls to Applied Allocations and Review Information when present', () => {
+  state.detail.targetAllocations = [{ installmentLabel: 'June 2027', amount: 100 }];
+  state.detail.processedByName = 'Reviewer';
+
+  show();
+
+  const allocationsToggle = screen.getByRole('button', { name: 'Collapse Applied Allocations' });
+  const reviewToggle = screen.getByRole('button', { name: 'Collapse Review Information' });
+  expect(allocationsToggle).toHaveAttribute('aria-expanded', 'true');
+  expect(reviewToggle).toHaveAttribute('aria-expanded', 'true');
+
+  fireEvent.click(allocationsToggle);
+  expect(screen.getByRole('button', { name: 'Expand Applied Allocations' })).toHaveAttribute(
+    'aria-expanded',
+    'false'
+  );
+  expect(screen.getByRole('button', { name: 'Collapse Review Information' })).toHaveAttribute(
+    'aria-expanded',
+    'true'
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse Review Information' }));
+  expect(screen.getByRole('button', { name: 'Expand Review Information' })).toHaveAttribute(
+    'aria-expanded',
+    'false'
+  );
+});
 it('shows a recoverable detail error instead of an endless skeleton', () => {
   state.detail = undefined;
   state.error = true;
@@ -90,7 +149,7 @@ it('shows a recoverable detail error instead of an endless skeleton', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(state.retry).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('button', { name: /Approve/ })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
 });
 it.each(['maker', 'view-only'])(
   'keeps decision buttons unavailable for %s even when the caller requests them',

@@ -3,23 +3,22 @@ import type { LabelColor } from 'src/components/label';
 import type { IParams } from 'src/components/customizabaleTable/types';
 import type { FeeCollectionSummaryItem } from 'src/redux/feeCollection/feeCollection';
 
+import Link from 'next/link';
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
-import { useResponsive } from 'src/hooks/use-responsive';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import CustomTooltip from 'src/components/custom-tooltip';
-
 import { formatNumber } from 'src/utils/formate_number';
+import { useResponsive } from 'src/hooks/use-responsive';
 import { Box, Card, Alert, Button } from '@mui/material';
+import CustomTooltip from 'src/components/custom-tooltip';
 import { EmptyContent } from 'src/components/empty-content';
-import { financePermissions } from 'src/constants/finance-menu';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import { financePaths, financePermissions } from 'src/constants/finance-menu';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { useGetFeeCollectionListQuery } from 'src/redux/feeCollection/feeCollection';
-import { feeCollectionRowId } from './feeCollectionRowId';
 import { serializeFinanceTableFilters } from 'src/screens/finance/components/financeTableQuery';
 import FinanceClassDivisionFilter from 'src/screens/finance/components/FinanceClassDivisionFilter';
 import FinanceAcademicContextFilter from 'src/screens/finance/components/FinanceAcademicContextFilter';
@@ -29,6 +28,9 @@ import {
   FeeCollectionStatusTypeColors,
 } from 'src/enums/fee-collection-type';
 
+import { feeCollectionRowId } from './feeCollectionRowId';
+import { FinanceInsights } from '../../components/FinanceInsights';
+import { sumCollectionPageAmount } from './collection-insight-totals';
 import { useFinancePermissions } from '../../hooks/useFinancePermissions';
 
 import type { IFeeData, IFeeTableProps } from './type';
@@ -41,6 +43,7 @@ const FEE_COLLECTION_AMOUNT_COLUMNS = [
   'pendingFees',
   'totalCharges',
   'paidCharges',
+  'refundChargeAmount',
   'pendingCharges',
 ] as const;
 
@@ -49,6 +52,7 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
   onCollectFee,
   onView,
   academicFilters,
+  balance,
 }) => {
   const pinStudent = useResponsive('up', 'sm');
   const access = useFinancePermissions(financePermissions.fees.collections);
@@ -69,6 +73,7 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
     setSelectedMedium,
     setSelectedStandardId,
     setSelectedDivisionId,
+    academicOptionsLoading,
     classesLoading,
   } = academicFilters;
 
@@ -118,6 +123,7 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
 
   const {
     data: feeCollectionData,
+    currentData: currentCollectionData,
     isLoading: feeCollectionLoading,
     isFetching: feeCollectionFetching,
     isError: feeCollectionError,
@@ -137,7 +143,15 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
       MaxResultCount: feeCollectionParams.pageSize,
       SkipCount: (page - 1) * feeCollectionParams.pageSize,
       Search: feeCollectionParams.search || undefined,
-      Filters: serializeFinanceTableFilters(feeCollectionParams.filters),
+      Filters: serializeFinanceTableFilters([
+        ...feeCollectionParams.filters,
+        ...(balance ? [{
+          column: balance === 'overdue' ? 'overdueFees' : 'pendingFees',
+          type: 'greaterThan',
+          value: 0,
+          valueType: 'number',
+        }] : []),
+      ]),
       SortBy: feeCollectionParams.sorts[0]?.column,
       SortOrder: feeCollectionParams.sorts[0]?.direction,
     },
@@ -172,6 +186,7 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
         refundAmount: item.refundAmount ?? 0,
         totalCharges: item.totalCharges ?? 0,
         paidCharges: item.paidCharges,
+        refundChargeAmount: item.refundChargeAmount,
         pendingCharges: item.pendingCharges ?? 0,
       })),
     [feeCollectionItems]
@@ -183,16 +198,54 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
       values: Object.fromEntries(
         FEE_COLLECTION_AMOUNT_COLUMNS.map((column) => {
           const rows = tableData ?? [];
-          if (rows.some((row) => row[column] == null)) return [column, '—'];
-          const total = rows.reduce((sum, row) => sum + Number(row[column] ?? 0), 0);
-          return [column, formatNumber(total, 'INR')];
+          const total = sumCollectionPageAmount(rows, column);
+          return [column, total == null ? '—' : formatNumber(total, 'INR')];
         })
       ),
     }),
     [tableData]
   );
+  const currentRows: readonly FeeCollectionSummaryItem[] = currentCollectionData?.items ?? [];
+  const statusCounts = [
+    FeeCollectionStatusType.Paid,
+    FeeCollectionStatusType.Partial,
+    FeeCollectionStatusType.Pending,
+    FeeCollectionStatusType.Overdue,
+    FeeCollectionStatusType.InReconciliation,
+    FeeCollectionStatusType.Waived,
+    FeeCollectionStatusType.NoFeeAssigned,
+    FeeCollectionStatusType.Reversed,
+    FeeCollectionStatusType.Cancelled,
+  ].flatMap((status) => {
+    const count = currentRows.filter((row) => row.status === status).length;
+    return count ? [[feeInstallmentStatusLabel(status), count] as const] : [];
+  });
   return (
     <>
+      {access.canView && (
+        <FinanceInsights
+          inHeader
+          title="Collection Insights"
+          description="Matching students reflect the active filters. The status breakdown and fee amounts cover the current table page."
+          showDescriptionInBody={false}
+          guidance={
+            !currentYear?.id ? 'Select an academic year to see collection insights.' :
+            !isReady ? 'Select a board and medium to see collection insights.' : undefined
+          }
+          loading={feeCollectionFetching && !currentCollectionData}
+          error={isReady && feeCollectionError}
+          onRetry={refetch}
+          counts={[[ 'Matching students', currentCollectionData?.totalCount ], ['Students on this page', currentCollectionData?.items.length]]}
+          comparison={currentCollectionData && { title: 'Fee Status on This Page', counts: statusCounts }}
+          amounts={currentRows.length > 0 ? [
+            ['Total fees on this page', sumCollectionPageAmount(currentRows, 'totalFees')],
+            ['Fees collected on this page', sumCollectionPageAmount(currentRows, 'paidFees')],
+            ['Outstanding fees on this page', sumCollectionPageAmount(currentRows, 'pendingFees')],
+            ['Overdue fees on this page', sumCollectionPageAmount(currentRows, 'overdueFees')],
+            ['Concessions on this page', sumCollectionPageAmount(currentRows, 'totalConcessionAmount')],
+          ] : undefined}
+        />
+      )}
       <Card sx={{ p: 1, mb: 1, overflow: 'visible' }}>
         <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
           <FinanceAcademicContextFilter
@@ -202,7 +255,7 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
             selectedMedium={selectedMedium}
             onBoardChange={setSelectedBoard}
             onMediumChange={setSelectedMedium}
-            selectSx={{ maxWidth: '248px', width: '100%' }}
+            isLoading={academicOptionsLoading}
           />
           <FinanceClassDivisionFilter
             classOptions={classOptions}
@@ -213,8 +266,18 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
             onClassChange={setSelectedStandardId}
             onDivisionChange={setSelectedDivisionId}
             classesLoading={classesLoading}
-            selectSx={{ maxWidth: '248px', width: '100%' }}
           />
+          {balance && (
+            <Button
+              component={Link}
+              href={financePaths.fees.collections}
+              size="small"
+              color="inherit"
+              sx={{ ml: 'auto' }}
+            >
+              Clear {balance} filter
+            </Button>
+          )}
         </Box>
       </Card>
       {selectedMedium ? (
@@ -383,6 +446,7 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
               cellSx: { textAlign: 'right' },
               renderColumn: () => (
                 <CustomTooltip
+                  subtleShadow
                   title="Collected charges, including payments awaiting verification. Waived and reversed amounts are excluded."
                   arrow
                 >
@@ -392,6 +456,21 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
                 </CustomTooltip>
               ),
               render: (value: any) => (value == null ? '—' : formatNumber(value, 'INR')),
+            },
+            {
+              id: 'refundChargeAmount',
+              label: 'Refund Charge Amount',
+              align: 'left',
+              isFilter: true,
+              isSort: true,
+              filterType: 'number',
+              valueType: 'money',
+              width: 235,
+              minWidth: 220,
+              cellSx: { textAlign: 'right' },
+              exportValue: (value) => (typeof value === 'number' ? value : null),
+              render: (value: number | null | undefined) =>
+                value == null ? '—' : formatNumber(value, 'INR'),
             },
             {
               id: 'pendingCharges',

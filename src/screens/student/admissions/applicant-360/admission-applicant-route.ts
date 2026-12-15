@@ -5,7 +5,7 @@ import {
   getApplicationWorkspaceUrl,
 } from '../application-detail/application-return-url';
 
-/** Recover old applicant bookmarks into the full-page workspace with a safe return context. */
+/** Recover old applicant bookmarks into a drawer over the originating workbench. */
 export function getApplicantApplicationUrl(returnTo: string | null, applicationId: string) {
   return getApplicationWorkspaceUrl(applicationId, returnTo);
 }

@@ -21,6 +21,14 @@ describe.each(['homework', 'assignment'] as const)('%s rubric save refresh', mod
     await waitFor(() => expect(evaluationReads.length).toBeGreaterThan(1));
     expect(writes).toHaveLength(1);
     expect(evaluationReads).toHaveLength(2);
-    if (!failSubmit) expect(screen.getAllByRole('spinbutton')[0]).toBeDisabled();
+    if (failSubmit) {
+      const editable = await screen.findAllByRole('spinbutton', { name: /Points earned/ });
+      expect(editable[0]).toHaveValue(8);
+      expect(editable[1]).toHaveValue(10);
+    } else {
+      expect(await screen.findByText('8 / 10')).toBeVisible();
+      expect(screen.getByText('10 / 15')).toBeVisible();
+      expect(screen.queryByRole('spinbutton', { name: /Points earned/ })).toBeNull();
+    }
   });
 });

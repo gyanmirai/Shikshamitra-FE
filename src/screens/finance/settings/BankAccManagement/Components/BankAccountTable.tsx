@@ -8,27 +8,29 @@ import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { FinanceArchiveMessage } from 'src/screens/finance/components/FinanceArchiveMessage';
+import { FINANCE_ARCHIVE_AUDIT_NOTE } from 'src/screens/finance/components/finance-archive';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
-import { Box, Chip, Stack, Switch, TextField, Typography } from '@mui/material';
+import { Alert, Box, Chip, Stack, Switch, Typography } from '@mui/material';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useAccountSettingPermissions } from 'src/hooks/useAccountSettingPermissions';
 import AccountCategoryVersionDrawer from 'src/screens/finance/settings/components/AccountCategoryVersionDrawer';
 import {
   useGetBankAccountVersionsQuery,
   usePatchBankAccountStatusMutation,
+  useSetDefaultBankAccountMutation,
 } from 'src/redux/finance/BankAccountManage/bankAccountApi';
 
+import { getFinanceSettingErrorMessage } from '../../components/finance-setting-error';
 import { BankAccountType, type IBankAccount, type IBankAccountTableProps } from './type';
 
 const BankAccountTable: React.FC<IBankAccountTableProps> = ({
   data,
-  onAddBankAccount,
-  editData,
-  open,
-  setOpenDialog,
-  setEditData,
+  emptyAction,
   onDelete,
   onEdit,
   onView,
@@ -49,17 +51,20 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
     currentQueryAndMutation: usePatchBankAccountStatusMutation,
   });
   const access = useAccountSettingPermissions('BankAccount');
+  const [setDefaultBankAccount, { isLoading: isDefaultSaving }] = useSetDefaultBankAccountMutation();
+  const [defaultTarget, setDefaultTarget] = useState<IBankAccount | null>(null);
+  const [defaultError, setDefaultError] = useState('');
 
   const statusConfirm = useBoolean();
   const [statusData, setStatusData] = useState<null | IBankAccount>(null);
-  const [deactivationReason, setDeactivationReason] = useState('');
+  const [statusError, setStatusError] = useState('');
   const [historyItem, setHistoryItem] = useState<IBankAccount | null>(null);
   const historyPage = useAccountSettingHistoryPage(historyItem?.id);
   const history = useGetBankAccountVersionsQuery(historyPage.query, { skip: !historyItem || !access.canView });
 
   const handleOpenStatusConfirm = (row: IBankAccount) => {
     setStatusData(row);
-    setDeactivationReason('');
+    setStatusError('');
     statusConfirm.onTrue();
   };
 
@@ -76,7 +81,21 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
         sticky: true,
         stickyPosition: 'left',
         align: 'left',
-        render: (value) => <Typography variant="body2">{value}</Typography>,
+        render: (value, row) => (
+          <Stack direction="row" gap={0.75} alignItems="center" flexWrap="wrap">
+            <Typography variant="body2">{value}</Typography>
+            {(row as IBankAccount).isDefault && (
+              <Box
+                component="span"
+                role="img"
+                aria-label="Default bank account"
+                sx={{ display: 'inline-flex', color: 'warning.main' }}
+              >
+                <Iconify icon="mdi:star" width={18} />
+              </Box>
+            )}
+          </Stack>
+        ),
       },
       {
         id: 'branchName',
@@ -194,7 +213,7 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
         filterType: 'enum' as const,
         enumOptions: [
           { label: 'Active', value: 1 },
-          { label: 'Inactive', value: 0 },
+          { label: 'Archived', value: 0 },
         ],
         minWidth: 140,
         sticky: true,
@@ -206,22 +225,32 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
             <Stack direction="row" spacing={1} alignItems="center">
               <Chip
                 size="small"
-                label={bank.isActive ? 'Active' : 'Inactive'}
+                label={bank.isActive ? 'Active' : 'Archived'}
                 color={bank.isActive ? 'success' : 'default'}
                 variant="soft"
               />
-              <Switch
-                slotProps={{
-                  input: {
-                    'aria-label': `${bank.isActive ? 'Deactivate' : 'Activate'} ${bank.bankName}`,
-                  },
-                }}
-                size="small"
-                disabled={!access.canChangeStatus}
-                checked={bank.isActive || false}
-                onClick={(event) => event.stopPropagation()}
-                onChange={() => handleOpenStatusConfirm(bank)}
-              />
+              <CustomTooltip
+                title={bank.isActive ? 'Archive' : 'Restore'}
+                arrow
+              >
+                <Box
+                  component="span"
+                  onClick={(event) => event.stopPropagation()}
+                  sx={{ display: 'inline-flex' }}
+                >
+                  <Switch
+                    slotProps={{
+                      input: {
+                        'aria-label': `${bank.isActive ? 'Archive' : 'Restore'} ${bank.bankName}`,
+                      },
+                    }}
+                    size="small"
+                    disabled={!access.canChangeStatus}
+                    checked={bank.isActive}
+                    onChange={() => handleOpenStatusConfirm(bank)}
+                  />
+                </Box>
+              </CustomTooltip>
             </Stack>
           );
         },
@@ -244,18 +273,6 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
                 directActionLimit={2}
                 actions={[
                   {
-                    id: 'view',
-                    label: 'View activity',
-                    icon: GlobalIcons.eye,
-                    onClick: () => onView(row as IBankAccount),
-                  },
-                  {
-                    id: 'history',
-                    label: 'Version history',
-                    icon: 'solar:history-bold',
-                    onClick: () => setHistoryItem(row as IBankAccount),
-                  },
-                  {
                     id: 'edit',
                     label: 'Edit',
                     icon: GlobalIcons.edit,
@@ -271,13 +288,36 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
                     onClick: () => {
                       onDelete(row as IBankAccount);
                     },
-                    disabled: !access.canDelete || !(row as IBankAccount).canDelete,
-                    tooltip: (row as IBankAccount).canDelete
-                      ? undefined
-                      : (row as IBankAccount).isActive
-                        ? 'Deactivate this record before deleting it.'
-                        : 'This record is referenced by other Finance records and cannot be deleted.',
+                    disabled: !access.canDelete,
+                    tooltip: !access.canDelete
+                      ? 'You do not have permission to delete this bank account.'
+                      : (row as IBankAccount).canDelete
+                        ? undefined
+                        : (row as IBankAccount).isActive
+                          ? 'Archive this bank account before deleting it.'
+                          : 'This record is referenced by other Finance records and cannot be deleted.',
                     color: 'error.main',
+                  },
+                  {
+                    id: 'set-default',
+                    label: 'Set as default',
+                    icon: 'mdi:star-outline',
+                    onClick: () => {
+                      setDefaultError('');
+                      setDefaultTarget(row as IBankAccount);
+                    },
+                    disabled: !access.canEdit || !(row as IBankAccount).isActive || (row as IBankAccount).isDefault,
+                    tooltip: (row as IBankAccount).isDefault
+                      ? 'This is the default bank account.'
+                      : !(row as IBankAccount).isActive
+                        ? 'Activate this bank account before setting it as the default.'
+                        : undefined,
+                  },
+                  {
+                    id: 'history',
+                    label: 'Version history',
+                    icon: 'solar:history-bold',
+                    onClick: () => setHistoryItem(row as IBankAccount),
                   },
                 ]}
                 placement="right-top"
@@ -288,7 +328,7 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [access.canChangeStatus, access.canDelete, access.canEdit, onView, onEdit, onDelete]
+    [access.canChangeStatus, access.canDelete, access.canEdit, onEdit, onDelete]
   );
 
   return (
@@ -302,31 +342,12 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
         })}
         tableTitle="Bank Accounts"
         searchFieldProps={{ placeholder: 'Search' }}
-        noDataText={
-          <>
-            Bank Account Data Not Found{' '}
-            <Box
-              onClick={() => {
-                onAddBankAccount.onTrue();
-                setOpenDialog(true);
-                setEditData(null);
-              }}
-              color="primary.main"
-              fontWeight={600}
-              sx={{
-                '&:hover': {
-                  cursor: 'pointer',
-                  textDecoration: 'underline',
-                },
-              }}
-            >
-              Add Bank Account
-            </Box>
-          </>
-        }
+        noDataText="No bank accounts yet"
+        emptyAction={emptyAction}
         columns={columns}
         data={data || []}
         isLoading={isLoading}
+        refreshIndicator="none"
         error={error}
         onRetry={onRetry}
         serverSideFilter
@@ -341,67 +362,97 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
         onServerSearch={onServerSearch}
         searchTerm={searchTerm}
       />
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={statusConfirm.value}
+        icon={nextStatus ? 'info' : 'warning'}
         onClose={() => {
           statusConfirm.onFalse();
           setStatusData(null);
-          setDeactivationReason('');
         }}
-        title={nextStatus ? 'Activate Bank Account' : 'Deactivate Bank Account'}
+        title={nextStatus ? 'Restore Bank Account?' : 'Archive Bank Account?'}
         content={
           <Stack spacing={2}>
-            <Typography variant="body2">
-              {nextStatus ? 'Activate' : 'Deactivate'}{' '}
-              <Box component="span" fontWeight="bold" color="text.primary">
-                {statusData?.bankName} ({statusData?.maskedAccountNumber})
-              </Box>
-              ?
-            </Typography>
-            {!nextStatus && (
-              <TextField
-                fullWidth
-                multiline
-                minRows={2}
-                size="small"
-                label="Deactivation reason"
-                value={deactivationReason}
-                onChange={(event) => setDeactivationReason(event.target.value)}
+            {nextStatus ? (
+              <Typography variant="body2">
+                Restore <strong>{statusData?.bankName} ({statusData?.maskedAccountNumber})</strong>?
+              </Typography>
+            ) : (
+              <FinanceArchiveMessage
+                name={<>{statusData?.bankName} ({statusData?.maskedAccountNumber})</>}
               />
             )}
+            {statusError && <Alert severity="error">{statusError}</Alert>}
           </Stack>
         }
         action={
           <LoadingButton
-            startIcon={<Iconify icon={nextStatus ? 'mdi:check-circle-outline' : 'mdi:cancel'} />}
+            type="button"
+            startIcon={<Iconify icon={nextStatus ? 'mdi:archive-arrow-up-outline' : 'mdi:archive-outline'} />}
             loading={isStatusLoading}
-            disabled={!nextStatus && !deactivationReason.trim()}
             variant="contained"
             color={nextStatus ? 'primary' : 'warning'}
             size="small"
             onClick={async () => {
-              if (!statusData) return;
+              if (!statusData || isStatusLoading) return;
+              setStatusError('');
               try {
                 await patchBankAccountStatus({
                   id: statusData.id,
                   body: {
                     isActive: nextStatus,
-                    deactivationReason: nextStatus ? null : deactivationReason || null,
+                    deactivationReason: nextStatus ? null : FINANCE_ARCHIVE_AUDIT_NOTE,
                     concurrencyStamp: statusData.concurrencyStamp,
                   },
                 }).unwrap();
                 shikshaMitraToast.success({
-                  message: `Bank Account ${nextStatus ? 'activated' : 'deactivated'} successfully`,
+                  message: `Bank Account ${nextStatus ? 'restored' : 'archived'} successfully`,
                 });
                 statusConfirm.onFalse();
                 setStatusData(null);
-                setDeactivationReason('');
-              } catch {
-                // Keep dialog open on error
+              } catch (requestError) {
+                setStatusError(getFinanceSettingErrorMessage(requestError, 'Could not update this bank account. Refresh the list and retry.'));
               }
             }}
           >
-            {nextStatus ? 'Activate' : 'Deactivate'}
+            {nextStatus ? 'Restore' : 'Archive'}
+          </LoadingButton>
+        }
+      />
+      <ConfirmDialog
+        open={Boolean(defaultTarget)}
+        icon="info"
+        title="Set Default Bank Account"
+        onClose={() => setDefaultTarget(null)}
+        content={
+          <Stack spacing={1}>
+            <Typography variant="body2">
+              Set <strong>{defaultTarget?.bankName} ({defaultTarget?.maskedAccountNumber})</strong> as the default for this academic year?
+            </Typography>
+            {defaultError && <Alert severity="error">{defaultError}</Alert>}
+          </Stack>
+        }
+        action={
+          <LoadingButton
+            variant="contained"
+            loading={isDefaultSaving}
+            disabled={!access.canEdit}
+            startIcon={<Iconify icon="mdi:check" />}
+            onClick={async () => {
+              if (!defaultTarget || !access.canEdit) return;
+              setDefaultError('');
+              try {
+                await setDefaultBankAccount({
+                  id: defaultTarget.id,
+                  concurrencyStamp: defaultTarget.concurrencyStamp,
+                }).unwrap();
+                setDefaultTarget(null);
+                shikshaMitraToast.success({ message: 'Default bank account updated.' });
+              } catch (problem) {
+                setDefaultError(parseApiProblemDetail(problem).detail);
+              }
+            }}
+          >
+            Set as default
           </LoadingButton>
         }
       />

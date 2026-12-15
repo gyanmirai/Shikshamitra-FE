@@ -11,12 +11,12 @@ vi.mock('src/components/shaking-text-field', () => ({
   default: ({ children }: any) => children,
 }));
 
-const sections = [
+const automaticSections = [
   ['Collection', CollectionGeneralSection],
-  ['Concession', ConcessionGeneralSection],
   ['Refund', RefundGeneralSection],
   ['Proration', ProrationGeneralSection],
 ] as const;
+const sections = [...automaticSections, ['Concession', ConcessionGeneralSection]] as const;
 
 const form = (isDefault: boolean) => ({
   values: {
@@ -51,4 +51,29 @@ describe.each(sections)('%s policy default lifecycle', (_family, Section) => {
     fireEvent.click(screen.getByRole('switch'));
     expect(formik.setFieldValue).toHaveBeenCalledExactlyOnceWith('isDefault', true);
   });
+
+  it('shows compact status options', () => {
+    render(<Section formik={form(false) as any} />);
+    fireEvent.mouseDown(screen.getByRole('combobox'));
+    expect(screen.getByRole('option', { name: 'Draft' })).toBeVisible();
+    expect(screen.getByRole('option', { name: 'Active' })).toBeVisible();
+  });
 });
+
+describe.each(automaticSections)(
+  '%s automatic default',
+  (_family, Section) => {
+    it('shows the effect of activating the first policy without editing the replacement flag', () => {
+      const formik = form(false);
+      const { rerender } = render(<Section formik={formik as any} automaticallyDefault />);
+      expect(screen.getByRole('switch')).toBeChecked();
+      expect(screen.getByRole('switch')).toBeDisabled();
+      expect(screen.getByText('The first active policy is set as default automatically.')).toBeVisible();
+      expect(formik.setFieldValue).not.toHaveBeenCalled();
+
+      rerender(<Section formik={{ ...formik, values: { ...formik.values, status: 'Draft' } } as any} automaticallyDefault />);
+      expect(screen.getByRole('switch')).not.toBeChecked();
+      expect(screen.getByRole('switch')).toBeDisabled();
+    });
+  }
+);

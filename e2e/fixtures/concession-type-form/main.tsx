@@ -46,6 +46,7 @@ const syntheticRows: IConcessionTypeForm[] = [
       'This deliberately long description verifies that the full concession details remain available in a tooltip while the listing keeps a compact, aligned layout.',
     isActive: true,
     isUsedInDownstream: true,
+    openRequestCount: 2,
     documents: [
       {
         documentName: 'Academic achievement certificate with institution endorsement',

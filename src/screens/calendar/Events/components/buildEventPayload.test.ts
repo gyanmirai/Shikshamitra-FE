@@ -40,6 +40,36 @@ describe('buildEventPayload', () => {
     expect(payload.endDate).toBeUndefined();
   });
 
+  it('preserves meeting dates after the event type is renamed', () => {
+    const payload = buildEventPayload(
+      {
+        ...baseValues,
+        typeName: 'Staff briefing',
+        isMeeting: true,
+        meetingDate: dayjs('2026-06-15'),
+      },
+      'academic-year-1'
+    );
+
+    expect(payload.meetingDate).toBe('2026-06-15');
+    expect(payload.startDate).toBeUndefined();
+  });
+
+  it('respects the explicit flag for an ordinary event even when its display name is Meeting', () => {
+    const payload = buildEventPayload(
+      {
+        ...baseValues,
+        typeName: 'Meeting',
+        isMeeting: false,
+        startDate: dayjs('2026-06-15T09:00:00Z'),
+      },
+      'academic-year-1'
+    );
+
+    expect(payload.meetingDate).toBeUndefined();
+    expect(payload.startDate).toBe('2026-06-15T09:00:00.000Z');
+  });
+
   it('sends date range and omits meetingDate for normal events', () => {
     const payload = buildEventPayload(
       {

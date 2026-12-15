@@ -3,6 +3,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { defaultSettings } from 'src/components/settings';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { publicInquiryValidationJson } from 'src/screens/student/admissions/admission-validation-message';
 
 import PublicAdmissionInquiryScreen from './index';
 
@@ -78,7 +79,7 @@ function setAdmissionContext(name: string, value: string) {
   // Select's real autofill handler while these tests exercise the inner menus.
   fireEvent.change(input, { target: { value } });
 }
-async function open(fields = academic) {
+async function open(fields = academic, coreFields = core) {
   const context = {
     offerings: [offering],
     academicOptions: [offering],
@@ -99,7 +100,7 @@ async function open(fields = academic) {
                   id: 'form',
                   name: 'Inquiry details',
                   version: 1,
-                  sections: [{ code: 'DETAILS', name: 'Details', fields: [...core, ...fields] }],
+                  sections: [{ code: 'DETAILS', name: 'Details', fields: [...coreFields, ...fields] }],
                 },
               }
             : context,
@@ -162,7 +163,7 @@ it('submits exact public parent and class IDs without protected reads', async ()
   await select('Study medium', 'English');
   await select('Study class', 'Class 4');
   fillCore();
-  fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   await waitFor(() => expect(posts()).toHaveLength(1));
   expect(JSON.parse(String(posts()[0][1]?.body)).formValues).toEqual(
     expect.arrayContaining([
@@ -186,7 +187,7 @@ it('rejects a restored selected child without its configured parent before publi
     }))
   );
   fillCore();
-  fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   await screen.findByText('Select Study medium first.');
   expect(posts()).toHaveLength(0);
 });
@@ -194,8 +195,50 @@ it('rejects a restored selected child without its configured parent before publi
 it('focuses the required Parent email after a failed public submission', async () => {
   await open();
   fillCore('');
-  fireEvent.click(screen.getByRole('button', { name: 'Send inquiry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   await screen.findByText('Parent email is required.');
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'Parent email' })).toHaveFocus());
+  expect(posts()).toHaveLength(0);
+});
+
+it('shows the published field message on public Inquiry and preserves the default for other fields', async () => {
+  const message = "Enter the student's first name";
+  // The public response includes validationJson, but not the builder's translations.
+  const validationJson = publicInquiryValidationJson({
+    translations: { en: { validationMessage: message } },
+  });
+  await open(
+    [],
+    core.map((field) =>
+      field.code === 'CHILD'
+        ? { ...field, label: 'First name', bindingKey: 'Applicant.FirstName', validationJson }
+        : field
+    )
+  );
+
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+  expect(await screen.findByText(message)).toBeVisible();
+  expect(screen.getByText('Parent email is required.')).toBeVisible();
+  expect(screen.queryByText('First name is required.')).not.toBeInTheDocument();
+  expect(posts()).toHaveLength(0);
+});
+
+it('uses the configured public Inquiry message for a populated invalid email address', async () => {
+  const message = 'Use the email address you check most often.';
+  const validationJson = publicInquiryValidationJson({
+    validationJson: null,
+    translations: { en: { validationMessage: message } },
+  });
+  await open(
+    [],
+    core.map((field) => (field.code === 'EMAIL' ? { ...field, validationJson } : field))
+  );
+  fillCore('not-an-email');
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+  expect(await screen.findByText(message)).toBeVisible();
+  expect(screen.queryByText('Parent email must be a valid email address.')).not.toBeInTheDocument();
   expect(posts()).toHaveLength(0);
 });

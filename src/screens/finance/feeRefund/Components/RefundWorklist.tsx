@@ -1,5 +1,6 @@
 'use client';
 
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 import type { IColumn, IParams } from 'src/components/customizabaleTable/types';
 import type { FeeRefundRequestDto } from 'src/redux/finance/RefundManagement/feeRefundManage';
@@ -7,16 +8,21 @@ import type { FeeRefundRequestDto } from 'src/redux/finance/RefundManagement/fee
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
 import { fDate } from 'src/utils/format-time';
+import { useSearchParams } from 'next/navigation';
 import { formatNumber } from 'src/utils/formate_number';
+import { Box, Tab, Tabs, Typography } from '@mui/material';
 import React, { useMemo, useState, useEffect } from 'react';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { financePermissions } from 'src/constants/finance-menu';
-import { Box, Tab, Card, Tabs, Typography } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FeeRefundStatusType } from 'src/enums/feeRefund-status-type';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import FinanceListActionRow from 'src/screens/finance/components/FinanceListActionRow';
+import FinanceListFilterRow from 'src/screens/finance/components/FinanceListFilterRow';
+import { useFinanceReviewFilter } from 'src/screens/finance/hooks/useFinanceReviewFilter';
+import { useFinanceStatusCounts } from 'src/screens/finance/hooks/useFinanceStatusCounts';
 import { useGetFeeRefundsQuery } from 'src/redux/finance/RefundManagement/feeRefundManage';
+import { feeReviewActionStyles } from 'src/screens/finance/components/feeReviewActionStyles';
 import { useFinanceAcademicFilters } from 'src/screens/finance/hooks/useFinanceAcademicFilters';
 import FinanceClassDivisionFilter from 'src/screens/finance/components/FinanceClassDivisionFilter';
 import FinanceAcademicContextFilter from 'src/screens/finance/components/FinanceAcademicContextFilter';
@@ -33,6 +39,12 @@ const STATUSES = [
   { value: FeeRefundStatusType.Failed, label: 'Failed', color: 'error' },
 ] as const;
 
+const linkedStatuses = new Map([
+  ['approved', FeeRefundStatusType.Approved],
+  ['completed', FeeRefundStatusType.Processed],
+  ['failed', FeeRefundStatusType.Failed],
+]);
+
 const historicalLabels: Record<number, string> = {
   0: 'Submitted',
   1: 'Under review',
@@ -48,6 +60,7 @@ const historicalLabels: Record<number, string> = {
 
 type WorklistProps = {
   primaryAction?: React.ReactNode;
+  savedStatus?: FeeRefundStatusType;
   filters: ReturnType<typeof useFinanceAcademicFilters>;
   onView: (row: IStudentFeeData) => void;
   onEdit: (row: IStudentFeeData) => void;
@@ -68,7 +81,7 @@ function toRow(item: FeeRefundRequestDto, index: number): IStudentFeeData {
     class: item.standardName ?? '',
     division: item.divisionName ?? '',
     classDivision: `${item.standardName || '—'} / ${item.divisionName || '—'}`,
-    grNo: String(item.studentGrNo ?? ''),
+    grNo: String(item.studentGrNumber ?? item.studentGrNo ?? ''),
     rollNo: String(item.studentRollNo ?? ''),
     totalPaidFees: 0,
     totalPendingFees: 0,
@@ -84,7 +97,9 @@ function toRow(item: FeeRefundRequestDto, index: number): IStudentFeeData {
     _refundMethod: item.refundMethod ?? undefined,
     _allowedPayoutMethods: item.allowedPayoutMethods,
     _expenseCategoryId: item.expenseCategoryId ?? undefined,
+    _expenseCategoryName: item.expenseCategoryName ?? undefined,
     _payingBankAccountId: item.payingBankAccountId ?? undefined,
+    _payingBankLabel: item.payingBankLabel ?? undefined,
     _defaultExpenseCategoryId: item.defaultExpenseCategoryId ?? undefined,
     _defaultPayingBankAccountId: item.defaultPayingBankAccountId ?? undefined,
     _settlementId: payout?.id,
@@ -102,6 +117,7 @@ function toRow(item: FeeRefundRequestDto, index: number): IStudentFeeData {
 
 export default function RefundWorklist({
   primaryAction,
+  savedStatus,
   filters,
   onView,
   onEdit,
@@ -111,7 +127,10 @@ export default function RefundWorklist({
   onReplace,
   onReturn,
 }: WorklistProps) {
-  const [status, setStatus] = useState<FeeRefundStatusType>(FeeRefundStatusType.Pending);
+  const searchParams = useSearchParams();
+  const linkedStatus = linkedStatuses.get(searchParams?.get('status') ?? '') ?? FeeRefundStatusType.Pending;
+  const [selection, setSelection] = useState({ linkedStatus, status: savedStatus ?? linkedStatus });
+  const status = selection.linkedStatus === linkedStatus ? selection.status : linkedStatus;
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(20);
   const [search, setSearch] = useState('');
@@ -124,10 +143,14 @@ export default function RefundWorklist({
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const { refundActions } = financePermissions.fees;
   const can = (permission: string) => hasGrantedPermission(permissions, permission);
+  const canReview = can(refundActions.approve) || can(refundActions.reject);
+  const awaitingMyReview = useFinanceReviewFilter(canReview && status === FeeRefundStatusType.Pending);
   useEffect(() => {
     setPage(0);
   }, [
     currentYear?.id,
+    awaitingMyReview,
+    status,
     filters.filterPayload?.educationMediumId,
     filters.filterPayload?.standardId,
     filters.filterPayload?.divisionId,
@@ -135,7 +158,9 @@ export default function RefundWorklist({
   const {
     currentData: data,
     isLoading,
+    isFetching,
     isError,
+    refetch,
   } = useGetFeeRefundsQuery(
     {
       academicYearId: currentYear?.id,
@@ -144,6 +169,7 @@ export default function RefundWorklist({
       standardId: filters.filterPayload?.standardId,
       divisionId: filters.filterPayload?.divisionId,
       status,
+      awaitingMyReview: awaitingMyReview || undefined,
       legacyHistory: false,
       workflowVersion: 1,
       search,
@@ -153,18 +179,25 @@ export default function RefundWorklist({
     },
     { skip: !filters.isReady || !currentYear?.id }
   );
-  const tabCounts = STATUSES.map((entry) => data?.statusCounts?.[entry.value] ?? 0);
+  const statusCounts = useFinanceStatusCounts(
+    JSON.stringify([currentYear?.id, filters.filterPayload, search, serializedFilters, awaitingMyReview]),
+    data?.statusCounts
+  );
+  const tabCounts = STATUSES.map((entry) =>
+    statusCounts ? (statusCounts[entry.value] ?? 0) : undefined
+  );
+  const refundMetrics = STATUSES.map(({ label }, index) => [label, tabCounts[index]] as const);
   const rows = useMemo(() => (data?.items ?? []).map(toRow), [data?.items]);
   const action = (
     row: IStudentFeeData,
     name: string,
-    icon: string,
+    style: { icon: string; color?: string },
     handler: (row: IStudentFeeData) => void
-  ) => ({ id: name, label: `${name} for ${row.name}`, icon, onClick: () => handler(row) });
+  ) => ({ id: name, label: `${name} for ${row.name}`, ...style, onClick: () => handler(row) });
 
   return (
     <Box sx={{ display: 'flex', flex: 1, minHeight: 0, flexDirection: 'column', gap: 1 }}>
-      <Card sx={{ p: 1, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+      <FinanceListFilterRow action={primaryAction} sx={{ mb: 0 }}>
         <FinanceAcademicContextFilter
           boards={filters.boards}
           mediums={filters.mediums}
@@ -172,7 +205,7 @@ export default function RefundWorklist({
           selectedMedium={filters.selectedMedium}
           onBoardChange={filters.setSelectedBoard}
           onMediumChange={filters.setSelectedMedium}
-          selectSx={{ maxWidth: '248px', width: '100%' }}
+          isLoading={filters.academicOptionsLoading}
         />
         <FinanceClassDivisionFilter
           classOptions={filters.classOptions}
@@ -183,14 +216,25 @@ export default function RefundWorklist({
           onClassChange={filters.setSelectedStandardId}
           onDivisionChange={filters.setSelectedDivisionId}
           classesLoading={filters.classesLoading}
-          selectSx={{ maxWidth: '248px', width: '100%' }}
         />
-      </Card>
-      <FinanceListActionRow action={primaryAction}>
+      </FinanceListFilterRow>
+      <FinanceListActionRow action={
+        <FinanceInsights
+            title="Refund Insights"
+            description="Refund counts by workflow status for the current academic scope and filters."
+            showDescriptionInBody={false}
+            guidance={!filters.isReady || !currentYear?.id ? 'Select an academic year, board and medium to view refund insights.' : undefined}
+            error={isError}
+            loading={isFetching && !statusCounts}
+            onRetry={refetch}
+            counts={refundMetrics}
+            comparison={{ title: 'Refunds by Status', counts: refundMetrics }}
+          />
+      }>
         <Tabs
           value={status}
           onChange={(_, value) => {
-            setStatus(value);
+            setSelection({ linkedStatus, status: value });
             setPage(0);
             setColumnFilters((current) => current.filter((filter) => filter.column !== 'status'));
           }}
@@ -208,7 +252,7 @@ export default function RefundWorklist({
               label={
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                   {entry.label}
-                  <Label color={entry.color}>{tabCounts[index] ?? 0}</Label>
+                  <Label color={entry.color}>{tabCounts[index] ?? '-'}</Label>
                 </Box>
               }
             />
@@ -342,29 +386,29 @@ export default function RefundWorklist({
                       placement="right-top"
                       actions={[
                         ...(can(refundActions.edit) && actions.includes('edit')
-                          ? [action(refund, 'Edit', 'solar:pen-bold', onEdit)]
+                          ? [action(refund, 'Edit', { icon: 'solar:pen-bold' }, onEdit)]
                           : []),
                         ...(can(refundActions.approve) && actions.includes('approve')
-                          ? [action(refund, 'Approve', 'mdi:approve', onApprove)]
+                          ? [action(refund, 'Approve', feeReviewActionStyles.approve, onApprove)]
                           : []),
                         ...(can(refundActions.reject) &&
                         actions.includes('reject') &&
                         (refund.status === FeeRefundStatusType.Pending ||
                           refund.status === FeeRefundStatusType.UnderReview)
-                          ? [action(refund, 'Reject', 'mdi:close', onReject)]
+                          ? [action(refund, 'Reject', feeReviewActionStyles.reject, onReject)]
                           : []),
                         ...(can(refundActions.process) && actions.includes('recordPayout')
-                          ? [action(refund, 'Record payment', 'mdi:bank-transfer-out', onRecord)]
+                          ? [action(refund, 'Record payment', { icon: 'mdi:bank-transfer-out' }, onRecord)]
                           : []),
                         ...(can(refundActions.add) && actions.includes('createReplacement')
-                          ? [action(refund, 'Create linked request', 'mdi:content-copy', onReplace)]
+                          ? [action(refund, 'Create linked request', { icon: 'mdi:content-copy' }, onReplace)]
                           : []),
                         ...(can(refundActions.reverse) && actions.includes('returnPayout')
                           ? [
                               action(
                                 refund,
                                 'Record returned payment',
-                                'mdi:undo-variant',
+                                { icon: 'mdi:undo-variant' },
                                 onReturn
                               ),
                             ]
@@ -383,8 +427,12 @@ export default function RefundWorklist({
                 FeeRefundStatusType.Failed,
               ].includes(status) || column.id !== 'actions'
           )}
-          isLoading={isLoading}
-          noDataText={isError ? 'Could not load refunds. Retry the page.' : 'No refunds found.'}
+          isLoading={isLoading || isFetching || filters.contextLoading}
+          noDataText={
+            isError
+              ? 'Could not load refunds. Retry the page.'
+              : awaitingMyReview ? 'No refunds awaiting your review.' : 'No refunds found.'
+          }
           serverSide
           serverSidePagination
           serverSideSearch

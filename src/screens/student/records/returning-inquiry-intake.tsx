@@ -58,7 +58,7 @@ export default function ReturningInquiryIntake({
       <FormSectionCard
         icon={GlobalIcons.admissionDetails}
         title="Inquiry Details"
-        descriptionTooltip="The approved request follows this school’s inquiry form. Permanent identity and linked guardian details are read-only; changes use Changes & Approvals."
+        descriptionTooltip="The approved request follows this school’s inquiry form. Permanent identity and linked guardian details are read-only here. Open Student Profile to review the existing record."
       >
         <CustomSelect
           label="Inquiry source"

@@ -7,6 +7,7 @@ import type {
 } from 'src/redux/student/records/student-records-types';
 
 import * as Yup from 'yup';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { useState } from 'react';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
@@ -141,9 +142,7 @@ export default function LegacyRecordEntry({
             <Box component="form" onSubmit={form.handleSubmit}>
               <Stack spacing={1.5}>
                 <Typography variant="subtitle2">
-                  {[selected.firstName, selected.middleName, selected.lastName]
-                    .filter(Boolean)
-                    .join(' ') || 'Restricted student identity'}
+                  {formatStudentName(selected.firstName, selected.middleName, selected.lastName) || 'Restricted student identity'}
                 </Typography>
                 <TextField
                   multiline
@@ -287,7 +286,7 @@ export default function LegacyRecordEntry({
                         id: 'name',
                         label: 'Student',
                         render: (_value, row) =>
-                          [row.firstName, row.middleName, row.lastName].filter(Boolean).join(' ') ||
+                          formatStudentName(row.firstName, row.middleName, row.lastName) ||
                           'Restricted identity',
                       },
                       {

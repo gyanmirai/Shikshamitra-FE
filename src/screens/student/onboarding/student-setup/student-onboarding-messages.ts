@@ -13,6 +13,10 @@ export const requiresParentLoginReview = (reason?: string | null) =>
 // Keep staff wording local to Onboarding. The shared parser serves other modules too.
 const messages: Record<string, string> = {
   ...parentLoginReviewReasons,
+  'studentAccount must match whether its app login is required.':
+    'Student app login settings conflict. Ask your administrator to review them.',
+  'guardianAccount must match whether its app login is required.':
+    'Parent or guardian app login settings conflict. Ask your administrator to review them.',
   'Invalid maximumNumber in onboarding settings.':
     'Enter a whole maximum number, or leave it blank for no limit.',
   'Maximum number must not be below the starting number.':
@@ -169,6 +173,8 @@ const messages: Record<string, string> = {
     'Update saved student numbers in Student Records.',
 };
 
+export const onboardingDivisionFullCode = 'Students.Onboarding.DivisionFull';
+
 const errorMessages: Record<string, string> = {
   'Students.Onboarding.RollNumberDuplicate':
     'This roll number is already in use or reserved. Enter a different number.',
@@ -179,11 +185,15 @@ const errorMessages: Record<string, string> = {
     'Student details have changed. Refresh and review them before saving again.',
   'Students.Records.RollProposalChanged':
     'The next roll number has changed. Refresh and review it before saving.',
-  'Students.Onboarding.DivisionFull': 'This division is full. Select another division.',
+  [onboardingDivisionFullCode]: 'This division is full. Select another division.',
   'Students.Onboarding.PlacementInvalid':
     'The selected class or division is unavailable. Refresh and select it again.',
   'Students.Onboarding.IdentifierSeriesUnavailable':
     'This GR series is unavailable. Ask your administrator to check its limit and published coverage in Onboarding Settings.',
+  'Students.Onboarding.GrNumberFormatInvalid':
+    'Enter a GR number in the published format, including its prefix, digits and suffix.',
+  'Students.Onboarding.GrSequenceOutOfRange':
+    'Enter a GR number within the range in Onboarding Settings.',
   'Students.Onboarding.IdentifierAlreadyAllocated':
     'This GR number is already in use or reserved. Enter a different number.',
   'Students.Onboarding.SeatReservationExpired':
@@ -192,6 +202,14 @@ const errorMessages: Record<string, string> = {
     'Complete the remaining setup requirements before activating the student.',
   'Students.Onboarding.CaseNotEditable':
     'This student setup cannot be edited. Refresh and review its status.',
+  'Students.Records.RollNumberChangePending':
+    'A roll number change is already awaiting approval for this student.',
+  'Students.Records.RollNumberChangeRequiresAssignedRoll':
+    'A saved roll number is required before requesting a correction.',
+  'Students.Records.RollNumberChangeManualUnavailable':
+    'The published school rule does not allow manual roll number changes.',
+  'Students.Records.StaleSnapshot':
+    'Placement or roll number changed. Refresh the student list and review the current values.',
   'Students.Onboarding.CoreIdentityIncomplete':
     'Complete the required student details before continuing.',
   'Students.Onboarding.GuardianContactUnverified':
@@ -216,6 +234,27 @@ export function getOnboardingMessage(message: string | null | undefined, fallbac
   return messages[text] || (technicalMessage.test(text) ? fallback : text);
 }
 
+function onboardingProblemData(error: unknown): Record<string, unknown> {
+  const record = (value: unknown): Record<string, unknown> =>
+    value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+  const source = record(error);
+  const isProblemBody = 'errorCode' in source || 'code' in source || typeof source.error === 'object';
+  const body = record(
+    record(source.response).data ?? (isProblemBody ? source : (source.data ?? source))
+  );
+  return record(record(body.error).data ?? body.data);
+}
+
+export function getOnboardingDivisionFullWarning(error: unknown): string | undefined {
+  const { errorCode } = parseApiProblemDetail(error);
+  if (errorCode?.replace(/:/g, '.') !== onboardingDivisionFullCode) return undefined;
+
+  const { DivisionName: name } = onboardingProblemData(error);
+  const divisionName = typeof name === 'string' ? name.trim() : '';
+  const division = divisionName ? `Division ${divisionName}` : 'The selected division';
+  return `${division} is full. Select another division and try again.`;
+}
+
 /** Presentation only: keep codes, payloads, permissions and backend validation untouched. */
 export function getOnboardingErrorMessage(error: unknown, fallback: string): string {
   const problem = parseApiProblemDetail(error);
@@ -226,17 +265,26 @@ export function getOnboardingErrorMessage(error: unknown, fallback: string): str
   if (status === 401 || status === 403) {
     return 'You cannot make this change. Ask your administrator for access.';
   }
-  if (code === 'Students.Onboarding.IdentifierSeriesUnavailable') {
-    const record = (value: unknown): Record<string, unknown> =>
-      value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
-    const source = record(error);
-    const isProblemBody =
-      'errorCode' in source || 'code' in source || typeof source.error === 'object';
-    const body = record(
-      record(source.response).data ?? (isProblemBody ? source : (source.data ?? source))
-    );
-    const data = record(record(body.error).data ?? body.data);
-    if (data.ReasonCode === 'SeriesLimitReached') {
+  if (
+    code === 'Students.Onboarding.IdentifierSeriesUnavailable' ||
+    code === 'Students.Onboarding.RollNumberInvalid' ||
+    code === 'Students.Onboarding.GrSequenceOutOfRange'
+  ) {
+    const data = onboardingProblemData(error);
+    if (code === 'Students.Onboarding.RollNumberInvalid' && typeof data.MinimumRoll === 'number')
+      return `Enter a roll number of ${data.MinimumRoll} or higher, as required by the published rule.`;
+    if (
+      code === 'Students.Onboarding.GrSequenceOutOfRange' &&
+      typeof data.MinimumNumber === 'number'
+    ) {
+      return typeof data.MaximumNumber === 'number'
+        ? `Enter a GR number with a sequence from ${data.MinimumNumber} to ${data.MaximumNumber}.`
+        : `Enter a GR number with a sequence of ${data.MinimumNumber} or higher.`;
+    }
+    if (
+      code === 'Students.Onboarding.IdentifierSeriesUnavailable' &&
+      data.ReasonCode === 'SeriesLimitReached'
+    ) {
       const maximum =
         typeof data.MaximumNumber === 'number' && Number.isFinite(data.MaximumNumber)
           ? ` of ${data.MaximumNumber}`

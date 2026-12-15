@@ -44,6 +44,7 @@ vi.mock('src/screens/student/admissions/application-detail/application-runtime-f
     submitLabel,
     editableFieldCodes,
     onPhotoReadingChange,
+    fieldErrors,
   }: any) => (
     <>
       <input
@@ -58,6 +59,7 @@ vi.mock('src/screens/student/admissions/application-detail/application-runtime-f
       <button type="button" onClick={onSubmit}>
         {submitLabel ?? 'Continue'}
       </button>
+      {editableFieldCodes.includes('BIRTH') && fieldErrors.BIRTH && <p>{fieldErrors.BIRTH}</p>}
       {editableFieldCodes.includes('PHOTO') && (
         <>
           <button type="button" onClick={() => onPhotoReadingChange(true)}>
@@ -119,6 +121,50 @@ const context = {
 afterEach(() => {
   vi.unstubAllGlobals();
   responsive.mobile = false;
+});
+
+it('keeps an underage applicant on the registration form before making a save request', async () => {
+  const section = context.definition.sections[0];
+  const fetchMock = vi.fn(async () =>
+    Response.json({
+      ...context,
+      academicYearStartDate: '2026-06-01',
+      minimumAgeYears: 13,
+      editableFieldCodes: ['NAME', 'BIRTH'],
+      values: [...context.values, { fieldCode: 'BIRTH', valueJson: '"2022-01-02"' }],
+      definition: {
+        ...context.definition,
+        sections: [
+          {
+            ...section,
+            fields: [
+              ...section.fields,
+              {
+                id: 'dob',
+                code: 'BIRTH',
+                label: 'Date of birth',
+                fieldType: 5,
+                required: true,
+                displayOrder: 1,
+                runtimeBindingKey: 'Applicant.DateOfBirth',
+              },
+            ],
+          },
+        ],
+      },
+    })
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  render(<PublicAdmissionRegistrationScreen token="test-token" />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('checkbox', { name: /I have read these instructions/ }));
+  await user.click(screen.getByRole('button', { name: 'Continue to application form' }));
+  await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+  expect(
+    screen.getByText('The student must be at least 13 years old on 01/06/2026.')
+  ).toBeVisible();
+  expect(fetchMock.mock.calls).toHaveLength(1);
 });
 
 it('retains the framed photo answer when the photo field completes during its interaction lock', async () => {
@@ -491,29 +537,32 @@ it('reviews repeated answers in each visible row and honors row conditions', asy
 it.each([
   [23, 'Link expires in less than a day'],
   [-1, 'Registration link expired'],
-])('handles a link with %i hours left when no institute logo is configured', async (hours, label) => {
-  responsive.mobile = true;
-  const fixture = {
-    ...context,
-    expiresAt: new Date(Date.now() + hours * 3_600_000).toISOString(),
-    documents: [{ code: 'BIRTH' }],
-  };
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) =>
-      url.endsWith('/branding/logo')
-        ? new Response(null, { status: 204 })
-        : new Response(JSON.stringify(fixture))
-    )
-  );
-  render(<PublicAdmissionRegistrationScreen token="private" />);
+])(
+  'handles a link with %i hours left when no institute logo is configured',
+  async (hours, label) => {
+    responsive.mobile = true;
+    const fixture = {
+      ...context,
+      expiresAt: new Date(Date.now() + hours * 3_600_000).toISOString(),
+      documents: [{ code: 'BIRTH' }],
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.endsWith('/branding/logo')
+          ? new Response(null, { status: 204 })
+          : new Response(JSON.stringify(fixture))
+      )
+    );
+    render(<PublicAdmissionRegistrationScreen token="private" />);
 
-  expect(await screen.findByText('Test School')).toBeVisible();
-  expect(screen.queryByRole('img')).not.toBeInTheDocument();
-  expect(screen.getByText(label)).toBeVisible();
-  expect(screen.getAllByRole('listitem')).toHaveLength(4);
-  expect(screen.getByText('Keep your documents ready.')).toBeVisible();
-});
+    expect(await screen.findByText('Test School')).toBeVisible();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.getByText(label)).toBeVisible();
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+    expect(screen.getByText('Keep your documents ready.')).toBeVisible();
+  }
+);
 
 it('uses one mobile progress indicator for a long conditional form and returns to review after editing', async () => {
   responsive.mobile = true;
@@ -635,7 +684,10 @@ it('uses one mobile progress indicator for a long conditional form and returns t
   await user.click(screen.getByRole('button', { name: 'Collapse Student Details' }));
   const editStudentDetails = screen.getByRole('button', { name: 'Edit Student Details' });
   expect(editStudentDetails).not.toHaveTextContent('Edit');
-  expect(editStudentDetails.querySelector('[data-icon]')).toHaveAttribute('data-icon', GlobalIcons.edit);
+  expect(editStudentDetails.querySelector('[data-icon]')).toHaveAttribute(
+    'data-icon',
+    GlobalIcons.edit
+  );
   await user.click(editStudentDetails);
   expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Step 1 of 7');
   fireEvent.change(screen.getByRole('textbox', { name: 'Student name' }), {

@@ -49,6 +49,18 @@ export const admissionDocumentVerificationApi = api.injectEndpoints({
       transformResponse: unwrapDocuments<ApplicationDocumentVerification>,
       invalidatesTags: documentTags,
     }),
+    recordAdmissionDocumentPhysicalReceipt: builder.mutation<
+      ApplicationDocumentVerification,
+      DocumentRequirementAction
+    >({
+      query: (key) => ({
+        url: `${requirementUrl(key)}/physical-receipt`,
+        method: 'POST',
+        body: { concurrencyStamp: key.concurrencyStamp },
+      }),
+      transformResponse: unwrapDocuments<ApplicationDocumentVerification>,
+      invalidatesTags: (result) => (result ? documentTags : []),
+    }),
     waiveAdmissionDocument: builder.mutation<
       ApplicationDocumentVerification,
       DocumentRequirementAction & { reason: string }
@@ -84,6 +96,7 @@ export const {
   useGetApplicationDocumentsQuery,
   useUploadAdmissionDocumentMutation,
   useRecordAdmissionDocumentOriginalMutation,
+  useRecordAdmissionDocumentPhysicalReceiptMutation,
   useWaiveAdmissionDocumentMutation,
   useReviewAdmissionDocumentMutation,
 } = admissionDocumentVerificationApi;

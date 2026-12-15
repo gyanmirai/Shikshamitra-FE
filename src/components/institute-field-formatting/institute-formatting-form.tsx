@@ -7,7 +7,7 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { CustomPopover } from 'src/components/custom-popover';
 import { FormSectionHeader } from 'src/components/form-section-card/section-header';
-import { Box, Alert, Stack, Button, IconButton, DialogActions } from '@mui/material';
+import { Box, Alert, Stack, Button, IconButton, Typography, DialogActions } from '@mui/material';
 import { AcademicFieldFormattingFields } from 'src/components/academic-setup/academic-field-formatting-fields';
 import { AcademicFieldFormattingPreview } from 'src/components/academic-setup/academic-field-formatting-preview';
 
@@ -56,7 +56,7 @@ export function InstituteFormattingForm({ id, scope, anchorEl, settings, onClose
             <FormSectionHeader
               title="Field Formatting"
               icon={GlobalIcons.academicTextCase}
-              descriptionTooltip="Choose how text in new entries is saved for this school."
+              descriptionTooltip="Choose how text is formatted for this school."
               titleTypographyProps={{ id: `${id}-title` }}
               action={
                 <IconButton
@@ -89,6 +89,10 @@ export function InstituteFormattingForm({ id, scope, anchorEl, settings, onClose
                 onChange={editor.setExample}
               />
             )}
+            <Typography variant="body2" color="text.secondary">
+              Changing a text case updates existing records and sets the format for new entries.
+              Choosing Default keeps the current text.
+            </Typography>
           </Stack>
           <DialogActions sx={{ p: 2, borderTop: 1, borderColor: 'divider', flexShrink: 0 }}>
             <Button

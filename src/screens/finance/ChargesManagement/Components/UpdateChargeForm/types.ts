@@ -1,4 +1,5 @@
 import type { UseBooleanReturn } from 'src/hooks/use-boolean';
+import type { ChargeWorkflowStatus } from 'src/enums/fee-charges-status';
 
 /**
  * Form structure for updating charges
@@ -90,6 +91,7 @@ export interface IUpdateChargeFormProps {
   chargeId?: string; // Optional - if not provided, form is in Create mode
   open: UseBooleanReturn;
   onClose: (event?: any, isSubmit?: boolean) => void;
+  onCreated?: (status: ChargeWorkflowStatus) => void;
   isEdit?: boolean; // Optional flag for explicit mode control (for backward compatibility)
   defaultBoardId?: string;
   defaultMediumId?: string;

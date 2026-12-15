@@ -5,10 +5,11 @@ import { communicationApi } from '../communicationApi';
 export const sendNotificationApi = communicationApi.injectEndpoints({
   endpoints: (builder) => ({
     getNotifications: builder.query({
-      query: ({ academicMediumId, search, status, page, pageSize }) => ({
+      query: ({ academicYearId, academicMediumId, search, status, page, pageSize }) => ({
         url: '/notifications',
         method: 'GET',
         params: {
+          academicYearId,
           academicMediumId,
           search,
           status,
@@ -19,73 +20,89 @@ export const sendNotificationApi = communicationApi.injectEndpoints({
       providesTags: [communicationType.notifications],
     }),
     createNotificationDraft: builder.mutation({
-      query: ({ academicMediumId, data }) => ({
+      query: ({ academicYearId, academicMediumId, data }) => ({
         url: '/notifications',
         method: 'POST',
         body: data,
         params: {
+          academicYearId,
           academicMediumId,
         },
       }),
       invalidatesTags: [communicationType.notifications],
     }),
     getNotificationById: builder.query({
-      query: ({ academicMediumId, id }) => ({
+      query: ({ academicYearId, academicMediumId, id }) => ({
         url: `/notifications/${id}`,
         method: 'GET',
         params: {
+          academicYearId,
           academicMediumId,
         },
       }),
       providesTags: [communicationType.notifications],
     }),
     getNotificationStepOne: builder.query({
-      query: ({ academicMediumId, id }) => ({
+      query: ({ academicYearId, academicMediumId, id }) => ({
         url: `/notifications/${id}/step-one`,
         method: 'GET',
         params: {
+          academicYearId,
           academicMediumId,
         },
       }),
       providesTags: [communicationType.notifications],
     }),
     getNotificationStepTwo: builder.query({
-      query: ({ academicMediumId, id }) => ({
+      query: ({ academicYearId, academicMediumId, id }) => ({
         url: `/notifications/${id}/step-two`,
         method: 'GET',
         params: {
+          academicYearId,
           academicMediumId,
         },
       }),
       providesTags: [communicationType.notifications],
     }),
     getNotificationStepThree: builder.query({
-      query: ({ academicMediumId, id }) => ({
+      query: ({ academicYearId, academicMediumId, id }) => ({
         url: `/notifications/${id}/step-three`,
         method: 'GET',
         params: {
+          academicYearId,
           academicMediumId,
         },
       }),
       providesTags: [communicationType.notifications],
     }),
+    updateNotificationAudience: builder.mutation({
+      query: ({ academicYearId, id, data }) => ({
+        url: `/notifications/${id}/audience`,
+        method: 'PUT',
+        body: data,
+        params: { academicYearId },
+      }),
+      invalidatesTags: [communicationType.notifications],
+    }),
     updateNotificationChannels: builder.mutation({
-      query: ({ academicMediumId, id, data }) => ({
+      query: ({ academicYearId, academicMediumId, id, data }) => ({
         url: `/notifications/${id}/channels`,
         method: 'PUT',
         body: data,
         params: {
+          academicYearId,
           academicMediumId,
         },
       }),
       invalidatesTags: [communicationType.notifications],
     }),
     composeMessageAndPublish: builder.mutation({
-      query: ({ academicMediumId, id, data }) => ({
+      query: ({ academicYearId, academicMediumId, id, data }) => ({
         url: `/notifications/${id}/message`,
         method: 'PUT',
         body: data,
         params: {
+          academicYearId,
           academicMediumId,
         },
       }),
@@ -102,6 +119,7 @@ export const {
   useGetNotificationStepOneQuery,
   useGetNotificationStepTwoQuery,
   useGetNotificationStepThreeQuery,
+  useUpdateNotificationAudienceMutation,
   useUpdateNotificationChannelsMutation,
   useComposeMessageAndPublishMutation,
 } = sendNotificationApi;

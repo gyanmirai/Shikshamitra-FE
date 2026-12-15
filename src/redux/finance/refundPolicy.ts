@@ -129,7 +129,7 @@ export const refundPolicyApi = api.injectEndpoints({
       { id: string; body: RefundPolicySavePayload }
     >({
       query: ({ id, body }) => ({ url: `/finance/refund-policies/${id}`, method: 'PUT', body }),
-      invalidatesTags: policyTags.changed,
+      invalidatesTags: policyTags.updated,
     }),
     cloneRefundPolicy: builder.mutation<
       IRefundPolicy,

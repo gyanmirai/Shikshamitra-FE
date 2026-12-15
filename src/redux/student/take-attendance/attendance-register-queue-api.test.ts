@@ -11,10 +11,13 @@ it('sends complete queue scope and pagination through the shared authenticated A
     mediumId: 'medium',
     standardId: 'class',
     divisionId: 'division',
+    date: '2026-10-14',
     skipCount: 25,
     maxResultCount: 25,
   };
-  expect(buildAttendanceRegisterQueueRequest(params)).toEqual({
+  expect(
+    buildAttendanceRegisterQueueRequest({ ...params, identityKey: 'principal-1:tenant:' })
+  ).toEqual({
     url: '/students/dashboard/attendance-registers',
     params,
   });

@@ -1,4 +1,3 @@
-import { sanitizeFinanceName } from 'src/utils/finance-name';
 import type { FormikProps } from 'formik';
 import type { RootState } from 'src/redux/store';
 import type { Board, Medium } from 'src/types/school';
@@ -81,8 +80,7 @@ const GeneralInfoStep = ({ formik, editData, setClassList }: Props) => {
               label="Fee Structure Name *"
               value={formik?.values?.name}
               onChange={(e) => {
-                const onlyLetters = sanitizeFinanceName(e.target.value);
-                const capitalized = onlyLetters.replace(/\b\w/g, (c) => c.toUpperCase());
+                const capitalized = e.target.value.replace(/\b\w/g, (c) => c.toUpperCase());
                 formik.setFieldValue('name', capitalized);
               }}
               onBlur={formik.handleBlur}

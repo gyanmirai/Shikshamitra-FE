@@ -43,6 +43,32 @@ summary.requirements = [
     canWaive: false,
   },
 ];
+const checklistState = new URLSearchParams(window.location.search).get('checklist');
+if (new URLSearchParams(window.location.search).has('physicalReceipt')) {
+  summary.requirements[0].canRecordPhysicalReceipt = true;
+}
+if (checklistState) {
+  const requirement = summary.requirements[0];
+  const evidenceBlocker = `${requirement.name}: complete the evidence collection and obtain acceptance.`;
+  summary.isActive = checklistState !== 'upcoming';
+  summary.canComplete = checklistState === 'ready' || checklistState === 'deferred';
+  summary.blockers = [];
+  if (checklistState === 'ready') {
+    requirement.status = 'accepted';
+    requirement.canReview = false;
+    requirement.canAccept = false;
+    requirement.evidence[0].status = 'accepted';
+  } else {
+    requirement.blockers = [evidenceBlocker];
+    summary.blockers.push(evidenceBlocker);
+  }
+  if (checklistState === 'upcoming') {
+    summary.blockers.push('Documents can be prepared now. Continue admission from the current journey stage.');
+  }
+  if (checklistState === 'blocked') {
+    summary.blockers.push('Configure an eligible next-stage route before completing document verification.');
+  }
+}
 const reviews: unknown[] = [];
 const uploads: string[] = [];
 
@@ -92,6 +118,19 @@ window.fetch = async (input, init) => {
   if (path.endsWith('/download'))
     return new Response(await image, { headers: { 'Content-Type': 'image/png' } });
   if (request.method === 'GET') return Response.json(summary);
+  if (path.endsWith('/physical-receipt')) {
+    const body = await request.json();
+    if (body.concurrencyStamp !== summary.concurrencyStamp || !summary.requirements[0].canRecordPhysicalReceipt)
+      return Response.json({ detail: 'The checklist changed.' }, { status: 409 });
+    await holdDocumentWrite();
+    summary.requirements[0].physicalReceipt = {
+      receivedAt: '2026-12-09T06:00:00Z',
+      receivedByName: 'QA Office Staff',
+    };
+    summary.requirements[0].canRecordPhysicalReceipt = false;
+    summary.concurrencyStamp = 'physical-receipt-stamp';
+    return Response.json(summary);
+  }
   if (path.endsWith('/review')) {
     const body = await request.json();
     await holdDocumentWrite();
@@ -188,7 +227,8 @@ function Fixture() {
                 allowManualSkip: false,
               }}
               layout="table"
-              showCompletionAction={false}
+              canAdvance={summary.isActive}
+              showCompletionAction={Boolean(checklistState)}
             />
           </Box>
           <Stack component="footer" sx={{ p: 1, flexShrink: 0 }}>

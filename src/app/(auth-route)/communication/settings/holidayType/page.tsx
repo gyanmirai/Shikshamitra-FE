@@ -1,6 +1,5 @@
-import React from 'react';
-import HolidayTypeCreation from 'src/screens/communication/settings/HolidayType';
+import CommunicationSettingPage from 'src/screens/communication/settings/CommunicationSetting';
 
-const page = () => <HolidayTypeCreation />;
-
-export default page;
+export default function Page() {
+  return <CommunicationSettingPage kind="holiday-types" />;
+}

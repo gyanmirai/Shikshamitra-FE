@@ -1,7 +1,7 @@
 'use client';
 
 import { Iconify } from 'src/components/iconify';
-import React, { useMemo, useCallback } from 'react';
+import React, { useId, useMemo, useCallback } from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
 import {
   Box,
@@ -11,7 +11,6 @@ import {
   Checkbox,
   ListItem,
   Skeleton,
-  TextField,
   Typography,
   TablePagination,
   FormControlLabel,
@@ -32,10 +31,7 @@ interface StudentSelectionLayoutProps {
   selectedStudentIds: string[];
   onSelectionChange: (selectedIds: string[]) => void;
   isLoading?: boolean;
-  searchQuery?: string;
-  onSearchChange?: (query: string) => void;
   totalCount?: number;
-  candidateCount?: number;
   matchingStudentIds?: string[];
   page?: number;
   onPageChange?: (page: number) => void;
@@ -45,7 +41,7 @@ interface StudentSelectionLayoutProps {
 
 /**
  * Student Selection Layout Component
- * Displays list of students with checkboxes and search capability
+ * Displays the matching students with checkboxes
  * Select All affects every filtered result and preserves other selections
  */
 export const StudentSelectionLayout: React.FC<StudentSelectionLayoutProps> = ({
@@ -53,18 +49,14 @@ export const StudentSelectionLayout: React.FC<StudentSelectionLayoutProps> = ({
   selectedStudentIds,
   onSelectionChange,
   isLoading = false,
-  searchQuery = '',
-  onSearchChange,
   totalCount = students.length,
-  candidateCount = totalCount,
   matchingStudentIds = students.map((student) => student.id),
   page = 0,
   onPageChange,
   disabled = false,
   emptyMessage,
 }) => {
-  const localSearchQuery = searchQuery;
-  const handleSearchChange = (query: string) => onSearchChange?.(query);
+  const matchingCountId = useId();
   // Handle individual student selection
   const handleStudentToggle = useCallback(
     (studentId: string) => {
@@ -77,8 +69,6 @@ export const StudentSelectionLayout: React.FC<StudentSelectionLayoutProps> = ({
     },
     [selectedStudentIds, onSelectionChange]
   );
-
-  const filteredStudents = students;
 
   // Handle select all toggle
   const handleSelectAllToggle = useCallback(() => {
@@ -98,44 +88,26 @@ export const StudentSelectionLayout: React.FC<StudentSelectionLayoutProps> = ({
   const currentPage = Math.min(page, Math.max(0, Math.ceil(totalCount / 25) - 1));
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', width: 1, minWidth: 0 }}>
-      {/* Search Header */}
-      <Paper
-        variant="outlined"
-        sx={{
-          p: 1.5,
-          borderRadius: 2,
-          display: 'flex',
-          flexDirection: 'column',
-          flex: 1,
-          minWidth: 0,
-        }}
+    <Paper
+      variant="outlined"
+      sx={{
+        borderRadius: 2,
+        display: 'flex',
+        flexDirection: 'column',
+        flex: 1,
+        minWidth: 0,
+      }}
+    >
+      <Stack
+        direction="row"
+        alignItems="center"
+        justifyContent="space-between"
+        gap={1}
+        sx={{ px: 1, borderBottom: 1, borderColor: 'divider' }}
       >
-        <Stack spacing={1.5}>
-          <TextField
-            size="small"
-            fullWidth
-            label="Search students"
-            placeholder="Name, admission #, or roll #"
-            value={localSearchQuery}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            InputProps={{
-              startAdornment: <Iconify icon="solar:magnifer-linear" sx={{ mr: 1 }} />,
-            }}
-          />
-          <Typography variant="caption" color="text.secondary">
-            {selectedStudentIds.length} of {candidateCount} students selected · {totalCount}{' '}
-            matching results
-          </Typography>
-        </Stack>
-
         <FormControlLabel
-          labelPlacement="start"
           sx={{
             m: 0,
-            px: 1,
-            width: 1,
-            justifyContent: 'space-between',
             '& .MuiFormControlLabel-label.Mui-disabled': { color: 'text.primary' },
           }}
           label="Select all results"
@@ -146,83 +118,87 @@ export const StudentSelectionLayout: React.FC<StudentSelectionLayoutProps> = ({
               indeterminate={selectAllIndeterminate}
               onChange={handleSelectAllToggle}
               disabled={disabled || isLoading || matchingStudentIds.length === 0}
+              slotProps={{ input: { 'aria-describedby': matchingCountId } }}
             />
           }
         />
+        <Typography id={matchingCountId} variant="caption" color="text.secondary" align="right">
+          {isLoading
+            ? 'Loading students…'
+            : `${totalCount} matching ${totalCount === 1 ? 'result' : 'results'}`}
+        </Typography>
+      </Stack>
 
-        {/* Student List */}
-        <Scrollbar ariaLabel="Available students" sx={{ flex: 1, minHeight: 0 }}>
-          {isLoading ? (
-            <Stack spacing={1}>
-              {[...Array(5)].map((_, i) => (
-                <Skeleton key={i} variant="rectangular" height={56} sx={{ borderRadius: 1 }} />
-              ))}
-            </Stack>
-          ) : filteredStudents.length === 0 ? (
-            <Box sx={{ py: 3, textAlign: 'center' }}>
-              <Iconify icon="solar:user-search-line-duotone" sx={{ fontSize: 40, mb: 1 }} />
-              <Typography variant="body2" color="text.secondary">
-                {emptyMessage ||
-                  (localSearchQuery ? 'No students match your search' : 'No students available')}
-              </Typography>
-            </Box>
-          ) : (
-            <List disablePadding>
-              {/* Individual Students */}
-              {filteredStudents.map((student) => (
-                <ListItem key={student.id} disablePadding>
-                  <FormControlLabel
-                    labelPlacement="start"
-                    sx={{
-                      m: 0,
-                      py: 1,
-                      px: 1,
-                      width: 1,
-                      gap: 1,
-                      justifyContent: 'space-between',
-                      '& .MuiFormControlLabel-label': { flex: 1, minWidth: 0 },
-                      '& .MuiFormControlLabel-label.Mui-disabled': { color: 'text.primary' },
-                    }}
-                    control={
-                      <Checkbox
-                        size="small"
-                        checked={selectedStudentIds.includes(student.id)}
-                        onChange={() => handleStudentToggle(student.id)}
-                        disabled={disabled}
-                      />
-                    }
-                    label={
-                      <Box>
-                        <Typography variant="body2" fontWeight={500}>
-                          {student.label}
-                        </Typography>
-                        <Typography component="div" variant="caption" color="text.secondary">
-                          {student.grNumber && `GR #${student.grNumber}`}
-                          {student.grNumber && student.rollNumber && ' • '}
-                          {student.rollNumber && `Roll #${student.rollNumber}`}
-                          {student.divisionName && ` • ${student.divisionName}`}
-                        </Typography>
-                      </Box>
-                    }
-                    disableTypography
-                  />
-                </ListItem>
-              ))}
-            </List>
-          )}
-        </Scrollbar>
-        {totalCount > 25 && (
-          <TablePagination
-            component="div"
-            count={totalCount}
-            page={currentPage}
-            rowsPerPage={25}
-            rowsPerPageOptions={[25]}
-            onPageChange={(_event, next) => onPageChange?.(next)}
-          />
+      <Scrollbar ariaLabel="Available students" sx={{ flex: 1, minHeight: 0 }}>
+        {isLoading ? (
+          <Stack spacing={1} sx={{ p: 1 }}>
+            {[...Array(5)].map((_, i) => (
+              <Skeleton key={i} variant="rectangular" height={56} sx={{ borderRadius: 1 }} />
+            ))}
+          </Stack>
+        ) : students.length === 0 ? (
+          <Box sx={{ py: 3, textAlign: 'center' }}>
+            <Iconify icon="solar:user-search-line-duotone" sx={{ fontSize: 40, mb: 1 }} />
+            <Typography variant="body2" color="text.secondary">
+              {emptyMessage || 'No students available'}
+            </Typography>
+          </Box>
+        ) : (
+          <List disablePadding>
+            {students.map((student, index) => (
+              <ListItem key={student.id} disablePadding divider={index < students.length - 1}>
+                <FormControlLabel
+                  sx={{
+                    m: 0,
+                    py: 1,
+                    px: 1,
+                    width: 1,
+                    gap: 1,
+                    '&:not(.Mui-disabled):hover': { bgcolor: 'action.hover' },
+                    '& .MuiFormControlLabel-label.Mui-disabled': { color: 'text.primary' },
+                  }}
+                  control={
+                    <Checkbox
+                      size="small"
+                      checked={selectedStudentIds.includes(student.id)}
+                      onChange={() => handleStudentToggle(student.id)}
+                      disabled={disabled}
+                    />
+                  }
+                  label={
+                    <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                      <Typography variant="body2" fontWeight={500}>
+                        {student.label}
+                      </Typography>
+                      <Typography component="div" variant="caption" color="text.secondary">
+                        {[
+                          student.grNumber && `GR #${student.grNumber}`,
+                          student.rollNumber != null && `Roll #${student.rollNumber}`,
+                          student.divisionName,
+                        ]
+                          .filter(Boolean)
+                          .join(' • ')}
+                      </Typography>
+                    </Box>
+                  }
+                  disableTypography
+                />
+              </ListItem>
+            ))}
+          </List>
         )}
-      </Paper>
-    </Box>
+      </Scrollbar>
+      {totalCount > 25 && (
+        <TablePagination
+          component="div"
+          count={totalCount}
+          page={currentPage}
+          rowsPerPage={25}
+          rowsPerPageOptions={[25]}
+          onPageChange={(_event, next) => onPageChange?.(next)}
+        />
+      )}
+    </Paper>
   );
 };
 

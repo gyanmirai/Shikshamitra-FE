@@ -16,6 +16,7 @@ import type { BasicInformationFormProps } from './types';
 
 export function BasicInformationForm(props: BasicInformationFormProps) {
   const theme = useTheme();
+  const { canSubmit = true, canViewSchoolIdentity = true } = props;
   const { formik, editing, saving } = useBasicInformationForm(props);
   return (
     <Box
@@ -32,9 +33,13 @@ export function BasicInformationForm(props: BasicInformationFormProps) {
             {formik.status}
           </Alert>
         )}
-        <Box component="fieldset" disabled={saving} sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
-          <Grid container spacing={4}>
-            <Grid size={{ xs: 12, md: 8 }}>
+        <Grid container spacing={4}>
+          <Grid size={{ xs: 12, md: canViewSchoolIdentity ? 8 : 12 }}>
+            <Box
+              component="fieldset"
+              disabled={saving || !canSubmit}
+              sx={{ border: 0, p: 0, m: 0, minWidth: 0, height: 1 }}
+            >
               <Card sx={{ p: 3, height: '100%', boxShadow: theme.customShadows.z4 }}>
                 <BasicInformationSectionHeader
                   title="Institute Profile"
@@ -46,7 +51,9 @@ export function BasicInformationForm(props: BasicInformationFormProps) {
                   <BasicInformationLocationFields formik={formik} />
                 </Grid>
               </Card>
-            </Grid>
+            </Box>
+          </Grid>
+          {canViewSchoolIdentity && (
             <Grid size={{ xs: 12, md: 4 }}>
               <Stack spacing={3}>
                 <Card sx={{ p: 3, boxShadow: theme.customShadows.z4 }}>
@@ -65,28 +72,30 @@ export function BasicInformationForm(props: BasicInformationFormProps) {
                 </Card>
               </Stack>
             </Grid>
-          </Grid>
-        </Box>
+          )}
+        </Grid>
       </Scrollbar>
-      <Box
-        sx={{
-          p: 2,
-          borderTop: `1px dashed ${theme.palette.divider}`,
-          bgcolor: 'background.paper',
-          display: 'flex',
-          justifyContent: 'flex-end',
-          gap: 2,
-        }}
-      >
-        <Button
-          type="submit"
-          variant="contained"
-          disabled={saving}
-          startIcon={<Iconify icon={saving ? 'line-md:loading-loop' : 'solar:disk-bold'} />}
+      {canSubmit && (
+        <Box
+          sx={{
+            p: 2,
+            borderTop: `1px dashed ${theme.palette.divider}`,
+            bgcolor: 'background.paper',
+            display: 'flex',
+            justifyContent: 'flex-end',
+            gap: 2,
+          }}
         >
-          {editing ? 'Update & Next' : 'Save & Next'}
-        </Button>
-      </Box>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={saving}
+            startIcon={<Iconify icon={saving ? 'line-md:loading-loop' : 'solar:disk-bold'} />}
+          >
+            {editing ? 'Update & Next' : 'Save & Next'}
+          </Button>
+        </Box>
+      )}
     </Box>
   );
 }

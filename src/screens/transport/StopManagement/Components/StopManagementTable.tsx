@@ -1,237 +1,279 @@
 import type { RootState } from 'src/redux/store';
-import type { LabelColor } from 'src/components/label';
+import type { IParams } from 'src/components/customizabaleTable/types';
 
+import { useState } from 'react';
+import { Box, Button } from '@mui/material';
 import { Label } from 'src/components/label';
-import { Iconify } from 'src/components/iconify';
+import { GlobalIcons } from 'src/utils/icons';
 import { useBoolean } from 'src/hooks/use-boolean';
-import React, { useState, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
-import CustomTooltip from 'src/components/custom-tooltip';
-import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { Box, MenuItem, MenuList, Typography } from '@mui/material';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { useGetStopsQuery } from 'src/redux/transport/vehicle-management/stop-management-api';
+import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 
 import ChangeStopStatusForm from './ChangeStopStatusForm';
-import {
-  StopStatusType,
-  type IStopData,
-  StopStatusOptions,
-  StopStatusTypeColor,
-  type IStopStatusChange,
-} from './type';
+import { StopStatusType, StopStatusOptions } from './type';
+
+import type { IStopData } from './type';
 
 interface StopManagementTableProps {
-  addStop: any;
-  setEditData: (data: IStopData) => void;
   onEdit: (data: IStopData) => void;
 }
 
-const StopManagementTable: React.FC<StopManagementTableProps> = ({
-  addStop,
-  setEditData,
-  onEdit,
-}) => {
+export default function StopManagementTable({ onEdit }: StopManagementTableProps) {
   const { currentMedium } = useSelector((state: RootState) => state.globalState);
-  const { data: stopManagementData, isLoading: stopManagementLoading } = useQueryAndMutation({
+  const isDirty = useSelector((state: RootState) => state.confirmPopup.isChanges);
+  const dispatch = useDispatch();
+  const [criteria, setCriteria] = useState({
+    page: 1,
+    pageSize: 10,
+    search: '',
+    status: null as StopStatusType | null,
+    zoneId: '',
+  });
+  const filters: IParams['filters'] = [];
+  const statusFilter = StopStatusOptions.find(({ value }) => value === criteria.status);
+  if (statusFilter) {
+    filters.push({
+      column: 'status',
+      type: 'equals',
+      value: statusFilter.value,
+      valueType: 'enum',
+      label: 'Status',
+      displayValue: statusFilter.label,
+    });
+  }
+  if (criteria.zoneId) {
+    filters.push({
+      column: 'zone',
+      type: 'equals',
+      value: criteria.zoneId,
+      valueType: 'string',
+      label: 'Zone / area',
+    });
+  }
+  const {
+    currentData: stopPage,
+    isLoading,
+    isFetching = false,
+    error,
+    refetch,
+  } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetStopsQuery,
-    params: { academicMediumId: currentMedium?.id, pageNumber: 1, pageSize: 100 },
+    params: {
+      academicMediumId: currentMedium?.id,
+      pageNumber: criteria.page,
+      pageSize: criteria.pageSize,
+      ...(criteria.search ? { search: criteria.search } : {}),
+      ...(criteria.status !== null ? { status: criteria.status } : {}),
+      ...(criteria.zoneId ? { zoneId: criteria.zoneId } : {}),
+    },
     options: { skip: !currentMedium?.id },
+    popupConfig: { errorMessage: 'Could not load stops. Try again.' },
   });
-  const dispatch = useDispatch();
-
-  const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
 
   const changeStatusDialog = useBoolean();
-  const viewDetailsDialog = useBoolean();
   const [selectedStop, setSelectedStop] = useState<IStopData | null>(null);
-
-  const handleClose = (_e: any, isSubmit?: boolean) => {
-    if (isSubmit || (isChanges && window.confirm('Are you sure you want to leave this page?'))) {
-      changeStatusDialog.onFalse();
-      viewDetailsDialog.onFalse();
-      setSelectedStop(null);
-      dispatch(setIsChanges(false));
-    } else if (!isChanges) {
-      changeStatusDialog.onFalse();
-      viewDetailsDialog.onFalse();
-      setSelectedStop(null);
-    }
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const closeStatusDialog = () => {
+    changeStatusDialog.onFalse();
+    setSelectedStop(null);
+    setConfirmDiscard(false);
+    dispatch(setIsChanges(false));
   };
-
-  const handleStatusChange = (statusData: IStopStatusChange) => {
-    // Handle status change logic here
-    handleClose(null, true);
+  const requestStatusClose = () => {
+    if (isDirty) setConfirmDiscard(true);
+    else closeStatusDialog();
   };
-
-  const actions = useCallback(
-    ({ popover: pop, row }: any) => {
-      const stopRow = row as IStopData;
-      return (
-        <MenuList>
-          <MenuItem
-            onClick={() => {
-              pop.onClose();
-              setSelectedStop(stopRow);
-              changeStatusDialog.onTrue();
-            }}
-          >
-            <Iconify icon="solar:refresh-bold" sx={{ height: '16px', width: '16px' }} />
-            Change Status
-          </MenuItem>
-        </MenuList>
-      );
-    },
-    [changeStatusDialog]
-  );
+  const loadError = isFetching ? undefined : error;
 
   return (
     <>
       <CustomizableTable
         tableId="stop-management-data-table"
-        noDataText={<>Stop Management Data Not Found </>}
-        isLoading={stopManagementLoading}
+        tableTitle="Stops"
+        tableContainerProps={{ sx: { height: 1, minHeight: 0 } }}
+        wrapperProps={{ sx: { flex: 1, minHeight: 0, minWidth: 0 } }}
+        serverSideFilter
+        filters={filters}
+        onServerFilter={(nextFilters) => {
+          const status = nextFilters
+            .filter(({ column, type }) => column === 'status' && type === 'equals')
+            .at(-1)?.value;
+          const zone = nextFilters
+            .filter(({ column, type }) => column === 'zone' && type === 'equals')
+            .at(-1)?.value;
+          setCriteria((previous) => ({
+            ...previous,
+            page: 1,
+            status:
+              StopStatusOptions.find(({ value }) => String(value) === String(status))?.value ??
+              null,
+            zoneId: typeof zone === 'string' ? zone.trim() : '',
+          }));
+        }}
+        onClearCriteria={() =>
+          setCriteria((previous) => ({
+            ...previous,
+            page: 1,
+            search: '',
+            status: null,
+            zoneId: '',
+          }))
+        }
+        isLoading={isLoading || (isFetching && !stopPage)}
+        isRefreshing={isFetching && Boolean(stopPage)}
+        errorContent={
+          loadError ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
+              <Button size="small" color="inherit" variant="outlined" onClick={() => refetch()}>
+                Retry loading stops
+              </Button>
+            </Box>
+          ) : undefined
+        }
+        noDataText={
+          !currentMedium?.id ? 'Select an academic medium to view stops.' : 'No stops yet.'
+        }
+        searchFieldProps={{ placeholder: 'Search stops' }}
+        serverSideSearch
+        onServerSearch={(search) =>
+          setCriteria((previous) =>
+            previous.search === search.trim()
+              ? previous
+              : { ...previous, page: 1, search: search.trim() }
+          )
+        }
+        serverSidePagination
+        onServerPagination={(page, pageSize) =>
+          setCriteria((previous) => ({ ...previous, page, pageSize }))
+        }
+        page={criteria.page - 1}
+        rowsPerPage={criteria.pageSize}
+        totalCount={stopPage?.totalCount ?? 0}
+        maxServerRowsPerPage={100}
+        exportScope="loaded"
+        exportLabel="Export page"
         columns={[
           {
             id: 'stopName',
-            label: 'Stop Name',
-            align: 'left',
+            label: 'Stop',
             sticky: true,
-            minWidth: 200,
-            render: (value) => (
-              <Typography variant="caption" fontSize="13px">
-                {value}
-              </Typography>
-            ),
+            stickyPosition: 'left',
+            rowHeader: true,
+            minWidth: 130,
+            isFilter: false,
           },
-          {
-            id: 'landmark',
-            label: 'Landmark',
-            align: 'left',
-            minWidth: 200,
-            render: (value) => (
-              <Typography variant="caption" fontSize="13px">
-                {value}
-              </Typography>
-            ),
-          },
+          { id: 'landmark', label: 'Landmark', minWidth: 140, isFilter: false },
           {
             id: 'zone',
-            label: 'Zone',
-            align: 'left',
-            minWidth: 160,
-            render: (value) => (
-              <Typography variant="caption" fontSize="13px">
-                {value}
-              </Typography>
-            ),
-          },
-          {
-            id: 'assignedStudents',
-            label: 'Assigned Students',
-            align: 'left',
-            minWidth: 170,
-            filterType: 'number',
-            render: (value) => (
-              <Typography variant="caption" fontSize="13px">
-                {value}
-              </Typography>
-            ),
-          },
-          {
-            id: 'amount',
-            label: 'Amount',
-            align: 'left',
+            label: 'Zone / area',
             minWidth: 100,
-            filterType: 'number',
-            render: (value) => `₹ ${Math.ceil(Number(value || 0)).toLocaleString('en-IN')}`,
+            isFilter: true,
+            filterType: 'string',
+            filterOperators: ['equals'],
+            render: (value) => value || '—',
           },
           {
             id: 'approxKmFromSchool',
-            label: 'Approx KM',
-            align: 'left',
-            filterType: 'number',
-            minWidth: 120,
-            render: (value) => (
-              <Typography variant="caption" fontSize="13px">
-                {value}
-              </Typography>
-            ),
+            label: 'Distance from school',
+            minWidth: 127,
+            isFilter: false,
+            render: (value) => (value == null ? '—' : `${value} km`),
+          },
+          {
+            id: 'routesUsingStop',
+            label: 'Routes using stop',
+            minWidth: 122,
+            isFilter: false,
+            render: (value) => value ?? '—',
+          },
+          {
+            id: 'assignedStudents',
+            label: 'Assigned students',
+            minWidth: 122,
+            defaultHidden: true,
+            isFilter: false,
           },
           {
             id: 'status',
             label: 'Status',
-            align: 'left',
+            minWidth: 96,
             sticky: true,
-            minWidth: 80,
+            stickyPosition: 'right',
+            stickyOnMobile: false,
+            isFilter: true,
             filterType: 'enum',
             enumOptions: StopStatusOptions,
-            render: (value) => {
-              const color = StopStatusTypeColor[value as StopStatusType] as LabelColor;
-              return <Label color={color}>{StopStatusType[value]}</Label>;
-            },
+            render: (value) => (
+              <Label color={value === StopStatusType.Active ? 'success' : 'default'}>
+                {StopStatusType[value as StopStatusType] ?? 'Unknown'}
+              </Label>
+            ),
           },
           {
             id: 'action',
             label: 'Actions',
-            minWidth: 40,
-            align: 'left',
-            isSort: false,
+            minWidth: 78,
             sticky: true,
+            stickyPosition: 'right',
+            isSort: false,
             isFilter: false,
-            render(value, row) {
+            excludeFromExport: true,
+            render(_, row) {
+              const stop = row as IStopData;
               return (
-                <ThreeDotsActions
-                  actions={(prop) => actions({ ...prop, row })}
-                  placement="right-top"
-                  showEditIcon
-                  handleEditClick={() => {
-                    const stopData = row as IStopData;
-                    setEditData(stopData);
-                    onEdit(stopData);
-                  }}
+                <AdaptiveThreeDotsActions
+                  actions={[
+                    {
+                      id: 'edit',
+                      label: 'Edit',
+                      ariaLabel: `Edit ${stop.stopName}`,
+                      icon: GlobalIcons.edit,
+                      onClick: () => onEdit(stop),
+                    },
+                    {
+                      id: 'change-status',
+                      label: 'Change status',
+                      ariaLabel: `Change status for ${stop.stopName}`,
+                      icon: GlobalIcons.transportServiceDirection,
+                      onClick: () => {
+                        setSelectedStop(stop);
+                        changeStatusDialog.onTrue();
+                      },
+                    },
+                  ]}
+                  directActionLimit={2}
+                  moreLabel={`More actions for ${stop.stopName}`}
+                  sx={{ justifyContent: 'flex-end' }}
                 />
               );
             },
           },
         ]}
-        data={stopManagementData?.data || []}
+        data={stopPage?.data ?? []}
       />
 
-      {/* Change Status Dialog */}
       <CustomDialog
         open={changeStatusDialog.value}
-        handleClose={() => {
-          changeStatusDialog.onFalse();
-          setSelectedStop(null);
-        }}
-        title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
-            <Typography variant="h5">Change Status</Typography>
-            <CustomTooltip
-              arrow
-              placement="right"
-              sx={{ textAlign: 'justify' }}
-              title="This modal allows you to change the status of a particular stop. It helps in managing stop availability and maintaining accurate transport records."
-            >
-              <Iconify icon="lucide:info" sx={{ cursor: 'pointer' }} color="info.main" />
-            </CustomTooltip>
-          </Box>
-        }
+        handleClose={requestStatusClose}
+        title="Change Stop Status"
       >
-        <ChangeStopStatusForm
-          isOpen={changeStatusDialog.value}
-          onClose={handleClose}
-          stopData={selectedStop}
-          onStatusChange={handleStatusChange}
-        />
+        {selectedStop && (
+          <ChangeStopStatusForm
+            isOpen={changeStatusDialog.value}
+            onClose={(_, saved) => (saved ? closeStatusDialog() : requestStatusClose())}
+            stopData={selectedStop}
+          />
+        )}
       </CustomDialog>
+      {confirmDiscard &&
+        renderUnsavedConfirmation(() => setConfirmDiscard(false), closeStatusDialog)}
     </>
   );
-};
-
-export default StopManagementTable;
+}

@@ -3,6 +3,8 @@ import type { AssessmentRosterItem } from 'src/redux/student/admissions/admissio
 
 import { useRef, useState } from 'react';
 import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import CustomSelect from 'src/components/custom-select';
 import SubmitButton from 'src/components/submit-button';
@@ -13,22 +15,21 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import { skeletonReducedMotionSx } from 'src/theme/styles/skeleton';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { Box, Stack, Button, Skeleton, TextField, Typography, DialogActions } from '@mui/material';
+import { Stack, Button, Skeleton, TextField, Typography, DialogActions } from '@mui/material';
+import {
+  admissionAssessmentsApi,
+  useRecordAssessmentResultMutation,
+  useRecordAssessmentAttendanceMutation,
+} from 'src/redux/student/admissions/admission-assessments-api';
 import {
   admissionApplicationsApi,
   useLazyGetAdmissionApplicationQuery,
   useAdvanceAdmissionApplicationWorkflowMutation,
 } from 'src/redux/student/admissions/admission-applications-api';
-import {
-  admissionAssessmentsApi,
-  useRecordAssessmentResultMutation,
-  useSaveAssessmentResultDraftMutation,
-  useRecordAssessmentAttendanceMutation,
-} from 'src/redux/student/admissions/admission-assessments-api';
 
 import { continueAssessment } from './assessment-continue-command';
-import { latestAssessmentAttempt } from './assessment-action-model';
 import { AssessmentSubjectScoreFields } from './assessment-subject-score-fields';
+import { latestAssessmentAttempt, hasPendingRequiredAttendance } from './assessment-action-model';
 import {
   assessmentResultProfile,
   assessmentSubjectValues,
@@ -36,7 +37,6 @@ import {
 } from './assessment-subject-results';
 import {
   runAssessmentBatch,
-  groupAssessmentBatchRows,
   assessmentBatchWriteIntent,
   validateAssessmentBatchValue,
   assessmentBatchIntentApplied,
@@ -85,7 +85,6 @@ export function AssessmentBatchDialog({
   const [results, setResults] = useState<Record<string, AssessmentBatchResult>>({});
   const [error, setError] = useState('');
   const [validationAttempted, setValidationAttempted] = useState(false);
-  const [validationDraft, setValidationDraft] = useState(false);
   const discard = useBoolean();
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -95,25 +94,16 @@ export function AssessmentBatchDialog({
   const [getAssessment] = admissionAssessmentsApi.useLazyGetApplicationAssessmentQuery();
   const [recordAttendance] = useRecordAssessmentAttendanceMutation();
   const [recordResult] = useRecordAssessmentResultMutation();
-  const [saveResultDraft] = useSaveAssessmentResultDraftMutation();
-  const savedDraftValues = useRef<Record<string, string>>(
+  const initialValues = useRef<Record<string, string>>(
     Object.fromEntries(Object.entries(values).map(([id, value]) => [id, JSON.stringify(value)]))
-  );
-  const reviewedStamps = useRef<Record<string, string | undefined>>(
-    Object.fromEntries(
-      rows.map((row) => [
-        row.stageInstanceId,
-        latestAssessmentAttempt(row.assessment)?.concurrencyStamp,
-      ])
-    )
   );
   const [getApplication] = useLazyGetAdmissionApplicationQuery();
   const [getWorkflow] = admissionApplicationsApi.useLazyGetAdmissionApplicationWorkflowQuery();
   const [advance] = useAdvanceAdmissionApplicationWorkflowMutation();
   const unsaved = Object.entries(values).some(
     ([id, value]) =>
-      !(results[id]?.success && !results[id]?.draft) &&
-      savedDraftValues.current[id] !== JSON.stringify(value) &&
+      !results[id]?.success &&
+      initialValues.current[id] !== JSON.stringify(value) &&
       (value.attendance ||
         value.marks !== '' ||
         value.outcome ||
@@ -122,7 +112,7 @@ export function AssessmentBatchDialog({
   );
   const pendingRows = rows.filter(
     (row) =>
-      !(results[row.stageInstanceId]?.success && !results[row.stageInstanceId]?.draft) &&
+      !results[row.stageInstanceId]?.success &&
       (action === 'continue' ||
         values[row.stageInstanceId].attendance ||
         values[row.stageInstanceId].marks !== '' ||
@@ -131,38 +121,22 @@ export function AssessmentBatchDialog({
           (score) => score !== ''
         ) ||
         (assessmentResultProfile(row.assessment, latestAssessmentAttempt(row.assessment)) &&
-          savedDraftValues.current[row.stageInstanceId] !==
-            JSON.stringify(values[row.stageInstanceId])))
+          initialValues.current[row.stageInstanceId] !== JSON.stringify(values[row.stageInstanceId])))
   );
-  const submit = async (draft = false) => {
+  const submit = async () => {
     if (busyRef.current) return;
     setError('');
     setValidationAttempted(true);
-    setValidationDraft(draft);
     if (!pendingRows.length) {
-      setError(
-        'Enter attendance or results for at least one applicant. Unedited rows stay pending.'
-      );
+      setError('Enter a value for at least one applicant before submitting.');
       return;
     }
-    const selectedRows = draft
-      ? pendingRows.filter(
-          (row) =>
-            assessmentResultProfile(row.assessment, latestAssessmentAttempt(row.assessment)) &&
-            savedDraftValues.current[row.stageInstanceId] !==
-              JSON.stringify(values[row.stageInstanceId])
-        )
-      : pendingRows;
-    if (!selectedRows.length) {
-      setError('Enter subject marks for at least one applicant to save a draft.');
-      return;
-    }
-    const invalid = selectedRows.find((row) =>
-      validateAssessmentBatchValue(action, row, values[row.stageInstanceId], draft)
+    const invalid = pendingRows.find((row) =>
+      validateAssessmentBatchValue(action, row, values[row.stageInstanceId])
     );
     if (invalid) {
       setError(
-        `${invalid.applicantName}: ${validateAssessmentBatchValue(action, invalid, values[invalid.stageInstanceId], draft)}`
+        `${invalid.applicantName}: ${validateAssessmentBatchValue(action, invalid, values[invalid.stageInstanceId])}`
       );
       return;
     }
@@ -170,7 +144,7 @@ export function AssessmentBatchDialog({
     setBusy(true);
     try {
       await runAssessmentBatch(
-        selectedRows,
+        pendingRows,
         async (row) => {
           if (action === 'continue') {
             keys.current[row.stageInstanceId] ??= crypto.randomUUID();
@@ -195,44 +169,25 @@ export function AssessmentBatchDialog({
           const attempt = latestAssessmentAttempt(assessment);
           if (!attempt || !assessment.policy || assessment.stageInstanceId !== row.stageInstanceId)
             throw new Error('This assessment changed. Refresh before retrying.');
-          if (latestAssessmentAttempt(row.assessment)?.id !== attempt.id)
+          const reviewedAttempt = latestAssessmentAttempt(row.assessment);
+          if (reviewedAttempt?.id !== attempt.id)
             throw new Error('The attempt changed. Reopen the sheet for the latest attempt.');
           const value = values[row.stageInstanceId];
-          const freshError = validateAssessmentBatchValue(
-            action,
-            { ...row, assessment },
-            value,
-            draft
-          );
+          const freshError = validateAssessmentBatchValue(action, { ...row, assessment }, value);
           if (freshError) throw new Error(freshError);
-          const intent = assessmentBatchWriteIntent(
-            action,
-            { ...row, assessment },
-            attempt.id,
-            value,
-            draft
-          );
+          const intent = assessmentBatchWriteIntent(action, { ...row, assessment }, attempt.id, value);
           const sentIntent = writeIntents.current[row.stageInstanceId];
           if (
             sentIntent &&
             JSON.stringify(sentIntent) === JSON.stringify(intent) &&
             assessmentBatchIntentApplied(sentIntent, attempt)
-          ) {
-            reviewedStamps.current[row.stageInstanceId] = attempt.concurrencyStamp;
+          )
             return { reconciled: true };
-          }
-          if (
-            intent.subjectScores &&
-            attempt.concurrencyStamp !== reviewedStamps.current[row.stageInstanceId]
-          )
+          if (intent.subjectScores && attempt.concurrencyStamp !== reviewedAttempt.concurrencyStamp)
             throw new Error('This assessment result changed. Reopen the sheet before saving.');
-          if (
-            action === 'attendance'
-              ? !assessment.canRecordAttendance
-              : draft
-                ? !assessment.canSaveResultDraft
-                : !assessment.canRecordResult
-          )
+          if (action === 'attendance' && !hasPendingRequiredAttendance(assessment))
+            throw new Error('Attendance is already marked or no longer required. Refresh the list.');
+          if (action === 'attendance' ? !assessment.canRecordAttendance : !assessment.canRecordResult)
             throw new Error(assessment.blockers.join(' ') || 'This action is no longer available.');
           const input = {
             attemptId: attempt.id,
@@ -245,7 +200,7 @@ export function AssessmentBatchDialog({
               ...input,
               attendance: value.attendance as 'present' | 'absent',
             }).unwrap();
-          const updated = await (draft ? saveResultDraft : recordResult)({
+          return recordResult({
             ...input,
             ...(intent.subjectScores
               ? { subjectScores: intent.subjectScores }
@@ -253,17 +208,8 @@ export function AssessmentBatchDialog({
                 ? { marks: Number(value.marks) }
                 : { outcome: value.outcome as 'passed' | 'failed' }),
           }).unwrap();
-          reviewedStamps.current[row.stageInstanceId] =
-            latestAssessmentAttempt(updated)?.concurrencyStamp;
-          return updated;
         },
-        (result) => {
-          if (draft && result.success)
-            savedDraftValues.current[result.stageInstanceId] = JSON.stringify(
-              values[result.stageInstanceId]
-            );
-          setResults((current) => ({ ...current, [result.stageInstanceId]: { ...result, draft } }));
-        }
+        (result) => setResults((current) => ({ ...current, [result.stageInstanceId]: result }))
       );
       onSaved?.();
     } finally {
@@ -275,7 +221,7 @@ export function AssessmentBatchDialog({
     setValues((current) => ({ ...current, [id]: { ...current[id], ...change } }));
     setResults((current) => {
       const next = { ...current };
-      if (next[id]?.draft || !next[id]?.success) delete next[id];
+      if (!next[id]?.success) delete next[id];
       return next;
     });
   };
@@ -283,34 +229,38 @@ export function AssessmentBatchDialog({
     {
       id: 'applicantName',
       label: 'Applicant',
-      minWidth: 200,
+      minWidth: 180,
       isSort: false,
+      isFilter: false,
+      rowHeader: true,
       render: (_, row) => (
-        <Stack>
+        <Stack sx={{ overflowWrap: 'anywhere' }}>
           <Typography variant="subtitle2">{row.applicantName}</Typography>
-          <Typography variant="caption" color="text.secondary">
-            {row.applicationNumber} · {row.offeringName}
-          </Typography>
+          {action !== 'result' && (
+            <Typography variant="caption" color="text.secondary">
+              {[row.applicationNumber, row.offeringName].filter(Boolean).join(' · ')}
+            </Typography>
+          )}
         </Stack>
       ),
     },
-    { id: 'stageName', label: 'Assessment Stage', isSort: false, minWidth: 150 },
+    { id: 'stageName', label: 'Assessment stage', isSort: false, isFilter: false, minWidth: 150 },
   ];
   if (action !== 'continue')
     columns.push({
       id: 'entry',
       label: action === 'attendance' ? 'Attendance' : 'Result',
       isSort: false,
-      minWidth: 190,
+      isFilter: false,
+      minWidth: action === 'result' ? 340 : 190,
       render: (_, item) => {
         const row = item as AssessmentRosterItem;
         const value = values[row.stageInstanceId];
-        const disabled =
-          busy || (results[row.stageInstanceId]?.success && !results[row.stageInstanceId]?.draft);
+        const disabled = busy || results[row.stageInstanceId]?.success;
         const fieldError =
           validationAttempted &&
           pendingRows.some((pendingRow) => pendingRow.stageInstanceId === row.stageInstanceId)
-            ? validateAssessmentBatchValue(action, row, value, validationDraft)
+            ? validateAssessmentBatchValue(action, row, value)
             : '';
         const profile = assessmentResultProfile(
           row.assessment,
@@ -330,10 +280,11 @@ export function AssessmentBatchDialog({
           return (
             <AssessmentSubjectScoreFields
               profile={profile}
+              showSummary={false}
               values={value.subjectScores ?? {}}
               errors={
                 fieldError
-                  ? validateAssessmentSubjectValues(profile, value.subjectScores, validationDraft)
+                  ? validateAssessmentSubjectValues(profile, value.subjectScores)
                   : {}
               }
               disabled={Boolean(disabled)}
@@ -359,7 +310,7 @@ export function AssessmentBatchDialog({
               onValueChange={({ floatValue }) =>
                 patch(row.stageInstanceId, { marks: floatValue ?? '' })
               }
-              helperText={fieldError || `Passing: ${row.assessment.policy.passingMarks}`}
+              helperText={fieldError || undefined}
             />
           );
         return (
@@ -397,16 +348,15 @@ export function AssessmentBatchDialog({
       id: 'notes',
       label: 'Notes',
       isSort: false,
-      minWidth: 170,
+      isFilter: false,
+      minWidth: 150,
       render: (_, row) => (
         <TextField
           size="small"
           fullWidth
           label="Notes"
           value={values[row.stageInstanceId].notes}
-          disabled={
-            busy || (results[row.stageInstanceId]?.success && !results[row.stageInstanceId]?.draft)
-          }
+          disabled={busy || results[row.stageInstanceId]?.success}
           inputProps={{ maxLength: 1024 }}
           onChange={(event) => patch(row.stageInstanceId, { notes: event.target.value })}
         />
@@ -414,26 +364,27 @@ export function AssessmentBatchDialog({
     });
   columns.push({
     id: 'saved',
-    label: 'Save Status',
+    label: 'Save status',
     isSort: false,
-    minWidth: 180,
+    isFilter: false,
+    sticky: true,
+    stickyPosition: 'right',
+    minWidth: 130,
     render: (_, row) => {
       const result = results[row.stageInstanceId];
       return result ? (
         <Stack>
           <Label color={result.success ? 'success' : 'warning'}>
-            {result.success ? (result.draft ? 'Draft Saved' : 'Saved') : 'Needs Retry'}
+            {result.success ? 'Saved' : 'Needs Retry'}
           </Label>
           {!result.success && <Typography variant="caption">{result.message}</Typography>}
         </Stack>
       ) : (
-        'Pending'
+        <Label>Not Submitted</Label>
       );
     },
   });
-  const saved = Object.values(results).filter((result) => result.success && !result.draft).length;
-  const groups =
-    action === 'result' ? groupAssessmentBatchRows(rows) : [{ key: action, label: '', rows }];
+  const saved = Object.values(results).filter((result) => result.success).length;
   const requestClose = () => {
     if (busyRef.current) return;
     if (unsaved) discard.onTrue();
@@ -448,8 +399,8 @@ export function AssessmentBatchDialog({
           action === 'continue'
             ? 'Each Application Is Checked Again and Follows Its Own Configured Workflow.'
             : action === 'attendance'
-              ? 'Only Entered Rows Are Saved. Unedited Attendance Stays Pending.'
-              : 'Only Entered Rows Are Saved. Unedited Results Stay Pending.'
+              ? 'Mark attendance for applicants who still need it. Only marked rows are submitted.'
+              : 'Only rows with an entered result are submitted.'
         }
         maxWidth="lg"
         handleClose={onClose}
@@ -458,7 +409,9 @@ export function AssessmentBatchDialog({
       >
         <DialogScrollContent>
           <Stack spacing={1.5}>
-            <Typography variant="body2">{rows.length} selected applicants.</Typography>
+            <Typography variant="body2">
+              {rows.length} selected {rows.length === 1 ? 'applicant' : 'applicants'}
+            </Typography>
             {error && (
               <StudentFeedback
                 notificationKey="STU-0247"
@@ -491,48 +444,34 @@ export function AssessmentBatchDialog({
               busy={busy}
               label={action === 'continue' ? 'Continuing Applicants…' : 'Saving Assessment Batch…'}
             >
-              <Stack spacing={2}>
-                {groups.map((group, index) => (
-                  <Box key={group.key} sx={{ minWidth: 0 }}>
-                    {group.label && (
-                      <Typography variant="subtitle2" sx={{ mb: 1 }}>
-                        {group.label}
-                      </Typography>
-                    )}
-                    <Box sx={{ minHeight: 0 }}>
-                      <CustomizableTable
-                        tableId={`assessment-batch-${action}-${index}`}
-                        tableTitle={titles[action]}
-                        columns={columns}
-                        data={group.rows.map((row) => ({ ...row, id: row.stageInstanceId }))}
-                        isPagination={false}
-                        isSearch={false}
-                        isFilter={false}
-                        showToolbar={false}
-                        wrapperProps={{ sx: { minWidth: 0 } }}
-                        tableContainerProps={{ sx: { minWidth: 0 } }}
-                      />
-                    </Box>
-                  </Box>
-                ))}
-              </Stack>
+              <CustomizableTable
+                variant={action === 'result' ? 'embedded' : 'workspace'}
+                tableId={`assessment-batch-${action}-0`}
+                tableTitle={titles[action]}
+                columns={columns}
+                data={rows.map((row) => ({ ...row, id: row.stageInstanceId }))}
+                isPagination={false}
+                isSearch={false}
+                isFilter={false}
+                isShowedDense={action !== 'result'}
+                showToolbar={false}
+                wrapperProps={{ sx: { minWidth: 0 } }}
+                tableContainerProps={{ sx: { minWidth: 0 } }}
+              />
             </FormBusyRegion>
           </Stack>
         </DialogScrollContent>
         <DialogActions>
-          <Button size="small" variant="outlined" disabled={busy} onClick={requestClose}>
+          <Button
+            type="button"
+            size="small"
+            variant="outlined"
+            disabled={busy}
+            onClick={requestClose}
+            startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
+          >
             Close
           </Button>
-          {action === 'result' && rows.some((row) => row.assessment.canSaveResultDraft) && (
-            <Button
-              size="small"
-              variant="outlined"
-              disabled={busy || !pendingRows.length}
-              onClick={() => submit(true)}
-            >
-              Save Drafts
-            </Button>
-          )}
           <SubmitButton
             type="button"
             loading={busy}

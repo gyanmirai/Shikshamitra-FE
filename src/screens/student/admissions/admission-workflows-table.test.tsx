@@ -1,8 +1,8 @@
 import type { ComponentProps } from 'react';
 import type CustomizableTable from 'src/components/customizabaleTable';
 
+import { render } from '@testing-library/react';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
-import { act, render, screen, fireEvent } from '@testing-library/react';
 
 import AdmissionWorkflowsScreen from './admission-workflows';
 
@@ -257,13 +257,13 @@ describe('Admission stage server table', () => {
     const table = hooks.table.mock.lastCall![0];
     expect(table.rowsPerPageOptions).toEqual([10, 25, 50, 100]);
     table.getRowAction(row).onClick();
-    expect(hooks.navigate).toHaveBeenCalledExactlyOnceWith(row, 'preview');
+    expect(hooks.navigate).toHaveBeenCalledExactlyOnceWith(row);
 
     hooks.pendingNavigationId = row.id;
     rerender(<AdmissionWorkflowsScreen />);
     const openingTable = hooks.table.mock.lastCall![0];
     expect(openingTable.getRowAction(row)).toEqual({
-      label: 'Preview Admissions',
+      label: 'View Admissions',
       onClick: expect.any(Function),
       disabled: true,
     });

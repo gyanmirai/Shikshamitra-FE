@@ -1,16 +1,22 @@
 import type { StructureRecord } from 'src/redux/finance/feeStructureWorkspace';
 
-import { useGetStructureDetailQuery } from 'src/redux/finance/feeStructureWorkspace';
+import {
+  useGetStructureDetailQuery,
+  useSetClassDefaultMutation,
+} from 'src/redux/finance/feeStructureWorkspace';
 import { GlobalIcons } from 'src/utils/icons';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
+import { shikshaMitraToast } from 'src/components/toast';
+import { LoadingButton } from 'src/components/loading-button';
 import { useResponsive } from 'src/hooks/use-responsive';
 import { EmptyContent } from 'src/components/empty-content';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
-import React, { useRef, useState, useEffect, useCallback } from 'react';
+import React, { useRef, useState, useEffect, useCallback, useLayoutEffect } from 'react';
 import { FeeStructureLockStatusType } from 'src/enums/finance-fee-structure-status';
+import { DefaultIndicator } from 'src/screens/finance/components/DefaultIndicator';
+import { FinanceSettingAddButton } from 'src/screens/finance/settings/components/FinanceSettingAddButton';
 import {
   Box,
   List,
@@ -27,6 +33,7 @@ import {
 } from '@mui/material';
 
 import CopyFeeStructureDialog from './CopyFeeStructureDialog';
+import FeeStructureDiscardDialog from './FeeStructureDiscardDialog';
 import FeeStructureWorkspaceCard from './FeeStructureWorkspaceCard';
 import { useFetchStandardFeeStructures } from '../hooks/useClassWiseFeeStructureHooks';
 
@@ -40,6 +47,7 @@ interface ClassAccordionPanelProps {
   canAdd?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   onBusyChange?: (busy: boolean) => void;
+  onLoadingChange?: (loading: boolean) => void;
   onPublished?: (name: string) => void;
   onRegisterAddNew?: (fn: () => void) => void;
 }
@@ -80,10 +88,16 @@ const mapToCardModel = (
 // Load a full record only after selection; keep visited editors mounted to preserve drafts.
 function ActivatedStructureEditor({
   initialData: summary,
+  isActive,
+  onLoadingChange,
   ...props
 }: React.ComponentProps<typeof FeeStructureWorkspaceCard>) {
   const needsDetail = !!summary._id && !summary.record?.feeHeads;
   const detail = useGetStructureDetailQuery(summary._id ?? '', { skip: !needsDetail });
+  const detailMissing = needsDetail && !detail.currentData;
+  useLayoutEffect(() => {
+    if (isActive && detailMissing) onLoadingChange?.(!detail.isError);
+  }, [isActive, detailMissing, detail.isError, onLoadingChange]);
   if (needsDetail && detail.isError && !detail.currentData)
     return (
       <Alert severity="error" action={<Button onClick={() => detail.refetch()}>Retry</Button>}>
@@ -100,19 +114,28 @@ function ActivatedStructureEditor({
   const initialData = needsDetail
     ? mapToCardModel(detail.currentData, summary.classId, summary.feeStructureMetaDataId)
     : summary;
-  return <FeeStructureWorkspaceCard {...props} initialData={initialData} />;
+  return (
+    <FeeStructureWorkspaceCard
+      {...props}
+      initialData={initialData}
+      isActive={isActive}
+      onLoadingChange={onLoadingChange}
+    />
+  );
 }
 export default function ClassAccordionPanel({
   classId,
   classes = [],
   feeStructureMetaDataId,
   viewOnly = false,
-  canAdd = false,
+  canAdd: allowAdd = false,
   onDirtyChange,
   onBusyChange,
+  onLoadingChange,
   onPublished,
   onRegisterAddNew,
 }: ClassAccordionPanelProps) {
+  const canAdd = !viewOnly && allowAdd;
   type DraftCard = IClassWiseFeeStructureCard & { __draftId: string };
   const [localDrafts, setLocalDrafts] = useState<DraftCard[]>([]);
   const copyDialog = useBoolean();
@@ -120,6 +143,8 @@ export default function ClassAccordionPanel({
   const [selectedKey, setSelectedKey] = useState('');
   const visitedKeys = useRef(new Set<string>());
   const [busy, setBusy] = useState(false);
+  const [setClassDefault, { isLoading: savingDefault }] = useSetClassDefaultMutation();
+  const [loadingEditorKey, setLoadingEditorKey] = useState<string>();
   const [listOpen, setListOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [names, setNames] = useState<Record<string, string>>({});
@@ -148,6 +173,7 @@ export default function ClassAccordionPanel({
   dirtyCallback.current = onDirtyChange;
   const { data, isLoading, isFetching, isError, refetch } = useFetchStandardFeeStructures(classId);
   const raw: any[] = Array.isArray(data) ? data : (data?.standardFeeStructures ?? data?.data ?? []);
+  const defaultId = raw.find((item) => item.isClassDefault)?.id ?? null;
   const localSavedIds = new Set(localDrafts.map((card) => card._id).filter(Boolean));
   const serverCards = raw
     .map((item) => mapToCardModel(item, classId, feeStructureMetaDataId))
@@ -171,17 +197,27 @@ export default function ClassAccordionPanel({
     })),
   ];
   const persistedStructures = cards.flatMap(({ card }) =>
-    card._id ? [{ id: card._id, name: card.name }] : []
+    card._id ? [{ id: card._id, name: card.name, revisionRootId: card.record?.revisionRootId }] : []
   );
   const activeKey = cards.some(({ key }) => key === selectedKey) ? selectedKey : cards[0]?.key;
+  const loading = (isFetching && data == null) || isLoading || (!!activeKey && loadingEditorKey === activeKey);
+  const navigationDisabled = busy || loading || savingDefault;
+  const actionsDisabled = navigationDisabled || isFetching || (isError && data == null);
+  useLayoutEffect(() => {
+    onLoadingChange?.(loading);
+  }, [loading, onLoadingChange]);
+  const handleEditorLoading = useCallback(
+    (value: boolean) => setLoadingEditorKey(value ? activeKey : undefined),
+    [activeKey]
+  );
   if (activeKey) visitedKeys.current.add(activeKey);
   const requestNavigation = useCallback(
     (proceed: () => void) => {
-      if (busy) return;
+      if (navigationDisabled) return;
       if (activeKey && dirtyKeys.has(activeKey)) setPendingNavigation(() => proceed);
       else proceed();
     },
-    [activeKey, busy, dirtyKeys]
+    [activeKey, navigationDisabled, dirtyKeys]
   );
   const selectStructure = (key: string) => {
     if (key === activeKey) {
@@ -194,7 +230,7 @@ export default function ClassAccordionPanel({
     });
   };
   const discardAndNavigate = () => {
-    if (busy || !pendingNavigation) return;
+    if (navigationDisabled || !pendingNavigation) return;
     if (activeKey) {
       // Unmount only this editor so reopening starts from its latest saved record.
       visitedKeys.current.delete(activeKey);
@@ -239,6 +275,7 @@ export default function ClassAccordionPanel({
     setListOpen(false);
   };
   const addNew = useCallback(() => {
+    if (actionsDisabled) return;
     requestNavigation(() => {
       draftCounter.current += 1;
       const key = `draft-${classId}-${draftCounter.current}`;
@@ -257,12 +294,14 @@ export default function ClassAccordionPanel({
       setSearch('');
       setListOpen(false);
     });
-  }, [classId, feeStructureMetaDataId, requestNavigation]);
-  const openCopyDialog = () =>
+  }, [actionsDisabled, classId, feeStructureMetaDataId, requestNavigation]);
+  const openCopyDialog = () => {
+    if (actionsDisabled) return;
     requestNavigation(() => {
       setListOpen(false);
       copyDialog.onTrue();
     });
+  };
   useEffect(() => {
     onRegisterAddNew?.(addNew);
   }, [addNew, onRegisterAddNew]);
@@ -285,11 +324,32 @@ export default function ClassAccordionPanel({
     },
     [onBusyChange]
   );
+  const changeDefault = async (structureId: string) => {
+    busyChange(true);
+    try {
+      await setClassDefault({
+        standardId: classId,
+        structureId,
+        expectedStructureId: defaultId,
+      }).unwrap();
+      shikshaMitraToast.success({ message: 'Class default fee structure saved.' });
+    } catch {
+      refetch();
+      shikshaMitraToast.error({ message: 'Could not update the class default. Try again.' });
+    } finally {
+      busyChange(false);
+    }
+  };
   const activeCard = cards.find(({ key }) => key === activeKey)?.card;
   const activeName = (names[activeKey ?? ''] ?? activeCard?.name) || 'New fee structure';
   const initialLoading = (isLoading || (isFetching && data == null)) && !cards.length;
+  const showSearchAndCount = cards.length > 5;
+  const searchTerm = showSearchAndCount ? search.trim().toLowerCase() : '';
+  useEffect(() => {
+    if (!showSearchAndCount && !loading) setSearch('');
+  }, [showSearchAndCount, loading]);
   const visibleCards = cards.filter(({ card, key }) =>
-    ((names[key] ?? card.name) || 'New fee structure').toLowerCase().includes(search.toLowerCase())
+    ((names[key] ?? card.name) || 'New fee structure').toLowerCase().includes(searchTerm)
   );
   const structureList = (
     <Stack sx={{ height: 1, minHeight: 0, minWidth: 0 }}>
@@ -300,10 +360,10 @@ export default function ClassAccordionPanel({
         sx={{ px: 1.5, py: 1.5 }}
       >
         <Typography component="h2" variant="subtitle2">
-          Structures{' '}
-          {!initialLoading && !isFetching && (
+          Structures
+          {showSearchAndCount && (
             <Typography component="span" variant="caption" color="text.secondary">
-              ({cards.length})
+              {` (${cards.length})`}
             </Typography>
           )}
           {isFetching && !initialLoading && (
@@ -314,7 +374,7 @@ export default function ClassAccordionPanel({
               height={12}
               role="status"
               aria-label="Refreshing fee structures"
-              sx={{ display: 'inline-block', verticalAlign: 'middle' }}
+              sx={{ display: 'inline-block', verticalAlign: 'middle', ml: 0.5 }}
             />
           )}
         </Typography>
@@ -329,23 +389,25 @@ export default function ClassAccordionPanel({
           </IconButton>
         )}
       </Stack>
-      <Box sx={{ px: 1.5, pb: 1.5 }}>
-        <TextField
-          fullWidth
-          size="small"
-          label="Search structures"
-          value={search}
-          disabled={busy}
-          onChange={(event) => setSearch(event.target.value)}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <Iconify icon={GlobalIcons.search} width={20} />
-              </InputAdornment>
-            ),
-          }}
-        />
-      </Box>
+      {showSearchAndCount && (
+        <Box sx={{ px: 1.5, pb: 1.5 }}>
+          <TextField
+            fullWidth
+            size="small"
+            label="Search structures"
+            value={search}
+            disabled={navigationDisabled}
+            onChange={(event) => setSearch(event.target.value)}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Iconify icon={GlobalIcons.search} width={20} />
+                </InputAdornment>
+              ),
+            }}
+          />
+        </Box>
+      )}
       {canAdd && (
         <Stack direction="row" spacing={1} sx={{ px: 1.5, pb: 2 }}>
           <Button
@@ -355,7 +417,7 @@ export default function ClassAccordionPanel({
             aria-label="Copy Structure"
             startIcon={<Iconify icon={GlobalIcons.copy} />}
             onClick={openCopyDialog}
-            disabled={busy}
+            disabled={actionsDisabled}
           >
             Copy Structure
           </Button>
@@ -367,7 +429,7 @@ export default function ClassAccordionPanel({
             aria-label="Structure"
             startIcon={<Iconify icon={GlobalIcons.addIcon} />}
             onClick={addNew}
-            disabled={busy}
+            disabled={actionsDisabled}
           >
             Structure
           </Button>
@@ -387,6 +449,10 @@ export default function ClassAccordionPanel({
             const selected = key === activeKey;
             const published = card.status === FeeStructureLockStatusType.Locked;
             const draft = card.status === FeeStructureLockStatusType.Unlocked;
+            const status = published ? 'Published' : draft ? 'Draft' : 'Status unavailable';
+            const isDefault = published && card._id === defaultId;
+            const statusId = `fee-structure-status-${classId}-${key}`;
+            const defaultLabelId = `${statusId}-default`;
             return (
               <Box
                 component="li"
@@ -400,7 +466,7 @@ export default function ClassAccordionPanel({
                   borderColor: selected ? 'text.secondary' : 'divider',
                   borderLeftWidth: 3,
                   borderLeftColor: selected ? 'primary.main' : 'transparent',
-                  bgcolor: selected ? 'action.selected' : 'background.paper',
+                  bgcolor: 'background.paper',
                   borderRadius: 1,
                   overflow: 'hidden',
                   '&:hover': {
@@ -413,9 +479,9 @@ export default function ClassAccordionPanel({
               >
                 <ListItemButton
                   selected={selected}
-                  disabled={busy}
+                  disabled={navigationDisabled}
                   aria-label={name}
-                  aria-describedby={`fee-structure-status-${classId}-${key}`}
+                  aria-describedby={isDefault ? `${defaultLabelId} ${statusId}` : statusId}
                   aria-current={selected ? 'true' : undefined}
                   onClick={() => selectStructure(key)}
                   sx={{
@@ -424,8 +490,10 @@ export default function ClassAccordionPanel({
                     flex: 1,
                     display: 'grid',
                     gridTemplateColumns: '24px minmax(0, 1fr) auto',
-                    columnGap: 0.5,
-                    p: 1.25,
+                    columnGap: 1,
+                    py: 1.25,
+                    pl: 1,
+                    pr: 1.25,
                     '&.Mui-selected, &:hover': { bgcolor: 'transparent' },
                     '&.Mui-selected:hover': {
                       bgcolor: 'transparent',
@@ -459,18 +527,32 @@ export default function ClassAccordionPanel({
                     sx={{
                       minWidth: 0,
                       overflowWrap: 'anywhere',
+                      display: '-webkit-box',
+                      WebkitBoxOrient: 'vertical',
+                      WebkitLineClamp: 2,
+                      overflow: 'hidden',
                       color: 'text.primary',
                       fontWeight: selected ? 600 : 500,
                     }}
                   >
                     {name}
                   </Typography>
-                  <Label
-                    id={`fee-structure-status-${classId}-${key}`}
-                    color={published ? 'success' : draft ? 'warning' : 'default'}
-                  >
-                    {published ? 'Published' : draft ? 'Draft' : 'Status unavailable'}
-                  </Label>
+                  <Stack direction="row" spacing={0.75} alignItems="center">
+                    {isDefault && (
+                      <>
+                        <span id={defaultLabelId} hidden>
+                          Class default fee structure
+                        </span>
+                        <DefaultIndicator label="Class default fee structure" decorative />
+                      </>
+                    )}
+                    <Label
+                      id={statusId}
+                      color={published ? 'success' : draft ? 'warning' : 'default'}
+                    >
+                      {status}
+                    </Label>
+                  </Stack>
                 </ListItemButton>
                 <Box
                   ref={actionRef(key)}
@@ -483,10 +565,10 @@ export default function ClassAccordionPanel({
             );
           })}
         </List>
-        {search && !initialLoading && !visibleCards.length && (
+        {searchTerm && !initialLoading && !visibleCards.length && (
           <Box sx={{ p: 2 }}>
             <Typography variant="body2">No structures match your search.</Typography>
-            <Button size="small" onClick={() => setSearch('')}>
+            <Button size="small" disabled={navigationDisabled} onClick={() => setSearch('')}>
               Clear Search
             </Button>
           </Box>
@@ -526,7 +608,7 @@ export default function ClassAccordionPanel({
             size="small"
             variant="outlined"
             startIcon={<Iconify icon="mdi:format-list-bulleted" />}
-            disabled={busy}
+            disabled={navigationDisabled}
             onClick={() => setListOpen(true)}
             sx={{ maxWidth: '100%' }}
           >
@@ -548,7 +630,7 @@ export default function ClassAccordionPanel({
                 size="small"
                 variant="outlined"
                 startIcon={<Iconify icon={GlobalIcons.copy} />}
-                disabled={busy}
+                disabled={actionsDisabled}
                 onClick={openCopyDialog}
               >
                 Copy Structure
@@ -559,7 +641,7 @@ export default function ClassAccordionPanel({
                 color="inherit"
                 sx={{ flexShrink: 0 }}
                 startIcon={<Iconify icon={GlobalIcons.addIcon} />}
-                disabled={busy}
+                disabled={actionsDisabled}
                 onClick={addNew}
               >
                 Structure
@@ -599,10 +681,13 @@ export default function ClassAccordionPanel({
             <EmptyContent
               filled
               title="No fee structures"
-              description={
-                canAdd
-                  ? 'Use the Structure button to start configuring fees for this class.'
-                  : 'No fee structures are configured for this class.'
+              description="No fee structures are configured for this class."
+              action={
+                canAdd ? (
+                  <FinanceSettingAddButton disabled={actionsDisabled} onClick={addNew}>
+                    Fee Structure
+                  </FinanceSettingAddButton>
+                ) : undefined
               }
               sx={{ flex: 1 }}
             />
@@ -627,6 +712,23 @@ export default function ClassAccordionPanel({
                   isActive={key === activeKey}
                   actionsContainer={actionContainers[key]}
                   actionsInList
+                  classDefaultAction={
+                    canAdd &&
+                    card._id &&
+                    card._id !== defaultId &&
+                    card.status === FeeStructureLockStatusType.Locked ? (
+                      <LoadingButton
+                        type="button"
+                        size="small"
+                        variant="outlined"
+                        loading={savingDefault}
+                        disabled={actionsDisabled || isError}
+                        onClick={() => changeDefault(card._id!)}
+                      >
+                        Set as class default
+                      </LoadingButton>
+                    ) : undefined
+                  }
                   index={index}
                   viewOnly={viewOnly}
                   onNameChange={(name) =>
@@ -635,6 +737,7 @@ export default function ClassAccordionPanel({
                     )
                   }
                   onBusyChange={busyChange}
+                  onLoadingChange={handleEditorLoading}
                   onPublished={onPublished}
                   onRevisionReady={openRevision}
                   onDirtyChange={(dirty) => dirtyChange(key, dirty)}
@@ -666,38 +769,12 @@ export default function ClassAccordionPanel({
         </Box>
       </Box>
       {pendingNavigation && (
-        <ConfirmDialog
-          open
-          title="Discard Unsaved Changes?"
-          content={`Your unsaved changes to “${activeName}” will be lost if you continue.`}
-          icon={<Iconify icon={GlobalIcons.warning} width={24} color="warning.main" />}
-          cancelText="Keep editing"
-          disableBackdropClick
-          disableCancel={busy}
-          disableEscapeKeyDown={busy}
-          sx={{ zIndex: (theme) => theme.zIndex.modal + 2 }}
-          onClose={() => {
-            if (!busy) setPendingNavigation(null);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.stopPropagation();
-              if (!busy) setPendingNavigation(null);
-            }
-          }}
-          action={
-            <Button
-              type="button"
-              size="small"
-              variant="contained"
-              color="error"
-              disabled={busy}
-              startIcon={<Iconify icon={GlobalIcons.delete} />}
-              onClick={discardAndNavigate}
-            >
-              Discard changes
-            </Button>
-          }
+        <FeeStructureDiscardDialog
+          message={`If you continue, your unsaved changes to “${activeName}” will be lost.`}
+          onKeepEditing={() => setPendingNavigation(null)}
+          onDiscard={discardAndNavigate}
+          busy={busy}
+          disableDiscard={loading}
         />
       )}
       {canAdd && copyDialog.value && (

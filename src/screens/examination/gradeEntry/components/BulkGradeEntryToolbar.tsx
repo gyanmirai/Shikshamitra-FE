@@ -70,7 +70,7 @@ export const BulkGradeEntryToolbar: React.FC<BulkGradeEntryToolbarProps> = ({
           <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
             {/* Left Section: Selected info */}
             <Stack direction="row" alignItems="center" spacing={1}>
-              <IconButton size="small" onClick={onClearSelection} color="primary">
+              <IconButton size="small" aria-label="Clear selected students" onClick={onClearSelection} color="primary">
                 <Iconify icon="solar:close-circle-bold" width={20} />
               </IconButton>
               <Typography variant="subtitle2" fontWeight={700}>

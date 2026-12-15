@@ -118,6 +118,7 @@ describe('ThreeDotsActions', () => {
 
     const assign = screen.getByRole('button', { name: 'Assign Riya Shah' });
     expect(assign).toHaveStyle({ width: '30px', height: '30px' });
+    expect(assign.querySelector('[data-icon]')).toHaveStyle({ pointerEvents: 'none' });
     fireEvent.click(assign);
     expect(onAssign).toHaveBeenCalledOnce();
   });

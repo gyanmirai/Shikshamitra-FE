@@ -26,6 +26,7 @@ export function ReportPreviewDrawer({
   canAdd: boolean;
 }) {
   const { preview, page, size, loading, error, setPagination, retry } = useReportPreview(request);
+  const tableLoading = loading || busy;
   const columns: IColumn[] = preview?.columns.map((column) => ({
     ...column,
     isFilter: false,
@@ -47,33 +48,35 @@ export function ReportPreviewDrawer({
           <SubmitButton
             type="button"
             loading={busy}
-            disabled={busy || loading || Boolean(error) || !preview}
+            disabled={tableLoading || Boolean(error) || !preview}
             startIcon={<Iconify icon={GlobalIcons.generateReport} width={18} />}
             buttonText={`Generate ${request.format === 'excel' ? 'Excel' : request.format.toUpperCase()} report`}
             onClick={() => {
-              if (!busy && !loading && !error && preview) onGenerate(request);
+              if (!tableLoading && !error && preview) onGenerate(request);
             }}
           />
         )
       }
     >
       <Typography variant="body2" role="status" sx={{ flexShrink: 0, overflowWrap: 'anywhere' }}>
-        {loading
-          ? 'Loading report preview...'
-          : error
-            ? 'Report preview could not be loaded.'
-            : `${preview?.filterSummary} · ${preview?.totalCount} matching rows`}
+        {busy
+          ? 'Submitting report…'
+          : loading
+            ? 'Loading report preview...'
+            : error
+              ? 'Report preview could not be loaded.'
+              : `${preview?.filterSummary} · ${preview?.totalCount} matching rows`}
       </Typography>
       <Box
         sx={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', overflow: 'hidden' }}
-        aria-busy={loading || busy}
+        aria-busy={tableLoading}
       >
         <CustomizableTable
           tableId="institute-report-preview"
           tableTitle="Report Preview"
           columns={columns}
           data={
-            loading || error
+            tableLoading || error
               ? []
               : (preview?.rows ?? []).map((row) =>
                   Object.fromEntries(
@@ -81,7 +84,7 @@ export function ReportPreviewDrawer({
                   )
                 )
           }
-          isLoading={loading}
+          isLoading={tableLoading}
           error={error ? reportError(error) : undefined}
           onRetry={busy ? undefined : retry}
           noDataText="No records match the selected report filters."
@@ -94,9 +97,9 @@ export function ReportPreviewDrawer({
           defaultRowsPerPage={size}
           totalCount={preview?.totalCount ?? 0}
           rowsPerPageOptions={[10, 25, 50, 100]}
-          paginationDisabled={loading || busy || Boolean(error)}
+          paginationDisabled={tableLoading || Boolean(error)}
           onServerPagination={(next, pageSize) => {
-            if (!loading && !busy && !error) setPagination({ page: next - 1, size: pageSize });
+            if (!tableLoading && !error) setPagination({ page: next - 1, size: pageSize });
           }}
           wrapperProps={{ sx: { height: 1, minWidth: 0 } }}
           tableContainerProps={{ sx: { height: 1 } }}

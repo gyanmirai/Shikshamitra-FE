@@ -1,7 +1,6 @@
-import { Iconify } from 'src/components/iconify';
 import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import SubmitButton from 'src/components/submit-button';
-import CustomTooltip from 'src/components/custom-tooltip';
 import { usePopover, CustomPopover } from 'src/components/custom-popover';
 import {
   Box,
@@ -85,7 +84,7 @@ export default function SeatingWorkspaceHeader({
       }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-        <IconButton size="small" onClick={onBack}>
+        <IconButton size="small" aria-label="Back to seating plans" onClick={onBack}>
           <Iconify icon="mdi:arrow-left" width={18} />
         </IconButton>
         <Typography variant="subtitle1" fontWeight={700}>
@@ -107,22 +106,41 @@ export default function SeatingWorkspaceHeader({
         />
       </Box>
 
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 1,
+          minWidth: 0,
+          width: { xs: '100%', md: 'auto' },
+        }}
+      >
         <Tooltip title="Undo (Ctrl+Z)">
           <span>
-            <IconButton size="small" disabled={!canUndo || isReadOnly || isPublished} onClick={onUndo}>
+            <IconButton
+              size="small"
+              disabled={!canUndo || isReadOnly || isPublished}
+              aria-label="Undo seating change"
+              onClick={onUndo}
+            >
               <Iconify icon="mdi:undo" width={18} />
             </IconButton>
           </span>
         </Tooltip>
         <Tooltip title="Redo (Ctrl+Y)">
           <span>
-            <IconButton size="small" disabled={!canRedo || isReadOnly || isPublished} onClick={onRedo}>
+            <IconButton
+              size="small"
+              disabled={!canRedo || isReadOnly || isPublished}
+              aria-label="Redo seating change"
+              onClick={onRedo}
+            >
               <Iconify icon="mdi:redo" width={18} />
             </IconButton>
           </span>
         </Tooltip>
-        <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
+        <Divider orientation="vertical" flexItem sx={{ mx: 0.5, display: { xs: 'none', md: 'block' } }} />
 
         {onReset && (
           <Button
@@ -144,12 +162,12 @@ export default function SeatingWorkspaceHeader({
           startIcon={<Iconify icon="mdi:auto-fix" width={16} />}
           onClick={onAutoAllocate}
         >
-          Auto Allocate
+          Auto allocate
         </Button>
         <SubmitButton
           size="small"
           variant="outlined"
-          buttonText={isSaving ? 'Saving…' : 'Save Draft'}
+          buttonText={isSaving ? 'Saving…' : 'Save draft'}
           loading={!!isSaving}
           startIcon={<Iconify icon="mdi:content-save-outline" width={16} />}
           onClick={onSaveDraft}
@@ -165,7 +183,13 @@ export default function SeatingWorkspaceHeader({
         >
           Review
         </Button>
-        <IconButton size="small" onClick={morePopover.onOpen}>
+        <IconButton
+          size="small"
+          aria-label="More seating actions"
+          aria-haspopup="menu"
+          aria-expanded={morePopover.open}
+          onClick={morePopover.onOpen}
+        >
           <Iconify icon="eva:more-vertical-fill" width={18} />
         </IconButton>
         <CustomPopover
@@ -182,7 +206,7 @@ export default function SeatingWorkspaceHeader({
               }}
             >
               <Iconify icon="mdi:file-export-outline" width={16} style={{ marginRight: 8 }} />
-              Export
+              Open export options
             </MenuItem>
           </MenuList>
         </CustomPopover>

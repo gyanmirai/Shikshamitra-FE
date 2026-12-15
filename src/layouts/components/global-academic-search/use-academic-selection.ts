@@ -1,6 +1,7 @@
 import type { RootState } from 'src/redux/store';
 import type { Board, Medium, AcademicYear } from 'src/types/school';
 
+import isEqual from 'lodash/isEqual';
 import { useEffect, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -56,11 +57,14 @@ export function useAcademicSelection(data: ReturnType<typeof useAcademicOptions>
       dispatch(setCurrentMedium({}));
       return;
     }
-    if (selection.academicYear !== currentYear) dispatch(setCurrentYear(selection.academicYear));
+    // Rebuilt hierarchy objects can carry the same selection as persisted Redux state.
+    if (!isEqual(selection.academicYear, currentYear)) {
+      dispatch(setCurrentYear(selection.academicYear));
+    }
     if ((selection.board?.id || undefined) !== (currentBoard?.id || undefined)) {
       dispatch(setCurrentBoard(selection.board));
     }
-    if (selection.medium?.id ? selection.medium !== currentMedium : !!currentMedium?.id) {
+    if (selection.medium?.id ? !isEqual(selection.medium, currentMedium) : !!currentMedium?.id) {
       dispatch(setCurrentMedium(selection.medium));
     }
   }, [

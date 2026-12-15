@@ -86,8 +86,11 @@ describe('single managed document checklist', { timeout: 15000 }, () => {
     expect(screen.getByRole('button', { name: 'Apply changes' })).toBeDisabled();
     fireEvent.submit(screen.getByRole('button', { name: 'Apply changes' }).closest('form')!);
     expect(
-      screen.getByText('Add at Least One Document Before Applying This Stage.')
-    ).toBeInTheDocument();
+      screen.queryByText('Add a standard or custom document to build the applicant checklist.')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Add at Least One Document Before Applying This Stage.')
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByText('Add between 1 and 30 document requirements.')
     ).not.toBeInTheDocument();
@@ -102,7 +105,7 @@ describe('single managed document checklist', { timeout: 15000 }, () => {
     await user.click(
       within(screen.getByRole('dialog', { name: 'Remove Document Requirement?' })).getByRole(
         'button',
-        { name: 'Remove Requirement' }
+        { name: 'Remove' }
       )
     );
     expect(screen.getByRole('button', { name: 'Apply changes' })).toBeDisabled();

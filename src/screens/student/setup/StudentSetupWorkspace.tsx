@@ -8,9 +8,9 @@ import { useRouter } from 'next/navigation';
 import CustomSelect from 'src/components/custom-select';
 import { SetupFlowShell } from 'src/components/setup-flow';
 import { hasGrantedPermission } from 'src/utils/permissions';
+import { Box, Stack, Alert, Button, Skeleton, Typography } from '@mui/material';
 import { useStudentSetupStateQuery } from 'src/redux/student/setup/api';
 import GlobalAcademicSearch from 'src/layouts/components/global-academic-search';
-import { Box, Stack, Alert, Button, Typography, LinearProgress, CircularProgress } from '@mui/material';
 
 import StudentSetupFooter from './StudentSetupFooter';
 import StudentSetupChecklist from './StudentSetupChecklist';
@@ -19,6 +19,7 @@ import StudentSetupSettingPanel from './StudentSetupSettingPanel';
 import { useStudentSetupProgress } from './use-student-setup-progress';
 import { studentSetupStages, studentSetupSettings } from './student-setup-catalog';
 import { StudentSetupEmbeddingProvider } from './embedding/StudentSetupEmbeddingProvider';
+import { StudentSetupLoadingRows } from '../onboarding/student-setup/student-setup-loading';
 import { getStudentSetupPosition, nextStudentSetupPosition, getStudentSetupStepStates } from './student-setup-model';
 
 import type { StudentSetupPosition } from './student-setup-catalog';
@@ -86,14 +87,21 @@ export default function StudentSetupWorkspace({ scope: baseScope, returnTo, clas
       </Box>}
       {progress.failed && <Alert severity="error" role="status" action={progress.conflict ? <Button color="inherit" size="small"
         disabled={blocked || guideBusy || query.isFetching} onClick={reload}>Reload</Button> : undefined}>{progress.message}</Alert>}
-      <LinearProgress aria-label={guideBusy ? 'Switching setup setting' : 'Refreshing setup status'} aria-hidden={!query.isFetching && !guideBusy}
-        sx={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, visibility: query.isFetching || guideBusy ? 'visible' : 'hidden' }} />
       {query.isError && <Alert severity="error" action={<Button color="inherit" size="small" disabled={blocked || guideBusy} onClick={() => { query.refetch(); }}>Retry</Button>}>
         Setup status could not be loaded. Your saved settings are unchanged.
       </Alert>}
       {!scope.academicYearId ? <Alert severity="info">Select an academic year, board and medium to begin.</Alert>
-        : !state && !query.isError ? <Stack alignItems="center" spacing={2}><CircularProgress size={24} /><Typography>Loading setup…</Typography></Stack>
-          : state ? <Box inert={guideBusy} aria-busy={guideBusy}
+        : !state && !query.isError ? <Stack spacing={2}>
+          <Box aria-hidden>
+            <Skeleton variant="text" width={72} height={20} />
+            <Skeleton variant="text" width={280} height={36} sx={{ maxWidth: '100%' }} />
+            <Skeleton variant="text" width="80%" height={24} />
+          </Box>
+          <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1.5, bgcolor: 'background.paper', px: 2 }}>
+            <StudentSetupLoadingRows label="Loading setup" count={6} />
+          </Box>
+        </Stack>
+          : state ? <Box inert={guideBusy} aria-busy={guideBusy || query.isFetching}
             sx={tableStage ? { flex: '1 0 auto', minHeight: 'min-content', display: 'flex', flexDirection: 'column' } : undefined}>
             <StudentSetupEmbeddingProvider onFormStateChange={setForm}>
               {position.stage === 'welcome' || position.stage === 'review' ? <StudentSetupChecklist state={state} deferred={progress.deferred}

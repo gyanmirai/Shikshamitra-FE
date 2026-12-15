@@ -22,6 +22,12 @@ export function useFollowUpScheduler({
   const [scheduleError, setScheduleError] = useState('');
   const [scheduling, setScheduling] = useState(false);
   const submitting = useRef(false);
+  const reset = () => {
+    setPurpose('');
+    setScheduledAt(null);
+    setDateError(false);
+    setScheduleError('');
+  };
   const schedule = async () => {
     if (blocked || submitting.current || dateError || !purpose.trim() || !scheduledAt?.isValid())
       return;
@@ -30,8 +36,7 @@ export function useFollowUpScheduler({
     setScheduleError('');
     try {
       await actions.schedule({ scheduledAt: scheduledAt.toISOString(), purpose: purpose.trim() });
-      setPurpose('');
-      setScheduledAt(null);
+      reset();
       onScheduled?.();
       shikshaMitraToast.success({ message: 'Follow-up scheduled' });
     } catch (error) {
@@ -57,6 +62,7 @@ export function useFollowUpScheduler({
     scheduleError,
     scheduling,
     schedule,
+    reset,
     dirty: Boolean(purpose || scheduledAt),
   };
 }

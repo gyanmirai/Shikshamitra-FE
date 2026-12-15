@@ -143,6 +143,7 @@ export type AdmissionInquiryListInput = {
   creationTimeBefore?: string;
   divisionId?: string;
   dashboardFollowUpsDue?: boolean;
+  dashboardOpenOnly?: boolean;
   academicYearId?: string;
   boardId?: string;
   mediumId?: string;
@@ -202,6 +203,7 @@ export type AdmissionInquiryCommunicationResult = {
   deliveryErrorCode?: string | null;
 };
 export type CreateAdmissionInquiry = {
+  expectedInquiryFormId?: string | null;
   familyLinkOnly?: boolean;
   guardianResponsibilityConfirmed?: boolean;
   familyContacts?: AdmissionFamilyContacts;
@@ -251,6 +253,7 @@ export type AdmissionInquirySiblingReview = {
   matches: DuplicateMatch[];
 };
 export type UpdateAdmissionInquiry = {
+  expectedInquiryFormId?: string | null;
   guardianResponsibilityConfirmed?: boolean;
   applicantName: string;
   phone: string;

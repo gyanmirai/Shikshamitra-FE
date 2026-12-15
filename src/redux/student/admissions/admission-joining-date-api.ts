@@ -1,4 +1,5 @@
 import type { FeeProrationResult } from 'src/redux/finance/fee-proration-result';
+import type { AssignmentHead, AssignmentLine } from 'src/redux/finance/studentFeeAssignment';
 
 import { api } from 'src/redux/service';
 import {
@@ -12,7 +13,9 @@ import { unwrapAdmissionFeeSelection } from './admission-fee-selection-types';
 import type {
   AdmissionProrationPolicy,
   AdmissionVariableFeeHead,
+  AdmissionFeeCollectionSummary,
   AdmissionProrationPolicyOption,
+  AdmissionAssignmentConfiguration,
 } from './admission-fee-collection-types';
 
 export type AdmissionJoiningDate = {
@@ -27,13 +30,19 @@ export type AdmissionJoiningDate = {
   canSelectProrationPolicy?: boolean;
   defaultProrationPolicyVersionId?: string | null;
   prorationPolicies?: AdmissionProrationPolicyOption[];
+  assignmentEditor?: AdmissionFeeCollectionSummary['assignmentEditor'];
 };
 
 export type AdmissionJoiningDatePreview = {
+  isPartial?: boolean;
   joiningDate: string;
   totalAmount: number;
   scheduledAmount: number;
   reductionAmount: number;
+  fullYearTotal?: number | null;
+  currency?: string;
+  heads?: AssignmentHead[];
+  lines?: AssignmentLine[];
   proration: FeeProrationResult | null;
   prorationPolicy?: AdmissionProrationPolicy | null;
   warnings: string[];
@@ -48,19 +57,32 @@ const dateTag = (applicationId: string) => ({
 
 export const admissionJoiningDateApi = api.injectEndpoints({
   endpoints: (builder) => ({
-    getAdmissionJoiningDate: builder.query<AdmissionJoiningDate, string>({
-      query: joiningDateUrl,
+    getAdmissionJoiningDate: builder.query<
+      AdmissionJoiningDate,
+      string | { applicationId: string; draftStructureId: string }
+    >({
+      query: (input) =>
+        typeof input === 'string'
+          ? joiningDateUrl(input)
+          : {
+              url: joiningDateUrl(input.applicationId),
+              params: { draftStructureId: input.draftStructureId },
+            },
       transformResponse: unwrapAdmissionFeeSelection<AdmissionJoiningDate>,
-      providesTags: (_, __, id) => [dateTag(id), { type: financeModuleType.feeCollection, id }],
+      providesTags: (_, __, input) => {
+        const id = typeof input === 'string' ? input : input.applicationId;
+        return [dateTag(id), { type: financeModuleType.feeCollection, id }];
+      },
     }),
     previewAdmissionJoiningDate: builder.query<
       AdmissionJoiningDatePreview,
       {
         applicationId: string;
         joiningDate: string;
+        draftStructureId?: string;
         variableFeeHeads: AdmissionVariableFeeHead[];
         prorationPolicyVersionId?: string | null;
-      }
+      } & Partial<AdmissionAssignmentConfiguration>
     >({
       query: ({ applicationId, ...body }) => ({
         url: `${joiningDateUrl(applicationId)}/preview`,

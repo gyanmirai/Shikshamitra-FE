@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import { Label } from 'src/components/label';
 import { alpha } from '@mui/material/styles';
 
@@ -12,8 +13,7 @@ interface DefaultPolicyToggleProps {
   status: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
-  otherDefaultPolicyName?: string;
-  showReplacementNotice?: boolean;
+  automaticallyDefault?: boolean;
   currentDefault?: boolean;
   compact?: boolean;
   descriptionDisplay?: 'inline' | 'tooltip';
@@ -22,19 +22,25 @@ interface DefaultPolicyToggleProps {
 export default function DefaultPolicyToggle({
   policyLabel,
   status,
-  checked,
+  checked: explicitlyChecked,
   onChange,
+  automaticallyDefault = false,
   currentDefault = false,
   compact = false,
   descriptionDisplay = 'inline',
 }: DefaultPolicyToggleProps) {
+  const automaticNoteId = useId();
+  // The server applies the automatic default during save. Only explicit choices request a replacement.
+  const automatic = status === 'Active' && automaticallyDefault && !currentDefault;
+  const checked = explicitlyChecked || automatic;
+  const label = descriptionDisplay === 'tooltip' ? 'Set as default' : `Default ${policyLabel} Policy`;
   const helpText = currentDefault
     ? 'Designate another Active policy as Default before removing this default or archiving this policy.'
     : status !== 'Active'
       ? 'Only an Active policy can be selected as the default.'
-      : 'Replaces the current academic-year default.';
+      : 'Sets this policy as the academic-year default. If there is no active default, the first active policy becomes the default automatically.';
 
-  const disabled = status !== 'Active' || currentDefault;
+  const disabled = status !== 'Active' || currentDefault || automatic;
 
   return (
     <Box sx={{ height: compact ? '100%' : undefined }}>
@@ -76,6 +82,11 @@ export default function DefaultPolicyToggle({
               checked={checked}
               onChange={(_event, value) => onChange(value)}
               color="primary"
+              slotProps={{
+                input: automatic
+                  ? { 'aria-label': label, 'aria-describedby': automaticNoteId }
+                  : undefined,
+              }}
               sx={{ mr: 1 }}
             />
           }
@@ -83,9 +94,7 @@ export default function DefaultPolicyToggle({
             <Box>
               <Stack direction="row" spacing={1} alignItems="center">
                 <Typography variant="subtitle2" fontWeight={600} color="text.primary">
-                  {descriptionDisplay === 'tooltip'
-                    ? 'Set as default'
-                    : `Default ${policyLabel} Policy`}
+                  {label}
                 </Typography>
                 {checked && descriptionDisplay === 'inline' && (
                   <Label color="primary" sx={{ height: 18, fontSize: '0.65rem' }}>
@@ -93,11 +102,21 @@ export default function DefaultPolicyToggle({
                   </Label>
                 )}
               </Stack>
+              {automatic && (
+                <Typography
+                  id={automaticNoteId}
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ display: 'block' }}
+                >
+                  The first active policy is set as default automatically.
+                </Typography>
+              )}
             </Box>
           }
         />
         {descriptionDisplay === 'tooltip' && (
-          <CustomTooltip arrow placement="right" title={helpText}>
+          <CustomTooltip subtleShadow arrow placement="right" title={helpText}>
             <IconButton
               size="small"
               aria-label={`Default ${policyLabel.toLowerCase()} policy information`}

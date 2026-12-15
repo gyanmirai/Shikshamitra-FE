@@ -1,6 +1,7 @@
-import React from 'react';
-import ServiceTypeSettingScreen from 'src/screens/transport/settings/ServiceType';
+import type { LegacyVehicleSettingsPageProps } from 'src/screens/transport/settings/redirect-vehicle-setting';
 
-const ServiceTypeSetting = () => <ServiceTypeSettingScreen />;
+import { redirectVehicleSetting } from 'src/screens/transport/settings/redirect-vehicle-setting';
 
-export default ServiceTypeSetting;
+export default async function ServiceTypeSetting({ searchParams }: LegacyVehicleSettingsPageProps) {
+  return redirectVehicleSetting('servicing', await searchParams);
+}

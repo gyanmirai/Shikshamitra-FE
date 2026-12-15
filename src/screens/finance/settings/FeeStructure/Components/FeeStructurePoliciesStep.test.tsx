@@ -3,6 +3,7 @@ import type { StructureSettings } from 'src/redux/finance/feeStructureWorkspace'
 import { Provider } from 'react-redux';
 import React, { useState } from 'react';
 import { it, vi, expect } from 'vitest';
+import { GlobalIcons } from 'src/utils/icons';
 import { configureStore } from '@reduxjs/toolkit';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
@@ -10,9 +11,8 @@ import { defaultSettings } from 'src/components/settings/config-settings';
 import { render, screen, within, fireEvent } from '@testing-library/react';
 
 import { structureCandidate } from '../feeStructureModel';
-import { GlobalIcons } from 'src/utils/icons';
-import FeeStructurePoliciesStep from './FeeStructurePoliciesStep';
 import StructurePolicyPicker from './StructurePolicyPicker';
+import FeeStructurePoliciesStep from './FeeStructurePoliciesStep';
 
 vi.mock('src/components/iconify', () => ({
   Iconify: ({ icon }: { icon: string }) => <svg aria-hidden="true" data-icon={icon} />,
@@ -33,8 +33,9 @@ it('shows policy-list loading state, keeps cached choices during refresh and the
     name: 'School collection',
     versionNumber: 1,
     isCurrent: true,
+    isDefault: true,
   };
-  const subject = (policies: (typeof choice)[], loading: boolean) => (
+  const subject = (policies: (typeof choice)[], loading: boolean, busy = false, error = false) => (
     <Provider store={configureStore({ reducer: (value = { confirmPopup: {} }) => value })}>
       <ThemeProvider theme={createTheme(defaultSettings)}>
         <StructurePolicyPicker
@@ -43,9 +44,9 @@ it('shows policy-list loading state, keeps cached choices during refresh and the
           settings={
             { policies, heads: [], terms: [], permissions: {} } as unknown as StructureSettings
           }
-          catalog={{ ...catalog, loading }}
+          catalog={{ ...catalog, loading, error }}
           canSelect
-          busy={false}
+          busy={busy}
           onChange={vi.fn()}
           onClose={vi.fn()}
         />
@@ -62,7 +63,21 @@ it('shows policy-list loading state, keeps cached choices during refresh and the
   view.rerender(subject([choice], true));
   expect(screen.queryByRole('status', { name: 'Loading collection policy choices' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Preview School collection version 1' })).toBeVisible();
-  expect(screen.getByText('Loading more policies…')).toBeVisible();
+  expect(screen.queryByRole('img', { name: 'Default policy' })).toBeNull();
+  expect(screen.getByRole('progressbar', { name: 'Loading more policies' })).toBeVisible();
+  expect(screen.queryByText('Loading more policies…')).toBeNull();
+
+  const search = screen.getByRole('textbox', { name: 'Search collection policy choices' });
+  fireEvent.change(search, { target: { value: 'missing policy' } });
+  expect(screen.getByRole('button', { name: 'Clear search' })).toBeVisible();
+  view.rerender(subject([choice], false, false, true));
+  expect(screen.getByRole('alert')).toHaveTextContent('Policies could not be loaded.');
+  fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+  expect(screen.getByRole('button', { name: 'Preview School collection version 1' })).toBeVisible();
+
+  view.rerender(subject([choice], false, true));
+  expect(screen.getByRole('button', { name: 'Select School collection version 1' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'close' })).toBeDisabled();
 
   view.rerender(subject([], false));
   expect(screen.queryByRole('status', { name: 'Loading collection policy choices' })).toBeNull();
@@ -138,7 +153,7 @@ it.each(['collection', 'refund', 'proration'] as const)(
     expect(picker.getByText('Selected')).toBeVisible();
     expect(picker.queryByRole('button', { name: 'Select School policy version 1' })).toBeNull();
 
-    const search = picker.getByRole('textbox', { name: 'Search ' + family + ' policy choices' });
+    const search = picker.getByRole('textbox', { name: `Search ${family} policy choices` });
     fireEvent.change(search, { target: { value: 'Revised' } });
     expect(picker.getByRole('heading', { name: 'Configuration for version-2' })).toBeVisible();
     fireEvent.change(search, { target: { value: '' } });
@@ -150,7 +165,7 @@ it.each(['collection', 'refund', 'proration'] as const)(
 
     fireEvent.click(picker.getByRole('button', { name: 'Select Revised policy version 2' }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith(family, 'version-2');
-    fireEvent.click(screen.getByRole('button', { name: 'Change ' + family + ' Policy' }));
+    fireEvent.click(screen.getByRole('button', { name: `Change ${family} Policy` }));
     expect(
       await screen.findByRole('heading', { name: 'Configuration for version-2' })
     ).toBeVisible();
@@ -247,7 +262,7 @@ it('reports an older fee structure API separately from a permission denial', () 
 });
 
 it.each(['collection', 'refund'] as const)(
-  'marks %s coverage as matched only when every structure head has a matching known row',
+  'marks an attached %s policy as complete without repeating its coverage details',
   (family) => {
     const candidate = {
       ...structureCandidate(),
@@ -302,7 +317,7 @@ it.each(['collection', 'refund'] as const)(
     const { container, rerender } = render(renderStep(rows));
     const matchedIcon = () => container.querySelector(`[data-icon="${GlobalIcons.approvedIcon}"]`);
     expect(matchedIcon()).not.toBeNull();
-    expect(screen.getByRole('img', { name: 'Default policy' })).toBeVisible();
+    expect(screen.getByText('Default', { exact: true })).toBeVisible();
     expect(screen.queryByText(/Version 9|v9|· Default/)).toBeNull();
     rerender(
       renderStep([
@@ -310,17 +325,17 @@ it.each(['collection', 'refund'] as const)(
         { ...rows[1], treatment: family === 'collection' ? 'No late fee' : 'Excluded' },
       ])
     );
-    expect(matchedIcon()).toBeNull();
-    expect(screen.getByText(/1 of 2 fee heads/)).toBeVisible();
+    expect(matchedIcon()).not.toBeNull();
+    expect(screen.queryByText(/1 of 2 fee heads/)).toBeNull();
     rerender(renderStep([rows[0]]));
-    expect(matchedIcon()).toBeNull();
-    expect(screen.getByText('Coverage details unavailable')).toBeVisible();
+    expect(matchedIcon()).not.toBeNull();
+    expect(screen.queryByText('Coverage details unavailable')).toBeNull();
     rerender(renderStep([{ ...rows[0], treatment: 'Unrecognized' }, rows[1]]));
-    expect(matchedIcon()).toBeNull();
-    expect(screen.getByText('Coverage details unavailable')).toBeVisible();
+    expect(matchedIcon()).not.toBeNull();
+    expect(screen.queryByText('Coverage details unavailable')).toBeNull();
     rerender(renderStep(undefined));
-    expect(matchedIcon()).toBeNull();
-    expect(screen.getByText('Coverage details unavailable')).toBeVisible();
+    expect(matchedIcon()).not.toBeNull();
+    expect(screen.queryByText('Coverage details unavailable')).toBeNull();
   }
 );
 
@@ -373,7 +388,16 @@ it('requires a proration choice and keeps preview separate from selecting its pi
   const picker = within(screen.getByRole('dialog'));
   expect(picker.queryByRole('button', { name: 'Use academic-year default' })).toBeNull();
   expect(picker.queryByText('Version 2')).toBeNull();
-  expect(picker.getByRole('img', { name: 'Default policy' })).toBeVisible();
+  const preview = picker.getByRole('button', { name: 'Preview School proration version 2' });
+  expect(preview).toHaveAccessibleDescription('Default policy');
+  expect(preview.querySelector('[tabindex="0"]')).toBeNull();
+
+  const search = picker.getByRole('textbox', { name: 'Search proration policy choices' });
+  fireEvent.change(search, { target: { value: 'missing policy' } });
+  expect(picker.getByText(/No results found for/)).toBeVisible();
+  fireEvent.click(picker.getByRole('button', { name: 'Clear search' }));
+  expect(search).toHaveValue('');
+  expect(search).toHaveFocus();
   fireEvent.click(picker.getByRole('button', { name: 'Preview School proration version 2' }));
   expect(onChange).not.toHaveBeenCalled();
   fireEvent.click(picker.getByRole('button', { name: 'Select School proration version 2' }));
@@ -389,7 +413,7 @@ it.each([
   { state: 'explicit nondefault', metadata: { isDefault: false }, showStar: false },
   { state: 'unknown default status', metadata: { isDefault: undefined }, showStar: false },
 ])(
-  'preserves the published policy name and verifies its default star: $state',
+  'preserves the published policy name and verifies its Default chip: $state',
   ({ metadata, showStar }) => {
     const catalog = { items: [], loading: false, error: false, retry: vi.fn() };
     render(
@@ -441,8 +465,8 @@ it.each([
     expect(screen.getByText('Published policy name')).toBeVisible();
     expect(screen.queryByText('Current catalog name')).toBeNull();
     expect(screen.queryByText(/v7|· Default/)).toBeNull();
-    const star = screen.queryByRole('img', { name: 'Default policy' });
-    if (showStar) expect(star).toBeVisible();
-    else expect(star).toBeNull();
+    const defaultChip = screen.queryByText('Default', { exact: true });
+    if (showStar) expect(defaultChip).toBeVisible();
+    else expect(defaultChip).toBeNull();
   }
 );

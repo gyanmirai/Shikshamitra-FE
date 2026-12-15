@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { AutocompleteRenderOptionState } from '@mui/material';
 
 import CheckBoxIcon from '@mui/icons-material/CheckBox';
@@ -13,6 +14,7 @@ type ResponsiveMultiSelectProps<T> = {
   value: T[] | string[]; // support string[] or object[]
   onChange: (value: string[]) => void;
   getOptionLabel?: (option: T) => string;
+  renderOptionLabel?: (option: NoInfer<T>) => ReactNode;
   getOptionValue?: (option: T) => string;
   disabled?: boolean;
   error?: boolean;
@@ -26,6 +28,7 @@ export function ResponsiveMultiSelect<T>({
   value,
   onChange,
   getOptionLabel = (opt: any) => opt.label || opt.name || opt.title,
+  renderOptionLabel = getOptionLabel,
   getOptionValue = (opt: any) => opt.value || opt.id,
   disabled,
   error,
@@ -62,6 +65,7 @@ export function ResponsiveMultiSelect<T>({
         options={options}
         disableCloseOnSelect
         getOptionLabel={getOptionLabel}
+        getOptionKey={getOptionValue}
         value={selectedOptions}
         loading={isLoading}
         onChange={(_, newValue) => {
@@ -78,7 +82,7 @@ export function ResponsiveMultiSelect<T>({
                 style={{ marginRight: 8 }}
                 checked={selected}
               />
-              {getOptionLabel(option)}
+              {renderOptionLabel(option)}
             </li>
           );
         }}

@@ -4,6 +4,8 @@ import { mswServer } from 'src/test/mswServer';
 import { clearCachedAuthSession } from 'src/redux/session-cache';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { createDocumentTestStore } from 'src/redux/student/admissions/document-test-fixture';
+import { admissionJoiningDateApi } from 'src/redux/student/admissions/admission-joining-date-api';
+import { admissionFeeCollectionApi } from 'src/redux/student/admissions/admission-fee-collection-api';
 
 import { studentOnboardingApi } from './student-onboarding-api';
 
@@ -52,6 +54,48 @@ afterEach(() => {
 });
 
 describe('student onboarding API', () => {
+  it('refreshes the scoped Division lock state after a successful identifier lock', async () => {
+    let grNumberLocked = false;
+    mswServer.use(
+      http.get('*/api/student/onboarding/filter-options', () =>
+        HttpResponse.json({
+          data: {
+            academicYears: [],
+            boards: [],
+            mediums: [],
+            standards: [],
+            divisions: [{ id: 'division-1', name: 'A', grNumberLocked, rollNumberLocked: false }],
+          },
+        })
+      ),
+      http.post('*/api/student/onboarding/identifier-locks', () => {
+        grNumberLocked = true;
+        return HttpResponse.json({ success: true });
+      })
+    );
+    const options = studentOnboardingApi.endpoints.getStudentOnboardingFilterOptions;
+    const query = store.dispatch(options.initiate('year-1'));
+    expect((await query.unwrap()).divisions[0].grNumberLocked).toBe(false);
+
+    await store
+      .dispatch(
+        studentOnboardingApi.endpoints.setStudentOnboardingIdentifierLock.initiate({
+          academicYearId: 'year-1',
+          divisionId: 'division-1',
+          identifierType: 'gr',
+          isLocked: true,
+        })
+      )
+      .unwrap();
+    await vi.waitFor(() =>
+      expect(options.select('year-1')(store.getState()).data?.divisions[0]).toMatchObject({
+        grNumberLocked: true,
+        rollNumberLocked: false,
+      })
+    );
+    query.unsubscribe();
+  });
+
   it('reads scoped GR previews and refreshes them after a successful GR assignment', async () => {
     let reads = 0;
     mswServer.use(
@@ -255,6 +299,109 @@ describe('student onboarding API', () => {
     expect(body).toEqual({ concurrencyStamp: 'stamp', structureId: 'fee-1', optionalHeadIds: [] });
     expect(today).toBe('true');
   });
+
+  it.each(['structure', 'optional fee heads'])(
+    'previews the confirmed selection after changing the %s in Onboarding',
+    async (change) => {
+      const applicationId = 'application-1';
+      const previous = { structureId: 'fee-1', optionalHeadIds: [] as string[] };
+      const next =
+        change === 'structure'
+          ? { structureId: 'fee-2', optionalHeadIds: [] }
+          : { structureId: 'fee-1', optionalHeadIds: ['transport'] };
+      let saved = previous;
+      let otherReads = 0;
+      const reads = { summary: 0, date: 0 };
+      const collectionPath = '*/api/fee-collections/admission-applications';
+      const datePath = `*/api/student/enrollment/admissions/applications/${applicationId}/joining-date`;
+      const joiningDate = '2026-12-04';
+      mswServer.use(
+        http.get(`${collectionPath}/${applicationId}/summary`, () => {
+          reads.summary += 1;
+          return HttpResponse.json({
+            assignmentEditor: {
+              structure: {
+                id: saved.structureId,
+                heads: saved.optionalHeadIds.map((feeHeadId) => ({
+                  feeHeadId,
+                  isOptional: true,
+                  included: true,
+                })),
+              },
+            },
+          });
+        }),
+        http.get(`${collectionPath}/application-2/summary`, () => {
+          otherReads += 1;
+          return HttpResponse.json({});
+        }),
+        http.get(datePath, () => {
+          reads.date += 1;
+          return HttpResponse.json({ joiningDate, concurrencyStamp: `stamp-${reads.date}` });
+        }),
+        http.put('*/api/student/onboarding/case-1/fee-structure', () => {
+          saved = next;
+          return HttpResponse.json({ data: { applicationId, onboardingConfirmed: true } });
+        }),
+        http.post(`${datePath}/preview`, async ({ request }) => {
+          const body = (await request.json()) as {
+            expectedStructureId: string;
+            expectedOptionalHeadIds: string[];
+          };
+          if (
+            body.expectedStructureId !== saved.structureId ||
+            JSON.stringify(body.expectedOptionalHeadIds) !== JSON.stringify(saved.optionalHeadIds)
+          ) {
+            return HttpResponse.json(
+              {
+                errorCode: 'Finance:Assignment:StructureMismatch',
+                detail:
+                  "Select a published fee structure matching the student's class and academic year.",
+              },
+              { status: 400 }
+            );
+          }
+          return HttpResponse.json({ joiningDate, totalAmount: 1000 });
+        })
+      );
+
+      const collection = admissionFeeCollectionApi.endpoints.getAdmissionFeeCollectionSummary;
+      const dates = admissionJoiningDateApi.endpoints;
+      const summary = store.dispatch(collection.initiate(applicationId));
+      const other = store.dispatch(collection.initiate('application-2'));
+      const date = store.dispatch(dates.getAdmissionJoiningDate.initiate(applicationId));
+      await Promise.all([summary.unwrap(), other.unwrap(), date.unwrap()]);
+      await store
+        .dispatch(
+          studentOnboardingApi.endpoints.confirmStudentOnboardingFeeStructure.initiate({
+            id: 'case-1',
+            concurrencyStamp: 'case-stamp-1',
+            ...next,
+          })
+        )
+        .unwrap();
+      await Promise.all(store.dispatch(api.util.getRunningQueriesThunk()));
+
+      const editor = collection.select(applicationId)(store.getState()).data!.assignmentEditor!;
+      const preview = store.dispatch(
+        dates.previewAdmissionJoiningDate.initiate({
+          applicationId,
+          joiningDate,
+          variableFeeHeads: [],
+          expectedStructureId: editor.structure.id,
+          expectedOptionalHeadIds: editor.structure.heads.map((head) => head.feeHeadId),
+        })
+      );
+      await expect(preview.unwrap()).resolves.toMatchObject({ joiningDate, totalAmount: 1000 });
+      expect(reads).toEqual({ summary: 2, date: 2 });
+      expect(otherReads).toBe(1);
+      summary.unsubscribe();
+      date.unsubscribe();
+      other.unsubscribe();
+      preview.unsubscribe();
+    }
+  );
+
   it('loads active campus choices from the onboarding settings boundary', async () => {
     const campuses = [{ id: 'campus-north', code: 'N', name: 'North Campus' }];
     let requestPath = '';
@@ -308,6 +455,30 @@ describe('student onboarding API', () => {
       skipCount: '20',
       maxResultCount: '20',
     });
+    query.unsubscribe();
+  });
+
+  it('sends grouped setup statuses as repeated parameters before paging', async () => {
+    let params: URLSearchParams | undefined;
+    mswServer.use(
+      http.get('*/api/student/onboarding', ({ request }) => {
+        params = new URL(request.url).searchParams;
+        return HttpResponse.json({ data: { totalCount: 0, items: [] } });
+      })
+    );
+
+    const query = store.dispatch(
+      studentOnboardingApi.endpoints.getStudentOnboardingCases.initiate({
+        statuses: [0, 1, 6],
+        sorting: 'SetupStatus asc',
+        skipCount: 25,
+        maxResultCount: 25,
+      })
+    );
+    await query.unwrap();
+    expect(params?.getAll('statuses')).toEqual(['0', '1', '6']);
+    expect(params?.get('sorting')).toBe('SetupStatus asc');
+    expect(params?.get('skipCount')).toBe('25');
     query.unsubscribe();
   });
 
@@ -666,6 +837,45 @@ describe('student onboarding API', () => {
     await Promise.all(store.dispatch(api.util.getRunningQueriesThunk()));
     query.unsubscribe();
   });
+
+  it.each(['gr', 'roll'] as const)(
+    'deletes a %s rule in the selected scope and returns the updated record',
+    async (kind) => {
+      const updated = {
+        id: 'settings-1',
+        academicYearId: 'year-1',
+        schemaVersion: 1,
+        concurrencyStamp: 'next-stamp',
+        configurationJson: '{}',
+        deletableGrNumberRuleIds: [],
+      };
+      let received: URL | undefined;
+      mswServer.use(
+        http.delete(
+          `*/api/student/onboarding/settings/${kind}-number-rules/rule-1`,
+          ({ request }) => {
+            received = new URL(request.url);
+            return HttpResponse.json({ data: updated });
+          }
+        )
+      );
+      const deleted = await store
+        .dispatch(
+          studentOnboardingApi.endpoints.deleteStudentNumberingRule.initiate({
+            kind,
+            ruleId: 'rule-1',
+            academicYearId: 'year-1',
+            concurrencyStamp: 'original-stamp',
+          })
+        )
+        .unwrap();
+
+      expect(received?.searchParams.get('academicYearId')).toBe('year-1');
+      expect(received?.searchParams.get('concurrencyStamp')).toBe('original-stamp');
+      expect(received?.searchParams.has('kind')).toBe(false);
+      expect(deleted).toEqual(updated);
+    }
+  );
 
   it('uploads onboarding documents as multipart form data with the case concurrency stamp', async () => {
     let uploaded: Record<string, FormDataEntryValue | null> = {};

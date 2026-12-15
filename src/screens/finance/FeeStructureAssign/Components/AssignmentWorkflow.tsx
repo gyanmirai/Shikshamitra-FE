@@ -67,8 +67,12 @@ import OptionalFeeServiceRestart from './OptionalFeeServiceRestart';
 import PreparedAssignmentHandoff from './PreparedAssignmentHandoff';
 import { assignmentCurrencyTotals } from './assignmentReviewPresentation';
 import { assignmentEditRequest, assignmentEditReasonError } from './assignmentEditRequest';
-import { assignmentYearBounds, assignmentServiceDateError } from './assignmentServiceDates';
 import AssignmentForm, { assignmentBatchGrid, AssignmentPreviewDialog } from './AssignmentForm';
+import {
+  assignmentYearBounds,
+  assignmentBoardBounds,
+  assignmentServiceDateError,
+} from './assignmentServiceDates';
 import {
   assignmentInputError,
   assignmentPolicyError,
@@ -79,6 +83,12 @@ import {
   admissionServicePeriods,
   admissionAssignmentRequest,
 } from './assignmentAdmissionContext';
+import {
+  AssignmentStructureFacts,
+  AssignmentStructureSection,
+  AssignmentProrationSection,
+  AssignmentFeesAndDatesSection,
+} from './AssignmentFeesAndDatesSection';
 
 import type { IFeeStructureData } from './type';
 
@@ -351,11 +361,12 @@ export default function AssignmentWorkflow({
   );
 }
 
-function AdmissionDefaults({
+function AssignmentDefaults({
   formik,
   contexts,
   students,
   candidates,
+  canUseClassDefault,
   academicYearId,
   editingStructure = false,
 }: {
@@ -364,6 +375,7 @@ function AdmissionDefaults({
   contexts: AssignmentContext[];
   students: Student[];
   candidates?: AssignmentCandidate[];
+  canUseClassDefault: boolean;
   academicYearId: string;
 }) {
   const initialized = useRef(false);
@@ -375,31 +387,32 @@ function AdmissionDefaults({
           contexts.find((context) => context.studentId === student.studentId)?.structureId
       )
       .filter(Boolean);
-    if (!selected[0] || !selected.every((id) => id === selected[0])) return;
-    const candidate = candidates.find((item) => item.id === selected[0]);
+    if (selected.some((id) => id !== selected[0])) return;
+    const candidate = selected[0]
+      ? candidates.find((item) => item.id === selected[0])
+      : canUseClassDefault && candidates.find((item) => item.isClassDefault);
     if (!candidate) return;
     initialized.current = true;
-    formik.setValues(
-      {
-        structureId: candidate.id,
-        requests: students.map((student) =>
-          editingStructure
-            ? assignmentEditRequest(
-                contexts.find((item) => item.studentId === student.studentId)!,
-                candidate,
-                academicYearId
-              )
-            : admissionAssignmentRequest(
-                student.studentId,
-                academicYearId,
-                candidate,
-                contexts.find((context) => context.studentId === student.studentId)
-              )
-        ),
-      },
-      false
-    );
-  }, [academicYearId, candidates, contexts, editingStructure, formik, students]);
+    const values = {
+      structureId: candidate.id,
+      requests: students.map((student) =>
+        editingStructure
+          ? assignmentEditRequest(
+              contexts.find((item) => item.studentId === student.studentId)!,
+              candidate,
+              academicYearId
+            )
+          : admissionAssignmentRequest(
+              student.studentId,
+              academicYearId,
+              candidate,
+              contexts.find((context) => context.studentId === student.studentId)
+            )
+      ),
+    };
+    if (selected[0]) formik.setValues(values, false);
+    else formik.resetForm({ values });
+  }, [academicYearId, candidates, canUseClassDefault, contexts, editingStructure, formik, students]);
   return null;
 }
 
@@ -476,17 +489,10 @@ function AssignmentEditor({
     !editAssignedStructure && students.length === 1 && !!students[0].isFeeStructureAssigned;
   const candidates = useAssignmentCandidatesQuery(
     { studentId: students[0]?.studentId, academicYearId },
-    { skip: !academicYearId || viewing || !canAssign }
+    { skip: !academicYearId || viewing || !canAssign, refetchOnMountOrArgChange: true }
   );
   const serviceBounds = (candidate?: AssignmentCandidate) =>
-    assignmentYearBounds(
-      candidate && {
-        id: candidate.academicYearId,
-        startDate: candidate.boardStartDate,
-        endDate: candidate.boardEndDate,
-      },
-      academicYearId
-    ) ?? academicYearBounds;
+    assignmentBoardBounds(candidate, academicYearId) ?? academicYearBounds;
   const missingStructure = isFinancePrerequisiteMissing({
     ...candidates,
     options: candidates.currentData,
@@ -563,12 +569,14 @@ function AssignmentEditor({
   }, [busy, complete, onCompleted, outcomes, showResults]);
   const selectedPreviewItems =
     preview?.results.filter((r) => r.preview && !committedIds.has(r.studentId)) ?? [];
-  const expiredAt = Math.min(
-    ...selectedPreviewItems.flatMap((item) => {
-      const expires = Date.parse(item.preview?.previewExpiresAt ?? '');
-      return Number.isFinite(expires) ? [expires] : [];
-    })
-  );
+  const expiryOf = (items: AssignmentBulkPreview['results']) =>
+    Math.min(
+      ...items.flatMap((item) => {
+        const expires = Date.parse(item.preview?.previewExpiresAt ?? '');
+        return Number.isFinite(expires) ? [expires] : [];
+      })
+    );
+  const expiredAt = expiryOf(selectedPreviewItems);
   const previewExpired = expiredAt <= previewClock;
   useEffect(() => {
     setPreviewClock(Date.now());
@@ -609,26 +617,29 @@ function AssignmentEditor({
     );
   };
 
-  const runPreview = async (values: AssignmentValues) => {
-    if (missingStructure) return;
+  const runPreview = async (
+    values: AssignmentValues,
+    openDialog = true
+  ): Promise<AssignmentBulkPreview | undefined> => {
+    if (missingStructure) return undefined;
     generation.current += 1;
     const ticket = generation.current;
     setError('');
     setPreview(undefined);
     const items = values.requests.filter((r) => !committedIds.has(r.studentId));
-    if (!items.length) return;
+    if (!items.length) return undefined;
     const editReasonError = items.map(assignmentEditReasonError).find(Boolean);
     if (editReasonError) {
       setShowEditReasonError(true);
       setError(editReasonError);
-      return;
+      return undefined;
     }
     const candidate = candidates.data?.find((item) => item.id === values.structureId);
     if (!candidate) {
       setStructureValidated(false);
       setError('Reload the selected fee structure.');
       setActiveStep(0);
-      return;
+      return undefined;
     }
     const missingPolicy = items.find((request) => assignmentPolicyError(candidate, request));
     if (missingPolicy) {
@@ -640,7 +651,7 @@ function AssignmentEditor({
         students.find((student) => student.studentId === missingPolicy.studentId)?.studentName ||
         'Student';
       setError(students.length === 1 || isBulk ? policyErr : `${studentName}: ${policyErr}`);
-      return;
+      return undefined;
     }
     const missingReason = items.find((request) => policyReasonMissing(candidate, request));
     if (missingReason) {
@@ -648,7 +659,7 @@ function AssignmentEditor({
       setSelectedStudentId(missingReason.studentId);
       setActiveStep(0);
       setError('Enter a policy override reason.');
-      return;
+      return undefined;
     }
     const invalidRequest =
       candidate &&
@@ -670,7 +681,7 @@ function AssignmentEditor({
         }`
       );
       setActiveStep(1);
-      return;
+      return undefined;
     }
     try {
       const result: AssignmentBulkPreview =
@@ -710,17 +721,19 @@ function AssignmentEditor({
         reviewedValues.current = JSON.stringify(values);
         setStructureValidated(true);
         setPreview(result);
-        if (!isBulk) setPreviewDialogOpen(true);
+        if (openDialog && !isBulk) setPreviewDialogOpen(true);
         setReachedStep(2);
         setActiveStep(2);
+        return result;
       }
     } catch (e) {
       if (assignmentErrorCode(e).endsWith('AlreadyAssigned')) onAssignedConflict();
       if (ticket === generation.current) setError(assignmentError(e));
     }
+    return undefined;
   };
 
-  const runCommit = async (values: AssignmentValues) => {
+  const runCommit = async (values: AssignmentValues, reviewedItems = selectedPreviewItems) => {
     setError('');
     if (reviewedValues.current !== JSON.stringify(values)) {
       invalidate();
@@ -730,11 +743,12 @@ function AssignmentEditor({
     }
     // A lost response may already have committed. Let the server resolve an
     // identical retry even after expiry; never block retrieval of saved evidence.
-    if (!retryingConfirmation && expiredAt <= Date.now()) {
+    if (!retryingConfirmation && expiryOf(reviewedItems) <= Date.now()) {
       setPreviewClock(Date.now());
+      if (!isBulk && !previewDialogOpen) setError('This preview has expired. Try saving again.');
       return;
     }
-    const items = selectedPreviewItems.map((r) => ({
+    const items = reviewedItems.map((r) => ({
       ...values.requests.find((request) => request.studentId === r.studentId)!,
       previewToken: r.preview!.previewToken,
     }));
@@ -827,13 +841,17 @@ function AssignmentEditor({
         : 'Saving…'
       : `Previewing ${students.length - committedIds.size} student${students.length - committedIds.size === 1 ? '' : 's'}…`;
 
-  const runCreationOperation = async (phase: 'preview' | 'commit', values: AssignmentValues) => {
+  const runCreationOperation = async (
+    phase: 'preview' | 'commit',
+    values: AssignmentValues,
+    direct = false
+  ) => {
     if (
       operation.current ||
       busy ||
       missingStructure ||
       showResults ||
-      (phase === 'preview' && (candidates.isLoading || candidates.isError))
+      ((phase === 'preview' || direct) && (candidates.isLoading || candidates.isError))
     )
       return;
     if (phase === 'preview' && !isBulk && retryingConfirmation) {
@@ -843,8 +861,18 @@ function AssignmentEditor({
     operation.current = true;
     setOperationPhase(phase);
     try {
-      if (phase === 'preview') await runPreview(values);
-      else await runCommit(values);
+      if (phase === 'preview') {
+        await runPreview(values);
+      } else if (direct && !retryingConfirmation) {
+        const reviewed = await runPreview(values, false);
+        if (reviewed)
+          await runCommit(
+            values,
+            reviewed.results.filter((item) => item.preview)
+          );
+      } else {
+        await runCommit(values);
+      }
     } finally {
       operation.current = false;
       setOperationPhase(undefined);
@@ -912,7 +940,7 @@ function AssignmentEditor({
         canRestartOptionalService={canRestartOptionalService}
         canOverridePolicies={canOverridePolicies}
         canChangeVariableFees={canAssign && canOverrideDates && students[0]?.isActive !== false}
-        onEditFees={
+        onEditAssignment={
           canEditAssignedStructure && assigned.data.canEditStructure !== false
             ? () => setCorrectionRequested(true)
             : undefined
@@ -994,11 +1022,7 @@ function AssignmentEditor({
       );
     const candidate = candidates.data?.find((c) => c.id === values.structureId);
     const structureFields = (
-      <FormSectionCard
-        title="Fee Structure"
-        icon="mdi:file-document-outline"
-        descriptionTooltip="Choose the published fee structure to assign for this academic year."
-      >
+      <AssignmentStructureSection>
         {candidates.isError && (
           <Alert
             severity="error"
@@ -1108,20 +1132,8 @@ function AssignmentEditor({
             }
           />
         )}
-        {candidate && (
-          <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
-            <Stack direction="row" spacing={1}>
-              <Label>{candidate.heads.filter((head) => !head.isOptional).length} required</Label>
-              {candidate.heads.some((head) => head.isOptional) && (
-                <Label>{candidate.heads.filter((head) => head.isOptional).length} optional</Label>
-              )}
-            </Stack>
-            <Typography variant="subtitle2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-              {candidate.total == null ? '—' : formatNumber(candidate.total, 'INR')}
-            </Typography>
-          </Stack>
-        )}
-      </FormSectionCard>
+        {candidate && <AssignmentStructureFacts candidate={candidate} />}
+      </AssignmentStructureSection>
     );
     return (
       <Stack
@@ -1158,12 +1170,17 @@ function AssignmentEditor({
             </Alert>
           )}
         {creating && error && !previewDialogOpen && <Alert severity="error">{error}</Alert>}
-        <AssignmentDirtyState dirty={values.requests.some((r) => !committedIds.has(r.studentId))} />
-        <AdmissionDefaults
+        <AssignmentDirtyState
+          dirty={formik.dirty && values.requests.some((r) => !committedIds.has(r.studentId))}
+        />
+        <AssignmentDefaults
           formik={formik}
           contexts={contexts}
           students={students}
           candidates={candidates.data}
+          canUseClassDefault={
+            !viewing && !editAssignedStructure && !candidates.isFetching && !candidates.isError
+          }
           academicYearId={academicYearId}
           editingStructure={editAssignedStructure}
         />
@@ -1213,7 +1230,12 @@ function AssignmentEditor({
                   { ...request, editReason: '' },
                   assignmentEditRequest(admissionContext, candidate, academicYearId)
                 ));
-            const prorationPolicy = admissionContext?.prorationPolicy;
+            const structureProrationPolicy = candidate?.policies?.find(
+              (policy) => policy.family === 'proration'
+            );
+            const prorationPolicy = editAssignedStructure && !hasPendingAssignmentChanges
+              ? admissionContext?.prorationPolicy
+              : structureProrationPolicy ?? admissionContext?.prorationPolicy;
             const joinedBeforeYear =
               !!admissionContext?.joiningDate &&
               !!academicYearBounds &&
@@ -1305,11 +1327,7 @@ function AssignmentEditor({
                 {(creating || activeStep === 0) &&
                   !isBulk &&
                   (admissionContext?.source === 'Admission' || prorationPolicy) && (
-                    <FormSectionCard
-                      title="Fee Proration"
-                      icon="mdi:calendar-range"
-                      descriptionTooltip="Finance uses the joining date recorded in Student Applications, where available, and the same fee-head rules when calculating the preview."
-                    >
+                    <AssignmentProrationSection>
                       <DetailGrid desktopColumns={2}>
                         <DetailField
                           label="Joining date"
@@ -1324,7 +1342,9 @@ function AssignmentEditor({
                         />
                         <DetailField
                           label={
-                            editAssignedStructure ? 'Saved proration policy' : 'Proration policy'
+                            editAssignedStructure && !hasPendingAssignmentChanges
+                              ? 'Saved proration policy'
+                              : 'Proration policy'
                           }
                           value={prorationPolicy ? prorationPolicy.name : 'No applicable policy'}
                         />
@@ -1336,7 +1356,7 @@ function AssignmentEditor({
                             ? 'Review the policy and recalculated amounts in the assignment preview.'
                             : 'Review the scheduled fees, reductions and final amounts before assigning.'}
                       </Typography>
-                    </FormSectionCard>
+                    </AssignmentProrationSection>
                   )}
                 {(creating || activeStep === 0) && candidate && request && (
                   <AssignmentPolicies
@@ -1380,6 +1400,15 @@ function AssignmentEditor({
                           yearBounds={serviceBounds(candidate)}
                           validationBounds={academicYearBounds}
                           showErrors={showInputErrors}
+                          calculateQuote={
+                            !isBulk &&
+                            !editAssignedStructure &&
+                            !assignmentInputError(candidate, request) &&
+                            !assignmentServiceDateError(candidate, request, academicYearBounds) &&
+                            !assignmentPolicyError(candidate, request) &&
+                            !policyReasonMissing(candidate, request)
+                          }
+                          showSelectedFees={!isBulk}
                           flat
                           optionalServiceAction={(feeHeadId) => {
                             if (!savedServiceAssignment) return null;
@@ -1434,13 +1463,7 @@ function AssignmentEditor({
                     return editAssignedStructure ? (
                       fields
                     ) : (
-                      <FormSectionCard
-                        title="Fees & Dates"
-                        icon="mdi:format-list-checks"
-                        descriptionTooltip="Review included fee heads and enter amounts and service dates where permitted."
-                      >
-                        {fields}
-                      </FormSectionCard>
+                      <AssignmentFeesAndDatesSection>{fields}</AssignmentFeesAndDatesSection>
                     );
                   })()}
               </>
@@ -1772,6 +1795,19 @@ function AssignmentEditor({
             (!retryingConfirmation && previewExpired);
           const singlePreview = selectedPreviewItems[0]?.preview;
           const singleOutcome = outcomes?.results[0];
+          const singleResult = singleOutcome?.result ? (
+            <>
+              {singleOutcome.outcome === 'AlreadyAssigned' && (
+                <Box>
+                  <Label color="success">Already assigned</Label>
+                </Box>
+              )}
+              <AssignmentReview data={singleOutcome.result.assignment} committed />
+            </>
+          ) : (
+            <Alert severity="info">{singleOutcome?.errorMessage}</Alert>
+          );
+          const showResultInDrawer = !isBulk && showResults && !previewDialogOpen;
           const confirmLabel = editAssignedStructure ? 'Save fee changes' : 'Assign fees';
           return (
             <>
@@ -1785,22 +1821,31 @@ function AssignmentEditor({
                     ? async () => {
                         if (!assignDisabled) await runCreationOperation('commit', formik.values);
                       }
-                    : undefined
+                    : async () => {
+                        if (Object.keys(await formik.validateForm()).length === 0)
+                          await runCreationOperation('commit', formik.values, true);
+                      }
                 }
                 previewDisabled={previewDisabled}
-                assignDisabled={assignDisabled}
+                assignDisabled={
+                  isBulk
+                    ? assignDisabled
+                    : previewDisabled || !formik.values.structureId || formik.isValidating
+                }
                 assignLabel={
                   isBulk && selectedPreviewItems.length > 0
                     ? `Assign fees (${selectedPreviewItems.length})`
-                    : 'Assign fees'
+                    : !isBulk && retryingConfirmation
+                      ? 'Retry confirmation'
+                      : confirmLabel
                 }
                 resultAction={
-                  isBulk && showResults
+                  showResults && (isBulk || showResultInDrawer)
                     ? {
-                        label: complete ? 'Close' : 'Review remaining students',
-                        icon: complete ? 'mdi:close' : 'mdi:refresh',
+                        label: complete || !isBulk ? 'Close' : 'Review remaining students',
+                        icon: complete || !isBulk ? 'mdi:close' : 'mdi:refresh',
                         onClick: () => {
-                          if (complete) onClose();
+                          if (complete || !isBulk) onClose();
                           else {
                             const pendingStudent = students.find(
                               (item) => !committedIds.has(item.studentId)
@@ -1813,7 +1858,16 @@ function AssignmentEditor({
                     : undefined
                 }
               >
-                {renderContent(formik, true)}
+                {showResultInDrawer ? (
+                  <Stack spacing={2}>
+                    <Typography variant="subtitle1" component="h2">
+                      Assignment Results
+                    </Typography>
+                    {singleResult}
+                  </Stack>
+                ) : (
+                  renderContent(formik, true)
+                )}
               </AssignmentForm>
               {!isBulk && (previewDialogOpen || operationPhase === 'preview') && (
                 <AssignmentPreviewDialog
@@ -1858,20 +1912,9 @@ function AssignmentEditor({
                       value={formik.values.requests[0]?.editReason}
                     />
                   )}
-                  {singleOutcome?.result && showResults ? (
-                    <>
-                      {singleOutcome.outcome === 'AlreadyAssigned' && (
-                        <Box>
-                          <Label color="success">Already assigned</Label>
-                        </Box>
-                      )}
-                      <AssignmentReview data={singleOutcome.result.assignment} committed />
-                    </>
-                  ) : showResults ? (
-                    <Alert severity="info">{singleOutcome?.errorMessage}</Alert>
-                  ) : (
-                    singlePreview && <AssignmentReview data={singlePreview} />
-                  )}
+                  {showResults
+                    ? singleResult
+                    : singlePreview && <AssignmentReview data={singlePreview} />}
                 </AssignmentPreviewDialog>
               )}
             </>

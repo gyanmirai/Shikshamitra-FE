@@ -73,7 +73,10 @@ vi.mock('./components/workflow-builder-canvas', () => ({
   ),
 }));
 vi.mock('./components/workflow-builder-editors', () => ({ WorkflowBuilderEditors: () => null }));
-vi.mock('./components/workflow-side-panel', () => ({ WorkflowSidePanel: () => null }));
+vi.mock('./components/workflow-side-panel', () => ({
+  WorkflowSidePanel: ({ panel }: { panel: string | null }) =>
+    panel === 'preview' ? <div role="dialog" aria-label="Workflow Preview" /> : null,
+}));
 vi.mock('./components/workflow-standard-template-dialog', () => ({
   WorkflowStandardTemplateDialog: () => null,
 }));
@@ -102,6 +105,7 @@ const clickBack = () => fireEvent.click(screen.getByRole('button', { name: 'Back
 beforeEach(() => {
   route.push.mockClear();
   route.params = '';
+  workflow.status = 0;
 });
 
 it.each([
@@ -165,4 +169,23 @@ it('uses the same labeled progress in both steps and keeps the completed step cl
   );
   expect(screen.queryByRole('button', { name: 'Close Workflow Editor' })).not.toBeInTheDocument();
   expect(route.push).not.toHaveBeenCalled();
+});
+
+it.each([1, 7] as const)(
+  'opens status %s on the journey canvas even from a legacy preview link',
+  (status) => {
+    route.params = 'panel=preview';
+    workflow.status = status;
+    renderBuilder();
+
+    expect(screen.getByText('4 journey routes')).toBeVisible();
+    expect(screen.queryByRole('dialog', { name: 'Workflow Preview' })).not.toBeInTheDocument();
+  }
+);
+
+it('preserves the explicit preview link for an editable draft', () => {
+  route.params = 'panel=preview';
+  renderBuilder();
+
+  expect(screen.getByRole('dialog', { name: 'Workflow Preview' })).toBeVisible();
 });

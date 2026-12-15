@@ -10,9 +10,8 @@ import { useSelector, useDispatch } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
 import { financeModuleType } from 'src/redux/tagTypes';
 import { shikshaMitraToast } from 'src/components/toast';
-import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import { financePermissions } from 'src/constants/finance-menu';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
@@ -39,6 +38,7 @@ import RefundWorklist from './Components/RefundWorklist';
 import RefundRemarksForm from './Components/RefundRemarksForm';
 import FeeRefundFormComponent from './NewRefundForm/RefundForm';
 import RefundPaymentDialog from './Components/RefundPaymentDialog';
+import RefundDialogStudentDetails from './Components/RefundDialogStudentDetails';
 import { buildRefundPayoutPayload } from './Components/refundPaymentPayload';
 import FeeRefundReasonApprovalForm from './Components/FeeRefuncRejectApproveForm';
 
@@ -113,6 +113,7 @@ const FeeRefund = () => {
   const [evidenceReference, setEvidenceReference] = useState('');
   const [replacementRefundId, setReplacementRefundId] = useState<string | undefined>();
   const [refundFormBusy, setRefundFormBusy] = useState(false);
+  const [savedStatus, setSavedStatus] = useState<FeeRefundStatusType>();
 
   /**
    * Handles closing of the refund request form dialog
@@ -187,6 +188,7 @@ const FeeRefund = () => {
 
       {!addRefundRequest.value && (
         <RefundWorklist
+          savedStatus={savedStatus}
           primaryAction={
             hasGrantedPermission(permissions, financePermissions.fees.refundActions.add) ? (
               <Button
@@ -201,7 +203,7 @@ const FeeRefund = () => {
                 variant="contained"
                 sx={{ px: 4 }}
               >
-                Fee Refund
+                Add Fee Refund
               </Button>
             ) : undefined
           }
@@ -255,6 +257,11 @@ const FeeRefund = () => {
           <FeeRefundFormComponent
             scopeOptions={academicFilters.scopeOptions}
             onCancel={handleClose}
+            onSaved={(status) => setSavedStatus(
+              [FeeRefundStatusType.Approved, FeeRefundStatusType.Processed, FeeRefundStatusType.Failed].includes(status)
+                ? status
+                : FeeRefundStatusType.Pending
+            )}
             onBusyChange={setRefundFormBusy}
             defaultBoardId={academicFilters.selectedBoard}
             defaultMediumId={academicFilters.selectedMedium}
@@ -299,60 +306,18 @@ const FeeRefund = () => {
       <CustomDialog
         open={onConfirmDialg.value}
         title={
-          <Box
-            sx={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'flex-start',
-              justifyContent: 'space-between',
-              gap: 1.5,
-            }}
-          >
-            <Box sx={{ minWidth: 0, flex: 1 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Typography variant="h5" sx={{ lineHeight: 1.25 }}>
-                  {selectedMode === 'Approve'
-                    ? 'Approve Request'
-                    : selectedMode === 'Cancel'
-                      ? 'Cancel Request'
-                      : 'Reject Request'}
-                </Typography>
-                <CustomTooltip
-                  arrow
-                  placement="right"
-                  sx={{ textAlign: 'justify' }}
-                  title={
-                    selectedMode === 'Approve'
-                      ? 'This modal allows the admin to approve a student’s fee refund request by adding remarks and confirming the approval.'
-                      : selectedMode === 'Cancel'
-                        ? 'Cancel this request and release any amount reserved during approval.'
-                        : 'This modal allows the admin to reject a student’s fee refund request by adding remarks and confirming the rejection.'
-                  }
-                >
-                  <Iconify
-                    icon="lucide:info"
-                    sx={{ mt: 0.25, cursor: 'pointer', flexShrink: 0 }}
-                    color="info.main"
-                  />
-                </CustomTooltip>
-              </Box>
-
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                sx={{ mt: 0.75, lineHeight: 1.4, wordBreak: 'break-word' }}
-              >
-                <Box component="span" sx={{ color: 'text.primary', fontWeight: 600 }}>
-                  {selectedFeeRefund?.name || '-'}{' '}
-                  {selectedFeeRefund?.rollNo && `| Roll No: ${selectedFeeRefund.rollNo}`}
-                </Box>{' '}
-                {selectedFeeRefund?.grNo && `| GR No: ${selectedFeeRefund.grNo}`} | Class :{' '}
-                {[selectedFeeRefund?.class, selectedFeeRefund?.division]
-                  .filter(Boolean)
-                  .join(' ') || '-'}
-              </Typography>
-            </Box>
-          </Box>
+          selectedMode === 'Approve'
+            ? 'Approve Request'
+            : selectedMode === 'Cancel'
+              ? 'Cancel Request'
+              : 'Reject Request'
+        }
+        titleInfo={
+          selectedMode === 'Approve'
+            ? 'Add optional remarks before approving the refund request.'
+            : selectedMode === 'Cancel'
+              ? 'Cancel this request and release any amount reserved during approval.'
+              : 'Record the reason for rejecting the refund request.'
         }
         guardUnsavedChanges={false}
         disableClose={isApproving || isRejecting || isCancelling}
@@ -362,6 +327,7 @@ const FeeRefund = () => {
         {onConfirmDialg.value && (
           <FeeRefundReasonApprovalForm
             key={selectedFeeRefund?._refundRequestId}
+            student={selectedFeeRefund}
             onClose={async (e, isSubmit, notes, routing) => {
               if (isSubmit && selectedFeeRefund) {
                 try {
@@ -461,6 +427,11 @@ const FeeRefund = () => {
         maxWidth="xs"
       >
         <Stack spacing={2} sx={{ pt: 1 }}>
+          {selectedFeeRefund && (
+            <Box sx={{ px: 2 }}>
+              <RefundDialogStudentDetails student={selectedFeeRefund} />
+            </Box>
+          )}
           <Typography variant="body2" color="text.secondary">
             Record a confirmed bank or instrument return. This restores the refundable balance.
           </Typography>
@@ -525,18 +496,18 @@ const FeeRefund = () => {
         </Stack>
       </CustomDialog>
 
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={deleteDialog.value}
         onClose={() => {
           setSelectedFeeRefund(null);
           deleteDialog.onFalse();
         }}
-        title="Delete"
+        title="Delete Refund Request?"
         content={
-          <>
-            Are you sure you want to delete refund request for student{' '}
-            <strong>{selectedFeeRefund?.name}</strong>?
-          </>
+          <Stack spacing={2}>
+            {selectedFeeRefund && <RefundDialogStudentDetails student={selectedFeeRefund} />}
+            <Typography variant="body2">Delete this refund request?</Typography>
+          </Stack>
         }
         action={
           <Button
@@ -582,7 +553,7 @@ const FeeRefund = () => {
               setTimeout(() => deleteDialog.onFalse(), 200);
             }}
           >
-            Yes
+            Delete
           </Button>
         }
       />

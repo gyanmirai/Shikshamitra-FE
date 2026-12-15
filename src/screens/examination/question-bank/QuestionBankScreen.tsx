@@ -21,6 +21,7 @@ import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { academicPermissions } from 'src/constants/academic-menu';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -1694,7 +1695,9 @@ export default function QuestionBankScreen() {
   });
 
   const {
-    data,
+    currentData: data,
+    error: questionError,
+    refetch: retryQuestions,
     isFetching: isQuestionFetching,
     isLoading: isQuestionLoading,
   } = useQueryAndMutation({
@@ -1702,6 +1705,7 @@ export default function QuestionBankScreen() {
     currentQueryAndMutation: useGetQuestionsQuery,
     params: query,
     options: { skip: !academicYearId },
+    popupConfig: { error: false },
   });
 
   const {
@@ -2805,23 +2809,30 @@ export default function QuestionBankScreen() {
           tableTitle="Questions"
           columns={questionColumns}
           data={questionRows}
-          isLoading={isQuestionLoading || isQuestionFetching}
-          handleRowClick={(row) => setPreviewQuestion(row)}
-          noDataText={
-            <Stack alignItems="center" spacing={1}>
-              <Typography variant="subtitle2" color="text.secondary">
-                No questions found
-              </Typography>
-              <Typography variant="caption" color="text.disabled">
-                Adjust the scope filters above or create a new question.
-              </Typography>
-            </Stack>
-          }
+          isLoading={isQuestionLoading || (isQuestionFetching && !data)}
+          isRefreshing={isQuestionFetching && Boolean(data)}
+          error={questionError}
+          onRetry={retryQuestions}
+          getRowAction={(row) => ({
+            label: `Preview question ${row.questionText}`,
+            onClick: () => setPreviewQuestion(row),
+          })}
+          noDataText="No questions found"
         />
       ) : (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
           <Scrollbar sx={{ flex: 1, minHeight: 0, pr: 0.5 }}>
             <Box sx={{ pb: 3, pt: 0.5 }}>
+              {questionError ? (
+                <Alert severity="error" action={<Button color="inherit" size="small" onClick={retryQuestions}>Retry</Button>}>
+                  Could not load questions.
+                </Alert>
+              ) : isQuestionFetching && !data ? (
+                <Stack spacing={1} aria-label="Loading questions" aria-busy>
+                  <Skeleton variant="rounded" height={120} />
+                  <Skeleton variant="rounded" height={120} />
+                </Stack>
+              ) : (
               <QuestionCardsGrid
                 rows={questionRows}
                 selectedIds={selectedQuestionIds}
@@ -2829,6 +2840,7 @@ export default function QuestionBankScreen() {
                 onToggle={handleToggleQuestion}
                 onPreview={setPreviewQuestion}
               />
+              )}
             </Box>
           </Scrollbar>
         </Box>
@@ -3022,7 +3034,7 @@ export default function QuestionBankScreen() {
               </Typography>
             </Box>
           </Stack>
-          <IconButton size="small" onClick={handleCloseSettings}>
+          <IconButton size="small" onClick={handleCloseSettings} aria-label="Close question bank settings">
             <Iconify icon="mingcute:close-line" width={18} />
           </IconButton>
         </Box>
@@ -3274,7 +3286,7 @@ export default function QuestionBankScreen() {
       {/* ── Confirm Delete Question Dialog ── */}
       <ConfirmDialog
         open={!!deleteQuestionId}
-        title="Delete Question"
+        title="Delete Question?"
         content="This action cannot be undone. The question will be permanently deleted from the Question Bank."
         icon="warning"
         onClose={() => setDeleteQuestionId(null)}
@@ -3292,28 +3304,19 @@ export default function QuestionBankScreen() {
       />
 
       {/* ── Confirm Archive Question Dialog ── */}
-      <ConfirmDialog
+      <AcademicArchiveDialog
         open={!!archiveQuestionId}
         title="Archive Question"
-        content="Archiving will hide this question from paper builder selection. Historical papers that already use this question will be unaffected."
-        icon="warning"
+        titleInfo="Archived questions are unavailable when building new papers. Existing papers that use this question are preserved."
+        content="Archive this question?"
         onClose={() => setArchiveQuestionId(null)}
-        action={
-          <LoadingButton
-            variant="contained"
-            color="warning"
-            size="small"
-            loading={isArchiveLoading}
-            onClick={handleConfirmArchiveQuestion}
-          >
-            Archive
-          </LoadingButton>
-        }
+        loading={isArchiveLoading}
+        onConfirm={handleConfirmArchiveQuestion}
       />
 
       <ConfirmDialog
         open={!!rejectQuestionId}
-        title="Reject Question"
+        title="Reject Question?"
         content="This question will be marked as rejected and can be edited before resubmission."
         icon="warning"
         onClose={() => setRejectQuestionId(null)}

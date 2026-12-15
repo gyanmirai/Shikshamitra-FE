@@ -1,11 +1,14 @@
 'use client';
 
+import type { OrganizationUnitNode } from 'src/redux/organizationUnit/organizationUnitApi';
+
 import * as yup from 'yup';
 import dynamic from 'next/dynamic';
 import { useFormik } from 'formik';
 import { LoadingButton } from '@mui/lab';
 import { Add } from '@mui/icons-material';
 import { useTabs } from 'src/hooks/use-tabs';
+import { View403 } from 'src/sections/error';
 import { useTheme } from '@mui/material/styles';
 import { flattenArray } from 'src/utils/helper';
 import { Iconify } from 'src/components/iconify';
@@ -14,7 +17,7 @@ import { paper, varAlpha } from 'src/theme/styles';
 import ZoomAndDrag from 'src/components/zoom-drag';
 import { drawerClasses } from '@mui/material/Drawer';
 import { Scrollbar } from 'src/components/scrollbar';
-import React, { useState, cloneElement } from 'react';
+import React, { useState, useEffect, cloneElement } from 'react';
 import { CustomTabs } from 'src/components/custom-tabs';
 import CustomSelect from 'src/components/custom-select';
 import CancelButton from 'src/components/cancel-button';
@@ -35,6 +38,7 @@ import {
   Box,
   Tab,
   Chip,
+  Alert,
   Stack,
   Paper,
   Button,
@@ -45,6 +49,7 @@ import {
   Typography,
   Autocomplete,
   DialogActions,
+  LinearProgress,
 } from '@mui/material';
 import {
   useGetOrganizationUnitsQuery,
@@ -117,12 +122,83 @@ function TreeSubList<T extends IRoleData>({ data, depth, nodeItem }: IOrgChartSu
   );
 }
 
-/**
- * Department Component - Main component for managing organizational departments
- * Handles department creation, editing, deletion, and role/user assignments
- * @returns {JSX.Element} Department management interface
- */
+const DepartmentHeader = ({ onAddDepartment }: { onAddDepartment?: () => void }) => (
+  <CustomBreadcrumbs
+    heading="Department"
+    description="Manage departments and assign roles and users."
+    links={[
+      { name: 'Security', href: '/security/role' },
+      { name: 'Role And Permission', href: '/security/role' },
+      { name: 'Department' },
+    ]}
+    sx={{ px: 1 }}
+    action={
+      onAddDepartment && (
+        <Button
+          startIcon={<Add />}
+          variant="contained"
+          size="small"
+          onClick={onAddDepartment}
+          sx={{ px: '32px' }}
+        >
+          Department
+        </Button>
+      )
+    }
+  />
+);
+
 const Department = () => {
+  const {
+    currentData: organizationUnit,
+    error,
+    isFetching,
+    isSuccess,
+    refetch,
+  } = useGetOrganizationUnitsQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+    refetchOnReconnect: true,
+  });
+  const [hasConfirmedAccess, setHasConfirmedAccess] = useState(false);
+  const hasTree = isSuccess && Array.isArray(organizationUnit);
+
+  useEffect(() => {
+    if (!isFetching) setHasConfirmedAccess(hasTree);
+  }, [hasTree, isFetching]);
+
+  if (error && 'status' in error) {
+    const status = error.status === 'PARSING_ERROR' ? error.originalStatus : error.status;
+    if (status === 403 || status === 401) return <View403 />;
+  }
+
+  if (hasTree && (!isFetching || hasConfirmedAccess)) {
+    return <DepartmentWorkspace organizationUnit={organizationUnit} />;
+  }
+
+  return (
+    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+      <DepartmentHeader />
+      <ComponentBlock title="Department" sx={{ height: '100%', mt: 2 }}>
+        {isFetching ? (
+          <LinearProgress aria-label="Loading departments" sx={{ width: 1, maxWidth: 360 }} />
+        ) : (
+          <Alert
+            severity="error"
+            action={
+              <Button color="inherit" size="small" onClick={refetch}>
+                Retry
+              </Button>
+            }
+          >
+            Departments could not be loaded.
+          </Alert>
+        )}
+      </ComponentBlock>
+    </Box>
+  );
+};
+
+const DepartmentWorkspace = ({ organizationUnit }: { organizationUnit: OrganizationUnitNode[] }) => {
   /** Theme object from Material-UI for styling */
   const theme = useTheme();
 
@@ -135,12 +211,6 @@ const Department = () => {
   /** State for managing edit operations and parent-child relationships */
   const [editData, setEditData] = useState<any>(null);
   const [parentData, setParentData] = useState(null);
-
-  /** Query hook for fetching organization units data */
-  const { data: organizationUnit, isLoading: isLoadingOrganizationUnit } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetOrganizationUnitsQuery,
-  });
 
   /** Mutation hook for deleting organization units */
   const [deleteOrganizationUnit, { isLoading }] = useQueryAndMutation({
@@ -236,35 +306,13 @@ const Department = () => {
 
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <CustomBreadcrumbs
-        heading="Department"
-        description="Manage and organize departments, assign roles and user, and create hierarchical department structures"
-        links={[
-          { name: 'Security', href: '/security/role' },
-          { name: 'Role And Permission', href: '/security/role' },
-          { name: 'Department' },
-        ]}
-        sx={{ px: 1 }}
-        action={
-          <Button
-            startIcon={<Add />}
-            variant="contained"
-            size="small"
-            onClick={organizationUnitDialog.onTrue}
-            sx={{ px: '32px' }}
-          >
-            Department
-          </Button>
-        }
-      />
+      <DepartmentHeader onAddDepartment={organizationUnitDialog.onTrue} />
 
       <ComponentBlock title="Department" sx={{ height: '100%', mt: 2 }}>
-        {isLoadingOrganizationUnit ? (
-          <Box className="loader" />
-        ) : organizationUnit.length ? (
+        {organizationUnit.length ? (
           <ZoomAndDrag>
             <Box>
-              {organizationUnit?.map((item: any, index: number) => (
+              {organizationUnit.map((item) => (
                 <Tree
                   lineWidth="1px"
                   key={item.key}

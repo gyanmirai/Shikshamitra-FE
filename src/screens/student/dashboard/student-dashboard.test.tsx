@@ -10,16 +10,16 @@ import { mount, requests, getDashboardStore } from './dashboard-test-harness';
 import { dashboardSection, dashboardPermissions } from './dashboard-test-fixture';
 
 describe('student dashboard with real RTK Query and network responses', () => {
-  it('prioritizes server-confirmed teacher work and uses real accessible links', async () => {
+  it('prioritizes server-confirmed leadership work and uses real accessible links', async () => {
     mount();
     await screen.findByRole('link', { name: 'Active students: 111. Open workspace' });
     const headings = screen
       .getAllByText(/^(Student records|Admissions & student setup|Attendance & leave)$/)
       .map((element) => element.textContent);
     expect(headings).toEqual([
-      'Attendance & leave',
       'Student records',
       'Admissions & student setup',
+      'Attendance & leave',
     ]);
     expect(screen.getByRole('link', { name: /Student directory Find permitted/ })).toHaveAttribute(
       'href',

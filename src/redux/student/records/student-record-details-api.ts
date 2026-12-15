@@ -19,6 +19,7 @@ export type RecordStructuredSection = {
   canEdit: boolean;
   data?: Record<string, unknown> | null;
 };
+export type RecordSavedAnswer = { label: string; value: unknown; optionsJson?: string | null };
 export type RecordRegistrationSource = {
   applicationId: string;
   applicationNumber: string;
@@ -41,6 +42,9 @@ export type RecordRegistrationSource = {
   editableFieldCodes: string[];
   formEditableFieldCodes?: string[];
   formMaskedFieldCodes?: string[];
+  previousDetails?: RecordSavedAnswer[];
+  submittedDetails?: RecordSavedAnswer[];
+  notCollectedFieldCodes?: string[];
   capturedFieldCodes?: string[];
   differences: {
     fieldCode: string;
@@ -55,6 +59,7 @@ export type RecordRegistrationSource = {
 export type RecordFieldOptionsInput = {
   studentId: string;
   submissionId: string;
+  profileDefinitionId?: string;
   fieldCode: string;
   parentId?: string;
   searchTerm?: string;
@@ -77,6 +82,7 @@ export type CustomRecordPayload = {
     applicationId: string;
     formInstanceId: string;
     submissionId: string;
+    profileDefinitionId?: string;
     values: Record<string, unknown>;
   }[];
 };
@@ -90,6 +96,7 @@ export const studentRecordDetailsApi = api.injectEndpoints({
         'section' in response ? response : unwrapRecordsResult<RecordSnapshot>(response),
       providesTags: (_result, _error, studentId) => [
         { type: studentType.student, id: `RECORDS-FORM-SNAPSHOT-${studentId}` },
+        { type: studentType.student, id: 'RECORDS-FORM-SNAPSHOTS' },
       ],
     }),
     updateStudentRecordForm: builder.mutation<

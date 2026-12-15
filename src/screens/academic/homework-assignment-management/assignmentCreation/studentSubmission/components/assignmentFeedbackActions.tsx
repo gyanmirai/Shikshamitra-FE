@@ -86,18 +86,7 @@ export default function AssignmentFeedbackActions({
             Submit
           </LoadingButton>
         </>
-      ) : (
-        <Button
-          type="button"
-          variant="outlined"
-          color="inherit"
-          onClick={() => onClose(null, false)}
-          size="small"
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-        >
-          Close
-        </Button>
-      )}
+      ) : null}
     </DialogActions>
   );
 }

@@ -12,6 +12,7 @@ export type AdmissionFieldConfiguration = {
   regex?: string;
   phone?: boolean;
   messages?: Record<string, string>;
+  validationMessage?: string;
 };
 
 export type AdmissionFieldPreset = {

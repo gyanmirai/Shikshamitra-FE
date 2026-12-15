@@ -2,12 +2,11 @@ import type { Medium } from 'src/types/school';
 import type { RootState } from 'src/redux/store';
 
 import { useFormik } from 'formik';
-import React, { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import React, { useMemo, useEffect } from 'react';
 import SubmitButton from 'src/components/submit-button';
-import CancelButton from 'src/components/cancel-button';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
@@ -15,8 +14,7 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import { DialogScrollContent } from 'src/components/customDialog';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
-import { Box, Grid, Stack, TextField, Autocomplete, DialogActions } from '@mui/material';
+import { Box, Grid, Stack, Button, TextField, Autocomplete, DialogActions } from '@mui/material';
 import { useGetGradeScalingsQuery } from 'src/redux/academicAPI/ExaminationApi/examSetting/grade-scalling-api';
 import {
   useAddExaminationTypeMutation,
@@ -53,6 +51,7 @@ const ExamTypeForm: React.FC<IExamTypeFormProps> = ({
   data = null,
   isEdit = false,
   existingNames,
+  onStateChange,
 }) => {
   const { currentMedium } = useSelector((state: RootState) => state.globalState);
 
@@ -127,8 +126,12 @@ const ExamTypeForm: React.FC<IExamTypeFormProps> = ({
     },
   });
 
+  const isBusy = formik.isSubmitting || isUpdateLoading || isAddLoading;
+  useEffect(() => {
+    onStateChange?.({ dirty: formik.dirty, busy: isBusy });
+  }, [formik.dirty, isBusy, onStateChange]);
+
   return (
-    <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
       <Box display="flex" flexDirection="column" sx={{ flex: '1 1 auto', minHeight: 0 }}>
         <DialogScrollContent>
           <Stack spacing={2}>
@@ -147,15 +150,8 @@ const ExamTypeForm: React.FC<IExamTypeFormProps> = ({
                       name="examType"
                       size="small"
                       value={formik.values.examType}
-                      onChange={(e) => {
-                        const value = e.target.value
-                          .replace(/[^a-zA-Z\s]/g, '')
-                          .split(' ')
-                          .map((word) =>
-                            word ? word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() : ''
-                          )
-                          .join(' ');
-                        formik.setFieldValue('examType', value);
+                      onChange={(event) => {
+                        formik.setFieldValue('examType', event.target.value.replace(/[^a-zA-Z\s]/g, ''));
                       }}
                       error={formik.touched.examType && Boolean(formik.errors.examType)}
                       helperText={formik.touched.examType && formik.errors.examType}
@@ -308,24 +304,25 @@ const ExamTypeForm: React.FC<IExamTypeFormProps> = ({
           </Stack>
         </DialogScrollContent>
         <DialogActions sx={{ p: 2, boxShadow: 'var(--shadows-10)' }}>
-          <CancelButton onClick={() => onClose(undefined, false)} />
+          <Button
+            type="button"
+            size="small"
+            variant="outlined"
+            color="inherit"
+            disabled={isBusy}
+            startIcon={<Iconify icon={GlobalIcons.cancel} width={16} />}
+            onClick={() => onClose(undefined, false)}
+          >
+            Cancel
+          </Button>
           <SubmitButton
-            loading={isUpdateLoading || isAddLoading}
-            buttonText={data ? 'Update' : 'Submit'}
-            startIcon={
-              <Iconify
-                icon={data ? GlobalIcons.edit : GlobalIcons.submit}
-                width={data ? 16 : 20}
-                height={data ? 16 : 20}
-              />
-            }
+            loading={isBusy}
             onClick={() => {
               formik.handleSubmit();
             }}
           />
         </DialogActions>
       </Box>
-    </BackPopUpChecked>
   );
 };
 

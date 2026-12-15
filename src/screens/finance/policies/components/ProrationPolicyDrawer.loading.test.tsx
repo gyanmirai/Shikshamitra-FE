@@ -41,7 +41,6 @@ vi.mock('./proration/ProrationGeneralSection', () => ({
 vi.mock('./proration/ProrationFeeHeadsSection', () => ({
   default: () => <div>Fee head controls</div>,
 }));
-vi.mock('./proration/ProrationFooterActions', () => ({ default: () => <button>Submit</button> }));
 
 const theme = createTheme({ cssVariables: true });
 const form = () => (
@@ -86,5 +85,7 @@ it('preserves entered fields during saving even if a lookup is refetching', () =
     screen.queryByRole('status', { name: 'Loading proration policy' })
   ).not.toBeInTheDocument();
   expect(screen.getByLabelText('Policy name')).toHaveValue('Saved policy name');
-  expect(screen.getByText('Saving policy…')).toBeVisible();
+  expect(screen.queryByText('Saving policy…')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
 });

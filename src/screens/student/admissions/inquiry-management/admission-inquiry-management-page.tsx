@@ -49,6 +49,8 @@ export function AdmissionInquiryManagementPage({
   };
   const readOnly =
     !canManage || !query.data || query.data.isLocked || Boolean(current.isTransferred);
+  const error = detail.isError || query.isError;
+  const loading = !detailData && (detail.isLoading || detail.isFetching);
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, height: 1, minHeight: 0 }}>
       <CustomBreadcrumbs
@@ -81,10 +83,8 @@ export function AdmissionInquiryManagementPage({
           bgcolor: 'background.paper',
         }}
       >
-        {(!query.data || !detailData) && (query.isLoading || detail.isLoading) && (
-          <InquiryFormSkeleton />
-        )}
-        {(query.isError || detail.isError) && (
+        {!error && (loading || (!query.data && query.isLoading)) && <InquiryFormSkeleton />}
+        {error && (
           <StudentFeedback
             notificationKey="STU-0400"
             presentation="toast"
@@ -106,7 +106,7 @@ export function AdmissionInquiryManagementPage({
             Inquiry form could not be loaded. Try again.
           </StudentFeedback>
         )}
-        {query.data && detailData && (
+        {!error && query.data && detailData && (
           <InquiryOverviewForm
             inquiry={current}
             readOnly={readOnly}

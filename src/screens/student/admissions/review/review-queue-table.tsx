@@ -7,13 +7,13 @@ import type {
 import dayjs from 'dayjs';
 import NextLink from 'next/link';
 import { Chip, Stack } from '@mui/material';
-import { studentPaths } from 'src/constants/student-menu';
 import CustomizableTable from 'src/components/customizabaleTable';
 
 import { reviewStatusLabels } from './review-model';
 import { ADMISSION_PAGE_SIZES } from '../admission-page-sizes';
 import { formatAdmissionReference } from '../admission-reference';
 import { ADMISSION_DATE_TIME_FORMAT } from '../admission-date-formats';
+import { getApplicationWorkspaceUrl } from '../application-detail/application-return-url';
 
 export function ReviewQueueTable({
   items,
@@ -37,7 +37,7 @@ export function ReviewQueueTable({
       minWidth: 165,
       isSort: false,
       render: (value, row) => (
-        <NextLink href={`${studentPaths.enrollment.applications}/${row.applicationId}`}>
+        <NextLink href={getApplicationWorkspaceUrl(row.applicationId, null, false)}>
           {formatAdmissionReference(String(value))}
         </NextLink>
       ),

@@ -68,6 +68,7 @@ export interface AssignmentLine {
 }
 
 export interface AssignmentPreview {
+  fullYearTotal?: number | null;
   registrationJoiningDate?: string | null;
   chargeStartDate?: string;
   chargeEndDate?: string;
@@ -118,6 +119,14 @@ export interface AssignmentPolicySelection {
   family: AssignmentPolicyFamily;
   versionId: string | null;
 }
+
+export interface AssignmentTransportSource {
+  id: string;
+  label: string;
+  startDate: string;
+  endDate: string;
+}
+
 export interface OptionalServiceStopRequest {
   studentId: string;
   academicYearId: string;
@@ -257,6 +266,7 @@ export interface AssignmentRequest {
 }
 
 export interface AssignmentCandidate {
+  isClassDefault?: boolean;
   policies?: AssignmentPolicy[];
   id: string;
   name: string;
@@ -566,6 +576,7 @@ export const studentFeeAssignmentApi = api.injectEndpoints({
       { items: AssignmentStudent[]; totalCount: number },
       {
         academicYearId: string;
+        scopeKey?: string;
         standardId?: string;
         feeHeadId?: string;
         divisionId?: string;
@@ -579,7 +590,7 @@ export const studentFeeAssignmentApi = api.injectEndpoints({
         maxResultCount: number;
       }
     >({
-      query: (params) => ({ url: '/student-fee-structure/students', params }),
+      query: ({ scopeKey: _scopeKey, ...params }) => ({ url: '/student-fee-structure/students', params }),
       providesTags: (_r, _e, { academicYearId }) => [assignmentYearTag(academicYearId)],
     }),
     assignmentCandidates: builder.query<
@@ -590,7 +601,7 @@ export const studentFeeAssignmentApi = api.injectEndpoints({
       providesTags: [financeModuleType.feeStructure],
     }),
     assignmentTransportSources: builder.query<
-      { id: string; label: string; startDate: string; endDate: string }[],
+      AssignmentTransportSource[],
       { studentId: string; academicYearId: string }
     >({
       query: (params) => ({ url: '/student-fee-structure/transport-sources', params }),

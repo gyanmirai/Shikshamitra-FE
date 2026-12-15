@@ -117,7 +117,7 @@ export function AssessmentSessionSetupFields({
                 size="small"
                 fullWidth
                 required
-                label="Session name"
+                label="Slot Name"
                 disabled={disabled}
                 {...formik.getFieldProps('name')}
                 onChange={(event) => update('name', event.target.value)}

@@ -10,14 +10,14 @@ import type {
 import { alpha } from '@mui/material/styles';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
 import { fPercent } from 'src/utils/format-number';
-import { useRef, useMemo, useState, useEffect } from 'react';
+import { formatDateOnly } from 'src/utils/date-only';
+import { useMemo, useState, useEffect } from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
-import { fDate, fDateTime } from 'src/utils/format-time';
+import { fDateTime } from 'src/utils/format-time';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { Box, Alert, Stack, Button, Drawer, Typography } from '@mui/material';
+import { Box, Alert, Paper, Stack, Button, Drawer, Typography } from '@mui/material';
 import FinancePolicySkeleton from 'src/screens/finance/policies/components/FinancePolicySkeleton';
 import { DetailGrid, DetailField, DetailSection } from 'src/screens/finance/components/detail-view';
 import FinancePolicyDrawerHeader from 'src/screens/finance/policies/components/FinancePolicyDrawerHeader';
@@ -37,7 +37,8 @@ interface PaymentTermDetailsDrawerProps {
   onClose: () => void;
 }
 
-const formatDate = (value?: string) => fDate(value) ?? '—';
+const formatDate = (value?: string) => (value ? formatDateOnly(value, 'DD MMM YYYY') : '—');
+const formatScheduleDate = (value?: string) => (value ? formatDateOnly(value, 'DD/MM/YYYY') : '—');
 const formatDateTime = (value?: string) => fDateTime(value) ?? '—';
 const formatAction = (value: string) =>
   value
@@ -88,17 +89,16 @@ function InvoiceRule({ version }: { version: PaymentTermVersionResponse }) {
 
 function InstallmentSchedule({
   version,
-  onHistory,
-  showRules = true,
+  isHistory = false,
 }: {
   version: PaymentTermVersionResponse;
-  onHistory?: () => void;
-  showRules?: boolean;
+  isHistory?: boolean;
 }) {
   const totalAllocation = version.installments.reduce(
     (total, installment) => total + installment.allocationPercentage,
     0
   );
+  const invoiceCreationEnabled = version.installments.filter((item) => item.demandEnabled).length;
 
   return (
     <FormSectionCard
@@ -106,39 +106,43 @@ function InstallmentSchedule({
       title="Installment Schedule"
       actionFullWidthOnMobile
       icon={GlobalIcons.calendar}
-      descriptionTooltip="Saved coverage periods, invoice dates, payment due dates, and percentage allocations for this version."
+      descriptionTooltip="Saved coverage periods, invoice dates, payment due dates, and percentage allocations."
       action={
-        <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
+        isHistory && (
           <Label color={versionColor(version.status)}>
             v{version.versionNumber} · {version.status}
           </Label>
-          {onHistory && (
-            <Button
-              size="small"
-              variant="outlined"
-              startIcon={<Iconify icon={GlobalIcons.history} />}
-              onClick={onHistory}
-            >
-              Version history
-            </Button>
-          )}
-        </Stack>
+        )
       }
     >
-      {showRules && (
-        <Box sx={detailGridSx}>
-          <DetailItem label="Invoice date rule" value={<InvoiceRule version={version} />} />
-          <DetailItem
-            label="Holiday shift"
-            value={getHolidayShiftingMethodLabel(version.holidayShiftingMethod)}
-          />
-        </Box>
-      )}
-      <Typography variant="caption" color="text.secondary">
-        {version.installments.length}{' '}
-        {version.installments.length === 1 ? 'installment' : 'installments'} ·{' '}
-        {fPercent(totalAllocation)} allocated
-      </Typography>
+      <Paper variant="outlined" sx={{ p: 1.25, bgcolor: 'background.neutral' }}>
+        <Stack direction="row" spacing={2} useFlexGap flexWrap="wrap" alignItems="center">
+          {!isHistory && (
+            <>
+              <DetailItem label="Invoice date rule" value={<InvoiceRule version={version} />} />
+              <DetailItem
+                label="Holiday shift"
+                value={getHolidayShiftingMethodLabel(version.holidayShiftingMethod)}
+              />
+            </>
+          )}
+          {version.installments.length > 0 && (
+            <DetailItem
+              label="Invoice creation"
+              value={
+                invoiceCreationEnabled === version.installments.length
+                  ? 'Enabled for all installments'
+                  : `Enabled for ${invoiceCreationEnabled} of ${version.installments.length} installments`
+              }
+            />
+          )}
+          <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto' }}>
+            {version.installments.length}{' '}
+            {version.installments.length === 1 ? 'installment' : 'installments'} ·{' '}
+            {fPercent(totalAllocation)} allocated
+          </Typography>
+        </Stack>
+      </Paper>
       {version.installments.length ? (
         <CustomizableTable
           key={version.id}
@@ -158,24 +162,29 @@ function InstallmentSchedule({
               id: 'name',
               label: 'Installment',
               filterType: 'string' as const,
-              minWidth: 150,
-              render: (value, row) => (
-                <Stack spacing={0.5}>
-                  <Typography variant="body2">
-                    {row.sequence}. {value}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {row.demandEnabled ? 'Invoice creation enabled' : 'Invoice creation disabled'}
-                    {row.reminderEnabled ? ` · Reminder ${formatDate(row.reminderDate)}` : ''}
-                    {row.allowPartialOverride != null
-                      ? ` · Partial payment ${row.allowPartialOverride ? 'allowed' : 'not allowed'}`
-                      : ''}
-                    {row.gracePeriodDaysOverride != null
-                      ? ` · ${row.gracePeriodDaysOverride}-day grace period`
-                      : ''}
-                  </Typography>
-                </Stack>
-              ),
+              width: '26%',
+              render: (value, row) => {
+                const notes = [
+                  !row.demandEnabled && 'Invoice creation disabled',
+                  row.reminderEnabled && `Reminder ${formatScheduleDate(row.reminderDate)}`,
+                  row.allowPartialOverride != null &&
+                    `Partial payment ${row.allowPartialOverride ? 'allowed' : 'not allowed'}`,
+                  row.gracePeriodDaysOverride != null &&
+                    `${row.gracePeriodDaysOverride}-day grace period`,
+                ].filter(Boolean);
+                return (
+                  <Stack spacing={0.25}>
+                    <Typography variant="body2">
+                      {row.sequence}. {value}
+                    </Typography>
+                    {notes.length > 0 && (
+                      <Typography variant="caption" color="text.secondary">
+                        {notes.join(' · ')}
+                      </Typography>
+                    )}
+                  </Stack>
+                );
+              },
             },
             {
               id: 'coverageStartDate',
@@ -183,9 +192,9 @@ function InstallmentSchedule({
               isSort: false,
               label: 'Start–end dates',
               filterType: 'string' as const,
-              minWidth: 220,
-              cellSx: { whiteSpace: 'nowrap' },
-              render: (value, row) => `${formatDate(value)} – ${formatDate(row.coverageEndDate)}`,
+              width: '27%',
+              render: (value, row) =>
+                `${formatScheduleDate(value)} – ${formatScheduleDate(row.coverageEndDate)}`,
             },
             {
               id: 'demandDate',
@@ -193,9 +202,8 @@ function InstallmentSchedule({
               isSort: false,
               label: 'Invoice date',
               filterType: 'date' as const,
-              minWidth: 120,
-              cellSx: { whiteSpace: 'nowrap' },
-              render: (value) => formatDate(value),
+              width: '16%',
+              render: (value) => formatScheduleDate(value),
             },
             {
               id: 'dueDate',
@@ -203,9 +211,8 @@ function InstallmentSchedule({
               isSort: false,
               label: 'Due date',
               filterType: 'date' as const,
-              minWidth: 120,
-              cellSx: { whiteSpace: 'nowrap' },
-              render: (value) => formatDate(value),
+              width: '16%',
+              render: (value) => formatScheduleDate(value),
             },
             {
               cellSx: { textAlign: 'right' as const },
@@ -214,16 +221,26 @@ function InstallmentSchedule({
               isSort: false,
               label: 'Allocation',
               filterType: 'number' as const,
-              minWidth: 90,
+              width: '15%',
               align: 'right',
               render: (value) => fPercent(value),
             },
           ]}
           wrapperProps={{ sx: { minWidth: 0, boxShadow: 'none', borderRadius: 1 } }}
-          searchFieldProps={{ placeholder: 'Search' }}
+          tableContainerProps={{
+            sx: {
+              '& .MuiTable-root': { tableLayout: 'fixed' },
+              '& .MuiTableCell-root': {
+                px: { xs: 0.5, sm: 1 },
+                whiteSpace: 'normal',
+                overflowWrap: 'anywhere',
+              },
+              '& .customizable-table-header-content': { whiteSpace: 'normal' },
+            },
+          }}
         />
       ) : (
-        <Box>No installments are available for this version.</Box>
+        <Box>No installments are available.</Box>
       )}
     </FormSectionCard>
   );
@@ -286,7 +303,6 @@ export default function PaymentTermDetailsDrawer({
   initialTab,
   onClose,
 }: PaymentTermDetailsDrawerProps) {
-  const drawerPaperRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<PaymentTermDetailsTab>(initialTab);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
   const { data, isFetching, isError, refetch } = useGetPaymentTermByIdQuery(paymentTermId ?? '', {
@@ -329,11 +345,6 @@ export default function PaymentTermDetailsDrawer({
     (item) =>
       item.id === selectedVersion?.id || item.versionNumber === selectedVersion?.versionNumber
   );
-  const openHistory = () => {
-    drawerPaperRef.current?.focus();
-    setView('versions');
-  };
-
   return (
     <Drawer
       anchor="right"
@@ -343,7 +354,6 @@ export default function PaymentTermDetailsDrawer({
         backdrop: { sx: { bgcolor: (theme) => alpha(theme.palette.common.black, 0.32) } },
       }}
       PaperProps={{
-        ref: drawerPaperRef,
         role: 'dialog',
         tabIndex: -1,
         'aria-modal': true,
@@ -374,21 +384,19 @@ export default function PaymentTermDetailsDrawer({
               : 'Review this payment term’s saved settings, status, and schedule. This view is read-only.'
           }
           badges={
-            view === 'details' && data && (
-              <>
-                <Label
-                  color={
-                    data.status === 'Active'
-                      ? 'success'
-                      : data.status === 'Draft'
-                        ? 'warning'
-                        : 'default'
-                  }
-                >
-                  {data.status}
-                </Label>
-                {displayedVersion && <Label>v{displayedVersion.versionNumber}</Label>}
-              </>
+            view === 'details' &&
+            data && (
+              <Label
+                color={
+                  data.status === 'Active'
+                    ? 'success'
+                    : data.status === 'Draft'
+                      ? 'warning'
+                      : 'default'
+                }
+              >
+                {data.status}
+              </Label>
             )
           }
           onClose={onClose}
@@ -397,7 +405,11 @@ export default function PaymentTermDetailsDrawer({
           <Scrollbar sx={{ flex: 1, minHeight: 0 }}>
             <Box sx={{ p: 2 }}>
               <FinancePolicySkeleton
-                label={isFetching ? 'Loading payment term details' : 'Loading payment term version history'}
+                label={
+                  isFetching
+                    ? 'Loading payment term details'
+                    : 'Loading payment term version history'
+                }
               />
             </Box>
           </Scrollbar>
@@ -429,11 +441,11 @@ export default function PaymentTermDetailsDrawer({
               audit={selectedVersionAudit}
               current={selectedVersion.id === data.currentVersionId}
             />
-            <InstallmentSchedule version={selectedVersion} showRules={false} />
+            <InstallmentSchedule version={selectedVersion} isHistory />
           </PaymentTermVersionHistory>
         ) : (
           <Scrollbar sx={{ flex: 1, minHeight: 0 }}>
-            <Stack spacing={1} sx={{ p: 2, minWidth: 0 }}>
+            <Stack spacing={1.5} sx={{ p: 2, minWidth: 0 }}>
               {data && view === 'details' ? (
                 <>
                   <DetailSection
@@ -442,52 +454,43 @@ export default function PaymentTermDetailsDrawer({
                     helpText="Payment-term identity, academic board and year, default selection, description, and references."
                   >
                     <DetailGrid>
-                      <DetailItem label="Payment term name" value={data.name} />
-                      <DetailItem label="Payment term code" value={data.code} />
-                      <DetailItem label="Academic year" value={data.academicYearName ?? '—'} />
-                      <DetailItem label="Board" value={data.boardName ?? '—'} />
                       <DetailItem
-                        label="Default selection"
+                        label="Payment term name"
                         value={
-                          <Label color={data.isDefault ? 'primary' : 'default'}>
-                            {data.isDefault ? 'Default payment term' : 'Standard payment term'}
-                          </Label>
+                          <Stack
+                            direction="row"
+                            spacing={0.75}
+                            alignItems="center"
+                            useFlexGap
+                            flexWrap="wrap"
+                          >
+                            <span>{data.name}</span>
+                            {data.isDefault && <Label color="primary">Default</Label>}
+                          </Stack>
                         }
                       />
-                      <DetailItem label="Versions" value={data.versionCount} />
                       <DetailItem label="Installments" value={data.totalInstallments} />
                       <DetailItem
                         label="Referenced structures"
                         value={data.isUsedInFeeStructures ? 'In use' : 'Not referenced'}
                       />
+                      <DetailItem label="Board" value={data.boardName ?? '—'} />
+                      <DetailItem label="Academic year" value={data.academicYearName ?? '—'} />
                       <DetailItem
+                        fullWidth
                         label="Description"
                         value={data.description || 'No description provided.'}
                       />
                     </DetailGrid>
                   </DetailSection>
                   {displayedVersion ? (
-                    <InstallmentSchedule
-                      version={displayedVersion}
-                      onHistory={openHistory}
-                    />
+                    <InstallmentSchedule version={displayedVersion} />
                   ) : (
                     <FormSectionCard
                       {...sectionCardProps}
                       title="Installment Schedule"
-                      actionFullWidthOnMobile
                       icon={GlobalIcons.calendar}
                       descriptionTooltip="Saved installment coverage periods, invoice dates, payment due dates, and allocations."
-                      action={
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          startIcon={<Iconify icon={GlobalIcons.history} />}
-                          onClick={openHistory}
-                        >
-                          Version history
-                        </Button>
-                      }
                     >
                       <Typography variant="body2" color="text.secondary">
                         No installment schedule is available.

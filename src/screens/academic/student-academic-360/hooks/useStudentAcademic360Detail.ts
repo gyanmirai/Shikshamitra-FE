@@ -35,10 +35,13 @@ export function useStudentAcademic360Detail(studentId: string, tab: string, open
   }, { skip: !open || !studentId });
   const previousData = query.data?.detailTab === tab && getStudentId(query.data.student ?? {}) === studentId
     ? query.data : undefined;
-  const data: Academic360Response | undefined = query.currentData ?? previousData;
+  const data: Academic360Response | undefined =
+    query.currentData ?? (tab === 'exams' ? undefined : previousData);
   return {
     ...query,
     data,
+    student: query.currentData?.student ?? previousData?.student,
+    examSummary: query.currentData?.examSummary ?? previousData?.examSummary,
     page: current.page,
     pageSize,
     totalCount: tab === 'learning'

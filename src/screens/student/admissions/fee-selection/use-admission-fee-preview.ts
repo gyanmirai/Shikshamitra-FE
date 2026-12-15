@@ -1,4 +1,7 @@
-import type { AdmissionVariableFeeHead } from 'src/redux/student/admissions/admission-fee-collection-types';
+import type {
+  AdmissionVariableFeeHead,
+  AdmissionAssignmentConfiguration,
+} from 'src/redux/student/admissions/admission-fee-collection-types';
 
 import { useState, useEffect } from 'react';
 import { toDateOnly } from 'src/utils/date-only';
@@ -9,9 +12,10 @@ export function useAdmissionFeePreview(
   input: {
     applicationId: string;
     joiningDate: string;
+    draftStructureId?: string;
     variableFeeHeads: AdmissionVariableFeeHead[];
     prorationPolicyVersionId?: string | null;
-  },
+  } & Partial<AdmissionAssignmentConfiguration>,
   enabled: boolean
 ) {
   const key = JSON.stringify(input);

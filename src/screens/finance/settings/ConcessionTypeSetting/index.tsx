@@ -27,6 +27,7 @@ import {
 import ConcessionTypeTable, { canDeleteConcessionType } from './Components/ConcessionTable';
 import ConcessionTypeDrawer from './Components/ConcessionTypeDrawer';
 import ConcessionDocumentTable from './Components/ConcessionDocuments';
+import { ConcessionTypeRequestUsage } from './Components/ConcessionTypeRequestUsage';
 import ConcessionTypeVersionHistoryDrawer from './Components/ConcessionTypeVersionHistoryDrawer';
 
 import type { IConcessionTypeForm } from './type';
@@ -173,7 +174,7 @@ const ConcessionType = () => {
             setSelectedConcessionType(data);
           }}
           onDelete={(data) => {
-            if (!canDelete || !data.id || !canDeleteConcessionType(data)) return;
+            if (!canDelete || !data.id) return;
             deleteConcessionTypeDialog.onTrue();
             setSelectedConcessionType(data);
           }}
@@ -193,6 +194,21 @@ const ConcessionType = () => {
         <FinanceSettingDeleteDialog
           open={deleteConcessionTypeDialog.value}
           title="Delete Concession Type"
+          impactDetails={
+            deleteConcessionTypeDialog.value &&
+            selectedConcessionType?.id &&
+            selectedConcessionType.isUsedInDownstream ? (
+              <ConcessionTypeRequestUsage
+                key={selectedConcessionType.id}
+                concessionTypeId={selectedConcessionType.id}
+              />
+            ) : undefined
+          }
+          blocker={
+            selectedConcessionType && !canDeleteConcessionType(selectedConcessionType)
+              ? 'Keep this concession type archived to preserve its request history.'
+              : undefined
+          }
           onClose={() => {
             deleteConcessionTypeDialog.onFalse();
             setSelectedConcessionType(null);
@@ -204,7 +220,10 @@ const ConcessionType = () => {
           }
           successMessage="Concession type deleted successfully."
         >
-          Delete concession type <strong>{selectedConcessionType?.name}</strong>?
+          <strong>{selectedConcessionType?.name}</strong>
+          {selectedConcessionType?.isUsedInDownstream
+            ? ' is used by concession requests.'
+            : ' and its document requirements will be permanently removed.'}
         </FinanceSettingDeleteDialog>
 
         <CustomDialog
@@ -215,9 +234,10 @@ const ConcessionType = () => {
           }}
           maxWidth="md"
           title={
-            <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+            <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
               <Typography variant="h5">View Concession Type Details</Typography>
               <CustomTooltip
+                subtleShadow
                 arrow
                 placement="right"
                 sx={{ textAlign: 'justify' }}
@@ -235,11 +255,6 @@ const ConcessionType = () => {
           open={Boolean(versionHistoryTarget)}
           concessionTypeId={versionHistoryTarget?.id ?? null}
           concessionTypeName={versionHistoryTarget?.name}
-          onBackToDetails={() => {
-            setSelectedConcessionType(versionHistoryTarget);
-            setVersionHistoryTarget(null);
-            viewConcessionTypeDialog.onTrue();
-          }}
           onClose={() => setVersionHistoryTarget(null)}
         />
       </>

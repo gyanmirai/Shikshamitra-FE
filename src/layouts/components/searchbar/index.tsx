@@ -20,13 +20,13 @@ import InputBase from '@mui/material/InputBase';
 import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
 import IconButton from '@mui/material/IconButton';
-import { isExternalLink } from 'src/routes/utils';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
 import { useMemo, useState, useCallback } from 'react';
 import InputAdornment from '@mui/material/InputAdornment';
 import Dialog, { dialogClasses } from '@mui/material/Dialog';
 import { SearchNotFound } from 'src/components/search-not-found';
+import { removeParams, isExternalLink, isStudentRoute } from 'src/routes/utils';
 
 import { ResultItem } from './result-item';
 import { groupItems, applyFilter, getAllItems } from './utils';
@@ -63,7 +63,7 @@ const useBindShortcutKey = (items: NavSectionProps['data']) => {
       e.preventDefault();
       e.stopImmediatePropagation();
       e.stopPropagation();
-      nProgress.start();
+      if (!isStudentRoute(removeParams(item.path))) nProgress.start();
       router.push(item.path);
     });
   }

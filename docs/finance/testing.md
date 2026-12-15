@@ -3,7 +3,7 @@ module: finance
 domain: testing
 content_type: Troubleshooting
 status: canonical
-updated_on: 2026-11-26
+updated_on: 2026-12-01
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -30,6 +30,11 @@ The fixture blocks provider transport and displays the rendered-icon/request cou
 Finish with project TypeScript, focused ESLint and the Finance docs check.
 
 ## Fee settings performance regressions
+
+Run `node node_modules/@playwright/test/cli.js test -c e2e/finance/payment-term-version.config.ts`
+for the Payment Term edit flow. It mounts the app editor with synthetic usage and checks the
+impact dialog, Cancel without a save request, both save choices, and the mobile layout. The backend
+Payment Term application tests verify the persisted draft and published version references.
 
 For Fee Structure UI consistency, run the model, fields, ClassAccordionPanel,
 FeeStructurePoliciesStep, FeeStructureReviewStep, StructurePolicyPreview, Copy dialog,
@@ -150,6 +155,8 @@ the Codex in-app browser for the production bank screen/drawer and existing
 entry flows with synthetic APIs. Check 390x844, 768x1024, 1440x900 and short
 desktop layouts, both themes, keyboard/focus, both tabs, date/filter
 controls, source details, source/entry return and contained table scrolling.
+After cancelling Deposit cash, close the restored bank drawer and verify that the bank list
+remains visible with its previous search and page.
 `readonly` removes write capabilities and `fixtureError` simulates an activity
 request failure. This fixture verifies UI behavior; backend persistence and
 PostgreSQL query correctness require the backend suites.
@@ -231,6 +238,12 @@ when context clears. In the browser, reload Reconciliation and switch payment ta
 there is no empty academic-year request or invalid-value toast.
 
 `ConcessionItemCard.test.tsx` covers decisions directly from saved Pending cards, independent reviewers, positive approval amounts, required documents and server action/grant checks. Browser checks retain icon-only card controls with Leave Center decision glyphs and no leading card-header icon.
+
+`Concession.creation-scope.test.tsx` and `useFinanceAcademicFilters.test.tsx` verify the
+server-confirmed tenant-wide catalogue exception, exact restricted creation scope and stale-year
+access rejection. `ConcessionRequestForm.test.tsx` verifies the full class catalogue, initial
+ten-student page, search beyond that page, subsequent page offsets, incomplete-scope guards and
+lookup failure/retry. Shared paginated-search tests cover races, pagination and keyboard behaviour.
 
 `ConcessionAdminViewForm.approval.test.tsx` and `StudentConcessionTable.test.tsx` cover approval
 entry: fresh context before navigation, DTO benefit blockers and duplicate-benefit HTTP errors
@@ -405,7 +418,7 @@ controls. Check the Edit accessible name and delegation without changing draft p
 
 Run `node --require ./src/test/patch-vite-windows-net-use.cjs node_modules/vitest/vitest.mjs run src/screens/finance/Concession/Components/ConcessionPolicyFields.test.tsx src/screens/finance/Concession/Components/ConcessionFeeHeadSelection.test.tsx --pool=forks --maxWorkers=1` for required searchable policy/type controls, exact policy-version selection, associated errors, disabled edits and independent fee inspection. The synthetic fixture's **Preview saving lock** control exposes the shared busy overlay and locks fields and footer actions without submitting a financial request. Verify the authenticated form also blocks its breadcrumb/back controls during draft validation, draft saving and submission; confirm values return after a failed save.
 
-In the Codex in-app browser, open Concession Request. Check neutral icons, keyboard-accessible heading help, compact academic fields on desktop and stacked fields on narrow screens. Select a student and verify the fee-assignment warning or the Policy & Fees workspace as applicable. Inspect each fee without changing checkbox selection or request totals; check its installment breakdown, original/paid/eligible amounts, and server concession. Verify document reminders name the missing evidence, request-entered values remain editable, and the right panel stacks below the form at narrow container widths. Confirm the body scrolls while the unchanged Cancel, Save draft, and permitted submit action remain reachable, with no horizontal page overflow. Presentation checks do not prove financial persistence or approval behavior.
+In the Codex in-app browser, open Concession Request. Check neutral icons, keyboard-accessible heading help, compact academic fields on desktop and stacked fields on narrow screens. Select a student and verify the fee-assignment warning or the Policy & Fees workspace as applicable. Inspect each fee without changing checkbox selection or request totals; check its installment breakdown, original/paid/eligible amounts, and server concession. Verify document reminders name the missing evidence, request-entered values remain editable, and the right panel stacks below the form at narrow container widths. Confirm that the footer shows only Save draft and the permitted submit action, that they stay reachable while the body scrolls, and that the page has no horizontal overflow. Presentation checks do not prove financial persistence or approval behavior.
 
 Run `node --require ./src/test/patch-vite-windows-net-use.cjs node_modules/vitest/vitest.mjs run --config e2e/fixtures/concession-request-ui/vitest.config.mts` for decimal/empty numeric entry, percentage limits, the fixed request cap across installments, read-only policy values, stable review metrics, server preview before approval, preserved approval metadata, changed-balance blocking and error retry.
 
@@ -452,7 +465,7 @@ Use a backend rebuilt with the new list-query inputs when validating actual filt
 Run `node --require ./src/test/patch-vite-windows-net-use.cjs ./node_modules/vitest/vitest.mjs run src/screens/finance/settings/account-settings-forms.test.ts src/screens/finance/settings/components/account-setting-save-error.test.ts src/screens/finance/settings/components/category-tags.test.ts src/screens/finance/settings/components/AccountSettingVersionDialog.test.tsx src/screens/finance/settings/components/AccountCategoryVersionDrawer.test.tsx src/screens/finance/settings/components/account-setting-history-formatters.test.ts src/components/customizabaleTable/indic-pdf-export.test.ts src/components/customizabaleTable/table-export.test.tsx src/redux/finance/bankAccountOptionLabel.test.ts src/redux/finance/financeRoutingApi.bankAccounts.test.ts --pool=threads --maxWorkers=1 --testTimeout=30000`.
 Run `node scripts/qa/render-account-settings-pdf.cjs` and compare rendered and extracted Hindi/Gujarati content, including multi-page output.
 Run `node --max-old-space-size=8192 node_modules/typescript/bin/tsc -p e2e/fixtures/account-settings-qa/tsconfig.json` for the three settings screens and their imports, including the app's theme augmentations. This scoped check is independent of the full repository type check.
-For the final in-app browser check, start `node --require ./src/test/patch-vite-windows-net-use.cjs ./node_modules/vite/bin/vite.js --config e2e/fixtures/account-settings-qa/vite.config.mts` and open `http://127.0.0.1:4186/`.
+For the final in-app browser check, start `node --require ./src/test/patch-vite-windows-net-use.cjs ./node_modules/vite/bin/vite.js --config e2e/fixtures/account-settings-qa/vite.config.mts` and open `http://127.0.0.1:4186/`. Append `?empty` to check the Income Category, Expense Category, and Bank Accounts create buttons with empty lists.
 The fixture uses the real Income Category, Expense Category and Bank Accounts screens with synthetic local API hooks; it does not prove live persistence or authorization.
 Verify numbers/Unicode in names, displayed maximum errors, saved masked UPI output, record-specific status switch labels, mobile names at 390px, named bank deletion confirmation, duplicate field errors, and Unicode PDF downloads.
 For both categories, open Version History and verify that Version 120 shows the description being cleared. On the last page, Version 1 shows only Name and Status.
@@ -516,6 +529,7 @@ Finish in the in-app browser: collapse Fees and Settings on Fee Category and con
 For the unified Payment Term template workflow, run `node --require ./src/test/patch-vite-windows-net-use.cjs node_modules/vite/bin/vite.js --config e2e/fixtures/payment-term-template/vite.config.mts` on Windows and open `http://127.0.0.1:4185/` in the in-app browser.
 This fixture renders the real drawer with synthetic API data and supports Create, Edit, and a copied draft; it does not prove live backend integration or introduce a production Duplicate action.
 Check conditional Days Before Due, zero-gap and excessive-offset blocking, per-installment specific dates, complete preview dates, replacement warning, atomic rule/row application, Cancel preservation, and disabled Submit for invalid manual dates.
+Use `?preview=error` and `?preview=empty` to check that each first response clears loading and can be retried. Use `?default` to verify the default marker in both table densities and the list's Clear search action.
 
 Proration form validation and event interactions are covered by
 `src/screens/finance/policies/hooks/useProrationPolicyForm.test.ts` and
@@ -527,6 +541,10 @@ Use `e2e/fixtures/proration-policy` in the in-app browser for desktop/mobile cre
 and read-only View checks. Confirm the View drawer shows the fee-head rules and header
 dismissal without editing, simulation, or version/audit controls. Its create/update API
 is an in-memory fixture that leaves financial records untouched.
+
+Open `/?review` in the same fixture to exercise Refund and Proration creation with duplicate
+fee-head names across categories. Check the locked first-active default, compact Status menu,
+Proration fields at desktop and mobile widths, and Submit progress during the delayed save.
 
 Run `node node_modules/@playwright/test/cli.js test --config e2e/finance/configuration-section-scroll.config.ts` for Fee Head Configuration and Payment Term Installment Schedule scrolling regressions. Verify short and long lists, first/last-item access, stable section controls and footer positions during internal scrolling, retained expansion, and new-installment focus. The fixtures render production drawers with synthetic responses; these checks do not establish backend persistence or authorization.
 
@@ -681,6 +699,11 @@ a signed-in API-backed smoke test in the target academic year before deployment 
 Backend suites independently cover current/archived copy names, default-source cloning,
 repeated clone-code uniqueness, normalized names, and Status ordering before pagination.
 Existing historical duplicate records are preserved; no reconciliation migration is included.
+
+Run the Payment Term version dialog with `e2e/finance/payment-term-version.config.ts`.
+The fixture checks cancellation and the future-use save on desktop and mobile.
+The real Collection Policy browser scenario in `e2e/collection-policy-real` checks that an edit
+creates a version for future use and keeps the existing published fee structure.
 
 ## Finance list and request regressions
 
@@ -902,3 +925,10 @@ Coverage includes server status identities, creator/View-only restrictions, scop
 The actual workspace can be inspected through `e2e/fixtures/adjustment-workspace/vite.config.mts`. Build and preview it using that fixture's README. Synthetic requests and account switches remain in memory and do not prove backend authorization or ledger mutation. Check the create form, drawer, allocation and review tables, filters/search, failed-save retention, Retry, dirty-close/Back, creator versus reviewer, View-only access, table scroll ownership, both themes and 390×844 / 768×1024 / 1440×900 layouts.
 
 Backend header-status matching is covered by `DirectFinanceTableFilterApi_Tests.Adjustment_status_criteria_and_search_match_the_displayed_state`.
+
+
+## Finance list loading regression
+
+Run the RefundWorklist.edit, ChargesTable, AdjustmentTable.query, StudentConcessionTable and FinanceClassDivisionFilter component suites after changing list request states. They cover first-load unknown counts, loaded zeroes, retained counts while switching status, academic-scope resets, table skeleton flags and dependent-select loaders. Keep useFinanceAcademicFilters tests in the same focused run for scope gating.
+
+The [manually delayed fixture](../../e2e/fixtures/finance-list-loading/README.md) renders all four production lists with synthetic data. In the in-app browser check initial '-' badges and skeletons, resolved counts including zero, pending status switches, same-scope refresh, medium changes, dropdown loader release, both themes and narrow/tablet/desktop widths. No finance mutation is required.

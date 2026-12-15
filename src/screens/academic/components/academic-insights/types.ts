@@ -19,6 +19,7 @@ export type AcademicInsightChart = {
   values: number[];
   seriesName: string;
   valueSuffix?: string;
+  formatValue?: (value: number) => string;
   max?: number;
   summary?: { label: string; value: number }[];
   emptyMessage?: string;

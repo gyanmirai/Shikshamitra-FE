@@ -2,8 +2,10 @@
 
 import type { RootState, AppDispatch } from 'src/redux/store';
 
+import { LoadingButton } from '@mui/lab';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { useBoolean } from 'src/hooks/use-boolean';
 import { useMemo, useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import CancelButton from 'src/components/cancel-button';
@@ -11,24 +13,25 @@ import SubmitButton from 'src/components/submit-button';
 import { shikshaMitraToast } from 'src/components/toast';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { Box, Stack, Skeleton, Typography } from '@mui/material';
-import { academicPermissions } from 'src/constants/academic-menu';
+import { ConfirmDialog } from 'src/components/confirm-dialog';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { Box, Alert, Stack, Button, Skeleton, Typography } from '@mui/material';
+import { academicPaths, academicPermissions } from 'src/constants/academic-menu';
 import {
   seatAllocationApi,
   useGetExamRoomsQuery,
   useGetExamDivisionsQuery,
   useGetSeatingPlanDraftQuery,
+  useGetSeatingPlanScopesQuery,
   usePublishSeatingPlanMutation,
   useFinalizeSeatingPlanMutation,
   useGetSeatAllocationStudentsQuery,
-  useLazyDownloadSeatingPrintPdfQuery,
-  useLazyDownloadSeatingPrintExcelQuery,
 } from 'src/redux/academicAPI/ExaminationApi/ScheduleExamApi/seat-allocationApi';
 
 import { validateSeatingDraft } from '../utils/validate';
 import { getUsableSeatCount } from '../utils/room-layout';
+import SeatingExportActions from '../components/common/SeatingExportActions';
 import StudentExceptionList from '../components/review/StudentExceptionList';
 import RoomAllocationSummary from '../components/review/RoomAllocationSummary';
 import SeatingReadinessBanner from '../components/review/SeatingReadinessBanner';
@@ -45,15 +48,6 @@ interface Props {
   onBackToAllocation?: () => void;
 }
 
-function triggerBlobDownload(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
 export default function SeatingReviewPage({
   examId,
   standardId,
@@ -66,12 +60,21 @@ export default function SeatingReviewPage({
   const { permissions } = useSelector((state: RootState) => state.auth);
   const seatAllocationBase = academicPermissions.examination.seatAllocation;
   const canFinalize = hasGrantedPermission(permissions, `${seatAllocationBase}.Finalize`);
+  const canPublish = hasGrantedPermission(permissions, `${seatAllocationBase}.Publish`);
+  const publishConfirm = useBoolean();
   const canPrint = hasGrantedPermission(permissions, `${seatAllocationBase}.Print`);
   const dispatch = useDispatch<AppDispatch>();
   const searchParams = useSearchParams();
   const searchDivisionId = searchParams.get('divisionId') || '';
   const searchRoomIdsParam = searchParams.get('roomIds') || '';
-  const seatingPlanId = drawerSeatingPlanId || searchParams.get('seatingPlanId') || '';
+  const requestedPlanId = drawerSeatingPlanId || searchParams.get('seatingPlanId') || '';
+  const {
+    currentData: scopes,
+    isFetching: isScopeFetching,
+    isError: isScopeError,
+    refetch: retryScope,
+  } = useGetSeatingPlanScopesQuery({ examId }, { skip: !examId || Boolean(requestedPlanId) });
+  const seatingPlanId = requestedPlanId || scopes?.items?.[0]?.seatingPlanId || '';
 
   /**
    * Memoization Justification:
@@ -86,6 +89,8 @@ export default function SeatingReviewPage({
   const [rooms, setRooms] = useState<SeatingRoomLayout[]>([]);
   const [assignments, setAssignments] = useState<SeatingAssignment[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [layoutError, setLayoutError] = useState(false);
+  const [layoutAttempt, setLayoutAttempt] = useState(0);
 
   // ── Mutations via useQueryAndMutation (skill § 4.2) ───────────────────
   const [finalizeSeatingPlan, { isLoading: isFinalizing }] = useQueryAndMutation({
@@ -98,16 +103,6 @@ export default function SeatingReviewPage({
     currentQueryAndMutation: usePublishSeatingPlanMutation,
   });
 
-  const [downloadPdf, { isFetching: isDownloadingPdf }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useLazyDownloadSeatingPrintPdfQuery,
-  });
-
-  const [downloadExcel, { isFetching: isDownloadingExcel }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useLazyDownloadSeatingPrintExcelQuery,
-  });
-
   // ── Queries via useQueryAndMutation (skill § 4.1) ─────────────────────
   const {
     data: planDraftData,
@@ -117,7 +112,7 @@ export default function SeatingReviewPage({
     type: 'query',
     currentQueryAndMutation: useGetSeatingPlanDraftQuery,
     params: { examId, seatingPlanId },
-    options: { skip: !examId },
+    options: { skip: !examId || !seatingPlanId },
   });
 
   const {
@@ -128,13 +123,13 @@ export default function SeatingReviewPage({
     type: 'query',
     currentQueryAndMutation: useGetExamDivisionsQuery,
     params: { examId, standardId },
-    options: { skip: !examId || !standardId || !!drawerDivisionId || !!searchDivisionId },
+    options: { skip: !examId || !!drawerDivisionId || !!searchDivisionId },
   });
 
   const divisionId = drawerDivisionId || searchDivisionId || divisionsData?.items?.[0]?.id || '';
 
   // Combined loading flags (skill § 4.4) — isLoading || isFetching always
-  const isPlanDataLoading = isPlanLoading || isPlanFetching;
+  const isPlanDataLoading = isScopeFetching || isPlanLoading || isPlanFetching;
   const isDivisionsDataLoading = isDivisionsLoading || isDivisionsFetching;
 
   /**
@@ -149,7 +144,7 @@ export default function SeatingReviewPage({
     type: 'query',
     currentQueryAndMutation: useGetExamRoomsQuery,
     params: { examId, divisionId, seatingPlanId },
-    options: { skip: !examId || !divisionId },
+    options: { skip: !examId || !divisionId || !seatingPlanId },
   });
 
   const {
@@ -160,12 +155,12 @@ export default function SeatingReviewPage({
     type: 'query',
     currentQueryAndMutation: useGetSeatAllocationStudentsQuery,
     params: { examId, divisionId, seatingPlanId },
-    options: { skip: !examId || !divisionId },
+    options: { skip: !examId || !divisionId || !seatingPlanId },
   });
 
   const isRoomsDataLoading = isRoomsLoading || isRoomsFetching;
   const isStudentsDataLoading = isStudentsLoading || isStudentsFetching;
-  const isLayoutLoading = !loaded || isRoomsDataLoading || isDivisionsDataLoading;
+
 
   /**
    * Memoization Justification:
@@ -185,8 +180,12 @@ export default function SeatingReviewPage({
     [drawerRoomIds, searchRoomIds, planDraftData?.roomIds, roomsData]
   );
 
+  const isLayoutLoading =
+    isRoomsDataLoading || isDivisionsDataLoading || (roomIds.length > 0 && !loaded && !layoutError);
+
   useEffect(() => {
     setLoaded(false);
+    setLayoutError(false);
     if (!examId || !divisionId || roomIds.length === 0 || !roomsData?.items) return;
     let cancelled = false;
 
@@ -215,7 +214,9 @@ export default function SeatingReviewPage({
       setRooms(loadedRooms);
       setAssignments(loadedAssignments);
       setLoaded(true);
-    })();
+    })().catch(() => {
+      if (!cancelled) setLayoutError(true);
+    });
 
     // eslint-disable-next-line consistent-return
     return () => {
@@ -223,7 +224,7 @@ export default function SeatingReviewPage({
     };
     // roomIds is derived fresh from searchParams each render; joining avoids infinite effect loops.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [examId, divisionId, roomsData, dispatch, seatingPlanId, roomIds.join(',')]);
+  }, [examId, divisionId, roomsData, dispatch, seatingPlanId, roomIds.join(','), layoutAttempt]);
 
   const students = useMemo(() => toSeatingStudents(studentsData?.items), [studentsData]);
 
@@ -286,7 +287,10 @@ export default function SeatingReviewPage({
       onBackToAllocation();
       return;
     }
-    router.push(`/academic/seatallocation/${examId}/allocate`);
+    const query = new URLSearchParams();
+    if (divisionId) query.set('divisionId', divisionId);
+    if (seatingPlanId) query.set('seatingPlanId', seatingPlanId);
+    router.push(`/academic/seatallocation/${examId}/allocate?${query}`);
   };
 
   const handleFinalize = async () => {
@@ -315,6 +319,7 @@ export default function SeatingReviewPage({
         seatingPlanId,
         body: { notifyStudents: true, notifyParents: true },
       }).unwrap();
+      publishConfirm.onFalse();
       shikshaMitraToast.success({ message: 'Seating plan published successfully.' });
     } catch (err: unknown) {
       const e = err as {
@@ -331,74 +336,63 @@ export default function SeatingReviewPage({
   };
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', p: 2 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0, minHeight: 0, p: { xs: 1, sm: 2 }, overflowY: 'auto' }}>
       <CustomBreadcrumbs
         sx={{ mb: 1 }}
         heading="Allocation Review"
         isBack
         onBack={handleBack}
         links={[
-          { name: 'Academic', href: '/academic/dashboard' },
+          { name: 'Academics', href: academicPaths.dashboard },
           { name: 'Examination' },
           { name: 'Seating Plan', href: '/academic/seatallocation' },
           { name: 'Review' },
         ]}
       />
 
+      {isScopeError && (
+        <Alert sx={{ mb: 2 }} severity="error" action={<Button size="small" color="inherit" onClick={retryScope}>Retry</Button>}>
+          Could not load the seating plans for this examination.
+        </Alert>
+      )}
       {isPlanDataLoading ? (
         <Skeleton variant="rounded" height={56} sx={{ mb: 2, borderRadius: 1 }} />
-      ) : (
+      ) : !layoutError && roomIds.length > 0 ? (
         <SeatingReadinessBanner
           blockers={validation.blockers.length}
           warnings={validation.warnings.length}
           allocationProgress={allocationProgress}
         />
-      )}
+      ) : null}
 
       {canPrint && (
-        <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
-          <SubmitButton
-            buttonText={isDownloadingPdf ? 'Preparing PDF…' : 'Download Master List (PDF)'}
-            loading={isDownloadingPdf}
-            variant="outlined"
-            type="button"
-            startIcon={<Iconify icon="mdi:file-pdf-box" />}
-            onClick={async () => {
-              try {
-                const blob = await downloadPdf({ examId, seatingPlanId }).unwrap();
-                triggerBlobDownload(blob as Blob, `seating-plan-${examId}.pdf`);
-              } catch {
-                shikshaMitraToast.error({ message: 'Failed to download PDF.' });
-              }
-            }}
+        <Box sx={{ mb: 2 }}>
+          <SeatingExportActions
+            examId={examId}
+            seatingPlanId={seatingPlanId}
+            fileName={planDraftData?.examName ? `${planDraftData.examName} seating list` : 'Examination seating list'}
+            disabled={isPlanDataLoading || !planDraftData}
           />
-          <SubmitButton
-            buttonText={isDownloadingExcel ? 'Preparing Excel…' : 'Download Master List (Excel)'}
-            loading={isDownloadingExcel}
-            variant="outlined"
-            type="button"
-            startIcon={<Iconify icon="mdi:microsoft-excel" />}
-            onClick={async () => {
-              try {
-                const blob = await downloadExcel({ examId, seatingPlanId }).unwrap();
-                triggerBlobDownload(blob as Blob, `seating-plan-${examId}.xlsx`);
-              } catch {
-                shikshaMitraToast.error({ message: 'Failed to download Excel.' });
-              }
-            }}
-          />
-        </Stack>
+        </Box>
       )}
 
       <Typography variant="subtitle1" fontWeight={700} gutterBottom>
         Room Summary
       </Typography>
-      <RoomAllocationSummary rooms={roomSummaries} isLoading={isLayoutLoading} />
+      {layoutError ? (
+        <Alert severity="error" action={<Button size="small" color="inherit" onClick={() => setLayoutAttempt((attempt) => attempt + 1)}>Retry</Button>}>
+          Could not load the seating layout.
+        </Alert>
+      ) : !isLayoutLoading && !roomIds.length ? (
+        <Alert severity="info">Select rooms in allocation to review this seating plan.</Alert>
+      ) : (
+        <RoomAllocationSummary rooms={roomSummaries} isLoading={isLayoutLoading} />
+      )}
 
       <Typography variant="subtitle1" fontWeight={700} sx={{ mt: 3 }} gutterBottom>
         Student Exceptions
       </Typography>
-      {isStudentsDataLoading || isLayoutLoading ? (
+      {layoutError ? null : isStudentsDataLoading || isLayoutLoading ? (
         <Stack spacing={1}>
           {[1, 2, 3].map((i) => (
             <Skeleton key={i} variant="rectangular" height={48} sx={{ borderRadius: 1 }} />
@@ -412,7 +406,7 @@ export default function SeatingReviewPage({
         />
       )}
 
-      <Stack direction="row" spacing={1} sx={{ mt: 3 }}>
+      <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1} sx={{ mt: 3 }}>
         <CancelButton buttonText="Back to Allocation" onClick={handleBack} />
         {!planDraftData?.isLocked ? (
           <SubmitButton
@@ -420,6 +414,9 @@ export default function SeatingReviewPage({
             loading={isFinalizing}
             disabled={
               !canFinalize ||
+              !seatingPlanId ||
+              isLayoutLoading ||
+              layoutError ||
               validation.blockers.length > 0 ||
               allocationProgress < 100 ||
               isFinalizing
@@ -428,23 +425,35 @@ export default function SeatingReviewPage({
             onClick={handleFinalize}
             type="button"
           />
-        ) : (
+        ) : canPublish && planDraftData.status !== 5 ? (
           <SubmitButton
-            buttonText={
-              isPublishing
-                ? 'Publishing…'
-                : planDraftData?.status === 5
-                  ? 'Published'
-                  : 'Publish Seating Plan'
-            }
-            loading={isPublishing}
-            disabled={isPublishing || planDraftData?.status === 5}
-            startIcon={<Iconify icon="solar:eye-bold" />}
-            onClick={handlePublish}
+            buttonText="Publish seating"
+            disabled={isLayoutLoading || layoutError}
+            startIcon={<Iconify icon={GlobalIcons.publish} />}
+            onClick={publishConfirm.onTrue}
             type="button"
           />
-        )}
+        ) : null}
       </Stack>
+      <ConfirmDialog
+        open={publishConfirm.value}
+        onClose={publishConfirm.onFalse}
+        title="Publish Examination Seating?"
+        icon="warning"
+        content="Publishing locks the examination seating. Students and guardians may receive a notification according to the school's rules."
+        action={
+          <LoadingButton
+            size="small"
+            variant="contained"
+            color="inherit"
+            startIcon={<Iconify icon={GlobalIcons.publish} />}
+            loading={isPublishing}
+            onClick={handlePublish}
+          >
+            Publish seating
+          </LoadingButton>
+        }
+      />
     </Box>
   );
 }

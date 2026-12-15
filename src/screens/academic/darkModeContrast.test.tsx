@@ -7,7 +7,6 @@ import { it, expect, describe, beforeEach } from 'vitest';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
 import { CurriculumReportPreviewTable } from './curriculum-management/reports/CurriculumReportPreviewTable';
-import { SubjectImpactStatusCard } from './curriculum-management/setting/subjectCreation/components/SubjectImpactStatusCard';
 import { TeacherEmptyState } from './curriculum-management/subjectAssignment/component/viewDetailComponents/TeacherEmptyState';
 import { CalendarMonthEventsPanel } from './academic-calendar-management/calendarManagement/components/CalendarMonthEventsPanel';
 import { getDayTypeSemanticColor } from './academic-calendar-management/calendarManagement/components/calendarDayTypePresentation';
@@ -25,22 +24,6 @@ function renderInDarkMode(node: React.ReactNode) {
 describe('academic dark-mode contrast surfaces', () => {
   beforeEach(() => {
     document.documentElement.setAttribute('data-mui-color-scheme', 'dark');
-  });
-
-  it('renders readable subject usage status content for both states', () => {
-    const { rerender } = renderInDarkMode(<SubjectImpactStatusCard isInUse />);
-
-    expect(screen.getByText('Impact & System Restrictions')).toBeVisible();
-    expect(screen.getByText('Restricted Deletion')).toBeVisible();
-
-    rerender(
-      <ThemeProvider theme={darkTheme} defaultMode="dark">
-        <SubjectImpactStatusCard isInUse={false} />
-      </ThemeProvider>
-    );
-
-    expect(screen.getByText('Safe to Modify or Delete')).toBeVisible();
-    expect(screen.getByText('Fully Modifiable')).toBeVisible();
   });
 
   it('renders the teaching-staff empty state with explanatory text', () => {

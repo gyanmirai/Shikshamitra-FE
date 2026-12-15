@@ -1,13 +1,25 @@
 import type {
   PaymentTermUsage as Usage,
   PaymentTermDefaultImpact,
+  PaymentTermListItem,
 } from 'src/redux/finance/paymentTerm';
 
-import { Stack, Typography } from '@mui/material';
+import { Box, Paper, Stack, Typography } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
 
 export const assignmentNote =
   'Existing fee structures keep their assigned term. The new default applies only to new fee head assignments.';
+
+export function paymentTermUsage(term: PaymentTermListItem) {
+  const usage = term.usage;
+  return [
+    usage?.feeStructureCount
+      ? { label: 'Fee structures', count: usage.feeStructureCount }
+      : { label: 'Fee head mappings', count: term.referencedStructureCount },
+    { label: 'Fee heads', count: usage?.feeHeadCount ?? 0 },
+    { label: 'Classes', count: usage?.classCount ?? 0 },
+  ];
+}
 
 export function PaymentTermUsageSummary({ usage }: { usage: Usage }) {
   const classes = Array.from(new Set(usage.assignments.map((row) => row.className)));
@@ -30,16 +42,49 @@ export function PaymentTermDefaultSummary({
   version: number;
 }) {
   return (
-    <Stack spacing={1}>
-      <Typography variant="subtitle2">
-        {impact.currentDefaultName
-          ? `${impact.currentDefaultName} · v${impact.currentDefaultVersionNumber ?? '?'}`
-          : 'No current default'}
-        {' → '}
-        {name || 'New payment term'} · v{version}
-      </Typography>
+    <Stack spacing={1.5}>
+      <Paper
+        variant="outlined"
+        sx={{
+          p: 1.5,
+          bgcolor: 'background.neutral',
+          display: 'grid',
+          gap: { xs: 0.75, sm: 1.5 },
+          alignItems: 'center',
+          gridTemplateColumns: { sm: 'minmax(0, 1fr) auto minmax(0, 1fr)' },
+        }}
+      >
+        <Box sx={{ overflowWrap: 'anywhere' }}>
+          <Typography variant="caption" color="text.secondary">
+            Current default
+          </Typography>
+          <Typography variant="subtitle2">
+            {impact.currentDefaultName
+              ? `${impact.currentDefaultName} · v${impact.currentDefaultVersionNumber ?? '?'}`
+              : 'No current default'}
+          </Typography>
+        </Box>
+        <Typography
+          aria-hidden
+          variant="body2"
+          color="text.secondary"
+          sx={{ display: { xs: 'none', sm: 'block' } }}
+        >
+          →
+        </Typography>
+        <Box sx={{ overflowWrap: 'anywhere' }}>
+          <Typography variant="caption" color="text.secondary">
+            New default
+          </Typography>
+          <Typography variant="subtitle2">
+            {name || 'New payment term'} · v{version}
+          </Typography>
+        </Box>
+      </Paper>
       {impact.currentDefaultUsage && <PaymentTermUsageSummary usage={impact.currentDefaultUsage} />}
-      <Typography variant="body2">{assignmentNote}</Typography>
+      <Typography variant="body2" color="text.secondary">
+        {assignmentNote}
+      </Typography>
     </Stack>
   );
 }

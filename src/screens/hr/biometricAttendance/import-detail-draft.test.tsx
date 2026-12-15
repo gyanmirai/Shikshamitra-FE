@@ -5,7 +5,7 @@ import { createTheme } from 'src/theme/create-theme';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
-import { ImportDetailDialog } from './index';
+import { AttendanceImportDetail } from './attendance-import-detail';
 
 const state = vi.hoisted(() => ({
   rows: {} as any,
@@ -130,7 +130,7 @@ const originalRows = () => ({
 });
 const mount = () =>
   render(
-    <ImportDetailDialog
+    <AttendanceImportDetail
       importData={{ id: 'batch' } as any}
       onClose={state.close}
       registerCloseHandler={(handler) => {
@@ -190,7 +190,7 @@ it('locks all query changes and ignores a background result without losing the e
     totalCount: 1,
   };
   state.operational = { currentData: state.rows, isFetching: false };
-  view.rerender(<ImportDetailDialog importData={{ id: 'batch' } as any} onClose={state.close} />);
+  view.rerender(<AttendanceImportDetail importData={{ id: 'batch' } as any} onClose={state.close} />);
   expect(screen.getByTestId('row-1')).toHaveTextContent('Synthetic staff09:00Absent');
   expect(state.table.totalCount).toBe(45);
 });
@@ -201,7 +201,7 @@ it('locks an open time editor, keeps its value on refresh, and cancel releases o
   fireEvent.change(screen.getByLabelText('Edit import time'), { target: { value: '10:25' } });
   expect(state.table.paginationDisabled).toBe(true);
   state.rows = originalRows();
-  view.rerender(<ImportDetailDialog importData={{ id: 'batch' } as any} onClose={state.close} />);
+  view.rerender(<AttendanceImportDetail importData={{ id: 'batch' } as any} onClose={state.close} />);
   expect(screen.getByLabelText('Edit import time')).toHaveValue('10:25');
   fireEvent.click(screen.getByRole('button', { name: 'Cancel In Time edit' }));
   expect(screen.getByTestId('row-1')).toHaveTextContent('09:00Present');

@@ -6,9 +6,8 @@ import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
 import { useState, useCallback } from 'react';
 import { Iconify } from 'src/components/iconify';
-import { Box, Button, Drawer, Divider } from '@mui/material';
+import { Box, Button, Drawer } from '@mui/material';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { DrawerHeader } from 'src/screens/hr/policies/components/HRPolicySharedUI';
 import FinancePolicyDrawerHeader from 'src/screens/finance/policies/components/FinancePolicyDrawerHeader';
 
 import AssignmentWorkflow from './AssignmentWorkflow';
@@ -137,15 +136,13 @@ export default function AssignmentDrawer({
               disabled={busy}
             />
           ) : (
-            <>
-              <DrawerHeader
-                title={title}
-                helpText={`Review the fee structure, policies, fees and service dates before confirming ${students.length > 1 ? 'these assignments' : 'this assignment'}.`}
-                onClose={requestClose}
-                closeDisabled={busy}
-              />
-              <Divider />
-            </>
+            <FinancePolicyDrawerHeader
+              title={title}
+              titleId="fee-assignment-form-title"
+              helpText={`Review the fee structure, policies, fees and service dates before confirming ${students.length > 1 ? 'these assignments' : 'this assignment'}.`}
+              onClose={requestClose}
+              disabled={busy}
+            />
           )}
           {students.length > 0 && academicYearId && (
             <AssignmentWorkflow

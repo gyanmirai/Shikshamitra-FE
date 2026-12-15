@@ -13,12 +13,17 @@ export const maintenanceValidationSchema = yup.object().shape({
     .test(
       'not-future',
       'Service Date cannot be in the future',
-      (value) => value && dayjs(value as dayjs.Dayjs).isSameOrBefore(dayjs(), 'day')
+      (value) => !value || !dayjs(value as dayjs.Dayjs).isAfter(dayjs(), 'day')
     ),
   serviceType: yup
     .array()
     .of(yup.string().required('Service Type is required'))
-    .min(1, 'At least one Service Type is required'),
+    .min(1, 'At least one Service Type is required')
+    .test(
+      'combined-name-length',
+      'Selected service names are too long for one record. Record some services separately.',
+      (services) => !services || services.join(', ').length <= 200
+    ),
   nextServiceDate: yup
     .mixed()
     .nullable()
@@ -30,6 +35,6 @@ export const maintenanceValidationSchema = yup.object().shape({
     .test(
       'not-past-if-set',
       'Next Service Date cannot be in the past',
-      (value) => !value || dayjs(value as dayjs.Dayjs).isSameOrAfter(dayjs(), 'day')
+      (value) => !value || !dayjs(value as dayjs.Dayjs).isBefore(dayjs(), 'day')
     ),
 });

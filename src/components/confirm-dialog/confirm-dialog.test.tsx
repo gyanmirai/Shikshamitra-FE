@@ -11,6 +11,25 @@ import { ConfirmDialog } from './confirm-dialog';
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 
 describe('confirmation dismissal', () => {
+  it('keeps only the header close when a dialog has both close controls', () => {
+    const close = vi.fn();
+    const props = {
+      open: true,
+      title: 'Action blocked',
+      cancelText: 'Close',
+      action: null,
+      onClose: close,
+    };
+    const { rerender } = renderWithProviders(<ConfirmDialog {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    rerender(<ConfirmDialog {...props} showCloseButton />);
+    const dialog = screen.getByRole('dialog', { name: 'Action blocked' });
+    expect(dialog.querySelector('.MuiDialogActions-root')).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(close).toHaveBeenCalledTimes(2);
+  });
+
   it('offers an optional header close action without changing legacy dialogs', () => {
     const close = vi.fn();
     const { rerender } = renderWithProviders(

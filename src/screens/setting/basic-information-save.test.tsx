@@ -43,6 +43,7 @@ it('keeps the edited profile available after a failed save and closes only after
       handleClose={onClose}
       editData={{
         id: 'school-a',
+        name: 'SCHOOL_A',
         adminEmailAddress: 'admin@school.test',
         extraProperties: {
           InstituteName: 'Sample school',

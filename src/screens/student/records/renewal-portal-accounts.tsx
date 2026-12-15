@@ -16,7 +16,7 @@ import {
   Checkbox,
   TextField,
   Typography,
-  LinearProgress,
+  Skeleton,
   FormControlLabel,
 } from '@mui/material';
 import {
@@ -157,7 +157,7 @@ export default function RenewalPortalAccounts({ renewal, onDirtyChange, onBusyCh
   };
   return (
     <FormSectionCard icon="mdi:account-key-outline" title="Required portal accounts">
-      <Stack spacing={1.5}>
+      <Stack spacing={1.5} aria-busy={query.isFetching}>
         {renewal.status === 'Cancelled' ? (
           <Typography variant="body2">
             This renewal was cancelled before activation. Its history remains available.
@@ -180,10 +180,12 @@ export default function RenewalPortalAccounts({ renewal, onDirtyChange, onBusyCh
             Portal account status could not be loaded with your current access.
           </StudentFeedback>
         ) : !options ? (
-          <LinearProgress aria-label="Loading renewal portal accounts" />
+          <Stack spacing={1} role="group" aria-label="Loading renewal portal accounts">
+            <Skeleton variant="rounded" height={40} />
+            <Skeleton variant="text" width="70%" />
+          </Stack>
         ) : (
           <>
-            {query.isFetching && <LinearProgress aria-label="Refreshing renewal portal accounts" />}
             {options.accounts.map((account) => (
               <StudentFeedback
                 notificationKey="STU-0827"

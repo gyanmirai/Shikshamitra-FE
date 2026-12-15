@@ -1,3 +1,6 @@
+import type { AssessmentSession } from 'src/redux/student/admissions/admission-assessment-types';
+
+import { useState } from 'react';
 import { vi, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
@@ -12,6 +15,8 @@ import {
 } from 'src/redux/student/admissions/assessment-test-fixture';
 
 import { AssessmentStudentBookingDrawer } from './assessment-student-booking-drawer';
+
+import type { StudentBookingProps } from './use-assessment-student-booking';
 
 const api = vi.hoisted(() => ({
   preview: vi.fn(),
@@ -102,7 +107,7 @@ beforeEach(() => {
   api.preview.mockResolvedValue(preview);
   api.confirm.mockResolvedValue({ session: api.session, bookedCount: 2 });
 });
-const show = (overrides = {}) =>
+const show = (overrides: Partial<StudentBookingProps> = {}) =>
   render(
     <ThemeProvider theme={createTheme(defaultSettings)}>
       <LocalizationProvider dateAdapter={AdapterDayjs}>
@@ -119,13 +124,55 @@ const show = (overrides = {}) =>
     </ThemeProvider>
   );
 
-it('offers only pre-created sessions and carries the selected students', () => {
-  show({ canCreate: true });
+it('keeps the create action hidden when a selectable session is available', () => {
+  show({ onCreateSession: vi.fn() });
   expect(screen.getByText('Book Session')).toBeVisible();
   expect(screen.getByText('Sweta')).toBeVisible();
   expect(screen.getByText('Nikhil')).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Create Session' })).not.toBeInTheDocument();
-  expect(screen.queryByText('Create & book')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Create session' })).not.toBeInTheDocument();
+});
+
+it('offers a freshly created session for selection while the results still show past sessions', async () => {
+  const user = userEvent.setup();
+  const created = api.session;
+  api.sessions = [{ ...created, id: 'past', startsAt: '2000-01-01T09:00:00Z' }];
+  function Booking() {
+    const [createdSession, setCreatedSession] = useState<AssessmentSession>();
+    return (
+      <AssessmentStudentBookingDrawer
+        rows={students}
+        scopes={[scope]}
+        academicYearId="year"
+        canBook
+        onClose={vi.fn()}
+        onBooked={onBooked}
+        onCreateSession={() => setCreatedSession(created)}
+        createdSession={createdSession}
+      />
+    );
+  }
+  render(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <Booking />
+    </ThemeProvider>
+  );
+  await user.click(screen.getByRole('button', { name: 'Create session' }));
+  expect(screen.getByText('Sweta')).toBeVisible();
+  expect(screen.getByText('Nikhil')).toBeVisible();
+  const session = screen.getByRole('radio', { name: 'Class 10 Entrance Exam' });
+  expect(session).not.toBeChecked();
+  await user.click(session);
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Book 2 students' })).toBeEnabled()
+  );
+  expect(api.confirm).not.toHaveBeenCalled();
+});
+
+it('keeps session creation unavailable in an empty list without the create action', () => {
+  api.sessions = [];
+  show();
+  expect(screen.getByText('Ask a session manager to create one.')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Create session' })).not.toBeInTheDocument();
 });
 
 it('retains a selected session when staff keep editing and closes only after discard', async () => {
@@ -259,7 +306,7 @@ it.each(['Book 2 students', 'Retry'])(
 
 it('explains an existing booking and opens its details without previewing or confirming a duplicate', async () => {
   const onViewBooking = vi.fn();
-  const booked = {
+  const booked: StudentBookingProps['rows'][number] = {
     ...students[0],
     assessment: {
       ...students[0].assessment,
@@ -292,7 +339,7 @@ it('explains an existing booking and opens its details without previewing or con
 });
 
 it('requires explicit removal of an already booked student before booking the eligible student', async () => {
-  const booked = {
+  const booked: StudentBookingProps['rows'][number] = {
     ...students[1],
     assessment: {
       ...students[1].assessment,

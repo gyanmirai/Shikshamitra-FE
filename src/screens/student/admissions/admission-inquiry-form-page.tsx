@@ -109,21 +109,39 @@ export default function AdmissionInquiryFormPage() {
   };
   useEffect(() => {
     if (
+      controller.busy ||
+      formik.isValidating ||
       !formik.submitCount ||
       !validationMessages.length ||
       lastFocusedSubmit.current === formik.submitCount
     )
       return;
     if (hasInterestErrors && !interestExpanded) return;
-    const invalidField = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    const invalidField = formRef.current?.querySelector<HTMLElement>(
+      '[aria-invalid="true"]:not(:disabled):not([aria-disabled="true"]):not([aria-hidden="true"]):not([type="hidden"])'
+    );
     if (!invalidField) return;
-    lastFocusedSubmit.current = formik.submitCount;
     invalidField.focus();
-    invalidField.scrollIntoView({ block: 'center' });
-  }, [formik.submitCount, validationMessages, hasInterestErrors, interestExpanded]);
+    if (document.activeElement !== invalidField) return;
+    lastFocusedSubmit.current = formik.submitCount;
+    invalidField.scrollIntoView?.({ block: 'center' });
+  }, [
+    controller.busy,
+    formik.isValidating,
+    formik.submitCount,
+    validationMessages,
+    hasInterestErrors,
+    interestExpanded,
+  ]);
   const hierarchySelected = Boolean(
     formik.values.boardId && formik.values.mediumId && formik.values.standardId
   );
+  const offeringLookupPending = hierarchySelected && controller.offeringsLoading;
+  const hasOfferingOptions =
+    hierarchySelected &&
+    !controller.offeringsLoading &&
+    !controller.offeringsError &&
+    controller.offerings.length > 0;
 
   const changeHierarchy = (field: 'boardId' | 'mediumId' | 'standardId', value: string) => {
     formik.setFieldValue(field, value);
@@ -217,7 +235,11 @@ export default function AdmissionInquiryFormPage() {
               )}
               <InquiryFormSection
                 title="Admission Interest"
-                columns={3}
+                columns={
+                  !controller.academicLoading && (offeringLookupPending || hasOfferingOptions)
+                    ? 5
+                    : 4
+                }
                 descriptionTooltip={admissionInterestTooltip}
                 icon={GlobalIcons.admissionInterest}
                 expanded={interestExpanded}
@@ -341,7 +363,7 @@ export default function AdmissionInquiryFormPage() {
                   </TextField>
                 </ShakingTextField>
 
-                {hierarchySelected && controller.offeringsLoading && (
+                {offeringLookupPending && (
                   <Box
                     role="status"
                     aria-label="Loading Admission Offerings"
@@ -351,7 +373,7 @@ export default function AdmissionInquiryFormPage() {
                     <Skeleton variant="rounded" height={40} />
                   </Box>
                 )}
-                {hierarchySelected && !controller.offeringsLoading && (
+                {hasOfferingOptions && (
                   <ShakingTextField
                     error={Boolean(formik.touched.offeringId && formik.errors.offeringId)}
                   >
@@ -363,17 +385,9 @@ export default function AdmissionInquiryFormPage() {
                       label="Offering"
                       name="offeringId"
                       value={formik.values.offeringId}
-                      disabled={
-                        controller.busy ||
-                        controller.offeringsError ||
-                        controller.offerings.length === 0
-                      }
+                      disabled={controller.busy}
                       error={Boolean(formik.touched.offeringId && formik.errors.offeringId)}
-                      helperText={
-                        !controller.offeringsError && controller.offerings.length > 0
-                          ? formik.touched.offeringId && formik.errors.offeringId
-                          : undefined
-                      }
+                      helperText={formik.touched.offeringId && formik.errors.offeringId}
                       onBlur={formik.handleBlur}
                       onChange={(event) => {
                         formik.setFieldValue('offeringId', event.target.value);
@@ -410,15 +424,14 @@ export default function AdmissionInquiryFormPage() {
                 {hierarchySelected &&
                   !controller.offeringsLoading &&
                   !controller.offeringsError &&
-                  controller.offerings.length === 0 && (
+                  controller.offerings.length === 0 &&
+                  controller.noOfferingReason && (
                     <StudentFeedback
                       notificationKey="STU-0079"
-                      presentation="persistent"
+                      presentation="toast"
                       severity="warning"
-                      sx={{ gridColumn: '1 / -1' }}
                     >
-                      {controller.noOfferingReason ||
-                        'No Inquiry Offering Is Available for the Selected Class and Admission Period.'}
+                      {controller.noOfferingReason}
                     </StudentFeedback>
                   )}
                 {hierarchySelected && !controller.offeringsLoading && controller.offeringsError && (
@@ -638,7 +651,7 @@ function InquiryFormSection({
   icon?: string;
   description?: string;
   descriptionTooltip?: string;
-  columns?: 2 | 3;
+  columns?: 2 | 4 | 5;
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
   loadingLabel?: string;
@@ -652,6 +665,7 @@ function InquiryFormSection({
       collapsible={!loadingLabel && Boolean(onExpandedChange)}
       expanded={loadingLabel ? true : expanded}
       onExpandedChange={loadingLabel ? undefined : onExpandedChange}
+      contentSx={columns === 5 ? { containerType: 'inline-size' } : undefined}
     >
       {description && (
         <Typography variant="body2" color="text.secondary">
@@ -667,14 +681,17 @@ function InquiryFormSection({
           gridTemplateColumns: {
             xs: 'minmax(0, 1fr)',
             sm: 'repeat(2, minmax(0, 1fr))',
-            md: `repeat(${columns}, minmax(0, 1fr))`,
+            lg: `repeat(${columns === 5 ? 2 : columns}, minmax(0, 1fr))`,
           },
+          ...(columns === 5 && {
+            '@container (min-width: 960px)': { gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' },
+          }),
           gap: 2,
           alignItems: 'start',
         }}
       >
         {loadingLabel
-          ? Array.from({ length: columns * 2 }, (_, index) => (
+          ? Array.from({ length: columns }, (_, index) => (
               <Skeleton
                 key={index}
                 sx={{ ...skeletonReducedMotionSx, mb: 1.5 }}

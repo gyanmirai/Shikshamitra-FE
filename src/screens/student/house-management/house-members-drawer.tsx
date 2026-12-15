@@ -39,7 +39,6 @@ export default function HouseMembersDrawer({
   onSave,
 }: Props) {
   const titleId = useId();
-  const rosterTitleId = useId();
   const exit = useStudentDrawerExit();
   const [editing, setEditing] = useState<House | null>(null);
   const [search, setSearch] = useState('');
@@ -63,7 +62,7 @@ export default function HouseMembersDrawer({
   const close = () => {
     if (!editing) exit.closeAfterExit(onClose);
   };
-  const inset = { xs: 2, sm: 3 };
+  const inset = 2;
 
   return (
     <>
@@ -84,7 +83,7 @@ export default function HouseMembersDrawer({
           direction="row"
           alignItems="center"
           spacing={1}
-          sx={{ px: inset, py: 2, borderBottom: 1, borderColor: 'divider' }}
+          sx={{ px: inset, py: 2, flexShrink: 0, borderBottom: 1, borderColor: 'divider' }}
         >
           <Typography id={titleId} component="h2" variant="h6" sx={{ overflowWrap: 'anywhere' }}>
             {house.name}
@@ -97,20 +96,20 @@ export default function HouseMembersDrawer({
             size="small"
             aria-label={`Close ${house.name}`}
             onClick={close}
-            sx={{ ml: 'auto' }}
+            sx={{ ml: 'auto', flexShrink: 0 }}
           >
             <Iconify icon={GlobalIcons.cancel} />
           </IconButton>
         </Stack>
-        <Stack spacing={2} sx={{ flex: 1, minHeight: 0, overflow: 'hidden', p: inset }}>
+        <Stack spacing={1.5} sx={{ flex: 1, minHeight: 0, overflow: 'hidden', px: inset, py: 1.5 }}>
           <FormSectionCard
             title="House Leader"
             icon={GlobalIcons.assigned}
+            contentSpacing={1}
             descriptionTooltip="Each house has one leader. Only a current member can hold this position."
-          >
-            <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1}>
-              {leaderContent(house.leader, house.canManage)}
-              {canManage && house.canManage && (
+            action={
+              canManage &&
+              house.canManage && (
                 <Button
                   size="small"
                   color="inherit"
@@ -121,97 +120,75 @@ export default function HouseMembersDrawer({
                 >
                   Manage house leader
                 </Button>
-              )}
-            </Stack>
-          </FormSectionCard>
-          <Stack
-            component="section"
-            aria-labelledby={rosterTitleId}
-            spacing={1}
-            sx={{ flex: 1, minHeight: 0, minWidth: 0 }}
+              )
+            }
           >
             <Stack direction="row" alignItems="center" spacing={1}>
-              <Iconify icon={GlobalIcons.family} width={18} />
-              <Typography id={rosterTitleId} component="h3" variant="subtitle1">
-                Visible Students
-              </Typography>
-              <InfoTooltipIcon
-                title="Use a name or GR number to search house members across classes and divisions."
-                label="Visible students information"
-              />
+              {house.leader && (
+                <Iconify
+                  icon={GlobalIcons.admissionStudent}
+                  width={20}
+                  aria-hidden
+                  sx={{ color: 'text.secondary', flexShrink: 0 }}
+                />
+              )}
+              {leaderContent(house.leader, house.canManage)}
             </Stack>
-            <CustomizableTable
-              variant="embedded"
-              tableId="student-house-members"
-              tableTitle="Visible Students"
-              showColumns={false}
-              showExport={false}
-              showFullScreen={false}
-              tableContainerProps={{ 'aria-label': 'Visible students in this house' }}
-              wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
-              columns={columns.map((column) => ({ ...column, isSort: false, isFilter: false }))}
-              data={roster.currentData?.items ?? []}
-              isLoading={roster.isLoading || (roster.isFetching && !roster.currentData)}
-              isRefreshing={roster.isFetching && Boolean(roster.currentData)}
-              error={error}
-              errorContent={
-                error && (
-                  <Alert
-                    severity="error"
-                    action={
-                      <Button size="small" color="inherit" onClick={() => roster.refetch()}>
-                        Retry
-                      </Button>
-                    }
-                  >
-                    {error}
-                  </Alert>
-                )
-              }
-              isSearch
-              searchFieldProps={{
-                placeholder: 'Search name or GR number',
-                inputProps: { 'aria-label': 'Search house members' },
-              }}
-              serverSideSearch
-              searchTerm={search}
-              onServerSearch={(value) => {
-                setSearch(value);
-                setPage(0);
-              }}
-              serverSidePagination
-              page={page}
-              rowsPerPage={pageSize}
-              rowsPerPageOptions={[10, 25, 50, 100]}
-              totalCount={total ?? 0}
-              onServerPagination={(nextPage, nextSize) => {
-                setPage(nextPage - 1);
-                setPageSize(nextSize);
-              }}
-              noDataText={
-                search
-                  ? 'No house members match this search.'
-                  : 'No students are visible in this house.'
-              }
-            />
-          </Stack>
-        </Stack>
-        <Stack
-          direction="row"
-          flexWrap="wrap"
-          justifyContent="flex-end"
-          gap={1}
-          sx={{ px: inset, py: 1.75, borderTop: 1, borderColor: 'divider' }}
-        >
-          <Button
-            size="small"
-            color="inherit"
-            variant="outlined"
-            startIcon={<Iconify icon={GlobalIcons.cancel} />}
-            onClick={close}
-          >
-            Close
-          </Button>
+          </FormSectionCard>
+          <CustomizableTable
+            variant="embedded"
+            tableId="student-house-members"
+            tableTitle="House members"
+            showColumns={false}
+            showExport={false}
+            showFullScreen={false}
+            tableContainerProps={{ 'aria-label': 'House members' }}
+            wrapperProps={{ sx: { flex: 1, minWidth: 0, minHeight: 0 } }}
+            columns={columns.map((column) => ({ ...column, isSort: false, isFilter: false }))}
+            data={roster.currentData?.items ?? []}
+            isLoading={roster.isLoading || (roster.isFetching && !roster.currentData)}
+            isRefreshing={roster.isFetching && Boolean(roster.currentData)}
+            error={error}
+            errorContent={
+              error && (
+                <Alert
+                  severity="error"
+                  action={
+                    <Button size="small" color="inherit" onClick={() => roster.refetch()}>
+                      Retry
+                    </Button>
+                  }
+                >
+                  {error}
+                </Alert>
+              )
+            }
+            isSearch
+            searchFieldProps={{
+              placeholder: 'Search name or GR number',
+              inputProps: { 'aria-label': 'Search house members' },
+            }}
+            serverSideSearch
+            searchTerm={search}
+            onServerSearch={(value) => {
+              setSearch(value);
+              setPage(0);
+            }}
+            serverSidePagination
+            page={page}
+            rowsPerPage={pageSize}
+            rowsPerPageOptions={[10, 25, 50, 100]}
+            totalCount={total ?? 0}
+            onServerPagination={(nextPage, nextSize) => {
+              setPage(nextPage - 1);
+              setPageSize(nextSize);
+            }}
+            noDataText={
+              search
+                ? 'No house members match this search.'
+                : 'No students are visible in this house.'
+            }
+          />
         </Stack>
       </Drawer>
       {editing && (

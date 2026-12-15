@@ -12,7 +12,7 @@ const presets: { value: NumberingPreset; label: string; example: string; descrip
   {
     value: 'school',
     label: 'School Prefix',
-    example: 'DDVS-001',
+    example: 'SCH-001',
     description: 'Adds your chosen prefix',
   },
   {

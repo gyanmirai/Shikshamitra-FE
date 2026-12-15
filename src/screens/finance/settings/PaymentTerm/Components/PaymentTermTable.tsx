@@ -12,7 +12,9 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import { Stack, Typography, Button, Drawer, Box } from '@mui/material';
 import { DefaultIndicator } from 'src/screens/finance/components/DefaultIndicator';
 import FinancePolicyDrawerHeader from 'src/screens/finance/policies/components/FinancePolicyDrawerHeader';
+
 import { PaymentTermUsageBreakdown } from './PaymentTermUsage';
+import { BOARD_DEFAULT_REPLACEMENT_MESSAGE } from '../paymentTermLabels';
 
 import type { IPaymentTermTableProps } from '../type';
 
@@ -21,10 +23,10 @@ export type PaymentTermDisplayStatus = PaymentTermListItem['status'];
 export const getPaymentTermDisplayStatus = (term: PaymentTermListItem): PaymentTermDisplayStatus =>
   term.status;
 
-const getDeleteDisabledReason = (term: PaymentTermListItem) => {
+export const getDeleteDisabledReason = (term: PaymentTermListItem) => {
+  if (term.isDefault) return BOARD_DEFAULT_REPLACEMENT_MESSAGE;
   if (term.status !== 'Draft') return 'Only draft payment terms can be deleted.';
-  if (term.isDefault) return 'Select another board default before deleting this payment term.';
-  if (term.referencedStructureCount > 0) return 'This payment term is used by a fee structure.';
+  if (term.referencedStructureCount > 0) return 'Replace or remove this payment term in Fee Structure before deleting it. Retain saved student schedules.';
   return undefined;
 };
 
@@ -37,6 +39,7 @@ const statusColor = (status: PaymentTermDisplayStatus): LabelColor => {
 };
 
 const PaymentTermTable: React.FC<IPaymentTermTableProps> = ({
+  emptyAction,
   data,
   loading,
   totalCount,
@@ -74,10 +77,20 @@ const PaymentTermTable: React.FC<IPaymentTermTableProps> = ({
         minWidth: 220,
         sticky: true,
         stickyPosition: 'left',
-        render: (value) => (
-          <Typography variant="subtitle2" fontWeight={600} fontSize="13px">
-            {String(value)}
-          </Typography>
+        render: (value, row) => (
+          <Stack direction="row" spacing={0.75} alignItems="center">
+            <Typography
+              variant="subtitle2"
+              fontWeight={600}
+              fontSize="13px"
+              sx={{ overflowWrap: 'anywhere' }}
+            >
+              {String(value)}
+            </Typography>
+            {row.isDefault && (
+              <DefaultIndicator label="Default payment term" />
+            )}
+          </Stack>
         ),
       },
       {
@@ -130,12 +143,7 @@ const PaymentTermTable: React.FC<IPaymentTermTableProps> = ({
           const term = row as PaymentTermListItem;
           const displayStatus = getPaymentTermDisplayStatus(term);
 
-          return (
-            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-              <Label color={statusColor(displayStatus)}>{displayStatus}</Label>
-              {term.isDefault && <DefaultIndicator label="Default payment term" />}
-            </Stack>
-          );
+          return <Label color={statusColor(displayStatus)}>{displayStatus}</Label>;
         },
       },
       {
@@ -199,6 +207,7 @@ const PaymentTermTable: React.FC<IPaymentTermTableProps> = ({
                       label: 'Archive',
                       icon: 'mdi:archive-outline',
                       disabled: actionLoading,
+                      tooltip: term.isDefault ? BOARD_DEFAULT_REPLACEMENT_MESSAGE : undefined,
                       onClick: () => onArchive(term),
                     },
                   ]
@@ -221,7 +230,7 @@ const PaymentTermTable: React.FC<IPaymentTermTableProps> = ({
                       label: 'Delete',
                       icon: 'solar:trash-bin-trash-bold',
                       color: 'error.main',
-                      disabled: Boolean(deleteTooltip) || actionLoading,
+                      disabled: actionLoading,
                       tooltip: deleteTooltip,
                       onClick: () => onDelete(term),
                     },
@@ -256,11 +265,11 @@ const PaymentTermTable: React.FC<IPaymentTermTableProps> = ({
         getRowAction={(row) =>
           canView
             ? {
-              label: `Open ${row.name || 'record'}`,
-              onClick: () => {
-                onView(row as PaymentTermListItem);
-              },
-            }
+                label: `Open ${row.name || 'record'}`,
+                onClick: () => {
+                  onView(row as PaymentTermListItem);
+                },
+              }
             : undefined
         }
         tableId="payment-term-table"
@@ -282,6 +291,7 @@ const PaymentTermTable: React.FC<IPaymentTermTableProps> = ({
         onServerPagination={onPaginationChange}
         onServerSearch={onSearchChange}
         noDataText="No payment terms found."
+        emptyAction={emptyAction}
         wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
         tableContainerProps={{ sx: { height: '100%' } }}
         searchFieldProps={{ placeholder: 'Search' }}

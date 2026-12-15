@@ -4,28 +4,26 @@ import type { Standards, Organization } from 'src/types/school';
 import dayjs from 'dayjs';
 import { isNaN } from 'lodash';
 import { Add } from '@mui/icons-material';
+import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
 import { Editor } from 'src/components/editor';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
-import { AcademicDateTimePicker as DateTimePicker } from 'src/components/academic-date-picker';
 import { Scrollbar } from 'src/components/scrollbar';
-import { useSelector, useDispatch } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
 import CustomSelect from 'src/components/custom-select';
 import FileUploader from 'src/components/custom-upload';
 import { shikshaMitraToast } from 'src/components/toast';
-import CustomTooltip from 'src/components/custom-tooltip';
 import { LoadingScreen } from 'src/components/loading-screen';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { useRef, useState, useEffect, useCallback } from 'react';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import { CustomStepperWithFormik } from 'src/components/custom-stepper';
 import { Draggable, Droppable, DragDropContext } from '@hello-pangea/dnd';
 import { ResponsiveMultiSelect } from 'src/components/responsiveMultiSelect';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
+import { AcademicDateTimePicker as DateTimePicker } from 'src/components/academic-date-picker';
 import { useGetCoreSubjectsByMediumQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Setting/Core-SubjectApi';
 import { useGetChaptersQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/Chapter-management-api';
 import {
@@ -59,6 +57,7 @@ import {
 
 import { getInitialValues } from './initialValues';
 import { stepValidationSchemas } from './validationSchema';
+import { useExaminationDiscardGuard } from '../../../use-examination-discard-guard';
 
 const QuizInformation = ({ formik }: any) => {
   // State to store all classes/standards for the selected organization
@@ -399,7 +398,7 @@ const QuestionList = ({ questions, onDragEnd, onDeleteQuestion, onEditQuestion }
                 Sr No.
               </TableCell>
               <TableCell sx={{ width: '80px', maxWidth: '80px', whiteSpace: 'nowrap' }}>
-                Question
+                Add question
               </TableCell>
               <TableCell sx={{ width: '80px', maxWidth: '80px', whiteSpace: 'nowrap' }}>
                 Type
@@ -571,10 +570,15 @@ const defaultValues = {
   questionTime: '',
 };
 
-const QuestionForm = ({ onSave, onCancel, initialData = null, formik }: any) => {
+const QuestionForm = ({ onSave, onCancel, onDirtyChange, initialData = null, formik }: any) => {
   // Initialize form state with provided initial data or default values
   const initial = initialData || defaultValues;
   const [formState, setFormState] = useState(initial);
+  const dirty = JSON.stringify(formState) !== JSON.stringify(initial);
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
 
   // Get current question marks and total quiz marks
   const totalMarks = Number(formik.values.totalMarks);
@@ -736,7 +740,6 @@ const QuestionForm = ({ onSave, onCancel, initialData = null, formik }: any) => 
   };
 
   return (
-    <BackPopUpChecked initialValues={initial} currentValues={formState}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, width: '200x' }}>
         <Scrollbar sx={{ p: 2, height: '400px' }}>
           <Grid container spacing={1}>
@@ -920,15 +923,13 @@ const QuestionForm = ({ onSave, onCancel, initialData = null, formik }: any) => 
           </Stack>
         </DialogActions>
       </Box>
-    </BackPopUpChecked>
   );
 };
 
 const QuizBuilder = ({ formik }: any) => {
   // Dialog state for adding new questions
   const addQuestionDialog = useBoolean();
-  const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
-  const dispatch = useDispatch();
+  const [isQuestionDirty, setIsQuestionDirty] = useState(false);
 
   // State to track which question is being edited, storing its index and data
   const [editingQuestion, setEditingQuestion] = useState<{ index: number; data: any } | null>(null);
@@ -973,16 +974,14 @@ const QuizBuilder = ({ formik }: any) => {
 
   // Handler to remove a single file attachment
 
-  const handleClose = (_e: any, isSubmit?: boolean) => {
-    if (isSubmit || (isChanges && window.confirm('Are you sure you want to leave this page?'))) {
-      addQuestionDialog.onFalse();
-      setEditingQuestion(null);
-      dispatch(setIsChanges(false));
-    } else if (!isChanges) {
-      addQuestionDialog.onFalse();
-      setEditingQuestion(null);
-    }
-  };
+  const questionClose = useExaminationDiscardGuard(
+    isQuestionDirty,
+    'Your unsaved changes to this question will be lost.'
+  );
+  const handleClose = () => questionClose.requestNavigation(() => {
+    addQuestionDialog.onFalse();
+    setEditingQuestion(null);
+  });
 
   return (
     <Box sx={{ display: 'flex', gap: 1, flexDirection: 'column' }}>
@@ -1025,7 +1024,7 @@ const QuizBuilder = ({ formik }: any) => {
             onChange={() => {
               formik.setFieldValue('randomOrder', !formik.values.randomOrder);
             }}
-            inputProps={{ 'aria-label': 'controlled' }}
+            inputProps={{ 'aria-label': 'Randomize question order' }}
           />
           <Typography sx={{ mr: 2 }} variant="body2">
             Random Questions
@@ -1045,59 +1044,29 @@ const QuizBuilder = ({ formik }: any) => {
             startIcon={<Add />}
             onClick={() => addQuestionDialog.onTrue()}
           >
-            Question
+            Add question
           </Button>
         </Box>
       )}
 
       <CustomDialog
         maxWidth="sm"
-        open={addQuestionDialog.value}
-        handleClose={addQuestionDialog.onFalse}
-        title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
-            <Typography variant="h5">Add Question</Typography>
-            <CustomTooltip
-              arrow
-              placement="right"
-              sx={{ textAlign: 'justify' }}
-              title="Create a new question by entering the question text, selecting a question type, adding answer options if required, and specifying the correct answer, marks, and time."
-            >
-              <Iconify icon="lucide:info" sx={{ cursor: 'pointer' }} color="info.main" />
-            </CustomTooltip>
-          </Box>
-        }
+        open={addQuestionDialog.value || Boolean(editingQuestion)}
+        handleClose={handleClose}
+        title={editingQuestion ? 'Edit Question' : 'Add Question'}
+        titleInfo="Set the question text, answer, marks, and time limit."
+        guardUnsavedChanges={false}
       >
-        <QuestionForm onSave={handleAddQuestion} onCancel={handleClose} formik={formik} />
+        <QuestionForm
+          key={editingQuestion?.index ?? 'new'}
+          initialData={editingQuestion?.data}
+          onSave={editingQuestion ? handleSaveEdit : handleAddQuestion}
+          onCancel={handleClose}
+          onDirtyChange={setIsQuestionDirty}
+          formik={formik}
+        />
       </CustomDialog>
-
-      <CustomDialog
-        maxWidth="sm"
-        open={!!editingQuestion}
-        handleClose={() => setEditingQuestion(null)}
-        title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
-            <Typography variant="h5">Update Question</Typography>
-            <CustomTooltip
-              arrow
-              placement="right"
-              sx={{ textAlign: 'justify' }}
-              title="Modify the existing question by updating its content, question type, answer options, correct answer, marks, or time duration."
-            >
-              <Iconify icon="lucide:info" sx={{ cursor: 'pointer' }} color="info.main" />
-            </CustomTooltip>
-          </Box>
-        }
-      >
-        {editingQuestion && (
-          <QuestionForm
-            initialData={editingQuestion.data}
-            onSave={handleSaveEdit}
-            onCancel={handleClose}
-            formik={formik}
-          />
-        )}
-      </CustomDialog>
+      {questionClose.confirmation}
 
       {!formik.values.isQuestionUpload ? (
         <QuestionList

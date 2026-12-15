@@ -9,6 +9,10 @@ import { useSession } from 'next-auth/react';
 import { useRouter, usePathname } from 'next/navigation';
 import { preserveNotificationLaunch } from 'src/hooks/notifications/notification-launch';
 import { isWrongWorkspace, workspaceLanding } from 'src/redux/host-tenants/workspace-landing';
+import {
+  isStudentDashboardPath,
+  StudentDashboardSkeleton,
+} from 'src/screens/student/dashboard/components/student-dashboard-skeleton';
 
 import { SplashScreen } from '../loading-screen';
 import SessionInitializationError from './session-initialization-error';
@@ -55,9 +59,13 @@ const AuthRouteLayout = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     if (verifiedIdentity && wrongWorkspace && sessionContext) {
       const landing = workspaceLanding(sessionContext, permissions);
-      const notificationLanding = pathname === '/dashboard' &&
-        sessionContext.accountMode === 'tenant' && sessionContext.setupCompleted === true;
-      router.replace(notificationLanding ? preserveNotificationLaunch(landing, window.location.search) : landing);
+      const notificationLanding =
+        pathname === '/dashboard' &&
+        sessionContext.accountMode === 'tenant' &&
+        sessionContext.setupCompleted === true;
+      router.replace(
+        notificationLanding ? preserveNotificationLaunch(landing, window.location.search) : landing
+      );
     }
   }, [verifiedIdentity, wrongWorkspace, router, sessionContext, permissions, pathname]);
 
@@ -66,7 +74,11 @@ const AuthRouteLayout = ({ children }: { children: React.ReactNode }) => {
       sessionData?.profile?.sub && sessionData?.accessToken && !sessionData?.error;
 
     if (status !== 'loading' && !hasUsableSession) {
-      router.push(pathname === '/dashboard' ? preserveNotificationLaunch('/login', window.location.search) : '/login');
+      router.push(
+        pathname === '/dashboard'
+          ? preserveNotificationLaunch('/login', window.location.search)
+          : '/login'
+      );
     }
   }, [status, sessionData, router, pathname]);
 
@@ -89,7 +101,7 @@ const AuthRouteLayout = ({ children }: { children: React.ReactNode }) => {
         user?.tenantid !== sessionData?.profile?.tenantid ||
         wrongWorkspace))
   ) {
-    return <SplashScreen />;
+    return isStudentDashboardPath(pathname) ? <StudentDashboardSkeleton /> : <SplashScreen />;
   }
 
   if (hasUsableSession && verifiedIdentity) {

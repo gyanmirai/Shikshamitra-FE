@@ -17,9 +17,9 @@ import CustomTooltip from 'src/components/custom-tooltip';
 
 import { FIELD_TYPES } from './form-dialog-model';
 import { parseFieldConfiguration } from './form-field-presets';
+import { isLockedInquiryField } from './inquiry-default-fields';
 import { getAdmissionBuilderFieldHint } from './builder-field-hints';
 import { FormBuilderUnitActions } from './components/form-builder-unit-actions';
-import { isLockedInquiryField, INQUIRY_FIELD_LOCK_HELP } from './inquiry-default-fields';
 
 function fieldPrompt(
   fieldType: number,
@@ -27,7 +27,7 @@ function fieldPrompt(
   placeholder?: string | null,
   locationSelector = false
 ) {
-  if (placeholder) return placeholder;
+  if (placeholder != null) return placeholder;
   if (locationSelector) return `Select ${label.toLowerCase()}`;
   if (fieldType === 5) return 'DD / MM / YYYY';
   if ([6, 7].includes(fieldType)) return `Select ${label.toLowerCase()}`;
@@ -71,13 +71,14 @@ export function FormBuilderField({
     field,
     formik.values.coreFieldPolicyVersion
   );
+  const canReorder = reorderEnabled && !formik.isSubmitting;
   const fieldType = FIELD_TYPES.find(([, value]) => value === field.fieldType)?.[0] ?? 'Field';
-  const name = field.label || `Field ${fieldIndex + 1}`;
+  const name = field.label?.trim() ? field.label : 'Untitled field';
   const fieldHelp = field.helpText || getAdmissionBuilderFieldHint(field.code);
   const compactFourColumnCard = formik.values.fieldsPerRow === 4;
   const sortable = useSortable({
     id: `field:${formik.values.sections[sectionIndex].id}:${field.id}`,
-    disabled: !reorderEnabled,
+    disabled: !canReorder,
   });
   return (
     <Box
@@ -109,7 +110,7 @@ export function FormBuilderField({
         alignItems="flex-start"
         sx={{ p: 0.5, position: 'relative' }}
       >
-        {reorderEnabled && (
+        {canReorder && (
           <CustomTooltip title="Drag to Reorder. With a Keyboard, Press Space, Then Arrow Keys.">
             <IconButton
               size="small"
@@ -137,7 +138,7 @@ export function FormBuilderField({
         <ButtonBase
           id={`field-select-${field.id}`}
           onClick={onSelect}
-          aria-label={`Edit ${name} Field`}
+          aria-label={`${field.inheritedFrom ? 'View' : 'Edit'} ${name} Field`}
           aria-pressed={selected}
           sx={{
             flex: 1,
@@ -157,25 +158,23 @@ export function FormBuilderField({
                 display: 'flex',
                 alignItems: 'center',
                 minHeight: { lg: compactFourColumnCard ? 44 : undefined },
-                pl: { lg: compactFourColumnCard && reorderEnabled ? 5.5 : 0 },
+                pl: { lg: compactFourColumnCard && canReorder ? 5.5 : 0 },
                 pr: { lg: compactFourColumnCard ? 5.5 : 0 },
               }}
             >
               <Typography variant="subtitle2" component="span" sx={{ overflowWrap: 'anywhere' }}>
                 {name}
-                {field.required && (
-                  <Box component="span" sx={{ color: 'error.main', ml: 0.5 }} aria-label="Required">
+                {(field.required || field.inheritedFrom?.sourceRequired) && (
+                  <Box
+                    component="span"
+                    sx={{ color: 'error.main', ml: 0.5 }}
+                    aria-label={field.required ? 'Required' : 'Required in Inquiry'}
+                    title={field.required ? undefined : 'Required in Inquiry'}
+                  >
                     *
                   </Box>
                 )}
               </Typography>
-              {locked && onMove && (
-                <Iconify
-                  icon="mdi:lock-outline"
-                  width={14}
-                  sx={{ ml: 0.75, color: 'text.secondary' }}
-                />
-              )}
             </Box>
             <Stack
               direction="row"
@@ -220,7 +219,7 @@ export function FormBuilderField({
           </Stack>
         </ButtonBase>
         <Box
-          className={locked ? undefined : 'admission-field-actions'}
+          className="admission-field-actions"
           sx={{
             width: 44,
             height: 44,
@@ -232,29 +231,17 @@ export function FormBuilderField({
             zIndex: 1,
           }}
         >
-          {locked && !onMove ? (
-            <CustomTooltip title={INQUIRY_FIELD_LOCK_HELP}>
-              <IconButton
-                size="small"
-                aria-label={`Locked ${name} Field`}
-                sx={{ width: 44, height: 44 }}
-              >
-                <Iconify icon="mdi:lock-outline" width={18} />
-              </IconButton>
-            </CustomTooltip>
-          ) : (
-            <FormBuilderUnitActions
-              name={name}
-              unit="field"
-              onEdit={onSelect}
-              onDelete={onDelete}
-              onMove={onMove}
-              moreLabel={locked ? `Locked ${name} Field` : undefined}
-              disabled={formik.isSubmitting}
-              deleteDisabled={Boolean(field.inheritedFrom)}
-              deleteBlockedReason={locked ? INQUIRY_FIELD_LOCK_HELP : deleteBlockedReason}
-            />
-          )}
+          <FormBuilderUnitActions
+            name={name}
+            unit="field"
+            onEdit={onSelect}
+            onDelete={onDelete}
+            onMove={onMove}
+            disabled={formik.isSubmitting}
+            deleteDisabled={locked || Boolean(field.inheritedFrom)}
+            deleteDisabledReason={locked ? 'System field' : undefined}
+            deleteBlockedReason={deleteBlockedReason}
+          />
         </Box>
       </Stack>
     </Box>

@@ -26,7 +26,13 @@ export function useFormBuilderSelection(sections: CreateUpdateAdmissionForm['sec
     rememberSelection(sections, sections[0]?.id ?? null, sections[0]?.fields[0]?.id ?? null)
   );
   const [panel, setPanel] = useState<BuilderPanel>('form');
+  const sectionWithRegistrationField = selection.fieldId
+    ? sections.find((section) =>
+        section.fields.some((field) => field.id === selection.fieldId && !field.inheritedFrom)
+      )
+    : undefined;
   const selectedSection =
+    sectionWithRegistrationField ??
     sections.find((section) => section.id === selection.sectionId) ??
     sections.find(
       (section) =>
@@ -39,7 +45,7 @@ export function useFormBuilderSelection(sections: CreateUpdateAdmissionForm['sec
     sections[0];
   const selectedSectionId = selectedSection?.id ?? null;
   const selectedFieldId =
-    selectedSection?.id === selection.sectionId
+    sectionWithRegistrationField || selectedSection?.id === selection.sectionId
       ? selection.fieldId
       : selection.sourceFormId && selectedSection?.code === selection.sourceSectionCode
         ? (selectedSection.fields.find((field) => field.code === selection.sourceFieldCode)?.id ??

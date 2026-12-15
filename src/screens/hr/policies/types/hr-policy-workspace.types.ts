@@ -62,6 +62,11 @@ export type PolicyOperationState = {
   message: string;
 } | null;
 
+export type RunPolicyOperation = <T>(
+  operation: NonNullable<PolicyOperationState>,
+  task: () => Promise<T>
+) => Promise<T | undefined>;
+
 // --- Audit & Versioning -------------------------------------------------------
 
 export type AuditTarget = {

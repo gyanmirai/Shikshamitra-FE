@@ -20,8 +20,8 @@ export const dashboardPermissions: GrantedPermission[] = [
 ].map((name) => ({ name, isGranted: true }));
 
 export const dashboardContext: StudentModuleDashboardContext = {
-  mode: 'teacher',
-  displayName: 'Test teacher',
+  mode: 'leadership',
+  displayName: 'Test staff member',
   scopeLabel: 'Your assigned academic scope',
   sections: ['records', 'attendance', 'admissions'],
   myStudents: [],

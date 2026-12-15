@@ -4,6 +4,7 @@ import type { RootState } from 'src/redux/store';
 import type { Board, Medium, Division, Standards, Organization } from 'src/types/school';
 
 import dayjs from 'dayjs';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
@@ -14,6 +15,7 @@ import CustomTooltip from 'src/components/custom-tooltip';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { useLazyGetFilterStudentsQuery } from 'src/redux/student';
+import { renderFinanceStudentOptionLabel } from 'src/screens/finance/components/FinanceStudentOption';
 import { ResponsiveMultiSelect } from 'src/components/responsiveMultiSelect';
 import { Box, Grid, Card, Button, TextField, Autocomplete } from '@mui/material';
 import {
@@ -405,7 +407,9 @@ const ReceiptListAdvance = () => {
       { id: 'all', name: 'All' },
       ...(students || []).map((s: any) => ({
         id: s.id,
-        name: `${s.firstName} ${s.lastName}`,
+        name: formatStudentName(s.firstName, s.lastName),
+        grNo: s.grNo ?? s.grNumber,
+        rollNo: s.rollNo,
       })),
     ],
     [students]
@@ -827,6 +831,7 @@ const ReceiptListAdvance = () => {
                     <ResponsiveMultiSelect
                       label="Students *"
                       options={studentList}
+                      renderOptionLabel={renderFinanceStudentOptionLabel}
                       getOptionLabel={(o) => o.name}
                       getOptionValue={(o) => o.id}
                       disabled={!formik.values.divisions.length}

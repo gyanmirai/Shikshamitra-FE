@@ -20,7 +20,6 @@ export function getAssessmentSchedulingUrl(
   currentParams: URLSearchParams
 ) {
   const params = new URLSearchParams({
-    assessmentTab: 'sessions',
     assessmentScope: assessmentScopeKey(scope),
   });
   const returnParams = new URLSearchParams(currentParams.get('returnTo')?.split('?')[1] ?? '');

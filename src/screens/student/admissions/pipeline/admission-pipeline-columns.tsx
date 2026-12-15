@@ -1,13 +1,16 @@
 import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { AdmissionPipelineItem } from 'src/redux/student/admissions/admission-pipeline-api';
 
-import { Checkbox } from '@mui/material';
+import NextLink from 'next/link';
 import { Label } from 'src/components/label';
+import { Link, Checkbox } from '@mui/material';
+import CustomTooltip from 'src/components/custom-tooltip';
 import { TableOverflowText } from 'src/components/customizabaleTable/components/TableOverflowText';
 
+import { formatAdmissionReference } from '../admission-reference';
 import { PIPELINE_ACTIVE_STATUSES } from './admission-pipeline-state';
-import { AdmissionPipelineRowActions } from './admission-pipeline-row-actions';
 import { renderPipelineStep, renderPipelineFollowUps } from './admission-pipeline-row-content';
+import { followPipelineLink, AdmissionPipelineRowActions } from './admission-pipeline-row-actions';
 import {
   getAdmissionApplicationStatusColor,
   getAdmissionApplicationStatusLabel,
@@ -23,25 +26,44 @@ export type PipelineRowSelection = {
 };
 
 export function buildAdmissionPipelineColumns(
-  applicationUrl: (id: string, assessmentAction?: 'book') => string,
-  onOpen?: (id: string, assessmentAction?: 'book') => void,
+  applicationUrl: (id: string) => string,
+  onOpen?: (id: string) => void,
   selection?: PipelineRowSelection,
-  onPrint?: (id: string) => void
+  onPrint?: (id: string) => void,
+  onOpenHistory?: (id: string) => void
 ): IColumn[] {
+  const actionWidth = onPrint && onOpenHistory ? 164 : onPrint || onOpenHistory ? 112 : 64;
   const columns: IColumn[] = [
     {
       id: 'applicantName',
       label: 'Student Name',
+      rowHeader: true,
       sticky: true,
       stickyOnMobile: false,
       minWidth: 170,
       maxWidth: 240,
       isSort: true,
-      render: (value) => (
-        <TableOverflowText variant="body2" fontWeight={600}>
-          {String(value)}
-        </TableOverflowText>
-      ),
+      render: (value, row) => {
+        const name = String(value);
+        const reference = formatAdmissionReference(row.applicationNumber);
+        return (
+          <CustomTooltip title={name} arrow>
+            <Link
+              component={NextLink}
+              href={applicationUrl(row.id)}
+              onClick={(event) => followPipelineLink(event, onOpen && (() => onOpen(row.id)))}
+              aria-label={`Open ${name} (${reference})`}
+              underline="hover"
+              color="text.primary"
+              variant="body2"
+              noWrap
+              sx={{ display: 'block', fontWeight: 600 }}
+            >
+              {name}
+            </Link>
+          </CustomTooltip>
+        );
+      },
     },
     {
       id: 'applicationNumber',
@@ -103,6 +125,20 @@ export function buildAdmissionPipelineColumns(
       width: 140,
       sticky: true,
       stickyPosition: 'right',
+      headerSx: {
+        // Keep the divider visible when the pinned header covers the previous column's edge.
+        'th + &::before': {
+          content: '""',
+          position: 'absolute',
+          top: '25%',
+          left: -2,
+          width: '2px',
+          height: '50%',
+          borderRadius: '2px',
+          bgcolor: 'divider',
+          pointerEvents: 'none',
+        },
+      },
       filterType: 'enum',
       isFilter: true,
       enumOptions: PIPELINE_ACTIVE_STATUSES.map((value) => ({
@@ -118,8 +154,8 @@ export function buildAdmissionPipelineColumns(
     {
       id: 'actions',
       label: 'Actions',
-      minWidth: onPrint ? 104 : 64,
-      width: onPrint ? 104 : 64,
+      minWidth: actionWidth,
+      width: actionWidth,
       align: 'left',
       headerAlign: 'left',
       headerSx: { px: { xs: 1, sm: 2 } },
@@ -135,6 +171,7 @@ export function buildAdmissionPipelineColumns(
           applicationUrl={applicationUrl}
           onOpen={onOpen}
           onPrint={onPrint}
+          onOpenHistory={onOpenHistory}
         />
       ),
     },

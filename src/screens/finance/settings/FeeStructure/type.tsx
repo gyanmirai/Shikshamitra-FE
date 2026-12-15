@@ -1,4 +1,5 @@
 import type { FormikProps } from 'formik';
+import type { ReactNode } from 'react';
 import type { FeeMonth } from 'src/enums/fee-collection-type';
 import type { UseBooleanReturn } from 'src/hooks/use-boolean';
 import type { StructureRecord } from 'src/redux/finance/feeStructureWorkspace';
@@ -107,6 +108,7 @@ export interface IFeeStructure {
 }
 
 export interface IFeeStructureTableProps {
+  emptyAction?: ReactNode;
   addFeeStructure: UseBooleanReturn;
   editData: IFeeStructure | null;
   setEditData: (data: IFeeStructure | null) => void;

@@ -162,7 +162,7 @@ describe('Registration effective canvas integration', () => {
   it('shows source context in its original section and keeps it out of the editable draft', async () => {
     const { base } = renderInheritedBuilder({ context: true });
     expect(screen.getAllByRole('heading', { name: 'Published Inquiry section' })).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Relationship to student Field' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View Relationship to student Field' }));
     expect(state.selectField).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'source-role', readOnly: true })
     );
@@ -236,7 +236,7 @@ describe('Registration effective canvas integration', () => {
 
   it('routes a source question to its locked Inquiry settings', async () => {
     const { sourceField } = renderInheritedBuilder();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Source visit date Field' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View Source visit date Field' }));
     expect(state.selectField).toHaveBeenCalledWith(sourceField);
     expect(screen.queryByRole('textbox', { name: 'Field Label' })).not.toBeInTheDocument();
   });

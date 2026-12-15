@@ -14,15 +14,18 @@ const mocks = vi.hoisted(() => ({
   query: vi.fn(),
   refetch: vi.fn(),
   run: vi.fn(),
+  start: vi.fn(),
   error: vi.fn(),
+  success: vi.fn(),
   dismiss: vi.fn(),
   permissions: { view: true, book: true, attendance: true, results: true, waive: true },
 }));
 vi.mock('src/components/toast', () => ({
-  shikshaMitraToast: { error: mocks.error, dismiss: mocks.dismiss },
+  shikshaMitraToast: { error: mocks.error, success: mocks.success, dismiss: mocks.dismiss },
 }));
 vi.mock('src/redux/student/admissions/admission-assessments-api', () => ({
   useGetApplicationAssessmentQuery: mocks.query,
+  useBookAssessmentAttemptMutation: () => [mocks.start],
 }));
 vi.mock('./use-assessment-permissions', () => ({
   useAssessmentPermissions: () => mocks.permissions,
@@ -39,8 +42,8 @@ vi.mock('react-redux', () => ({
     select({ confirmPopup: { isChanges: false } }),
   useDispatch: () => vi.fn(),
 }));
-vi.mock('./assessment-pipeline-booking-drawer', () => ({
-  AssessmentPipelineBookingDrawer: () => <div role="dialog" aria-label="Book Assessment Slot" />,
+vi.mock('./assessment-pipeline-booking-dialog', () => ({
+  AssessmentPipelineBookingDialog: () => <div role="dialog" aria-label="Book Assessment Slot" />,
 }));
 
 const base: ApplicationAssessment = {
@@ -66,6 +69,7 @@ const stage = {
   definitionStageId: 'definition-1',
   status: 1,
 } as AdmissionApplicationStage;
+
 const query = (data = base, extra = {}) => ({
   currentData: data,
   isLoading: false,
@@ -74,11 +78,12 @@ const query = (data = base, extra = {}) => ({
   refetch: mocks.refetch,
   ...extra,
 });
-const panel = (onComplete = vi.fn(), compact = true) =>
+const panel = (onComplete = vi.fn(), compact = true, refreshHeaderActions?: HTMLElement) =>
   render(
     <ThemeProvider theme={createTheme(defaultSettings)}>
       <ApplicationAssessmentPanel
         compact={compact}
+        refreshHeaderActions={refreshHeaderActions}
         applicationId="application-1"
         admissionOfferingId="offering-1"
         stage={stage}
@@ -91,6 +96,7 @@ const panel = (onComplete = vi.fn(), compact = true) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.start.mockReset();
   mocks.permissions.view = true;
   mocks.permissions.attendance = true;
   mocks.permissions.results = true;
@@ -102,12 +108,51 @@ beforeEach(() => {
 it('keeps empty requirements and start/waive actions visible in compact mode', () => {
   panel();
   expect(screen.getByText('No Assessment Attempt Yet')).toBeVisible();
-  expect(screen.getByText('Attempts')).toBeVisible();
-  expect(screen.getByText(`0 of ${DEFAULT_ASSESSMENT_POLICY.maxAttempts}`)).toBeVisible();
+  expect(screen.queryByText('Assessment attempts and results will appear here.')).not.toBeInTheDocument();
+  expect(screen.queryByText('Attempts')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Waive Assessment' })).toBeEnabled();
   expect(screen.queryByRole('button', { name: 'Discard Result' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Start Assessment' })).toBeEnabled();
+});
+
+it('refreshes from the applicant toolbar and omits the compact pass/fail summary', () => {
+  render(<header aria-label="Student toolbar" />);
+  const toolbar = screen.getByRole('banner', { name: 'Student toolbar' });
+  mocks.query.mockReturnValue(
+    query({ ...base, policy: { ...DEFAULT_ASSESSMENT_POLICY, scoringEnabled: false } })
+  );
+  panel(vi.fn(), true, toolbar);
+
+  const refresh = within(toolbar).getByRole('button', { name: 'Refresh' });
+  expect(screen.getAllByRole('button', { name: 'Refresh' })).toEqual([refresh]);
+  expect(refresh).not.toHaveTextContent('Refresh');
+  expect(screen.queryByText('Pass or fail')).not.toBeInTheDocument();
+  fireEvent.click(refresh);
+  expect(mocks.refetch).toHaveBeenCalledOnce();
+});
+
+it('starts an unscheduled assessment from the applicant panel and opens the result', async () => {
+  const assessment = { ...base, policy: { ...DEFAULT_ASSESSMENT_POLICY, schedulingEnabled: false } };
+  mocks.query.mockReturnValue(query(assessment));
+  mocks.start.mockReturnValue({ unwrap: async () => ({ ...assessment, canRecordResult: true }) });
+  panel();
   fireEvent.click(screen.getByRole('button', { name: 'Start Assessment' }));
-  expect(screen.getByRole('dialog')).toHaveTextContent('Action book');
+  expect(await screen.findByText('Action result')).toBeVisible();
+  expect(mocks.start).toHaveBeenCalledWith({
+    applicationId: 'application-1',
+    stageInstanceId: 'stage-1',
+    concurrencyStamp: 'stamp',
+  });
+});
+
+it('leaves Start Assessment available to retry when the request fails', async () => {
+  mocks.start.mockReturnValue({ unwrap: async () => { throw new Error('Request failed'); } });
+  panel();
+  const start = screen.getByRole('button', { name: 'Start Assessment' });
+  fireEvent.click(start);
+  await waitFor(() => expect(mocks.error).toHaveBeenCalledOnce());
+  expect(start).toBeEnabled();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
 it('removes the redundant start banner while retaining actionable stage blockers', () => {
@@ -246,15 +291,19 @@ it.each([false, true])(
   }
 );
 
-it('opens scheduled booking in the Pipeline drawer without the external scheduling warning', () => {
+it('aligns the compact summary with the actions and opens booking from Book slot', () => {
   mocks.query.mockReturnValue(
     query({ ...base, policy: { ...DEFAULT_ASSESSMENT_POLICY, schedulingEnabled: true } })
   );
   const { rerender } = panel();
   expect(screen.queryByText('Book a slot before the entrance exam')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Go to Assessments' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Book Assessment Slot' })).toBeEnabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Book Assessment Slot' }));
+  const actions = screen.getByRole('group', { name: 'Assessment Actions' });
+  expect(screen.getByText('Pass mark').closest('dl')?.parentElement).toBe(actions.parentElement);
+  expect(screen.queryByRole('button', { name: 'Assessment Information' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Book slot' })).toBeEnabled();
+  expect(screen.queryByRole('dialog', { name: 'Book Assessment Slot' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Book slot' }));
   expect(screen.getByRole('dialog', { name: 'Book Assessment Slot' })).toBeVisible();
   mocks.query.mockReturnValue(
     query({
@@ -417,16 +466,26 @@ it('shows the booked session, school-local date/time and room in the attempt car
   expect(within(card).getByText('3:10 PM–3:15 PM IST')).toBeVisible();
   expect(within(card).getByText('A001')).toBeVisible();
   expect(within(card).getByText('Result Pending')).toHaveClass('mnl__label__root');
+  const details = within(card).getByRole('region', { name: 'Exam Details' });
+  expect(within(details).getByRole('heading', { name: 'Exam Details' })).toBeVisible();
+  expect(within(details).getByText('Date')).toBeVisible();
+  expect(within(details).getByText('Time')).toBeVisible();
+  expect(within(details).getByText('Room')).toBeVisible();
+  expect(within(details).getByText('Attendance')).toBeVisible();
+  expect(within(details).getByRole('button', { name: 'Mark Attempt 1 Present' })).toBeEnabled();
 });
 
-it('keeps a small Save Result action beside marks and submits the same result form', async () => {
+it('keeps one pass mark beside a small Save Result action and submits the same result form', async () => {
   mocks.query.mockReturnValue(query(editable({ canRecordResult: true })));
   panel();
-  const marks = screen.getByRole('textbox', { name: 'Marks / 100' });
-  const save = screen.getByRole('button', {
+  const result = screen.getByRole('region', { name: 'Result' });
+  const marks = within(result).getByRole('textbox', { name: 'Marks / 100' });
+  const save = within(result).getByRole('button', {
     name: 'Save Result for Attempt 1',
   }) as HTMLButtonElement;
   const form = marks.closest('form');
+  expect(within(result).getByText('Pass mark')).toBeVisible();
+  expect(screen.getAllByText(/^Pass mark:?/i)).toHaveLength(1);
   expect(save).toHaveClass('MuiButton-sizeSmall');
   expect(save).toHaveTextContent('Save Result');
   expect(save.form).toBe(form);
@@ -803,10 +862,10 @@ it('hides discard after clearing the only entered subject mark', async () => {
   expect(mocks.run).not.toHaveBeenCalled();
 });
 
-it('restores subject draft marks, requires every mark for submit, and saves partial drafts without continuing', async () => {
+it('restores saved draft marks and requires every subject mark before submitting the result card', async () => {
   const profile = {
     id: 'profile',
-    name: 'Class 1 entrance',
+    name: 'Class 1, Class 10, Class 11, Class 12, Class 2',
     boardId: 'board',
     mediumId: 'medium',
     standardIds: ['class-1'],
@@ -841,22 +900,13 @@ it('restores subject draft marks, requires every mark for submit, and saves part
     canBook: false,
   };
   mocks.query.mockReturnValue(query(assessment));
-  const updated = {
-    ...assessment,
-    attempts: [
-      {
-        ...attempt,
-        concurrencyStamp: 'saved',
-        subjectScores: [
-          { code: 'english', marks: 15.25 },
-          { code: 'maths', marks: null },
-        ],
-      },
-    ],
-  };
-  mocks.run.mockResolvedValue(updated);
   const complete = vi.fn();
   panel(complete);
+  const result = screen.getByRole('region', { name: 'Result' });
+  const submit = within(result).getByRole('button', { name: 'Submit Result' });
+  expect(within(result).queryByRole('button', { name: 'Save Draft' })).not.toBeInTheDocument();
+  expect(within(result).queryByText(profile.name)).not.toBeInTheDocument();
+  expect(within(result).getByText('Overall and Every Subject · Passing: 40')).toBeVisible();
   expect(screen.getByRole('textbox', { name: /English \/ 50/ })).toHaveValue('0');
   expect(screen.getByRole('textbox', { name: /Maths \/ 50/ })).toHaveValue('');
   expect(screen.queryByRole('button', { name: 'Discard Result' })).not.toBeInTheDocument();
@@ -869,14 +919,17 @@ it('restores subject draft marks, requires every mark for submit, and saves part
   fireEvent.change(screen.getByRole('textbox', { name: /English \/ 50/ }), {
     target: { value: '15.25' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Submit Result' }));
+  fireEvent.click(submit);
   await waitFor(() => expect(screen.getByText('Enter Maths marks between 0 and 50')).toBeVisible());
   expect(mocks.run).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }));
+  fireEvent.change(screen.getByRole('textbox', { name: /Maths \/ 50/ }), {
+    target: { value: '24.75' },
+  });
+  fireEvent.click(submit);
   await waitFor(() =>
-    expect(mocks.run).toHaveBeenCalledWith(
-      'resultDraft',
-      expect.objectContaining({ subjectScores: { english: '15.25', maths: '' } }),
+    expect(mocks.run).toHaveBeenCalledExactlyOnceWith(
+      'result',
+      expect.objectContaining({ subjectScores: { english: '15.25', maths: '24.75' } }),
       expect.objectContaining({ canComplete: false })
     )
   );

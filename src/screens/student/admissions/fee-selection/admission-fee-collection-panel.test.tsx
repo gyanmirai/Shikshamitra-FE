@@ -5,18 +5,21 @@ import { it, vi, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
+import { shikshaMitraToast } from 'src/components/toast';
 import { defaultSettings } from 'src/components/settings';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import AdmissionFeeCollectionPanel from './admission-fee-collection-panel';
+import { AdmissionPaymentDraftProvider } from './admission-payment-drafts';
 import { ADMISSION_FEE_COLLECTION_PERMISSIONS } from './admission-fee-collection-permissions';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const mocks = vi.hoisted(() => ({
   summary: vi.fn(),
+  receiptPage: vi.fn(),
   form: vi.fn(),
   prepare: vi.fn(),
   prepareUnwrap: vi.fn(),
@@ -31,9 +34,13 @@ const mocks = vi.hoisted(() => ({
   saveDateUnwrap: vi.fn(),
 }));
 let permissions: { name: string; isGranted: boolean }[] = [];
+let staffId: string;
 vi.mock('react-redux', () => ({
   useSelector: (selector: (state: unknown) => unknown) =>
-    selector({ auth: { permissions }, confirmPopup: { isChanges: false } }),
+    selector({
+      auth: { permissions, user: { sub: staffId, tenantid: 'tenant-1' } },
+      confirmPopup: { isChanges: false },
+    }),
   useDispatch: () => vi.fn(),
 }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden /> }));
@@ -47,11 +54,18 @@ vi.mock('src/components/toast', () => ({
   },
 }));
 vi.mock('src/components/customizabaleTable', () => ({
-  default: ({ data }: { data: { receiptNumber: string }[] }) => (
-    <div aria-label="Fee receipts">
+  default: ({ data, tableTitle, onServerPagination }: {
+    data: { receiptNumber?: string; feeHeadName?: string; id: string }[];
+    tableTitle: string;
+    onServerPagination?: (page: number, size: number) => void;
+  }) => (
+    <div aria-label={tableTitle === 'Receipts' ? 'Fee receipts' : tableTitle}>
       {data.map((row) => (
-        <span key={row.receiptNumber}>{row.receiptNumber}</span>
+        <span key={row.id}>{row.receiptNumber ?? row.feeHeadName}</span>
       ))}
+      {onServerPagination && (
+        <button type="button" onClick={() => onServerPagination(1, 10)}>Next receipt page</button>
+      )}
     </div>
   ),
 }));
@@ -98,6 +112,7 @@ vi.mock('src/screens/finance/FeeCollection/FeeCollectionComponent/FeeCollectionF
 }));
 vi.mock('src/redux/student/admissions/admission-fee-collection-api', () => ({
   useGetAdmissionFeeCollectionSummaryQuery: mocks.summary,
+  useGetAdmissionFeeReceiptPageQuery: mocks.receiptPage,
   useGetAdmissionFeeCollectFormQuery: mocks.form,
   usePrepareAdmissionFeeCollectionMutation: () => [mocks.prepare, { isLoading: false }],
   useCollectAdmissionFeeMutation: () => [mocks.collect, { isLoading: false }],
@@ -128,6 +143,8 @@ const summary: AdmissionFeeCollectionSummary = {
   structureName: 'Class one fees',
   structureRevision: 2,
   totalAmount: 12000,
+  confirmedReceivedAmount: 4000,
+  refundedAmount: 0,
   confirmedPaidAmount: 4000,
   pendingVerificationAmount: 2000,
   outstandingAmount: 6000,
@@ -163,6 +180,8 @@ const renderPanel = (
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.receiptPage.mockReturnValue({ isFetching: false, isError: false });
+  staffId = 'staff-1';
   permissions = Object.values(ADMISSION_FEE_COLLECTION_PERMISSIONS).map((name) => ({
     name,
     isGranted: true,
@@ -439,7 +458,7 @@ it('shows the academic-year default preselected for staff authorized to override
   expect(screen.queryByRole('textbox', { name: /reason/i })).not.toBeInTheDocument();
 });
 
-it('displays full charge by default and after selecting the only no-policy option', async () => {
+it('displays the no-policy option by default and after selecting it', async () => {
   const current = enablePolicySelection();
   mocks.joiningDate.mockReturnValue({
     currentData: { ...current, defaultProrationPolicyVersionId: null, prorationPolicies: [] },
@@ -449,10 +468,10 @@ it('displays full charge by default and after selecting the only no-policy optio
   });
   renderPanel();
   const policy = screen.getByRole('combobox', { name: 'Proration policy' });
-  expect(policy).toHaveTextContent('No policy · Full charge');
+  expect(policy).toHaveTextContent('No proration policy');
   fireEvent.mouseDown(policy);
-  fireEvent.click(await screen.findByRole('option', { name: 'No policy · Full charge' }));
-  expect(policy).toHaveTextContent('No policy · Full charge');
+  fireEvent.click(await screen.findByRole('option', { name: 'No proration policy' }));
+  expect(policy).toHaveTextContent('No proration policy');
   await waitFor(() =>
     expect(mocks.previewDate).toHaveBeenLastCalledWith(
       expect.objectContaining({ prorationPolicyVersionId: null }),
@@ -464,7 +483,7 @@ it('displays full charge by default and after selecting the only no-policy optio
   expect(mocks.collect).not.toHaveBeenCalled();
 });
 
-it('returns from a named policy to visible full charge and sends only null to preparation', async () => {
+it('returns from a named policy to the no-policy option and sends only null to preparation', async () => {
   const current = enablePolicySelection();
   mocks.joiningDate.mockReturnValue({
     currentData: { ...current, defaultProrationPolicyVersionId: null },
@@ -478,8 +497,8 @@ it('returns from a named policy to visible full charge and sends only null to pr
   fireEvent.click(await screen.findByRole('option', { name: /Daily Option · v3/ }));
   expect(policy).toHaveTextContent('Daily Option · v3');
   fireEvent.mouseDown(policy);
-  fireEvent.click(await screen.findByRole('option', { name: 'No policy · Full charge' }));
-  expect(policy).toHaveTextContent('No policy · Full charge');
+  fireEvent.click(await screen.findByRole('option', { name: 'No proration policy' }));
+  expect(policy).toHaveTextContent('No proration policy');
   await waitFor(() =>
     expect(mocks.previewDate).toHaveBeenLastCalledWith(
       expect.objectContaining({ prorationPolicyVersionId: null }),
@@ -497,7 +516,7 @@ it('returns from a named policy to visible full charge and sends only null to pr
   );
 });
 
-it('requires a joining date before collecting fees and keeps deferral available', () => {
+it.each([true, false])('requires a joining date and allows deferral with inline help %s', (showInlineHelp) => {
   const current = editableDate();
   mocks.joiningDate.mockReturnValue({
     currentData: {
@@ -522,11 +541,12 @@ it('requires a joining date before collecting fees and keeps deferral available'
 
   renderPanel({
     stretch: true,
+    showInlineHelp,
     footerAction: <button type="button">Collect later in Onboarding</button>,
   });
 
   const collect = screen.getByRole('button', { name: 'Collect Fees' });
-  expect(screen.getByText('Used to calculate fees and any proration.')).toBeVisible();
+  expect(screen.queryByText('Used to calculate fees and any proration.')).not.toBeInTheDocument();
   expect(collect).toBeDisabled();
   const day = screen.getByRole('spinbutton', { name: 'Day' });
   const month = screen.getByRole('spinbutton', { name: 'Month' });
@@ -568,9 +588,7 @@ it.each(['2026-05-31', '2026-06-01'])(
 
     expect(screen.queryByRole('combobox', { name: 'Proration policy' })).not.toBeInTheDocument();
     expect(
-      await screen.findByText(
-        'Full fees apply because the joining date is on or before the school start date.'
-      )
+      await screen.findByText('The joining date is on or before the school start date.')
     ).toBeVisible();
     expect(
       screen.queryByText(/No active default proration policy is configured/)
@@ -618,13 +636,78 @@ it('shows the read-only reason beside the joining date without repeating the reg
   expect(screen.getByRole('button', { name: 'Collect Fees' })).toBeDisabled();
 });
 
-it('keeps the date picker available with a fee calculation explanation in Payment', () => {
+it('keeps the date picker and its info icon without routine helper text in Payment', () => {
   editableDate();
   renderPanel({ stretch: true });
 
   const details = screen.getByRole('region', { name: 'Payment Details' });
   expect(within(details).getByRole('button', { name: /choose date/i })).toBeEnabled();
-  expect(within(details).getByText('Used to calculate fees and any proration.')).toBeVisible();
+  expect(within(details).getByRole('button', { name: 'About Actual Joining Date' })).toBeVisible();
+  expect(
+    within(details).queryByText('Used to calculate fees and any proration.')
+  ).not.toBeInTheDocument();
+});
+
+it('toasts the missing saved date once per Payment visit, even when a date is prefilled', () => {
+  const current = editableDate();
+  const upcoming = {
+    ...current,
+    joiningDate: null,
+    canPreview: false,
+    academicYearEndDate: '2099-05-31',
+  };
+  mocks.joiningDate.mockReturnValue({ currentData: upcoming, isFetching: false, isError: false });
+  const props = { stretch: true, autoSaveEarlyDate: true, defaultJoiningDateToToday: true };
+  const view = renderPanel(props);
+
+  expect(screen.getByRole('button', { name: 'Collect Fees' })).toBeDisabled();
+  expect(shikshaMitraToast.warning).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: 'Select the actual joining date to calculate fees.',
+    })
+  );
+  view.rerender(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <AdmissionFeeCollectionPanel applicationId="application-1" {...props} />
+    </ThemeProvider>
+  );
+  expect(shikshaMitraToast.warning).toHaveBeenCalledTimes(1);
+  expect(mocks.saveDate).not.toHaveBeenCalled();
+});
+
+it('names the current stage when it prevents the joining date from being entered', () => {
+  const current = editableDate();
+  mocks.joiningDate.mockReturnValue({
+    currentData: {
+      ...current,
+      joiningDate: null,
+      canEdit: false,
+      canPreview: false,
+      lockReason: 'Joining date changes are unavailable at this stage.',
+    },
+  });
+  renderPanel({ stretch: true, currentStageName: 'Document verification' });
+
+  expect(screen.getByRole('button', { name: 'Collect Fees' })).toBeDisabled();
+  expect(shikshaMitraToast.warning).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: 'Complete Document verification before collecting fees.',
+    })
+  );
+});
+
+it('does not toast a stage blocker if an early date is saved and collection is available', () => {
+  const current = editableDate();
+  mocks.joiningDate.mockReturnValue({ currentData: { ...current, canPreview: false } });
+  mocks.summary.mockReturnValue({ currentData: { ...summary, canCollect: true } });
+  renderPanel({
+    stretch: true,
+    autoSaveEarlyDate: true,
+    currentStageName: 'Document verification',
+  });
+
+  expect(screen.getByRole('button', { name: 'Collect Fees' })).toBeEnabled();
+  expect(shikshaMitraToast.warning).not.toHaveBeenCalled();
 });
 
 it('lets staff jump to a month before choosing the joining day', async () => {
@@ -826,7 +909,7 @@ it('shows the academic-year default when it applies no joining-date reduction', 
   expect(screen.queryByRole('combobox', { name: /proration/i })).not.toBeInTheDocument();
 });
 
-it('explains full-charge treatment when no academic-year default is configured', () => {
+it('explains the service-date treatment when no academic-year default is configured', () => {
   mocks.joiningDate.mockReturnValue({
     currentData: {
       joiningDate: '2026-06-02',
@@ -849,7 +932,39 @@ it('explains full-charge treatment when no academic-year default is configured',
   renderPanel();
 
   expect(screen.getByText(/No active default proration policy is configured/)).toBeVisible();
-  expect(screen.getByText(/existing full-charge treatment/)).toBeVisible();
+  expect(screen.getByText(/applicable service dates and published payment terms/)).toBeVisible();
+});
+
+it('moves routine Fees drawer notes to the existing help controls', async () => {
+  const current = editableDate();
+  const lockReason =
+    'Fees have already been prepared. Ask Finance to review a joining date correction.';
+  mocks.joiningDate.mockReturnValue({
+    ...mocks.joiningDate.mock.results.at(-1)?.value,
+    currentData: { ...current, isLocked: true, canEdit: false, canPreview: false, lockReason },
+  });
+  mocks.summary.mockReturnValue({
+    currentData: { ...summary, proration: null, prorationPolicy: null },
+    isLoading: false,
+    isFetching: false,
+    isError: false,
+    refetch: mocks.refetch,
+  });
+  renderPanel({ stretch: true, showStageNotices: false, showInlineHelp: false });
+
+  expect(screen.queryByText(lockReason)).not.toBeInTheDocument();
+  expect(screen.queryByText(/No active default proration policy/)).not.toBeInTheDocument();
+  expect(screen.getByRole('spinbutton', { name: 'Day' })).toHaveAttribute('aria-readonly', 'true');
+  const user = userEvent.setup();
+  await user.hover(screen.getByRole('button', { name: 'About Actual Joining Date' }));
+  expect(await screen.findByRole('tooltip')).toHaveTextContent(lockReason);
+  await user.unhover(screen.getByRole('button', { name: 'About Actual Joining Date' }));
+  await user.hover(screen.getByRole('button', { name: 'Fee Collection Information' }));
+  await waitFor(() =>
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      /applicable service dates and published payment terms/
+    )
+  );
 });
 
 it.each(['summary', 'selection'])(
@@ -909,7 +1024,7 @@ it('does not flash a completed-empty payment state while initial data or cached 
     </ThemeProvider>
   );
   expect(screen.getByRole('status', { name: 'Refreshing Fee Collection' })).toBeVisible();
-  expect(screen.getByText('No payments recorded yet.')).not.toBeVisible();
+  expect(screen.queryByText('No payments recorded yet.')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Collect Fees' })).toBeDisabled();
   expect(mocks.prepare).not.toHaveBeenCalled();
 });
@@ -924,43 +1039,186 @@ it('uses server balances and separates unverified money instead of deriving tota
     screen.getByText('Charges and late fees are shown separately in the collection form.')
   ).toBeInTheDocument();
   expect(screen.getByText(/is awaiting Finance verification/)).toHaveTextContent('2,000');
+  expect(screen.queryByText('Refunds paid')).not.toBeInTheDocument();
   expect(mocks.prepare).not.toHaveBeenCalled();
 });
 
-it('shows the full-year and adjusted Finance totals above the joining date controls', async () => {
+it('labels the retained amount honestly when an older server has no separate refund figures', () => {
+  mocks.summary.mockReturnValue({
+    currentData: { ...summary, confirmedReceivedAmount: undefined, refundedAmount: undefined },
+    isFetching: false,
+  });
+  renderPanel({ stretch: true });
+  expect(screen.getByText('Net confirmed payments').nextElementSibling).toHaveTextContent('4,000');
+  expect(screen.queryByText('Refunds paid')).not.toBeInTheDocument();
+  expect(screen.getByText('Fee balance').nextElementSibling).toHaveTextContent('6,000');
+});
+
+it('shows applied concessions and adjustment credits with the Finance balance', () => {
+  mocks.summary.mockReturnValue({
+    currentData: { ...summary, concessionAmount: 1500, adjustmentCreditAmount: 2500, outstandingAmount: 2000 },
+    isFetching: false,
+  });
+  renderPanel({ stretch: true });
+  expect(screen.getByText('Concessions').nextElementSibling).toHaveTextContent('−₹1,500');
+  expect(screen.getByText('Adjustment credits').nextElementSibling).toHaveTextContent('−₹2,500');
+  expect(screen.getByText('Fee balance').nextElementSibling).toHaveTextContent('₹2,000');
+});
+
+it('loads full receipt history on demand and requests the next page for the same application', () => {
+  mocks.summary.mockReturnValue({
+    currentData: { ...summary, hasMoreReceipts: true },
+    isFetching: false,
+  });
+  mocks.receiptPage.mockReturnValue({
+    currentData: { items: [{ ...summary.receipts[0], receiptNumber: 'FEE-OLDER' }], totalCount: 11 },
+    isFetching: false,
+    isError: false,
+  });
+  renderPanel({ stretch: true });
+  expect(screen.getByText('Latest 10 receipts')).toBeVisible();
+  expect(mocks.receiptPage).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ skip: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'View all receipts' }));
+  expect(mocks.receiptPage).toHaveBeenLastCalledWith(
+    { applicationId: 'application-1', skipCount: 0, maxResultCount: 10 },
+    expect.objectContaining({ skip: false })
+  );
+  expect(screen.getByText('FEE-OLDER')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Next receipt page' }));
+  expect(mocks.receiptPage).toHaveBeenLastCalledWith(
+    { applicationId: 'application-1', skipCount: 10, maxResultCount: 10 },
+    expect.objectContaining({ skip: false })
+  );
+});
+
+it.each([false, true])(
+  'explains a refund without reopening paid fees (workspace=%s)',
+  (stretch) => {
+    mocks.summary.mockReturnValue({
+      currentData: {
+        ...summary,
+        fullYearTotal: 51000,
+        scheduledFeeAmount: 51000,
+        totalAmount: 51000,
+        confirmedReceivedAmount: 51000,
+        refundedAmount: 10500,
+        confirmedPaidAmount: 40500,
+        pendingVerificationAmount: 0,
+        outstandingAmount: 0,
+        isSettled: true,
+        canCollect: false,
+        feeHeads: [
+          {
+            feeHeadId: 'tuition',
+            feeHeadName: 'Tuition',
+            totalAmount: 51000,
+            paidAmount: 40500,
+            refundedAmount: 10500,
+            outstandingAmount: 0,
+            status: 'paid',
+          },
+        ],
+      },
+      isFetching: false,
+    });
+    renderPanel({ stretch });
+
+    expect(screen.getByText('Confirmed payments received').nextElementSibling).toHaveTextContent(
+      '₹51,000'
+    );
+    expect(screen.getByText('Refunds paid').nextElementSibling).toHaveTextContent('−₹10,500');
+    expect(screen.getByText('Net payments retained').nextElementSibling).toHaveTextContent(
+      '₹40,500'
+    );
+    expect(screen.getByText('Fee balance').nextElementSibling).toHaveTextContent('₹0');
+    expect(screen.queryByRole('button', { name: 'Collect Fees' })).not.toBeInTheDocument();
+
+    if (stretch) {
+      fireEvent.click(screen.getByRole('button', { name: 'Expand Fee Breakdown by Head' }));
+      expect(screen.getByText('Retained ₹40,500 · Refunded ₹10,500 · Balance ₹0')).toBeVisible();
+    }
+  }
+);
+
+it('shows the fee calculation in order beside the proration details', async () => {
   const date = editableDate();
   mocks.previewDate.mockReturnValue({
     currentData: {
       joiningDate: date.joiningDate,
+      fullYearTotal: 18000,
       scheduledAmount: 12000,
       reductionAmount: 2027,
       totalAmount: 9973,
-      proration: null,
+      proration: {
+        policyName: 'General Policy',
+        policyVersion: 1,
+        joiningDate: date.joiningDate,
+        chargeStartDate: date.joiningDate,
+        chargeEndDate: '2027-05-31',
+        scheduledAmount: 12000,
+        admissionReduction: 2027,
+        withdrawalCredit: 0,
+        payableAmount: 9973,
+        excessPaidAmount: 0,
+        explanations: [],
+      },
       warnings: [],
     },
     isFetching: false,
     isError: false,
   });
-  renderPanel({ stretch: true });
+  const footer = document.createElement('footer');
+  renderPanel({ stretch: true, actionsElement: footer });
 
-  const totals = screen.getByRole('region', { name: 'Payment Summary' });
+  const totals = screen.getByRole('region', { name: 'Fee Breakdown' });
   await waitFor(() =>
     expect(within(totals).getByText('Full-year fees').nextElementSibling).toHaveTextContent(
-      '12,000'
+      '18,000'
     )
   );
-  expect(within(totals).getByText('2026-2027 · Joining date preview')).toBeVisible();
+  expect(screen.getByText('Fee preview', { exact: true })).toBeVisible();
+  expect(within(footer).getByText('Estimated fee balance').nextElementSibling).toHaveTextContent(
+    '9,973'
+  );
+  expect(within(totals).getByText('Estimated fee balance').nextElementSibling).toHaveTextContent(
+    '9,973'
+  );
+  expect(within(totals).getByText('Joining-date reduction').nextElementSibling).toHaveTextContent(
+    '−₹2,027'
+  );
   expect(
-    within(totals).getByText('Joining date reduction').nextElementSibling
-  ).toHaveTextContent('2,027');
-  expect(
-    within(totals).getByText('Fees after adjustment').nextElementSibling
-  ).toHaveTextContent('9,973');
-  expect(within(totals).getByText('Fee balance').nextElementSibling).toHaveTextContent('9,973');
+    within(totals)
+      .getAllByRole('term')
+      .map((term) => term.textContent)
+  ).toEqual([
+    'Full-year fees',
+    'Scheduled fees for service period',
+    'Joining-date reduction',
+    'Fees after proration',
+    'Confirmed payments',
+    'Estimated fee balance',
+  ]);
+  expect(within(totals).getByText('Fees after proration').nextElementSibling).toHaveTextContent(
+    '9,973'
+  );
+  const details = screen.getByRole('region', { name: 'Proration Details' });
+  expect(totals.parentElement).toBe(details.parentElement);
+  expect(within(details).getByText('General Policy · v1')).toBeVisible();
+  expect(within(details).queryByText('Scheduled fees')).not.toBeInTheDocument();
+  expect(within(details).queryByText('Payable fees')).not.toBeInTheDocument();
+  expect(screen.queryByText(/Charges and late fees are shown separately/)).not.toBeInTheDocument();
   expect(
     totals.compareDocumentPosition(screen.getByRole('region', { name: 'Payment Details' }))
   ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(mocks.prepare).not.toHaveBeenCalled();
+});
+
+it('shows the outstanding Finance balance in the sticky footer for prepared fees', () => {
+  const footer = document.createElement('footer');
+  renderPanel({ stretch: true, actionsElement: footer });
+
+  expect(within(footer).getByText('Fee balance').nextElementSibling).toHaveTextContent('6,000');
+  expect(within(footer).queryByText('Estimated fee balance')).toBeNull();
 });
 
 it('shows the Finance breakdown when fee-head totals are available', () => {
@@ -973,6 +1231,7 @@ it('shows the Finance breakdown when fee-head totals are available', () => {
           feeHeadName: 'Tuition',
           totalAmount: 12000,
           paidAmount: 4000,
+          refundedAmount: 0,
           outstandingAmount: 6000,
           status: 'pendingVerification',
         },
@@ -982,10 +1241,43 @@ it('shows the Finance breakdown when fee-head totals are available', () => {
   });
   renderPanel({ stretch: true });
 
-  fireEvent.click(screen.getByRole('button', { name: 'Expand Fee Breakdown' }));
-  const breakdown = screen.getByRole('region', { name: 'Collapse Fee Breakdown' });
+  fireEvent.click(screen.getByRole('button', { name: 'Expand Fee Breakdown by Head' }));
+  const breakdown = screen.getByRole('region', { name: 'Collapse Fee Breakdown by Head' });
   expect(within(breakdown).getByText('Tuition').nextElementSibling).toHaveTextContent('12,000');
   expect(within(breakdown).getByText('Confirmed ₹4,000 · Balance ₹6,000')).toBeVisible();
+});
+
+it('keeps Finance totals visible while switching the Student Setup fee detail tabs', async () => {
+  mocks.summary.mockReturnValue({
+    currentData: {
+      ...summary,
+      concessionAmount: 2000,
+      feeHeads: [
+        {
+          feeHeadId: 'tuition',
+          feeHeadName: 'Tuition',
+          totalAmount: 12000,
+          paidAmount: 4000,
+          outstandingAmount: 6000,
+          status: 'partial',
+        },
+      ],
+    },
+    isFetching: false,
+  });
+  renderPanel({ stretch: true, studentSetupLayout: true });
+
+  const totals = screen.getByLabelText('Fee totals');
+  expect(within(totals).getByText('Assigned fees').nextElementSibling).toHaveTextContent('12,000');
+  expect(within(totals).getByText('Confirmed payments').nextElementSibling).toHaveTextContent('4,000');
+  expect(within(totals).getByText('Balance due').nextElementSibling).toHaveTextContent('6,000');
+  expect(within(screen.getByRole('tabpanel', { name: 'Fee Breakdown' })).getByText('Tuition')).toBeVisible();
+  await userEvent.click(screen.getByRole('tab', { name: 'Receipts' }));
+  expect(within(screen.getByRole('tabpanel', { name: 'Receipts' })).getByText('FEE-0001')).toBeVisible();
+  expect(screen.queryByText('Tuition')).not.toBeInTheDocument();
+  expect(totals).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Expand Fee Calculation' }));
+  expect(screen.getByText('Concessions').nextElementSibling).toHaveTextContent('2,000');
 });
 
 it.each([false, true])(
@@ -1087,11 +1379,11 @@ it('keeps unknown balances distinct from zero and preserves collection prerequis
   expect(screen.getByRole('group', { name: 'Actual Joining Date' })).toBeVisible();
   expect(screen.getAllByText('Not calculated')).toHaveLength(2);
   expect(screen.getByRole('region', { name: 'Payment Details' })).toBeVisible();
-  expect(screen.getByRole('region', { name: 'Payment Summary' })).toBeVisible();
-  expect(screen.getByRole('region', { name: 'Payment History' })).toBeVisible();
+  expect(screen.getByRole('region', { name: 'Fee Breakdown' })).toBeVisible();
+  expect(screen.queryByRole('region', { name: 'Payment History' })).not.toBeInTheDocument();
   expect(screen.getByText('Confirmed payments').nextElementSibling).toHaveTextContent('₹0');
   expect(screen.getByRole('heading', { name: 'Fee Collection' })).toBeVisible();
-  expect(screen.getByText('No payments recorded yet.')).toBeVisible();
+  expect(screen.queryByText('No payments recorded yet.')).not.toBeInTheDocument();
   expect(
     screen.queryByText('Confirm a published fee structure before collecting fees.')
   ).not.toBeInTheDocument();
@@ -1100,31 +1392,67 @@ it('keeps unknown balances distinct from zero and preserves collection prerequis
   expect(mocks.prepare).not.toHaveBeenCalled();
 });
 
-it('discloses Payment Summary and Payment History independently with the keyboard', async () => {
+it('keeps existing receipts available and discloses them with the keyboard', async () => {
   const user = userEvent.setup();
   renderPanel({ stretch: true });
 
-  const summaryToggle = screen.getByRole('button', { name: 'Collapse Payment Summary' });
-  const historyToggle = screen.getByRole('button', { name: 'Collapse Payment History' });
+  const summaryToggle = screen.getByRole('button', { name: 'Collapse Receipts' });
   expect(summaryToggle).toHaveAttribute('aria-expanded', 'true');
-  expect(historyToggle).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.queryByRole('region', { name: 'Payment History' })).not.toBeInTheDocument();
+  expect(screen.getByText('FEE-0001')).toBeVisible();
 
   summaryToggle.focus();
   await user.keyboard('{Enter}');
-  expect(summaryToggle).toHaveAccessibleName('Expand Payment Summary');
+  expect(summaryToggle).toHaveAccessibleName('Expand Receipts');
   expect(summaryToggle).toHaveFocus();
-  await waitFor(() => expect(screen.getByText('Full-year fees')).not.toBeVisible());
-  expect(screen.getByText('FEE-0001')).toBeVisible();
-
-  historyToggle.focus();
-  await user.keyboard(' ');
+  expect(screen.getByText('Full-year fees')).toBeVisible();
   await waitFor(() => expect(screen.getByText('FEE-0001')).not.toBeVisible());
   expect(screen.getByRole('group', { name: 'Actual Joining Date' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Collect Fees' })).toBeVisible();
 
   await user.click(summaryToggle);
   expect(screen.getByText('Full-year fees')).toBeVisible();
-  expect(historyToggle).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.getByText('FEE-0001')).toBeVisible();
+});
+
+it('places the breakdown and receipts in an external summary without moving collection controls', () => {
+  mocks.summary.mockReturnValue({
+    currentData: {
+      ...summary,
+      feeHeads: [
+        {
+          feeHeadId: 'tuition',
+          feeHeadName: 'Tuition',
+          totalAmount: 12000,
+          paidAmount: 4000,
+          refundedAmount: 0,
+          outstandingAmount: 6000,
+          status: 'pendingVerification',
+        },
+      ],
+    },
+    isFetching: false,
+  });
+  const { container } = render(<div />);
+  const summaryOutlet = container.firstElementChild as HTMLDivElement;
+  renderPanel({ stretch: true, feeSummaryElement: summaryOutlet });
+
+  const collection = screen.getByRole('region', { name: 'Fee Collection' });
+  expect(within(collection).getByRole('group', { name: 'Actual Joining Date' })).toBeVisible();
+  expect(within(collection).getByRole('button', { name: 'Collect Fees' })).toBeVisible();
+  expect(
+    within(collection).queryByRole('region', { name: 'Fee Breakdown' })
+  ).not.toBeInTheDocument();
+  expect(within(collection).queryByRole('region', { name: 'Receipts' })).not.toBeInTheDocument();
+  expect(within(summaryOutlet).getByRole('region', { name: 'Fee Breakdown' })).toBeVisible();
+  expect(
+    within(summaryOutlet).getByRole('button', { name: 'Expand Fee Breakdown by Head' })
+  ).toBeVisible();
+  expect(within(summaryOutlet).getByRole('region', { name: 'Receipts' })).toHaveTextContent(
+    'FEE-0001'
+  );
+  expect(mocks.prepare).not.toHaveBeenCalled();
+  expect(mocks.collect).not.toHaveBeenCalled();
 });
 
 it.each(['loading', 'error'])(
@@ -1256,6 +1584,7 @@ it('prepares only on explicit open, prevents repeated prepare clicks and passes 
     academicYear: summary.academicYear,
   });
   expect(onOpenChange).toHaveBeenCalledWith(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Start saving' }));
   fireEvent.click(screen.getByRole('button', { name: 'Complete payment' }));
   await waitFor(() =>
     expect(mocks.collect).toHaveBeenCalledWith({
@@ -1270,6 +1599,11 @@ it('prepares only on explicit open, prevents repeated prepare clicks and passes 
     })
   );
   await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: 'Collect Fees · Kabir Shah' })
+    ).not.toBeInTheDocument()
+  );
 });
 
 it('preserves the collection entry point after prepare fails and allows a safe retry', async () => {
@@ -1303,127 +1637,345 @@ it('keeps the modal close action unavailable while the reused Finance form is sa
   expect(screen.getByRole('button', { name: /Close/i })).toBeDisabled();
 });
 
-it.each([null, 'existing-unspent-account'])(
-  'asks for configured variable fees before preparation even with account %s',
-  async (accountId) => {
-    mocks.summary.mockReturnValue({
-      currentData: {
-        ...summary,
-        accountId,
-        variableFeeHeads: [
-          {
-            feeHeadId: 'transport',
-            feeHeadName: 'Transport',
-            included: true,
-            isVariable: true,
-            isOptional: true,
-            isOneTime: false,
-            configuredAmount: null,
-            effectiveAmount: null,
-            amountBasis: 'Term coverage',
-            obligation: 0,
-            verification: 'Required',
-          },
-        ],
-      },
-      refetch: mocks.refetch,
-    });
-    renderPanel();
-    fireEvent.click(screen.getByRole('button', { name: 'Collect Fees' }));
-    await screen.findByRole('dialog', { name: 'Set Variable Fee Amounts · Kabir Shah' });
-    expect(mocks.prepare).not.toHaveBeenCalled();
-    const description =
-      'Enter amounts for the variable fee heads configured in Finance. Finance calculates the installments before collection.';
-    expect(screen.queryByText(description)).not.toBeInTheDocument();
-    const dialogHelp = screen.getByRole('button', {
-      name: 'Set Variable Fee Amounts · Kabir Shah information',
-    });
-    // CustomTooltip has a 150ms leave delay and an 800ms fade. Advance its real
-    // timers explicitly instead of racing Testing Library's default 1000ms wait.
-    vi.useFakeTimers();
-    try {
-      act(() => dialogHelp.focus());
-      await act(() => vi.advanceTimersByTimeAsync(1000));
-      expect(screen.getByRole('tooltip')).toHaveTextContent(description);
-      act(() => dialogHelp.blur());
-      await act(() => vi.advanceTimersByTimeAsync(150));
-      await act(() => vi.advanceTimersByTimeAsync(800));
-      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-      const amountHelp = screen.getByRole('button', { name: 'About Transport amount' });
-      act(() => amountHelp.focus());
-      await act(() => vi.advanceTimersByTimeAsync(1000));
-      expect(screen.getByRole('tooltip')).toHaveTextContent(
-        'Full coverage amount; installments follow the Finance payment term.'
-      );
-      act(() => amountHelp.blur());
-      await act(() => vi.advanceTimersByTimeAsync(150));
-      await act(() => vi.advanceTimersByTimeAsync(800));
-      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-    } finally {
-      vi.useRealTimers();
-    }
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to collection' }));
-    expect(await screen.findByText('Enter the total fee for this Fee Head.')).toBeVisible();
-    expect(mocks.prepare).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByRole('textbox', { name: /Transport total for term coverage/ }), {
-      target: { value: '1250.75' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to collection' }));
-    await screen.findByRole('dialog', { name: 'Collect Fees · Kabir Shah' });
-    expect(mocks.prepare).toHaveBeenCalledWith({
-      applicationId: 'application-1',
-      variableFeeHeads: [{ feeHeadId: 'transport', amount: 1250.75, zeroAmountReason: undefined }],
-    });
-  }
-);
-
-it('waits for the exact variable amount preview before confirming date and preparing fees', async () => {
-  editableDate();
+it('disables effective dates before joining and revalidates the range when joining changes', async () => {
+  const current = editableDate();
+  mocks.joiningDate.mockReturnValue({
+    currentData: { ...current, joiningDate: '2027-01-02' },
+    refetch: mocks.refetch,
+  });
+  mocks.previewDate.mockImplementation(({ joiningDate }, { skip }) => ({
+    currentData: skip ? undefined : { joiningDate, totalAmount: 12000, warnings: [] },
+  }));
   mocks.summary.mockReturnValue({
     currentData: {
       ...summary,
-      hasPaymentEvidence: false,
-      receipts: [],
-      canCollect: false,
+      assignmentEditor: {
+        structure: {
+          id: 'structure-1',
+          name: 'Class one fees',
+          revisionNumber: 1,
+          academicYearId: summary.academicYear.id,
+          standardId: 'class-1',
+          total: 12000,
+          heads: [
+            {
+              feeHeadId: 'tuition',
+              feeHeadName: 'Tuition',
+              included: true,
+              isVariable: false,
+              isOptional: false,
+              isOneTime: false,
+              configuredAmount: 12000,
+              effectiveAmount: 12000,
+              obligation: 12000,
+              verification: 'Required',
+            },
+          ],
+        },
+        policyOptions: [],
+        canOverrideDates: true,
+        canOverridePolicies: false,
+        isPrepared: false,
+      },
+    },
+    refetch: mocks.refetch,
+  });
+  renderPanel();
+
+  const rangeLabel = 'Effective start – end date';
+  const range = screen.getByRole('textbox', { name: rangeLabel });
+  const collect = screen.getByRole('button', { name: 'Collect Fees' });
+  fireEvent.click(screen.getByRole('button', { name: `Open calendar for ${rangeLabel}` }));
+  const january = await screen.findByRole('grid', { name: 'January 2027' });
+  expect(within(january).getByRole('gridcell', { name: '1' })).toBeDisabled();
+  expect(within(january).getByRole('gridcell', { name: '2' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+  fireEvent.change(range, { target: { value: '01/01/2027 - 31/01/2027' } });
+  expect(range).toHaveAttribute('aria-invalid', 'true');
+  expect(collect).toBeDisabled();
+
+  fireEvent.change(range, { target: { value: '02/01/2027 - 31/01/2027' } });
+  await waitFor(() => expect(collect).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: /choose date/i }));
+  const joiningCalendar = await screen.findByRole('grid', { name: 'January 2027' });
+  fireEvent.click(within(joiningCalendar).getByRole('gridcell', { name: '12' }));
+  expect(range).toHaveAccessibleDescription('Choose a date on or after the actual joining date.');
+  expect(collect).toBeDisabled();
+
+  fireEvent.change(range, { target: { value: '12/01/2027 - 31/01/2027' } });
+  await waitFor(() => expect(collect).toBeEnabled());
+}, 15000);
+
+it('previews shared assignment policy and monthly inputs before saving on Collect Fees', async () => {
+  editableDate();
+  const head = {
+    feeHeadId: 'transport',
+    feeHeadName: 'Transport',
+    included: true,
+    isVariable: true,
+    isOptional: true,
+    isOneTime: false,
+    configuredAmount: null,
+    effectiveAmount: null,
+    amountBasis: 'CoverageTotal',
+    supportsMonthlyRate: true,
+    obligation: 0,
+    verification: 'Required',
+  };
+  const collectionPolicy = {
+    family: 'collection',
+    policyId: 'collection-policy',
+    versionId: 'default-collection',
+    version: 1,
+    name: 'Standard Collection',
+  };
+  mocks.summary.mockReturnValue({
+    currentData: {
+      ...summary,
+      variableFeeHeads: [head],
+      assignmentEditor: {
+        structure: {
+          id: 'structure-1',
+          name: 'Transport structure',
+          revisionNumber: 1,
+          academicYearId: summary.academicYear.id,
+          standardId: 'class-1',
+          total: 0,
+          heads: [head],
+          policies: [collectionPolicy],
+        },
+        policyOptions: [
+          {
+            ...collectionPolicy,
+            policyId: 'alternate-policy',
+            name: 'Alternate Collection',
+            versionId: 'alternate-collection',
+          },
+        ],
+        canOverrideDates: true,
+        canOverridePolicies: true,
+        isPrepared: false,
+      },
+    },
+    refetch: mocks.refetch,
+  });
+  renderPanel();
+  const collect = screen.getByRole('button', { name: 'Collect Fees' });
+  expect(screen.getByRole('heading', { name: 'Fees & Dates' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Policies' })).toBeVisible();
+  expect(collect).toBeDisabled();
+  const row = screen.getByRole('region', { name: 'Transport' });
+  fireEvent.change(within(row).getByRole('textbox', { name: 'Monthly amount' }), {
+    target: { value: '1250.75' },
+  });
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Collection policy' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Alternate Collection' }));
+  expect(collect).toBeDisabled();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Policy override reason' }), {
+    target: { value: 'Use the approved admission policy' },
+  });
+  expect(mocks.prepare).not.toHaveBeenCalled();
+  expect(mocks.saveDate).not.toHaveBeenCalled();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  await waitFor(() => expect(collect).toBeEnabled());
+  expect(mocks.previewDate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      expectedStructureId: 'structure-1',
+      policies: [{ family: 'collection', versionId: 'alternate-collection' }],
+      variableFeeHeads: [
+        expect.objectContaining({ feeHeadId: 'transport', amount: 1250.75, isMonthlyRate: true }),
+      ],
+    }),
+    { skip: false }
+  );
+  fireEvent.click(collect);
+  await screen.findByRole('dialog', { name: 'Collect Fees · Kabir Shah' });
+  expect(mocks.prepare).toHaveBeenCalledWith(
+    expect.objectContaining({
+      policies: [{ family: 'collection', versionId: 'alternate-collection' }],
+      assignmentPolicyOverrideReason: 'Use the approved admission policy',
+      variableFeeHeads: [
+        expect.objectContaining({ feeHeadId: 'transport', amount: 1250.75, isMonthlyRate: true }),
+      ],
+    })
+  );
+});
+
+it('requires a zero amount reason inline and preserves the draft after failed preparation', async () => {
+  mocks.summary.mockReturnValue({
+    currentData: {
+      ...summary,
+      accountId: 'existing-unspent-account',
+      variableFeeHeads: [
+        {
+          feeHeadId: 'trip',
+          feeHeadName: 'School trip',
+          isVariable: true,
+          isOptional: true,
+          isOneTime: true,
+          included: true,
+        },
+      ],
+    },
+    refetch: mocks.refetch,
+  });
+  mocks.prepareUnwrap.mockRejectedValue({ data: { error: { message: 'Preparation failed.' } } });
+  renderPanel();
+  const collect = screen.getByRole('button', { name: 'Collect Fees' });
+  fireEvent.change(screen.getByRole('textbox', { name: 'School trip amount' }), {
+    target: { value: '0' },
+  });
+  expect(collect).toBeDisabled();
+  const reason = screen.getByRole('textbox', { name: 'Reason for zero amount' });
+  fireEvent.change(reason, { target: { value: 'School covers the trip' } });
+  expect(mocks.prepare).not.toHaveBeenCalled();
+  fireEvent.click(collect);
+  await waitFor(() => expect(mocks.prepare).toHaveBeenCalledOnce());
+  expect(mocks.prepare).toHaveBeenCalledWith({
+    applicationId: 'application-1',
+    variableFeeHeads: [
+      { feeHeadId: 'trip', amount: 0, zeroAmountReason: 'School covers the trip' },
+    ],
+  });
+  expect(await screen.findByText(/Preparation failed|Fees could not be prepared/)).toBeVisible();
+  expect(reason).toHaveValue('School covers the trip');
+  expect(collect).toBeEnabled();
+});
+
+it('leaves a variable amount unsaved when staff choose Collect in Onboarding', () => {
+  const defer = vi.fn();
+  mocks.summary.mockReturnValue({
+    currentData: {
+      ...summary,
       variableFeeHeads: [
         {
           feeHeadId: 'transport',
           feeHeadName: 'Transport',
-          included: true,
           isVariable: true,
           isOptional: true,
-          isOneTime: false,
-          configuredAmount: null,
-          effectiveAmount: null,
-          amountBasis: 'Term coverage',
-          obligation: 0,
-          verification: 'Required',
+          supportsMonthlyRate: true,
+          included: true,
         },
       ],
     },
-    isFetching: false,
-    isError: false,
+    refetch: mocks.refetch,
   });
-  renderPanel();
-  fireEvent.click(screen.getByRole('button', { name: 'Collect Fees' }));
-  await screen.findByRole('dialog', { name: 'Set Variable Fee Amounts · Kabir Shah' });
-  const next = screen.getByRole('button', { name: 'Continue to collection' });
-  expect(next).toBeDisabled();
-  fireEvent.change(screen.getByRole('textbox', { name: /Transport total for term coverage/ }), {
-    target: { value: '1250.75' },
+  renderPanel({
+    stretch: true,
+    footerAction: (
+      <button type="button" onClick={defer}>
+        Collect in Onboarding
+      </button>
+    ),
   });
-  expect(next).toBeDisabled();
-  await waitFor(() => expect(next).toBeEnabled());
-  expect(mocks.previewDate).toHaveBeenCalledWith(
-    {
-      applicationId: 'application-1',
-      joiningDate: '2026-06-02',
-      variableFeeHeads: [{ feeHeadId: 'transport', amount: 1250.75, zeroAmountReason: undefined }],
-    },
-    { skip: false }
-  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Monthly amount' }), {
+    target: { value: '1000' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Collect in Onboarding' }));
+  expect(defer).toHaveBeenCalledOnce();
   expect(mocks.prepare).not.toHaveBeenCalled();
-  fireEvent.click(next);
-  await waitFor(() => expect(mocks.prepare).toHaveBeenCalledOnce());
-  expect(mocks.saveDate).toHaveBeenCalledOnce();
 });
+
+it('offers a direct action when missing variable amounts block collection', () => {
+  const showVariableAmounts = vi.fn();
+  const applicationId = 'application-missing-variable-amount';
+  mocks.summary.mockReturnValue({
+    currentData: {
+      ...summary,
+      applicationId,
+      variableFeeHeads: [
+        {
+          feeHeadId: 'transport',
+          feeHeadName: 'Transport',
+          isVariable: true,
+          included: true,
+          supportsMonthlyRate: true,
+        },
+      ],
+    },
+  });
+  renderPanel({ applicationId, stretch: true, onShowVariableAmounts: showVariableAmounts });
+
+  expect(screen.getByRole('button', { name: 'Collect Fees' })).toBeDisabled();
+  expect(shikshaMitraToast.warning).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: 'Enter the required variable fee amounts.',
+    })
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Enter variable amounts' }));
+  expect(showVariableAmounts).toHaveBeenCalledOnce();
+  expect(mocks.prepare).not.toHaveBeenCalled();
+});
+
+it.each([true, false])(
+  'restores monthly amounts when Payment remounts in the same Admissions session (shared editor: %s)',
+  async (sharedEditor) => {
+    const head = {
+      feeHeadId: 'transport',
+      feeHeadName: 'Transport',
+      included: true,
+      isVariable: true,
+      isOptional: true,
+      isOneTime: false,
+      supportsMonthlyRate: true,
+      effectiveAmount: null,
+    };
+    mocks.summary.mockReturnValue({
+      currentData: {
+        ...summary,
+        variableFeeHeads: [head],
+        assignmentEditor: sharedEditor
+          ? {
+              structure: {
+                id: 'structure-1',
+                revisionNumber: 1,
+                academicYearId: summary.academicYear.id,
+                heads: [head],
+              },
+              isPrepared: false,
+            }
+          : undefined,
+      },
+    });
+    const payment = (scope?: string, structureKey = 'revision-1') => (
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <LocalizationProvider dateAdapter={AdapterDayjs}>
+          <AdmissionPaymentDraftProvider>
+            {scope && (
+              <AdmissionFeeCollectionPanel
+                key={scope}
+                applicationId={scope}
+                draftScope={scope}
+                feeStructureKey={structureKey}
+              />
+            )}
+          </AdmissionPaymentDraftProvider>
+        </LocalizationProvider>
+      </ThemeProvider>
+    );
+    const view = render(payment('application-1'));
+    const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Monthly amount' });
+    fireEvent.change(field(), { target: { value: '1250.75' } });
+    const enteredAmount = field().value;
+    expect(enteredAmount).toContain('1,250.75');
+
+    view.rerender(payment());
+    expect(screen.queryByRole('textbox', { name: 'Monthly amount' })).not.toBeInTheDocument();
+    view.rerender(payment('application-2'));
+    expect(field()).toHaveValue('');
+    view.rerender(payment('application-1'));
+    expect(field()).toHaveValue(enteredAmount);
+    expect(screen.getByRole('button', { name: 'Collect Fees' })).toBeEnabled();
+    expect(mocks.prepare).not.toHaveBeenCalled();
+    expect(mocks.saveDate).not.toHaveBeenCalled();
+
+    view.rerender(payment('application-1', 'revision-2'));
+    expect(field()).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Collect Fees' })).toBeDisabled();
+
+    staffId = 'staff-2';
+    view.rerender(payment('application-1'));
+    expect(field()).toHaveValue('');
+  }
+);

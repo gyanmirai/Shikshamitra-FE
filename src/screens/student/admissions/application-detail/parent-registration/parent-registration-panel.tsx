@@ -14,10 +14,10 @@ import { useRouter } from 'src/routes/hooks';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { useRef, useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { useId, useRef, useState, useEffect } from 'react';
 import { LoadingButton } from 'src/components/loading-button';
 import ShakingTextField from 'src/components/shaking-text-field';
 import ThreeDotsActions from 'src/components/three-dots-actions';
@@ -26,6 +26,7 @@ import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
+import { usePopover, CustomPopover } from 'src/components/custom-popover';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { readableRegistrationValue } from 'src/screens/public/admission-registration/parent-registration-model';
 import {
@@ -38,6 +39,7 @@ import {
   TextField,
   Typography,
   IconButton,
+  ListSubheader,
   DialogActions,
   InputAdornment,
 } from '@mui/material';
@@ -56,7 +58,7 @@ import {
 } from 'src/redux/student/admissions/admission-parent-registration-api';
 
 import { readAdmissionFormValue } from '../../admission-visibility-rules';
-import { formatAssessmentSchedule } from '../../assessments/assessment-date-time';
+import { AdmissionFormToolbarIcon } from '../../form-print/admission-form-toolbar-icon';
 import { ParentRegistrationEmailHistoryDrawer } from './parent-registration-email-history-drawer';
 
 type Action =
@@ -71,7 +73,7 @@ type Action =
   | 'retry-delivery';
 const labels: Record<Action, string> = {
   copy: 'Copy Registration Link',
-  email: 'Update Link',
+  email: 'Update Email',
   send: 'Send Registration Link',
   reactivate: 'Reactivate Registration Link',
   corrections: 'Request Parent Documents',
@@ -82,7 +84,7 @@ const labels: Record<Action, string> = {
 };
 const actionLabels: Record<Action, string> = {
   copy: 'Copy link',
-  email: 'Submit',
+  email: 'Update email',
   send: 'Send link',
   reactivate: 'Reactivate link',
   corrections: 'Request corrections',
@@ -139,6 +141,8 @@ export function ParentRegistrationPanel({
   statusElement?: HTMLElement | null;
   completionStatus?: ReactNode;
 }) {
+  const linkPopover = usePopover();
+  const linkMenuId = useId();
   const [pollingInterval, setPollingInterval] = useState(0);
   const [emailHistoryOpen, setEmailHistoryOpen] = useState(false);
   const query: ReturnType<typeof useGetParentRegistrationQuery> = useQueryAndMutation({
@@ -452,14 +456,6 @@ export function ParentRegistrationPanel({
   if (!context && !loadingContext && !formActions) return null;
   const request = context?.request;
   const inHeader = placement === 'header';
-  const validityDays =
-    action === 'reactivate' ? readLinkValidityDays(formik.values.validityDays) : null;
-  const estimatedExpiry =
-    validityDays === null
-      ? null
-      : formatAssessmentSchedule(
-          new Date(Date.now() + validityDays * millisecondsPerDay).toISOString()
-        );
   const validityError = formik.touched.validityDays ? formik.errors.validityDays : undefined;
   const dialogError =
     error ||
@@ -478,7 +474,7 @@ export function ParentRegistrationPanel({
   const emailChangeBlockedReason = context?.recipients.find(
     (contact) => contact.emailChangeBlockedReason
   )?.emailChangeBlockedReason;
-  const showUpdateLink =
+  const showUpdateEmail =
     canManage && Boolean(editableRecipients.length || emailChangeBlockedReason);
   const primaryDeliveryAction = context?.canRetryDelivery
     ? 'retry-delivery'
@@ -488,13 +484,152 @@ export function ParentRegistrationPanel({
   const recipient = snapshot?.recipients.find(
     (item) => item.relationship === formik.values.recipient
   );
-  const hasMoreActions = Boolean(
-    context &&
-    canManage &&
-    (context.canApply ||
-      context.canRevoke ||
-      context.canTakeover ||
-      (primaryDeliveryAction === 'retry-delivery' && context.canSend))
+  const linkBlocked = disabled || dirty || busy;
+  const deliveryBlockedReason = context?.emailDeliveryBlockedReason;
+  const missingContactHint =
+    context && !context.recipients.some((contact) => contact.canSend) && !request
+      ? 'Save a parent contact with an email address before sending a link.'
+      : undefined;
+  const linkGuidance = [
+    missingContactHint,
+    primaryDeliveryAction ? deliveryBlockedReason : context?.blockedReason,
+  ].filter((message): message is string => Boolean(message));
+  const linkActions = (
+    [
+      {
+        label: 'Reactivate link',
+        icon: 'mdi:link-variant',
+        visible: canManage && canReactivate,
+        disabled: linkBlocked,
+        run: () => open('reactivate'),
+      },
+      {
+        label: 'Copy link',
+        icon: 'mdi:link-variant',
+        visible: showCopyLink,
+        disabled: linkBlocked || !copyAvailable,
+        tooltip: copyAvailable
+          ? undefined
+          : 'The current registration link is unavailable to copy.',
+        run: handleCopyLink,
+      },
+      {
+        label: 'Send email',
+        icon: GlobalIcons.email,
+        visible: canManage && Boolean(primaryDeliveryAction),
+        disabled: linkBlocked || Boolean(deliveryBlockedReason),
+        tooltip: deliveryBlockedReason,
+        run: () => {
+          if (primaryDeliveryAction) open(primaryDeliveryAction);
+        },
+      },
+      {
+        label: 'Update email',
+        icon: GlobalIcons.edit,
+        visible: showUpdateEmail,
+        disabled: !editableRecipients.length || linkBlocked,
+        tooltip: editableRecipients.length
+          ? 'Update the saved email for a parent contact.'
+          : emailChangeBlockedReason,
+        run: () => open('email'),
+      },
+      {
+        label: 'Email history',
+        icon: 'mdi:email-sync-outline',
+        visible: Boolean(request),
+        kind: 'history',
+        run: () => setEmailHistoryOpen(true),
+      },
+      {
+        label: 'Review parent corrections',
+        icon: GlobalIcons.admissionDetails,
+        visible: canManage && Boolean(context?.canApply),
+        disabled: linkBlocked,
+        kind: 'overflow',
+        run: () => open('apply'),
+      },
+      {
+        label: 'Send a new link',
+        icon: GlobalIcons.email,
+        visible:
+          canManage && primaryDeliveryAction === 'retry-delivery' && Boolean(context?.canSend),
+        disabled: linkBlocked || Boolean(deliveryBlockedReason),
+        tooltip: deliveryBlockedReason,
+        kind: 'overflow',
+        run: () => open('send'),
+      },
+      {
+        label: 'Revoke link',
+        icon: GlobalIcons.cancel,
+        visible: canManage && Boolean(context?.canRevoke),
+        disabled: linkBlocked,
+        kind: 'overflow',
+        run: () => open('revoke'),
+      },
+      {
+        label: 'Take over',
+        icon: GlobalIcons.edit,
+        visible: canManage && Boolean(context?.canTakeover),
+        disabled: linkBlocked,
+        kind: 'overflow',
+        run: () => open('takeover'),
+      },
+    ] satisfies {
+      label: string;
+      icon: string;
+      visible: boolean;
+      disabled?: boolean;
+      tooltip?: string | null;
+      kind?: 'history' | 'overflow';
+      run: () => void;
+    }[]
+  ).filter((item) => item.visible);
+  const overflowActions = linkActions.filter((item) => item.kind === 'overflow');
+  const menuItem = (item: (typeof linkActions)[number], closeMenu: () => void) => (
+    <MenuItem
+      key={item.label}
+      disabled={item.disabled}
+      title={item.tooltip ?? undefined}
+      onClick={() => {
+        closeMenu();
+        item.run();
+      }}
+    >
+      <Iconify icon={item.icon} />
+      {item.label}
+    </MenuItem>
+  );
+  const linkValidityField = showLinkValidity && (
+    <ShakingTextField error={Boolean(validityError)}>
+      <NumericFormatCustom
+        required
+        fullWidth
+        size="small"
+        name="validityDays"
+        label="Link valid for"
+        value={formik.values.validityDays}
+        inputRef={validityInput}
+        prefix=""
+        allowNegative
+        valueIsNumericString
+        roundToWholeRupees={false}
+        thousandSeparator={false}
+        isAllowed={undefined}
+        slotProps={{
+          htmlInput: { 'aria-label': 'Link valid for (days)' },
+          input: {
+            endAdornment: <InputAdornment position="end">days</InputAdornment>,
+          },
+        }}
+        disabled={busy}
+        onBlur={formik.handleBlur}
+        onValueChange={({ value }, { source }) => {
+          if (source === 'event') formik.setFieldValue('validityDays', value);
+        }}
+        error={Boolean(validityError)}
+        helperText={validityError}
+      />
+    </ShakingTextField>
   );
   const headerIconSx = {
     width: { xs: 44, sm: 36 },
@@ -541,205 +676,145 @@ export function ParentRegistrationPanel({
               flexWrap="wrap"
               sx={{ minWidth: 0, maxWidth: 1, ml: completionStatus ? 'auto' : undefined }}
             >
-              <Stack
-                role={formActions ? 'group' : undefined}
-                aria-label={formActions ? 'Registration link actions' : undefined}
-                direction="row"
-                spacing={1}
-                alignItems="center"
-                justifyContent="flex-end"
-                useFlexGap
-                flexWrap="wrap"
-                sx={{ minWidth: 0, '&:empty': { display: 'none' } }}
-              >
-                {loadingContext && (
-                  <Skeleton
-                    width={168}
-                    height={30}
-                    aria-label="Loading parent registration actions"
-                  />
-                )}
-                {canManage && canReactivate && (
-                  <Button
-                    type="button"
-                    size="small"
-                    variant="outlined"
-                    color="inherit"
-                    startIcon={<Iconify icon="mdi:link-variant" width={18} />}
-                    disabled={disabled || dirty || busy}
-                    onClick={() => open('reactivate')}
-                  >
-                    Reactivate link
-                  </Button>
-                )}
-                {showCopyLink && (
-                  <CustomTooltip
-                    title={
-                      copyAvailable ? '' : 'The current registration link is unavailable to copy.'
-                    }
-                    arrow
-                  >
-                    <span>
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        color="inherit"
-                        startIcon={<Iconify icon="mdi:link-variant" width={18} />}
-                        disabled={disabled || dirty || busy || !copyAvailable}
-                        onClick={handleCopyLink}
+              {formActions ? (
+                <>
+                  {formActions.print}
+                  {formActions.refresh}
+                  {loadingContext && (
+                    <Skeleton
+                      variant="rounded"
+                      aria-label="Loading parent registration actions"
+                      sx={{ width: { xs: 44, sm: 36 }, height: { xs: 44, sm: 36 } }}
+                    />
+                  )}
+                  {(linkActions.length > 0 || linkGuidance.length > 0) && (
+                    <>
+                      <AdmissionFormToolbarIcon
+                        label="Registration link actions"
+                        icon="mdi:link-variant"
+                        tooltip={linkGuidance.join(' ') || undefined}
+                        aria-haspopup="menu"
+                        aria-expanded={linkPopover.open}
+                        aria-controls={linkPopover.open ? linkMenuId : undefined}
+                        onClick={linkPopover.onOpen}
+                      />
+                      <CustomPopover
+                        open={linkPopover.open}
+                        anchorEl={linkPopover.anchorEl}
+                        onClose={linkPopover.onClose}
                       >
-                        Copy link
-                      </Button>
-                    </span>
-                  </CustomTooltip>
-                )}
-                {canManage && primaryDeliveryAction && (
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    color="inherit"
-                    startIcon={<Iconify icon={GlobalIcons.email} width={18} />}
-                    disabled={
-                      disabled || dirty || busy || Boolean(context?.emailDeliveryBlockedReason)
-                    }
-                    onClick={() => open(primaryDeliveryAction)}
-                  >
-                    Send email
-                  </Button>
-                )}
-                {showUpdateLink && (
-                  <CustomTooltip
-                    title={
-                      editableRecipients.length
-                        ? 'Update the saved parent email. Send a new link separately after saving.'
-                        : emailChangeBlockedReason
-                    }
-                    describeChild
-                    placement="right"
-                  >
-                    <Box component="span" sx={{ display: 'inline-flex' }}>
-                      <Button
-                        type="button"
-                        size="small"
-                        variant="outlined"
-                        color="inherit"
-                        startIcon={<Iconify icon={GlobalIcons.edit} width={18} />}
-                        disabled={!editableRecipients.length || disabled || dirty || busy}
-                        onClick={() => open('email')}
+                        <MenuList
+                          id={linkMenuId}
+                          aria-label="Registration link actions"
+                          aria-describedby={
+                            linkGuidance.length ? `${linkMenuId}-guidance` : undefined
+                          }
+                          autoFocus={
+                            linkPopover.open && !linkActions.some((item) => !item.disabled)
+                          }
+                          autoFocusItem={linkPopover.open}
+                        >
+                          {linkGuidance.length > 0 && (
+                            <ListSubheader
+                              id={`${linkMenuId}-guidance`}
+                              disableSticky
+                              sx={{
+                                maxWidth: 280,
+                                px: 1.5,
+                                py: 1,
+                                typography: 'caption',
+                                whiteSpace: 'normal',
+                              }}
+                            >
+                              {linkGuidance.map((message) => (
+                                <Box key={message} component="span" sx={{ display: 'block' }}>
+                                  {message}
+                                </Box>
+                              ))}
+                            </ListSubheader>
+                          )}
+                          {linkActions.map((item) => menuItem(item, linkPopover.onClose))}
+                        </MenuList>
+                      </CustomPopover>
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  {loadingContext && (
+                    <Skeleton
+                      width={168}
+                      height={30}
+                      aria-label="Loading parent registration actions"
+                    />
+                  )}
+                  {linkActions
+                    .filter((item) => !item.kind)
+                    .map((item) => (
+                      <CustomTooltip
+                        key={item.label}
+                        title={item.tooltip ?? ''}
+                        describeChild
+                        arrow
                       >
-                        Update link
-                      </Button>
-                    </Box>
-                  </CustomTooltip>
-                )}
-              </Stack>
-              <Stack
-                role={formActions ? 'group' : undefined}
-                aria-label={formActions ? 'Registration utilities' : undefined}
-                direction="row"
-                alignItems="center"
-                spacing={1}
-                useFlexGap
-                flexWrap="wrap"
-                justifyContent="flex-end"
-                sx={{ minWidth: 0, '&:empty': { display: 'none' } }}
-              >
-                {formActions?.print}
-                {formActions?.refresh}
-                {emailStatus &&
-                  (statusElement ? createPortal(emailStatus, statusElement) : emailStatus)}
-                {request && (
-                  <CustomTooltip title="Email history" arrow>
-                    <span>
-                      <IconButton
-                        size="small"
-                        aria-label="Email history"
-                        onClick={() => setEmailHistoryOpen(true)}
-                        sx={placement === 'header' ? headerIconSx : undefined}
-                      >
-                        <Iconify icon="mdi:email-sync-outline" />
-                      </IconButton>
-                    </span>
-                  </CustomTooltip>
-                )}
-                {context && hasMoreActions && (
-                  <ThreeDotsActions
-                    moreLabel="More parent registration actions"
-                    sx={
-                      placement === 'header'
-                        ? { '& > .MuiIconButton-root': headerIconSx }
-                        : undefined
-                    }
-                    actions={({ popover }) => (
-                      <MenuList>
-                        {context.canApply && (
-                          <MenuItem
-                            disabled={disabled || dirty || busy}
-                            onClick={() => {
-                              popover.onClose();
-                              open('apply');
-                            }}
+                        <span>
+                          <Button
+                            type="button"
+                            size="small"
+                            variant="outlined"
+                            color="inherit"
+                            startIcon={<Iconify icon={item.icon} width={18} />}
+                            disabled={item.disabled}
+                            onClick={item.run}
                           >
-                            <Iconify icon={GlobalIcons.admissionDetails} />
-                            Review parent corrections
-                          </MenuItem>
-                        )}
-                        {primaryDeliveryAction === 'retry-delivery' && context.canSend && (
-                          <MenuItem
-                            disabled={
-                              disabled ||
-                              dirty ||
-                              busy ||
-                              Boolean(context.emailDeliveryBlockedReason)
-                            }
-                            onClick={() => {
-                              popover.onClose();
-                              open('send');
-                            }}
-                          >
-                            <Iconify icon={GlobalIcons.email} />
-                            Send a new link
-                          </MenuItem>
-                        )}
-                        {context.canRevoke && (
-                          <MenuItem
-                            disabled={disabled || dirty || busy}
-                            onClick={() => {
-                              popover.onClose();
-                              open('revoke');
-                            }}
-                          >
-                            <Iconify icon={GlobalIcons.cancel} />
-                            Revoke link
-                          </MenuItem>
-                        )}
-                        {context.canTakeover && (
-                          <MenuItem
-                            disabled={disabled || dirty || busy}
-                            onClick={() => {
-                              popover.onClose();
-                              open('takeover');
-                            }}
-                          >
-                            <Iconify icon={GlobalIcons.edit} />
-                            Take over
-                          </MenuItem>
-                        )}
-                      </MenuList>
-                    )}
-                  />
-                )}
-              </Stack>
+                            {item.label}
+                          </Button>
+                        </span>
+                      </CustomTooltip>
+                    ))}
+                  {request && (
+                    <CustomTooltip title="Email history" arrow>
+                      <span>
+                        <IconButton
+                          size="small"
+                          aria-label="Email history"
+                          onClick={() => setEmailHistoryOpen(true)}
+                          sx={placement === 'header' ? headerIconSx : undefined}
+                        >
+                          <Iconify icon="mdi:email-sync-outline" />
+                        </IconButton>
+                      </span>
+                    </CustomTooltip>
+                  )}
+                  {overflowActions.length > 0 && (
+                    <ThreeDotsActions
+                      moreLabel="More parent registration actions"
+                      sx={
+                        placement === 'header'
+                          ? { '& > .MuiIconButton-root': headerIconSx }
+                          : undefined
+                      }
+                      actions={({ popover }) => (
+                        <MenuList>
+                          {overflowActions.map((item) => menuItem(item, popover.onClose))}
+                        </MenuList>
+                      )}
+                    />
+                  )}
+                </>
+              )}
+              {emailStatus &&
+                (statusElement ? createPortal(emailStatus, statusElement) : emailStatus)}
             </Stack>
           </Stack>
-          {context?.emailDeliveryBlockedReason && primaryDeliveryAction && (
+          {!formActions && deliveryBlockedReason && primaryDeliveryAction && (
             <Typography variant="caption" color="text.secondary" role="status">
-              {context.emailDeliveryBlockedReason}
+              {deliveryBlockedReason}
             </Typography>
           )}
-          {context && !context.recipients.some((contact) => contact.canSend) && !request && (
+          {!formActions && missingContactHint && (
             <Typography variant="caption" color="text.secondary" role="status">
-              Save a parent contact with an email address before sending a link.
+              {missingContactHint}
             </Typography>
           )}
           {request?.deliveryError && (
@@ -757,7 +832,7 @@ export function ParentRegistrationPanel({
               Save your current form edits before sending email or changing parent access.
             </Typography>
           )}
-          {context?.blockedReason && !primaryDeliveryAction && (
+          {!formActions && context?.blockedReason && !primaryDeliveryAction && (
             <Typography variant="caption" color="text.secondary" role="status">
               {context.blockedReason}
             </Typography>
@@ -812,9 +887,13 @@ export function ParentRegistrationPanel({
           }}
           title={labels[action]}
           titleInfo={
-            showLinkValidity
-              ? 'Validity starts when the school confirms this action.'
-              : 'The school retains admission decisions and formal submission.'
+            action === 'email'
+              ? 'Update the saved email for the selected parent contact.'
+              : action === 'reactivate'
+                ? undefined
+                : showLinkValidity
+                  ? 'Validity starts when the school confirms this action.'
+                  : 'The school retains admission decisions and formal submission.'
           }
           titleInfoPlacement={action === 'email' ? 'right' : undefined}
           handleClose={close}
@@ -830,6 +909,7 @@ export function ParentRegistrationPanel({
               {['copy', 'send', 'corrections'].includes(action) && (
                 <FormSectionCard
                   title="Parent Contact"
+                  aria-label="Parent Contact"
                   icon={GlobalIcons.admissionDetails}
                   descriptionTooltip="Choose a saved Father, Mother or authorized Guardian. Save a missing email in the contact editor first."
                 >
@@ -872,6 +952,7 @@ export function ParentRegistrationPanel({
                           : undefined
                       }
                     />
+                    {linkValidityField}
                     {(action === 'corrections' || (action === 'send' && snapshot.request)) && (
                       <Typography variant="body2" color="text.secondary">
                         {snapshot.request ? 'Sending a new link closes the previous link. ' : ''}
@@ -882,65 +963,12 @@ export function ParentRegistrationPanel({
                   </Stack>
                 </FormSectionCard>
               )}
-              {action === 'reactivate' && (
-                <Stack spacing={1} alignItems="flex-start">
-                  <Label color="warning">Link expired</Label>
-                  <Typography variant="body2">
-                    The parent can reopen the same link and continue with their saved answers. Share
-                    the link separately if needed.
-                  </Typography>
-                </Stack>
-              )}
-              {showLinkValidity && (
-                <ShakingTextField error={Boolean(validityError)}>
-                  <NumericFormatCustom
-                    required
-                    fullWidth
-                    size="small"
-                    name="validityDays"
-                    label="Link valid for"
-                    value={formik.values.validityDays}
-                    inputRef={validityInput}
-                    prefix=""
-                    allowNegative
-                    valueIsNumericString
-                    roundToWholeRupees={false}
-                    thousandSeparator={false}
-                    isAllowed={undefined}
-                    slotProps={{
-                      htmlInput: { 'aria-label': 'Link valid for (days)' },
-                      input: {
-                        endAdornment: <InputAdornment position="end">days</InputAdornment>,
-                      },
-                    }}
-                    disabled={busy}
-                    onBlur={formik.handleBlur}
-                    onValueChange={({ value }, { source }) => {
-                      if (source === 'event') formik.setFieldValue('validityDays', value);
-                    }}
-                    error={Boolean(validityError)}
-                    helperText={
-                      validityError ||
-                      (action === 'reactivate' && (
-                        <>
-                          Enter a whole number of days greater than zero.
-                          {estimatedExpiry && (
-                            <>
-                              <br />
-                              Estimated expiry is {estimatedExpiry.date}, {estimatedExpiry.time}.
-                            </>
-                          )}
-                        </>
-                      ))
-                    }
-                  />
-                </ShakingTextField>
-              )}
+              {action === 'reactivate' && linkValidityField}
               {action === 'email' && (
                 <FormSectionCard
                   title="Parent Contact"
                   icon={GlobalIcons.admissionDetails}
-                  descriptionTooltip="Save the parent contact email first. Saving does not send a registration link and closes existing parent access."
+                  descriptionTooltip="Saving revokes existing registration links. Use Send email to send a new link."
                 >
                   <Stack spacing={2}>
                     {snapshot.recipients.filter((item) => item.canChangeEmail).length > 1 && (
@@ -993,9 +1021,6 @@ export function ParentRegistrationPanel({
                         helperText={formik.touched.email ? formik.errors.email : undefined}
                       />
                     </ShakingTextField>
-                    <Typography variant="body2" color="text.secondary">
-                      Saving closes the existing parent link. Send a new link separately when ready.
-                    </Typography>
                   </Stack>
                 </FormSectionCard>
               )}

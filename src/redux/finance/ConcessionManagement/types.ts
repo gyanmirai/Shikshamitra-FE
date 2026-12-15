@@ -1,3 +1,5 @@
+import type { ConcessionStatusType } from 'src/enums/concession-status-type';
+
 export interface FeeHead {
   feeHeadId: string;
   feeHeadName: string;
@@ -230,6 +232,15 @@ export interface ConcessionApplication {
   availableActions: string[];
 }
 
+export interface ConcessionTypeUsageRequest {
+  id: string;
+  studentName: string;
+  grNumber?: string;
+  status: ConcessionStatusType;
+  statusName: string;
+  createdAt: string;
+}
+
 export interface ConcessionApplicationsResponse {
   draftCount: number;
   pendingCount: number;
@@ -379,6 +390,35 @@ export interface ConcessionDocumentInput {
   status: 1;
 }
 
+export interface ConcessionRefundPayment {
+  method: string;
+  paymentDetails: Record<string, string>;
+  previewFingerprint?: string;
+  expenseCategoryId?: string;
+  cashHandoverConfirmed?: boolean;
+}
+
+export interface ConcessionRefundImpact {
+  academicYearId?: string;
+  autoCreateRefund?: boolean;
+  refundRequestAmount?: number;
+  allowedRefundMethods?: string[];
+  canCompleteCashRefund?: boolean;
+  canFundCashRefund?: boolean;
+  refundPreviewFingerprint?: string;
+  refundBlocker?: string | null;
+  refundSources?: Array<{ receiptId: string; receiptNumber: string; amount: number }>;
+}
+
+export interface ConcessionRefundReference {
+  refundRequestId: string;
+  voucherNumber: string;
+  originalReceiptId: string;
+  amount: number;
+  status: string;
+  method?: string | null;
+}
+
 export interface ConcessionDraftCommand {
   academicYearId: string;
   studentId: string;
@@ -390,6 +430,7 @@ export interface ConcessionDraftCommand {
   idempotencyKey?: string;
   previewFingerprint?: string;
   remarks?: string;
+  refundPayment?: ConcessionRefundPayment;
   feeHeadConcessions: FeeHeadConcessionInput[];
   dueFeeConcessions?: DueFeeConcessionInput[];
   documents: ConcessionDocumentInput[];
@@ -424,13 +465,7 @@ export interface ConcessionRequestDetail {
   totalApprovedConcessionAmount: number;
   totalReversedConcessionAmount: number;
   netApprovedConcessionAmount: number;
-  refundRequests?: Array<{
-    refundRequestId: string;
-    voucherNumber: string;
-    originalReceiptId: string;
-    amount: number;
-    status: string;
-  }>;
+  refundRequests?: ConcessionRefundReference[];
   remarks?: string | null;
   boardId: string;
   educationMediumId: string;
@@ -461,7 +496,8 @@ export interface ConcessionTimelineEvent {
   amount?: number | null;
 }
 
-export interface ConcessionRequestPreview {
+export interface ConcessionRequestPreview extends ConcessionRefundImpact {
+  willAutoApprove?: boolean;
   studentFeeStructureId: string;
   concessionPolicyId: string;
   concessionPolicyVersionId: string;
@@ -520,6 +556,7 @@ export interface ConcessionApprovalContext {
 
 export interface ApproveConcessionCommand {
   message?: string;
+  refundPayment?: ConcessionRefundPayment;
   requestConcurrencyStamp: string;
   previewFingerprint: string;
   idempotencyKey: string;
@@ -539,7 +576,7 @@ export type PreviewConcessionApprovalCommand = Pick<
   'requestConcurrencyStamp' | 'previewFingerprint' | 'feeHeadApprovals'
 >;
 
-export interface ConcessionApprovalPreview {
+export interface ConcessionApprovalPreview extends ConcessionRefundImpact {
   autoCreateRefund: boolean;
   concessionRequestId: string;
   requestConcurrencyStamp: string;
@@ -558,13 +595,7 @@ export interface ConcessionApprovalPreview {
 export interface ConcessionApprovalResponse {
   concessionRequestId: string;
   totalApprovedAmount: number;
-  refundRequests: Array<{
-    refundRequestId: string;
-    voucherNumber: string;
-    originalReceiptId: string;
-    amount: number;
-    status: string;
-  }>;
+  refundRequests: ConcessionRefundReference[];
 }
 
 export interface RejectConcessionCommand {

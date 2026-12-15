@@ -66,8 +66,10 @@ const seed: Record<Kind, Row[]> = {
     },
   ],
 };
-let state: Record<Kind, Row[]> =
-  JSON.parse(localStorage.getItem('accounts-qa-fixture') || 'null') || seed;
+const startEmpty = new URLSearchParams(window.location.search).has('empty');
+let state: Record<Kind, Row[]> = startEmpty
+  ? { Income: [], Expense: [], Bank: [] }
+  : JSON.parse(localStorage.getItem('accounts-qa-fixture') || 'null') || seed;
 const listeners = new Set<() => void>();
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -75,7 +77,7 @@ function subscribe(listener: () => void) {
 }
 function publish(next: typeof state) {
   state = next;
-  localStorage.setItem('accounts-qa-fixture', JSON.stringify(state));
+  if (!startEmpty) localStorage.setItem('accounts-qa-fixture', JSON.stringify(state));
   listeners.forEach((listener) => listener());
 }
 function useRows(kind: Kind) {
@@ -244,8 +246,42 @@ export const useDeleteExpenseCategoryMutation = () => useMutation('Expense', 'de
 export const usePatchExpenseCategoryStatusMutation = () => useMutation('Expense', 'status');
 export const usePostBankAccountMutation = () => useMutation('Bank', 'create');
 export const usePutBankAccountMutation = () => useMutation('Bank', 'update');
+export function useGetBankAccountVersionImpactQuery(
+  { id, bankName }: { id: string; bankName: string },
+  options?: { skip?: boolean }
+) {
+  const bank = useRows('Bank').find((row) => row.id === id);
+  const count = bank?.id === 'bank-qa' && bankName !== bank.bankName ? 1 : 0;
+  return {
+    currentData: options?.skip
+      ? undefined
+      : {
+          updatableUseCount: count,
+          updatableIncomeCount: count,
+          updatableExpenseCount: 0,
+          existingUsesToken: count ? `fixture-${bank?.concurrencyStamp}` : null,
+        },
+    isFetching: false,
+    isError: false,
+    refetch: () => {},
+  };
+}
 export const useDeleteBankAccountMutation = () => useMutation('Bank', 'delete');
 export const usePatchBankAccountStatusMutation = () => useMutation('Bank', 'status');
+export const useSetDefaultBankAccountMutation = () => [
+  ({ id, concurrencyStamp }: { id: string; concurrencyStamp: string }) => ({
+    unwrap: async () => {
+      const target = state.Bank.find((bank) => bank.id === id);
+      if (!target?.isActive || target.concurrencyStamp !== concurrencyStamp)
+        throw { status: 409, data: { detail: 'Refresh the bank account and try again.' } };
+      publish({
+        ...state,
+        Bank: state.Bank.map((bank) => ({ ...bank, isDefault: bank.id === id })),
+      });
+    },
+  }),
+  { isLoading: false },
+] as const;
 export const useGetIncomeCategoryVersionsQuery = (id: HistoryQuery) => useHistory('Income', id);
 export const useGetExpenseCategoryVersionsQuery = (id: HistoryQuery) => useHistory('Expense', id);
 export const useGetBankAccountVersionsQuery = (id: HistoryQuery) => useHistory('Bank', id);

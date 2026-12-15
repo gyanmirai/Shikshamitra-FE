@@ -4,40 +4,109 @@ import { studentType } from 'src/redux/tagTypes';
 import { unwrapRecordsResult } from './student-records-api';
 
 export type ComplianceReportType = 'UdiseBaseline' | 'GujaratCompliance' | 'IdentityExceptions' | 'EligibilityTracking';
-export type RecordsReportType = 'Directory' | 'Changes' | 'Documents' | 'Transitions' | ComplianceReportType;
+export type StudentSummaryReportType =
+  | 'DivisionStrength'
+  | 'GenderStrength'
+  | 'GenderSummary'
+  | 'MotherTongueSummary'
+  | 'ReligionSummary'
+  | 'CasteCategorySummary'
+  | 'BloodGroupSummary'
+  | 'AgeSummary';
+export type StudentListReportType =
+  | 'DivisionStudentList'
+  | 'GrNumberStudentList'
+  | 'AgeStudentList'
+  | 'StudentContactList'
+  | 'BirthdayWishList'
+  | 'LeftStudentList'
+  | 'AddressLabels'
+  | 'StudentDetailForm'
+  | 'StudentRegister'
+  | 'StudentRegisterWithAddress'
+  | 'NewStudentAdmissions'
+  | 'AdmissionCategoryList'
+  | 'StudentDataVerification';
+export type ScopedRecordsReportType = ComplianceReportType | StudentSummaryReportType | StudentListReportType;
+export type RecordsReportType = 'Directory' | 'Changes' | 'Documents' | 'Transitions' | ScopedRecordsReportType;
+export type RecordsReportFormat = 'excel' | 'pdf';
+export type RecordsReportAdmissionTrack = 'General' | 'Rte' | 'Management' | 'Staff' | 'NotRecorded';
 export interface RecordsReportInput {
   reportType: RecordsReportType;
+  format?: RecordsReportFormat;
   academicYearId?: string;
   studentId?: string;
   boardId?: string;
   mediumId?: string;
   standardId?: string;
   divisionId?: string;
+  ageAsOf?: string;
+  birthdayFrom?: string;
+  birthdayTo?: string;
+  exitFrom?: string;
+  exitTo?: string;
+  admissionFrom?: string;
+  admissionTo?: string;
+  admissionTrack?: RecordsReportAdmissionTrack;
   status?: string;
   clientKey?: string;
   skipCount?: number;
   maxResultCount?: number;
 }
-export interface RecordsReportPreview { columns: string[]; rows: Record<string, string | null>[]; totalCount: number; asOf: string }
+export interface RecordsReportPreview {
+  columns: string[];
+  rows: Record<string, string | null>[];
+  totalCount: number;
+  asOf: string;
+  grandTotal?: number | null;
+  skippedCount?: number | null;
+}
 export interface RecordsReportJob {
   id: string; reportType: RecordsReportType; status: 'Queued' | 'Generating' | 'Completed' | 'Failed' | 'Expired' | 'Cancelled';
   errorCode?: string; rowCount?: number; creationTime: string; expiresAt: string; canDownload: boolean; request: RecordsReportInput;
+  format?: RecordsReportFormat;
+  fileName?: string;
+  completedAt?: string | null;
 }
 const historyTag = [{ type: studentType.student, id: 'RECORDS-REPORTS' }];
 export const recordsReportApi = api.injectEndpoints({
   endpoints: builder => ({
-    getRecordsReportPreview: builder.query<RecordsReportPreview, RecordsReportInput>({
-      query: params => ({ url: '/students/records/reports/preview', params }),
+    getRecordsReportPreview: builder.query<RecordsReportPreview, RecordsReportInput & { expectedSessionOwner?: string }>({
+      query: ({ expectedSessionOwner, ...params }) => ({
+        url: '/students/records/reports/preview',
+        params,
+        expectedSessionOwner,
+      }),
       transformResponse: (result: RecordsReportPreview | { data?: RecordsReportPreview }) => unwrapRecordsResult(result),
       providesTags: [{ type: studentType.student, id: 'RECORDS-DIRECTORY' }, { type: studentType.student, id: 'RECORDS-CHANGES' }, { type: studentType.student, id: 'RECORDS-TRANSITIONS' }, { type: studentType.student, id: 'RECORDS-DOCUMENTS' }],
     }),
-    getRecordsReportJobs: builder.query<{ items: RecordsReportJob[]; totalCount: number }, { skipCount: number; maxResultCount: number }>({
-      query: params => ({ url: '/students/records/reports', params }),
+    getRecordsReportJobs: builder.query<
+      { items: RecordsReportJob[]; totalCount: number },
+      {
+        skipCount: number;
+        maxResultCount: number;
+        search?: string;
+        reportType?: RecordsReportType;
+        sorting?: string;
+        expectedSessionOwner?: string;
+      }
+    >({
+      query: ({ expectedSessionOwner, ...params }) => ({
+        url: '/students/records/reports',
+        params,
+        expectedSessionOwner,
+      }),
       transformResponse: (result: { items: RecordsReportJob[]; totalCount: number } | { data?: { items: RecordsReportJob[]; totalCount: number } }) => unwrapRecordsResult(result),
       providesTags: historyTag,
+      keepUnusedDataFor: 0,
     }),
-    createRecordsReport: builder.mutation<RecordsReportJob, RecordsReportInput>({
-      query: body => ({ url: '/students/records/reports', method: 'POST', body }),
+    createRecordsReport: builder.mutation<RecordsReportJob, RecordsReportInput & { expectedSessionOwner?: string }>({
+      query: ({ expectedSessionOwner, ...body }) => ({
+        url: '/students/records/reports',
+        method: 'POST',
+        body,
+        expectedSessionOwner,
+      }),
       transformResponse: (result: RecordsReportJob | { data?: RecordsReportJob }) => unwrapRecordsResult(result),
       invalidatesTags: (_result, error) => error ? [] : historyTag,
     }),
@@ -46,9 +115,26 @@ export const recordsReportApi = api.injectEndpoints({
       transformResponse: (result: RecordsReportJob | { data?: RecordsReportJob }) => unwrapRecordsResult(result),
       invalidatesTags: (_result, error) => error ? [] : historyTag,
     }),
-    downloadRecordsReport: builder.mutation<Blob, string>({
-      query: id => ({ url: `/students/records/reports/${encodeURIComponent(id)}/download`, method: 'GET', responseHandler: response => response.blob() }),
+    downloadRecordsReport: builder.mutation<Blob, { id: string; owner: string }>({
+      query: ({ id, owner }) => ({
+        url: `/students/records/reports/${encodeURIComponent(id)}/download`,
+        method: 'GET',
+        expectedSessionOwner: owner,
+        responseHandler: response => {
+          if (response.ok) return response.blob();
+          return response.headers.get('content-type')?.includes('json')
+            ? response.json()
+            : response.text();
+        },
+      }),
     }),
   }),
 });
-export const { useGetRecordsReportPreviewQuery, useGetRecordsReportJobsQuery, useCreateRecordsReportMutation, useCancelRecordsReportMutation, useDownloadRecordsReportMutation } = recordsReportApi;
+export const {
+  useGetRecordsReportPreviewQuery,
+  useLazyGetRecordsReportPreviewQuery,
+  useGetRecordsReportJobsQuery,
+  useCreateRecordsReportMutation,
+  useCancelRecordsReportMutation,
+  useDownloadRecordsReportMutation,
+} = recordsReportApi;

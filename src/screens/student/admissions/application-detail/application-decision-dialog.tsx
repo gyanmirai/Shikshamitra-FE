@@ -48,13 +48,18 @@ export function ApplicationDecisionDialog({
   if (!action) return null;
   const concurrencyUnavailable = !canRecord;
   const reasonError = Boolean(formik.touched.reason && formik.errors.reason);
+  const showApplicantContext = action === 'approve';
 
   return (
     <ReviewDialog
       open={open}
       onClose={onClose}
-      title={ADMISSION_DECISION_ACTION_LABELS[action]}
-      titleInfo={`This Decision Is Recorded in the Application History For ${formatAdmissionReference(current.applicationNumber)}.`}
+      title={`${ADMISSION_DECISION_ACTION_LABELS[action]} Application`}
+      titleInfo={
+        showApplicantContext
+          ? `This Decision Is Recorded in the Application History For ${formatAdmissionReference(current.applicationNumber)}.`
+          : 'This decision is recorded in the application history.'
+      }
       maxWidth="sm"
       dirty={formik.dirty}
       busy={isBusy}
@@ -93,19 +98,21 @@ export function ApplicationDecisionDialog({
               icon={GlobalIcons.admissionDetails}
               title="Decision Details"
               descriptionTooltip={
-                requiresReason
-                  ? 'Confirm the applicant and application reference, then explain this decision. The reason is recorded in the application history.'
-                  : 'Confirm the applicant and application reference. You can add a reason for the application history.'
+                showApplicantContext
+                  ? 'Confirm the applicant and application reference. You can add a reason for the application history.'
+                  : 'Enter a reason for this decision.'
               }
             >
-              <Stack spacing={0.5}>
-                <Typography variant="subtitle2">
-                  {current.applicantName || 'Applicant name unavailable'}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Application {formatAdmissionReference(current.applicationNumber)}
-                </Typography>
-              </Stack>
+              {showApplicantContext && (
+                <Stack spacing={0.5}>
+                  <Typography variant="subtitle2">
+                    {current.applicantName || 'Applicant name unavailable'}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Application {formatAdmissionReference(current.applicationNumber)}
+                  </Typography>
+                </Stack>
+              )}
               <ShakingTextField error={reasonError}>
                 <TextField
                   fullWidth
@@ -114,7 +121,7 @@ export function ApplicationDecisionDialog({
                   multiline
                   minRows={3}
                   size="small"
-                  label={requiresReason ? 'Reason' : 'Reason'}
+                  label="Reason"
                   {...formik.getFieldProps('reason')}
                   error={reasonError}
                   helperText={formik.touched.reason && formik.errors.reason}

@@ -36,12 +36,14 @@ import { SectionCard, computeSlabIssues, CollectionInfoTip } from './CollectionC
 
 interface CollectionLateFeeSectionProps {
   formik: any;
+  disabled?: boolean;
   addSlab: () => void;
   removeSlab: (index: number) => void;
 }
 
 export default function CollectionLateFeeSection({
   formik,
+  disabled = false,
   addSlab,
   removeSlab,
 }: CollectionLateFeeSectionProps) {
@@ -61,6 +63,7 @@ export default function CollectionLateFeeSection({
       action={
         <Switch
           size="small"
+          disabled={disabled}
           checked={isLateFeeEnabled}
           onChange={(_, checked) => formik.setFieldValue('enableLateFee', checked)}
           slotProps={{ input: { 'aria-label': 'Enable late fee charges' } }}
@@ -76,6 +79,7 @@ export default function CollectionLateFeeSection({
                 error={formik.touched.gracePeriodDays && Boolean(formik.errors.gracePeriodDays)}
               >
                 <CollectionNumberField
+                  disabled={disabled}
                   fullWidth
                   size="small"
                   kind="days"
@@ -119,6 +123,7 @@ export default function CollectionLateFeeSection({
                 error={formik.touched.lateFeeType && Boolean(formik.errors.lateFeeType)}
               >
                 <FormControl
+                  disabled={disabled}
                   fullWidth
                   size="small"
                   error={formik.touched.lateFeeType && Boolean(formik.errors.lateFeeType)}
@@ -160,6 +165,7 @@ export default function CollectionLateFeeSection({
                   error={formik.touched.flatAmount && Boolean(formik.errors.flatAmount)}
                 >
                   <CollectionNumberField
+                    disabled={disabled}
                     fullWidth
                     size="small"
                     kind="amount"
@@ -197,6 +203,7 @@ export default function CollectionLateFeeSection({
                   error={formik.touched.percentage && Boolean(formik.errors.percentage)}
                 >
                   <CollectionNumberField
+                    disabled={disabled}
                     fullWidth
                     size="small"
                     kind="percentage"
@@ -229,7 +236,7 @@ export default function CollectionLateFeeSection({
 
             {formik.values.lateFeeType === 'Percentage' && (
               <Grid size={{ xs: 12, sm: 6 }}>
-                <FormControl fullWidth size="small">
+                <FormControl fullWidth size="small" disabled={disabled}>
                   <InputLabel id="collection-calculation-base">Calculation base</InputLabel>
                   <Select
                     label="Calculation base"
@@ -248,7 +255,7 @@ export default function CollectionLateFeeSection({
 
             {formik.values.lateFeeType === 'Compound' && (
               <Grid size={{ xs: 12, sm: 6 }}>
-                <FormControl fullWidth size="small">
+                <FormControl fullWidth size="small" disabled={disabled}>
                   <InputLabel id="collection-compound-frequency">Compound frequency</InputLabel>
                   <Select
                     label="Compound frequency"
@@ -271,6 +278,7 @@ export default function CollectionLateFeeSection({
                   error={formik.touched.amountPerDay && Boolean(formik.errors.amountPerDay)}
                 >
                   <CollectionNumberField
+                    disabled={disabled}
                     fullWidth
                     size="small"
                     kind="amount"
@@ -308,6 +316,7 @@ export default function CollectionLateFeeSection({
                   error={formik.touched.amountPerWeek && Boolean(formik.errors.amountPerWeek)}
                 >
                   <CollectionNumberField
+                    disabled={disabled}
                     fullWidth
                     size="small"
                     kind="amount"
@@ -345,6 +354,7 @@ export default function CollectionLateFeeSection({
                   error={formik.touched.amountPerMonth && Boolean(formik.errors.amountPerMonth)}
                 >
                   <CollectionNumberField
+                    disabled={disabled}
                     fullWidth
                     size="small"
                     kind="amount"
@@ -408,11 +418,14 @@ export default function CollectionLateFeeSection({
                       variant="contained"
                       startIcon={<Iconify icon={GlobalIcons.addIcon} />}
                       onClick={addSlab}
-                      disabled={formik.values.escalationRules.some(
-                        (rule: any) =>
-                          rule.endDay === null ||
-                          rule.endDay >= (formik.values.maximumChargingDays ?? 365)
-                      )}
+                      disabled={
+                        disabled ||
+                        formik.values.escalationRules.some(
+                          (rule: any) =>
+                            rule.endDay === null ||
+                            rule.endDay >= (formik.values.maximumChargingDays ?? 365)
+                        )
+                      }
                     >
                       Add Slab
                     </Button>
@@ -499,6 +512,7 @@ export default function CollectionLateFeeSection({
                               >
                                 <TableCell sx={{ py: 0.75 }}>
                                   <CollectionNumberField
+                                    disabled={disabled}
                                     size="small"
                                     kind="days"
                                     name={`escalationRules[${idx}].startDay`}
@@ -530,6 +544,7 @@ export default function CollectionLateFeeSection({
                                 </TableCell>
                                 <TableCell sx={{ py: 0.75 }}>
                                   <CollectionNumberField
+                                    disabled={disabled}
                                     size="small"
                                     kind="days"
                                     placeholder="Open"
@@ -561,7 +576,7 @@ export default function CollectionLateFeeSection({
                                   />
                                 </TableCell>
                                 <TableCell sx={{ py: 0.75 }}>
-                                  <FormControl size="small">
+                                  <FormControl size="small" disabled={disabled}>
                                     <Select
                                       size="small"
                                       name={`escalationRules[${idx}].calculationType`}
@@ -586,6 +601,7 @@ export default function CollectionLateFeeSection({
                                 </TableCell>
                                 <TableCell sx={{ py: 0.75 }}>
                                   <CollectionNumberField
+                                    disabled={disabled}
                                     size="small"
                                     kind={
                                       rule.calculationType === 'Percentage'
@@ -623,6 +639,7 @@ export default function CollectionLateFeeSection({
                                   <Tooltip title="Delete slab">
                                     <IconButton
                                       size="small"
+                                      disabled={disabled}
                                       color="error"
                                       onClick={() => removeSlab(idx)}
                                       sx={{
@@ -655,6 +672,7 @@ export default function CollectionLateFeeSection({
             <Grid size={{ xs: 12 }}>
               <FinanceRoutingFields
                 formik={formik}
+                disabled={disabled}
                 academicYearId={formik.values.academicYearId || ''}
                 operation="collection-policy"
                 categoryField="lateFeeIncomeCategoryId"

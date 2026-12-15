@@ -11,6 +11,7 @@ import type {
 
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
+import { FormSlider } from 'src/components/form-slider';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { useGetClassByMediumQuery } from 'src/redux/class/classApi';
@@ -395,7 +396,14 @@ function AdmissionOfferingEditStep({
 
   return (
     <>
-      <Box hidden={activeStep !== 0}>
+      <FormSlider
+        step={0}
+        steps={EDIT_STEPS}
+        active={activeStep === 0}
+        appear={false}
+        isBackClick
+        containerProps={{ sx: { p: 0, height: 'auto', overflowX: 'clip' } }}
+      >
         <Stack spacing={2}>
           <FormSectionCard
             icon="mdi:school-outline"
@@ -530,89 +538,102 @@ function AdmissionOfferingEditStep({
             )}
           </FormSectionCard>
         </Stack>
-      </Box>
+      </FormSlider>
       {activeStep === 1 && (
-        <FormSectionCard
-          icon="mdi:clipboard-check-outline"
-          title="Preview Offering"
-          descriptionTooltip="Confirm the Updated Setup Before Saving. Saving Keeps the Current Active or Inactive State; Use the Table Action to Activate or Deactivate the Offering."
+        <FormSlider
+          step={1}
+          steps={EDIT_STEPS}
+          isBackClick={false}
+          containerProps={{ sx: { p: 0, height: 'auto', overflowX: 'clip' } }}
         >
-          <Stack spacing={1.5}>
-            <Stack
-              direction="row"
-              alignItems="flex-start"
-              justifyContent="space-between"
-              spacing={2}
+          <Box>
+            <FormSectionCard
+              icon="mdi:clipboard-check-outline"
+              title="Preview Offering"
+              descriptionTooltip="Confirm the Updated Setup Before Saving. Saving Keeps the Current Active or Inactive State; Use the Table Action to Activate or Deactivate the Offering."
             >
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
-                  {formik.values.name}
-                </Typography>
-              </Box>
-              <Label color={formik.values.isActive ? 'success' : 'default'}>
-                {formik.values.isActive ? 'Active' : 'Inactive'}
-              </Label>
-            </Stack>
-            <Divider />
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 4 }}>
-              <ReviewValue
-                label="Board"
-                value={
-                  boards.find((item) => item.id === formik.values.boardId)?.name ??
-                  offering.boardName ??
-                  '—'
-                }
-              />
-              <ReviewValue
-                label="Medium"
-                value={
-                  mediums.find((item) => item.id === formik.values.mediumId)?.name ??
-                  offering.mediumName ??
-                  '—'
-                }
-              />
-            </Stack>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 4 }}>
-              <ReviewValue
-                label="School Level"
-                value={
-                  stages.find((item) => item.id === formik.values.stageId)?.name ??
-                  offering.stageName ??
-                  '—'
-                }
-              />
-              <ReviewValue
-                label="Class"
-                value={
-                  standards.find((item) => item.id === formik.values.standardId)?.name ??
-                  offering.standardName ??
-                  '—'
-                }
-              />
-            </Stack>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 4 }}>
-              <ReviewValue
-                label="Admission Type"
-                value={admissionTrackLabels[formik.values.track]}
-              />
-              <ReviewValue
-                label="Entry Mode"
-                value={admissionEntryModeLabels[formik.values.entryMode]}
-              />
-            </Stack>
-          </Stack>
-          {editor.readiness?.isValid && <Label color="success">Ready</Label>}
-          {editor.readiness && !editor.readiness.isValid && (
-            <StudentFeedback notificationKey="STU-0125" presentation="persistent" severity="error">
-              <Typography variant="subtitle2">Configuration Incomplete</Typography>
-              {editor.readiness.errors.map((error) => (
-                <Typography key={`${error.code}-${error.message}`} variant="body2">
-                  {error.message}
-                </Typography>
-              ))}
-            </StudentFeedback>
-          )}
-        </FormSectionCard>
+              <Stack spacing={1.5}>
+                <Stack
+                  direction="row"
+                  alignItems="flex-start"
+                  justifyContent="space-between"
+                  spacing={2}
+                >
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
+                      {formik.values.name}
+                    </Typography>
+                  </Box>
+                  <Label color={formik.values.isActive ? 'success' : 'default'}>
+                    {formik.values.isActive ? 'Active' : 'Inactive'}
+                  </Label>
+                </Stack>
+                <Divider />
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 4 }}>
+                  <ReviewValue
+                    label="Board"
+                    value={
+                      boards.find((item) => item.id === formik.values.boardId)?.name ??
+                      offering.boardName ??
+                      '—'
+                    }
+                  />
+                  <ReviewValue
+                    label="Medium"
+                    value={
+                      mediums.find((item) => item.id === formik.values.mediumId)?.name ??
+                      offering.mediumName ??
+                      '—'
+                    }
+                  />
+                </Stack>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 4 }}>
+                  <ReviewValue
+                    label="School Level"
+                    value={
+                      stages.find((item) => item.id === formik.values.stageId)?.name ??
+                      offering.stageName ??
+                      '—'
+                    }
+                  />
+                  <ReviewValue
+                    label="Class"
+                    value={
+                      standards.find((item) => item.id === formik.values.standardId)?.name ??
+                      offering.standardName ??
+                      '—'
+                    }
+                  />
+                </Stack>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 4 }}>
+                  <ReviewValue
+                    label="Admission Type"
+                    value={admissionTrackLabels[formik.values.track]}
+                  />
+                  <ReviewValue
+                    label="Entry Mode"
+                    value={admissionEntryModeLabels[formik.values.entryMode]}
+                  />
+                </Stack>
+              </Stack>
+              {editor.readiness?.isValid && <Label color="success">Ready</Label>}
+              {editor.readiness && !editor.readiness.isValid && (
+                <StudentFeedback
+                  notificationKey="STU-0125"
+                  presentation="persistent"
+                  severity="error"
+                >
+                  <Typography variant="subtitle2">Configuration Incomplete</Typography>
+                  {editor.readiness.errors.map((error) => (
+                    <Typography key={`${error.code}-${error.message}`} variant="body2">
+                      {error.message}
+                    </Typography>
+                  ))}
+                </StudentFeedback>
+              )}
+            </FormSectionCard>
+          </Box>
+        </FormSlider>
       )}
     </>
   );

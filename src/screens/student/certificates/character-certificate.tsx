@@ -3,6 +3,7 @@ import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { Division, Standards, Organization } from 'src/types/school';
 
 import * as Yup from 'yup';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { useFormik } from 'formik';
 import { GlobalIcons } from 'src/utils/icons';
 import { DatePicker } from '@mui/x-date-pickers';
@@ -275,7 +276,7 @@ const CharacterForm = ({ onClose }: { onClose: (e: any, isSubmit: boolean) => vo
         ? StudentsData?.items?.map((item: any) => ({
             ...item,
             // Combine first, last and middle names
-            name: `${item.firstName} ${item.lastName} ${item.middleName}`,
+            name: formatStudentName(item.firstName, item.lastName, item.middleName),
           })) || []
         : [],
     [StudentsData?.items, validPlacement, isError]

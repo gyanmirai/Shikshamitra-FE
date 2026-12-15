@@ -28,9 +28,10 @@ export const holidayApi = calendarModuleApi.injectEndpoints({
     }),
 
     getHolidayType: builder.query({
-      query: () => ({
+      query: (params) => ({
         url: '/calendar/holiday-types',
         method: 'GET',
+        params,
       }),
       providesTags: [calendarModuleType.holidayType],
     }),

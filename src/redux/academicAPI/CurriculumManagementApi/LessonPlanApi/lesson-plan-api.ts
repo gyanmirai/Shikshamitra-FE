@@ -42,6 +42,21 @@ export type LessonPlanTimelineParams = {
   academicMediumId?: string;
 };
 
+export type DiaryEvidenceFile = {
+  id: string;
+  name: string;
+  type: string;
+  contentType: string;
+  size: number;
+  caption: string | null;
+};
+
+type DiaryEvidenceState = {
+  evidence: DiaryEvidenceFile[];
+  sharedIds: string[];
+  publishedAt: string | null;
+};
+
 export const lessonPlanApi = academicApi.injectEndpoints({
   endpoints: (builder) => ({
     // ─── Lesson Plans ───────────────────────────────────────────────────────
@@ -233,21 +248,41 @@ export const lessonPlanApi = academicApi.injectEndpoints({
     }),
 
     // ─── Evidence ────────────────────────────────────────────────────────────
-    uploadDiaryEvidence: builder.mutation({
-      query: ({ diaryId, body }) => ({
-        url: `/academic/curriculum/teacher-diaries/${diaryId}/evidence`,
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: [academicType.diaryEvidence, academicType.teacherDiary],
+    uploadDiaryEvidence: builder.mutation<DiaryEvidenceFile, { diaryId: string; file: File; type: string }>({
+      query: ({ diaryId, file, type }) => {
+        const body = new FormData();
+        body.append('file', file);
+        body.append('type', type);
+        return { url: `/academic/curriculum/teacher-diaries/${diaryId}/evidence`, method: 'POST', body };
+      },
+      invalidatesTags: (result, _error, { diaryId }) =>
+        result ? [{ type: academicType.diaryEvidence, id: diaryId }] : [],
     }),
 
-    getDiaryEvidence: builder.query({
+    getDiaryEvidence: builder.query<DiaryEvidenceState, { diaryId: string }>({
       query: ({ diaryId }) => ({
         url: `/academic/curriculum/teacher-diaries/${diaryId}/evidence`,
         method: 'GET',
       }),
-      providesTags: [academicType.diaryEvidence],
+      providesTags: (_result, _error, { diaryId }) => [{ type: academicType.diaryEvidence, id: diaryId }],
+    }),
+
+    downloadDiaryEvidence: builder.mutation<null, { diaryId: string; file: DiaryEvidenceFile }>({
+      async queryFn({ diaryId, file }, _api, _options, baseQuery) {
+        const result = await baseQuery({
+          url: `/academic/curriculum/teacher-diaries/${diaryId}/evidence/${file.id}/content`,
+          responseHandler: (response) => response.ok ? response.blob() : response.json(),
+        });
+        if (result.error) return { error: result.error };
+
+        const url = URL.createObjectURL(result.data as Blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = file.name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return { data: null };
+      },
     }),
 
     deleteDiaryEvidence: builder.mutation({
@@ -255,7 +290,8 @@ export const lessonPlanApi = academicApi.injectEndpoints({
         url: `/academic/curriculum/teacher-diaries/${diaryId}/evidence/${evidenceId}`,
         method: 'DELETE',
       }),
-      invalidatesTags: [academicType.diaryEvidence],
+      invalidatesTags: (_result, error, { diaryId }) =>
+        error ? [] : [{ type: academicType.diaryEvidence, id: diaryId }],
     }),
 
     // ─── Missed Lessons ──────────────────────────────────────────────────────
@@ -495,6 +531,7 @@ export const {
   useUpdateDiaryProgressMutation,
   useUploadDiaryEvidenceMutation,
   useGetDiaryEvidenceQuery,
+  useDownloadDiaryEvidenceMutation,
   useDeleteDiaryEvidenceMutation,
   useGetMissedLessonsQuery,
   useSuggestRescheduleMutation,

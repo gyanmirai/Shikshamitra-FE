@@ -267,6 +267,11 @@ describe('concession request detail drawer', () => {
     expect(screen.getByText('25%')).toBeInTheDocument();
     expect(screen.queryByText(/999/)).not.toBeInTheDocument();
     expect(screen.getByText('Tuition support')).toBeInTheDocument();
+    expect(screen.queryByText(/SUPPORT/)).not.toBeInTheDocument();
+    expect(screen.getByText('Policy version')).toBeVisible();
+    expect(screen.getByText('v2')).toBeVisible();
+    expect(screen.queryByText('Approved')).not.toBeInTheDocument();
+    expect(screen.getByText('Approved amount')).toBeVisible();
     expect(screen.getByText('2026-2027')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Close Sibling concession' })).toBeEnabled();
   });
@@ -285,6 +290,7 @@ describe('concession request detail drawer', () => {
       })
     );
     show();
+    expect(screen.queryByText('Approved')).not.toBeInTheDocument();
     const tuition = screen.getByRole('region', { name: 'Tuition breakdown' });
     expect(within(tuition).getByText('Net concession')).toBeInTheDocument();
     expect(within(tuition).getAllByText(/^₹\s*0$/).length).toBeGreaterThan(0);
@@ -299,6 +305,7 @@ describe('concession request detail drawer', () => {
     };
     api.context.currentData.hasChangedSinceSubmission = true;
     show();
+    expect(screen.getByText('Pending')).toBeVisible();
     expect(screen.getAllByText('Proposed concession').length).toBeGreaterThan(0);
     expect(
       within(screen.getByRole('region', { name: 'Tuition breakdown' })).getByText(/1,998/)

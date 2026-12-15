@@ -33,6 +33,7 @@ interface IClassSetup {
   educationBoardId: string;
   educationMediumId: string;
   educationMediumStageId: string;
+  shiftId?: string | null;
 }
 interface ClassSetupProps {
   organizationId: string | number;
@@ -200,7 +201,12 @@ const ClassSetup = ({ organizationId }: ClassSetupProps) => {
           Add Class
         </Button>
       </Box>
-      {tabs.value && <DivisionSetup classId={tabs.value} />}
+      {tabs.value && (
+        <DivisionSetup
+          classId={tabs.value}
+          classShiftId={currentTabs.find((current) => current.id === tabs.value)?.shiftId}
+        />
+      )}
     </Box>
   );
 };

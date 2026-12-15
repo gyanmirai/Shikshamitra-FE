@@ -3,8 +3,8 @@ import { it, vi, expect } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
+import { render, screen, within } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
-import { render, screen, within, fireEvent } from '@testing-library/react';
 
 import { StudentSetupFilters } from './student-setup-academic-filters';
 import StudentSetupTaskNavigation from './student-setup-task-navigation';
@@ -18,11 +18,13 @@ vi.mock('react-redux', () => ({
     select({ confirmPopup: { isChanges: false } }),
 }));
 
-function Filters() {
+function Filters({ taskFilters = false, showUnassigned = false } = {}) {
   const [classId, setClass] = useState('');
   const [divisionId, setDivision] = useState('');
   return (
     <StudentSetupFilters
+      taskFilters={taskFilters}
+      showUnassigned={showUnassigned}
       options={{
         academicYears: [],
         boards: [{ id: 'board-1', name: 'CBSE' }],
@@ -52,6 +54,22 @@ function Filters() {
   );
 }
 
+it('limits task filters to single choices and exposes only an explicit Unassigned option', async () => {
+  const user = userEvent.setup();
+  render(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <Filters taskFilters showUnassigned />
+    </ThemeProvider>
+  );
+  await user.click(screen.getByRole('combobox', { name: 'Class' }));
+  expect(screen.queryByRole('option', { name: 'All Classes' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('option', { name: 'Class 1' }));
+  await user.click(screen.getByRole('combobox', { name: 'Division' }));
+  expect(screen.queryByRole('option', { name: 'All Divisions' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('option', { name: 'Unassigned' }));
+  expect(screen.getByRole('combobox', { name: 'Division' })).toHaveTextContent('Unassigned');
+});
+
 it('offers plain single-select Class and Division menus and resets Division when Class changes', async () => {
   const user = userEvent.setup();
   render(
@@ -67,7 +85,10 @@ it('offers plain single-select Class and Division menus and resets Division when
   await user.keyboard('{Escape}');
   expect(screen.getByRole('combobox', { name: 'Class' })).toHaveTextContent('All Classes');
   expect(screen.getByRole('combobox', { name: 'Division' })).toHaveTextContent('All Divisions');
-  expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAttribute('aria-disabled', 'true');
+  expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAttribute(
+    'aria-disabled',
+    'true'
+  );
   await user.click(screen.getByRole('combobox', { name: 'Class' }));
   expect(within(screen.getByRole('listbox')).queryByRole('checkbox')).not.toBeInTheDocument();
   expect(within(screen.getByRole('listbox')).queryByRole('textbox')).not.toBeInTheDocument();
@@ -83,7 +104,10 @@ it('offers plain single-select Class and Division menus and resets Division when
   expect(within(screen.getByRole('listbox')).queryByRole('checkbox')).not.toBeInTheDocument();
   expect(screen.queryByRole('option', { name: 'B' })).not.toBeInTheDocument();
   await user.click(screen.getByRole('option', { name: 'A' }));
-  expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAttribute(
+    'aria-expanded',
+    'false'
+  );
   expect(screen.getByRole('combobox', { name: 'Division' })).toHaveTextContent(/^A$/);
 
   await user.click(screen.getByRole('combobox', { name: 'Class' }));
@@ -97,56 +121,10 @@ it('offers plain single-select Class and Division menus and resets Division when
   await user.click(screen.getByRole('combobox', { name: 'Class' }));
   await user.click(screen.getByRole('option', { name: 'All Classes' }));
   expect(screen.getByRole('combobox', { name: 'Division' })).toHaveTextContent(/^All Divisions$/);
-  expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAttribute('aria-disabled', 'true');
-});
-
-it('keeps the Today switch inside the academic filter card and reports the controlled value', () => {
-  const onTodayChange = vi.fn();
-  const input = {
-    options: {
-      academicYears: [],
-      boards: [{ id: 'board-1', name: 'CBSE' }],
-      mediums: [{ id: 'medium-1', name: 'English', parentId: 'board-1' }],
-      standards: [],
-      divisions: [],
-    },
-    selectedBoardId: 'board-1',
-    selectedMediumId: 'medium-1',
-    selectedStandardId: '',
-    selectedDivisionId: '',
-    onBoardChange: vi.fn(),
-    onMediumChange: vi.fn(),
-    onStandardChange: vi.fn(),
-    onDivisionChange: vi.fn(),
-    onTodayChange,
-  };
-  const element = (todayOnly: boolean, disabled = false, isLoading = false) => (
-    <ThemeProvider theme={createTheme(defaultSettings)}>
-      <StudentSetupFilters
-        {...input}
-        todayOnly={todayOnly}
-        disabled={disabled}
-        isLoading={isLoading}
-      />
-    </ThemeProvider>
+  expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAttribute(
+    'aria-disabled',
+    'true'
   );
-  const { rerender } = render(element(false));
-  const today = within(screen.getByTestId('student-setup-academic-filters')).getByRole('switch', {
-    name: 'Added today',
-  });
-  expect(today).not.toBeChecked();
-  fireEvent.click(today);
-  expect(onTodayChange).toHaveBeenCalledWith(true);
-
-  rerender(element(true));
-  expect(today).toBeChecked();
-  rerender(element(true, true));
-  expect(today).toBeDisabled();
-  screen.getAllByRole('combobox').forEach((select) => {
-    expect(select).toHaveAttribute('aria-disabled', 'true');
-  });
-  rerender(element(true, false, true));
-  expect(today).toBeDisabled();
 });
 
 it('renders task tabs in workflow order as links with accessible panel relationships', () => {

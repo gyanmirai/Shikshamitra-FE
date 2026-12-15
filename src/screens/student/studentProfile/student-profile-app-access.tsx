@@ -18,12 +18,12 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import {
-  Box,
   Alert,
   Stack,
   Button,
-  Divider,
+  TableRow,
   Skeleton,
+  TableCell,
   TextField,
   Typography,
   DialogActions,
@@ -33,6 +33,8 @@ import {
   useGetStudentRecordAppAccessQuery,
   useUpdateStudentRecordAppAccessMutation,
 } from 'src/redux/student/records/student-record-app-access-api';
+
+import { StudentProfileSummaryTable } from './student-profile-summary-table';
 
 const relationships = { self: 'Student', father: 'Father', mother: 'Mother' };
 const statuses = {
@@ -46,13 +48,6 @@ const reasonSchema = Yup.string()
   .required(reasonHint)
   .min(3, reasonHint)
   .max(400, reasonHint);
-const columns = {
-  display: 'grid',
-  gridTemplateColumns: { xs: 'minmax(0, 1fr) 78px 74px', sm: 'minmax(0, 1fr) 110px 102px' },
-  gap: 1,
-  alignItems: 'center',
-};
-
 function getStatus(error: unknown) {
   return error && typeof error === 'object' && 'status' in error ? error.status : undefined;
 }
@@ -323,7 +318,6 @@ export function StudentProfileAppAccess({
         )
       }
     >
-      <Divider />
       {access.isError && (
         <Alert
           severity="warning"
@@ -343,54 +337,35 @@ export function StudentProfileAppAccess({
         </Stack>
       )}
       {data && (
-        <>
-          <Box aria-hidden="true" sx={columns}>
-            {['Recipient', 'Status', 'Action'].map((label) => (
-              <Typography key={label} variant="caption" color="text.secondary" fontWeight={600}>
-                {label}
-              </Typography>
-            ))}
-          </Box>
-          <Stack component="ul" spacing={0} sx={{ listStyle: 'none', m: 0, p: 0 }}>
-            {data.recipients.map((recipient) => {
-              const relationship = relationships[recipient.relationship];
-              const status = statuses[recipient.status];
-              const action = recipient.status === 'off' ? 'Turn on' : 'Turn off';
-              return (
-                <Box
-                  key={recipient.recipientKey}
-                  id={`student-app-access-${recipient.relationship}`}
-                  component="li"
-                  tabIndex={-1}
-                  sx={{
-                    ...columns,
-                    py: 0.75,
-                    borderTop: 1,
-                    borderColor: 'divider',
-                    '&:focus-visible': {
-                      outline: '2px solid',
-                      outlineColor: 'primary.main',
-                      outlineOffset: -2,
-                    },
-                  }}
-                >
-                  <Stack
-                    direction="row"
-                    columnGap={1}
-                    useFlexGap
-                    flexWrap="wrap"
-                    sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
-                  >
-                    <Typography variant="subtitle2">{relationship}</Typography>
-                    {recipient.displayName && (
-                      <Typography variant="body2" color="text.secondary">
-                        {recipient.displayName}
-                      </Typography>
-                    )}
-                  </Stack>
-                  <Label color={status.color} sx={{ justifySelf: 'start' }}>
-                    {status.label}
-                  </Label>
+        <StudentProfileSummaryTable
+          label="App Access"
+          columns={['Recipient', 'Role', 'Status', 'Actions']}
+        >
+          {data.recipients.map((recipient) => {
+            const relationship = relationships[recipient.relationship];
+            const status = statuses[recipient.status];
+            const action = recipient.status === 'off' ? 'Turn on' : 'Turn off';
+            return (
+              <TableRow
+                key={recipient.recipientKey}
+                id={`student-app-access-${recipient.relationship}`}
+                tabIndex={-1}
+                sx={{
+                  '&:focus-visible': {
+                    outline: '2px solid',
+                    outlineColor: 'primary.main',
+                    outlineOffset: -2,
+                  },
+                }}
+              >
+                <TableCell component="th" scope="row" sx={{ width: '100%' }}>
+                  {recipient.displayName || '—'}
+                </TableCell>
+                <TableCell sx={{ whiteSpace: 'nowrap' }}>{relationship}</TableCell>
+                <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                  <Label color={status.color}>{status.label}</Label>
+                </TableCell>
+                <TableCell sx={{ whiteSpace: 'nowrap' }}>
                   {canManage && recipient.canUpdate && recipient.status !== 'not-set-up' ? (
                     <Button
                       type="button"
@@ -408,11 +383,16 @@ export function StudentProfileAppAccess({
                       —
                     </Typography>
                   )}
-                </Box>
-              );
-            })}
-          </Stack>
-        </>
+                </TableCell>
+              </TableRow>
+            );
+          })}
+          {!data.recipients.length && (
+            <TableRow>
+              <TableCell colSpan={4}>No app access recipients.</TableCell>
+            </TableRow>
+          )}
+        </StudentProfileSummaryTable>
       )}
       {showHistory && data && (
         <AppAccessHistory history={data.history} onClose={() => setShowHistory(false)} />

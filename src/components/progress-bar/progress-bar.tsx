@@ -6,6 +6,7 @@ import './styles.css';
 import type { RootState } from 'src/redux/store';
 
 import NProgress from 'nprogress';
+import { isStudentRoute } from 'src/routes/utils';
 import { useRef, Suspense, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
@@ -31,6 +32,16 @@ export function ProgressBar() {
     const registeredAnchors = new Map<HTMLAnchorElement, EventListener>();
 
     const handleAnchorClick = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+
       const { href: targetUrl, origin, pathname } = event.currentTarget as HTMLAnchorElement;
 
       const currentUrl = window.location.href;
@@ -44,10 +55,11 @@ export function ProgressBar() {
         event.stopPropagation();
       } else {
         dispatch(setIsChanges(false));
-        const usesFinanceSkeleton =
+        const usesRouteSkeleton =
           origin === window.location.origin &&
-          (pathname === financeRoot || pathname.startsWith(`${financeRoot}/`));
-        if (targetUrl !== currentUrl && !usesFinanceSkeleton) {
+          (pathname === financeRoot || pathname.startsWith(`${financeRoot}/`) ||
+            isStudentRoute(pathname));
+        if (targetUrl !== currentUrl && !usesRouteSkeleton) {
           NProgress.start();
         }
       }

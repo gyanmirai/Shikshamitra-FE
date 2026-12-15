@@ -1,4 +1,4 @@
-import { financeModuleType } from 'src/redux/tagTypes';
+import { allTagTypes, financeModuleType } from 'src/redux/tagTypes';
 
 import { financeModuleApi } from './financeModuleApi';
 
@@ -33,7 +33,7 @@ export const financeWorkContextApi = financeModuleApi.injectEndpoints({
   endpoints: (builder) => ({
     getFinanceWorkContext: builder.query<FinanceWorkContext, { academicYearId: string }>({
       query: ({ academicYearId }) => ({ url: '/finance/work-context', params: { academicYearId } }),
-      providesTags: [financeModuleType.workContext],
+      providesTags: [financeModuleType.workContext, allTagTypes.userScope],
     }),
   }),
 });

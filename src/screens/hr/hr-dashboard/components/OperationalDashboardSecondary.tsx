@@ -41,7 +41,11 @@ const statusKeys = [
   'needsSetup',
 ] as const;
 type Props = {
-  data?: OperationalOverview;
+  attendanceData?: Pick<OperationalOverview, 'attendanceState' | 'summary' | 'trend'>;
+  attendanceLoading: boolean;
+  payroll?: OperationalOverview['payroll'];
+  payrollState?: OperationalOverview['payrollState'];
+  payrollLoading: boolean;
   date: string;
   onDate: (date: string) => void;
   canViewAttendance: boolean;
@@ -49,7 +53,11 @@ type Props = {
 };
 
 export default function OperationalDashboardSecondary({
-  data,
+  attendanceData,
+  attendanceLoading,
+  payroll,
+  payrollState,
+  payrollLoading,
   date,
   onDate,
   canViewAttendance,
@@ -57,7 +65,7 @@ export default function OperationalDashboardSecondary({
 }: Props) {
   const theme = useTheme();
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const trend = data?.trend || [];
+  const { summary, trend, attendanceState } = attendanceData ?? {};
   const statuses = Object.values(dailyStatus);
   const chartOptions = useChart({
     chart: { height: 210, animations: { enabled: !reducedMotion } },
@@ -76,15 +84,17 @@ export default function OperationalDashboardSecondary({
     dataLabels: { enabled: false },
     plotOptions: { bar: { columnWidth: '48%', borderRadius: 2 } },
     xaxis: {
-      categories: trend.map((day) => formatSchoolDate(day.date).split(' ').slice(0, 2).join(' ')),
+      categories: trend?.map((day) => formatSchoolDate(day.date).split(' ').slice(0, 2).join(' ')),
     },
     yaxis: { min: 0, decimalsInFloat: 0 },
     tooltip: { shared: true, intersect: false },
   });
-  const series = [{ name: 'Present', data: trend.map((day) => day.present) }];
-  const payroll = data?.payroll;
+  const series = [{ name: 'Present', data: trend?.map((day) => day.present) ?? [] }];
+  const hasStaffInTrend = trend?.some((day) => day.staffCount > 0);
+  const hasRecordedPresence = trend?.some((day) => day.present > 0);
   const completed = payroll ? payroll.reviewedCount + payroll.lockedCount : 0;
-  const payrollGuidance = getPayrollGuidance(data?.payrollState, payroll);
+  const hasSavedPayroll = Boolean(payroll?.savedStaffCount);
+  const payrollGuidance = getPayrollGuidance(payrollState, payroll);
   const sectionStyle = { p: 2, borderRadius: 2, minWidth: 0 };
 
   return (
@@ -106,7 +116,7 @@ export default function OperationalDashboardSecondary({
         <Paper
           component="section"
           aria-label="Seven-day staff attendance"
-          aria-busy={!data}
+          aria-busy={attendanceLoading}
           variant="outlined"
           sx={sectionStyle}
         >
@@ -134,6 +144,7 @@ export default function OperationalDashboardSecondary({
               type="date"
               size="small"
               value={date}
+              helperText={formatSchoolDate(date)}
               onChange={(event) => {
                 const { value } = event.target;
                 if (/^\d{4}-\d{2}-\d{2}$/.test(value) && value <= indiaToday()) onDate(value);
@@ -145,9 +156,9 @@ export default function OperationalDashboardSecondary({
               sx={{ width: { xs: 1, sm: 175 } }}
             />
           </Stack>
-          {!data ? (
+          {attendanceLoading ? (
             <AttendanceSkeleton />
-          ) : data.attendanceState !== 'Available' || !data.summary || !data.trend ? (
+          ) : attendanceState !== 'Available' || !summary || !trend ? (
             <Alert severity="info" sx={{ mt: 2 }}>
               Attendance summary is unavailable. Refresh to retry.
             </Alert>
@@ -158,14 +169,22 @@ export default function OperationalDashboardSecondary({
                 component="p"
                 sx={{ mt: 2, fontVariantNumeric: 'tabular-nums' }}
               >
-                {formatCount(data.summary.present)}{' '}
+                {formatCount(summary.present)}{' '}
                 <Typography component="span" variant="body2" color="text.secondary">
-                  / {formatCount(data.summary.staffCount)} staff present
+                  / {formatCount(summary.staffCount)} staff present
                 </Typography>
               </Typography>
-              <Box sx={{ mt: 1 }} aria-hidden="true">
-                <Chart type="bar" series={series} options={chartOptions} height={210} />
-              </Box>
+              {hasRecordedPresence ? (
+                <Box sx={{ mt: 1 }} aria-hidden="true">
+                  <Chart type="bar" series={series} options={chartOptions} height={210} />
+                </Box>
+              ) : (
+                <Typography variant="body2" color="text.secondary" sx={{ my: 2 }}>
+                  {hasStaffInTrend
+                    ? 'No staff were recorded present during this period.'
+                    : 'No staff in scope for this period.'}
+                </Typography>
+              )}
               <Box
                 component="ul"
                 aria-label="Daily present staff counts"
@@ -224,15 +243,15 @@ export default function OperationalDashboardSecondary({
                       variant="subtitle2"
                       sx={{ m: 0, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}
                     >
-                      {formatCount(data.summary![key])}
+                      {formatCount(summary[key])}
                     </Typography>
                   </Box>
                 ))}
               </Box>
-              {data.summary.needsReview > 0 && (
+              {summary.needsReview > 0 && (
                 <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
-                  Needs review: {formatCount(data.summary.needsReview)} staff · May overlap the
-                  counts above.
+                  Needs review: {formatCount(summary.needsReview)} staff · May overlap the counts
+                  above.
                 </Typography>
               )}
             </>
@@ -243,9 +262,15 @@ export default function OperationalDashboardSecondary({
         <Paper
           component="section"
           aria-label="Payroll progress"
-          aria-busy={!data}
+          aria-busy={payrollLoading}
           variant="outlined"
-          sx={{ ...sectionStyle, display: 'flex', flexDirection: 'column' }}
+          sx={{
+            ...sectionStyle,
+            display: 'flex',
+            flexDirection: 'column',
+            alignSelf:
+              payrollState === 'Available' && payroll && !hasSavedPayroll ? 'start' : 'stretch',
+          }}
         >
           <Stack spacing={1.5} useFlexGap sx={{ flex: 1 }}>
             <Stack direction="row" alignItems="center" spacing={1}>
@@ -259,9 +284,9 @@ export default function OperationalDashboardSecondary({
                 Payroll progress
               </Typography>
             </Stack>
-            {!data ? (
+            {payrollLoading ? (
               <PayrollSkeleton />
-            ) : data.payrollState !== 'Available' || !payroll ? (
+            ) : payrollState !== 'Available' || !payroll ? (
               <Alert severity="info">Payroll progress is unavailable. Refresh to retry.</Alert>
             ) : (
               <>
@@ -272,90 +297,96 @@ export default function OperationalDashboardSecondary({
                     timeZone: 'Asia/Kolkata',
                   }).format(new Date(`${payroll.month}-01T00:00:00+05:30`))}
                 </Typography>
-                <Box>
-                  <Typography
-                    variant="h4"
-                    component="p"
-                    sx={{ fontVariantNumeric: 'tabular-nums' }}
-                  >
-                    {formatCount(completed)}{' '}
-                    <Typography component="span" variant="h6" color="text.secondary">
-                      of {formatCount(payroll.savedStaffCount)}
-                    </Typography>
-                  </Typography>
+                {!hasSavedPayroll ? (
                   <Typography variant="body2" color="text.secondary">
-                    staff reviewed or locked
+                    {payrollGuidance?.message}
                   </Typography>
-                </Box>
-                {payrollGuidance && (
-                  <Box
-                    sx={{
-                      minHeight: { xs: 72, sm: 50 },
-                      p: 1.5,
-                      borderRadius: 1,
-                      bgcolor: 'background.neutral',
-                    }}
-                  >
-                    {payrollGuidance.color === 'info' ? (
-                      <Label color="info" sx={{ color: 'text.primary' }}>
-                        Review pending
-                      </Label>
-                    ) : null}
-                    <Typography
-                      variant="body2"
-                      sx={{ mt: payrollGuidance.color === 'info' ? 0.5 : 0 }}
-                    >
-                      {payrollGuidance.message}
-                    </Typography>
-                  </Box>
-                )}
-                {payroll.savedStaffCount ? (
-                  <LinearProgress
-                    variant="determinate"
-                    value={(completed / payroll.savedStaffCount) * 100}
-                    aria-label="Saved payroll reviewed or locked"
-                    sx={{ height: 8, borderRadius: 1 }}
-                  />
-                ) : null}
-                <Box
-                  sx={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                    gap: 1.5,
-                    pt: 1.5,
-                    borderTop: 1,
-                    borderColor: 'divider',
-                  }}
-                >
-                  {[
-                    ['Reviewed', payroll.reviewedCount],
-                    ['Locked', payroll.lockedCount],
-                    ['Pending', payroll.pendingCount],
-                  ].map(([label, count]) => (
-                    <Box key={String(label)} sx={{ minWidth: 0 }}>
+                ) : (
+                  <>
+                    <Box>
                       <Typography
+                        variant="h4"
                         component="p"
-                        variant="h6"
-                        sx={{ fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}
+                        sx={{ fontVariantNumeric: 'tabular-nums' }}
                       >
-                        {formatCount(Number(count))}
+                        {formatCount(completed)}{' '}
+                        <Typography component="span" variant="h6" color="text.secondary">
+                          of {formatCount(payroll.savedStaffCount)}
+                        </Typography>
                       </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {label}
+                      <Typography variant="body2" color="text.secondary">
+                        staff reviewed or locked
                       </Typography>
                     </Box>
-                  ))}
-                </Box>
+                    {payrollGuidance && (
+                      <Box
+                        sx={{
+                          minHeight: { xs: 72, sm: 50 },
+                          p: 1.5,
+                          borderRadius: 1,
+                          bgcolor: 'background.neutral',
+                        }}
+                      >
+                        {payrollGuidance.color === 'info' ? (
+                          <Label color="info" sx={{ color: 'text.primary' }}>
+                            Review pending
+                          </Label>
+                        ) : null}
+                        <Typography
+                          variant="body2"
+                          sx={{ mt: payrollGuidance.color === 'info' ? 0.5 : 0 }}
+                        >
+                          {payrollGuidance.message}
+                        </Typography>
+                      </Box>
+                    )}
+                    <LinearProgress
+                      variant="determinate"
+                      value={(completed / payroll.savedStaffCount) * 100}
+                      aria-label="Saved payroll reviewed or locked"
+                      sx={{ height: 8, borderRadius: 1 }}
+                    />
+                    <Box
+                      sx={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                        gap: 1.5,
+                        pt: 1.5,
+                        borderTop: 1,
+                        borderColor: 'divider',
+                      }}
+                    >
+                      {[
+                        ['Reviewed', payroll.reviewedCount],
+                        ['Locked', payroll.lockedCount],
+                        ['Pending', payroll.pendingCount],
+                      ].map(([label, count]) => (
+                        <Box key={String(label)} sx={{ minWidth: 0 }}>
+                          <Typography
+                            component="p"
+                            variant="h6"
+                            sx={{ fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}
+                          >
+                            {formatCount(Number(count))}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {label}
+                          </Typography>
+                        </Box>
+                      ))}
+                    </Box>
+                  </>
+                )}
               </>
             )}
-            {(!data || (data.payrollState === 'Available' && payroll)) && (
+            {(payrollLoading || (payrollState === 'Available' && hasSavedPayroll)) && (
               <Stack
                 spacing={1.5}
                 sx={{ mt: 'auto', pt: 1.5, borderTop: 1, borderColor: 'divider' }}
               >
-                {!data ? (
+                {payrollLoading ? (
                   <DashboardSkeleton aria-hidden="true" variant="text" width="65%" height={18} />
-                ) : data.payrollState === 'Available' && payroll ? (
+                ) : payroll ? (
                   <Typography variant="caption" color="text.secondary">
                     Based on saved payroll records ·{' '}
                     {payroll?.lastUpdatedAt

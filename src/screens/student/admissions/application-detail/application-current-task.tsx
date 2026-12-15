@@ -130,7 +130,7 @@ export function ApplicationCurrentTask({
                 startIcon={<Iconify icon="mdi:arrow-right-circle-outline" />}
                 onClick={onRetryFormHandoff}
               >
-                Continue Admission
+                Continue
               </LoadingButton>
             )}
             {!compact && awaitingDecision && (

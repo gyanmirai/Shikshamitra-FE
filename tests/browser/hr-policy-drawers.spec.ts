@@ -34,6 +34,26 @@ async function expectDrawer(page: Page, title: string) {
   return drawer;
 }
 
+test('policy column help is keyboard reachable independently of sorting', async ({ page }) => {
+  await page.goto('/?surface=calendars');
+  const sort = page.getByRole('button', { name: /^Sort by Effective$/i });
+  const help = page.getByRole('button', {
+    name: /^Help: Date range during which this work calendar/,
+  });
+  const header = page.getByRole('columnheader').filter({ has: sort });
+  await expect(help).toBeVisible();
+  await expect(sort.getByRole('button')).toHaveCount(0);
+  await sort.focus();
+  await page.keyboard.press('Tab');
+  await expect(help).toBeFocused();
+  await expect(page.getByRole('tooltip')).toContainText(
+    'Date range during which this work calendar is active'
+  );
+  await expect(header).not.toHaveAttribute('aria-sort', /ascending|descending/);
+  await sort.press('Enter');
+  await expect(header).toHaveAttribute('aria-sort', 'ascending');
+});
+
 for (const surface of [
   { id: 'calendars', action: 'New Calendar', title: 'New Work Calendar' },
   { id: 'attendance', action: 'New Standard Policy', title: 'New Attendance Policy' },
@@ -48,6 +68,52 @@ for (const surface of [
     await expectDrawer(page, surface.title);
   });
 }
+
+test('an editor without SetDefault can edit an ordinary attendance policy without changing its default designation', async ({
+  page,
+}) => {
+  await page.goto('/?surface=attendance&withoutSetDefault=1');
+  await page.getByRole('button', { name: 'Edit Synthetic attendance', exact: true }).click();
+  const drawer = await expectDrawer(page, 'Edit Attendance Policy');
+  const defaultPolicy = drawer.getByRole('switch', { name: 'Default policy', exact: true });
+  await expect(defaultPolicy).not.toBeChecked();
+  await expect.soft(defaultPolicy).toBeDisabled();
+  await drawer.getByRole('combobox', { name: /^Status/ }).click();
+  await page.getByRole('option', { name: 'Draft', exact: true }).click();
+  await expect(drawer.getByRole('button', { name: 'Submit', exact: true })).toBeEnabled();
+});
+
+test('an editor without SetDefault can edit a default payroll policy without demoting it', async ({
+  page,
+}) => {
+  await page.goto('/?surface=payroll&withoutSetDefault=1');
+  await page.getByRole('button', { name: 'Edit Synthetic payroll', exact: true }).click();
+  const drawer = await expectDrawer(page, 'Edit Payroll Policy');
+  const defaultPolicy = drawer.getByRole('switch', { name: 'Default policy', exact: true });
+  await expect(defaultPolicy).toBeChecked();
+  await expect.soft(defaultPolicy).toBeDisabled();
+  await drawer.getByRole('combobox', { name: /^Status/ }).click();
+  await expect.soft(page.getByRole('option', { name: 'Draft', exact: true })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await drawer.getByRole('textbox', { name: 'Name *', exact: true }).fill('Updated payroll name');
+  await expect(drawer.getByRole('button', { name: 'Submit', exact: true })).toBeEnabled();
+});
+
+test('an editor with SetDefault can select Draft for an existing payroll default', async ({
+  page,
+}) => {
+  await page.goto('/?surface=payroll');
+  await page.getByRole('button', { name: 'Edit Synthetic payroll', exact: true }).click();
+  const drawer = await expectDrawer(page, 'Edit Payroll Policy');
+  const defaultPolicy = drawer.getByRole('switch', { name: 'Default policy', exact: true });
+  await expect(defaultPolicy).toBeEnabled();
+  await expect(defaultPolicy).toBeChecked();
+  await drawer.getByRole('combobox', { name: /^Status/ }).click();
+  await page.getByRole('option', { name: 'Draft', exact: true }).click();
+  await expect(defaultPolicy).not.toBeChecked();
+  await expect(defaultPolicy).toBeDisabled();
+  await expect(drawer.getByRole('button', { name: 'Submit', exact: true })).toBeEnabled();
+});
 
 for (const theme of ['light', 'dark']) {
   for (const viewport of [

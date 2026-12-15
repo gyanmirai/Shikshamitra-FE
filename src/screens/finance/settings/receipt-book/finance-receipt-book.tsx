@@ -1,11 +1,10 @@
 'use client';
 
-import type { IParams } from 'src/components/customizabaleTable/types';
+import type { IColumn, IParams } from 'src/components/customizabaleTable/types';
 import { serializeFinanceTableFilters } from 'src/screens/finance/components/financeTableQuery';
 
 import { useFinanceFormClose } from 'src/hooks/use-finance-form-close';
 import type { RootState } from 'src/redux/store';
-import type { IColumn } from 'src/components/customizabaleTable/types';
 
 import { LoadingButton } from '@mui/lab';
 import { Add } from '@mui/icons-material';
@@ -25,9 +24,10 @@ import { Box, Button, IconButton, Typography } from '@mui/material';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { financePermissions } from 'src/constants/finance-menu';
 import { useFinancePermissions } from 'src/screens/finance/hooks/useFinancePermissions';
+import { FinanceArchiveMessage } from 'src/screens/finance/components/FinanceArchiveMessage';
 import { FinanceSettingDeleteDialog } from 'src/screens/finance/settings/components/FinanceSettingDeleteDialog';
 
-import { ConfirmDialog } from 'src/components/confirm-dialog/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 // import initialData from 'src/json/finance/settings/receipt-book/receiptBookData.json';
 import {
   useGetReceiptBooksQuery,
@@ -52,6 +52,13 @@ const FinanceReceiptBookSetting = () => {
   const activeDialog = useBoolean();
   // State to store the currently selected receipt book entry
   const [selectedEntry, setSelectedEntry] = useState<IReceiptBook | null>(null);
+  const receiptBookUsages = [
+    selectedEntry?.usedInFeeStructureSetup ? 'Fee structure workspace setup' : '',
+    selectedEntry?.usedInFeeStructures ? 'Fee structures' : '',
+    selectedEntry?.hasIssuedReceipts ? 'Issued receipts' : '',
+  ].filter(Boolean);
+  const archiveBlocked = selectedEntry?.isActive &&
+    (selectedEntry.usedInFeeStructureSetup || selectedEntry.usedInFeeStructures);
 
   // Flag to determine if we're in edit mode
   const [isEdit, setIsEdit] = useState(false);
@@ -198,7 +205,7 @@ const FinanceReceiptBookSetting = () => {
         filterType: 'enum' as const,
         enumOptions: [
           { label: 'Active', value: 1 },
-          { label: 'Inactive', value: 0 },
+          { label: 'Archived', value: 0 },
         ],
         isFilter: true,
         isSort: false,
@@ -208,7 +215,7 @@ const FinanceReceiptBookSetting = () => {
             value === true ? theme.vars.palette.success.main : theme.vars.palette.text.secondary;
           return (
             <CustomTooltip
-              title={value === true ? 'Active' : 'Deactive'}
+              title={value === true ? 'Archive' : 'Restore'}
               arrow
               placement="left"
               PopperProps={{
@@ -223,6 +230,7 @@ const FinanceReceiptBookSetting = () => {
               }}
             >
               <IconButton
+                aria-label={`${value === true ? 'Archive' : 'Restore'} ${row.name}`}
                 onClick={() => {
                   activeDialog.onTrue();
                   setSelectedEntry(row as IReceiptBook);
@@ -319,28 +327,22 @@ const FinanceReceiptBookSetting = () => {
 
       <CustomizableTable
         isLoading={isLoading || isFetching}
-        noDataText={
-          <>
-            No Receipt Book Data Found{' '}
-            <Box
+        noDataText="No receipt books found."
+        emptyAction={
+          currentYear?.id ? (
+            <Button
+              size="small"
+              startIcon={<Add />}
+              variant="contained"
+              sx={{ px: '32px' }}
               onClick={() => {
                 setIsEdit(false);
-                // setOpen(true);
                 receiptBookDialog.onTrue();
               }}
-              color="primary.main"
-              fontWeight={600}
-              sx={{
-                '&:hover': {
-                  cursor: 'pointer',
-                  color: 'primary.main',
-                  textDecoration: 'underline',
-                },
-              }}
             >
-              Add Receipt Book
-            </Box>
-          </>
+              Receipt Book
+            </Button>
+          ) : undefined
         }
         tableId="finance-receipt-book-setting-table"
         columns={columns}
@@ -349,6 +351,7 @@ const FinanceReceiptBookSetting = () => {
         filters={filters}
         page={queryParams.page - 1}
         rowsPerPage={queryParams.pageSize}
+        searchTerm={queryParams.search}
         onServerFilter={(next) => {
           setFilters(next);
           setQueryParams((current) => ({ ...current, page: 1 }));
@@ -367,11 +370,12 @@ const FinanceReceiptBookSetting = () => {
           handleClose={() => handleClose()}
           open={receiptBookDialog.value}
           title={
-            <Box display="flex" flexDirection="row" gap={1} alignItems="center">
+            <Box display="flex" flexDirection="row" gap={0.75} alignItems="center">
               <Typography variant="h5">
                 {isEdit ? 'Update Receipt Book' : 'Add Receipt Book'}
               </Typography>
               <CustomTooltip
+                subtleShadow
                 arrow
                 placement="right"
                 title={
@@ -397,34 +401,39 @@ const FinanceReceiptBookSetting = () => {
         </CustomDialog>
       )}
 
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={activeDialog.value}
+        icon={selectedEntry?.isActive ? 'warning' : 'info'}
         onClose={() => handleClose()}
-        title={selectedEntry?.isActive === true ? 'Deactive' : 'Active'}
+        title={selectedEntry?.isActive ? 'Archive Receipt Book?' : 'Restore Receipt Book?'}
+        cancelText={archiveBlocked ? 'Close' : 'Cancel'}
         content={
-          selectedEntry && Array.isArray(selectedEntry.name) ? (
-            <>
-              Are you sure you want move <strong>{selectedEntry.name}</strong> receipt book to{' '}
-              <strong>{selectedEntry.isActive === true ? 'Deactive' : 'Active'}</strong> ?
-            </>
+          selectedEntry?.isActive ? (
+            <FinanceArchiveMessage
+              name={selectedEntry.name}
+              blocker={archiveBlocked
+                ? 'Replace this receipt book in Fee Structure or its workspace setup first.'
+                : undefined}
+            />
           ) : (
-            <>
-              Are you sure you want move <strong>{selectedEntry?.name}</strong> receipt book to{' '}
-              <strong>{selectedEntry?.isActive === true ? 'Deactive' : 'Active'}</strong> ?
-            </>
+            <Typography variant="body2">
+              <strong>{selectedEntry?.name}</strong> will be available for new receipt setup.
+            </Typography>
           )
         }
         action={
-          <LoadingButton
+          archiveBlocked ? null : <LoadingButton
+            type="button"
             variant="contained"
             size="small"
             loading={isPatchLoading}
             startIcon={
               <Iconify
-                icon={selectedEntry?.isActive === true ? GlobalIcons.cancel : GlobalIcons.tick}
+                icon={selectedEntry?.isActive ? 'mdi:archive-outline' : 'mdi:archive-arrow-up-outline'}
               />
             }
             onClick={async () => {
+              if (archiveBlocked || !selectedEntry?.id || isPatchLoading) return;
               try {
                 const newStatus = !selectedEntry?.isActive;
                 await patchReceiptBook({
@@ -432,14 +441,8 @@ const FinanceReceiptBookSetting = () => {
                   body: { isActive: newStatus },
                 }).unwrap();
 
-                const status = newStatus ? 'Active' : 'Deactive';
                 shikshaMitraToast.success({
-                  message: (
-                    <>
-                      Receipt Book: <strong>{selectedEntry?.name}</strong> moved to {status}{' '}
-                      successfully.
-                    </>
-                  ),
+                  message: `Receipt Book ${newStatus ? 'restored' : 'archived'} successfully`,
                 });
                 activeDialog.onFalse();
                 setTimeout(() => {
@@ -453,7 +456,7 @@ const FinanceReceiptBookSetting = () => {
               }
             }}
           >
-            {selectedEntry?.isActive === true ? 'Deactive' : 'Active'}
+            {selectedEntry?.isActive ? 'Archive' : 'Restore'}
           </LoadingButton>
         }
       />
@@ -461,6 +464,10 @@ const FinanceReceiptBookSetting = () => {
       <FinanceSettingDeleteDialog
         open={deleteDialog.value && canDelete}
         title="Delete Receipt Book"
+        usages={receiptBookUsages}
+        blocker={receiptBookUsages.length
+          ? 'Replace references in fee setup before deleting this receipt book. A book with issued receipts must be retained.'
+          : undefined}
         onClose={() => {
           deleteDialog.onFalse();
           setSelectedEntry(null);
@@ -472,7 +479,7 @@ const FinanceReceiptBookSetting = () => {
         }
         successMessage="Receipt book deleted successfully."
       >
-        Delete receipt book <strong>{selectedEntry?.name}</strong>?
+        <strong>{selectedEntry?.name}</strong> and its numbering setup will be permanently removed.
       </FinanceSettingDeleteDialog>
     </Box>
   );

@@ -26,7 +26,7 @@ import {
   TextField,
   Typography,
   DialogActions,
-  LinearProgress,
+  Skeleton,
   FormControlLabel,
 } from '@mui/material';
 import {
@@ -50,11 +50,13 @@ export default function StudentRecordGuardianAccess({ studentId }: { studentId: 
       </StudentFeedback>
     );
   return (
-    <Stack spacing={1.5}>
+    <Stack
+      spacing={1.5}
+      role="group"
+      aria-busy={links.isFetching || reviews.isFetching}
+      aria-label="Parent / Guardian App Access"
+    >
       <Typography variant="h6">Parent / Guardian App Access</Typography>
-      {(links.isFetching || reviews.isFetching) && (
-        <LinearProgress aria-label="Loading guardian access" />
-      )}
       {(links.isError || reviews.isError) && (
         <StudentFeedback
           notificationKey="STU-0892"
@@ -74,6 +76,9 @@ export default function StudentRecordGuardianAccess({ studentId }: { studentId: 
           Guardian access could not be loaded.
         </StudentFeedback>
       )}
+      {links.isFetching && !links.currentData && (
+        <Skeleton variant="rounded" height={48} />
+      )}
       {links.currentData?.length === 0 && (
         <StudentFeedback notificationKey="STU-0893" presentation="inline" severity="info">
           No parent or guardian currently has app access to this student.
@@ -91,6 +96,9 @@ export default function StudentRecordGuardianAccess({ studentId }: { studentId: 
           </Stack>
         </Paper>
       ))}
+      {reviews.isFetching && !reviews.currentData && (
+        <Skeleton variant="rounded" height={80} />
+      )}
       {(reviews.currentData ?? []).map((review) => (
         <Paper key={review.id} variant="outlined" sx={{ p: 1.5 }}>
           <Stack spacing={1}>
@@ -336,7 +344,9 @@ function GuardianReviewForm({
               />
               {form.values.newMode === 'existing' &&
                 (candidate.isFetching ? (
-                  <LinearProgress aria-label="Finding verified guardian account" />
+                  <Box role="group" aria-busy aria-label="Finding verified guardian account">
+                    <Skeleton variant="rounded" height={48} />
+                  </Box>
                 ) : candidate.currentData ? (
                   <StudentFeedback notificationKey="STU-0896" presentation="inline" severity="info">
                     Verified parent account: {candidate.currentData.email}. Confirm this account

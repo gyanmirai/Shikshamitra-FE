@@ -439,6 +439,7 @@ export default function StructureScheduleDialog({
         open={confirmClose}
         onClose={() => setConfirmClose(false)}
         title="Discard Changes?"
+        icon={null}
         content="Your changes to this installment schedule will be lost if you discard them."
         cancelText="Keep Editing"
         action={

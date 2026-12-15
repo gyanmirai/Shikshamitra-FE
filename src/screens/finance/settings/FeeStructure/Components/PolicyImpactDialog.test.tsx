@@ -124,7 +124,7 @@ it('explains refund coverage and shows the applied version’s amount rule and d
   expect(screen.getByText('75% of the eligible amount')).toBeVisible();
   expect(screen.getByText('5% deduction')).toBeVisible();
   expect(screen.getByText('Eligible for refunds')).toBeVisible();
-  expect(screen.getByText('The policy excludes this fee head from refunds.')).toBeVisible();
+  expect(screen.queryByText('The policy excludes this fee head from refunds.')).toBeNull();
   expect(
     screen.queryByText(
       'The refund amount depends on eligible paid amounts and any previous refunds.'
@@ -150,7 +150,7 @@ it('reflects a saved collection override that disables late fees for a covered h
   });
   await user.click(screen.getByRole('button', { name: 'View impact' }));
   expect(screen.getByText('No fee heads accrue late fees under this policy.')).toBeVisible();
-  expect(screen.getByText('This fee head has an override that disables late fees.')).toBeVisible();
+  expect(screen.getByText('No late fee (override)')).toBeVisible();
 });
 
 it.each([

@@ -25,13 +25,20 @@ it('renders the public frozen form without mounting staff hooks and restricts ed
           definition: {
             name: 'Registration',
             layoutType: 0,
+            defaultLanguage: 'hi',
             sections: [
               {
                 id: 's',
                 code: 's',
                 name: 'Student Details',
                 fields: [
-                  { id: 'name', code: 'NAME', label: 'Student name', fieldType: 0 },
+                  {
+                    id: 'name',
+                    code: 'NAME',
+                    label: 'Student name',
+                    fieldType: 0,
+                    translations: { en: { validationMessage: "Enter the student's first name" } },
+                  },
                   { id: 'locked', code: 'LOCKED', label: 'School value', fieldType: 0 },
                   {
                     id: 'class',
@@ -55,7 +62,7 @@ it('renders the public frozen form without mounting staff hooks and restricts ed
       }
       values={{}}
       errors={[]}
-      fieldErrors={{}}
+      fieldErrors={{ NAME: 'Student name is required.' }}
       saving={false}
       submitting={false}
       onChange={vi.fn()}
@@ -77,6 +84,8 @@ it('renders the public frozen form without mounting staff hooks and restricts ed
     />
   );
   expect(screen.getByRole('textbox', { name: 'Student name' })).toBeEnabled();
+  expect(screen.getByText("Enter the student's first name")).toBeVisible();
+  expect(screen.queryByText('Student name is required.')).not.toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: 'School value' })).toBeDisabled();
   expect(screen.getByRole('combobox', { name: 'Class' })).toBeEnabled();
   expect(screen.queryByLabelText('Sibling search')).not.toBeInTheDocument();

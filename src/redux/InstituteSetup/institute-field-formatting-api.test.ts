@@ -6,6 +6,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { clearCachedAuthSession } from 'src/redux/session-cache';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 
+import { buildingsApi } from './BuildingApi/BuildingApi';
 import { instituteFieldFormattingApi } from './institute-field-formatting-api';
 
 vi.hoisted(() => {
@@ -29,12 +30,14 @@ afterEach(() => {
 });
 
 describe('institute field formatting API', () => {
-  it('saves one scope without replacing another scope or refreshing its active query', async () => {
+  it('refreshes the affected records and settings without refreshing another scope', async () => {
     const reads = { buildings: 0, shifts: 0 };
     let buildingFields = { buildingName: 0, floorName: 0, description: 0 };
     const shiftFields = { shiftName: 3 };
+    let buildingName = 'north wing';
     let submitted: unknown;
     mswServer.use(
+      http.get('*/api/institute-setup/buildings', () => HttpResponse.json([{ buildingName }])),
       http.get('*/api/app/institute-field-formatting/buildings', () => {
         reads.buildings += 1;
         return HttpResponse.json({ fields: buildingFields });
@@ -46,6 +49,7 @@ describe('institute field formatting API', () => {
       http.put('*/api/app/institute-field-formatting/buildings', async ({ request }) => {
         submitted = await request.json();
         buildingFields = { ...buildingFields, buildingName: 4 };
+        buildingName = 'NORTH WING';
         return HttpResponse.json({ fields: buildingFields });
       })
     );
@@ -55,7 +59,8 @@ describe('institute field formatting API', () => {
     const shift = store.dispatch(
       instituteFieldFormattingApi.endpoints.getInstituteFieldFormatting.initiate('shifts')
     );
-    await Promise.all([building.unwrap(), shift.unwrap()]);
+    const records = store.dispatch(buildingsApi.endpoints.getBuildings.initiate(undefined));
+    await Promise.all([building.unwrap(), shift.unwrap(), records.unwrap()]);
     await store
       .dispatch(
         instituteFieldFormattingApi.endpoints.updateInstituteFieldFormatting.initiate({
@@ -67,6 +72,11 @@ describe('institute field formatting API', () => {
     expect(submitted).toEqual({ fields: { buildingName: 4, floorName: 0, description: 0 } });
     await waitFor(() => expect(reads.buildings).toBe(2));
     expect(reads.shifts).toBe(1);
+    await waitFor(() =>
+      expect(buildingsApi.endpoints.getBuildings.select(undefined)(store.getState()).data).toEqual([
+        { buildingName: 'NORTH WING' },
+      ])
+    );
     expect(
       instituteFieldFormattingApi.endpoints.getInstituteFieldFormatting.select('shifts')(
         store.getState()
@@ -74,6 +84,7 @@ describe('institute field formatting API', () => {
     ).toEqual({ fields: shiftFields });
     building.unsubscribe();
     shift.unsubscribe();
+    records.unsubscribe();
   });
 
   it('keeps current settings in the cache after a failed write', async () => {

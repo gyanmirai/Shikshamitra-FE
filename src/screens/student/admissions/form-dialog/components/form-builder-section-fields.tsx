@@ -99,7 +99,7 @@ export function FormBuilderSectionFields({
                   ? undefined
                   : linkedFieldLocks?.get(field.id)
               }
-              reorderEnabled={!field.inheritedFrom}
+              reorderEnabled={!section.sourceSectionCode && !field.inheritedFrom}
             />
           ))}
         </Box>

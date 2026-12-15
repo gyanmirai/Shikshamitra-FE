@@ -25,7 +25,7 @@ describe('assessment session validation', () => {
   });
 
   it('rejects blank dates and names', async () => {
-    await expect(assessmentSessionSchema.validate({ ...session, name: '   ' })).rejects.toThrow('Session name is required');
+    await expect(assessmentSessionSchema.validate({ ...session, name: '   ' })).rejects.toThrow('Slot name is required');
     await expect(assessmentSessionSchema.validate({ ...session, startsAt: '', endsAt: '' })).rejects.toThrow();
   });
 

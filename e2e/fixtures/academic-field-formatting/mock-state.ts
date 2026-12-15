@@ -15,6 +15,18 @@ const unicodePreviews = [
   { value: 'école primaire', textCase: 4, result: 'ÉCOLE PRIMAIRE' },
 ];
 
+function formatSavedName(name: string, mode: number): string {
+  if (mode === 0) return name;
+  if (mode === 4) return name.toUpperCase();
+  return name
+    .toLowerCase()
+    .split(/\s+/)
+    .map((word, index) =>
+      mode === 2 && index === 0 ? word : word.charAt(0).toUpperCase() + word.slice(1)
+    )
+    .join(mode === 1 ? ' ' : '');
+}
+
 export function createAcademicFormattingFixture() {
   let rules: FormattingRules = { board: 0, medium: 0, stage: 0, standard: 0, division: 0 };
   let failNextSave = false;
@@ -63,6 +75,9 @@ export function createAcademicFormattingFixture() {
       ],
     },
   ];
+  const applyRule = (field: keyof FormattingRules, name: string, next: FormattingRules) =>
+    next[field] === rules[field] ? name : formatSavedName(name, next[field]);
+
   return {
     respond(method: string, path: string, body: Record<string, unknown> = {}) {
       if (path === '/fixture/fail-next-save') {
@@ -98,7 +113,22 @@ export function createAcademicFormattingFixture() {
             json: { error: { message: 'Synthetic save failure. Retry your changes.' } },
           };
         }
-        rules = { ...rules, ...body } as FormattingRules;
+        const next = { ...rules, ...body } as FormattingRules;
+        for (const board of boards) {
+          for (const medium of board.educationMediums) {
+            medium.name = applyRule('medium', medium.name, next);
+            for (const stage of medium.educationMediumStages) {
+              stage.name = applyRule('stage', stage.name, next);
+              for (const standard of stage.standards) {
+                standard.name = applyRule('standard', standard.name, next);
+                for (const division of standard.divisions) {
+                  division.name = applyRule('division', division.name, next);
+                }
+              }
+            }
+          }
+        }
+        rules = next;
         writes.push({ method, path, body });
         return { status: 200, json: rules };
       }

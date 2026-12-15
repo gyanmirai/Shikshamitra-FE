@@ -15,6 +15,10 @@ Verify `src/constants/hr-menus.ts` before treating a page as active navigation.
 
 ## Route map
 
+School CPD opens at `/hr/professional-management/school-cpd` for the exact CPD setup, record, review or worksheet actions, subject to the server's current workspace capabilities.
+The account menu exposes `/dashboard/my-attendance`, `/dashboard/my-payslips` and `/dashboard/my-training` using their personal capability responses.
+My Leave continues through `/dashboard/my-leave`.
+
 The route map is frontend integration truth, not backend product truth:
 
 | Area                      | Routes                                                                                                  | Frontend permission                                                        |
@@ -74,6 +78,7 @@ unsaved forms; never expose record IDs, raw route segments, or duplicate destina
 
 The former appraisal workspace routes redirect to Performance Management.
 The landing screen resolves the available destination from the current exact actions.
+Staff with only School CPD setup or record access land on School CPD.
 
 Payroll Settings and Policies & Rules each have a task landing page.
 Self-service Dashboard / My Leave breadcrumbs keep their existing non-HR behavior.

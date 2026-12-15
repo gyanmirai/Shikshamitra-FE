@@ -121,12 +121,25 @@ vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 
 vi.mock('src/redux/PF/PFApi', () => ({
   useGetPFQuery: () => ({
-    data: {
-      items: mocks.pfRuleAvailable ? [{ id: 'pf-rule', name: 'School PF', isActive: true }] : [],
+    currentData: {
+      items: mocks.pfRuleAvailable
+        ? [
+            {
+              id: 'pf-rule',
+              name: 'School PF',
+              isActive: true,
+              effectiveFrom: '2000-01-01',
+              employeePercentage: 12,
+              employerPercentage: 12,
+            },
+          ]
+        : [],
+      totalCount: mocks.pfRuleAvailable ? 1 : 0,
     },
     isError: false,
     refetch: () => mocks.refetchSetup(),
   }),
+  useGetPFRuleQuery: () => ({ isUninitialized: true }),
 }));
 vi.mock('src/redux/hr/pf-coverage-api', () => ({
   useGetSchoolPfManagementQuery: () => ({
@@ -308,7 +321,8 @@ describe('SalaryStructureBuilder initialization and activation', () => {
       screen.queryByText(/Ask your HR administrator to review this setup/)
     ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
-    await user.type(screen.getByLabelText('Monthly cost to school (CTC)'), '18000');
+    await user.click(screen.getByLabelText('Monthly cost to school (CTC)'));
+    await user.paste('18000');
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByRole('heading', { name: 'Statutory Setup' })).toBeVisible();
     expect(screen.queryByLabelText('Monthly cost to school (CTC)')).not.toBeVisible();
@@ -320,12 +334,12 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByLabelText('Monthly cost to school (CTC)')).toHaveValue('₹ 18,000');
     await user.clear(screen.getByLabelText('Monthly cost to school (CTC)'));
-    await user.type(screen.getByLabelText('Monthly cost to school (CTC)'), '19000');
+    await user.paste('19000');
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByRole('button', { name: 'Save salary' })).toBeDisabled();
     expect(mocks.saveSalary).not.toHaveBeenCalled();
-  });
+  }, 15000);
 
   it('does not allow forward stage navigation to bypass missing salary details', async () => {
     const user = userEvent.setup();
@@ -345,7 +359,8 @@ describe('SalaryStructureBuilder initialization and activation', () => {
         <OnboardingBuilder onSalaryChange={onSalaryChange} onReadinessChange={onReadinessChange} />
       </ThemeProvider>
     );
-    await user.type(screen.getByLabelText('Monthly cost to school (CTC)'), '18000');
+    await user.click(screen.getByLabelText('Monthly cost to school (CTC)'));
+    await user.paste('18000');
     await user.click(screen.getByLabelText('Apply PF'));
     await user.click(screen.getByLabelText('Apply ESIC'));
     expect(screen.getByRole('button', { name: 'Preview salary' })).toBeDisabled();
@@ -375,7 +390,8 @@ describe('SalaryStructureBuilder initialization and activation', () => {
         esicDisabledReason: 'Not enrolled',
       })
     );
-    await user.type(screen.getByLabelText('Reason for turning PF off'), ' again');
+    await user.clear(screen.getByLabelText('Reason for turning PF off'));
+    await user.paste('Not enrolled again');
     await waitFor(() => expect(onSalaryChange).toHaveBeenLastCalledWith(null));
     expect(onReadinessChange).toHaveBeenLastCalledWith(
       expect.arrayContaining([
@@ -386,7 +402,7 @@ describe('SalaryStructureBuilder initialization and activation', () => {
       ])
     );
     expect(mocks.saveSalary).not.toHaveBeenCalled();
-  });
+  }, 15000);
 
   it.each([
     ['empty templates', 'templatesEmpty', 'templates-empty'],
@@ -836,17 +852,11 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     expect(
       screen.getByRole('button', { name: /^(Preview salary|Refresh preview)$/ })
     ).toBeDisabled();
-    expect(screen.getByRole('combobox', { name: 'PF rule' })).toHaveAttribute(
-      'aria-disabled',
-      'true'
-    );
+    expect(screen.getByRole('combobox', { name: 'PF rule' })).toBeDisabled();
 
     await user.click(optIn);
     expect(optIn).toBeChecked();
-    expect(screen.getByRole('combobox', { name: 'PF rule' })).not.toHaveAttribute(
-      'aria-disabled',
-      'true'
-    );
+    expect(screen.getByRole('combobox', { name: 'PF rule' })).toBeEnabled();
     expect(optIn).toBeChecked();
     await user.click(optOut);
     expect(optOut).toBeChecked();

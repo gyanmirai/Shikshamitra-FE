@@ -19,12 +19,31 @@ type VehicleScopedQuery = {
   pageSize?: number;
 };
 
+export type VehicleDocument = {
+  id: string;
+  requiredDocumentId: string;
+  name: string;
+  status: 'Pending' | 'Uploaded';
+  fileName?: string | null;
+  maxSizeMb?: number;
+  isRequired?: boolean;
+};
+
+type VehicleDocumentRequest = VehicleScopedQuery & { documentId: string };
+
 type VehicleOptionsQuery = {
   academicMediumId?: string;
   onlyAssignable?: boolean;
 };
 
 const unwrapResult = (response: any) => response?.data ?? response;
+const vehicleDocumentTag = ({ vehicleId, academicMediumId }: VehicleScopedQuery) => ({
+  type: transportType.vehicleDocuments,
+  id: `${academicMediumId}:${vehicleId}`,
+});
+
+const vehicleDocumentMutationTags = (error: unknown, args: VehicleScopedQuery) =>
+  error ? [] : [transportType.vehicleManagement, vehicleDocumentTag(args)];
 
 export const buildVehicleListRequest = (params?: VehicleListQuery | void) => {
   const {
@@ -91,7 +110,10 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
       transformResponse: unwrapResult,
       invalidatesTags: [transportType.vehicleManagement],
     }),
-    uploadVehicleDocument: builder.mutation({
+    uploadVehicleDocument: builder.mutation<
+      VehicleDocument,
+      VehicleScopedQuery & { body: FormData }
+    >({
       query: ({ vehicleId, body, academicMediumId }) => ({
         url: `/transport/vehicles/${vehicleId}/documents`,
         method: 'POST',
@@ -99,7 +121,7 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
         body,
       }),
       transformResponse: unwrapResult,
-      invalidatesTags: [transportType.vehicleManagement, transportType.vehicleDocuments],
+      invalidatesTags: (_result, error, args) => vehicleDocumentMutationTags(error, args),
     }),
     vehicleMantenceDetails: builder.mutation({
       query: ({ vehicleId, body, academicMediumId }) => ({
@@ -124,7 +146,10 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
         transportType.vehicleManagement,
       ],
     }),
-    updateVehicleDocument: builder.mutation({
+    updateVehicleDocument: builder.mutation<
+      VehicleDocument,
+      VehicleDocumentRequest & { body: FormData }
+    >({
       query: ({ vehicleId, documentId, body, academicMediumId }) => ({
         url: `/transport/vehicles/${vehicleId}/documents/${documentId}`,
         method: 'PUT',
@@ -132,7 +157,7 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
         body,
       }),
       transformResponse: unwrapResult,
-      invalidatesTags: [transportType.vehicleManagement, transportType.vehicleDocuments],
+      invalidatesTags: (_result, error, args) => vehicleDocumentMutationTags(error, args),
     }),
     updateVehicleMaintenance: builder.mutation({
       query: ({ vehicleId, body, academicMediumId }) => ({
@@ -167,14 +192,14 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
         transportType.vehicleManagement,
       ],
     }),
-    getVehicleDocuments: builder.query({
+    getVehicleDocuments: builder.query<VehicleDocument[], VehicleScopedQuery>({
       query: ({ vehicleId, academicMediumId }) => ({
         url: `/transport/vehicles/${vehicleId}/documents`,
         method: 'GET',
         params: { academicMediumId },
       }),
       transformResponse: unwrapResult,
-      providesTags: [transportType.vehicleDocuments],
+      providesTags: (result, error, args) => [vehicleDocumentTag(args)],
     }),
     downloadVehicleDocument: builder.query<Blob, VehicleScopedQuery & { documentId?: string }>({
       query: ({ vehicleId, documentId, academicMediumId }) => ({
@@ -190,7 +215,7 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
         method: 'DELETE',
         params: { academicMediumId },
       }),
-      invalidatesTags: [transportType.vehicleManagement, transportType.vehicleDocuments],
+      invalidatesTags: (_result, error, args) => vehicleDocumentMutationTags(error, args),
     }),
     getDriverHistory: builder.query<any, VehicleScopedQuery>({
       query: (params) => {

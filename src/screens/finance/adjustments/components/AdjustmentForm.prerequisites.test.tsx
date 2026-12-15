@@ -48,26 +48,40 @@ it('does not reuse a paid source from the previous student during a scope transi
     />
   );
   expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+  expect(screen.queryByText(/total adjustable/i)).not.toBeInTheDocument();
 });
 
-it('explains why every unpaid installment cannot be selected as a transfer source', () => {
+it('shows the current student’s total adjustable balance before selecting installments', () => {
+  state.eligibility = { currentData: { totalAdjustable: 1250.75, feeHeads: [] } };
+  render(
+    <AdjustmentForm
+      hideStudentInfoForm
+      initialData={{ studentId: 'student' }}
+      onSubmit={vi.fn()}
+      onCancel={vi.fn()}
+    />
+  );
+  expect(screen.getByText(/total adjustable/i)).toHaveTextContent('₹ 1,250.75');
+  expect(screen.getByText('No installments selected')).toBeInTheDocument();
+});
+
+it('permits every outstanding installment to be selected even on legacy eligibility responses', () => {
   state.eligibility = {
     currentData: { totalAdjustable: 200, feeHeads: [{ months: [
-      { dueFeeId: 'source', kind: 1, adjustable: 100 },
-      { dueFeeId: 'destination', kind: 1, adjustable: 100 },
+      { dueFeeId: 'june', kind: 1, adjustable: 100 },
+      { dueFeeId: 'july', kind: 1, adjustable: 100 },
     ] }] },
   };
   render(
     <AdjustmentForm hideStudentInfoForm initialData={{
-      studentId: 'student', remarks: 'Move unpaid balance',
+      studentId: 'student', remarks: 'Reduce pending fees',
       feeHeadRefunds: [{ feeHeadId: 'head', months: [
-        { month: 'June 2026', dueFeeId: 'source', amount: '100' },
-        { month: 'July 2026', dueFeeId: 'destination', amount: '100' },
+        { month: 'June 2026', dueFeeId: 'june', amount: '100' },
+        { month: 'July 2026', dueFeeId: 'july', amount: '100' },
       ] }],
     }} onSubmit={vi.fn()} onCancel={vi.fn()} />
   );
-  expect(screen.getByText(/leave one pending or overdue installment unchecked/i)).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
 });
 
 it('waits for a successful save before resetting or closing and locks Cancel while saving', async () => {
@@ -100,8 +114,47 @@ it('waits for a successful save before resetting or closing and locks Cancel whi
   await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
   expect(onCancel).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  const submitButton = screen.getByRole('button', { name: 'Submit' });
+  expect(submitButton).toBeDisabled();
+  expect(submitButton.querySelector('[role="progressbar"]')).not.toBeNull();
+  expect(screen.getByRole('status', { name: 'Submitting adjustment…' })).toHaveStyle({
+    width: '1px',
+    height: '1px',
+  });
   await act(async () => finish());
   await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1));
+});
+
+it('reviews a new adjustment before submitting and keeps the draft when dismissed', async () => {
+  state.eligibility = {
+    currentData: { totalAdjustable: 100, feeHeads: [{ feeHeadId: 'head', months: [{ dueFeeId: 'june', adjustable: 100, kind: 2, outstandingAmount: 100 }] }] },
+  };
+  const onSubmit = vi.fn().mockResolvedValue(undefined);
+  render(
+    <AdjustmentForm
+      requireConfirmation
+      hideStudentInfoForm
+      initialData={{
+        studentId: 'student',
+        studentName: 'Example Student',
+        remarks: 'QA adjustment',
+        feeHeadRefunds: [{ feeHeadId: 'head', months: [{ month: 'June 2026', dueFeeId: 'june', amount: '25' }] }],
+      }}
+      onSubmit={onSubmit}
+      onCancel={vi.fn()}
+    />
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  expect(await screen.findByRole('dialog', { name: 'Submit Adjustment?' })).toBeVisible();
+  expect(screen.getByText('Example Student')).toBeVisible();
+  expect(screen.getByText(/June 2026/)).toHaveTextContent(/25\.00.*75\.00/);
+  expect(onSubmit).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+  expect(screen.getByRole('textbox', { name: /remarks/i })).toHaveValue('QA adjustment');
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  await screen.findByRole('dialog', { name: 'Submit Adjustment?' });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm adjustment' }));
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
 });
 
 it('keeps the entered source and remarks after a rejected save so the user can retry', async () => {

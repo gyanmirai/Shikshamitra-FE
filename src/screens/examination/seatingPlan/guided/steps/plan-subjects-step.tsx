@@ -4,6 +4,8 @@ import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
 import { LoadingButton } from '@mui/lab';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { FormSectionCard } from 'src/components/form-section-card';
@@ -22,8 +24,12 @@ export function PlanSubjectsStep({ workspace, workflow }: GuidedStepProps) {
   const [deletingPlan, setDeletingPlan] = useState<SeatingPlanGroupDto>();
   const confirmDelete = async () => {
     if (!deletingPlan) return;
-    await workflow.deletePlan(deletingPlan);
-    setDeletingPlan(undefined);
+    try {
+      await workflow.deletePlan(deletingPlan);
+      setDeletingPlan(undefined);
+    } catch {
+      // The workflow reports the request failure. Leave the plan selected for retry.
+    }
   };
 
   return (
@@ -77,7 +83,7 @@ export function PlanSubjectsStep({ workspace, workflow }: GuidedStepProps) {
       <ConfirmDialog
         open={Boolean(deletingPlan)}
         onClose={() => setDeletingPlan(undefined)}
-        title="Delete empty seating plan?"
+        title="Delete Empty Seating Plan?"
         content={
           <>
             Delete <strong>{deletingPlan?.name}</strong>? Its subjects become available for another
@@ -90,6 +96,7 @@ export function PlanSubjectsStep({ workspace, workflow }: GuidedStepProps) {
             color="error"
             variant="contained"
             loading={workflow.isBusy}
+            startIcon={<Iconify icon={GlobalIcons.delete} />}
             onClick={confirmDelete}
           >
             Delete plan

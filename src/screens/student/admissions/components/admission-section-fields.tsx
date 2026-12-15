@@ -16,6 +16,7 @@ type Props<T extends Field> = {
   fields: T[];
   columns: number;
   spacing?: number;
+  rowSpacing?: number;
   fullWidthFieldTypes?: readonly number[];
   renderField: (field: T) => ReactNode;
 };
@@ -24,6 +25,7 @@ export function AdmissionSectionFields<T extends Field>({
   fields,
   columns,
   spacing = 2,
+  rowSpacing = spacing,
   fullWidthFieldTypes = [1],
   renderField,
 }: Props<T>) {
@@ -61,7 +63,8 @@ export function AdmissionSectionFields<T extends Field>({
             <Box
               sx={(theme) => ({
                 display: 'grid',
-                gap: spacing,
+                columnGap: spacing,
+                rowGap: rowSpacing,
                 gridTemplateColumns: {
                   xs: 'minmax(0, 1fr)',
                   sm: `repeat(auto-fit, minmax(min(100%, max(${minimumFieldWidth}px, calc((100% - ${theme.spacing((count - 1) * spacing)}) / ${count}))), 1fr))`,

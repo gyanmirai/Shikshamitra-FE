@@ -3,6 +3,7 @@ import type { StudentLookupItem } from 'src/redux/student';
 import type {
   StudentOnboardingCase,
   StudentOnboardingStepStatus,
+  StudentOnboardingCurrentEnrollment,
 } from 'src/redux/student/onboarding/student-onboarding-types';
 
 import type { AcademicPathContext, ReadinessAccessRules } from '../onboarding-settings-model';
@@ -79,6 +80,7 @@ export type StudentOnboardingItem = {
   feeStructureConfirmed?: boolean;
   credentialsPending?: boolean;
   hasDocumentRequirementsSnapshot?: boolean;
+  physicalOriginalsPendingCount?: number;
   preferredDivisionName?: string | null;
   divisionPlacementOptions?: DivisionPlacementOption[];
   status: OnboardingItemStatus;
@@ -97,6 +99,21 @@ export type StudentOnboardingItem = {
   isOverdue?: boolean;
   documentUploadsEnabled?: boolean;
   studentEnrollmentId?: string | null;
+  currentEnrollment?: StudentOnboardingCurrentEnrollment | null;
+};
+
+export const withCurrentEnrollmentPlacement = (student: StudentOnboardingItem): StudentOnboardingItem => {
+  const placement = student.currentEnrollment;
+  if (!placement) return student;
+  return {
+    ...student,
+    standardId: placement.standardId,
+    standardName: placement.standardName,
+    divisionId: placement.divisionId,
+    divisionName: placement.divisionName,
+    rollNo: placement.rollNumber ?? null,
+    rollNumberLocked: placement.rollNumberLocked,
+  };
 };
 
 export const getStudentAcademicPathContext = (
@@ -407,6 +424,7 @@ export const mapOnboardingCaseToItem = (
   return {
     id: onboardingCase.id,
     studentId: onboardingCase.studentId,
+    currentEnrollment: onboardingCase.currentEnrollment,
     studentName: onboardingCase.studentName,
     applicationNumber: onboardingCase.applicationNumber,
     admissionReference: onboardingCase.offeringCode,
@@ -437,6 +455,7 @@ export const mapOnboardingCaseToItem = (
     feeStructureConfirmed: onboardingCase.feeStructureConfirmed ?? false,
     credentialsPending: onboardingCase.credentialsPending,
     hasDocumentRequirementsSnapshot: onboardingCase.hasDocumentRequirementsSnapshot,
+    physicalOriginalsPendingCount: onboardingCase.physicalOriginalsPendingCount,
     status: onboardingCaseStage[onboardingCase.status],
     documentsPassed: documentPassed ? 1 : 0,
     documentsRequired: documentStep?.required ? 1 : 0,

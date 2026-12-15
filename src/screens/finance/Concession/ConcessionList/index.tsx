@@ -11,7 +11,7 @@ import { Box, Card, Button } from '@mui/material';
 import { useBoolean } from 'src/hooks/use-boolean';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useGetConcessionsQuery } from 'src/redux/finance/ConcessionManagement/concessionApi';
@@ -134,7 +134,7 @@ const ConcessionList = () => {
         )}
       </CustomDialog> */}
 
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={publish_modal.value}
         onClose={() => {
           publish_modal.onFalse();

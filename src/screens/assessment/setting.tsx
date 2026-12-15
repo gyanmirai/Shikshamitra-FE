@@ -1,79 +1,39 @@
-import React from 'react';
-import { Iconify } from 'src/components/iconify';
-import CustomSelect from 'src/components/custom-select';
-import CustomizableTable from 'src/components/customizabaleTable';
-import { Box, Card, IconButton, CardHeader, Typography, CardContent } from '@mui/material';
+import type { RootState } from 'src/redux/store';
 
-const Setting = () => (
-  <Box>
-    <Typography variant="h4" my={2}>
-      Grading Scales
-    </Typography>
-    <Box display="flex" gap={1}>
-      <CustomSelect
-        options={[]}
-        label="Percentage"
-        value=""
-        onChange={() => {}}
-        formControlProps={{ sx: { maxWidth: '200px', width: '100%' } }}
-      />
-      <CustomSelect
-        options={[]}
-        label="GPA"
-        value=""
-        onChange={() => {}}
-        formControlProps={{ sx: { maxWidth: '200px', width: '100%' } }}
-      />
-      <CustomSelect
-        options={[]}
-        label="Letter Grade"
-        value=""
-        onChange={() => {}}
-        formControlProps={{ sx: { maxWidth: '200px', width: '100%' } }}
-      />
-    </Box>
-    <CustomizableTable
-      tableId="grading-scale-table"
-      columns={[
-        { id: 'gradeName', label: 'Grade Name' },
-        { id: 'minimumPercentage', label: 'Minimum Percentage' },
-        { id: 'maximumPercentage', label: 'Maximum Percentage' },
-        { id: 'wightage', label: 'Weightage' },
-      ]}
-      data={[]}
+import Link from 'next/link';
+import { Button } from '@mui/material';
+import { useSelector } from 'react-redux';
+import { Iconify } from 'src/components/iconify';
+import { EmptyContent } from 'src/components/empty-content';
+import { hasGrantedPermission } from 'src/utils/permissions';
+import { academicPaths, academicPermissions } from 'src/constants/academic-menu';
+
+const Setting = () => {
+  const { permissions } = useSelector((state: RootState) => state.auth);
+  const canViewGradeScales = hasGrantedPermission(
+    permissions,
+    `${academicPermissions.examination.settings.gradeScaling}.View`
+  );
+
+  return (
+    <EmptyContent
+      filled
+      title="Assessment settings are unavailable in this workspace"
+      action={
+        canViewGradeScales ? (
+          <Button
+            component={Link}
+            href={academicPaths.examination.settings.gradeScaling}
+            size="small"
+            variant="contained"
+            startIcon={<Iconify icon="mdi:cog-outline" />}
+          >
+            Open grade scaling
+          </Button>
+        ) : undefined
+      }
     />
-    <Typography variant="h4" my={2}>
-      Feedback Templates Section
-    </Typography>
-    <Box display="flex" gap={1} flexWrap="wrap">
-      <Card sx={{ maxWidth: '300px', width: '100%' }}>
-        <CardHeader title="Excellent Performance" />
-        <CardContent>
-          <Box display="flex" justifyContent="flex-end" gap={1}>
-            <IconButton>
-              <Iconify icon="solar:pen-bold" />
-            </IconButton>
-            <IconButton sx={{ color: 'error.main' }}>
-              <Iconify icon="solar:trash-bin-trash-bold" />
-            </IconButton>
-          </Box>
-        </CardContent>
-      </Card>
-      <Card sx={{ maxWidth: '300px', width: '100%' }}>
-        <CardHeader title="Needs Improvement" />
-        <CardContent>
-          <Box display="flex" justifyContent="flex-end" gap={1}>
-            <IconButton>
-              <Iconify icon="solar:pen-bold" />
-            </IconButton>
-            <IconButton sx={{ color: 'error.main' }}>
-              <Iconify icon="solar:trash-bin-trash-bold" />
-            </IconButton>
-          </Box>
-        </CardContent>
-      </Card>
-    </Box>
-  </Box>
-);
+  );
+};
 
 export default Setting;

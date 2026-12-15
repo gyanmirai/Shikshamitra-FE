@@ -54,7 +54,7 @@ export type AdmissionApplicant360 = {
     }[];
   }[];
   activities: { id: string; activityType: string; description: string; occurredAt: string }[];
-  notes: { id: string; text: string; creationTime: string }[];
+  notes: AdmissionApplicantNote[];
 };
 export type AdmissionApplicantNote = {
   id: string;
@@ -128,7 +128,25 @@ export const admissionApplicantsApi = api.injectEndpoints({
       }),
       transformResponse: (response: Result<AdmissionApplicantNote> | AdmissionApplicantNote) =>
         unwrap(response),
-      invalidatesTags: [studentAdmissionsCrmType.admissionApplicant],
+      async onQueryStarted({ applicantId }, { dispatch, queryFulfilled }) {
+        const saved = await queryFulfilled.then(
+          ({ data }) => data,
+          () => undefined
+        );
+        if (!saved?.id || saved.applicantId !== applicantId) return;
+        dispatch(
+          admissionApplicantsApi.util.updateQueryData(
+            'getAdmissionApplicant360',
+            applicantId,
+            (draft) => {
+              draft.notes ??= [];
+              if (!draft.notes.some((note) => note.id === saved.id)) draft.notes.unshift(saved);
+            }
+          )
+        );
+      },
+      invalidatesTags: (_result, error) =>
+        error ? [] : [studentAdmissionsCrmType.admissionApplicant],
     }),
     updateAdmissionApplicantNote: builder.mutation<
       AdmissionApplicantNote,

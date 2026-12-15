@@ -25,7 +25,7 @@ vi.mock('../admission-runtime-field', () => ({
     onBusyChange,
     error,
   }: {
-    field: { label: string };
+    field: { label: string; helpText?: string };
     value: string;
     disabled: boolean;
     onChange: (value: string) => void;
@@ -42,7 +42,7 @@ vi.mock('../admission-runtime-field', () => ({
           disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
         />
-        {error && <span>{error}</span>}
+        {(error || field.helpText) && <span>{error || field.helpText}</span>}
       </>
     );
   },
@@ -90,6 +90,47 @@ const section = (id: string, name: string, stepId: string, order: number) => ({
   stepDisplayOrder: stepId === 'personal' ? 0 : 1,
   displayOrder: order,
   fields: [{ id: `${id}-field`, code: id, label: `${name} answer`, fieldType: 0, required: false }],
+});
+
+it('shows the minimum-age error beside DOB and updates the age guidance after correction', () => {
+  const basic = section('basic', 'Student Details', 'personal', 0);
+  renderForm({
+    form: {
+      status: 0,
+      academicYearStartDate: '2026-06-01',
+      minimumAgeYears: 13,
+      definition: {
+        name: 'Registration',
+        layoutType: 0,
+        fieldsPerRow: 1,
+        sections: [
+          {
+            ...basic,
+            fields: [
+              {
+                id: 'dob',
+                code: 'BIRTH',
+                label: 'Date of birth',
+                fieldType: 5,
+                bindingType: 0,
+                bindingKey: 'Applicant.DateOfBirth',
+                required: true,
+              },
+            ],
+          },
+        ],
+      },
+    } as Props['form'],
+  });
+  const dob = screen.getByRole('textbox', { name: 'Date of birth' });
+  fireEvent.change(dob, { target: { value: '2022-01-02' } });
+  expect(dob).toHaveAttribute('aria-invalid', 'true');
+  expect(
+    screen.getByText('The student must be at least 13 years old on 01/06/2026.')
+  ).toBeVisible();
+  fireEvent.change(dob, { target: { value: '2013-06-01' } });
+  expect(dob).toHaveAttribute('aria-invalid', 'false');
+  expect(screen.getByText('Age: 13y 0m · Minimum: 13y')).toBeVisible();
 });
 
 it('renders frozen Inquiry context once in its source section order without editing or validating its answers', () => {
@@ -318,6 +359,91 @@ function renderForm(overrides: Partial<Props> = {}) {
 }
 
 describe('application form step navigation', () => {
+  it('restores completion from saved draft answers when reopening on Address', async () => {
+    const resumeStepKey = 'registration-step-test:saved-draft';
+    window.localStorage.setItem(resumeStepKey, JSON.stringify('address'));
+    const sections = ['Student', 'Family', 'Address'].map((name, index) => {
+      const code = name.toLowerCase();
+      const row = section(code, `${name} details`, code, index);
+      return {
+        ...row,
+        stepName: name,
+        stepDisplayOrder: index,
+        fields: [{ ...row.fields[0], required: true }],
+      };
+    });
+    const savedAnswers = [
+      { fieldCode: 'student', valueJson: '"Saved student"' },
+      { fieldCode: 'family', valueJson: '"Saved guardian"' },
+    ];
+    const form = {
+      status: 0,
+      persistedValues: savedAnswers,
+      values: savedAnswers,
+      definition: { name: 'Registration', layoutType: 1, fieldsPerRow: 1, sections },
+    } as Props['form'];
+    const values = { student: 'Saved student', family: 'Saved guardian' };
+    const { rerenderForm } = renderForm({ compact: true, resumeStepKey, form, values });
+    expect(await screen.findByRole('textbox', { name: 'Address details answer' })).toBeVisible();
+    const step = (name: string) => screen.getByRole('button', { name }).closest('.MuiStep-root');
+    expect(step('Student')?.querySelector('.MuiStepIcon-root.Mui-completed')).not.toBeNull();
+    expect(step('Family')?.querySelector('.MuiStepIcon-root.Mui-completed')).not.toBeNull();
+    expect(step('Address')?.querySelector('.MuiStepIcon-root.Mui-completed')).toBeNull();
+
+    rerenderForm({ values: { ...values, family: 'Unsaved guardian edit' } });
+    expect(step('Student')?.querySelector('.MuiStepIcon-root.Mui-completed')).not.toBeNull();
+    expect(step('Family')?.querySelector('.MuiStepIcon-root.Mui-completed')).toBeNull();
+    window.localStorage.removeItem(resumeStepKey);
+  });
+
+  it('keeps a partial draft and a projected sibling answer incomplete', () => {
+    const student = section('student', 'Student details', 'student', 0);
+    const family = section('family', 'Family details', 'family', 1);
+    const saved = { fieldCode: 'student', valueJson: '"Saved student"' };
+    const projected = { fieldCode: 'family', valueJson: '"Suggested guardian"' };
+    renderForm({
+      compact: true,
+      form: {
+        status: 0,
+        persistedValues: [saved],
+        values: [saved, projected],
+        autoFilledFieldCodes: [projected.fieldCode],
+        definition: {
+          name: 'Registration',
+          layoutType: 1,
+          fieldsPerRow: 1,
+          sections: [
+            {
+              ...student,
+              stepName: 'Student',
+              stepDisplayOrder: 0,
+              fields: [
+                ...student.fields,
+                {
+                  ...student.fields[0],
+                  id: 'gender',
+                  code: 'gender',
+                  label: 'Gender',
+                  required: true,
+                },
+              ],
+            },
+            { ...family, stepName: 'Family', stepDisplayOrder: 1 },
+          ],
+        },
+      } as Props['form'],
+      values: { student: 'Saved student', family: 'Suggested guardian' },
+    });
+    ['Student', 'Family'].forEach((name) => {
+      expect(
+        screen
+          .getByRole('button', { name })
+          .closest('.MuiStep-root')
+          ?.querySelector('.MuiStepIcon-root.Mui-completed')
+      ).toBeNull();
+    });
+  });
+
   it('restores the last selected registration step by ID when the form is reopened', async () => {
     const resumeStepKey = 'registration-step-test:application-a';
     window.localStorage.removeItem(resumeStepKey);
@@ -712,6 +838,72 @@ describe('application form step navigation', () => {
     expect(screen.getByRole('button', { name: 'Save & Next' })).toHaveClass('MuiButton-sizeSmall');
   }, 15000);
 
+  it.each([5, 6])('uses the expected label layout for a %i-step registration form', (count) => {
+    const sections = Array.from({ length: count }, (_, order) => ({
+      ...section(`section-${order}`, `Section ${order + 1}`, `step-${order}`, order),
+      stepName: `Step ${order + 1}`,
+      stepDisplayOrder: order,
+    }));
+    renderForm({
+      compact: true,
+      fixedActionFooter: true,
+      form: { status: 0, definition: { layoutType: 1, sections } } as Props['form'],
+    });
+
+    const progress = screen.getByRole('list', { name: 'Application form sections' });
+    expect(within(progress).getAllByRole('button')).toHaveLength(count);
+    expect(progress.classList.contains('MuiStepper-alternativeLabel')).toBe(count > 5);
+  });
+
+  it('keeps the registration stepper and actions outside the scrollable form content', () => {
+    renderForm({ compact: true, fixedActionFooter: true });
+
+    const content = screen.getByRole('region', { name: 'Registration form content' });
+    expect(content).toHaveAttribute('data-simplebar');
+    expect(within(content).getByRole('textbox', { name: 'Basic details answer' })).toBeVisible();
+
+    expect(content).not.toContainElement(screen.getByRole('navigation', { name: 'Form Steps' }));
+
+    const next = screen.getByRole('button', { name: 'Save & Next' });
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(content).not.toContainElement(next);
+    expect(content).not.toContainElement(save);
+    expect(content).not.toContainElement(screen.getByRole('button', { name: 'Previous' }));
+  });
+
+  it.each(['Save & Next', 'Medical information'])(
+    'resets the registration fields scroll when moving sections via %s',
+    async (action) => {
+      renderForm({ compact: true, fixedActionFooter: true });
+      const viewport = screen
+        .getByRole('region', { name: 'Registration form content' })
+        .querySelector<HTMLElement>('.simplebar-content-wrapper')!;
+      viewport.scrollTop = 425;
+
+      fireEvent.click(screen.getByRole('button', { name: action }));
+      await screen.findByRole('textbox', { name: 'Health details answer' });
+
+      expect(viewport.scrollTop).toBe(0);
+    }
+  );
+
+  it('focuses offscreen registration errors and scrolls only the fields viewport', async () => {
+    const { rerenderForm } = renderForm({ compact: true, fixedActionFooter: true });
+    const input = screen.getByRole('textbox', { name: 'Basic details answer' });
+    const focus = vi.spyOn(input, 'focus');
+    const viewport = screen
+      .getByRole('region', { name: 'Registration form content' })
+      .querySelector<HTMLElement>('.simplebar-content-wrapper')!;
+    vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 120, 500, 300));
+    vi.spyOn(input, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 550, 300, 40));
+
+    rerenderForm({ fieldErrors: { basic: 'Basic details are required.' } });
+
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(viewport.scrollTop).toBe(170);
+  });
+
   it('shows the saved section without step navigation while staff has yet to open parent review', () => {
     renderForm({ compact: true, readOnly: true, hideStepNavigation: true });
     expect(screen.getByRole('textbox', { name: 'Basic details answer' })).toBeDisabled();
@@ -755,6 +947,60 @@ describe('application form step navigation', () => {
     expect(await screen.findByText('Health details')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Save & Next' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Submit Application' })).toBeEnabled();
+  });
+
+  it('opens the next visible step when saved answers reveal another section', async () => {
+    let finishSave!: (saved: boolean) => void;
+    const onSave = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          finishSave = resolve;
+        })
+    );
+    const sectionWithStep = (id: string, name: string, order: number) => ({
+      ...section(id, name, id, order),
+      stepName: name,
+      stepDisplayOrder: order,
+    });
+    const form = {
+      status: 0,
+      definition: {
+        layoutType: 1,
+        sections: [
+          sectionWithStep('student', 'Student details', 0),
+          {
+            ...sectionWithStep('address', 'Address', 1),
+            stepVisibilityRuleJson: JSON.stringify({
+              field: 'student',
+              operator: 'equals',
+              value: 'Saved student',
+            }),
+          },
+          sectionWithStep('academic', 'Academic details', 2),
+        ],
+      },
+    } as Props['form'];
+    const { rerenderForm } = renderForm({
+      form,
+      onSave,
+      compact: true,
+      fixedActionFooter: true,
+      resumeStepKey: 'registration-conditional-save-step',
+    });
+
+    expect(screen.queryByRole('button', { name: 'Address' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save & Next' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    await act(async () => {
+      rerenderForm({ values: { student: 'Saved student' } });
+      finishSave(true);
+    });
+
+    expect(screen.getByRole('button', { name: 'Address' })).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByRole('textbox', { name: 'Address answer' })).toBeVisible();
+    expect(
+      screen.queryByRole('textbox', { name: 'Academic details answer' })
+    ).not.toBeInTheDocument();
   });
 
   it('preserves the active section and its answers when Save & Next cannot persist', async () => {

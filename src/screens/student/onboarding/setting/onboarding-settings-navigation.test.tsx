@@ -73,7 +73,7 @@ describe('unified onboarding settings navigation', () => {
 
   it.each([
     ['gr-number', 'GR series', 'Add Series'],
-    ['roll-number', 'Roll rules', 'Add Roll Number Rule'],
+    ['roll-number', 'Roll rules', 'Roll Number Rule'],
   ])(
     'renders %s from URL and preserves query context in real tab links',
     (tab, content, action) => {

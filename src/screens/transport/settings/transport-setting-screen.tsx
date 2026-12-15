@@ -1,132 +1,65 @@
 'use client';
 
-import React, { useMemo } from 'react';
-import { Box, Tab, Card } from '@mui/material';
-import { Iconify } from 'src/components/iconify';
-import { useSearchParam } from 'src/hooks/use-search-param';
-import { CustomTabs } from 'src/components/custom-tabs/custom-tabs';
+import type { RootState } from 'src/redux/store';
 
-import TransportStopsSettingScreen from './stops/transport-stops-setting-screen';
-import TransportDriverSettingScreen from './drivers/transport-driver-setting-screen';
+import { useEffect } from 'react';
+import { useSelector } from 'react-redux';
+import { useRouter } from 'src/routes/hooks';
+import { View403 } from 'src/sections/error';
+import { RouterLink } from 'src/routes/components';
+import { Box, Stack, Button, Skeleton } from '@mui/material';
+import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { hasGrantedPermission, hasNavigationPermission } from 'src/utils/permissions';
+import {
+  transportPaths,
+  transportOtherSettingsTasks,
+  transportVehicleSettingTasks,
+} from 'src/constants/transport-menu';
 
-const TABS = [
-  {
-    value: 'stop',
-    label: 'Stops',
-    icon: <Iconify icon="ion:pin-sharp" width={20} />,
-
-    component: () => <TransportStopsSettingScreen />,
-  },
-  {
-    value: 'driver',
-    label: 'Driver',
-    icon: <Iconify icon="healthicons:truck-driver" width={20} />,
-    component: () => <TransportDriverSettingScreen />,
-  },
-  // {
-  //   value: 'vehicle',
-  //   label: 'Vehicle',
-  //   icon: <Iconify icon="tdesign:vehicle" width={20} />,
-  //   component: () => <TransportVehicleSettingScreen />,
-  // },
-];
-
-const TransportSettingScreen = () => {
-  const [searchParams, setSearchParams] = useSearchParam({ tab: 'driver' });
-
-  const currentActiveComponent = useMemo(
-    () => TABS.find((tab) => tab.value === searchParams?.tab),
-    [searchParams.tab]
+export default function TransportSettingScreen() {
+  const router = useRouter();
+  const { permissions, loading, permissionsInitialized } = useSelector(
+    (state: RootState) => state.auth
   );
+  const ready = !loading && permissionsInitialized;
+  const firstTask = ready
+    ? transportVehicleSettingTasks.find((task) =>
+        hasGrantedPermission(permissions, task.viewPermission)
+      )
+    : undefined;
+  const taskPath = firstTask?.path;
+
+  useEffect(() => {
+    if (taskPath) router.replace(taskPath);
+  }, [router, taskPath]);
+
+  const otherTasks = ready
+    ? transportOtherSettingsTasks.filter((task) =>
+        hasNavigationPermission(permissions, task.permissionName)
+      )
+    : [];
+
+  if (ready && !firstTask && !otherTasks.length) return <View403 />;
+
   return (
-    <Box>
-      <Card>
-        <CustomTabs
-          value={searchParams.tab}
-          onChange={(e, value) => setSearchParams({ tab: value })}
-        >
-          {TABS.map((tab) => (
-            <Tab
-              sx={{ fontSize: '12px' }}
-              icon={tab.icon}
-              key={tab.value}
-              value={tab.value}
-              label={tab.label}
-            />
+    <Box sx={{ minWidth: 0 }}>
+      <CustomBreadcrumbs
+        heading="Transport Settings"
+        layout="inline"
+        description="Manage reusable transport settings for your school."
+        links={[{ name: 'Transport', href: transportPaths.dashboard }, { name: 'Settings' }]}
+      />
+      {!ready || firstTask ? (
+        <Skeleton variant="rounded" height={64} aria-label="Opening transport settings" />
+      ) : (
+        <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ px: 1 }}>
+          {otherTasks.map((task) => (
+            <Button key={task.path} component={RouterLink} href={task.path} variant="outlined">
+              {task.title}
+            </Button>
           ))}
-        </CustomTabs>
-      </Card>
-      <Box px={1} pt={2}>
-        {currentActiveComponent?.component && (
-          <currentActiveComponent.component
-          // searchParams={searchParams}
-          // setSearchParams={setSearchParams}
-          />
-        )}
-      </Box>
+        </Stack>
+      )}
     </Box>
-    // <>
-    //   <Typography variant="h6">Notification Settings</Typography>
-    //   <Box sx={{ py: '8px', display: 'flex', flexDirection: 'row' }} gap={1}>
-    //     <FormControlLabel control={<Switch />} label="Receive Maintenance Alerts" />
-    //     <FormControlLabel control={<Switch />} label="Receive Delay Notifications" />
-    //   </Box>
-    //   <CustomSelect
-    //     label="Select Alert Type"
-    //     name="selectAlertType"
-    //     options={[]}
-    //     formControlProps={{ sx: { width: '200px' } }}
-    //     value=""
-    //     onChange={(value) => {}}
-    //   />
-    //   <Typography sx={{ pt: '15px', pb: '10px' }} variant="h6">
-    //     User Preferences
-    //   </Typography>
-    //   <Box sx={{ py: '8px', display: 'flex', flexDirection: 'row' }} gap={1}>
-    //     <FormControlLabel control={<Switch />} label="Receive Maintenance Alerts" />
-    //     <FormControlLabel control={<Switch />} label="Receive Delay Notifications" />
-    //   </Box>
-    //   <Box display="flex" flexDirection="row" gap={1}>
-    //     <CustomSelect
-    //       label="Map View Customization"
-    //       name="MapViewCustomization"
-    //       options={[]}
-    //       formControlProps={{ sx: { width: '200px' } }}
-    //       value=""
-    //       onChange={(value) => {}}
-    //     />
-    //     <CustomSelect
-    //       label="Time Range"
-    //       name="timeRange"
-    //       options={[]}
-    //       formControlProps={{ sx: { width: '200px' } }}
-    //       value=""
-    //       onChange={(value) => {}}
-    //     />
-    //   </Box>
-    //   <Typography sx={{ pt: '15px', pb: '10px' }} variant="h6">
-    //     Dashboard Layout
-    //   </Typography>
-    //   <RadioGroup row value="overviewCard" onChange={(e) => {}}>
-    //     <FormControlLabel value="overviewCard" control={<Radio />} label="Overview Card" />
-    //     <FormControlLabel
-    //       value="averageTripDurationOverTime"
-    //       control={<Radio />}
-    //       label="Average Trip Duration Over Time"
-    //     />
-    //     <FormControlLabel
-    //       value="vehicleUsageAcrossDifferentBuses"
-    //       control={<Radio />}
-    //       label="Vehicle Usage Across Different Buses"
-    //     />
-    //   </RadioGroup>
-    //   <Box display="flex" justifyContent="flex-end" pr="20px" pt="20px">
-    //     <Button variant="contained" size="small">
-    //       Save Preferences
-    //     </Button>
-    //   </Box>
-    // </>
   );
-};
-
-export default TransportSettingScreen;
+}

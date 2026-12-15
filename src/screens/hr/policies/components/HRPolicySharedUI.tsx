@@ -118,7 +118,7 @@ export function PolicyName({
 
 export function InfoTooltipIcon({ title, label }: { title: string; label?: string }) {
   return (
-    <CustomTooltip arrow placement="right" sx={{ textAlign: 'justify' }} title={title}>
+    <CustomTooltip subtleShadow arrow placement="right" sx={{ textAlign: 'justify' }} title={title}>
       <IconButton
         type="button"
         size="small"

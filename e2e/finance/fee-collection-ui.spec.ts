@@ -43,11 +43,7 @@ async function expandGroups(page: Page) {
 
 async function expectTotal(page: Page, expected: number) {
   await expect(amount(page)).toHaveValue(expected ? `₹ ${expected.toLocaleString('en-IN')}` : '');
-  await expect(
-    page.getByLabel('Collection actions').getByText(`₹ ${expected.toLocaleString('en-IN')}`, {
-      exact: true,
-    })
-  ).toBeVisible();
+  await expect(collectAction(page)).toHaveText(`Collect ₹ ${expected.toLocaleString('en-IN')}`);
 }
 
 async function selectTransport(page: Page) {
@@ -197,7 +193,12 @@ test('grouping and hidden display filters retain selection and an edited partial
   await amount(page).fill('500');
   await filters(page);
   await choose(page, 'Month', 'June-2026');
-  await expect(page.getByText('1 selected item is outside the current filters.')).toBeVisible();
+  await expect(
+    ledger(page).getByRole('checkbox', {
+      name: 'Select Class 3 Student Transport Fee, August 2026',
+      exact: true,
+    })
+  ).toHaveCount(0);
   await expect(amount(page)).toHaveValue('₹ 500');
   await summary(page).getByRole('button', { name: /^Payments \(/ }).click();
   await expect(
@@ -207,8 +208,8 @@ test('grouping and hidden display filters retain selection and an edited partial
     })
   ).toBeVisible();
   await choose(page, 'Month', 'All');
-  await choose(page, 'Group by', 'By Month');
-  await expect(ledger(page)).toContainText('Showing 20 fees in 13 groups');
+  await choose(page, 'Group by', 'By installment');
+  await expect(ledger(page)).toContainText('Showing 20 fees in 17 groups');
   await choose(page, 'Group by', 'By Fee Head');
   await expect(
     ledger(page).getByRole('checkbox', {

@@ -6,20 +6,25 @@ import type { StudentOnboardingSettingsRecord } from 'src/redux/student/onboardi
 
 import { useSelector } from 'react-redux';
 import { usePathname } from 'next/navigation';
+import { Box, Stack, Button } from '@mui/material';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { useRef, useMemo, useEffect, useCallback } from 'react';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { Box, Stack, Button, LinearProgress } from '@mui/material';
 import { studentPaths, studentPermissions } from 'src/constants/student-menu';
-import { StudentSetupManagerHeader as CustomBreadcrumbs } from 'src/screens/student/setup/embedding';
+import {
+  useStudentSetupEmbedding,
+  StudentSetupManagerHeader as CustomBreadcrumbs,
+} from 'src/screens/student/setup/embedding';
 import {
   useGetStudentOnboardingSettingsQuery,
+  useDeleteStudentNumberingRuleMutation,
   useSaveStudentOnboardingSettingsMutation,
   useDeleteStudentOnboardingSettingsMutation,
 } from 'src/redux/student/onboarding/student-onboarding-api';
 
 import { OnboardingSettingsProvider } from './onboarding-settings-context';
+import OnboardingConfigurationSkeleton from './onboarding-configuration-skeleton';
 import { getOnboardingErrorMessage } from './student-setup/student-onboarding-messages';
 import {
   defaultOnboardingSettings,
@@ -85,6 +90,8 @@ function SettingsStateHeader({ pathname }: { pathname: string }) {
 
 export function PersistedOnboardingSettingsProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const { embedded } = useStudentSetupEmbedding();
+  const isSettings = embedded || pathname.startsWith(studentPaths.onboarding.settings);
   const currentYear = useSelector((state: RootState) => state.globalState.currentYear);
   const { permissions } = useSelector((state: RootState) => state.auth);
   const canConfigure = hasGrantedPermission(permissions, studentPermissions.onboarding.configure);
@@ -98,6 +105,7 @@ export function PersistedOnboardingSettingsProvider({ children }: { children: Re
   const records = settingsQuery.currentData;
   const [saveSettings] = useSaveStudentOnboardingSettingsMutation();
   const [deleteSettings] = useDeleteStudentOnboardingSettingsMutation();
+  const [deleteNumberingRule] = useDeleteStudentNumberingRuleMutation();
   const recordsRef = useRef(new Map<string, StudentOnboardingSettingsRecord>());
 
   useEffect(() => {
@@ -127,11 +135,19 @@ export function PersistedOnboardingSettingsProvider({ children }: { children: Re
       }
     }
 
-    return { initialOverrides };
+    const scopeRecords = new Map((records ?? []).map((record) => [
+      record.academicYearId ? getAcademicScopeKey(record.academicYearId) : defaultOnboardingConfigurationScope.key,
+      record,
+    ]));
+    return { initialOverrides, scopeRecords };
   }, [academicYearId, records]);
 
   const persist = useCallback(
-    async (scope: OnboardingConfigurationScope, configuration: OnboardingSettingsConfiguration) => {
+    async (
+      scope: OnboardingConfigurationScope,
+      configuration: OnboardingSettingsConfiguration,
+      feedback?: 'caller'
+    ) => {
       if (!canConfigure)
         throw new Error('Add/Update permission is required to save onboarding settings.');
       const scopeAcademicYearId = scope.level === 'academic-year' ? scope.academicYearId : null;
@@ -149,14 +165,16 @@ export function PersistedOnboardingSettingsProvider({ children }: { children: Re
           concurrencyStamp: currentRecord?.concurrencyStamp,
         }).unwrap();
         recordsRef.current.set(recordKey, savedRecord);
-        shikshaMitraToast.success({ message: 'Onboarding settings saved.' });
+        if (!feedback) shikshaMitraToast.success({ message: 'Onboarding settings saved.' });
       } catch (error) {
-        shikshaMitraToast.error({
-          message: getOnboardingErrorMessage(
-            error,
-            'Onboarding settings could not be saved. Refresh and try again.'
-          ),
-        });
+        if (!feedback) {
+          shikshaMitraToast.error({
+            message: getOnboardingErrorMessage(
+              error,
+              'Onboarding settings could not be saved. Refresh and try again.'
+            ),
+          });
+        }
         throw error;
       }
     },
@@ -189,6 +207,26 @@ export function PersistedOnboardingSettingsProvider({ children }: { children: Re
     [canDelete, deleteSettings]
   );
 
+  const removeNumberingRule = useCallback(async (kind: 'gr' | 'roll', scope: OnboardingConfigurationScope, ruleId: string) => {
+    if (!canDelete) throw new Error('Delete permission is required to remove a numbering rule.');
+    const scopeAcademicYearId = scope.level === 'academic-year' ? scope.academicYearId : undefined;
+    const recordKey = getRecordKey(scopeAcademicYearId);
+    const currentRecord = recordsRef.current.get(recordKey);
+    if ((scope.level === 'academic-year' && !scopeAcademicYearId) || !currentRecord) {
+      throw new Error('Refresh the settings before deleting a numbering rule.');
+    }
+    const updated = await deleteNumberingRule({
+      kind,
+      ruleId,
+      academicYearId: scopeAcademicYearId ?? undefined,
+      concurrencyStamp: currentRecord.concurrencyStamp,
+    }).unwrap();
+    const configuration = parseConfiguration(updated);
+    if (!configuration) throw new Error('Could not load the updated settings. Refresh the page.');
+    recordsRef.current.set(recordKey, updated);
+    return configuration;
+  }, [canDelete, deleteNumberingRule]);
+
   const isLoading = settingsQuery.isLoading || (!records && !settingsQuery.isError);
   const isInvalid = records?.some((record) => !parseConfiguration(record));
   if (isLoading || settingsQuery.isError || isInvalid) {
@@ -197,7 +235,10 @@ export function PersistedOnboardingSettingsProvider({ children }: { children: Re
         <SettingsStateHeader pathname={pathname} />
         <Box sx={{ minWidth: 0 }}>
           {isLoading ? (
-            <LinearProgress aria-label="Loading onboarding configuration" />
+            <OnboardingConfigurationSkeleton
+              settings={isSettings}
+              embedded={embedded}
+            />
           ) : settingsQuery.isError ? (
             <StudentFeedback
               notificationKey="STU-0936"
@@ -212,7 +253,11 @@ export function PersistedOnboardingSettingsProvider({ children }: { children: Re
               Onboarding settings could not be loaded. Refresh before making changes.
             </StudentFeedback>
           ) : (
-            <StudentFeedback notificationKey="STU-0937" presentation="inline" severity="error">
+            <StudentFeedback
+              notificationKey="STU-0937"
+              presentation={isSettings ? 'toast' : 'inline'}
+              severity="error"
+            >
               Saved onboarding settings cannot be used. Ask your administrator to review them.
             </StudentFeedback>
           )}
@@ -240,6 +285,8 @@ export function PersistedOnboardingSettingsProvider({ children }: { children: Re
       initialOverrides={initialState.initialOverrides}
       onPersist={persist}
       onRemoveOverride={removeOverride}
+      onDeleteNumberingRule={removeNumberingRule}
+      scopeRecords={initialState.scopeRecords}
     >
       {children}
     </OnboardingSettingsProvider>

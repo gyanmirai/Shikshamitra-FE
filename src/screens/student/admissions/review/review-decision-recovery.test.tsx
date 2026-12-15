@@ -4,7 +4,7 @@ import { it, vi, expect } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
 import userEvent from '@testing-library/user-event';
-import { screen, within, waitFor } from '@testing-library/react';
+import { screen, within, waitFor, fireEvent } from '@testing-library/react';
 import { reviewSummary } from 'src/redux/student/admissions/review-test-fixture';
 
 import { renderReviewUi } from './review-ui-test-fixture';
@@ -58,18 +58,20 @@ it.each([true, false])(
     await user.click(screen.getByRole('button', { name: 'Reject' }));
     const dialog = within(screen.getByRole('dialog'));
     expect(
-      dialog.queryByText(/This Decision Is Recorded in the Application History/)
+      dialog.queryByText('This decision is recorded in the application history.')
     ).not.toBeInTheDocument();
     await user.hover(dialog.getByRole('button', { name: 'Reject Application information' }));
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'This Decision Is Recorded in the Application History For APP-TEST.'
+      'This decision is recorded in the application history.'
     );
     await user.unhover(dialog.getByRole('button', { name: 'Reject Application information' }));
-    await user.type(dialog.getByLabelText('Reason *'), 'Original decision reason.');
-    await user.click(dialog.getByRole('button', { name: 'Reject Application' }));
+    fireEvent.change(dialog.getByLabelText('Reason *'), {
+      target: { value: 'Original decision reason.' },
+    });
+    await user.click(dialog.getByRole('button', { name: 'Reject' }));
     expect(await dialog.findByText(/Unable to confirm the decision/)).toBeInTheDocument();
     expect(dialog.getByLabelText('Reason *')).toHaveValue('Original decision reason.');
-    expect(dialog.getByRole('button', { name: 'Reject Application' })).toBeDisabled();
+    expect(dialog.getByRole('button', { name: 'Reject' })).toBeDisabled();
     await user.click(dialog.getByRole('button', { name: 'Reload Latest application' }));
     await user.click(
       within(
@@ -85,12 +87,14 @@ it.each([true, false])(
     );
     await waitFor(() => expect(dialog.getByLabelText('Reason *')).toHaveValue(''));
     if (!stillAllowed) {
-      expect(dialog.getByRole('button', { name: 'Reject Application' })).toBeDisabled();
+      expect(dialog.getByRole('button', { name: 'Reject' })).toBeDisabled();
       expect(bodies).toHaveLength(1);
       return;
     }
-    await user.type(dialog.getByLabelText('Reason *'), 'Reason after checking current evidence.');
-    await user.click(dialog.getByRole('button', { name: 'Reject Application' }));
+    fireEvent.change(dialog.getByLabelText('Reason *'), {
+      target: { value: 'Reason after checking current evidence.' },
+    });
+    await user.click(dialog.getByRole('button', { name: 'Reject' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(bodies).toEqual([
       { concurrencyStamp: 'old-stamp', reason: 'Original decision reason.' },

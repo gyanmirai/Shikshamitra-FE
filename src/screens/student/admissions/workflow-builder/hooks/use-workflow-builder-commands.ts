@@ -190,7 +190,7 @@ export function useWorkflowBuilderCommands(
     }
   };
   const publish = async () => {
-    if (publishingRef.current || !workflow) return null;
+    if (publishingRef.current || !workflow || workflow.version > 1) return null;
     cancelDraftPreview();
     publishingRef.current = true;
     setPublishing(true);

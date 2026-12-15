@@ -163,4 +163,33 @@ describe('Attendance dashboard', () => {
     expect(screen.queryByText('13 eligible staff')).toBeNull();
     expect(screen.queryByText('No eligible staff in your scope for this date.')).toBeNull();
   });
+
+  it('shows one quiet scope message when attendance is empty', () => {
+    const emptyDay = {
+      ...summary,
+      staffCount: 0,
+      present: 0,
+      absent: 0,
+      onLeave: 0,
+      halfDay: 0,
+      notMarked: 0,
+      notScheduled: 0,
+      needsSetup: 0,
+      needsReview: 0,
+    };
+    mocks.query.mockReturnValue({
+      currentData: { ...fixture, summary: emptyDay, trend: [emptyDay], review: [] },
+    });
+
+    view();
+
+    const dailyStatus = screen.getByRole('region', { name: 'Daily Status' });
+    expect(within(dailyStatus).getByRole('status')).toHaveTextContent(
+      'No eligible staff in your scope for this date.'
+    );
+    expect(screen.queryByText('0 eligible staff')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('No attendance trend for this period.')).toBeVisible();
+    expect(screen.queryByTestId('attendance-chart')).toBeNull();
+  });
 });

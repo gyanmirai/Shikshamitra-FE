@@ -1,5 +1,4 @@
 import React from 'react';
-import CustomSelect from 'src/components/custom-select';
 import { CalendarView } from 'src/sections/calendar/view';
 import ScrollableCard from 'src/screens/examination/dashboard/component/custom-scrollable-card';
 import {
@@ -7,7 +6,6 @@ import {
   Grid,
   Card,
   List,
-  Button,
   ListItem,
   Typography,
   ListItemText,
@@ -19,21 +17,6 @@ const AssessmentDashboardOverviewComponent = () => {
   // const pendingAssessments: string[] = ["one", "two", "three"];
   return (
     <Box>
-      <Box
-        sx={{ display: 'flex', gap: 2, alignItems: 'center', justifyContent: 'flex-end', mb: 1 }}
-      >
-        <Button color="secondary" variant="contained">
-          Assessment
-        </Button>
-        <Button color="primary" variant="contained">
-          Review Pending Assesment
-        </Button>
-
-        <Button color="warning" variant="contained">
-          Upload Assesment Result
-        </Button>
-      </Box>
-
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, md: 6, lg: 6 }}>
           <ScrollableCard showFilter={false} title="Pending Exams" content={completedAssessments} />
@@ -90,7 +73,7 @@ const AssessmentDashboardOverviewComponent = () => {
                   {['Top Performing Students', 1, 2, 3].map((value, index) => (
                     <ListItem key={value} disableGutters>
                       <ListItemText
-                        sx={{ color: 'green' }}
+                        sx={{ color: 'success.main' }}
                         primary={index === 0 ? value : `Line item ${value}`}
                       />
                     </ListItem>
@@ -103,7 +86,7 @@ const AssessmentDashboardOverviewComponent = () => {
                   {['Underperforming Students', 1, 2, 3].map((value, index) => (
                     <ListItem key={value} disableGutters>
                       <ListItemText
-                        sx={{ color: 'red' }}
+                        sx={{ color: 'error.main' }}
                         primary={index === 0 ? value : `Line item ${value}`}
                       />
                     </ListItem>
@@ -115,29 +98,6 @@ const AssessmentDashboardOverviewComponent = () => {
         </Grid>
       </Grid>
 
-      <Box display="flex" flexDirection="row" gap={1} sx={{ pt: '20px', pb: '20px' }}>
-        <CustomSelect
-          label="Class"
-          options={[]}
-          value=""
-          onChange={() => {}}
-          formControlProps={{ sx: { minWidth: 120 } }}
-        />
-        <CustomSelect
-          label="Subject"
-          options={[]}
-          value=""
-          onChange={() => {}}
-          formControlProps={{ sx: { minWidth: 120 } }}
-        />
-        <CustomSelect
-          label="Teacher"
-          options={[]}
-          value=""
-          onChange={() => {}}
-          formControlProps={{ sx: { minWidth: 120 } }}
-        />
-      </Box>
       <CalendarView />
     </Box>
   );

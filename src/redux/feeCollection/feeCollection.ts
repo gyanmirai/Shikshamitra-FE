@@ -38,6 +38,11 @@ export function buildFeeCollectionStudentFeeDetailsUrl(arg: StudentIdArg | undef
 
 // ─── V2 DTO Types (mirroring backend contracts) ──────────────────────────────
 
+export interface RefundedChargeSummary {
+  name: string;
+  amount: number;
+}
+
 export interface FeeCollectionSummaryItem {
   studentId: string | null;
   financeFeeAccountId?: string | null;
@@ -54,6 +59,9 @@ export interface FeeCollectionSummaryItem {
   totalCharges: number;
   /** Missing only for older/cached API responses; unavailable must not be displayed as zero. */
   paidCharges?: number | null;
+  /** Completed charge and late-fee refunds, net of reversals. */
+  refundChargeAmount?: number | null;
+  refundedCharges?: RefundedChargeSummary[];
   pendingCharges: number;
   totalConcessionAmount: number;
   isFeeStructureAssigned: boolean;
@@ -275,6 +283,7 @@ export interface FeeChargeDetail {
 
 export interface PaymentHistoryItem {
   paymentId: string;
+  collectionReference?: string | null;
   receiptNumber: string;
   date: string;
   amount: number;
@@ -288,6 +297,9 @@ export interface PaymentHistoryReceipt {
   receiptId: string;
   receiptNumber: string;
   scope: 'Fee' | 'Charge' | 'Combined';
+  isProvisional?: boolean;
+  linkedProvisionalReceiptId?: string | null;
+  linkedProvisionalReceiptNumber?: string | null;
   hasPdf: boolean;
 }
 
@@ -345,6 +357,13 @@ export interface CollectFeeInput {
   payments: FeePayment[];
 }
 
+export type FeeReceiptPreviewInput = Omit<CollectFeeInput, 'idempotencyKey'>;
+
+export interface FeeReceiptPreview {
+  scope: 'Fee' | 'Charge' | 'Combined';
+  pdf: string;
+}
+
 export interface FinanceAuditAllocationLine {
   dueFeeId: string;
   feeHeadId: string;
@@ -375,6 +394,7 @@ export interface CollectFeeOutput {
   chargeReceiptAmount?: number | null;
   id: string;
   receiptNumber: string;
+  collectionReference?: string | null;
   feeReceiptNumber?: string;
   feeReceiptPdfFileName?: string;
   chargeReceiptPdfFileName?: string;
@@ -533,10 +553,14 @@ export const feeCollectionApi = financeModuleApi.injectEndpoints({
       providesTags: [financeModuleType.feeDetails],
     }),
 
-    /**
-     * POST /v2/fee-collections
-     * Records a fee payment with support for multiple payment methods and DueFee allocations.
-     */
+    previewFeeReceipt: builder.mutation<FeeReceiptPreview[], FeeReceiptPreviewInput>({
+      query: (body) => ({
+        url: `${FEE_COLLECTION_V2_BASE_URL}/receipt-preview`,
+        method: 'POST',
+        body,
+      }),
+    }),
+    /** Records a payment against the reviewed fee and charge allocations. */
     collectFee: builder.mutation<CollectFeeOutput, CollectFeeInput>({
       query: (body) => ({
         url: FEE_COLLECTION_V2_BASE_URL,
@@ -609,6 +633,7 @@ export const {
   useGetCollectFormQuery,
   useGetStudentFeeDetailsQuery,
   useCollectFeeMutation,
+  usePreviewFeeReceiptMutation,
   useApplyFeeWaiverMutation,
   useDownloadReceiptPdfMutation,
 } = feeCollectionApi;

@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 const noApprovalMode = new URLSearchParams(window.location.search).has('approvalNotRequired');
-export const useLazyGetStudentsByScopeQuery = 'students';
+export const useLazyGetEligibleChargeStudentsQuery = 'students';
 export const useLazyGetClassByMediumQuery = 'classes';
 export const useGetClassByMediumQuery = 'classes';
 export const useGetChargeCategoriesQuery = 'categories';
@@ -42,6 +42,19 @@ const students = [
     gender: 1,
     hasFeeStructureAssignment: true,
     hasChargeInCategory: false,
+  },
+  {
+    studentId: 'meera',
+    studentName: 'Meera Synthetic Student',
+    grNo: 10094,
+    rollNo: 9,
+    standardId: 'class3',
+    standardName: 'Class 3',
+    divisionId: 'a',
+    divisionName: 'A',
+    gender: 1,
+    hasFeeStructureAssignment: true,
+    hasChargeInCategory: true,
   },
   {
     studentId: 'jay',
@@ -88,17 +101,40 @@ export default function useQueryAndMutation({ type, currentQueryAndMutation: kin
             setLoading(false);
             const error = (window as any).failStudentLookup;
             (window as any).failStudentLookup = false;
-            resolve(
-              error
-                ? { error: { status: 503 } }
-                : {
-                    data: students.filter(
-                      (s) =>
-                        params.classIds.includes(s.standardId) &&
-                        (!params.divisionIds?.length || params.divisionIds.includes(s.divisionId))
-                    ),
-                  }
+            if (error) {
+              resolve({ error: { status: 503 } });
+              return;
+            }
+            const candidates = students.filter(
+              (student) =>
+                params.classIds.includes(student.standardId) &&
+                (!params.divisionIds?.length || params.divisionIds.includes(student.divisionId))
             );
+            const search = params.search?.trim().toLowerCase() ?? '';
+            const matches = candidates.filter(
+              (student) =>
+                (!search ||
+                  student.studentName.toLowerCase().includes(search) ||
+                  String(student.grNo).includes(search) ||
+                  String(student.rollNo) === search) &&
+                (!params.divisionFilterId || student.divisionId === params.divisionFilterId) &&
+                (params.gender == null || student.gender === params.gender) &&
+                (params.rollNoFrom == null || student.rollNo >= params.rollNoFrom) &&
+                (params.rollNoTo == null || student.rollNo <= params.rollNoTo) &&
+                (params.charged == null || student.hasChargeInCategory === params.charged)
+            );
+            const offset = (params.page - 1) * params.pageSize;
+            resolve({
+              data: {
+                items: matches.slice(offset, offset + params.pageSize),
+                candidateStudentIds: candidates.map((student) => student.studentId),
+                matchingStudentIds: matches.map((student) => student.studentId),
+                matchingStudentNames: Object.fromEntries(
+                  matches.map((student) => [student.studentId, student.studentName])
+                ),
+                totalCount: matches.length,
+              },
+            });
           }, 1200)
         );
       }

@@ -34,6 +34,7 @@ export type AssessmentSessionInput = {
 export type AssessmentSession = AssessmentSessionInput & {
   id: string;
   bookedCount: number;
+  slotTemplateId?: string | null;
   isCancelled: boolean;
   concurrencyStamp: string;
   canManage?: boolean;
@@ -158,6 +159,7 @@ export type AssessmentAttempt = {
   attemptNumber: number;
   sessionId?: string | null;
   sessionName?: string | null;
+  slotName?: string | null;
   sessionStartsAt?: string | null;
   sessionEndsAt?: string | null;
   sessionLocation?: string | null;

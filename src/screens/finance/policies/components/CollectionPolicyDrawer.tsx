@@ -4,24 +4,16 @@ import type { RootState } from 'src/redux/store';
 
 import { useSelector } from 'react-redux';
 import React, { useCallback } from 'react';
-import { varAlpha } from 'src/theme/styles';
 import { alpha } from '@mui/material/styles';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import CustomSelect from 'src/components/custom-select';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import {
-  Box,
-  Stack,
-  Drawer,
-  Button,
-  Switch,
-  Typography,
-  FormControlLabel,
-} from '@mui/material';
+import { Box, Stack, Drawer, Button, Switch, FormControlLabel } from '@mui/material';
 
 import FinancePolicyDrawerHeader from './FinancePolicyDrawerHeader';
+import { PolicyVersionReview } from './PolicyVersionReview';
 import { useCollectionPolicyForm } from '../hooks/useCollectionPolicyForm';
 import CollectionFooterActions from './collection/CollectionFooterActions';
 import CollectionGeneralSection from './collection/CollectionGeneralSection';
@@ -37,6 +29,7 @@ interface CollectionPolicyDrawerProps {
   onClose: () => void;
   editData?: IFinancePolicyRow | null;
   academicYearId?: string;
+  nested?: boolean;
 }
 
 // Scope form hooks to the open drawer so discarded drafts and simulation state
@@ -51,8 +44,10 @@ function CollectionPolicyDrawerSession({
   onClose,
   editData,
   academicYearId = '',
+  nested = false,
 }: CollectionPolicyDrawerProps) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const isEditing = Boolean(editData?.id);
 
   const {
     formik,
@@ -61,8 +56,10 @@ function CollectionPolicyDrawerSession({
     checks,
     isSaving,
     unsavedChangesDialog,
-    otherDefaultPolicyName,
+    automaticallyDefault,
     handleCustomSubmit,
+    versionReview,
+    cancelVersionReview,
     handleCloseAttempt,
     addSlab,
     removeSlab,
@@ -89,7 +86,7 @@ function CollectionPolicyDrawerSession({
     [removeSlab]
   );
 
-  const isAlreadyActive = editData?.status === 'Active';
+  const isAlreadyActive = isEditing && editData?.status === 'Active';
   const selectedStatus = formik.values.status === 'Active' ? 'Active' : 'Draft';
   const handleSubmit = useCallback(
     (event?: React.FormEvent<HTMLFormElement>) => {
@@ -106,6 +103,7 @@ function CollectionPolicyDrawerSession({
       anchor="right"
       open={open}
       onClose={close}
+      sx={nested ? { zIndex: 'modal' } : undefined}
       slotProps={{
         backdrop: { sx: { bgcolor: (theme) => alpha(theme.palette.common.black, 0.32) } },
       }}
@@ -134,7 +132,7 @@ function CollectionPolicyDrawerSession({
       >
         <FinancePolicyDrawerHeader
           description={`Configure payment priority, receipts, and late fees · ${editData?.academicYearName || currentYear?.name || 'Current academic year'}`}
-          title={editData ? 'Edit Collection Policy' : 'Create Collection Policy'}
+          title={isEditing ? 'Edit Collection Policy' : 'Create Collection Policy'}
           titleId="collection-policy-title"
 
           descriptionDisplay="tooltip"
@@ -200,6 +198,7 @@ function CollectionPolicyDrawerSession({
                       control={
                         <Switch
                           size="small"
+                          disabled={busy}
                           checked={formik.values.enableLateFee}
                           onChange={(_, checked) => formik.setFieldValue('enableLateFee', checked)}
                         />
@@ -215,13 +214,14 @@ function CollectionPolicyDrawerSession({
                   <>
                     <CollectionGeneralSection
                       formik={formik}
-                      otherDefaultPolicyName={otherDefaultPolicyName}
+                      automaticallyDefault={automaticallyDefault}
                       activeEdit={isAlreadyActive}
                     />
-                    <CollectionAllocationSection formik={formik} />
-                    <CollectionReceiptSection formik={formik} />
+                    <CollectionAllocationSection formik={formik} disabled={busy} />
+                    <CollectionReceiptSection formik={formik} disabled={busy} />
                     <CollectionLateFeeSection
                       formik={formik}
+                      disabled={busy}
                       addSlab={handleAddSlab}
                       removeSlab={handleRemoveSlab}
                     />
@@ -230,23 +230,6 @@ function CollectionPolicyDrawerSession({
               </Stack>
             </Box>
           </Scrollbar>
-
-          {busy && (
-            <Stack
-              role="status"
-              alignItems="center"
-              justifyContent="center"
-              spacing={1.5}
-              sx={{
-                position: 'absolute',
-                inset: 0,
-                zIndex: 1,
-                bgcolor: (theme) => varAlpha(theme.vars.palette.background.paperChannel, 0.72),
-              }}
-            >
-              <Typography variant="body2">Saving policy…</Typography>
-            </Stack>
-          )}
         </Box>
 
         {/* Sticky Footer */}
@@ -257,9 +240,12 @@ function CollectionPolicyDrawerSession({
         />
 
         {/* Unsaved changes confirmation dialog */}
+        {versionReview && (
+          <PolicyVersionReview request={versionReview} onCancel={cancelVersionReview} />
+        )}
         <ConfirmDialog
           open={unsavedChangesDialog.value}
-          icon="warning"
+          icon={null}
           onClose={unsavedChangesDialog.onFalse}
           disableBackdropClick
           title="Discard Unsaved Changes?"

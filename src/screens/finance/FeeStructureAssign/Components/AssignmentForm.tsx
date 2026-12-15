@@ -180,18 +180,18 @@ export function AssignmentPreviewDialog({
           </FormBusyRegion>
         )}
       </DialogScrollContent>
-      <DialogActions>
-        <Button
-          size="small"
-          variant="outlined"
-          color="inherit"
-          disabled={busy}
-          onClick={onClose}
-          startIcon={<Iconify icon={action ? 'mdi:arrow-left' : 'mdi:close'} />}
-        >
-          {action ? 'Back to form' : 'Close'}
-        </Button>
-        {action && (
+      {action ? (
+        <DialogActions>
+          <Button
+            size="small"
+            variant="outlined"
+            color="inherit"
+            disabled={busy}
+            onClick={onClose}
+            startIcon={<Iconify icon="mdi:arrow-left" />}
+          >
+            Back to form
+          </Button>
           <Button
             size="small"
             variant="contained"
@@ -201,8 +201,8 @@ export function AssignmentPreviewDialog({
           >
             {action.label}
           </Button>
-        )}
-      </DialogActions>
+        </DialogActions>
+      ) : null}
     </CustomDialog>
   );
 }

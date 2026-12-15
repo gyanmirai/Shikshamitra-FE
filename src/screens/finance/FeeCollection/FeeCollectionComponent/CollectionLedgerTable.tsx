@@ -7,7 +7,6 @@ import { useState, useContext } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
-import CancelButton from 'src/components/cancel-button';
 import { formatNumber } from 'src/utils/formate_number';
 import { Label, labelClasses } from 'src/components/label';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -20,7 +19,6 @@ import {
   Checkbox,
   Accordion,
   Typography,
-  DialogActions,
   AccordionSummary,
   AccordionDetails,
 } from '@mui/material';
@@ -368,6 +366,7 @@ export default function CollectionLedgerTable({
     },
   ];
   const detail = rows.find((row) => row.id === detailId);
+  const lateFeeCharge = detail?.charge?.sourceType === 'LateFee' ? detail.charge : undefined;
   const daysOverdue = getDaysOverdue(detail);
   const closeDetail = () => setDetailId(null);
   const waiverApplied = (remainingAmount = 0, row = detail) => {
@@ -653,8 +652,9 @@ export default function CollectionLedgerTable({
           <DialogScrollContent>
             <Stack spacing={2}>
               <DetailSection
+                collapsible
                 helpText={
-                  detail.charge?.sourceType === 'LateFee'
+                  lateFeeCharge
                     ? 'The due date used by the late-fee rule and the exact calendar intervals counted by the calculation. Gaps from grace periods or policy exceptions are not counted.'
                     : 'The due period, installment, and current payment status of this entry.'
                 }
@@ -669,21 +669,21 @@ export default function CollectionLedgerTable({
                 }
               >
                 <DetailGrid>
-                  {detail.charge?.sourceType === 'LateFee' ? (
+                  {lateFeeCharge ? (
                     <>
                       <DetailField
                         label="Due date"
                         value={
-                          detail.charge.dueDate
-                            ? formatDateOnly(detail.charge.dueDate, 'D MMMM YYYY')
+                          lateFeeCharge.dueDate
+                            ? formatDateOnly(lateFeeCharge.dueDate, 'D MMMM YYYY')
                             : undefined
                         }
                       />
                       <DetailField label="Installment" value={detail.installmentLabel} />
                       <DetailField
                         label="Late fee applied from/to"
-                        value={lateFeeAppliedPeriod(detail.charge)}
-                        secondary={lateFeeAppliedDays(detail.charge)}
+                        value={lateFeeAppliedPeriod(lateFeeCharge)}
+                        secondary={lateFeeAppliedDays(lateFeeCharge)}
                         fullWidth
                       />
                     </>
@@ -697,6 +697,15 @@ export default function CollectionLedgerTable({
                           value={formatDateOnly(detail.dueDate, 'D MMMM YYYY')}
                         />
                       )}
+                      {!detail.charge &&
+                        detail.status === FeeCollectionStatusType.Overdue &&
+                        detail.due > 0 &&
+                        (detail.adjustmentCreditAmount ?? 0) > 0 && (
+                          <DetailField
+                            label="Settlement status"
+                            value={feeInstallmentStatusLabel(FeeCollectionStatusType.Partial)}
+                          />
+                        )}
                     </>
                   )}
                   {daysOverdue != null && (
@@ -705,7 +714,8 @@ export default function CollectionLedgerTable({
                 </DetailGrid>
               </DetailSection>
               <DetailSection
-                helpText="Recorded fee or charge amounts, payments, outstanding balance, and applicable concessions, waivers, refunds, or proration. All amounts are in INR."
+                collapsible
+                helpText="Recorded fee or charge amounts, payments, adjustments, outstanding balance, and applicable concessions, waivers, refunds, or proration. All amounts are in INR."
                 title="Amount Breakdown"
                 icon={GlobalIcons.receiptIcon}
                 sx={{ fontVariantNumeric: 'tabular-nums' }}
@@ -718,8 +728,8 @@ export default function CollectionLedgerTable({
                   <DetailField label="Total" value={formatNumber(detail.total, 'INR')} />
                   <DetailField label="Paid" value={formatNumber(detail.paid, 'INR')} />
                   <DetailField
-                    label="Adjustment credit"
-                    value={formatNumber(detail.adjustmentCreditAmount ?? 0, 'INR')}
+                    label="Adjusted amount"
+                    value={formatNumber(detail.adjustmentCreditAmount ?? 0, 'INR', { fractionDigits: 2 })}
                   />
                   <DetailField
                     label="Outstanding principal"
@@ -853,13 +863,6 @@ export default function CollectionLedgerTable({
             </Stack>
           </DialogScrollContent>
         )}
-        <DialogActions>
-          <CancelButton
-            buttonText="Close"
-            startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
-            onClick={closeDetail}
-          />
-        </DialogActions>
       </CustomDialog>
     </Stack>
   );

@@ -1,4 +1,7 @@
-import type { AdmissionApplication } from 'src/redux/student/admissions/admission-applications-api';
+import type {
+  AdmissionApplication,
+  AdmissionApplicationWorkflow,
+} from 'src/redux/student/admissions/admission-applications-api';
 
 import { vi, it, expect, beforeEach } from 'vitest';
 import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
@@ -53,11 +56,22 @@ it('shows direct small decisions and pending setup without a manual verification
   render(<ApplicationAdmissionReview application={application} />);
   expect(screen.getByRole('button', { name: 'Waitlist' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled();
-  expect(screen.getByRole('button', { name: 'Approve & Finalize' })).toBeEnabled();
-  expect(screen.getByText('Status: Ready for Review')).toHaveAttribute('role', 'status');
+  expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+  const header = within(
+    screen.getByRole('heading', { name: 'Admission Decision' }).closest('header')!
+  );
+  expect(header.getByText('Status: Ready for Review')).toHaveAttribute('role', 'status');
+  expect(header.getByRole('separator')).toBeVisible();
+  const onboarding = within(screen.getByRole('region', { name: 'Next in Student Onboarding' }));
+  expect(onboarding.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+    'Assign a division',
+    'Set the GR number',
+    'Set the roll number',
+  ]);
   expect(
-    screen.getByText('Division, GR number and roll number are completed in Student Setup.')
-  ).toBeVisible();
+    onboarding.queryByText(/complete these|completed in Student Setup/i)
+  ).not.toBeInTheDocument();
   const summary = within(screen.getByRole('region', { name: 'Admission Summary' }));
   expect(summary.getByText('QA Admission')).toBeVisible();
   expect(summary.getByText('Class 2')).toBeVisible();
@@ -79,8 +93,8 @@ it('holds the opening state across committed cache updates and never mounts the 
   const view = render(
     <ApplicationAdmissionReview application={application} onFinalized={onFinalized} />
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Approve & Finalize' }));
-  const pendingApproval = screen.getByRole('button', { name: 'Approve & Finalize' });
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  const pendingApproval = screen.getByRole('button', { name: 'Approve' });
   expect(pendingApproval).toBeDisabled();
   fireEvent.click(pendingApproval);
   expect(mocks.run).toHaveBeenCalledOnce();
@@ -109,19 +123,37 @@ it('blocks incomplete checks and keeps duplicate identity resolution explicit', 
     { studentId: 'existing', studentName: 'QA Existing' },
   ];
   render(<ApplicationAdmissionReview application={application} />);
-  expect(screen.getByRole('button', { name: 'Approve & Finalize' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
   expect(screen.queryByText('Status: Ready for Review')).not.toBeInTheDocument();
   expect(screen.getByText('Date of birth missing')).toBeVisible();
   expect(screen.getByRole('radiogroup', { name: 'Student Identity' })).toBeVisible();
 });
 
+it('reuses the final decision screen and only gives the Principal the finalization action', () => {
+  const workflow = {
+    stages: [],
+    principalFinalizationRequired: true,
+    canFinalizeAsPrincipal: false,
+  } as unknown as AdmissionApplicationWorkflow;
+  const view = render(<ApplicationAdmissionReview application={application} workflow={workflow} />);
+  expect(screen.getByRole('region', { name: 'Admission Summary' })).toBeVisible();
+  expect(screen.getByRole('region', { name: 'Next in Student Onboarding' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /^(Approve|Finalize Admission)$/ })).toBeNull();
+  view.rerender(
+    <ApplicationAdmissionReview
+      application={application}
+      workflow={{ ...workflow, canFinalizeAsPrincipal: true } as AdmissionApplicationWorkflow}
+    />
+  );
+  expect(screen.getByRole('button', { name: 'Finalize Admission' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Return to Admissions' })).toBeNull();
+});
+
 it('retains the review after a rejected request and permits a safe retry', async () => {
   mocks.run.mockResolvedValueOnce(null);
   render(<ApplicationAdmissionReview application={application} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Approve & Finalize' }));
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Approve & Finalize' })).toBeEnabled()
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled());
   expect(screen.getByText('qa@example.test')).toBeVisible();
 });
 
@@ -138,7 +170,7 @@ it('places navigation recovery outside the locked content and never repeats fina
       />
     </fieldset>
   );
-  const button = screen.getByRole('button', { name: 'Approve & Finalize' });
+  const button = screen.getByRole('button', { name: 'Approve' });
   fireEvent.click(button);
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Open Student Setup' })).toBeEnabled()
@@ -156,7 +188,7 @@ it.each(['loading', 'error', 'permission', 'busy'])('fails closed for %s states'
   if (state === 'permission') mocks.state.canManage = false;
   if (state === 'busy') mocks.state.busy = true;
   render(<ApplicationAdmissionReview application={application} />);
-  const button = screen.queryByRole('button', { name: 'Approve & Finalize' });
+  const button = screen.queryByRole('button', { name: 'Approve' });
   if (button) expect(button).toBeDisabled();
   else expect(state).toBe('permission');
 });

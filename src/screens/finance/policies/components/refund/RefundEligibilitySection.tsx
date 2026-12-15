@@ -28,18 +28,26 @@ import type { IRefundPolicyFormValues } from '../../types/finance-policy.types';
 interface FeeHeadOption {
   id: string;
   name: string;
-  code?: string;
+  feeCategoryName?: string;
   status?: 'Active' | 'Inactive' | 'Deleted';
 }
 
+const categoryName = (head: FeeHeadOption) => head.feeCategoryName || 'Category unavailable';
+const headLabel = (head: FeeHeadOption) =>
+  `${head.name}${head.status && head.status !== 'Active' ? ` (${head.status})` : ''}`;
+const headAndCategoryLabel = (head: FeeHeadOption) =>
+  `${headLabel(head)}${head.feeCategoryName ? `, ${head.feeCategoryName}` : ''}`;
+
 export default function RefundEligibilitySection({
   formik,
+  disabled = false,
   feeHeads = [],
   selectedFeeHeadNames,
   selectedFeeHeadStatuses,
   isFeeHeadsLoading = false,
 }: {
   formik: FormikProps<IRefundPolicyFormValues>;
+  disabled?: boolean;
   feeHeads?: FeeHeadOption[];
   selectedFeeHeadNames?: Record<string, string>;
   selectedFeeHeadStatuses?: Record<string, 'Active' | 'Inactive' | 'Deleted'>;
@@ -57,7 +65,9 @@ export default function RefundEligibilitySection({
   const options = [
     ...feeHeads,
     ...selectedOptions.filter((selected) => !feeHeads.some((head) => head.id === selected.id)),
-  ];
+  ].sort((first, second) =>
+    categoryName(first).localeCompare(categoryName(second)) || first.name.localeCompare(second.name)
+  );
   return (
     <SectionCard
       subtitle="Choose the paid fees and charges that staff may include in a refund."
@@ -68,6 +78,7 @@ export default function RefundEligibilitySection({
       <Stack spacing={2}>
         <CustomSelect
           fullWidth
+          disabled={disabled}
           size="small"
           name="feeHeadScope"
           label="Refundable fee heads"
@@ -92,19 +103,20 @@ export default function RefundEligibilitySection({
           ) : (
             <Autocomplete
               multiple
+              disabled={disabled}
+              readOnly={disabled}
               disableCloseOnSelect
               fullWidth
               size="small"
               options={options}
+              groupBy={categoryName}
               getOptionKey={(option) => option.id}
-              getOptionLabel={(option) =>
-                `${option.name}${option.status && option.status !== 'Active' ? ` (${option.status})` : ''}`
-              }
+              getOptionLabel={headAndCategoryLabel}
               getOptionDisabled={(option) =>
                 option.status === 'Deleted' || option.status === 'Inactive'
               }
               renderOption={({ key, ...optionProps }, option, { selected }) => (
-                <li key={key} {...optionProps}>
+                <li key={key} {...optionProps} aria-label={headAndCategoryLabel(option)}>
                   <Checkbox
                     size="small"
                     checked={selected}
@@ -114,8 +126,7 @@ export default function RefundEligibilitySection({
                     sx={{ mr: 1 }}
                     slotProps={{ input: { 'aria-hidden': true } }}
                   />
-                  {option.name}
-                  {option.status && option.status !== 'Active' ? ` (${option.status})` : ''}
+                  {headLabel(option)}
                 </li>
               )}
               isOptionEqualToValue={(option, value) => option.id === value.id}
@@ -142,15 +153,18 @@ export default function RefundEligibilitySection({
                 />
               )}
               renderTags={(selected, getTagProps) =>
-                selected.map((option, index) => (
-                  <Chip
-                    {...getTagProps({ index })}
-                    key={option.id}
-                    label={`${option.name}${option.status && option.status !== 'Active' ? ` (${option.status})` : ''}`}
-                    size="small"
-                    variant="outlined"
-                  />
-                ))
+                selected.map((option, index) => {
+                  const { key: _key, ...tagProps } = getTagProps({ index });
+                  return (
+                    <Chip
+                      {...tagProps}
+                      key={option.id}
+                      label={headAndCategoryLabel(option)}
+                      size="small"
+                      variant="outlined"
+                    />
+                  );
+                })
               }
             />
           ))}
@@ -180,6 +194,7 @@ export default function RefundEligibilitySection({
                     control={
                       <Switch
                         size="small"
+                        disabled={disabled}
                         name={name}
                         checked={Boolean(values[name as keyof IRefundPolicyFormValues])}
                         onChange={(_, checked) => {
@@ -188,7 +203,7 @@ export default function RefundEligibilitySection({
                       />
                     }
                   />
-                  <CustomTooltip title={help} arrow placement="top">
+                  <CustomTooltip subtleShadow title={help} arrow placement="top">
                     <IconButton size="small" aria-label={`${label} information`}>
                       <Iconify
                         icon="lucide:info"

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
-import type { SubjectUsageData, SubjectDependencyMetric } from '../subjectUsage.types';
+import type { SubjectUsageData } from '../subjectUsage.types';
+import type { DependencyUsageMetric } from '../../components/DependencyUsageCard';
 
 const normalizeItemName = (item: unknown): string => {
   if (!item) return '';
@@ -66,7 +67,7 @@ export function useSubjectUsageViewModel(usageData?: SubjectUsageData | null) {
     admissionAssessments: usage?.admissionAssessmentsCount ?? 0,
   };
 
-  const metrics: SubjectDependencyMetric[] = [
+  const metrics: DependencyUsageMetric[] = [
     { label: 'Class allocations', value: counts.allocations },
     { label: 'Elective groups', value: counts.electives },
     { label: 'Syllabus chapters', value: counts.chapters },
@@ -77,14 +78,11 @@ export function useSubjectUsageViewModel(usageData?: SubjectUsageData | null) {
     { label: 'Assigned teachers', value: counts.teachers },
     { label: 'Admission assessments', value: counts.admissionAssessments },
   ];
-  const dependentModuleCount = metrics.filter((metric) => metric.value > 0).length;
-
   return {
     counts,
     metrics,
     allocationLabels,
     electiveGroupLabels,
-    dependentModuleCount,
-    isInUse: !usageData?.canDelete && dependentModuleCount > 0,
+    isInUse: !usageData?.canDelete && metrics.some((metric) => metric.value > 0),
   };
 }

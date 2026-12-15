@@ -32,6 +32,7 @@ import {
 
 import { getAdmissionFormAccess } from '../../form-access';
 import { changeNewFormInheritance } from '../inquiry-default-fields';
+import { getRegistrationStudentNameIssue } from '../../admission-inquiry-field-bindings';
 import {
   getInheritedFields,
   approveInquirySource,
@@ -50,6 +51,7 @@ type ContextValue = {
   previewBaseSectionIds?: readonly string[];
   loading: boolean;
   failed: boolean;
+  blockReason?: string;
   sourceLoading: boolean;
   sourceFailed: boolean;
   initializingSources: boolean;
@@ -84,7 +86,7 @@ type Props = {
   editingId?: string;
   active: boolean;
   children: ReactNode;
-  onReadinessChange?: (ready: boolean) => void;
+  onReadinessChange?: (ready: boolean, reason?: string) => void;
 };
 
 export function FormInheritanceProvider({
@@ -105,11 +107,13 @@ export function FormInheritanceProvider({
       formik,
       editingId,
       enabled,
-      setEnabled: (next) => formik.setValues(changeNewFormInheritance(formik.values, next)),
+      setEnabled: (next) =>
+        formik.setValues(changeNewFormInheritance(formik.values, next, Boolean(editingId))),
       sourceId: null,
       selectSource: () => undefined,
       loading: false,
       failed: false,
+      blockReason: enabled && active ? 'Checking the saved Inquiry questions…' : undefined,
       sourceLoading: false,
       sourceFailed: false,
       initializingSources: enabled && active,
@@ -210,22 +214,32 @@ const EnabledInheritanceController = memo(
     const refetchConnected = connected.refetch;
     const refetchSource = source.refetch;
     const sequence = useRef(0);
+    const compatibilityWarning = useRef<{ key: string; id: string | number } | null>(null);
+    const dismissCompatibilityWarning = useCallback(() => {
+      if (!compatibilityWarning.current) return;
+      shikshaMitraToast.dismiss(compatibilityWarning.current.id);
+      compatibilityWarning.current = null;
+    }, []);
+    useEffect(() => dismissCompatibilityWarning, [dismissCompatibilityWarning, sourceId, revision]);
     const valuesKey = JSON.stringify(formik.values);
     const approved = Boolean(
       formik.values.inheritance?.sources.some((item) => item.inquiryFormDefinitionId === sourceId)
     );
-    const ready = Boolean(
-      sourceId &&
-      approved &&
-      !loading &&
-      !failed &&
-      previewKey === valuesKey &&
-      preview?.isValid &&
-      preview.inquiryFormDefinitionId === sourceId
+    const currentPreview = preview?.inquiryFormDefinitionId === sourceId ? preview : undefined;
+    const checking = Boolean(sourceId && !failed && (loading || previewKey !== valuesKey || !currentPreview));
+    let blockReason: string | undefined;
+    if (!sourceId) blockReason = 'Choose and approve an Inquiry form to reuse its questions.';
+    else if (failed) blockReason = 'Inquiry questions could not be checked. Retry the compatibility check.';
+    else if (checking) blockReason = 'Checking the Inquiry questions. Continue when the check finishes.';
+    else if (!currentPreview?.isValid) blockReason = 'Resolve the Inquiry compatibility issues before continuing.';
+    else if (!approved) blockReason = 'Review and approve the inquiry questions to continue.';
+    else blockReason = getRegistrationStudentNameIssue(
+      getInheritancePreviewValues(formik.values, currentPreview.definition)
     );
     useEffect(() => {
-      onReadinessChange?.(ready);
-    }, [onReadinessChange, ready]);
+      if (blockReason) onReadinessChange?.(false, blockReason);
+      else onReadinessChange?.(true);
+    }, [onReadinessChange, blockReason]);
     useEffect(() => {
       const ticket = sequence.current + 1;
       sequence.current = ticket;
@@ -235,26 +249,55 @@ const EnabledInheritanceController = memo(
         return undefined;
       }
       setLoading(true);
+      let request: ReturnType<typeof loadPreview> | undefined;
       const timer = setTimeout(() => {
         const draft = approveInquirySource(
           JSON.parse(valuesKey) as CreateUpdateAdmissionForm,
           sourceId
         );
-        loadPreview({
+        request = loadPreview({
           inquiryFormDefinitionId: sourceId,
           registrationFormDefinitionId: editingId,
           draft,
-        })
-          .unwrap()
+        });
+        request.unwrap()
           .then((result) => {
             if (ticket === sequence.current) {
               setPreview(result);
               setPreviewKey(valuesKey);
               setPreviewBaseSectionIds(draft.sections.map((section) => section.id));
+              const messages = [
+                ...new Set(result.issues.map(({ message }) => message).filter(Boolean)),
+              ];
+              const key =
+                !result.isValid || messages.length
+                  ? JSON.stringify([result.isValid, messages])
+                  : null;
+              if (key !== (compatibilityWarning.current?.key ?? null)) {
+                dismissCompatibilityWarning();
+                if (key) {
+                  const id = shikshaMitraToast.warning({
+                    message: (
+                      <>
+                        <strong>
+                          {result.isValid
+                            ? 'Review the Inquiry compatibility notes.'
+                            : 'Review these issues before allowing the questions.'}
+                        </strong>
+                        {messages.map((message) => (
+                          <div key={message}>{message}</div>
+                        ))}
+                      </>
+                    ),
+                  });
+                  compatibilityWarning.current = { key, id };
+                }
+              }
             }
           })
           .catch((error) => {
             if (ticket !== sequence.current) return;
+            dismissCompatibilityWarning();
             setFailed(true);
             shikshaMitraToast.error({
               message:
@@ -269,8 +312,9 @@ const EnabledInheritanceController = memo(
       return () => {
         clearTimeout(timer);
         if (sequence.current === ticket) sequence.current += 1;
+        request?.abort?.();
       };
-    }, [editingId, loadPreview, sourceId, valuesKey, revision]);
+    }, [dismissCompatibilityWarning, editingId, loadPreview, sourceId, valuesKey, revision]);
     const fetchSources = useCallback(
       async (search: string, page: number) => {
         if (!canViewSources) return { data: [], hasMore: false };
@@ -300,18 +344,20 @@ const EnabledInheritanceController = memo(
         formik,
         editingId,
         enabled: true,
-        setEnabled: (enabled) => formik.setValues(changeNewFormInheritance(formik.values, enabled)),
+        setEnabled: (enabled) =>
+          formik.setValues(changeNewFormInheritance(formik.values, enabled, Boolean(editingId))),
         sourceId,
         selectSource: (id) => {
           selectSource(id);
           setSelectedIdentity(null);
         },
         source: canViewSources ? source.currentData : undefined,
-        preview: preview?.inquiryFormDefinitionId === sourceId ? preview : undefined,
+        preview: currentPreview,
         previewBaseSectionIds:
-          preview?.inquiryFormDefinitionId === sourceId ? previewBaseSectionIds : undefined,
-        loading: loading || Boolean(sourceId && !failed && previewKey !== valuesKey),
+          currentPreview ? previewBaseSectionIds : undefined,
+        loading: checking,
         failed,
+        blockReason,
         sourceLoading: canViewSources && source.isLoading,
         sourceFailed: canViewSources && source.isError,
         initializingSources: false,
@@ -361,9 +407,12 @@ const EnabledInheritanceController = memo(
         source.isLoading,
         source.isError,
         preview,
+        currentPreview,
         previewBaseSectionIds,
         loading,
+        checking,
         failed,
+        blockReason,
         previewKey,
         valuesKey,
         canViewSources,

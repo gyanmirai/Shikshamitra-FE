@@ -3,6 +3,32 @@ import { test, expect } from '@playwright/test';
 
 // Real feature components and clients with an in-page synthetic transport. This proves UI and
 // request composition only, not authenticated backend document acceptance or upload persistence.
+test('shows a recorded physical copy in checklist and history across desktop and mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?physicalReceipt');
+  const table = page.getByRole('table', { name: 'Document Requirements table' });
+  const birth = table.getByRole('row', { name: /Birth certificate/i });
+  const actions = birth.getByRole('button', { name: 'More Actions For Birth certificate' });
+  await expect(table.getByRole('columnheader', { name: 'Physical Copy' })).toBeVisible();
+  await expect(birth.getByText('Not received', { exact: true })).toBeVisible();
+  await actions.press('Enter');
+  await page.getByRole('menuitem', { name: 'Mark physical copy received' }).click();
+  const confirmation = page.getByRole('dialog', { name: 'Mark Physical Copy Received' });
+  await confirmation.getByRole('button', { name: 'Mark received' }).click();
+  await expect(birth.getByText('Received', { exact: true })).toBeVisible();
+  await expect(birth.getByText('Pending Review', { exact: true })).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(table.getByRole('columnheader', { name: 'Physical Copy' })).toHaveCount(0);
+  await expect(birth.getByText('Received', { exact: true })).toBeVisible();
+  await actions.click();
+  await expect(page.getByRole('menuitem', { name: 'Mark physical copy received' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'History' }).click();
+  const history = page.getByRole('dialog', { name: 'Birth certificate · History' });
+  await expect(history.getByText('Physical copy received', { exact: true })).toBeVisible();
+  await expect(history.getByText(/QA Office Staff/)).toBeVisible();
+});
+
 for (const theme of ['light', 'dark']) {
   for (const viewport of [
     { width: 1440, height: 900 },

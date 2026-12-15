@@ -254,14 +254,6 @@ export default function AccountSettingVersionDialog({
             ? `Showing ${items.length} of ${data?.totalCount ?? items.length} recorded versions`
             : 'Read-only history'}
         </Typography>
-        <Button
-          variant="outlined"
-          size="small"
-          onClick={onClose}
-          startIcon={<Iconify icon="mingcute:close-line" />}
-        >
-          Close
-        </Button>
       </DialogActions>
     </CustomDialog>
   );

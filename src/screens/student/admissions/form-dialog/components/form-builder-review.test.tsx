@@ -124,6 +124,26 @@ it('renders actual controls and keeps preview answers separate from the saved de
   expect(definition()).toEqual(before);
 });
 
+it('marks a read-only Inquiry answer with its source requirement in Review', () => {
+  const values = reviewForm();
+  const field = values.sections[0].fields[0];
+  Object.assign(field, {
+    label: 'Relationship to student',
+    required: false,
+    readOnly: true,
+    inheritedFrom: {
+      inquiryFormDefinitionId: 'inquiry',
+      sourceFieldCode: 'RELATIONSHIP',
+      fieldIdentity: 'system:inquiry.parentrelationship',
+      sourceRequired: true,
+    },
+  });
+  mountReview(values);
+  expect(screen.getByText('* Required in Inquiry')).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'Relationship to student' })).not.toBeRequired();
+  expect(definition()).toEqual(values);
+});
+
 it('provides a preview without edit, delete, or field settings actions and shows its description in the info tooltip', async () => {
   const user = userEvent.setup({ delay: null });
   const values = reviewForm();
@@ -169,7 +189,8 @@ it('shows publishing issues without opening an editor from review', async () => 
   const values = reviewForm();
   values.sections[0].fields[0].bindingKey = '';
   mountReview(values);
-  await user.click(screen.getByRole('button', { name: '1 check to review' }));
+  await user.click(screen.getByRole('button', { name: '2 checks to review' }));
+  expect(screen.getByText('Add a required Student first name before publishing.')).toBeVisible();
   expect(screen.getByText(/Student name needs a data connection\./)).toBeVisible();
   expect(
     screen.queryByRole('button', { name: 'Student name needs a data connection.' })

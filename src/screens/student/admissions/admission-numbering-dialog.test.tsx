@@ -74,6 +74,50 @@ function setup(overrides: Partial<React.ComponentProps<typeof AdmissionNumbering
   return { ...props, user: userEvent.setup() };
 }
 describe('application numbering dialog', () => {
+  it('uses a neutral School Prefix example while preserving the configured prefix', () => {
+    setup({ settings: { ...settings, prefix: 'SAPS2026', isConfigured: true } });
+    expect(screen.getByText('SCH-001')).toBeVisible();
+    expect(screen.getByLabelText('Prefix')).toHaveValue('SAPS2026');
+  });
+
+  it('marks the suggested numbering as not configured before the first save', () => {
+    setup({ settings: defaultNumbering });
+    expect(screen.getByText('Not Configured')).toBeVisible();
+    expect(screen.getByLabelText('Prefix')).toHaveValue('APP');
+  });
+
+  it('keeps the Custom and Simple Number drafts independent when switching styles', async () => {
+    const { user } = setup({ settings: { ...settings, isConfigured: true } });
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Suffix'), { target: { value: 'TEST' } });
+      fireEvent.change(screen.getByLabelText(/^Starting Number/), { target: { value: '51' } });
+    });
+    await user.click(screen.getByRole('radio', { name: /Simple Number/ }));
+    expect(screen.getByLabelText(/^Starting Number/)).toHaveValue('1');
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText(/^Starting Number/), { target: { value: '24' } });
+    });
+    await user.click(screen.getByRole('radio', { name: /Custom/ }));
+    expect(screen.getByLabelText('Prefix')).toHaveValue('DDVS');
+    expect(screen.getByLabelText('Suffix')).toHaveValue('TEST');
+    expect(screen.getByLabelText(/^Starting Number/)).toHaveValue('51');
+    await user.click(screen.getByRole('radio', { name: /Simple Number/ }));
+    expect(screen.getByLabelText(/^Starting Number/)).toHaveValue('24');
+  });
+
+  it('asks before closing when only a different style has unsaved edits', async () => {
+    const { user, onClose } = setup({
+      settings: { ...defaultNumbering, isConfigured: true, prefix: '', yearFormat: 0, resetPolicy: 0, digits: 3 },
+    });
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Prefix'), { target: { value: 'DRAFT' } });
+    });
+    await user.click(screen.getByRole('radio', { name: /Simple Number/ }));
+    await user.click(screen.getByRole('button', { name: 'Close Application Numbering' }));
+    expect(screen.getByText('Discard Unsaved Changes?')).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('previews and confirms a simple new series using the next available number', async () => {
     const onPreview = vi.fn(async () => ({
       nextNumber: '004',
@@ -155,7 +199,10 @@ describe('application numbering dialog', () => {
     await user.click(screen.getByRole('button', { name: 'Review Change' }));
     expect(await screen.findByText('Enter a school prefix.')).toBeVisible();
     expect(onSave).not.toHaveBeenCalled();
-    expect(onPreview).not.toHaveBeenCalled();
+    // The initial Custom format can preview before switching to School Prefix.
+    expect(onPreview).not.toHaveBeenCalledWith(
+      expect.objectContaining({ prefix: '', yearFormat: 0, resetPolicy: 0 })
+    );
     await user.type(screen.getByLabelText('Prefix *'), 'EMS');
     await waitFor(() =>
       expect(onPreview).toHaveBeenLastCalledWith(

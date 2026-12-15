@@ -9,10 +9,10 @@ import { useMemo } from 'react';
 import { Label } from 'src/components/label';
 import { fDateTime } from 'src/utils/format-time';
 import { useResponsive } from 'src/hooks/use-responsive';
+import { Stack, Button, Typography } from '@mui/material';
 import { LoadingButton } from 'src/components/loading-button';
-import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { Stack, Button, MenuItem, Typography } from '@mui/material';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 
 import { ADMISSION_DATE_TIME_FORMAT } from '../admission-date-formats';
 import { useAssessmentPermissions } from './use-assessment-permissions';
@@ -22,6 +22,14 @@ import { canWaiveAssessment, assessmentActionLabels } from './assessment-action-
 
 import type { AssessmentAction } from './assessment-action-model';
 import type { useAssessmentQuickActions } from './use-assessment-quick-actions';
+
+const attemptActionIcons = {
+  attendance: 'mdi:calendar-check-outline',
+  result: 'mdi:clipboard-check-outline',
+  retake: 'mdi:refresh',
+  cancel: 'mdi:calendar-remove-outline',
+  waive: 'mdi:calendar-minus-outline',
+};
 
 type QuickActions = ReturnType<typeof useAssessmentQuickActions>;
 type EditableProps = {
@@ -239,11 +247,10 @@ export function AssessmentAttemptTable({
     {
       id: 'actions',
       label: 'Actions',
-      minWidth: 130,
-      width: 130,
+      minWidth: 220,
+      width: 220,
       align: 'left',
-      headerSx: { minWidth: { xs: 144, sm: 130 } },
-      cellSx: { minWidth: { xs: 144, sm: 130 } },
+      stickyOnMobile: false,
       isFilter: false,
       isSort: false,
       sticky: true,
@@ -251,14 +258,18 @@ export function AssessmentAttemptTable({
       excludeFromExport: true,
       render: (_, row) => {
         const latest = row.id === quick?.attempt?.id;
-        const actions: AssessmentAction[] = [];
+        const actions: (keyof typeof attemptActionIcons)[] = [];
         if (!readOnly && quick) {
           if (latest && assessment.canRecordAttendance && permissions.attendance)
             actions.push('attendance');
           if (latest && assessment.canRecordResult && permissions.results) actions.push('result');
           if (latest && assessment.canRetake && permissions.book) actions.push('retake');
           if (latest && assessment.canCancel && permissions.book) actions.push('cancel');
-          if (row.attemptNumber === lastNumber && permissions.waive && canWaiveAssessment(assessment))
+          if (
+            row.attemptNumber === lastNumber &&
+            permissions.waive &&
+            canWaiveAssessment(assessment)
+          )
             actions.push('waive');
         }
         const showSave =
@@ -279,7 +290,8 @@ export function AssessmentAttemptTable({
               </LoadingButton>
             )}
             {actions.length > 0 && (
-              <ThreeDotsActions
+              <AdaptiveThreeDotsActions
+                directActionLimit={showSave ? 2 : 3}
                 moreLabel={`More Actions for Attempt ${row.attemptNumber}`}
                 placement={narrow ? 'bottom-right' : 'top-right'}
                 sx={{
@@ -289,24 +301,18 @@ export function AssessmentAttemptTable({
                     height: { xs: 44, sm: 30 },
                   },
                 }}
-                actions={({ popover }) =>
-                  actions.map((action) => (
-                    <MenuItem
-                      key={action}
-                      disabled={disabled || quick?.formik.dirty}
-                      onClick={() => {
-                        popover.onClose();
-                        onAction?.(action);
-                      }}
-                    >
-                      {action === 'attendance'
-                        ? 'Record Attendance with Notes'
-                        : action === 'result'
-                          ? 'Record Result with Notes'
-                          : assessmentActionLabels[action]}
-                    </MenuItem>
-                  ))
-                }
+                actions={actions.map((action) => ({
+                  id: action,
+                  label:
+                    action === 'attendance'
+                      ? 'Record Attendance with Notes'
+                      : action === 'result'
+                        ? 'Record Result with Notes'
+                        : assessmentActionLabels[action],
+                  icon: attemptActionIcons[action],
+                  disabled: disabled || quick?.formik.dirty,
+                  onClick: () => onAction?.(action),
+                }))}
               />
             )}
           </Stack>

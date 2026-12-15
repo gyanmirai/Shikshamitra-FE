@@ -1,8 +1,13 @@
 import * as Yup from 'yup';
 
+import { ADMISSION_DATE_FORMAT } from './admission-date-formats';
 import { getAdmissionPhotoError } from './admission-profile-photo';
 import { isOptionalStudentNamePart } from './admission-student-name';
 import { isAdmissionRuleVisible } from './admission-visibility-rules';
+import {
+  parseAdmissionCalendarDate,
+  getCompletedAdmissionAgeMonths,
+} from './admission-calendar-age';
 
 type DynamicValues = Record<string, unknown>;
 type AdmissionFormValidationField = {
@@ -27,6 +32,11 @@ export type AdmissionFormValidationDefinition = {
     maxEntries?: number;
   }[];
 };
+type RegistrationAgeContext = {
+  academicYearStartDate?: string | null;
+  minimumAgeYears?: number | null;
+};
+type AdmissionValidationMode = 'complete' | 'draft';
 type ValidationConfiguration = {
   minLength?: number;
   maxLength?: number;
@@ -73,8 +83,10 @@ function fieldError(
 
 function createFieldSchema(
   field: AdmissionFormValidationField,
+  requireComplete: boolean,
   sectionRule?: string | null,
-  stepRule?: string | null
+  stepRule?: string | null,
+  registrationAge?: RegistrationAgeContext
 ) {
   return Yup.mixed().test('admission-field-validation', function validate(value) {
     const parent = (this.parent ?? {}) as DynamicValues;
@@ -89,13 +101,17 @@ function createFieldSchema(
       return true;
 
     const config = parseConfiguration(field.validationJson);
-    const requiredByRule = field.requiredRuleJson
-      ? isAdmissionRuleVisible(field.requiredRuleJson, values)
-      : false;
-    if (!isOptionalStudentNamePart(field) && (field.required || requiredByRule) && isEmpty(value)) {
-      return this.createError({ message: fieldError(field, config, 'message', 'is required.') });
+    if (isEmpty(value)) {
+      if (
+        requireComplete &&
+        !isOptionalStudentNamePart(field) &&
+        (field.required ||
+          (field.requiredRuleJson && isAdmissionRuleVisible(field.requiredRuleJson, values)))
+      ) {
+        return this.createError({ message: fieldError(field, config, 'message', 'is required.') });
+      }
+      return true;
     }
-    if (isEmpty(value)) return true;
 
     const text = asText(value);
     if (config.format === 'photo') {
@@ -187,13 +203,43 @@ function createFieldSchema(
         return this.createError({
           message: fieldError(field, config, 'maxDate', `must be on or before ${config.maxDate}.`),
         });
+      const ageError = getRegistrationAgeError(field, text, registrationAge);
+      if (ageError) return this.createError({ message: ageError });
     }
     return true;
   });
 }
 
+export const isRegistrationBirthDateField = (field: AdmissionFormValidationField) =>
+  field.fieldType === 5 &&
+  field.bindingType === 0 &&
+  field.bindingKey?.toLowerCase() === 'applicant.dateofbirth' &&
+  !field.readOnly;
+
+export function getRegistrationAgeError(
+  field: AdmissionFormValidationField,
+  value: string,
+  age?: RegistrationAgeContext
+) {
+  if (
+    !age?.minimumAgeYears ||
+    age.minimumAgeYears <= 0 ||
+    !value.trim() ||
+    !isRegistrationBirthDateField(field)
+  )
+    return undefined;
+  const cutoff = parseAdmissionCalendarDate(age.academicYearStartDate);
+  if (!cutoff) return undefined;
+  const birth = parseAdmissionCalendarDate(value);
+  if (!birth) return `${field.label} must be a valid date.`;
+  if (getCompletedAdmissionAgeMonths(birth, cutoff) >= age.minimumAgeYears * 12) return undefined;
+  const unit = age.minimumAgeYears === 1 ? 'year' : 'years';
+  return `The student must be at least ${age.minimumAgeYears} ${unit} old on ${cutoff.format(ADMISSION_DATE_FORMAT)}.`;
+}
+
 function createRepeatableFieldSchema(
   field: AdmissionFormValidationField,
+  requireComplete: boolean,
   minimumEntries: number,
   maximumEntries: number,
   sectionRule?: string | null,
@@ -208,6 +254,7 @@ function createRepeatableFieldSchema(
     );
     if (!isAdmissionRuleVisible(stepRule, values) || !isAdmissionRuleVisible(sectionRule, values))
       return true;
+    if (!requireComplete && isEmpty(value)) return true;
     let entries: unknown[] = [];
     try {
       const parsed = typeof value === 'string' ? (JSON.parse(value) as unknown) : value;
@@ -215,11 +262,16 @@ function createRepeatableFieldSchema(
     } catch {
       return this.createError({ message: `${field.label} has invalid repeated answers.` });
     }
-    if (entries.length < minimumEntries)
+    if (requireComplete && entries.length < minimumEntries)
       return this.createError({ message: `Add at least ${minimumEntries} entries.` });
     if (entries.length > maximumEntries)
       return this.createError({ message: `Add no more than ${maximumEntries} entries.` });
-    if (!isOptionalStudentNamePart(field) && field.required && entries.some(isEmpty))
+    if (
+      requireComplete &&
+      !isOptionalStudentNamePart(field) &&
+      field.required &&
+      entries.some(isEmpty)
+    )
       return this.createError({ message: `${field.label} is required in every entry.` });
     return true;
   });
@@ -236,13 +288,17 @@ function isLocationValue(value: string) {
   }
 }
 
-export function buildDynamicAdmissionYupSchema(form: AdmissionFormValidationDefinition) {
+export function buildDynamicAdmissionYupSchema(
+  form: AdmissionFormValidationDefinition,
+  registrationAge?: RegistrationAgeContext,
+  mode: AdmissionValidationMode = 'complete'
+) {
+  const requireComplete = mode === 'complete';
   const shape = form.sections
     .flatMap((section) =>
-      section.fields.map((field) => ({
-        field,
-        section,
-      }))
+      section.fields
+        .filter((field) => requireComplete || !field.readOnly)
+        .map((field) => ({ field, section }))
     )
     .reduce<Record<string, Yup.AnySchema>>(
       (result, { field, section }) => ({
@@ -250,12 +306,19 @@ export function buildDynamicAdmissionYupSchema(form: AdmissionFormValidationDefi
         [field.code]: section.isRepeatable
           ? createRepeatableFieldSchema(
               field,
+              requireComplete,
               section.minEntries ?? 0,
               section.maxEntries ?? 1,
               section.visibilityRuleJson,
               section.stepVisibilityRuleJson
             )
-          : createFieldSchema(field, section.visibilityRuleJson, section.stepVisibilityRuleJson),
+          : createFieldSchema(
+              field,
+              requireComplete,
+              section.visibilityRuleJson,
+              section.stepVisibilityRuleJson,
+              registrationAge
+            ),
       }),
       {}
     );
@@ -264,10 +327,14 @@ export function buildDynamicAdmissionYupSchema(form: AdmissionFormValidationDefi
 
 export function getDynamicAdmissionValidationErrors(
   form: AdmissionFormValidationDefinition,
-  values: DynamicValues
+  values: DynamicValues,
+  registrationAge?: RegistrationAgeContext,
+  mode: AdmissionValidationMode = 'complete'
 ) {
   try {
-    buildDynamicAdmissionYupSchema(form).validateSync(values, { abortEarly: false });
+    buildDynamicAdmissionYupSchema(form, registrationAge, mode).validateSync(values, {
+      abortEarly: false,
+    });
     return {};
   } catch (error) {
     if (!(error instanceof Yup.ValidationError)) return {};
@@ -295,7 +362,8 @@ export function getDynamicAdmissionFieldValidationError(
 /** Submission requires the editable identity questions; drafts and light Inquiry capture stay partial. */
 export function getAdmissionSubmissionValidationErrors(
   form: AdmissionFormValidationDefinition,
-  values: DynamicValues
+  values: DynamicValues,
+  registrationAge?: RegistrationAgeContext
 ) {
   return getDynamicAdmissionValidationErrors(
     {
@@ -317,6 +385,7 @@ export function getAdmissionSubmissionValidationErrors(
         })),
       })),
     },
-    values
+    values,
+    registrationAge
   );
 }

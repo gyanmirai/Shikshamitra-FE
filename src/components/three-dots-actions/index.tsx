@@ -27,7 +27,9 @@ const ThreeDotsActions = ({
   viewLabel = 'View',
   viewHref,
   editLabel = 'Edit',
+  editTooltip = editLabel,
   deleteLabel = 'Delete',
+  deleteTooltip = deleteLabel,
   moreLabel = 'More actions',
   moreTooltip = moreLabel,
   disableDeleteIcon = false,
@@ -63,7 +65,7 @@ const ThreeDotsActions = ({
         </Tooltip>
       )}
       {showEditIcon && (
-        <Tooltip title={editLabel}>
+        <Tooltip title={editTooltip}>
           <span>
             <IconButton
               aria-label={editLabel}
@@ -93,7 +95,7 @@ const ThreeDotsActions = ({
             disableDeleteIcon
               ? (deleteDisabledReason ??
                 'This item cannot be deleted because it is already used in other parts of the system. Please remove all references first.')
-              : deleteLabel
+              : deleteTooltip
           }
           placement="top"
         >
@@ -137,7 +139,7 @@ const ThreeDotsActions = ({
               disabled={action.disabled || action.loading}
               loading={action.loading}
               aria-busy={action.loading || undefined}
-              sx={COMPACT_ACTION_BUTTON_SX}
+              sx={{ ...COMPACT_ACTION_BUTTON_SX, '& *': { pointerEvents: 'none' } }}
             >
               <Iconify
                 icon={action.icon}

@@ -14,8 +14,8 @@ import { formatNumber } from 'src/utils/formate_number';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { financePermissions } from 'src/constants/finance-menu';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
-import { DetailGrid, DetailField, DetailSection } from 'src/screens/finance/components/detail-view';
 import { Stack, Alert, Drawer, Button, Skeleton, Typography, IconButton } from '@mui/material';
+import { DetailGrid, DetailField, DetailSection } from 'src/screens/finance/components/detail-view';
 import { ConcessionRequestStatusEnum as Status } from 'src/redux/finance/ConcessionManagement/types';
 import {
   useGetConcessionRequestByIdQuery,
@@ -95,7 +95,7 @@ export default function ConcessionRequestDetails({
       >
         <Stack
           direction="row"
-          spacing={1}
+          spacing={0.5}
           alignItems="center"
           flexWrap="wrap"
           useFlexGap
@@ -104,12 +104,13 @@ export default function ConcessionRequestDetails({
           <Typography id={titleId} variant="h6" component="h2" sx={{ overflowWrap: 'anywhere' }}>
             {title}
           </Typography>
-          {detail && !detailQuery.isError && canView && (
+          {detail && !approved && !detailQuery.isError && canView && (
             <Label color={concessionStatusColor(detail.status)}>
               {concessionStatusLabel(detail.status)}
             </Label>
           )}
           <InfoTooltipIcon
+            compact
             title="Review the saved concession request, fee-head and instalment amounts and supporting evidence. This view is read-only."
             label={`${title} information`}
           />
@@ -181,10 +182,7 @@ export default function ConcessionRequestDetails({
               >
                 <DetailGrid desktopColumns={4} desktopMinWidth={680}>
                   <DetailField label="Policy" value={detail.concessionPolicyName} />
-                  <DetailField
-                    label="Policy code / version"
-                    value={`${detail.concessionPolicyCode} / v${detail.concessionPolicyVersion}`}
-                  />
+                  <DetailField label="Policy version" value={`v${detail.concessionPolicyVersion}`} />
                   <DetailField
                     label="Requested on"
                     value={fDateTime(detail.createdAt, 'DD MMM YYYY, h:mm a')}
