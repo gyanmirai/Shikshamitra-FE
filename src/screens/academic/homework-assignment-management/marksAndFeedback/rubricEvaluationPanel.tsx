@@ -5,12 +5,9 @@ import { LoadingButton } from '@mui/lab';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { Alert, Stack, Typography } from '@mui/material';
 import { FormSectionCard } from 'src/components/form-section-card';
-import {
-  RubricStatus,
-  RubricScoringModel,
-} from 'src/redux/academicAPI/HomeworkAssignmentApi/AssessmentAndFeedbackApi/RubricAssessmentApi';
+import { Card, Alert, Stack, Skeleton, Typography } from '@mui/material';
+import { RubricScoringModel } from 'src/redux/academicAPI/HomeworkAssignmentApi/AssessmentAndFeedbackApi/RubricAssessmentApi';
 
 import RubricScoreSummary from './rubricScoreSummary';
 import { useRubricEvaluation } from './useRubricEvaluation';
@@ -72,18 +69,11 @@ const RubricEvaluationPanel = React.forwardRef<
           ? 'Review the recorded score and feedback for every criterion.'
           : scoringGuidance
       }
-      action={
-        evaluation.activeRubric ? (
-          <Label>
-            {evaluation.activeRubric.status === RubricStatus.Published ? 'Published' : 'Draft'}
-          </Label>
-        ) : undefined
-      }
+      action={evaluation.isLocked ? <Label color="success">Published</Label> : undefined}
     >
       {evaluation.isLocked ? (
         <Alert severity="info" sx={{ mb: 1.5 }}>
-          This evaluation is approved and locked. You can review the feedback and move to the next
-          student.
+          This evaluation is approved and locked.
         </Alert>
       ) : null}
 
@@ -92,31 +82,36 @@ const RubricEvaluationPanel = React.forwardRef<
           isLoading={evaluation.isLoading}
           onRetry={evaluation.retryEvaluation}
         />
-      ) : null}
-
-      {!evaluation.activeRubric ? (
+      ) : evaluation.isLoading ? (
+        <Stack role="status" aria-label="Loading rubric assessment" aria-busy>
+          <Card variant="outlined" aria-hidden="true" sx={{ p: 1.5, borderRadius: 1 }}>
+            <Stack direction="row" spacing={2} alignItems="center" justifyContent="space-between">
+              <Skeleton width="40%" height={22} animation={false} />
+              <Skeleton width="20%" height={22} animation={false} />
+            </Stack>
+            <Skeleton variant="rounded" width={150} height={36} animation={false} sx={{ mt: 1, maxWidth: '100%' }} />
+          </Card>
+        </Stack>
+      ) : !evaluation.activeRubric ? (
         <Stack spacing={1}>
           <Typography variant="body2" color="text.secondary">
-            No rubric is linked with this {props.mode}. Create a default rubric to start evaluation.
+            No rubric is linked to this {props.mode}.
           </Typography>
-          <LoadingButton
-            size="small"
-            variant="outlined"
-            loading={evaluation.isCreating || evaluation.isPublishing || evaluation.isLoading}
-            disabled={readOnly}
-            startIcon={<Iconify icon="material-symbols-light:rubric-rounded" />}
-            onClick={evaluation.createDefaultRubric}
-          >
-            Create Rubric
-          </LoadingButton>
+          {!readOnly && (
+            <LoadingButton
+              size="small"
+              variant="outlined"
+              loading={evaluation.isCreating || evaluation.isPublishing}
+              startIcon={<Iconify icon="material-symbols-light:rubric-rounded" />}
+              onClick={evaluation.createDefaultRubric}
+            >
+              Create rubric
+            </LoadingButton>
+          )}
         </Stack>
       ) : (
         <Stack spacing={1.5}>
-          {evaluation.hasEvaluationError ? null : evaluation.isLoading ? (
-            <Typography variant="body2" color="text.secondary">
-              Loading scoring model...
-            </Typography>
-          ) : props.readOnly || evaluation.isLocked ? (
+          {props.readOnly || evaluation.isLocked ? (
             <RubricRecordedCriteria
               rubric={evaluation.activeRubric}
               values={evaluation.criterionValues}
@@ -134,7 +129,7 @@ const RubricEvaluationPanel = React.forwardRef<
             />
           )}
 
-          {showRubricFeedback && !evaluation.isLoading && !evaluation.hasEvaluationError && (
+          {showRubricFeedback && (
             <RubricScoreSummary
               totalMarks={evaluation.totalMarks}
               maxMarks={evaluation.activeRubric.totalMarks}

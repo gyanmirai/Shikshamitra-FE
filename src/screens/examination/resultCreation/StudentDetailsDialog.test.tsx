@@ -2,7 +2,7 @@ import { renderWithProviders } from 'src/test/test-utils';
 import { screen, fireEvent } from '@testing-library/react';
 import { vi, it, expect, describe, beforeEach } from 'vitest';
 
-import { StudentDetailsDialog } from './ResultCreation';
+import StudentDetailsDialog from './StudentDetailsDialog';
 
 vi.mock('react-to-print', () => ({
   useReactToPrint: () => vi.fn(),
@@ -10,8 +10,8 @@ vi.mock('react-to-print', () => ({
 
 const query = vi.hoisted(() => ({ refetch: vi.fn(), state: 'loaded' }));
 
-vi.mock('src/redux/customQueryAndMutation', () => ({
-  default: () => ({
+vi.mock('src/redux/academicAPI/ExaminationApi/ResultApi/resultApi', () => ({
+  useGetStudentResultDetailsQuery: () => ({
     isFetching: query.state === 'loading',
     isError: query.state === 'error',
     refetch: query.refetch,
@@ -67,14 +67,13 @@ describe('StudentDetailsDialog', () => {
     query.state = 'error';
     renderWithProviders(
       <StudentDetailsDialog
-        open
         onClose={vi.fn()}
-        row={{ StudentId: 'student-1' }}
+        studentId="student-1"
         examId="exam-1"
       />
     );
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Could not load the student result.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Unable to load the result details.');
     expect(screen.queryByLabelText('Loading student result')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(query.refetch).toHaveBeenCalledOnce();
@@ -83,20 +82,19 @@ describe('StudentDetailsDialog', () => {
   it('ends the preview after scholastic marks without a calculation explanation', () => {
     renderWithProviders(
       <StudentDetailsDialog
-        open
         onClose={vi.fn()}
-        row={{ StudentId: 'student-1' }}
+        studentId="student-1"
         examId="exam-1"
         examName="Hindi oral exam"
       />
     );
 
-    expect(screen.getByText('Marks Obtained (Scholastic Areas)')).toBeVisible();
+    expect(screen.getByText('Subject Marks')).toBeVisible();
     expect(screen.getByLabelText('Student subject results')).toHaveTextContent('Hindi');
     expect(screen.queryByText('Calculation Explanation')).not.toBeInTheDocument();
     expect(screen.queryByText(/Percentage is calculated from/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Close' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Print Result' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Print result' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Save PDF' })).toBeVisible();
   });
 });
