@@ -57,7 +57,7 @@ export default function ProrationPolicyWorkspace() {
                 onClick={handleAdd}
                 disabled={!academicYearId}
               >
-                Policy
+                Add Proration Policy
               </Button>
             )}
           </Stack>

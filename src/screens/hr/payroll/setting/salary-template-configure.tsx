@@ -2,27 +2,15 @@ import type { FormikProps } from 'formik';
 import type { SalaryTemplateRule } from 'src/redux/hr/salary-template-api';
 
 import { useContext } from 'react';
-import { useGetPFQuery } from 'src/redux/PF/PFApi';
 import ShakingTextField from 'src/components/shaking-text-field';
+import { Box, Grid, Alert, Button, TextField, Typography } from '@mui/material';
 import { HrSetupTaskContext } from 'src/screens/hr/setup/hr-setup-editor-context';
-import {
-  Box,
-  Grid,
-  Alert,
-  Button,
-  Select,
-  MenuItem,
-  TextField,
-  Typography,
-  InputLabel,
-  FormControl,
-  FormHelperText,
-} from '@mui/material';
 
 import SalaryBasisChoice from './salary-basis-choice';
 import { EsiPolicyFields } from './esi-policy-fields';
 import SalaryTemplateRules from './salary-template-rules';
 import { hasPfDeduction } from './salary-template-form-model';
+import { PfRulePicker, usePfRuleOptions } from './pf-rule-picker';
 import { SectionCard } from '../../employee/employee-form-fields/InformationFields';
 
 import type { EditorValues } from './salary-template-form-model';
@@ -51,12 +39,7 @@ export default function SalaryTemplateConfigure({
 }: Props) {
   const openTask = useContext(HrSetupTaskContext);
   const pfFormulaPresent = hasPfDeduction(formik.values.rules);
-  const {
-    data: pfData,
-    isError: pfError,
-    isFetching: pfFetching,
-  } = useGetPFQuery({}, { skip: !pfFormulaPresent });
-  const pfRules = (pfData?.items || []).filter((rule: { isActive: boolean }) => rule.isActive);
+  const pfOptions = usePfRuleOptions(previewMonth, formik.values.defaultPfRuleId, pfFormulaPresent);
   const common = { formik, readOnly, componentNames, expanded, onToggle, onReveal };
   return (
     <Box display="grid" gap={3}>
@@ -173,54 +156,26 @@ export default function SalaryTemplateConfigure({
             <Box sx={{ width: 1, minWidth: 0 }}>
               {pfFormulaPresent && (
                 <Box sx={{ mb: 2 }}>
-                  <FormControl
-                    size="small"
-                    fullWidth
-                    required
-                    disabled={readOnly || pfFetching || pfError}
-                    error={formik.touched.defaultPfRuleId && Boolean(formik.errors.defaultPfRuleId)}
-                  >
-                    <InputLabel id="salary-template-pf" shrink>
-                      Default PF rule
-                    </InputLabel>
-                    <Select
-                      size="small"
-                      notched
-                      labelId="salary-template-pf"
+                  <ShakingTextField>
+                    <PfRulePicker
                       id="salary-default-pf-rule"
                       label="Default PF rule"
-                      {...formik.getFieldProps('defaultPfRuleId')}
-                      value={
-                        pfRules.some(
-                          (rule: { id: string }) => rule.id === formik.values.defaultPfRuleId
-                        )
-                          ? formik.values.defaultPfRuleId
-                          : ''
+                      month={previewMonth}
+                      value={formik.values.defaultPfRuleId}
+                      options={pfOptions}
+                      disabled={readOnly}
+                      validationError={
+                        formik.touched.defaultPfRuleId && formik.errors.defaultPfRuleId
                       }
-                      aria-describedby="salary-template-pf-help"
-                      error={
-                        formik.touched.defaultPfRuleId && Boolean(formik.errors.defaultPfRuleId)
-                      }
-                    >
-                      {pfRules.map((rule: any) => (
-                        <MenuItem key={rule.id} value={rule.id}>
-                          {rule.name}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                    <FormHelperText id="salary-template-pf-help">
-                      {(formik.touched.defaultPfRuleId && formik.errors.defaultPfRuleId) ||
-                        (pfFetching
-                          ? 'Loading PF rules…'
-                          : 'Used to preview the provident fund deduction.')}
-                    </FormHelperText>
-                  </FormControl>
-                  {openTask && !pfFetching && !pfError && (
+                      onBlur={() => formik.setFieldTouched('defaultPfRuleId')}
+                      onChange={(id) => formik.setFieldValue('defaultPfRuleId', id)}
+                    />
+                  </ShakingTextField>
+                  {openTask && !pfOptions.pending && !pfOptions.failed && (
                     <Button size="small" disabled={readOnly} onClick={() => openTask('pf')}>
                       Create PF rule
                     </Button>
                   )}
-                  {pfError && <Alert severity="error">PF rules could not be loaded.</Alert>}
                 </Box>
               )}
               <Box>

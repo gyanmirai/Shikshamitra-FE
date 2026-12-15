@@ -57,7 +57,7 @@ export default function RefundPolicyWorkspace() {
                 onClick={handleAdd}
                 disabled={!academicYearId}
               >
-                Policy
+                Add Refund Policy
               </Button>
             )}
           </Stack>

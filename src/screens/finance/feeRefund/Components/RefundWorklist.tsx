@@ -60,6 +60,7 @@ const historicalLabels: Record<number, string> = {
 
 type WorklistProps = {
   primaryAction?: React.ReactNode;
+  savedStatus?: FeeRefundStatusType;
   filters: ReturnType<typeof useFinanceAcademicFilters>;
   onView: (row: IStudentFeeData) => void;
   onEdit: (row: IStudentFeeData) => void;
@@ -116,6 +117,7 @@ function toRow(item: FeeRefundRequestDto, index: number): IStudentFeeData {
 
 export default function RefundWorklist({
   primaryAction,
+  savedStatus,
   filters,
   onView,
   onEdit,
@@ -127,7 +129,7 @@ export default function RefundWorklist({
 }: WorklistProps) {
   const searchParams = useSearchParams();
   const linkedStatus = linkedStatuses.get(searchParams?.get('status') ?? '') ?? FeeRefundStatusType.Pending;
-  const [selection, setSelection] = useState({ linkedStatus, status: linkedStatus });
+  const [selection, setSelection] = useState({ linkedStatus, status: savedStatus ?? linkedStatus });
   const status = selection.linkedStatus === linkedStatus ? selection.status : linkedStatus;
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(20);

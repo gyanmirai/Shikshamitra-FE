@@ -111,6 +111,13 @@ it('links available activity to the exact view grants and preserves accounts net
   expect(within(paidRefunds).getByText('—')).toBeVisible();
 });
 
+it.each([0, 300])('renders the server-reported paid-refund total %s', (paidRefunds) => {
+  render(<FinanceActivityMetrics activity={{ ...activity, paidRefunds }} permissions={[
+    grant(financePermissions.fees.refundActions.view),
+  ]} />);
+  expect(screen.getByRole('link', { name: /refunds paid/i })).toHaveTextContent(`₹ ${paidRefunds}.00`);
+});
+
 it('keeps approval links distinct from payment and ignores work without a destination grant', () => {
   render(
     <FinanceAttentionQueue

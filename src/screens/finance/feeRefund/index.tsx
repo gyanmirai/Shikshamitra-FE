@@ -113,6 +113,7 @@ const FeeRefund = () => {
   const [evidenceReference, setEvidenceReference] = useState('');
   const [replacementRefundId, setReplacementRefundId] = useState<string | undefined>();
   const [refundFormBusy, setRefundFormBusy] = useState(false);
+  const [savedStatus, setSavedStatus] = useState<FeeRefundStatusType>();
 
   /**
    * Handles closing of the refund request form dialog
@@ -187,6 +188,7 @@ const FeeRefund = () => {
 
       {!addRefundRequest.value && (
         <RefundWorklist
+          savedStatus={savedStatus}
           primaryAction={
             hasGrantedPermission(permissions, financePermissions.fees.refundActions.add) ? (
               <Button
@@ -201,7 +203,7 @@ const FeeRefund = () => {
                 variant="contained"
                 sx={{ px: 4 }}
               >
-                Fee Refund
+                Add Fee Refund
               </Button>
             ) : undefined
           }
@@ -255,6 +257,11 @@ const FeeRefund = () => {
           <FeeRefundFormComponent
             scopeOptions={academicFilters.scopeOptions}
             onCancel={handleClose}
+            onSaved={(status) => setSavedStatus(
+              [FeeRefundStatusType.Approved, FeeRefundStatusType.Processed, FeeRefundStatusType.Failed].includes(status)
+                ? status
+                : FeeRefundStatusType.Pending
+            )}
             onBusyChange={setRefundFormBusy}
             defaultBoardId={academicFilters.selectedBoard}
             defaultMediumId={academicFilters.selectedMedium}

@@ -4,8 +4,7 @@ import FinanceFormSkeleton, {
   FinanceSkeletonRows,
 } from 'src/screens/finance/components/FinanceFormSkeleton';
 
-import { sanitizeFinanceName } from 'src/utils/finance-name';
-import { financeNameSchema } from 'src/utils/finance-name';
+import { financeSettingNameSchema } from 'src/utils/finance-name';
 import dayjs from 'dayjs';
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
@@ -44,7 +43,7 @@ dayjs.extend(isSameOrBefore);
 // ---------------------------------------------------------------------------
 const installmentSchema = Yup.array(
   Yup.object({
-    installmentName: financeNameSchema('Installment Name').trim().required('Name is required'),
+    installmentName: financeSettingNameSchema('Installment Name').trim().required('Name is required'),
     startDate: Yup.string().nullable().required('Start date is required'),
     endDate: Yup.string()
       .nullable()
@@ -550,7 +549,7 @@ const PaymentTermScheduleDrawer: React.FC<PaymentTermScheduleDrawerProps> = ({
                         value={inst.installmentName}
                         disabled={isLocked}
                         onChange={(e) =>
-                          updateRow(idx, 'installmentName', sanitizeFinanceName(e.target.value))
+                          updateRow(idx, 'installmentName', e.target.value)
                         }
                         onBlur={() =>
                           formik.setFieldTouched(`installments[${idx}].installmentName`, true)

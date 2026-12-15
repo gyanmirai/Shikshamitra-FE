@@ -324,7 +324,7 @@ function RegisterContent({
             startIcon={<Iconify icon={GlobalIcons.addIcon} />}
             onClick={add.onTrue}
           >
-            {income ? 'Income' : 'Expense'}
+            {income ? 'Add Income' : 'Add Expense'}
           </Button>
         )
       )}
@@ -445,7 +445,7 @@ function RegisterContent({
                 onClick={add.onTrue}
                 sx={{ px: 4 }}
               >
-                {income ? 'Income' : 'Expense'}
+                {income ? 'Add Income' : 'Add Expense'}
               </Button>
             </Box>
           )}

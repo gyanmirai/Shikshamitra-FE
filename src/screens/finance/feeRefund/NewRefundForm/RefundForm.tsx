@@ -70,6 +70,7 @@ import type { IFeeHeadRefundItem } from './initialValuesAndValidation';
 interface FeeRefundFormProps {
   scopeOptions?: import('src/redux/finance/financeWorkContextApi').FinanceScopeOption[] | null;
   onCancel?: (e: any, isSubmit: boolean) => void;
+  onSaved?: (status: FeeRefundStatusType) => void;
   onBusyChange?: (busy: boolean) => void;
   loading?: boolean;
   defaultBoardId?: string;
@@ -83,6 +84,7 @@ interface FeeRefundFormProps {
 
 const FeeRefundFormComponent = ({
   onCancel,
+  onSaved,
   onBusyChange,
   loading = false,
   defaultBoardId = '',
@@ -524,6 +526,7 @@ const FeeRefundFormComponent = ({
           }).unwrap();
           if (updated.status === FeeRefundStatusType.Draft && submitIntent.current === 'submit') {
             const submitted = await submitFeeRefund(editRefundId).unwrap();
+            onSaved?.(submitted.status);
             if (
               isAdminCreator &&
               submitted.status !== 2 &&
@@ -543,6 +546,7 @@ const FeeRefundFormComponent = ({
               });
             }
           } else {
+            onSaved?.(updated.status);
             shikshaMitraToast.success({
               message:
                 updated.status === FeeRefundStatusType.Pending
@@ -556,6 +560,7 @@ const FeeRefundFormComponent = ({
             idempotencyKey: requestKey.current,
             replacesRefundRequestId: replacementRefundId,
           }).unwrap();
+          onSaved?.(created.status);
           if (
             isAdminCreator &&
             created.status !== 2 &&

@@ -60,7 +60,7 @@ export function FinanceActivityMetrics({
     },
     {
       label: 'Refunds Paid',
-      value: null,
+      value: activity.paidRefunds,
       icon: 'mdi:cash-refund',
       href: permittedFinanceLink(
         permissions,

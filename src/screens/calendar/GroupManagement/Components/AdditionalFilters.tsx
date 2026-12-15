@@ -28,8 +28,10 @@ export interface FilterRow {
   value?: string;
 }
 
-export const isConfiguredFilter = ({ field, operator, value }: FilterRow) =>
-  field != null && operator != null && Boolean(value?.trim());
+export const isConfiguredFilter = (
+  row: FilterRow
+): row is FilterRow & { field: number; operator: number; value: string } =>
+  row.field != null && row.operator != null && Boolean(row.value?.trim());
 
 interface AdditionalFiltersProps {
   basePath: 'ruleBased' | 'nameBased';

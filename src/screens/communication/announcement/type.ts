@@ -4,6 +4,7 @@ import type { PriorityBadgeColor } from 'src/redux/communication/setting/catalog
 
 import type { IImportanceLevel } from '../settings/ImportanceLevel/type';
 import type { IAnnouncementType } from '../settings/AnnouncementType/Components/type';
+import type { AnnouncementAutoAudience, AnnouncementAudienceMode } from './audienceSelection';
 
 export interface IAudience {
   kind?: 'student' | 'group';
@@ -13,8 +14,27 @@ export interface IAudience {
   label: string;
 }
 
+export interface AnnouncementAttachment {
+  name: string;
+  url: string;
+  contentType?: string;
+  sizeInBytes?: number;
+}
+
+export interface AnnouncementChannelFormat {
+  channel: number;
+  subject?: string | null;
+  body?: string | null;
+}
+
 export interface ISchoolWiseAnnouncement {
+  audienceMode?: AnnouncementAudienceMode | null;
+  autoGroup?: AnnouncementAutoAudience | null;
+  templateId?: string | null;
+  channelFormats?: AnnouncementChannelFormat[];
+  attachments?: AnnouncementAttachment[];
   id: string;
+  academicYearId?: string | null;
   title: string;
   description: string;
   audience: IAudience[];
@@ -71,6 +91,8 @@ export interface ISchoolWiseAnnouncementFormProps {
 export interface ISchoolWiseAnnouncementTableProps {
   data: ISchoolWiseAnnouncement[];
   isLoading: boolean;
+  error?: unknown;
+  onRetry?: () => void;
   setOpen: (value: boolean) => void;
   onEdit: (row: ISchoolWiseAnnouncement) => void;
   handleSwitchChange: (row: ISchoolWiseAnnouncement) => void;

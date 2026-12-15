@@ -197,12 +197,12 @@ export default function ClassAccordionPanel({
     })),
   ];
   const persistedStructures = cards.flatMap(({ card }) =>
-    card._id ? [{ id: card._id, name: card.name }] : []
+    card._id ? [{ id: card._id, name: card.name, revisionRootId: card.record?.revisionRootId }] : []
   );
   const activeKey = cards.some(({ key }) => key === selectedKey) ? selectedKey : cards[0]?.key;
-  const loading = isLoading || isFetching || (!!activeKey && loadingEditorKey === activeKey);
+  const loading = (isFetching && data == null) || isLoading || (!!activeKey && loadingEditorKey === activeKey);
   const navigationDisabled = busy || loading || savingDefault;
-  const actionsDisabled = navigationDisabled || (isError && data == null);
+  const actionsDisabled = navigationDisabled || isFetching || (isError && data == null);
   useLayoutEffect(() => {
     onLoadingChange?.(loading);
   }, [loading, onLoadingChange]);

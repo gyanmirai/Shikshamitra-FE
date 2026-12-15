@@ -1,4 +1,5 @@
 import type { RefObject } from 'react';
+import type { PayrollLockRequest, PayrollLockResponse } from 'src/redux/runPayroll/runPayrollApi';
 
 import { shikshaMitraToast } from 'src/components/toast';
 import { useRef, useState, useEffect, useCallback } from 'react';
@@ -6,6 +7,7 @@ import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import {
   useMarkPayrollReviewedMutation,
+  useLazyGetPayrollLockResultQuery,
   useUnmarkPayrollReviewedMutation,
   useGenerateAndLockPayrollMutation,
   useCreatePayrollAdjustmentMutation,
@@ -71,6 +73,8 @@ export function usePayrollCommands({
   hasPendingSectionReview,
   clearSelection,
 }: Props) {
+  const [pendingLocks, setPendingLocks] = useState<Record<string, PayrollLockRequest | null>>({});
+  const [readLockResult, lockResultState] = useLazyGetPayrollLockResultQuery();
   const [lockConfirmOpen, setLockConfirmOpen] = useState(false);
   const [sectionOverrideReason, setSectionOverrideReason] = useState('');
   const [sectionOverrideRequired, setSectionOverrideRequired] = useState(false);
@@ -162,6 +166,7 @@ export function usePayrollCommands({
     markLoading ||
     unmarkLoading ||
     lockLoading ||
+    lockResultState.isFetching ||
     createAdjustmentLoading ||
     updateAdjustmentLoading ||
     deleteAdjustmentLoading;
@@ -434,12 +439,125 @@ export function usePayrollCommands({
     setAdjustmentDraft({ name: '', amount: '', isEarning: 'true', reason: '' });
   }, []);
 
+  const pendingLockHere = pendingLocks[previewContextKey];
+  const rememberLock = (request: PayrollLockRequest | null) =>
+    setPendingLocks((previous) => ({ ...previous, [previewContextKey]: request }));
+
   const openLockConfirmation = () => {
-    if (!preview.isCurrent) return;
+    if (!preview.isCurrent || pendingLockHere) return;
     setSectionOverrideRequired(false);
     setSectionOverrideReason('');
     setLockFeedback(null);
     setLockConfirmOpen(true);
+  };
+
+  const finishLock = async (result: PayrollLockResponse) => {
+    const hasFailures = result.employeesFailed > 0;
+    if (hasFailures) {
+      setLockFeedback({
+        context: previewContextKey,
+        failed: true,
+        message: `${result.employeesProcessed} staff payrolls locked; ${result.employeesFailed} could not be locked. Review the remaining rows and retry.`,
+      });
+    } else {
+      setLockFeedback(null);
+      shikshaMitraToast.success({
+        message: result.message || 'Payroll locked. Issued payslips are available.',
+      });
+      clearSelection();
+    }
+    rememberLock(null);
+    setLockConfirmOpen(false);
+    await loadPreview();
+  };
+
+  const lookupLockResult = async (operationId: string) => {
+    try {
+      const result = await readLockResult(operationId).unwrap();
+      return Number.isInteger(result?.employeesProcessed) ? result : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
+  const checkLockResult = async () => {
+    if (!pendingLockHere || !actionAccess.current.canLockPayroll || mutationPending.current) return;
+    mutationPending.current = true;
+    const context = previewContext.current;
+    try {
+      const result = await lookupLockResult(pendingLockHere.operationId);
+      if (previewMounted.current && previewContext.current === context) {
+        if (result) await finishLock(result);
+        else await loadPreview();
+      }
+    } finally {
+      mutationPending.current = false;
+    }
+  };
+
+  const submitLock = async (request: PayrollLockRequest) => {
+    mutationPending.current = true;
+    const context = previewContext.current;
+    setLockFeedback(null);
+    try {
+      let result: PayrollLockResponse | undefined;
+      try {
+        result = await generateAndLockPayroll(request).unwrap();
+        if (!result || !Number.isInteger(result.employeesProcessed))
+          throw Object.assign(new Error('Invalid lock acknowledgement'), {
+            status: 'PARSING_ERROR',
+          });
+      } catch (error: unknown) {
+        if (!previewMounted.current) return;
+        const status = (error as { status?: unknown })?.status;
+        if (
+          ['FETCH_ERROR', 'TIMEOUT_ERROR', 'PARSING_ERROR'].includes(String(status)) ||
+          Number(status) >= 500
+        ) {
+          rememberLock(request);
+          if (previewContext.current !== context) return;
+          setLockConfirmOpen(false);
+          result = await lookupLockResult(request.operationId);
+          if (!previewMounted.current || previewContext.current !== context) return;
+          if (!result) {
+            await loadPreview();
+            return;
+          }
+        } else {
+          rememberLock(null);
+          if (previewContext.current !== context) return;
+          if (
+            sectionReview &&
+            parseApiProblemDetail(error).errorCode === 'PAYROLL_SECTION_REVIEW_OVERRIDE_REQUIRED'
+          ) {
+            setSectionOverrideRequired(true);
+            return;
+          }
+          setLockFeedback({
+            context: previewContextKey,
+            failed: false,
+            message: getPayrollMutationErrorMessage(error),
+          });
+          return;
+        }
+      }
+      if (!previewMounted.current) return;
+      if (previewContext.current === context) await finishLock(result);
+      else rememberLock(null);
+    } finally {
+      mutationPending.current = false;
+    }
+  };
+
+  const retryPendingLock = async () => {
+    if (
+      !pendingLockHere ||
+      !actionAccess.current.canLockPayroll ||
+      !actionAccess.current.directLockAvailable ||
+      mutationPending.current
+    )
+      return;
+    await submitLock(pendingLockHere);
   };
 
   const lockPayroll = async () => {
@@ -454,58 +572,23 @@ export function usePayrollCommands({
       !academicYearId ||
       !lockableIds.length ||
       !canLockPayroll ||
+      pendingLockHere ||
       (requiresSectionOverride && !sectionOverrideReason.trim()) ||
-      !preview.isCurrent
+      !preview.isCurrent ||
+      !preview.runId
     )
       return;
-    mutationPending.current = true;
-    setLockFeedback(null);
-    const requestedContext = previewContext.current;
-    try {
-      const res = await generateAndLockPayroll({
-        month: selectedMonthKey,
-        academicYearId,
-        employeeIds: lockableIds,
-        previewRunId: preview.runId,
-        sectionReviewOverrideReason: sectionReview
-          ? sectionOverrideReason.trim() || undefined
-          : undefined,
-      }).unwrap();
-      if (!previewMounted.current || previewContext.current !== requestedContext) return;
-      const hasFailures = Number(res?.employeesFailed) > 0;
-      if (hasFailures) {
-        setLockFeedback({
-          context: previewContextKey,
-          failed: true,
-          message: `${Number(res?.employeesProcessed) || 0} staff payrolls locked; ${Number(res.employeesFailed)} could not be locked. Review the remaining rows and retry. Issued payslips are available for successfully locked staff.`,
-        });
-      } else {
-        setLockFeedback(null);
-        shikshaMitraToast.success({
-          message:
-            res?.message || 'Payroll locked successfully. Issued payslips are now available.',
-        });
-      }
-      setLockConfirmOpen(false);
-      if (!hasFailures) clearSelection();
-      await loadPreview();
-    } catch (error: unknown) {
-      if (!previewMounted.current || previewContext.current !== requestedContext) return;
-      if (
-        sectionReview &&
-        parseApiProblemDetail(error).errorCode === 'PAYROLL_SECTION_REVIEW_OVERRIDE_REQUIRED'
-      ) {
-        setSectionOverrideRequired(true);
-        return;
-      }
-      setLockFeedback({
-        context: previewContextKey,
-        failed: false,
-        message: getPayrollMutationErrorMessage(error),
-      });
-    } finally {
-      mutationPending.current = false;
-    }
+
+    await submitLock({
+      operationId: crypto.randomUUID(),
+      month: selectedMonthKey,
+      academicYearId,
+      employeeIds: lockableIds,
+      previewRunId: preview.runId,
+      sectionReviewOverrideReason: sectionReview
+        ? sectionOverrideReason.trim() || undefined
+        : undefined,
+    });
   };
 
   return {
@@ -517,6 +600,9 @@ export function usePayrollCommands({
     setReviewRefreshFailed,
     payrollActionBusy,
     lockFeedback,
+    pendingLockHere,
+    checkLockResult,
+    retryPendingLock,
     lockConfirmOpen,
     setLockConfirmOpen,
     openLockConfirmation,

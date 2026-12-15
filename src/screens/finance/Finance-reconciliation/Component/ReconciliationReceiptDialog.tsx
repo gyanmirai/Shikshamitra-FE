@@ -13,18 +13,20 @@ import {
   FinanceDocumentSkeleton,
 } from 'src/screens/finance/components/FinanceContentSkeletons';
 import { DetailGrid, DetailField, DetailSection } from 'src/screens/finance/components/detail-view';
+import { reconciliationPaymentEvidence } from './reconciliationPaymentEvidence';
 
 interface ReconciliationReceiptData {
   id: string;
   receiptNumber: string;
   finalReceiptNumber?: string | null;
+  provisionalReceiptNumber?: string | null;
   studentName: string;
   studentId: string;
   amount: number;
   paymentMethod: string;
   paymentMethodLabel: string;
   receiptDate: string;
-  grNumber: number;
+  grNumber?: string | number | null;
   rollNumber: number;
   class: string;
   division: string;
@@ -33,6 +35,7 @@ interface ReconciliationReceiptData {
   status: number;
   statusLabel: string;
   remarks?: string;
+  instrumentDetails?: Record<string, string> | null;
 }
 
 interface ReconciliationReceiptDialogProps extends Omit<DialogProps, 'open' | 'onClose'> {
@@ -82,12 +85,19 @@ const ReconciliationReceiptDialog = ({
             >
               <DetailGrid>
                 <DetailField
-                  label="Receipt number"
+                  label={receiptData.finalReceiptNumber ? 'Final receipt number' :
+                    receiptData.provisionalReceiptNumber ? 'Provisional receipt number' : 'Receipt number'}
                   value={receiptData.finalReceiptNumber || receiptData.receiptNumber}
                 />
+                {receiptData.finalReceiptNumber && receiptData.finalReceiptNumber !== receiptData.receiptNumber && (
+                  <DetailField
+                    label="Provisional receipt number"
+                    value={receiptData.provisionalReceiptNumber ?? receiptData.receiptNumber}
+                  />
+                )}
                 <DetailField label="Receipt date" value={receiptData.receiptDate} />
                 <DetailField label="Student name" value={receiptData.studentName} />
-                <DetailField label="GR number" value={String(receiptData.grNumber)} />
+                <DetailField label="GR number" value={receiptData.grNumber} />
                 <DetailField label="Roll number" value={String(receiptData.rollNumber)} />
                 <DetailField label="Class" value={receiptData.class} />
                 <DetailField label="Division" value={receiptData.division} />
@@ -105,6 +115,9 @@ const ReconciliationReceiptDialog = ({
                 <DetailField label="Payment method" value={receiptData.paymentMethodLabel} />
                 <DetailField label="Amount" value={formatNumber(receiptData.amount, 'INR')} />
                 <DetailField label="Status" value={receiptData.statusLabel} />
+                {reconciliationPaymentEvidence(receiptData.instrumentDetails).map((field) => (
+                  <DetailField key={field.label} {...field} />
+                ))}
               </DetailGrid>
             </DetailSection>
 

@@ -1,235 +1,163 @@
-// MUI Components (alphabetical)
-/* eslint-disable import/order */ // Disabled due to conflicting auto-sort expectations; functional logic prioritized.
+import React, { useId, useMemo, useState } from 'react';
 
-// MUI Material components
-import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
-import { LoadingButton } from '@mui/lab';
-import Button from '@mui/material/Button';
-import Checkbox from '@mui/material/Checkbox';
-import Collapse from '@mui/material/Collapse';
+import {
+  Box,
+  Card,
+  Stack,
+  Button,
+  Tooltip,
+  Checkbox,
+  Collapse,
+  IconButton,
+  Typography,
+} from '@mui/material';
+
 import { GlobalIcons } from 'src/utils/icons';
-import React, { useMemo, useState } from 'react';
-// Internal utilities/components
+
 import { Iconify } from 'src/components/iconify';
-import IconButton from '@mui/material/IconButton';
-import Typography from '@mui/material/Typography';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-// MUI Icons
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 
 import { flattenTree, pruneTreeBySelectedIds } from './academicTreeUtils';
 
 import type { TreeNodeData } from './type';
 
-// Icons (moved to ordered block above)
+const nodeTypeLabels: Record<string, string> = {
+  boards: 'Board',
+  mediums: 'Medium',
+  organizations: 'Stage',
+  standards: 'Class',
+  divisions: 'Division',
+};
 
-// ---- Types ----
+const treeListSx = { m: 0, p: 0, listStyle: 'none' };
 
 interface TreeNodeProps {
   node: TreeNodeData;
-  level?: number;
-  searchTerm: string;
-  /** Aggregate set of all selected node IDs */
-  selectedNodes: Set<string>;
-  /** Determine if the entire subtree (this + descendants) is selected */
-  isSubtreeFullySelected: (node: TreeNodeData) => boolean;
-  /** Toggle selection of the whole subtree (node + descendants) */
+  getSelectionState: (node: TreeNodeData) => { checked: boolean; mixed: boolean };
   toggleSubtree: (node: TreeNodeData) => void;
 }
 
-const TreeNode = React.memo<TreeNodeProps>(
-  ({ node, level = 0, searchTerm, selectedNodes, isSubtreeFullySelected, toggleSubtree }) => {
-    const [isExpanded, setIsExpanded] = useState(false);
-    const hasChildren = !!(node.children && node.children.length > 0);
+const TreeNode = ({ node, getSelectionState, toggleSubtree }: TreeNodeProps) => {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const branchId = useId();
+  const childCount = node.children?.length ?? 0;
+  const { checked, mixed } = getSelectionState(node);
+  const expandLabel = `${isExpanded ? 'Collapse' : 'Expand'} ${node.name}`;
 
-    // Removed Tailwind color helper functions; styling handled inline via sx.
-
-    const paddingLeft = level * 32;
-
-    const highlightText = (text: string) => {
-      if (!searchTerm) return text;
-      const parts = text.split(new RegExp(`(${searchTerm})`, 'gi'));
-      return parts.map((part, i) =>
-        part.toLowerCase() === searchTerm.toLowerCase() ? (
-          <span key={i} className="bg-yellow-200">
-            {part}
-          </span>
+  return (
+    <Box component="li" sx={{ '& + &': { mt: 0.5 } }}>
+      <Stack
+        direction="row"
+        alignItems="center"
+        sx={{
+          minHeight: 44,
+          minWidth: 0,
+          paddingInlineEnd: 1,
+          borderRadius: 1,
+          bgcolor: checked || mixed ? 'action.selected' : 'transparent',
+          '&:hover, &:focus-within': { bgcolor: 'action.hover' },
+        }}
+      >
+        {childCount > 0 ? (
+          <Tooltip title={expandLabel}>
+            <IconButton
+              type="button"
+              aria-label={expandLabel}
+              aria-expanded={isExpanded}
+              aria-controls={branchId}
+              onClick={() => setIsExpanded((expanded) => !expanded)}
+              sx={{ width: 44, height: 44, flexShrink: 0, color: 'text.secondary' }}
+            >
+              <Iconify
+                icon={GlobalIcons.expandMore}
+                width={18}
+                sx={{ transform: isExpanded ? undefined : 'rotate(-90deg)' }}
+              />
+            </IconButton>
+          </Tooltip>
         ) : (
-          part
-        )
-      );
-    };
+          <Box aria-hidden sx={{ width: 44, flexShrink: 0 }} />
+        )}
 
-    const matchesSearch = !searchTerm || node.name.toLowerCase().includes(searchTerm.toLowerCase());
-
-    if (!matchesSearch && !hasChildren) return null;
-
-    // A node is considered fully selected only if all nodes in its subtree are selected.
-    const subtreeSelected = isSubtreeFullySelected(node);
-    // Indeterminate when some but not all descendants are selected.
-    const isIndeterminate =
-      hasChildren &&
-      !subtreeSelected &&
-      (node.children?.some((child) => selectedNodes.has(child.id)) ?? false);
-
-    const handleCheckboxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-      e.stopPropagation();
-      toggleSubtree(node);
-    };
-
-    return (
-      <Box sx={{ userSelect: 'none' }}>
         <Stack
+          component="label"
           direction="row"
-          spacing={1}
-          sx={{
-            p: 0.8,
-            borderRadius: 1,
-            ml: `${paddingLeft}px`,
-            alignItems: 'center',
-            transition: 'background-color 0.15s',
-            cursor: 'default',
-            [`&:hover`]: {
-              backgroundColor: (theme) => {
-                switch (node.type) {
-                  case 'boards':
-                    return 'rgba(107,33,168,0.08)';
-                  case 'mediums':
-                    return 'rgba(29,78,216,0.08)';
-                  case 'organizations':
-                    return 'rgba(16,185,129,0.08)';
-                  case 'standards':
-                    return 'rgba(245,158,11,0.15)';
-                  case 'divisions':
-                    return 'rgba(79,70,229,0.08)';
-                  default:
-                    return 'rgba(107,114,128,0.08)';
-                }
-              },
-            },
-          }}
+          alignItems="center"
+          spacing={0.5}
+          sx={{ minWidth: 0, flex: 1, minHeight: 44, cursor: 'pointer' }}
         >
-          <IconButton
-            size="small"
-            aria-label={isExpanded ? 'Collapse node' : 'Expand node'}
-            onClick={() => hasChildren && setIsExpanded(!isExpanded)}
-            disabled={!hasChildren}
-            sx={{ width: 24, height: 24 }}
-          >
-            {hasChildren &&
-              (isExpanded ? (
-                <ExpandMoreIcon fontSize="inherit" sx={{ color: 'grey.500' }} />
-              ) : (
-                <ChevronRightIcon fontSize="inherit" sx={{ color: 'grey.500' }} />
-              ))}
-          </IconButton>
-
           <Checkbox
             size="small"
-            checked={subtreeSelected}
-            indeterminate={isIndeterminate}
-            onChange={handleCheckboxChange}
-            sx={{ p: 0.5 }}
-          />
-
-          <Box
-            onClick={() => hasChildren && setIsExpanded(!isExpanded)}
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1,
-              flex: 1,
-              minWidth: 0,
-              cursor: hasChildren ? 'pointer' : 'default',
+            checked={checked}
+            indeterminate={mixed}
+            onChange={() => toggleSubtree(node)}
+            slotProps={{
+              input: { 'aria-label': node.name, 'aria-checked': mixed ? 'mixed' : undefined },
             }}
+            sx={{ width: 40, height: 44, flexShrink: 0 }}
+          />
+          <Stack
+            component="span"
+            direction="row"
+            alignItems="baseline"
+            sx={{ minWidth: 0, gap: 0.75, flexWrap: 'wrap', py: 0.5 }}
           >
             <Typography
+              component="span"
               variant="body2"
-              sx={{
-                fontWeight: 600,
-                color: (theme) => {
-                  switch (node.type) {
-                    case 'boards':
-                      return '#6D28D9'; // purple-700
-                    case 'mediums':
-                      return theme.palette.primary.main;
-                    case 'organizations':
-                      return theme.palette.success.dark;
-                    case 'standards':
-                      return theme.palette.warning.dark;
-                    case 'divisions':
-                      return '#4F46E5'; // indigo-600
-                    default:
-                      return theme.palette.text.primary;
-                  }
-                },
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
+              sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}
             >
-              {highlightText(node.name)}
+              {node.name}
             </Typography>
-            <Typography
-              variant="caption"
-              sx={{ color: 'text.disabled', textTransform: 'uppercase', letterSpacing: 0.5 }}
-            >
-              {node.type}
-            </Typography>
-          </Box>
-
-          {hasChildren && (
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500 }}>
-              {node.children?.length ?? 0}
-            </Typography>
-          )}
+            {nodeTypeLabels[node.type] && (
+              <Typography component="span" variant="caption" color="text.secondary">
+                {nodeTypeLabels[node.type]}
+              </Typography>
+            )}
+          </Stack>
         </Stack>
 
-        {hasChildren && (
-          <Collapse in={isExpanded} timeout="auto" unmountOnExit={false} appear={false}>
-            <Box sx={{ mt: 0.5, position: 'relative' }}>
-              <Box
-                sx={{
-                  position: 'absolute',
-                  top: 0,
-                  bottom: 0,
-                  left: paddingLeft + 12,
-                  width: 2,
-                  bgcolor: 'grey.300',
-                }}
-              />
+        {childCount > 0 && (
+          <Typography
+            component="span"
+            variant="caption"
+            color="text.secondary"
+            sx={{ ml: 1, flexShrink: 0 }}
+          >
+            {childCount} {childCount === 1 ? 'item' : 'items'}
+          </Typography>
+        )}
+      </Stack>
+
+      {childCount > 0 && (
+        <Box id={branchId}>
+          <Collapse in={isExpanded} timeout={0} mountOnEnter>
+            <Box
+              component="ul"
+              role="list"
+              sx={{
+                ...treeListSx,
+                mt: 0.5,
+                marginInlineStart: { xs: 1.5, sm: 2.75 },
+                paddingInlineStart: { xs: 0.5, sm: 0.75 },
+                borderInlineStart: '1px solid',
+                borderColor: 'divider',
+              }}
+            >
               {node.children?.map((child) => (
-                <Box key={child.id} sx={{ position: 'relative' }}>
-                  <Box
-                    sx={{
-                      position: 'absolute',
-                      left: paddingLeft + 12,
-                      top: 16,
-                      width: 16,
-                      height: 2,
-                      bgcolor: 'grey.300',
-                    }}
-                  />
-                  <TreeNode
-                    node={child}
-                    level={level + 1}
-                    searchTerm={searchTerm}
-                    selectedNodes={selectedNodes}
-                    isSubtreeFullySelected={isSubtreeFullySelected}
-                    toggleSubtree={toggleSubtree}
-                  />
-                </Box>
+                <TreeNode
+                  key={child.id}
+                  node={child}
+                  getSelectionState={getSelectionState}
+                  toggleSubtree={toggleSubtree}
+                />
               ))}
             </Box>
           </Collapse>
-        )}
-      </Box>
-    );
-  }
-);
-
-TreeNode.displayName = 'TreeNode';
+        </Box>
+      )}
+    </Box>
+  );
+};
 
 interface AcademicTreeViewProps {
   /**
@@ -288,8 +216,6 @@ const AcademicTreeView: React.FC<AcademicTreeViewProps> = ({
   // Use props data
   const transformedData = useMemo(() => propsTransformedData, [propsTransformedData]);
 
-  // searchTerm reserved for future filtering UI; currently static
-  const [searchTerm] = useState<string>('');
   /**
    * Maintain separate selection maps per node type storing FULL node objects.
    * This enables downstream consumers to have all metadata without re-fetching.
@@ -339,20 +265,6 @@ const AcademicTreeView: React.FC<AcademicTreeViewProps> = ({
     walk(transformedData);
     return map;
   }, [transformedData]);
-
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const getAllNodeIds = (nodes: TreeNodeData[]): string[] => {
-    let ids: string[] = [];
-    nodes.forEach((node) => {
-      ids.push(node.id);
-      if (node.children) {
-        ids = ids.concat(getAllNodeIds(node.children));
-      }
-    });
-    return ids;
-  };
-
-  // flattenHierarchy removed as we use flattenTree from utils
 
   /** Type guard mapping for dynamic extension types (fallback ignored). */
   const ensureKnownType = (t: string): keyof typeof selectedByType | undefined => {
@@ -441,10 +353,10 @@ const AcademicTreeView: React.FC<AcademicTreeViewProps> = ({
     return acc;
   };
 
-  /** Determine if every node in subtree is selected. */
-  const isSubtreeFullySelected = (node: TreeNodeData): boolean => {
-    const subtreeIds = getAllChildIds(node); // includes node itself
-    return subtreeIds.every((id) => aggregatedSelectedIds.has(id));
+  const getSelectionState = (node: TreeNodeData) => {
+    const ids = getAllChildIds(node);
+    const checked = ids.every((id) => aggregatedSelectedIds.has(id));
+    return { checked, mixed: !checked && ids.some((id) => aggregatedSelectedIds.has(id)) };
   };
 
   /** Toggle entire subtree selection (add or remove node + descendants) */
@@ -577,107 +489,128 @@ const AcademicTreeView: React.FC<AcademicTreeViewProps> = ({
     onClose();
   };
 
+  const selectedCount = aggregatedSelectedIds.size;
+  const allSelected =
+    selectedCount === idToNode.size &&
+    Array.from(idToNode.keys()).every((id) => aggregatedSelectedIds.has(id));
+
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <>
+      <Box
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          bgcolor: 'background.neutral',
+          p: { xs: 2, sm: 3 },
+        }}
+      >
+        <Card
+          component="section"
+          aria-label="Academic hierarchy"
+          variant="outlined"
+          sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 2 }}
+        >
+          <Stack
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+            useFlexGap
+            flexWrap="wrap"
+            spacing={1}
+            sx={{ pb: 1.5, mb: 1, borderBottom: 1, borderColor: 'divider' }}
+          >
+            <Typography component="span" variant="subtitle2" role="status">
+              {selectedCount} {selectedCount === 1 ? 'filter' : 'filters'} selected
+            </Typography>
+            <Stack direction="row" spacing={1}>
+              <Button
+                type="button"
+                variant="outlined"
+                size="small"
+                disabled={applying || allSelected || !idToNode.size}
+                onClick={handleSelectAll}
+              >
+                Select All
+              </Button>
+              <Button
+                type="button"
+                variant="text"
+                color="inherit"
+                size="small"
+                disabled={applying || !selectedCount}
+                onClick={handleClearAll}
+              >
+                Clear All
+              </Button>
+            </Stack>
+          </Stack>
+
+          {transformedData.length === 0 ? (
+            <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 2 }}>
+              No academic filters are available.
+            </Typography>
+          ) : (
+            <>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ display: 'block', px: 1, pb: 1 }}
+              >
+                Selecting a branch includes all items below it.
+              </Typography>
+              <Box component="ul" role="list" sx={treeListSx}>
+                {transformedData.map((node) => (
+                  <TreeNode
+                    key={node.id}
+                    node={node}
+                    getSelectionState={getSelectionState}
+                    toggleSubtree={toggleSubtree}
+                  />
+                ))}
+              </Box>
+            </>
+          )}
+        </Card>
+      </Box>
+
       <Stack
         direction="row"
-        justifyContent="space-between"
-        alignItems="flex-start"
+        spacing={1}
+        alignItems="center"
+        justifyContent="flex-end"
         sx={{
-          mb: 2,
-          bgcolor: (theme) => theme.vars.palette.background.paper,
-          p: 2,
-          boxShadow: 'var(--shadows-2)',
-        }}
-      >
-        <Box>
-          {/* <Typography variant="h5" fontWeight={700} color="text.primary">
-                Educational Hierarchy
-              </Typography> */}
-          <Typography variant="body2" sx={{ mt: 0.5 }}>
-            Selected:{' '}
-            <Box component="span" sx={{ fontWeight: 600, color: 'primary.main' }}>
-              {aggregatedSelectedIds.size}
-            </Box>{' '}
-            {/* nodes */}
-          </Typography>
-        </Box>
-        <Stack direction="row" spacing={1}>
-          <Button variant="contained" size="small" onClick={handleSelectAll}>
-            Select All
-          </Button>
-          <Button variant="outlined" size="small" onClick={handleClearAll}>
-            Clear All
-          </Button>
-        </Stack>
-      </Stack>
-
-      <Box
-        sx={{
-          p: 2,
-          flex: 1,
-          overflow: 'auto',
-          bgcolor: (theme) => theme.vars.palette.background.paper,
-        }}
-      >
-        {transformedData.length === 0 ? (
-          <Box
-            sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}
-          >
-            <Typography variant="body2" color="text.secondary">
-              No academic data available.
-            </Typography>
-          </Box>
-        ) : (
-          transformedData.map((node) => (
-            <Box key={node.id} sx={{ pb: 1, borderBottom: '1px solid', borderColor: 'grey.300' }}>
-              <TreeNode
-                node={node}
-                searchTerm={searchTerm}
-                selectedNodes={aggregatedSelectedIds}
-                isSubtreeFullySelected={isSubtreeFullySelected}
-                toggleSubtree={toggleSubtree}
-              />
-            </Box>
-          ))
-        )}
-      </Box>
-      {/* Sticky bottom action bar */}
-      <Box
-        sx={{
-          position: 'sticky',
-          bottom: 0,
-          mt: 1.5,
+          px: { xs: 2, sm: 3 },
+          py: 1.75,
+          flexShrink: 0,
           bgcolor: 'background.paper',
           borderTop: 1,
           borderColor: 'divider',
-          px: 2,
-          py: 1.5,
-          boxShadow: '0 -2px 4px rgba(0,0,0,0.04)',
-          display: 'flex',
-          justifyContent: 'flex-end',
-          gap: 1,
         }}
       >
         <Button
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
+          type="button"
+          startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
           variant="outlined"
           size="small"
+          disabled={applying}
           onClick={onClose}
         >
           Cancel
         </Button>
-        <LoadingButton
+        <Button
+          type="button"
           variant="contained"
-          startIcon={<Iconify icon={GlobalIcons.submit} />}
+          color="inherit"
+          startIcon={<Iconify icon={GlobalIcons.applyFilter} width={18} />}
           size="small"
-          disabled={applying}
+          loading={applying}
           onClick={handleApply}
         >
-          {applying ? 'Applying...' : applyLabel}
-        </LoadingButton>
-      </Box>
-    </Box>
+          {applyLabel}
+        </Button>
+      </Stack>
+    </>
   );
 };
 

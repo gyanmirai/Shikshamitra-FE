@@ -27,7 +27,7 @@ export async function collectReportHistory(
   let total: number | undefined;
   do {
     assertCurrent();
-    const page = await readPage({ ...criteria, skipCount: rows.length, maxResultCount: 100 });
+    const page = await readPage({ ...criteria, skipCount: rows.length, maxResultCount: 500 });
     assertCurrent();
     total ??= page.totalCount;
     if (total > limit)

@@ -118,7 +118,7 @@ function showToast(
     toasterId,
     dedupeKey,
     action,
-    compact,
+    compact: requestedCompact,
   }: ToastOptions<React.ReactNode | ((id: ToastId) => React.ReactNode)>
 ) {
   if (severity === 'error' && isHrRecoveryVisible()) return 'hr-recovery-dialog';
@@ -142,6 +142,9 @@ function showToast(
   const rule = resolveNotificationRule(saved, severity);
   const hasCustomActions =
     action || typeof alertProps === 'function' || alertProps?.action || alertProps?.onClose;
+  const financeSuccess = severity === 'success' && !hasCustomActions &&
+    typeof window !== 'undefined' && /^\/finance(?:\/|$)/.test(window.location.pathname);
+  const compact = requestedCompact || financeSuccess;
   if (!compact && rule.presentation === 'dialog' && !hasCustomActions && typeof message !== 'function') {
     return notificationDialogs.enqueue({
       id,

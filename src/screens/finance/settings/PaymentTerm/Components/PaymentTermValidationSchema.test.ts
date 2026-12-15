@@ -33,6 +33,18 @@ const validPaymentTerm = {
   ],
 };
 
+it.each(['Apr 2026', 'Quarter 1', 'Half-Yearly 1', 'Annual Payment', 'Installment 1'])(
+  'accepts the generated installment name %s and a hyphen in the term name',
+  async (installmentName) => {
+    const value = {
+      ...validPaymentTerm,
+      paymentTermName: 'Tuition 2026-27',
+      installments: [{ ...validPaymentTerm.installments[0], installmentName }],
+    };
+    await expect(paymentTermValidationSchema([board]).validate(value)).resolves.toMatchObject(value);
+  }
+);
+
 describe('paymentTermValidationSchema invoice creation', () => {
   it('requires an invoice date when schedule-wide invoice creation is enabled', async () => {
     const value = {

@@ -1,4 +1,3 @@
-import { sanitizeFinanceName } from 'src/utils/finance-name';
 import type { FormikProps } from 'formik';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { FinancePrerequisite } from 'src/screens/finance/components/FinancePrerequisiteState';
@@ -163,7 +162,7 @@ export default function FeeStructureHeadsStep({
                 onChange={(event) =>
                   onChange({
                     ...candidate,
-                    name: capitalizeFirstLetter(sanitizeFinanceName(event.target.value)),
+                    name: capitalizeFirstLetter(event.target.value),
                   })
                 }
                 onBlur={() => onTouch('name')}

@@ -471,11 +471,8 @@ export default function FeeStructureHeadDialog({
                     value={formik.values.amount}
                     valueIsNumericString
                     roundToWholeRupees={false}
-                    decimalScale={2}
-                    allowNegative={false}
-                    isAllowed={({ floatValue }) =>
-                      floatValue === undefined || floatValue <= 9999999999.99
-                    }
+                    allowNegative
+                    isAllowed={() => true}
                     onValueChange={({ value }, source) => {
                       if (source.source === 'event') formik.setFieldValue('amount', value);
                     }}

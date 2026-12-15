@@ -27,7 +27,7 @@ import {
 } from 'src/redux/finance/incomeCategory';
 
 import { getIncomeCategoryInitialValues } from './IncomeCategoryInitialValues';
-import { incomeCategoryValidationSchema } from './IncomeCategoryValidationSchema';
+import { incomeCategoryValidationSchema, normalizeIncomeCategoryName } from './IncomeCategoryValidationSchema';
 
 import type { IIncomeCategoryFormProps } from './type';
 
@@ -50,7 +50,7 @@ const IncomeCategoryForm: React.FC<IIncomeCategoryFormProps> = ({ open, onClose,
   const existingNames = useMemo(
     () =>
       new Set<string>(
-        (incomeCategoryData?.items ?? []).map((t: any) => t.name.trim().toLowerCase())
+        (incomeCategoryData?.items ?? []).map((t: any) => normalizeIncomeCategoryName(t.name).toLowerCase())
       ),
     [incomeCategoryData]
   );
@@ -93,7 +93,7 @@ const IncomeCategoryForm: React.FC<IIncomeCategoryFormProps> = ({ open, onClose,
     try {
       // Transform form data to API format
       const payload = {
-        name: values.name.trim(),
+        name: normalizeIncomeCategoryName(values.name),
         description: values.description || '',
         tags: editData?.tags || [],
         concurrencyStamp: editData ? values.concurrencyStamp : null,
@@ -118,7 +118,7 @@ const IncomeCategoryForm: React.FC<IIncomeCategoryFormProps> = ({ open, onClose,
         }).unwrap();
 
         shikshaMitraToast.success({
-          message: `${values.name} Income Category added successfully`,
+          message: `Income category “${payload.name}” added.`,
         });
       }
       onClose(null, true);

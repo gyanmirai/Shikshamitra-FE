@@ -135,7 +135,7 @@ const PaymentTerm = () => {
         addPaymentTermDrawer.onTrue();
       }}
     >
-      Payment Term
+      Add Payment Term
     </FinanceSettingAddButton>
   );
   const canEdit = hasGrantedPermission(permissions, paymentTermPermissions.edit);

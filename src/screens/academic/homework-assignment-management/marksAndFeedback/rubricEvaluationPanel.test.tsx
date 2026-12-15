@@ -71,6 +71,24 @@ describe('RubricEvaluationPanel', () => {
     expect(retryEvaluation).toHaveBeenCalledOnce();
   });
 
+  it.each([undefined, rubric])('shows a scoring skeleton during rubric or evaluation loading', (activeRubric) => {
+    vi.mocked(useRubricEvaluation).mockReturnValue({
+      ...useRubricEvaluation({ mode: 'homework', standardId: '', subjectId: '', taskId: '' }),
+      activeRubric,
+      isLoading: true,
+      hasEvaluationError: false,
+    });
+    render(
+      <RubricEvaluationPanel mode="homework" standardId="class" subjectId="subject" taskId="task" />
+    );
+
+    const loading = screen.getByRole('status', { name: 'Loading rubric assessment' });
+    expect(loading.querySelector('.MuiSkeleton-root')).toBeInTheDocument();
+    expect(screen.queryByText('Loading scoring model...')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create Rubric' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Published')).not.toBeInTheDocument();
+  });
+
   it('shows saved scores and explicit empty feedback without form controls in review mode', () => {
     vi.mocked(useRubricEvaluation).mockReturnValue({
       setRemarks: vi.fn(),

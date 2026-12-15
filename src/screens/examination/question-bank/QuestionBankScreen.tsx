@@ -21,6 +21,7 @@ import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { academicPermissions } from 'src/constants/academic-menu';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -3303,23 +3304,14 @@ export default function QuestionBankScreen() {
       />
 
       {/* ── Confirm Archive Question Dialog ── */}
-      <ConfirmDialog
+      <AcademicArchiveDialog
         open={!!archiveQuestionId}
-        title="Archive Question?"
-        content="Archiving will hide this question from paper builder selection. Historical papers that already use this question will be unaffected."
-        icon="warning"
+        title="Archive Question"
+        titleInfo="Archived questions are unavailable when building new papers. Existing papers that use this question are preserved."
+        content="Archive this question?"
         onClose={() => setArchiveQuestionId(null)}
-        action={
-          <LoadingButton
-            variant="contained"
-            color="warning"
-            size="small"
-            loading={isArchiveLoading}
-            onClick={handleConfirmArchiveQuestion}
-          >
-            Archive
-          </LoadingButton>
-        }
+        loading={isArchiveLoading}
+        onConfirm={handleConfirmArchiveQuestion}
       />
 
       <ConfirmDialog

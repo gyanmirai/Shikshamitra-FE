@@ -121,12 +121,25 @@ vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 
 vi.mock('src/redux/PF/PFApi', () => ({
   useGetPFQuery: () => ({
-    data: {
-      items: mocks.pfRuleAvailable ? [{ id: 'pf-rule', name: 'School PF', isActive: true }] : [],
+    currentData: {
+      items: mocks.pfRuleAvailable
+        ? [
+            {
+              id: 'pf-rule',
+              name: 'School PF',
+              isActive: true,
+              effectiveFrom: '2000-01-01',
+              employeePercentage: 12,
+              employerPercentage: 12,
+            },
+          ]
+        : [],
+      totalCount: mocks.pfRuleAvailable ? 1 : 0,
     },
     isError: false,
     refetch: () => mocks.refetchSetup(),
   }),
+  useGetPFRuleQuery: () => ({ isUninitialized: true }),
 }));
 vi.mock('src/redux/hr/pf-coverage-api', () => ({
   useGetSchoolPfManagementQuery: () => ({
@@ -839,17 +852,11 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     expect(
       screen.getByRole('button', { name: /^(Preview salary|Refresh preview)$/ })
     ).toBeDisabled();
-    expect(screen.getByRole('combobox', { name: 'PF rule' })).toHaveAttribute(
-      'aria-disabled',
-      'true'
-    );
+    expect(screen.getByRole('combobox', { name: 'PF rule' })).toBeDisabled();
 
     await user.click(optIn);
     expect(optIn).toBeChecked();
-    expect(screen.getByRole('combobox', { name: 'PF rule' })).not.toHaveAttribute(
-      'aria-disabled',
-      'true'
-    );
+    expect(screen.getByRole('combobox', { name: 'PF rule' })).toBeEnabled();
     expect(optIn).toBeChecked();
     await user.click(optOut);
     expect(optOut).toBeChecked();

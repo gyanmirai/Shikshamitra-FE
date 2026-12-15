@@ -302,6 +302,9 @@ Failures retain a Retry action, and navigation or changing month/year clears pen
 ### Run Payroll approval
 
 The register opens saved working rows and issued payroll for the selected month.
+If the direct lock response is interrupted, Run Payroll checks whether the finalization committed.
+While the result is still unknown, use Check lock result or Retry same lock to recover the exact confirmed submission.
+The register can be reopened to check finalized staff and issued payslips after leaving the workbench.
 Status and issue filters live in their table columns.
 The Staff, Payable days, Net pay and Variance columns support register sorting.
 Search, filters and sorting apply before pagination and carry through to the register export.
@@ -525,6 +528,10 @@ Basic Information explains that the new version applies to future salary setups 
 Template formulas override component-master formulas only when the template generates an employee salary structure.
 Add or remove the provident fund deduction to include or exclude PF in the template sample.
 Choose its Default PF rule in Statutory Defaults when the deduction is present.
+Search by rule name or code in both the template and staff salary editors.
+Choices are active rules in effect on the first day of the selected payroll month.
+An unavailable saved rule remains visible so it can be replaced deliberately.
+Professional Tax in salary previews and Run Payroll uses the rule active on that same day.
 School-level PF management and staff enrollment still determine staff applicability.
 Monthly cost to school (CTC) appears first as Recommended and is selected by default on new templates.
 One salary-basis selector determines the target and amount label; the backend derives the protection policy.

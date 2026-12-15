@@ -96,8 +96,27 @@ export const useFinalizeEmployeeApplicationMutation = () => {
     { isLoading },
   ];
 };
-export const useGetPFQuery = () => ({
-  data: { items: [{ id: 'pf', name: 'Standard PF', isActive: true }] },
+const standardPfRule = {
+  id: 'pf',
+  name: 'Standard PF',
+  code: 'STANDARD',
+  isActive: true,
+  effectiveFrom: '2000-01-01',
+  employeePercentage: 12,
+  employerPercentage: 12,
+};
+const laterPfRule = { ...standardPfRule, id: 'pf-page-two', name: 'Later PF rule', code: 'LATER' };
+export const useGetPFQuery = (args?: { search?: string }) => ({
+  currentData: args?.search
+    ? {
+        items: /later/i.test(args.search) ? [laterPfRule] : [],
+        totalCount: /later/i.test(args.search) ? 1 : 0,
+      }
+    : { items: [standardPfRule], totalCount: 2 },
+});
+export const useGetPFRuleQuery = (id: string) => ({
+  currentData:
+    id === laterPfRule.id ? laterPfRule : id === standardPfRule.id ? standardPfRule : undefined,
 });
 export const useGetEsiPolicyOptionsQuery = () => ({ data: [], refetch: async () => ({}) });
 export const effectiveEsiPolicyVersion = () => undefined;

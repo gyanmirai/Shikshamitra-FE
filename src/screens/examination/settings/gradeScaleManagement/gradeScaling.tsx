@@ -15,6 +15,7 @@ import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import { Box, Stack, Button, Typography } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
@@ -530,45 +531,35 @@ const GradingScale = () => {
         }
       />
 
-      <ConfirmDialog
+      <AcademicArchiveDialog
         open={archiveDialog.value}
-        disableBackdropClick
         onClose={() => {
           setSelectedGrade(null);
           archiveDialog.onFalse();
         }}
         title="Archive Grade Scale"
+        titleInfo="Archived grade scales are unavailable for future exams. Existing results and schedules remain unchanged."
         content={
           <>
-            Archive <strong>&quot;{selectedGrade?.name}&quot;</strong>? It will not be available for
-            future exams, but old results and schedules will remain unchanged.
+            Archive <strong>{selectedGrade?.name}</strong>?
           </>
         }
-        action={
-          <LoadingButton
-            loading={isArchiveLoading}
-            variant="contained"
-            color="warning"
-            size="small"
-            onClick={async () => {
-              try {
-                await archiveGradeScaling({
-                  academicMediumId: (currentMedium as any).id,
-                  id: (selectedGrade as any).id,
-                }).unwrap();
-                shikshaMitraToast.success({ message: 'Grade scale archived successfully.' });
-              } catch (error: any) {
-                shikshaMitraToast.error({
-                  message: error?.data?.message || 'Failed to archive grade scale.',
-                });
-              }
-              archiveDialog.onFalse();
-              setSelectedGrade(null);
-            }}
-          >
-            Archive
-          </LoadingButton>
-        }
+        loading={isArchiveLoading}
+        onConfirm={async () => {
+          try {
+            await archiveGradeScaling({
+              academicMediumId: (currentMedium as any).id,
+              id: (selectedGrade as any).id,
+            }).unwrap();
+            shikshaMitraToast.success({ message: 'Grade scale archived successfully.' });
+          } catch (error: any) {
+            shikshaMitraToast.error({
+              message: error?.data?.message || 'Failed to archive grade scale.',
+            });
+          }
+          archiveDialog.onFalse();
+          setSelectedGrade(null);
+        }}
       />
 
       {/* ----------------------------------------------------------------- */}

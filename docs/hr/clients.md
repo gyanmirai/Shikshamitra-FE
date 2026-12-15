@@ -47,6 +47,10 @@ Policy screens request only the current workspace's data and required policy loo
 The policy assignment editor owns the draft and resolution preview reads, while the assignment commands share the same payload for impact preview and save.
 The policy version workflow owns history, comparison, and restore requests and their permission checks.
 Archive lists and leave year-end settlements load when opened.
+The settlement drawer gets the run totals and up to 25 staff rows in one paged request.
+Sorting and the blocked-staff filter apply to the full run on the server.
+A separate export request loads all matching rows only when requested.
+The attendance policy list uses its paged results for calendar names and default-policy status, and loads calendar options when the editor opens.
 Focusing or hovering over a permitted policy link on the overview prefetches its first page for the selected academic year.
 See [setup review integration](references/setup-review.md) for mounting, cache and API details.
 

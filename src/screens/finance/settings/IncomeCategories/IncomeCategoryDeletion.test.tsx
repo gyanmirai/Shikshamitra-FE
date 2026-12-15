@@ -157,19 +157,19 @@ describe('Income category deletion', () => {
     mocks.academicYearId = undefined;
     const { rerender } = render(<FinanceIncomeCategoriesScreen />);
 
-    expect(screen.getByRole('button', { name: 'Income Category' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add Income Category' })).toBeDisabled();
     expect(screen.getByText('Select an academic year to manage income categories.')).toBeVisible();
 
     mocks.academicYearId = 'year';
     rerender(<FinanceIncomeCategoriesScreen />);
 
-    expect(screen.getByRole('button', { name: 'Income Category' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Add Income Category' })).toBeEnabled();
   });
 
   it('blocks an open Add form if the year is cleared and sends the selected year on submit', async () => {
     mocks.addCategory.mockReturnValue({ unwrap: () => Promise.resolve() });
     const { rerender } = render(<FinanceIncomeCategoriesScreen />);
-    fireEvent.click(screen.getByRole('button', { name: 'Income Category' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Income Category' }));
 
     const dialog = within(screen.getByRole('dialog'));
     fireEvent.change(dialog.getByRole('textbox', { name: /Income Category Name/ }), {

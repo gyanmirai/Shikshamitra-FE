@@ -1,5 +1,6 @@
 'use client';
 
+import { ConcessionRequestStatusEnum } from 'src/redux/finance/ConcessionManagement/types';
 import type { RootState } from 'src/redux/store';
 import type { ConcessionApplication } from 'src/redux/finance/ConcessionManagement/types';
 
@@ -34,6 +35,7 @@ const Concession = () => {
   // Boolean state to control the visibility of add concession request modal/form
   const addConcessionRequest = useBoolean();
   const [requestBusy, setRequestBusy] = useState(false);
+  const [initialTab, setInitialTab] = useState<'pending' | 'approved'>('pending');
   const viewConcessionRequest = useBoolean();
   const onViewAllConcession = useBoolean();
   const academicFilters = useFinanceAcademicFilters();
@@ -130,6 +132,7 @@ const Concession = () => {
       {/* Show table only when no dialog is open */}
       {!addConcessionRequest.value && !viewConcessionRequest.value && (
         <StudentConcessionTable
+          initialTab={initialTab}
           primaryAction={
             canAdd ? (
               <Button
@@ -139,7 +142,7 @@ const Concession = () => {
                 variant="contained"
                 sx={{ px: 4 }}
               >
-                Request
+                Add Concession Request
               </Button>
             ) : undefined
           }
@@ -176,6 +179,9 @@ const Concession = () => {
             onBusyChange={setRequestBusy}
             open={addConcessionRequest.value}
             onClose={handleClose}
+            onSaved={(status) => setInitialTab(
+              status === ConcessionRequestStatusEnum.APPROVED ? 'approved' : 'pending'
+            )}
             student={selectedConcession as IStudentInfo}
             editData={selectedConcession as any}
             defaultBoardId={academicFilters.selectedBoard}

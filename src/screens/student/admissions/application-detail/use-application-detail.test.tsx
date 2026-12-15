@@ -135,6 +135,7 @@ vi.mock('src/redux/student/admissions/admission-applications-api', () => {
           { id: 'current-form', stageType: 1, formStageEnabled: true },
           { id: 'future-form', stageType: 1, formStageEnabled: true },
           { id: 'documents', stageType: 5, formStageEnabled: false },
+          { id: 'payment', stageType: 4, formStageEnabled: false },
         ],
       };
       return {
@@ -674,6 +675,57 @@ describe('application answer validation timing', () => {
     expect(requests.advance.mock.invocationCallOrder[0]).toBeLessThan(
       requests.applicationRefetch.mock.invocationCallOrder[0]
     );
+  });
+
+  it('uses the application stamp after the joining-date save on the first deferral request', async () => {
+    context.stageId = 'payment';
+    context.applicationStageId = 'payment';
+    const { result } = renderHook(() => useApplicationDetail('application'));
+    const workflow = result.current.workflowQuery.data;
+    requests.applicationRefetch.mockReturnValue({
+      unwrap: async () => ({
+        ...application,
+        currentStageInstanceId: 'payment',
+        concurrencyStamp: 'after-joining-date-save',
+      }),
+    });
+    requests.workflowRefetch.mockReturnValue({ unwrap: async () => workflow });
+    requests.advance.mockReturnValue({ unwrap: async () => workflow });
+
+    await act(async () => {
+      expect(
+        await result.current.advance({ reason: 'Collect next week', deferFeeCollection: true })
+      ).toBe(true);
+    });
+
+    expect(requests.advance).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        concurrencyStamp: 'after-joining-date-save',
+        expectedCurrentStageInstanceId: 'payment',
+        reason: 'Collect next week',
+        deferFeeCollection: true,
+      })
+    );
+  });
+
+  it('stops deferral if the payment stage changed before submission', async () => {
+    context.stageId = 'payment';
+    context.applicationStageId = 'payment';
+    const { result } = renderHook(() => useApplicationDetail('application'));
+    const workflow = { ...result.current.workflowQuery.data, currentStageInstanceId: 'approval' };
+    requests.applicationRefetch.mockReturnValue({
+      unwrap: async () => ({ ...application, currentStageInstanceId: 'approval' }),
+    });
+    requests.workflowRefetch.mockReturnValue({ unwrap: async () => workflow });
+
+    await act(async () => {
+      expect(
+        await result.current.advance({ reason: 'Collect next week', deferFeeCollection: true })
+      ).toBe(false);
+    });
+
+    expect(requests.advance).not.toHaveBeenCalled();
+    expect(toast.info).toHaveBeenCalledOnce();
   });
 
   it('refreshes a stale stage after the server rejects Continue without replaying it', async () => {

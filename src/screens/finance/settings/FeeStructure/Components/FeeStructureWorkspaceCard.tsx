@@ -16,7 +16,7 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
-import { financeNameSchema } from 'src/utils/finance-name';
+import { financeSettingNameSchema } from 'src/utils/finance-name';
 import { useRef, useMemo, useState, useEffect, useLayoutEffect } from 'react';
 import { FinanceLifecycleImpact } from '../../components/FinanceLifecycleImpact';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
@@ -73,7 +73,7 @@ import type { StructurePolicyFamily } from '../feeStructureModel';
 
 interface Props {
   initialData: IClassWiseFeeStructureCard;
-  persistedStructures?: { id: string; name: string }[];
+  persistedStructures?: { id: string; name: string; revisionRootId?: string }[];
   index: number;
   viewOnly?: boolean;
   isActive?: boolean;
@@ -354,15 +354,19 @@ export default function FeeStructureWorkspaceCard({
     canEdit &&
     draftRevision &&
     persistedStructures.some(
-      ({ id, name }) => id !== record?.id && name.trim().toUpperCase() === normalizedName
+      ({ id, name, revisionRootId }) =>
+        id !== record?.id &&
+        id !== record?.previousRevisionId &&
+        (!revisionRootId || revisionRootId !== record?.revisionRootId) &&
+        name.trim().toUpperCase() === normalizedName
     );
   const nameError = !candidate.name.trim()
     ? 'Enter a name for this Fee Structure.'
     : candidate.name.trim() !== record?.name &&
         candidate.name.trim().length > feeStructureNameMaxLength
       ? feeStructureNameLengthError
-      : !financeNameSchema('Fee Structure Name').isValidSync(candidate.name)
-        ? 'Fee Structure Name can only contain letters, numbers, and spaces'
+      : !financeSettingNameSchema('Fee Structure Name').isValidSync(candidate.name)
+        ? 'Fee Structure Name can only contain letters, numbers, spaces and hyphens'
         : hasDuplicateRevisionName
           ? duplicateStructureNameError
           : serverNameError;

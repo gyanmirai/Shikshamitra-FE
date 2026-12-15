@@ -802,7 +802,7 @@ scenarios:
   - id: ACM-UI-20261024-ELECTIVE-DETAIL
     module: Academic
     submodule: ElectiveGroupCreation
-    title: Elective group details preserve saved identity, zero usage, distribution, archive eligibility and dependency navigation within shared sections
+    title: Elective group details preserve saved identity, usage counts, and dependency links in collapsible sections and compact related records
     risk: medium
     priority: P2
     type: [unit, regression]
@@ -811,6 +811,20 @@ scenarios:
     routes: [/academic/curriculumSetting/electiveGroupCreation]
     automated: true
     automationFile: src/screens/academic/curriculum-management/setting/electiveSubjectSetting/components/ElectiveGroupUsageDrawer.test.tsx
+    status: automated
+    tags: ['@module-academic', '@regression']
+  - id: ACM-UI-ARCHIVE-CONFIRMATION
+    module: Academic
+    submodule: Curriculum
+    title: Academic archive dialogs use a neutral action, accessible help, and safe cancellation
+    risk: medium
+    priority: P2
+    type: [unit, regression]
+    roles: [academic-admin]
+    tenants: [school]
+    routes: [/academic/curriculumSubjects]
+    automated: true
+    automationFile: src/screens/academic/components/AcademicArchiveDialog.test.tsx
     status: automated
     tags: ['@module-academic', '@regression']
   - id: ACM-DESKTOP-20261023-RUBRIC

@@ -51,84 +51,95 @@ function section(name: string) {
 }
 
 describe('Elective group detail presentation', () => {
-  it('retains saved identity and subjects in matching form/view sections with help', () => {
+  it('retains saved identity and opens the subject list from its compact preview', () => {
     renderUsage();
     expect(within(section('Group Details')).getByText('Languages')).toBeVisible();
     expect(within(section('Group Details')).getByText('Language')).toBeVisible();
     expect(within(section('Group Details')).getByText(group.description!)).toBeVisible();
     expect(within(section('Group Details')).getByText(group.color)).toBeVisible();
-    expect(within(section('Subject Selection')).getByText('English')).toBeVisible();
+    const related = within(section('Related Records'));
+    const subjects = related.getByRole('button', { name: 'Subject Selection (2)' });
+    expect(subjects).toHaveTextContent('English · Hindi');
+    expect(subjects).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(subjects);
+    expect(subjects).toHaveAttribute('aria-expanded', 'true');
+    expect(related.getByRole('region', { name: 'Subject Selection (2)' })).toHaveTextContent(
+      'English'
+    );
     expect(screen.getByRole('button', { name: 'Group Details information' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Student Distribution information' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Related Records information' })).toBeVisible();
     expect(screen.queryByText('6 Tracked Metrics')).not.toBeInTheDocument();
   });
 
-  it('preserves real zero usage counts and uses the shared student illustration for empty distribution', () => {
+  it('preserves real zero usage counts', () => {
     renderUsage();
     expect(within(section('Dependencies & Usage')).getAllByText('0')).toHaveLength(5);
-    const distribution = section('Student Distribution');
-    expect(within(distribution).getByText('0 total students')).toBeVisible();
-    expect(within(distribution).getByText('No student distribution recorded yet')).toBeVisible();
-    expect(distribution.querySelector('svg[viewBox="0 0 320 280"]')).not.toBeNull();
-    expect(screen.queryByRole('button', { name: 'Archive group' })).not.toBeInTheDocument();
-  });
-
-  it('keeps distribution totals, relative bars and show-all navigation for populated data', () => {
-    renderUsage({
-      usageData: {
-        usage: {
-          studentSelectionsCount: 99,
-          subjectWiseStudentCount: Array.from({ length: 6 }, (_, index) => ({
-            subject: `Subject ${index + 1}`,
-            count: index + 1,
-          })),
-        },
-      },
-    });
-    const distribution = section('Student Distribution');
-    expect(within(distribution).getByText('21 total students')).toBeVisible();
+    expect(screen.queryByText('No active dependencies')).not.toBeInTheDocument();
     expect(
-      within(distribution).getByRole('progressbar', { name: 'Subject 1 relative student count' })
-    ).toHaveAttribute('aria-valuenow', '17');
-    expect(within(distribution).queryByText('Subject 6')).not.toBeInTheDocument();
-    fireEvent.click(within(distribution).getByRole('button', { name: 'View all (6 subjects)' }));
-    expect(within(distribution).getByText('Subject 6')).toBeVisible();
+      screen.queryByRole('heading', { name: 'Safe to Modify or Delete' })
+    ).not.toBeInTheDocument();
   });
 
-  it('keeps dependency routes and closes the view before the permitted archive action', () => {
+  it.each([
+    {
+      subjectWiseStudentCount: [
+        { subject: 'English', count: 8 },
+        { subject: 'Hindi', count: 13 },
+      ],
+      total: 21,
+    },
+    { subjectWiseStudentCount: [], total: 99 },
+  ])(
+    'shows the total of $total without the Student Distribution card',
+    ({ subjectWiseStudentCount, total }) => {
+      renderUsage({
+        usageData: { usage: { studentSelectionsCount: 99, subjectWiseStudentCount } },
+      });
+      const totalLabel = within(section('Dependencies & Usage')).getByText('Total students');
+      expect(totalLabel.nextElementSibling).toHaveTextContent(new RegExp(`^${total}$`));
+      expect(
+        screen.queryByRole('heading', { name: 'Student Distribution' })
+      ).not.toBeInTheDocument();
+    }
+  );
+
+  it('keeps dependency shortcuts visible and closes the view before navigating', () => {
     mocks.push.mockClear();
     const onClose = vi.fn();
-    const onArchive = vi.fn();
     renderUsage({
-      canArchive: true,
       onClose,
-      onArchive,
       usageData: { canDelete: false, usage: { classAllocationsCount: 2 } },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Class allocations (2)' }));
-    expect(screen.getByText('Used across 1 module')).toBeVisible();
+    const details = screen.getByRole('button', { name: 'Collapse Group Details' });
+    const usage = screen.getByRole('button', { name: 'Collapse Dependencies & Usage' });
+    fireEvent.click(usage);
+    expect(usage).toHaveAttribute('aria-expanded', 'false');
+    expect(details).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByText('Used across 1 module')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Impact & System Restrictions' })
+    ).not.toBeInTheDocument();
+    const shortcuts = screen.getByRole('group', { name: 'Dependency shortcuts' });
+    fireEvent.click(within(shortcuts).getByRole('button', { name: 'Class allocations' }));
     expect(mocks.push).toHaveBeenCalledWith('/academic/curriculumSubjects');
-    onClose.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: 'Archive group' }));
     expect(onClose).toHaveBeenCalledOnce();
-    expect(onArchive).toHaveBeenCalledWith(group);
     expect(onClose.mock.invocationCallOrder[0]).toBeLessThan(
-      onArchive.mock.invocationCallOrder[0]
+      mocks.push.mock.invocationCallOrder[0]
     );
+    expect(screen.queryByRole('button', { name: 'Archive group' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^close$/i })).toHaveLength(1);
   });
 
-  it('retains the loading presentation and omits archive for archived groups', () => {
+  it('retains the loading presentation with a single close control', () => {
     renderUsage({
       isLoading: true,
-      canArchive: true,
-      onArchive: vi.fn(),
       selectedGroup: { ...group, status: 'Archived' },
     });
     expect(screen.getByLabelText('Loading elective group details')).toHaveAttribute(
       'aria-busy',
       'true'
     );
-    expect(screen.queryByRole('heading', { name: 'Student Distribution' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Archive group' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Related Records' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^close$/i })).toHaveLength(1);
   });
 });

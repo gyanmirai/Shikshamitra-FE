@@ -1,142 +1,109 @@
-import type { RootState } from 'src/redux/store';
-
-import dayjs from 'dayjs';
 import React, { memo } from 'react';
+import { Grid } from '@mui/material';
 import { useFormikContext } from 'formik';
-import { useSelector } from 'react-redux';
+import { GlobalIcons } from 'src/utils/icons';
 import { DateTimePicker } from '@mui/x-date-pickers';
 import ShakingTextField from 'src/components/shaking-text-field';
-import { Grid, Checkbox, TextField, FormControlLabel } from '@mui/material';
-import { SectionCard } from 'src/screens/hr/employee/employee-form-fields/InformationFields';
+import { FormSectionCard } from 'src/components/form-section-card';
+
+import {
+  ANNOUNCEMENT_TIME_ZONE,
+  getAnnouncementDueMinimum,
+  getAnnouncementAcademicYearBounds,
+} from '../../announcementDateTime';
 
 import type { ISchoolWiseAnnouncementFormValues } from '../../type';
+import type { AnnouncementAcademicYearDates } from '../../announcementDateTime';
 
-const SchedulingSection = () => {
+const SchedulingSection = ({ academicYear }: { academicYear?: AnnouncementAcademicYearDates }) => {
   const { values, errors, touched, setFieldValue, setFieldTouched } =
     useFormikContext<ISchoolWiseAnnouncementFormValues>();
-  const { currentYear } = useSelector((state: RootState) => state.globalState);
-
-  const calculateDuration = (
-    start: dayjs.Dayjs | null,
-    end: dayjs.Dayjs | null,
-    field: 'startDate' | 'endDate'
-  ) => {
-    if (!start || !end) return;
-
-    const diffInHours = end.diff(start, 'hour');
-    const diffInDays = end.diff(start, 'day');
-
-    if (diffInHours >= 24) {
-      setFieldValue('durationUnit', 'days');
-      setFieldValue('duration', Math.max(0, diffInDays));
-    } else {
-      setFieldValue('durationUnit', 'hours');
-      setFieldValue('duration', Math.max(0, diffInHours));
-    }
-  };
+  const bounds = getAnnouncementAcademicYearBounds(academicYear);
+  const dueMin = getAnnouncementDueMinimum(bounds, values.startDate);
+  const noDueMinute = Boolean(bounds && dueMin?.isAfter(bounds.end));
+  const rangeHelp = bounds
+    ? `School time (IST) · ${bounds.start.format('DD/MM/YYYY')} to ${bounds.end.format('DD/MM/YYYY')}`
+    : 'Select an academic year with configured dates.';
 
   return (
-    <SectionCard title="Scheduling">
-      {/* Start Date */}
-      <Grid size={{ xs: 12, md: 6 }}>
-        <ShakingTextField error={!!(touched.startDate && errors.startDate)}>
-          <DateTimePicker
-            label="Start Date-Time *"
-            format="DD/MM/YYYY hh:mm"
-            value={values.startDate}
-            onChange={(newValue) => {
-              setFieldValue('startDate', newValue);
-              setFieldTouched('startDate', false);
-              if (newValue && values.endDate) {
-                calculateDuration(dayjs(newValue), dayjs(values.endDate), 'startDate');
-              }
-            }}
-            minDate={dayjs(currentYear?.startDate)}
-            maxDate={dayjs(currentYear?.endDate)}
-            sx={{ minWidth: 180, width: '100%' }}
-            slotProps={{
-              textField: {
-                fullWidth: true,
-                size: 'small',
-                error: !!(touched.startDate && errors.startDate),
-                helperText: touched.startDate && (errors.startDate as string),
-              },
-            }}
-          />
-        </ShakingTextField>
-      </Grid>
-
-      {/* End Date */}
-      <Grid size={{ xs: 12, md: 6 }}>
-        <ShakingTextField error={!!(touched.endDate && errors.endDate)}>
-          <DateTimePicker
-            label="End Date-Time *"
-            format="DD/MM/YYYY hh:mm"
-            minDate={dayjs(currentYear?.startDate)}
-            maxDate={dayjs(currentYear?.endDate)}
-            value={values.endDate}
-            onChange={(newValue) => {
-              setFieldValue('endDate', newValue);
-              setFieldTouched('endDate', false);
-              if (newValue && values.startDate) {
-                calculateDuration(dayjs(values.startDate), dayjs(newValue), 'endDate');
-              }
-            }}
-            sx={{ minWidth: 180, width: '100%' }}
-            slotProps={{
-              textField: {
-                size: 'small',
-                error: !!(touched.endDate && errors.endDate),
-                helperText: touched.endDate && (errors.endDate as string),
-              },
-            }}
-          />
-        </ShakingTextField>
-      </Grid>
-
-      {/* Duration (Read Only) */}
-      <Grid size={{ xs: 12, md: 6 }}>
-        <TextField
-          fullWidth
-          label={
-            values.duration
-              ? `Duration (in ${values.durationUnit === 'days' ? 'days' : 'hours'}) *`
-              : 'Duration *'
-          }
-          name="duration"
-          type="number"
-          value={values.duration}
-          disabled
-          InputProps={{
-            inputProps: { min: 0 },
-          }}
-          error={touched.duration && Boolean(errors.duration)}
-          helperText={touched.duration && errors.duration}
-          size="small"
-        />
-      </Grid>
-
-      {/* Acknowledgement Checkbox */}
-      {(values.notification_preferences.includes('In-App') ||
-        values.notification_preferences.includes('inApp')) && (
-        <Grid size={{ xs: 12, md: 6 }}>
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={values.isAllowAcknoledgement}
-                onChange={(e) => setFieldValue('isAllowAcknoledgement', e.target.checked)}
-              />
-            }
-            label="Allow Acknowledgement? (checkbox → recipients click “I’ve read this”)"
-          />
+    <FormSectionCard
+      title="Timing"
+      icon={GlobalIcons.calendar}
+      descriptionTooltip="Both times use school time (IST)."
+    >
+      <Grid container spacing={2}>
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <ShakingTextField error={Boolean(touched.startDate && errors.startDate)}>
+            <DateTimePicker
+              label="Publish date and time"
+              format="DD/MM/YYYY HH:mm"
+              timezone={ANNOUNCEMENT_TIME_ZONE}
+              ampm={false}
+              minDate={bounds?.start}
+              maxDate={bounds?.end}
+              minDateTime={bounds?.start}
+              maxDateTime={bounds?.end}
+              disabled={!bounds}
+              value={values.startDate}
+              onChange={(value) => {
+                setFieldTouched('startDate', true, false);
+                if (values.endDate) setFieldTouched('endDate', true, false);
+                setFieldValue('startDate', value);
+              }}
+              slotProps={{
+                textField: {
+                  fullWidth: true,
+                  size: 'small',
+                  onBlur: () => setFieldTouched('startDate', true),
+                  error: Boolean(touched.startDate && errors.startDate),
+                  helperText:
+                    touched.startDate && errors.startDate ? String(errors.startDate) : rangeHelp,
+                },
+              }}
+            />
+          </ShakingTextField>
         </Grid>
-      )}
-    </SectionCard>
+
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <ShakingTextField error={Boolean(touched.endDate && errors.endDate)}>
+            <DateTimePicker
+              label="Due date and time"
+              format="DD/MM/YYYY HH:mm"
+              timezone={ANNOUNCEMENT_TIME_ZONE}
+              ampm={false}
+              timeSteps={{ minutes: 1 }}
+              minDate={bounds?.start}
+              maxDate={bounds?.end}
+              minDateTime={noDueMinute ? bounds?.start : dueMin}
+              maxDateTime={bounds?.end}
+              disabled={!bounds || noDueMinute}
+              value={values.endDate}
+              onChange={(value) => {
+                setFieldTouched('endDate', true, false);
+                setFieldValue('endDate', value);
+              }}
+              slotProps={{
+                textField: {
+                  fullWidth: true,
+                  size: 'small',
+                  onBlur: () => setFieldTouched('endDate', true),
+                  error: Boolean(touched.endDate && errors.endDate),
+                  helperText:
+                    touched.endDate && errors.endDate
+                      ? String(errors.endDate)
+                      : noDueMinute
+                        ? 'Choose an earlier publish time to set a due time.'
+                        : bounds
+                          ? 'The due time must be after the publish time and within the academic year.'
+                          : rangeHelp,
+                },
+              }}
+            />
+          </ShakingTextField>
+        </Grid>
+      </Grid>
+    </FormSectionCard>
   );
 };
 
-/**
- * Memoization Justification:
- * Isolates DatePicker re-renders. Date pickers are expensive to re-render.
- */
 export default memo(SchedulingSection);

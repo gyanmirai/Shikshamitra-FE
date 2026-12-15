@@ -96,7 +96,9 @@ Stable setup reads reuse cached responses on warm navigation, while mutation inv
 
 The reports client reads compact paged `/history` rows and polls only pending IDs through `/statuses`.
 History search, sorting and column filters run on the server. Search drafts remain visible when sorting before the search debounce completes; changing criteria resets pagination to the first page.
-The client supplies its browser timezone for displayed-date searches. History-list exports fetch matching compact rows in bounded pages only when explicitly requested, using the selected criteria/columns and cancelling on a session or school change.
+The client supplies its browser timezone for displayed-date searches.
+History-list exports request up to 500 matching compact rows at a time with `exportBatch=true` and advance by the number of rows received.
+The export uses the selected criteria and columns and cancels on a session or school change.
 Preview and regeneration fetch a job's full request on demand.
 Single-file download and saved-job actions verify the initiating session and current source grants before using an asynchronous result.
 Leaving Reports cancels pending saved-job actions and file requests.
