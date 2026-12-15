@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
   loadStudents: vi.fn(),
   halfDay: false,
+  hasAttachment: false,
 }));
 vi.mock('react-redux', () => ({
   useDispatch: () => vi.fn(),
@@ -65,6 +66,9 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
                 isHalfDay: mocks.halfDay,
                 studentLeaveTypeId: 'leave-type',
                 description: 'Interface fixture',
+                hasAttachment: mocks.hasAttachment,
+                attachmentFileName: mocks.hasAttachment ? 'saved-note.pdf' : null,
+                attachmentSize: mocks.hasAttachment ? 1024 : null,
                 className: 'Class 6',
                 divisionName: 'A',
                 organizationName: 'English',
@@ -190,6 +194,7 @@ vi.mock('./leave-request-actions', () => ({
 beforeEach(() => {
   mocks.saving = false;
   mocks.halfDay = false;
+  mocks.hasAttachment = false;
   mocks.save.mockReset().mockReturnValue({ unwrap: async () => ({}) });
   mocks.loadStudents.mockReset().mockReturnValue({
     unwrap: async () => ({
@@ -360,8 +365,9 @@ it.each([
   ['medical-note.png', 'image/png', 'image/png'],
   ['medical-note.pdf', '', 'application/pdf'],
 ])(
-  'sends attachment bytes and file metadata when editing with %s',
+  'sends replacement bytes and file metadata when editing with %s',
   async (name, browserMime, expectedMime) => {
+    mocks.hasAttachment = true;
     const medium = { id: 'medium', educationMediumStages: [] } as unknown as Medium;
     render(
       <LeaveRequests
@@ -371,7 +377,7 @@ it.each([
     );
     fireEvent.click(screen.getByRole('button', { name: 'Edit request' }));
     const input = screen
-      .getByRole('button', { name: 'Choose supporting document' })
+      .getByRole('button', { name: 'Choose replacement document' })
       .querySelector('input[type="file"]')!;
     const file = new File([new Uint8Array([1, 2, 3])], name, { type: browserMime });
     fireEvent.change(input, { target: { files: [file] } });
@@ -384,11 +390,48 @@ it.each([
           attachment: 'AQID',
           attachmentFileName: name,
           attachmentContentType: expectedMime,
+          removeAttachment: false,
         }),
       })
     );
   }
 );
+
+it('shows the saved file in details and both decisions, and removes it on edit submit', async () => {
+  mocks.hasAttachment = true;
+  const medium = { id: 'medium', educationMediumStages: [] } as unknown as Medium;
+  render(
+    <LeaveRequests
+      scope={{ academicYearId: 'year', educationMediumId: 'medium' }}
+      selectedMedium={medium}
+    />
+  );
+  fireEvent.click(screen.getByText('Riya'));
+  expect(screen.getByRole('button', { name: 'Preview saved-note.pdf' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Download saved-note.pdf' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Close form' }));
+
+  ['Approve request', 'Reject request'].forEach((action) => {
+    fireEvent.click(screen.getByRole('button', { name: action }));
+    expect(screen.getByRole('button', { name: 'Preview saved-note.pdf' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Remove saved-note.pdf' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close form' }));
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit request' }));
+  expect(screen.getByText('1 KB')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove saved-note.pdf' }));
+  expect(screen.queryByText('saved-note.pdf')).not.toBeInTheDocument();
+  expect(mocks.save).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  await waitFor(() =>
+    expect(mocks.save).toHaveBeenCalledWith({
+      id: 'leave',
+      data: expect.objectContaining({ removeAttachment: true }),
+    })
+  );
+  expect(mocks.save.mock.calls[0][0].data).not.toHaveProperty('attachment');
+});
 
 it('creates a leave request with the selected PNG as a JSON attachment', async () => {
   const medium = {

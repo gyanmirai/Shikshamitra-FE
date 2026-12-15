@@ -1,40 +1,44 @@
-import type { PaperProps } from '@mui/material';
-
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { useRef, useState, useEffect } from 'react';
+import { useId, useRef, useState, useEffect } from 'react';
 import {
   Box,
   Alert,
-  Paper,
   Stack,
   Button,
+  Tooltip,
   Skeleton,
   TextField,
   IconButton,
   Typography,
-  Autocomplete,
   InputAdornment,
-  CircularProgress,
+  FormHelperText,
 } from '@mui/material';
 
 import {
   loadGoogleStopMap,
   loadGoogleStopPlace,
-  createGoogleStopSearch,
+  loadGoogleStopSelection,
   googleStopMapsConfigured,
+  loadGoogleStopAutocomplete,
   onGoogleStopMapsAuthorizationFailure,
 } from './google-stop-maps';
 
-import type { StopGooglePlace, StopMapCoordinates, StopPlaceSuggestion } from './google-stop-maps';
+import type {
+  StopGooglePlace,
+  StopMapCoordinates,
+  GoogleStopAutocomplete,
+} from './google-stop-maps';
 
 const searchLabel = 'Search on Google Maps';
-const searchDelay = 300;
-const minimumQueryLength = 3;
+const searchPlaceholder = 'Search for a place or address';
 
 type GoogleStopLocationProps = {
   existingPlaceId?: string | null;
   coordinates: StopMapCoordinates | null;
+  previewId?: string;
+  expanded?: boolean;
+  error?: string;
   disabled?: boolean;
   onSelect: (place: StopGooglePlace) => void;
   onResolve: (place: StopGooglePlace) => void;
@@ -42,88 +46,149 @@ type GoogleStopLocationProps = {
   onSelectionLoadingChange?: (loading: boolean) => void;
 };
 
-type SearchResult = {
-  query: string;
-  options: StopPlaceSuggestion[];
-  failed?: boolean;
-};
-
-function GoogleSuggestionPaper({ children, ...props }: PaperProps) {
-  return (
-    <Paper {...props}>
-      {children}
-      <Typography
-        component="div"
-        variant="caption"
-        translate="no"
-        sx={(theme) => ({
-          borderTop: 1,
-          borderColor: 'divider',
-          px: 1.5,
-          py: 0.75,
-          textAlign: 'right',
-          whiteSpace: 'nowrap',
-          fontWeight: 400,
-          color: '#5E5E5E',
-          ...theme.applyStyles('dark', { color: 'common.white' }),
-        })}
-      >
-        Google Maps
-      </Typography>
-    </Paper>
-  );
-}
-
 export function GoogleStopLocation({
   existingPlaceId,
   coordinates,
+  previewId,
+  expanded = false,
+  error,
   disabled,
   onSelect,
   onResolve,
   onClear,
   onSelectionLoadingChange,
 }: GoogleStopLocationProps) {
-  const [input, setInput] = useState('');
-  const [query, setQuery] = useState('');
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState<SearchResult | null>(null);
-  const [searchAttempt, setSearchAttempt] = useState(0);
-  const [restoreAttempt, setRestoreAttempt] = useState(0);
-  const [restoring, setRestoring] = useState(Boolean(existingPlaceId));
-  const [restoreFailed, setRestoreFailed] = useState(false);
+  const searchId = useId();
+  const searchErrorId = `${searchId}-error`;
+  const widgetHost = useRef<HTMLDivElement>(null);
+  const widgetRef = useRef<GoogleStopAutocomplete | null>(null);
+  const linkedLabel = useRef('');
+  const ignoreSavedPlace = useRef(false);
+  const selectionRequest = useRef(0);
   const [selectedLocation, setSelectedLocation] = useState(Boolean(existingPlaceId));
-  const [selecting, setSelecting] = useState(false);
-  const [selectionError, setSelectionError] = useState('');
-  const session = useRef<ReturnType<typeof createGoogleStopSearch> | null>(null);
+  const callbacks = useRef({
+    onSelect,
+    onResolve,
+    onSelectionLoadingChange,
+    disabled,
+    selectedLocation,
+  });
   const restoration = useRef<{
     id: string;
     attempt: number;
     pending: Promise<StopGooglePlace>;
   } | null>(null);
-  const detailRequest = useRef(0);
-  const userEditedSearch = useRef(false);
-  const resolvePlace = useRef(onResolve);
-  const normalizedQuery = query.trim();
-  const searchOpen = open && normalizedQuery.length >= minimumQueryLength;
-  const currentSearch = search?.query === normalizedQuery ? search : null;
-  const searching = searchOpen && !currentSearch;
-
-  useEffect(() => {
-    resolvePlace.current = onResolve;
-  }, [onResolve]);
-
-  useEffect(
-    () => () => {
-      detailRequest.current += 1;
-    },
-    []
+  const [searchStatus, setSearchStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [searchAttempt, setSearchAttempt] = useState(0);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const [restoreStatus, setRestoreStatus] = useState<'idle' | 'loading' | 'failed'>(
+    existingPlaceId && googleStopMapsConfigured ? 'loading' : 'idle'
   );
+  const [selecting, setSelecting] = useState(false);
+  const [selectionFailed, setSelectionFailed] = useState(false);
 
   useEffect(() => {
-    if (!existingPlaceId || !googleStopMapsConfigured) return undefined;
+    callbacks.current = {
+      onSelect,
+      onResolve,
+      onSelectionLoadingChange,
+      disabled,
+      selectedLocation,
+    };
+    if (widgetRef.current) {
+      widgetRef.current.disabled = Boolean(disabled);
+      widgetRef.current.noClearButton = selectedLocation;
+    }
+  }, [disabled, onSelect, onResolve, onSelectionLoadingChange, selectedLocation]);
 
-    let cancelled = false;
-    const request = detailRequest.current;
+  useEffect(() => {
+    if (searchStatus === 'ready') {
+      widgetRef.current?.setAttribute('aria-invalid', error ? 'true' : 'false');
+    }
+  }, [error, searchStatus]);
+
+  useEffect(() => {
+    const host = widgetHost.current;
+    if (!googleStopMapsConfigured || !host) return undefined;
+
+    let active = true;
+    let hasFailed = false;
+    let widget: GoogleStopAutocomplete | undefined;
+    const showSearchError = () => {
+      if (!active) return;
+      hasFailed = true;
+      setSearchStatus('failed');
+    };
+    const preventImplicitSubmit = (event: KeyboardEvent) => {
+      // The widget handles selection before the event reaches this host.
+      if (event.key === 'Enter') event.preventDefault();
+    };
+    const selectLocation = async (event: Event) => {
+      if (hasFailed || callbacks.current.disabled) return;
+      selectionRequest.current += 1;
+      const request = selectionRequest.current;
+      setSelectionFailed(false);
+      setSelecting(true);
+      callbacks.current.onSelectionLoadingChange?.(true);
+
+      try {
+        const place = await loadGoogleStopSelection(event);
+        if (!active || request !== selectionRequest.current) return;
+        ignoreSavedPlace.current = true;
+        linkedLabel.current = place.label;
+        setRestoreStatus('idle');
+        setSelectedLocation(true);
+        callbacks.current.onSelect(place);
+      } catch {
+        if (active && request === selectionRequest.current) setSelectionFailed(true);
+      } finally {
+        if (active && request === selectionRequest.current) {
+          setSelecting(false);
+          callbacks.current.onSelectionLoadingChange?.(false);
+        }
+      }
+    };
+
+    const stopListening = onGoogleStopMapsAuthorizationFailure(showSearchError);
+    loadGoogleStopAutocomplete()
+      .then((PlaceAutocompleteElement) => {
+        if (!active || hasFailed) return;
+        widget = new PlaceAutocompleteElement({
+          description: 'Search for the pickup or drop location.',
+          placeholder: searchPlaceholder,
+          requestedRegion: 'in',
+          disabled: Boolean(callbacks.current.disabled),
+          noClearButton: callbacks.current.selectedLocation,
+        });
+        widget.id = searchId;
+        widget.setAttribute('name', 'googlePlaceId');
+        widget.setAttribute('aria-label', searchLabel);
+        widget.setAttribute('aria-describedby', searchErrorId);
+        widget.value = linkedLabel.current;
+        widget.addEventListener('gmp-select', selectLocation);
+        widget.addEventListener('gmp-error', showSearchError);
+        widget.addEventListener('keydown', preventImplicitSubmit);
+        widgetRef.current = widget;
+        host.append(widget);
+        if (!hasFailed) setSearchStatus('ready');
+      })
+      .catch(showSearchError);
+
+    return () => {
+      active = false;
+      stopListening();
+      widget?.removeEventListener('gmp-select', selectLocation);
+      widget?.removeEventListener('gmp-error', showSearchError);
+      widget?.removeEventListener('keydown', preventImplicitSubmit);
+      widget?.remove();
+      widgetRef.current = null;
+    };
+  }, [searchAttempt, searchId, searchErrorId]);
+
+  useEffect(() => {
+    if (!existingPlaceId || !googleStopMapsConfigured || ignoreSavedPlace.current) return undefined;
+
+    let active = true;
     if (
       restoration.current?.id !== existingPlaceId ||
       restoration.current.attempt !== restoreAttempt
@@ -134,202 +199,156 @@ export function GoogleStopLocation({
         pending: loadGoogleStopPlace(existingPlaceId),
       };
     }
-    restoration.current.pending
-      .then((place) => {
-        if (cancelled || request !== detailRequest.current) return;
-        if (!userEditedSearch.current) setInput(place.label);
-        resolvePlace.current(place);
-      })
-      .catch(() => {
-        if (!cancelled && request === detailRequest.current) setRestoreFailed(true);
-      })
-      .finally(() => {
-        if (!cancelled && request === detailRequest.current) setRestoring(false);
-      });
+    restoration.current.pending.then(
+      (place) => {
+        if (!active || ignoreSavedPlace.current) return;
+        linkedLabel.current = place.label;
+        const widget = widgetRef.current;
+        if (widget && !widget.value) widget.value = place.label;
+        callbacks.current.onResolve(place);
+        setRestoreStatus('idle');
+      },
+      () => {
+        if (active && !ignoreSavedPlace.current) setRestoreStatus('failed');
+      }
+    );
     return () => {
-      cancelled = true;
+      active = false;
     };
   }, [existingPlaceId, restoreAttempt]);
 
-  useEffect(() => {
-    if (!googleStopMapsConfigured || !searchOpen) return undefined;
-
-    let cancelled = false;
-    const timer = window.setTimeout(async () => {
-      try {
-        session.current ??= createGoogleStopSearch();
-        const find = await session.current;
-        if (cancelled) return;
-        const options = await find(normalizedQuery);
-        if (!cancelled) setSearch({ query: normalizedQuery, options });
-      } catch {
-        if (!cancelled) {
-          session.current = null;
-          setSearch({ query: normalizedQuery, options: [], failed: true });
-        }
-      }
-    }, searchDelay);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [normalizedQuery, searchAttempt, searchOpen]);
-
-  const setSelectionLoading = (loading: boolean) => {
-    setSelecting(loading);
-    onSelectionLoadingChange?.(loading);
-  };
-
-  const selectLocation = async (suggestion: StopPlaceSuggestion) => {
-    detailRequest.current += 1;
-    const request = detailRequest.current;
-    session.current = null;
-    setQuery('');
-    setSearch(null);
-    setOpen(false);
-    setSelectionError('');
-    setRestoreFailed(false);
-    setRestoring(false);
-    setSelectionLoading(true);
-    try {
-      const place = await suggestion.getDetails();
-      if (request !== detailRequest.current) return;
-      setInput(place.label);
-      setSelectedLocation(true);
-      onSelect(place);
-    } catch {
-      if (request !== detailRequest.current) return;
-      setSelectionError(
-        'Could not load that location. Search again or enter the details manually.'
-      );
-    } finally {
-      if (request === detailRequest.current) setSelectionLoading(false);
-    }
-  };
-
   const clearLocation = () => {
-    detailRequest.current += 1;
-    userEditedSearch.current = true;
-    session.current = null;
-    setInput('');
-    setQuery('');
-    setSearch(null);
-    setOpen(false);
+    selectionRequest.current += 1;
+    ignoreSavedPlace.current = true;
+    linkedLabel.current = '';
+    if (widgetRef.current) {
+      widgetRef.current.value = '';
+      widgetRef.current.focus();
+    }
     setSelectedLocation(false);
-    setSelectionError('');
-    setRestoreFailed(false);
-    setRestoring(false);
-    setSelectionLoading(false);
-    if (selectedLocation) onClear();
+    setSelectionFailed(false);
+    setRestoreStatus('idle');
+    setSelecting(false);
+    onSelectionLoadingChange?.(false);
+    onClear();
   };
+  const clearSelection = selectedLocation && (
+    <Tooltip title="Clear selected location">
+      <span>
+        <IconButton
+          type="button"
+          aria-label="Clear selected location"
+          onClick={clearLocation}
+          disabled={disabled}
+          sx={{ width: 44, height: 44 }}
+        >
+          <Iconify icon={GlobalIcons.cancel} />
+        </IconButton>
+      </span>
+    </Tooltip>
+  );
 
   if (!googleStopMapsConfigured) {
     return (
-      <Stack spacing={1} alignItems="flex-start">
+      <Stack spacing={1}>
         <TextField
           fullWidth
           size="small"
-          label={searchLabel}
+          placeholder={searchPlaceholder}
+          error={Boolean(error)}
+          helperText={error}
+          slotProps={{
+            htmlInput: { 'aria-label': searchLabel },
+            input: selectedLocation
+              ? { endAdornment: <InputAdornment position="end">{clearSelection}</InputAdornment> }
+              : undefined,
+          }}
           disabled
-          helperText="Google Maps search is unavailable. You can enter location details manually."
         />
-        {selectedLocation && (
-          <Button size="small" variant="outlined" onClick={clearLocation} disabled={disabled}>
-            Remove saved Google Maps location
-          </Button>
-        )}
+        <Typography variant="caption" color="text.secondary">
+          Google Maps search is unavailable. Contact your administrator to configure it.
+        </Typography>
       </Stack>
     );
   }
 
   return (
     <Stack spacing={1.5}>
-      <Autocomplete
-        size="small"
-        options={currentSearch?.options ?? []}
-        value={null}
-        inputValue={input}
-        open={searchOpen}
-        onOpen={() => setOpen(true)}
-        onClose={(_event, reason) => {
-          if (reason === 'blur' || reason === 'escape') session.current = null;
-          setOpen(false);
+      <Stack
+        direction="row"
+        spacing={0.5}
+        alignItems="center"
+        sx={{
+          display: searchStatus === 'failed' && !selectedLocation ? 'none' : undefined,
+          position: 'relative',
+          zIndex: 1,
         }}
-        disabled={disabled}
-        clearOnBlur={false}
-        forcePopupIcon={false}
-        loading={searching}
-        noOptionsText={currentSearch?.failed ? 'Could not load suggestions.' : 'No places found.'}
-        getOptionLabel={(option) => option.label}
-        getOptionKey={(option) => option.id}
-        filterOptions={(options) => options}
-        slots={{ paper: GoogleSuggestionPaper }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') event.preventDefault();
-        }}
-        onInputChange={(_event, text, reason) => {
-          if (reason !== 'input') return;
-          userEditedSearch.current = true;
-          if (selecting) {
-            detailRequest.current += 1;
-            setSelectionLoading(false);
-          }
-          setInput(text);
-          const nextQuery = text.trim();
-          if (nextQuery !== normalizedQuery) {
-            setQuery(nextQuery);
-            setSearch(null);
-          }
-          setSelectionError('');
-          setOpen(true);
-          if (nextQuery.length < minimumQueryLength) session.current = null;
-        }}
-        onChange={(_event, suggestion) => {
-          if (suggestion) selectLocation(suggestion);
-        }}
-        renderInput={(params) => (
-          <TextField
-            {...params}
-            label={searchLabel}
-            placeholder="Search for a place or address"
-            helperText={restoring || selecting ? 'Loading location details…' : undefined}
-            slotProps={{
-              inputLabel: params.InputLabelProps,
-              htmlInput: params.inputProps,
-              input: {
-                ...params.InputProps,
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Iconify icon={GlobalIcons.search} />
-                  </InputAdornment>
-                ),
-                endAdornment: (
-                  <>
-                    {(searching || selecting || restoring) && (
-                      <CircularProgress size={16} aria-label="Loading Google Maps location" />
-                    )}
-                    {(input || selectedLocation) && (
-                      <IconButton
-                        type="button"
-                        size="small"
-                        aria-label="Clear Google Maps location"
-                        disabled={disabled}
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={clearLocation}
-                      >
-                        <Iconify icon={GlobalIcons.cancel} />
-                      </IconButton>
-                    )}
-                    {params.InputProps.endAdornment}
-                  </>
-                ),
-              },
-            }}
+      >
+        <Box
+          ref={widgetHost}
+          hidden={searchStatus !== 'ready'}
+          sx={(theme) => ({
+            flex: 1,
+            minWidth: 0,
+            '& > gmp-place-autocomplete': {
+              display: 'block',
+              width: 1,
+              maxWidth: 1,
+              minWidth: 0,
+              minHeight: 0,
+              height: { xs: 44, sm: 38 },
+              boxSizing: 'border-box',
+              fontFamily: theme.typography.fontFamily,
+              fontSize: theme.typography.body2.fontSize,
+              borderColor: error ? theme.palette.error.main : undefined,
+              colorScheme: 'light',
+              borderRadius: 1,
+              ...theme.applyStyles('dark', { colorScheme: 'dark' }),
+            },
+            '& > gmp-place-autocomplete::part(input)': {
+              boxSizing: 'border-box',
+              minHeight: 0,
+              height: { xs: 42, sm: 36 },
+              py: 0,
+              ...(selectedLocation && { paddingInlineEnd: theme.spacing(5) }),
+            },
+          })}
+        />
+        {searchStatus === 'loading' && (
+          <Skeleton
+            variant="rounded"
+            aria-label="Loading Google Maps search"
+            sx={{ flex: 1, height: { xs: 44, sm: 38 } }}
           />
         )}
-      />
-      {currentSearch?.failed && (
+        {clearSelection && (
+          <Box
+            sx={
+              searchStatus === 'ready'
+                ? {
+                    position: 'absolute',
+                    insetInlineEnd: 0,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                  }
+                : undefined
+            }
+          >
+            {clearSelection}
+          </Box>
+        )}
+      </Stack>
+      {error && (
+        <FormHelperText id={searchErrorId} error>
+          {error}
+        </FormHelperText>
+      )}
+      {(selecting || restoreStatus === 'loading') && (
+        <Typography variant="caption" color="text.secondary" role="status">
+          Loading location details…
+        </Typography>
+      )}
+      {searchStatus === 'failed' && (
         <Alert
           severity="warning"
           action={
@@ -337,21 +356,20 @@ export function GoogleStopLocation({
               type="button"
               size="small"
               color="inherit"
-              disabled={disabled}
+              disabled={disabled || selecting}
               onClick={() => {
-                setSearch(null);
+                setSearchStatus('loading');
                 setSearchAttempt((attempt) => attempt + 1);
-                setOpen(true);
               }}
             >
               Retry
             </Button>
           }
         >
-          Location search is unavailable. Try again or enter details manually.
+          Google Maps search is unavailable. Try again.
         </Alert>
       )}
-      {restoreFailed && (
+      {restoreStatus === 'failed' && (
         <Alert
           severity="warning"
           action={
@@ -361,8 +379,7 @@ export function GoogleStopLocation({
               color="inherit"
               disabled={disabled}
               onClick={() => {
-                setRestoreFailed(false);
-                setRestoring(true);
+                setRestoreStatus('loading');
                 setRestoreAttempt((attempt) => attempt + 1);
               }}
             >
@@ -373,11 +390,13 @@ export function GoogleStopLocation({
           Could not load the saved Google Maps location. Search to choose another location.
         </Alert>
       )}
-      {selectionError && <Alert severity="warning">{selectionError}</Alert>}
+      {selectionFailed && (
+        <Alert severity="warning">Could not load that location. Search and select it again.</Alert>
+      )}
       {coordinates ? (
-        <GoogleStopMap coordinates={coordinates} />
+        <GoogleStopMap id={previewId} coordinates={coordinates} expanded={expanded} />
       ) : (
-        <Box sx={{ p: 2, borderRadius: 1, bgcolor: 'background.neutral' }}>
+        <Box id={previewId} sx={{ p: 2, borderRadius: 1, bgcolor: 'background.neutral' }}>
           <Typography variant="body2" color="text.secondary">
             Select a location to preview it on the map.
           </Typography>
@@ -387,7 +406,15 @@ export function GoogleStopLocation({
   );
 }
 
-function GoogleStopMap({ coordinates }: { coordinates: StopMapCoordinates }) {
+function GoogleStopMap({
+  id,
+  coordinates,
+  expanded,
+}: {
+  id?: string;
+  coordinates: StopMapCoordinates;
+  expanded: boolean;
+}) {
   const container = useRef<HTMLDivElement>(null);
   const controls = useRef<ReturnType<Awaited<ReturnType<typeof loadGoogleStopMap>>> | null>(null);
   const [initialPosition] = useState(coordinates);
@@ -431,13 +458,17 @@ function GoogleStopMap({ coordinates }: { coordinates: StopMapCoordinates }) {
 
   return (
     <Box
+      id={id}
       role="region"
       aria-label="Google Maps stop preview"
       sx={{
         position: 'relative',
-        height: { xs: 180, sm: 220 },
+        height: expanded
+          ? { xs: 260, sm: 320, md: 'clamp(235px, 36dvh, 340px)' }
+          : { xs: 180, sm: 220, md: 'clamp(170px, 27dvh, 250px)' },
         borderRadius: 1,
         overflow: 'hidden',
+        isolation: 'isolate',
         bgcolor: 'background.neutral',
       }}
     >

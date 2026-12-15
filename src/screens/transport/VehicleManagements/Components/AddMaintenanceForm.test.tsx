@@ -97,12 +97,16 @@ it('suggests the earliest interval, then saves the staff-entered date', async ()
     target: { value: serviceDate.add(1, 'day').format('YYYY-MM-DD') },
   });
   expect(nextDateField).toHaveValue(manualDate);
+  fireEvent.change(screen.getByRole('textbox', { name: 'Service cost' }), {
+    target: { value: '0' },
+  });
 
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
   await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
   const { body } = save.mock.calls[0][0];
   expect(body.get('nextServiceDate')).toBe(manualDate);
   expect(body.get('serviceType')).toBe('Oil change, General service');
+  expect(body.get('cost')).toBe('0');
 });
 
 it('keeps an explicitly cleared suggestion blank', async () => {
@@ -129,4 +133,5 @@ it('keeps an explicitly cleared suggestion blank', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
   await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
   expect(save.mock.calls[0][0].body.has('nextServiceDate')).toBe(false);
+  expect(save.mock.calls[0][0].body.has('cost')).toBe(false);
 });

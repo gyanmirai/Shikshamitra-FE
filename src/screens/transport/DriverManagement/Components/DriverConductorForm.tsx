@@ -1,226 +1,435 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
+import type {
+  StaffOption,
+  StaffDocumentRequirement,
+} from 'src/redux/transport/vehicle-management/driver-conductor-api';
 
 import dayjs from 'dayjs';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
+import { useState, useCallback } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
+import { DatePicker } from '@mui/x-date-pickers';
+import { skipToken } from '@reduxjs/toolkit/query';
+import { Grid, Alert, TextField } from '@mui/material';
+import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
-import { useGetEmployeeQuery } from 'src/redux/hr/employeeApi';
 import ShakingTextField from 'src/components/shaking-text-field';
-import { DialogScrollContent } from 'src/components/customDialog';
-import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
-import { Grid, Button, MenuItem, TextField, Autocomplete, DialogActions } from '@mui/material';
+import { FormSectionCard } from 'src/components/form-section-card';
+import { useFormikErrorFocus } from 'src/hooks/use-formik-error-focus';
+import NumericFormatCustom from 'src/components/custom-numeric-format';
+import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
+import {
+  parseApiProblemDetail,
+  isApiProblemCodeMessage,
+  isGenericApiProblemMessage,
+} from 'src/utils/api-problem-details';
 import {
   useAddDriverConductorMutation,
   useUpdateDriverConductorMutation,
+  useGetTransportStaffEmployeeDocumentsQuery,
+  useLazyGetTransportStaffEmployeeOptionsQuery,
+  useUploadTransportStaffEmployeeDocumentMutation,
 } from 'src/redux/transport/vehicle-management/driver-conductor-api';
 
-import { driverConductorValidationSchema } from './DriverManagementValidation';
+import StaffDocumentsSection from './StaffDocumentsSection';
+import { getStaffDocumentFileError } from './staff-document-upload';
+import { TransportFormDrawer } from '../../components/transport-form-drawer';
 import { getDriverConductorInitialValues } from './DriverManagementInitialValues';
+import {
+  normalizeDriverLicence,
+  licenceExpiryPastMessage,
+  driverConductorValidationSchema,
+} from './DriverManagementValidation';
 
-import type { IDriverConductorFormProps } from './type';
+import type { IDriverConductor } from './type';
+import type { DriverConductorValues } from './DriverManagementInitialValues';
 
-const getEmployeeLabel = (employee: any) => {
-  if (!employee) return '';
-  const name = employee.fullName || employee.employeeName || employee.name || '';
-  const code = employee.employeeIdentifier || employee.employeeCode || '';
-  return code ? `${name || code} (${code})` : name;
-};
+const roles = [
+  { label: 'Driver', value: 0 },
+  { label: 'Conductor', value: 1 },
+];
+const employeePageSize = 20;
+const pairSize = { xs: 12, sm: 6 } as const;
 
-const DriverConductorForm: React.FC<IDriverConductorFormProps> = ({ onClose, editData }) => {
-  const { currentMedium } = useSelector((state: RootState) => state.globalState);
-  const { data: employeeData } = useGetEmployeeQuery({ page: 1, pageSize: 100 });
-  const [createStaff, { isLoading: isCreating }] = useAddDriverConductorMutation();
-  const [updateStaff, { isLoading: isUpdating }] = useUpdateDriverConductorMutation();
-  const employeeOptions = employeeData?.items || employeeData?.data || [];
+function saveErrorMessage(error: unknown, fallback: string) {
+  const { detail } = parseApiProblemDetail(error);
+  return !detail || isGenericApiProblemMessage(detail) || isApiProblemCodeMessage(detail)
+    ? fallback
+    : detail;
+}
 
-  const formik = useFormik({
-    initialValues: getDriverConductorInitialValues(editData),
-    validationSchema: driverConductorValidationSchema,
-    enableReinitialize: true,
-    onSubmit: async (values) => {
-      try {
-        const body = {
-          employeeId: values.employeeId,
-          role: Number(values.role),
-          licenseNo: values.licenceNo || null,
-          licenseExpiryDate: values.licenceExpiry
-            ? dayjs(values.licenceExpiry).toISOString()
-            : null,
-          experienceYears:
-            values.experienceYears === '' || values.experienceYears === null
-              ? null
-              : Number(values.experienceYears),
-          remarks: values.remarks || null,
-        };
-
-        if (editData?.id) {
-          await updateStaff({
-            staffId: editData.id,
-            academicMediumId: currentMedium?.id,
-            body,
-          }).unwrap();
-        } else {
-          await createStaff({
-            academicMediumId: currentMedium?.id,
-            body,
-          }).unwrap();
-        }
-
-        shikshaMitraToast.success({
-          message: editData
-            ? 'Transport staff updated successfully.'
-            : 'Transport staff created successfully.',
-        });
-        onClose(null, true);
-      } catch (error: any) {
-        shikshaMitraToast.error({
-          message: error?.data?.detail || error?.data?.message || 'Failed to save transport staff.',
-        });
-      }
-    },
-  });
-
-  const selectedEmployee =
-    employeeOptions.find((employee: any) => employee.id === formik.values.employeeId) ||
-    (editData
+export default function DriverConductorForm({
+  onClose,
+  editData,
+}: {
+  onClose: () => void;
+  editData?: IDriverConductor | null;
+}) {
+  const academicMediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
+  const [searchEmployees] = useLazyGetTransportStaffEmployeeOptionsQuery();
+  const [createStaff] = useAddDriverConductorMutation();
+  const [updateStaff] = useUpdateDriverConductorMutation();
+  const [uploadDocument] = useUploadTransportStaffEmployeeDocumentMutation();
+  const [savedStaffId, setSavedStaffId] = useState<string>();
+  const [fileErrors, setFileErrors] = useState<Record<string, string | undefined>>({});
+  const [selectedEmployee, setSelectedEmployee] = useState<StaffOption | null>(() =>
+    editData?.employeeGuid
       ? {
           id: editData.employeeGuid,
-          fullName: editData.name,
-          employeeIdentifier: editData.employeeId,
+          label: editData.employeeCode
+            ? `${editData.name} (${editData.employeeCode})`
+            : editData.name,
+          value: editData.employeeGuid,
         }
-      : null);
+      : null
+  );
+
+  const form = useFormik<DriverConductorValues>({
+    initialValues: getDriverConductorInitialValues(editData),
+    validationSchema: driverConductorValidationSchema,
+    onSubmit: async (values, helpers): Promise<void> => {
+      if (!academicMediumId) return;
+
+      if (
+        !savedStaffId &&
+        values.role === 0 &&
+        values.licenceExpiry?.isBefore(licenceMinDate, 'day') &&
+        !(
+          editData &&
+          values.role === initialValues.role &&
+          values.employeeId === initialValues.employeeId &&
+          normalizeDriverLicence(values.licenceNo) ===
+            normalizeDriverLicence(initialValues.licenceNo) &&
+          values.licenceExpiry.isSame(initialValues.licenceExpiry, 'day')
+        )
+      ) {
+        helpers.setFieldError('licenceExpiry', licenceExpiryPastMessage);
+        return;
+      }
+
+      const queuedFiles = Object.entries(values.files).filter(
+        (entry): entry is [string, File] => entry[1] instanceof File
+      );
+      const checklist = documents.currentData;
+      if (
+        queuedFiles.length &&
+        (!checklist?.canUpload || documents.isFetching || documents.isError)
+      ) {
+        shikshaMitraToast.error({
+          message: 'Could not confirm document upload access. Refresh the documents and try again.',
+        });
+        return;
+      }
+
+      const requirements = new Map(
+        checklist?.documents.map((document) => [document.documentTypeId, document])
+      );
+      const invalidFile = queuedFiles
+        .map(([id, file]) => {
+          const requirement = requirements.get(id);
+          const error =
+            requirement?.status === 'Missing'
+              ? getStaffDocumentFileError(file, requirement)
+              : undefined;
+          return { id, requirement, error };
+        })
+        .find(({ requirement, error }) => !requirement || error);
+      if (invalidFile) {
+        if (invalidFile.error)
+          setFileErrors((previous) => ({ ...previous, [invalidFile.id]: invalidFile.error }));
+        else
+          shikshaMitraToast.error({
+            message: 'The staff document checklist changed. Review it and try again.',
+          });
+        return;
+      }
+
+      let staffId = savedStaffId;
+      if (!staffId) {
+        try {
+          const keepLicence =
+            values.role === 0 ||
+            (editData?.role === 'Conductor' && editData.employeeGuid === values.employeeId);
+          const body = {
+            employeeId: values.employeeId,
+            role: values.role,
+            licenseNo: keepLicence ? values.licenceNo.trim() || null : null,
+            licenseExpiryDate:
+              keepLicence && values.licenceExpiry
+                ? `${values.licenceExpiry.format('YYYY-MM-DD')}T00:00:00Z`
+                : null,
+            experienceYears: values.experienceYears ? Number(values.experienceYears) : null,
+            remarks: values.remarks.trim() || null,
+          };
+          if (editData?.id) {
+            await updateStaff({ staffId: editData.id, academicMediumId, body }).unwrap();
+            staffId = editData.id;
+          } else {
+            const created = await createStaff({ academicMediumId, body }).unwrap();
+            staffId = created.id;
+          }
+        } catch (error) {
+          const { errorCode } = parseApiProblemDetail(error);
+          if (errorCode === 'TR:Staff:050009') {
+            helpers.setFieldError(
+              'licenceNo',
+              'This licence number is already used by another driver.'
+            );
+          } else if (errorCode === 'TR:Staff:050010') {
+            helpers.setFieldError('licenceExpiry', licenceExpiryPastMessage);
+          } else if (errorCode === 'TR:Staff:050011') {
+            helpers.setFieldError('licenceNo', 'Enter a licence number of 50 characters or fewer.');
+          } else {
+            shikshaMitraToast.error({
+              message: saveErrorMessage(error, 'Could not save transport staff. Try again.'),
+            });
+          }
+          return;
+        }
+      }
+
+      if (staffId && queuedFiles.length) {
+        setSavedStaffId(staffId);
+        const remainingFiles = { ...values.files };
+        // HR documents share an employee record. Wait for each write before starting the next.
+        // eslint-disable-next-line no-restricted-syntax
+        for (const [documentTypeId, file] of queuedFiles) {
+          const item = requirements.get(documentTypeId);
+          if (item?.status === 'Missing') {
+            try {
+              // eslint-disable-next-line no-await-in-loop
+              await uploadDocument({ academicMediumId, staffId, documentTypeId, file }).unwrap();
+            } catch (error) {
+              // eslint-disable-next-line no-await-in-loop
+              await helpers.setFieldValue('files', remainingFiles, false);
+              const message = saveErrorMessage(error, `Could not upload ${item.name}. Try again.`);
+              setFileErrors((previous) => ({ ...previous, [documentTypeId]: message }));
+              shikshaMitraToast.error({ message: `Staff details were saved. ${message}` });
+              if (scope?.staffId === staffId && !scope.employeeId) documents.refetch();
+              return;
+            }
+          }
+          delete remainingFiles[documentTypeId];
+        }
+      }
+
+      shikshaMitraToast.success({
+        message: editData || savedStaffId ? 'Transport staff saved.' : 'Transport staff added.',
+      });
+      onClose();
+    },
+  });
+  useFormikErrorFocus(form);
+
+  const { initialValues, values, isSubmitting } = form;
+  const matchesSavedSelection =
+    values.employeeId === initialValues.employeeId && values.role === initialValues.role;
+  const checklistStaffId = savedStaffId ?? (matchesSavedSelection ? editData?.id : undefined);
+  const scope =
+    academicMediumId && (checklistStaffId || values.employeeId)
+      ? checklistStaffId
+        ? { academicMediumId, staffId: checklistStaffId }
+        : {
+            academicMediumId,
+            employeeId: values.employeeId,
+            role: values.role,
+            staffId: editData?.id,
+          }
+      : undefined;
+  const documents = useGetTransportStaffEmployeeDocumentsQuery(scope ?? skipToken);
+  const licenceMinDate = dayjs(documents.currentData?.schoolDate).startOf('day');
+  const fetchEmployees = useCallback(
+    async (search: string, pageNumber: number) => {
+      if (!academicMediumId) return { data: [], hasMore: false };
+      return searchEmployees(
+        {
+          academicMediumId,
+          role: values.role,
+          staffId: editData?.id,
+          search,
+          pageNumber,
+          pageSize: employeePageSize,
+        },
+        true
+      ).unwrap();
+    },
+    [academicMediumId, editData?.id, searchEmployees, values.role]
+  );
+  const hasFiles = Object.values(values.files).some(Boolean);
+  const dirty = savedStaffId ? hasFiles : form.dirty;
+  const showDriverLicence = values.role === 0;
+
+  function changeSelection<K extends 'employeeId' | 'role'>(
+    key: K,
+    value: DriverConductorValues[K]
+  ) {
+    if (values[key] === value) return;
+    if (hasFiles) {
+      shikshaMitraToast.info({
+        message: 'Selected files were cleared. Choose files for the current staff selection.',
+      });
+    }
+    setFileErrors({});
+    form.setValues({ ...values, [key]: value, files: {} });
+  }
+
+  const fileRejected = useCallback((document: StaffDocumentRequirement, message: string) => {
+    setFileErrors((previous) => ({ ...previous, [document.documentTypeId]: message }));
+  }, []);
+
+  const { setFieldValue } = form;
+  const changeFile = useCallback(
+    (document: StaffDocumentRequirement, file?: File) => {
+      const error = file && getStaffDocumentFileError(file, document);
+      setFileErrors((previous) => ({ ...previous, [document.documentTypeId]: error }));
+      if (!error)
+        setFieldValue('files', { ...values.files, [document.documentTypeId]: file }, false);
+    },
+    [setFieldValue, values.files]
+  );
+
+  const errorFor = (name: keyof Omit<DriverConductorValues, 'files'>) =>
+    form.touched[name] && typeof form.errors[name] === 'string' ? form.errors[name] : undefined;
+  const fieldProps = (name: keyof Omit<DriverConductorValues, 'files' | 'licenceExpiry'>) => ({
+    ...form.getFieldProps(name),
+    disabled: Boolean(savedStaffId),
+    size: 'small' as const,
+    fullWidth: true,
+    error: Boolean(errorFor(name)),
+    helperText: errorFor(name),
+  });
 
   return (
-    <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
-      <DialogScrollContent sx={{ p: 3 }}>
-        <Grid container spacing={2.5}>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <ShakingTextField error={!!(formik.touched.employeeId && formik.errors.employeeId)}>
-              <Autocomplete
-                options={employeeOptions}
+    <TransportFormDrawer
+      title={editData ? 'Edit Transport Staff' : 'Add Staff'}
+      description="Link a driver or conductor to an HR employee and review their documents."
+      dirty={dirty}
+      busy={isSubmitting}
+      wide
+      desktopMaxWidth={820}
+      submitDisabled={!academicMediumId || (hasFiles && documents.isFetching)}
+      submitLabel={savedStaffId && hasFiles ? 'Retry upload' : undefined}
+      onClose={onClose}
+      onSubmit={form.handleSubmit}
+    >
+      {!academicMediumId && (
+        <Alert severity="info">Select an academic medium to add transport staff.</Alert>
+      )}
+      <FormSectionCard
+        icon={GlobalIcons.studentProfile}
+        title="Staff Details"
+        descriptionTooltip="Choose the HR employee and their transport role."
+      >
+        <Grid container spacing={1}>
+          <Grid size={pairSize}>
+            <ShakingTextField error={Boolean(errorFor('employeeId'))}>
+              <PaginatedSearchSelect<StaffOption>
+                key={`${academicMediumId}:${values.role}`}
+                name="employeeId"
+                fullWidth
+                required
+                size="small"
+                label="Employee"
+                placeholder="Search by name or staff code"
+                disabled={!academicMediumId || Boolean(savedStaffId)}
                 value={selectedEmployee}
-                getOptionLabel={getEmployeeLabel}
-                isOptionEqualToValue={(option, value) => option?.id === value?.id}
-                onChange={(_, value) => {
-                  formik.setFieldValue('employeeId', value?.id || '');
+                fetchOptions={fetchEmployees}
+                filterOptions={(options) => options}
+                isOptionEqualToValue={(option, value) => option.id === value.id}
+                searchOnValueReset={false}
+                error={Boolean(errorFor('employeeId'))}
+                helperText={errorFor('employeeId')}
+                onBlur={() => form.setFieldTouched('employeeId', true)}
+                onChange={(_, option) => {
+                  setSelectedEmployee(option);
+                  changeSelection('employeeId', option?.id ?? '');
                 }}
-                renderInput={(params) => (
-                  <TextField
-                    {...params}
-                    label="Employee"
-                    size="small"
-                    error={!!(formik.touched.employeeId && formik.errors.employeeId)}
-                    helperText={formik.touched.employeeId && formik.errors.employeeId}
-                  />
-                )}
               />
             </ShakingTextField>
           </Grid>
-
-          <Grid size={{ xs: 12, md: 6 }}>
-            <TextField
-              select
-              fullWidth
-              size="small"
-              label="Role"
-              name="role"
-              value={formik.values.role}
-              onChange={formik.handleChange}
-              error={!!(formik.touched.role && formik.errors.role)}
-              helperText={formik.touched.role && formik.errors.role}
-            >
-              <MenuItem value={0}>Driver</MenuItem>
-              <MenuItem value={1}>Conductor</MenuItem>
-            </TextField>
+          <Grid size={pairSize}>
+            <ShakingTextField error={Boolean(errorFor('role'))}>
+              <CustomSelect
+                name="role"
+                label="Role"
+                size="small"
+                options={roles}
+                value={values.role}
+                disabled={Boolean(savedStaffId)}
+                formControlProps={{ fullWidth: true, required: true }}
+                error={Boolean(errorFor('role'))}
+                helperText={errorFor('role')}
+                onChange={(value) => changeSelection('role', Number(value) === 1 ? 1 : 0)}
+                onBlur={() => form.setFieldTouched('role', true)}
+              />
+            </ShakingTextField>
           </Grid>
-
-          <Grid size={{ xs: 12, md: 6 }}>
-            <TextField
-              fullWidth
-              size="small"
-              label="Licence No."
-              name="licenceNo"
-              value={formik.values.licenceNo}
-              onChange={formik.handleChange}
-              error={!!(formik.touched.licenceNo && formik.errors.licenceNo)}
-              helperText={formik.touched.licenceNo && formik.errors.licenceNo}
-            />
+          {showDriverLicence && (
+            <>
+              <Grid size={pairSize}>
+                <ShakingTextField error={Boolean(errorFor('licenceNo'))}>
+                  <TextField label="Licence number" required {...fieldProps('licenceNo')} />
+                </ShakingTextField>
+              </Grid>
+              <Grid size={pairSize}>
+                <ShakingTextField error={Boolean(errorFor('licenceExpiry'))}>
+                  <DatePicker
+                    label="Licence expiry"
+                    value={values.licenceExpiry}
+                    minDate={licenceMinDate}
+                    disabled={Boolean(savedStaffId)}
+                    onChange={(value) => form.setFieldValue('licenceExpiry', value)}
+                    slotProps={{
+                      textField: {
+                        name: 'licenceExpiry',
+                        size: 'small',
+                        fullWidth: true,
+                        required: true,
+                        onBlur: () => form.setFieldTouched('licenceExpiry', true),
+                        error: Boolean(errorFor('licenceExpiry')),
+                        helperText: errorFor('licenceExpiry'),
+                      },
+                    }}
+                  />
+                </ShakingTextField>
+              </Grid>
+            </>
+          )}
+          <Grid size={pairSize}>
+            <ShakingTextField error={Boolean(errorFor('experienceYears'))}>
+              <NumericFormatCustom
+                label="Experience (years)"
+                {...fieldProps('experienceYears')}
+                onChange={undefined}
+                onValueChange={({ value }, source) => {
+                  if (source.source === 'event') form.setFieldValue('experienceYears', value);
+                }}
+                prefix=""
+                thousandSeparator={false}
+                decimalScale={0}
+                roundToWholeRupees={false}
+              />
+            </ShakingTextField>
           </Grid>
-
-          <Grid size={{ xs: 12, md: 6 }}>
-            <TextField
-              fullWidth
-              size="small"
-              type="date"
-              label="Licence Expiry"
-              name="licenceExpiry"
-              value={
-                formik.values.licenceExpiry
-                  ? dayjs(formik.values.licenceExpiry).format('YYYY-MM-DD')
-                  : ''
-              }
-              onChange={formik.handleChange}
-              error={!!(formik.touched.licenceExpiry && formik.errors.licenceExpiry)}
-              helperText={formik.touched.licenceExpiry && (formik.errors.licenceExpiry as string)}
-              InputLabelProps={{ shrink: true }}
-            />
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 6 }}>
-            <TextField
-              fullWidth
-              size="small"
-              type="number"
-              label="Experience Years"
-              name="experienceYears"
-              value={formik.values.experienceYears}
-              onChange={formik.handleChange}
-              error={!!(formik.touched.experienceYears && formik.errors.experienceYears)}
-              helperText={formik.touched.experienceYears && formik.errors.experienceYears}
-            />
-          </Grid>
-
-          <Grid size={{ xs: 12 }}>
-            <TextField
-              fullWidth
-              multiline
-              minRows={2}
-              size="small"
-              label="Remarks"
-              name="remarks"
-              value={formik.values.remarks}
-              onChange={formik.handleChange}
-            />
+          <Grid size={pairSize}>
+            <ShakingTextField error={Boolean(errorFor('remarks'))}>
+              <TextField label="Remarks" multiline minRows={1} {...fieldProps('remarks')} />
+            </ShakingTextField>
           </Grid>
         </Grid>
-      </DialogScrollContent>
-
-      <DialogActions sx={{ p: 2.5, px: 3, borderTop: '1px solid', borderColor: 'divider' }}>
-        <Button
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          variant="outlined"
-          color="inherit"
-          onClick={() => onClose(null, false)}
-          sx={{ borderRadius: 1 }}
-        >
-          Cancel
-        </Button>
-        <Button
-          startIcon={<Iconify icon={GlobalIcons.submit} width={20} height={20} />}
-          variant="contained"
-          disabled={isCreating || isUpdating}
-          onClick={() => formik.handleSubmit()}
-          sx={{ borderRadius: 1, px: 3, boxShadow: 'none', '&:hover': { boxShadow: 'none' } }}
-        >
-          {isCreating || isUpdating ? 'Saving...' : 'Save'}
-        </Button>
-      </DialogActions>
-    </BackPopUpChecked>
+      </FormSectionCard>
+      <StaffDocumentsSection
+        scope={scope}
+        query={documents}
+        files={values.files}
+        fileErrors={fileErrors}
+        busy={isSubmitting}
+        onFileChange={changeFile}
+        onFileReject={fileRejected}
+      />
+    </TransportFormDrawer>
   );
-};
-
-export default DriverConductorForm;
+}

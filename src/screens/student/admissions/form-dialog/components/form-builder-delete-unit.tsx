@@ -12,9 +12,11 @@ type Props = {
   open?: boolean;
   onClose?: () => void;
   hideTrigger?: boolean;
+  registrationOnly?: boolean;
+  keepPlacedFields?: boolean;
 };
 
-export function FormBuilderDeleteUnit({ name, unit, onDelete, open, onClose, hideTrigger }: Props) {
+export function FormBuilderDeleteUnit({ name, unit, onDelete, open, onClose, hideTrigger, registrationOnly, keepPlacedFields }: Props) {
   const confirm = useBoolean();
   const close = onClose ?? confirm.onFalse;
   return (
@@ -32,9 +34,14 @@ export function FormBuilderDeleteUnit({ name, unit, onDelete, open, onClose, hid
       <ConfirmDialog
         open={open ?? confirm.value}
         onClose={close}
-        title={`Delete ${unit}?`}
+        title={registrationOnly ? 'Remove section from Registration?' : `Delete ${unit}?`}
         content={
-          <>
+          registrationOnly ? (
+            <>
+              Remove the empty <strong>{name}</strong> section from this Registration layout.
+              {keepPlacedFields && ' The fields already shown in other sections will stay there.'}
+            </>
+          ) : <>
             This removes <strong>{name}</strong> and all its{' '}
             {unit === 'step' ? 'sections and fields' : 'fields'} from this draft.
             {unit === 'section' &&
@@ -53,7 +60,7 @@ export function FormBuilderDeleteUnit({ name, unit, onDelete, open, onClose, hid
               onDelete();
             }}
           >
-            Delete
+            {registrationOnly ? 'Remove' : 'Delete'}
           </Button>
         }
       />

@@ -63,6 +63,178 @@ function renderCanvas(onlyBank = false) {
 }
 
 describe('FormBuilderCanvas section deletion', () => {
+  it('removes the empty Registration card when its saved fields already appear in the linked layout', async () => {
+    const user = userEvent.setup({ delay: null });
+    const form = getBlankAdmissionFormInitialValues(1);
+    const original = form.sections[0];
+    const inquiryId = 'approved-inquiry';
+    form.layoutType = 0;
+    form.inheritance = {
+      enabled: true,
+      sources: [{ inquiryFormDefinitionId: inquiryId, layouts: [], fieldMappings: [], requiredFieldIdentities: [] }],
+    };
+    form.sections = [{ ...original, fields: original.fields.map((field) => ({
+      ...field, inquirySectionPlacements: { [inquiryId]: 'INQUIRY_STUDENT' },
+    })) }];
+    const source = { id: 'inquiry-student', code: 'INQ_STUDENT', sourceSectionCode: 'INQUIRY_STUDENT',
+      name: 'Inquiry student details', displayOrder: 0, fields: [{
+        ...newField('inquiry-student', 0), label: 'Reference',
+        inheritedFrom: { inquiryFormDefinitionId: inquiryId, sourceFieldCode: 'REF', fieldIdentity: 'ref' },
+      }] };
+    const project = (draft: CreateUpdateAdmissionForm) => getInheritanceBuilderValues(
+      draft, { ...form, sections: [source, { ...original, fields: [] }] }, [original.id], [],
+      { inquiryFormDefinitionId: inquiryId }
+    );
+    render(
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <DndContext>
+          <Formik initialValues={form} onSubmit={() => undefined}>
+            {(formik) => (
+              <>
+                <FormBuilderCanvas
+                  formik={formik}
+                  effectiveForm={project(formik.values)}
+                  projectForm={project}
+                  selectedSectionId={original.id}
+                  selectedFieldId={null}
+                  newStepId={null}
+                  onNewStepReady={() => undefined}
+                  onSelect={() => undefined}
+                />
+                <output data-testid="registration-draft">{JSON.stringify(formik.values)}</output>
+              </>
+            )}
+          </Formik>
+        </DndContext>
+      </ThemeProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: `More Actions For ${original.name} Section` }));
+    await user.click(screen.getByRole('button', { name: `Delete ${original.name} Section` }));
+    const dialog = screen.getByRole('dialog', { name: 'Remove section from Registration?' });
+    expect(within(dialog).queryByRole('combobox')).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    expect(screen.queryByRole('heading', { name: original.name })).not.toBeInTheDocument();
+    const draft: CreateUpdateAdmissionForm = JSON.parse(screen.getByTestId('registration-draft').textContent!);
+    expect(draft.sections).toEqual(form.sections);
+    expect(draft.inheritance?.sources[0].removedEmptyRegistrationSectionCodes).toEqual([original.code]);
+    expect(project(draft).sections[0].fields).toHaveLength(original.fields.length + 1);
+    expect(project({ ...draft, inheritance: { ...draft.inheritance!, enabled: false } }).sections).toEqual(form.sections);
+  });
+
+  it('removes an empty Inquiry section through Registration metadata after a preview refresh', async () => {
+    const user = userEvent.setup({ delay: null });
+    const form = getBlankAdmissionFormInitialValues(1);
+    form.layoutType = 0;
+    form.inheritance = {
+      enabled: true,
+      sources: [{ inquiryFormDefinitionId: 'approved-inquiry', layouts: [], fieldMappings: [], requiredFieldIdentities: [] }],
+    };
+    const empty = { id: 'inquiry-details', code: 'INQ_SOURCE', sourceSectionCode: 'SOURCE',
+      name: 'Inquiry student details', displayOrder: 0, fields: [] };
+    const project = (draft: CreateUpdateAdmissionForm) => getInheritanceBuilderValues(
+      draft, form, form.sections.map((section) => section.id), [],
+      { inquiryFormDefinitionId: 'approved-inquiry', emptyInquirySections: [empty] }
+    );
+    render(
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <DndContext>
+          <Formik initialValues={form} onSubmit={() => undefined}>
+            {(formik) => (
+              <>
+                <FormBuilderCanvas
+                  formik={formik}
+                  effectiveForm={project(formik.values)}
+                  selectedSectionId={empty.id}
+                  selectedFieldId={null}
+                  newStepId={null}
+                  onNewStepReady={() => undefined}
+                  onSelect={() => undefined}
+                />
+                <output data-testid="registration-draft">{JSON.stringify(formik.values)}</output>
+              </>
+            )}
+          </Formik>
+        </DndContext>
+      </ThemeProvider>
+    );
+
+    const title = 'Inquiry student details';
+    expect(screen.getByRole('heading', { name: title })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: `More Actions For ${title} Section` }));
+    await user.click(screen.getByRole('button', { name: `Remove ${title} from Registration` }));
+    expect(screen.getByRole('dialog', { name: 'Remove section from Registration?' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(screen.queryByRole('heading', { name: title })).not.toBeInTheDocument();
+    const saved = JSON.parse(screen.getByTestId('registration-draft').textContent!);
+    expect(saved.sections).toEqual(form.sections);
+    expect(saved.inheritance.sources[0].removedEmptySectionCodes).toEqual(['SOURCE']);
+  });
+
+  it.each(['another step', 'no destination', 'conditional destination'] as const)(
+    'handles deletion of a visually empty section with %s', async (scenario) => {
+    const user = userEvent.setup({ delay: null });
+    const form = getBlankAdmissionFormInitialValues(1);
+    const original = form.sections[0];
+    const destination = {
+      ...original, id: 'other-section', code: 'OTHER_SECTION', name: 'Other details',
+      displayOrder: original.displayOrder + 1, fields: [], stepId: 'other-step', stepName: 'Other step',
+      visibilityRuleJson: scenario === 'conditional destination' ? '{"field":"STATUS","value":"active"}' : undefined,
+    };
+    form.layoutType = 1;
+    form.inheritance = { enabled: true, sources: [] };
+    form.sections = scenario === 'no destination' ? [original] : [original, destination];
+    render(
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <DndContext>
+          <Formik initialValues={form} onSubmit={() => undefined}>
+            {(formik) => (
+              <>
+                <FormBuilderCanvas
+                  formik={formik}
+                  effectiveForm={{
+                    ...formik.values,
+                    sections: formik.values.sections.map((section) =>
+                      section.id === original.id ? { ...section, fields: [] } : section
+                    ),
+                  }}
+                  selectedSectionId={original.id}
+                  selectedFieldId={null}
+                  newStepId={null}
+                  onNewStepReady={() => undefined}
+                  onSelect={() => undefined}
+                />
+                <output data-testid="base-draft">{JSON.stringify(formik.values)}</output>
+              </>
+            )}
+          </Formik>
+        </DndContext>
+      </ThemeProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'More Actions For Student Details Section' }));
+    await user.click(screen.getByRole('button', { name: 'Delete Student Details Section' }));
+    const moveDialog = screen.getByRole('dialog', { name: /Move Fields and Delete Section/ });
+    const submit = within(moveDialog).getByRole('button', { name: 'Move and delete' });
+    expect(submit).toBeDisabled();
+    if (scenario !== 'another step') {
+      expect(within(moveDialog).getByText('Add a Registration section to move these saved fields before deleting.')).toBeVisible();
+      await user.click(within(moveDialog).getByRole('button', { name: 'Cancel' }));
+      expect(JSON.parse(screen.getByTestId('base-draft').textContent!).sections).toEqual(form.sections);
+      expect(screen.queryByRole('heading', { name: 'Registration details' })).not.toBeInTheDocument();
+      return;
+    }
+    await user.click(within(moveDialog).getByRole('combobox', { name: /Destination section/ }));
+    await user.click(screen.getByRole('option', { name: 'Other details' }));
+    await user.click(submit);
+    const saved = JSON.parse(screen.getByTestId('base-draft').textContent!);
+    expect(saved.sections).toHaveLength(1);
+    expect(saved.sections[0].id).toBe(destination.id);
+    expect(saved.sections[0].fields.map(({ id }: { id: string }) => id)).toEqual(
+      original.fields.map(({ id }) => id)
+    );
+  }, 15000);
+
   it('removes Bank Details even when it is the only section in its step', async () => {
     const user = userEvent.setup();
     const { bank, retainedSection } = renderCanvas();
@@ -364,9 +536,7 @@ describe('combined Inquiry and Registration canvas', () => {
     expect(saved.inheritance.sources[0].stepNames.SOURCE_STEP).toBe('Student Information');
     expect(saved.sections).toHaveLength(1);
     expect(sources[0].stepName).toBe('Inquiry step');
-    expect(
-      screen.queryByRole('button', { name: /Reorder Inquiry question/ })
-    ).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Reorder Inquiry question/ })).toHaveLength(2);
     cleanup();
     renderCombinedCanvas(1, 1, saved);
     expect(screen.getByRole('button', { name: 'Student Information' })).toBeVisible();

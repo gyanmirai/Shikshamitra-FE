@@ -18,12 +18,6 @@ export const numberingCycles = [
   },
 ] as const;
 export const numberingYearLabels = ['No year', 'Calendar year', 'Academic year'] as const;
-export function describeNumberingFormat(
-  values: Pick<SaveAdmissionNumbering, 'prefix' | 'suffix' | 'separator' | 'yearFormat' | 'digits'>
-) {
-  const year = numberingYearLabels[values.yearFormat] ?? 'Unknown year';
-  return `Prefix: ${values.prefix || 'None'} · Year: ${year} · Digits: ${values.digits} · Separator: ${values.separator || 'None'} · Suffix: ${values.suffix || 'None'}`;
-}
 export const defaultNumbering: AdmissionNumbering = {
   expectedVersion: 0,
   prefix: 'APP',

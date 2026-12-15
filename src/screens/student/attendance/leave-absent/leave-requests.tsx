@@ -17,7 +17,6 @@ import { Editor } from 'src/components/editor';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { formatStr } from 'src/utils/format-time';
-import { formatStudentName } from 'src/utils/format-student-name';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { fileToBase64 } from 'src/utils/file-to-base64';
 import FileUploader from 'src/components/custom-upload';
@@ -29,16 +28,18 @@ import { hasGrantedPermission } from 'src/utils/permissions';
 import { editorClasses } from 'src/components/editor/classes';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import ShakingTextField from 'src/components/shaking-text-field';
+import { formatStudentName } from 'src/utils/format-student-name';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
-import React, { useId, useMemo, useState, useEffect } from 'react';
 import { FormSectionCard } from 'src/components/form-section-card';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { dateFormat, dateConvertor } from 'src/utils/dateConvertor';
 import { useLazyGetStudentsByDivisionQuery } from 'src/redux/student';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
+import React, { useId, useMemo, useState, useEffect, useCallback } from 'react';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import { parseApiProblemDetail, isGenericApiProblemMessage } from 'src/utils/api-problem-details';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import { useGetStudentAttendanceTypeQuery } from 'src/redux/student/attendance-type/attendance-type-api';
 import {
@@ -56,6 +57,7 @@ import {
   Chip,
   Grid,
   Card,
+  Alert,
   Stack,
   Button,
   Divider,
@@ -73,6 +75,7 @@ import {
 } from 'src/redux/student/student-leave/student-leave-api';
 
 import { LeaveRequestActions } from './leave-request-actions';
+import { SavedLeaveAttachment } from './saved-leave-attachment';
 import { useAttendanceContext } from '../setting/attendance-context';
 import {
   parseLeaveTableFilters,
@@ -81,6 +84,11 @@ import {
 
 import type { IFormValues, LeaveDecisionContext } from './type';
 
+const overlappingLeaveCode = 'StudentAttendance:OverlappingApprovedLeave';
+const overlapMessage = (detail: string) =>
+  detail && !isGenericApiProblemMessage(detail)
+    ? detail
+    : 'These dates overlap an approved leave. Please choose different dates.';
 const leaveAttachmentTypes: Readonly<Record<string, string>> = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -123,6 +131,11 @@ const LeaveAndAbsentScreen = ({
   const viewDialog = useBoolean();
   const [viewData, setViewData] = useState<any>(null);
   const [editingLeave, setEditingLeave] = useState<any>(null);
+  const { onTrue: openView } = viewDialog;
+  const showLeaveDetails = useCallback((row: LeaveDecisionContext) => {
+    setViewData(row);
+    openView();
+  }, [openView]);
 
   const [whichStatus, setWhichStatus] = useState<EmployeeLeaveStatusType | null>(null);
 
@@ -350,29 +363,30 @@ const LeaveAndAbsentScreen = ({
         isFilter: false,
         align: 'left',
         render(value, row) {
-          if (!canWrite || row.status !== EmployeeLeaveStatusType.Pending) return null;
           const student = row.studentName || 'student';
+          const canManage = canWrite && row.status === EmployeeLeaveStatusType.Pending;
           return (
             <LeaveRequestActions
               editDisabled={requiresMediumSelection}
               studentName={student}
-              onApprove={() => {
+              onView={() => showLeaveDetails(row)}
+              onApprove={canManage ? () => {
                 setDecisionLeave(row);
                 setWhichStatus(EmployeeLeaveStatusType.Approved);
                 setLeaveId(row.id);
                 confirmRejectDialog.onTrue();
-              }}
-              onReject={() => {
+              } : undefined}
+              onReject={canManage ? () => {
                 setDecisionLeave(row);
                 setWhichStatus(EmployeeLeaveStatusType.Rejected);
                 setLeaveId(row.id);
                 confirmRejectDialog.onTrue();
-              }}
-              onEdit={() => {
+              } : undefined}
+              onEdit={canManage ? () => {
                 if (requiresMediumSelection) return;
                 setEditingLeave(row);
                 dialog.onTrue();
-              }}
+              } : undefined}
             />
           );
         },
@@ -380,7 +394,7 @@ const LeaveAndAbsentScreen = ({
     ],
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [canWrite, requiresMediumSelection]
+    [canWrite, requiresMediumSelection, showLeaveDetails]
   );
 
   return (
@@ -527,10 +541,7 @@ const LeaveAndAbsentScreen = ({
         data={tableData || []}
         getRowAction={(row) => ({
           label: `View leave request for ${row.studentName || 'student'}`,
-          onClick: () => {
-            setViewData(row);
-            viewDialog.onTrue();
-          },
+          onClick: () => showLeaveDetails(row),
         })}
         serverSide
         serverSidePagination
@@ -606,6 +617,7 @@ const LeaveAndAbsentScreen = ({
         handleClose={() => handleClose(null, false)}
       >
         <LeaveAbsent
+          key={leaveId}
           handleClose={handleClose}
           leaveId={leaveId}
           status={whichStatus}
@@ -688,6 +700,7 @@ const LeaveRequestForm = ({
   const [division, setDivision] = useState<string>('');
   // State to store the selected student
   const [student, setStudent] = useState<IInquiryData | null>(null);
+  const [overlapError, setOverlapError] = useState('');
   // Selector to get the current board from Redux store
   const medium = selectedMedium;
 
@@ -736,10 +749,12 @@ const LeaveRequestForm = ({
   const [addLeaveRequest, { isLoading: addStudentLeaveLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useAddStudentLeaveMutation,
+    popupConfig: { error: false },
   });
   const [updateLeaveRequest, { isLoading: updateStudentLeaveLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useUpdateStudentLeaveMutation,
+    popupConfig: { error: false },
   });
 
   const form = useFormik<IFormValues>({
@@ -752,6 +767,7 @@ const LeaveRequestForm = ({
       rejectionReason: '',
       status: null,
       docs: null,
+      removeAttachment: false,
     },
     validationSchema: Yup.object({
       leaveType: Yup.string().required('Leave type is required'),
@@ -809,6 +825,7 @@ const LeaveRequestForm = ({
       ),
     }),
     onSubmit: async (val) => {
+      setOverlapError('');
       try {
         let attachmentFields;
         if (val.docs) {
@@ -848,7 +865,10 @@ const LeaveRequestForm = ({
             : { endDate: null }),
         };
         if (editData?.id) {
-          await updateLeaveRequest({ id: editData.id, data: payload }).unwrap();
+          await updateLeaveRequest({
+            id: editData.id,
+            data: { ...payload, removeAttachment: val.removeAttachment && !val.docs },
+          }).unwrap();
         } else {
           if (!student?.studentId) return;
           await addLeaveRequest({ studentId: student.studentId, ...payload }).unwrap();
@@ -857,10 +877,15 @@ const LeaveRequestForm = ({
           message: editData ? 'Leave request updated.' : 'Leave request submitted as pending.',
         });
         handleClose(null, true);
-      } catch (err) {
-        shikshaMitraToast.error({
-          message: (err as any)?.data?.detail || 'Leave request could not be saved. Please retry.',
-        });
+      } catch (error) {
+        const problem = parseApiProblemDetail(error);
+        if (problem.errorCode === overlappingLeaveCode) {
+          setOverlapError(overlapMessage(problem.detail));
+        } else {
+          shikshaMitraToast.error({
+            message: problem.detail || 'Leave request could not be saved. Please retry.',
+          });
+        }
       }
     },
   });
@@ -882,7 +907,6 @@ const LeaveRequestForm = ({
           {editData && (
             <Typography variant="subtitle2" sx={{ mb: 2 }}>
               Student: {editData.studentName}
-              {editData.hasAttachment && !values.docs ? ' · Existing attachment retained' : ''}
             </Typography>
           )}
           {!editData && (
@@ -904,6 +928,7 @@ const LeaveRequestForm = ({
                     onChange={(value: any) => {
                       setOrganization(value || '');
                       setStudent(null);
+                      setOverlapError('');
                     }}
                     formControlProps={{ sx: { width: '100%' } }}
                   />
@@ -920,6 +945,7 @@ const LeaveRequestForm = ({
                     onChange={(value: any) => {
                       setClass(value || '');
                       setStudent(null);
+                      setOverlapError('');
                     }}
                     formControlProps={{ sx: { width: '100%' } }}
                   />
@@ -936,6 +962,7 @@ const LeaveRequestForm = ({
                     onChange={(value: any) => {
                       setDivision(value || '');
                       setStudent(null);
+                      setOverlapError('');
                     }}
                     formControlProps={{ sx: { width: '100%' } }}
                   />
@@ -999,6 +1026,7 @@ const LeaveRequestForm = ({
                       minChars={0}
                       onChange={(_, value: any) => {
                         setStudent(value?.originalData || null);
+                        setOverlapError('');
                       }}
                       fullWidth
                       sx={{ width: '100%' }}
@@ -1048,6 +1076,7 @@ const LeaveRequestForm = ({
                     sx={{ height: 40, minHeight: 40 }}
                     aria-pressed={values.isHalfDay}
                     onClick={() => {
+                      setOverlapError('');
                       setFieldValue('isHalfDay', !values.isHalfDay);
                       if (!values.isHalfDay) setFieldValue('endDate', null);
                     }}
@@ -1062,7 +1091,10 @@ const LeaveRequestForm = ({
                     <DatePicker
                       label={values.isHalfDay ? 'Date' : 'Start date'}
                       value={values.startDate}
-                      onChange={(value) => setFieldValue('startDate', value)}
+                      onChange={(value) => {
+                        setOverlapError('');
+                        setFieldValue('startDate', value);
+                      }}
                       format={formatStr.split.date}
                       minDate={dayjs(currentYear?.startDate)}
                       maxDate={dayjs(currentYear?.endDate)}
@@ -1090,7 +1122,10 @@ const LeaveRequestForm = ({
                         minDate={dayjs(currentYear?.startDate)}
                         maxDate={dayjs(currentYear?.endDate)}
                         disablePast={!editData}
-                        onChange={(value) => setFieldValue('endDate', value)}
+                        onChange={(value) => {
+                          setOverlapError('');
+                          setFieldValue('endDate', value);
+                        }}
                         slotProps={{
                           textField: {
                             required: true,
@@ -1102,6 +1137,12 @@ const LeaveRequestForm = ({
                         }}
                       />
                     </ShakingTextField>
+                  </Grid>
+                )}
+
+                {overlapError && (
+                  <Grid size={12}>
+                    <Alert severity="error">{overlapError}</Alert>
                   </Grid>
                 )}
 
@@ -1156,13 +1197,26 @@ const LeaveRequestForm = ({
                   <Typography id={supportingDocumentLabelId} variant="subtitle2" sx={{ mb: 1 }}>
                     Supporting document
                   </Typography>
+                  {editData?.hasAttachment && !values.removeAttachment && !values.docs && (
+                    <Box sx={{ mb: 1 }}>
+                      <SavedLeaveAttachment
+                        leaveId={editData.id}
+                        fileName={editData.attachmentFileName}
+                        size={editData.attachmentSize}
+                        disabled={isSaving}
+                        onRemove={() => setFieldValue('removeAttachment', true)}
+                      />
+                    </Box>
+                  )}
                   <FileUploader
                     value={values.docs ?? undefined}
                     multiple={false}
                     onChange={(value) =>
                       setFieldValue('docs', value instanceof File ? value : null)
                     }
-                    primaryText="Choose supporting document"
+                    primaryText={editData?.hasAttachment && !values.removeAttachment
+                      ? 'Choose replacement document'
+                      : 'Choose supporting document'}
                     disabled={isSaving}
                     parentsProps={{ role: 'group', 'aria-labelledby': supportingDocumentLabelId }}
                     dragProps={{ 'aria-describedby': supportingDocumentHelpId }}
@@ -1224,6 +1278,7 @@ const LeaveAbsent = ({
   leaveId: string;
   onBusyChange: (busy: boolean) => void;
 }) => {
+  const [overlapError, setOverlapError] = useState('');
   /**
    * Custom hook for managing leave status changes
    * Uses mutation to update leave request status in the backend
@@ -1232,10 +1287,12 @@ const LeaveAbsent = ({
   const [approveStudentLeave, { isLoading: isApproveLeaveLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useApproveStudentLeaveMutation,
+    popupConfig: { error: false },
   });
   const [rejectStudentLeave, { isLoading: isRejectLeaveLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useRejectStudentLeaveMutation,
+    popupConfig: { error: false },
   });
 
   const busy = isApproveLeaveLoading || isRejectLeaveLoading;
@@ -1254,6 +1311,7 @@ const LeaveAbsent = ({
           : Yup.string(),
     }),
     async onSubmit() {
+      setOverlapError('');
       try {
         if (status === EmployeeLeaveStatusType.Approved) {
           await approveStudentLeave({
@@ -1279,7 +1337,14 @@ const LeaveAbsent = ({
           message: `Leave Request ${EmployeeLeaveStatusType[status as EmployeeLeaveStatusType]} successfully`,
         });
       } catch (error) {
-        console.error('Error submitting form:', error);
+        const problem = parseApiProblemDetail(error);
+        if (problem.errorCode === overlappingLeaveCode) {
+          setOverlapError(overlapMessage(problem.detail));
+        } else {
+          shikshaMitraToast.error({
+            message: problem.detail || 'The leave decision could not be saved. Please retry.',
+          });
+        }
       }
     },
   });
@@ -1306,6 +1371,17 @@ const LeaveAbsent = ({
                 ? ` – ${dayjs(requestData.endDate).format(formatStr.split.date)}`
                 : ''}
             </Typography>
+            {requestData?.hasAttachment && (
+              <Box sx={{ mb: 2 }}>
+                <SavedLeaveAttachment
+                  leaveId={leaveId}
+                  fileName={requestData.attachmentFileName}
+                  size={requestData.attachmentSize}
+                  disabled={busy}
+                />
+              </Box>
+            )}
+            {overlapError && <Alert severity="error" sx={{ mb: 2 }}>{overlapError}</Alert>}
             <ShakingTextField error={Boolean(touched.remarks && errors.remarks)}>
               <TextField
                 disabled={busy}
@@ -1469,6 +1545,24 @@ const StudentLeaveViewDetail = ({ data }: { data: any }) => {
         </Stack>
       </FormSectionCard>
 
+      {data.hasAttachment && (
+        <>
+          <Divider />
+          <FormSectionCard
+            title="Supporting document"
+            icon={GlobalIcons.documentIcon}
+            descriptionTooltip="The supporting file attached to this leave request."
+            titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
+          >
+            <SavedLeaveAttachment
+              leaveId={data.id}
+              fileName={data.attachmentFileName}
+              size={data.attachmentSize}
+            />
+          </FormSectionCard>
+        </>
+      )}
+
       {plainDescription && (
         <>
           <Divider />
@@ -1501,29 +1595,6 @@ const StudentLeaveViewDetail = ({ data }: { data: any }) => {
         </>
       )}
 
-      {data.attachmentUrl && (
-        <>
-          <Divider />
-          <FormSectionCard
-            title="Attachment"
-            icon={GlobalIcons.documentIcon}
-            descriptionTooltip="The supporting file attached to this leave request."
-            titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
-          >
-            <Button
-              component="a"
-              href={data.attachmentUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              variant="outlined"
-              size="small"
-              startIcon={<Iconify icon="mdi:paperclip" width={16} />}
-            >
-              View attachment
-            </Button>
-          </FormSectionCard>
-        </>
-      )}
     </Stack>
   );
 };

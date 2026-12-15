@@ -3,6 +3,7 @@ import type {
   ScheduledTrip,
   buildTripPayload,
   RouteDetailsValues,
+  RouteServiceDirection,
 } from 'src/screens/transport/RouteManagement/route-planning-model';
 
 import { transportType } from 'src/redux/tagTypes';
@@ -18,7 +19,11 @@ type TripWrite = RouteScope & {
   body: ReturnType<typeof buildTripPayload> & { concurrencyStamp?: string };
 };
 type DraftResult = { id: string };
-type DraftRouteDetails = RouteDetailsValues & { startPoint: string; endPoint: string };
+type DraftRouteDetails = RouteDetailsValues & {
+  startPoint: string;
+  endPoint: string;
+  serviceDirection?: RouteServiceDirection;
+};
 type StopOption = {
   id: string;
   stopName: string;

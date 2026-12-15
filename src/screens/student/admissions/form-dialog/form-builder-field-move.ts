@@ -8,7 +8,7 @@ import { isLockedInquiryField } from './inquiry-default-fields';
 import { getSectionStepId, getAdmissionFormStepGroups } from './form-step-groups';
 
 export function getInquirySectionSourceId(section: AdmissionFormSection) {
-  return section.fields.find((field) => field.inheritedFrom)?.inheritedFrom
+  return section.sourceInquiryFormDefinitionId ?? section.fields.find((field) => field.inheritedFrom)?.inheritedFrom
     ?.inquiryFormDefinitionId;
 }
 

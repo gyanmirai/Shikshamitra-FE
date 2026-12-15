@@ -12,18 +12,23 @@ import {
 } from 'src/redux/transport/vehicle-management/stop-management-api';
 
 import { buildStopSaveBody } from '../Components/stop-save-body';
-import { stopManagementValidationSchema } from '../Components/StopManagementValidation';
 import { getStopManagementInitialValues } from '../Components/StopManagementInitialValuse';
+import {
+  stopManagementValidationSchema,
+  googleStopManagementValidationSchema,
+} from '../Components/StopManagementValidation';
 
 import type { IStopData, IStopPayload } from '../Components/type';
 
 export function useStopEditor({
   stop,
   stopName,
+  googleSearch = false,
   onSaved,
 }: {
   stop?: IStopData | null;
   stopName?: string;
+  googleSearch?: boolean;
   onSaved: (saved: IStopData) => void;
 }) {
   const mediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
@@ -32,7 +37,9 @@ export function useStopEditor({
   const saving = useRef(false);
   const form = useFormik<IStopPayload>({
     initialValues: getStopManagementInitialValues(stopName, stop),
-    validationSchema: stopManagementValidationSchema,
+    validationSchema: googleSearch
+      ? googleStopManagementValidationSchema
+      : stopManagementValidationSchema,
     onSubmit: async (values) => {
       if (!mediumId || saving.current) return;
       saving.current = true;
@@ -45,7 +52,9 @@ export function useStopEditor({
       } catch (failure) {
         const { detail } = parseApiProblemDetail(failure);
         shikshaMitraToast.error({
-          message: isGenericApiProblemMessage(detail) ? 'Could not save the stop. Try again.' : detail,
+          message: isGenericApiProblemMessage(detail)
+            ? 'Could not save the stop. Try again.'
+            : detail,
         });
         return;
       } finally {

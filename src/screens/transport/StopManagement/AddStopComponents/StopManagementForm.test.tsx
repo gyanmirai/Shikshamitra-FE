@@ -1,16 +1,19 @@
 import { useFormik } from 'formik';
 import { it, vi, expect } from 'vitest';
 import userEvent from '@testing-library/user-event';
+import { screen, waitFor } from '@testing-library/react';
 import { renderWithProviders } from 'src/test/test-utils';
-import { screen, waitFor, fireEvent } from '@testing-library/react';
 
 import StopInformation from './StopManagementForm';
 import { buildStopSaveBody } from '../Components/stop-save-body';
-import { stopManagementValidationSchema } from '../Components/StopManagementValidation';
 import { getStopManagementInitialValues } from '../Components/StopManagementInitialValuse';
+import {
+  stopManagementValidationSchema,
+  googleStopManagementValidationSchema,
+} from '../Components/StopManagementValidation';
 
-import type { StopGooglePlace } from './google-stop-maps';
 import type { IStopData, IStopPayload } from '../Components/type';
+import type { StopGooglePlace, StopMapCoordinates } from './google-stop-maps';
 
 const samplePlace = vi.hoisted(() => ({
   id: 'lakeview-test',
@@ -23,20 +26,30 @@ const samplePlace = vi.hoisted(() => ({
   pinCode: '395007',
 }));
 
+vi.mock('./google-stop-maps', () => ({ googleStopMapsConfigured: true }));
+
 vi.mock('./google-stop-location', () => ({
   GoogleStopLocation: ({
     existingPlaceId,
+    coordinates,
     onSelect,
     onResolve,
+    error,
   }: {
     existingPlaceId?: string;
+    coordinates?: StopMapCoordinates | null;
     onSelect: (place: StopGooglePlace) => void;
     onResolve: (place: StopGooglePlace) => void;
+    error?: string;
   }) => (
     <>
       <button type="button" onClick={() => onSelect(samplePlace)}>
         Select Lakeview Circle
       </button>
+      {error && <p>{error}</p>}
+      {coordinates && (
+        <output aria-label="Map coordinates">{`${coordinates.latitude}, ${coordinates.longitude}`}</output>
+      )}
       {existingPlaceId && (
         <button type="button" onClick={() => onResolve({ ...samplePlace, id: existingPlaceId })}>
           Restore saved location
@@ -117,7 +130,7 @@ function GoogleStopForm({
       zone: 'West',
       approxKmFromSchool: 3,
     },
-    validationSchema: stopManagementValidationSchema,
+    validationSchema: googleStopManagementValidationSchema,
     onSubmit: (values) => onSave(buildStopSaveBody(values, stop)),
   });
   return (
@@ -128,21 +141,53 @@ function GoogleStopForm({
   );
 }
 
-it('auto-fills a separate location while saving the school name and edited values', async () => {
+it('requires a place selection when there is no saved location', async () => {
   const user = userEvent.setup();
   const save = vi.fn();
   renderWithProviders(<GoogleStopForm onSave={save} />);
 
+  await user.click(screen.getByRole('button', { name: 'Submit' }));
+  expect(await screen.findByText('Select a location from Google Maps.')).toBeVisible();
+  expect(save).not.toHaveBeenCalled();
   await user.click(await screen.findByRole('button', { name: 'Select Lakeview Circle' }));
+  expect(screen.queryByText('Select a location from Google Maps.')).not.toBeInTheDocument();
+});
+
+it('auto-fills read-only details while saving the independent school name', async () => {
+  const user = userEvent.setup();
+  const save = vi.fn();
+  renderWithProviders(<GoogleStopForm onSave={save} />);
+
+  const expandMap = screen.getByRole('button', { name: 'Expand map' });
+  expect(expandMap).toBeDisabled();
+  await user.click(await screen.findByRole('button', { name: 'Select Lakeview Circle' }));
+  await user.click(expandMap);
+  const reduceMap = screen.getByRole('button', { name: 'Reduce map' });
+  expect(reduceMap).toHaveAttribute('aria-expanded', 'true');
   expect(screen.getByRole('textbox', { name: /stop name/i })).toHaveValue('Main Gate Pickup');
-  expect(screen.getByRole('textbox', { name: 'Latitude' })).toHaveValue('21.1702');
-  expect(screen.getByRole('textbox', { name: 'Longitude' })).toHaveValue('72.8311');
+  expect(screen.queryByRole('textbox', { name: /latitude|longitude/i })).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Map coordinates')).toHaveTextContent('21.1702, 72.8311');
   expect(screen.getByRole('textbox', { name: 'Landmark' })).toHaveValue('Lakeview Circle');
   expect(screen.getByRole('textbox', { name: 'PIN code' })).toHaveValue('395007');
 
   const address = screen.getByRole('textbox', { name: 'Address line 1' });
   expect(address).toHaveValue('Lakeview Circle');
-  fireEvent.change(address, { target: { value: 'West gate service lane' } });
+  const readonlyLabels = [
+    'Landmark',
+    'PIN code',
+    'Address line 1',
+    'Address line 2',
+    'Stop instructions',
+  ];
+  readonlyLabels.forEach((label) => {
+    expect(screen.getByRole('textbox', { name: label })).toHaveAttribute('readonly');
+  });
+  expect(screen.getByRole('textbox', { name: /stop name/i })).not.toHaveAttribute('readonly');
+  await user.click(reduceMap);
+  expect(expandMap).toHaveAttribute('aria-expanded', 'false');
+  expect(address).toHaveValue('Lakeview Circle');
+  await user.type(address, 'West gate service lane');
+  expect(address).toHaveValue('Lakeview Circle');
   await user.click(screen.getByRole('button', { name: 'Submit' }));
 
   await waitFor(() => expect(save).toHaveBeenCalledOnce());
@@ -151,7 +196,7 @@ it('auto-fills a separate location while saving the school name and edited value
     stopName: 'Main Gate Pickup',
     googlePlaceId: 'lakeview-test',
     landmark: '',
-    addressLine1: 'West gate service lane',
+    addressLine1: null,
     addressLine2: null,
     pinCode: null,
     approxKmFromSchool: 3,
@@ -170,6 +215,8 @@ it('rehydrates an Edit Stop location without replacing saved school details', as
           id: 'test-stop',
           stopName: 'School pickup',
           landmark: 'Blue gate',
+          pincode: '1234',
+          description: 'Use the side entrance.',
           googlePlaceId: 'lakeview-test',
         } as IStopData
       }
@@ -178,10 +225,48 @@ it('rehydrates an Edit Stop location without replacing saved school details', as
   );
 
   await user.click(await screen.findByRole('button', { name: 'Restore saved location' }));
-  expect(screen.getByRole('textbox', { name: 'Latitude' })).toHaveValue('21.1702');
+  expect(screen.queryByRole('textbox', { name: /latitude|longitude/i })).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Map coordinates')).toHaveTextContent('21.1702, 72.8311');
   expect(screen.getByRole('textbox', { name: 'Landmark' })).toHaveValue('Blue gate');
+  expect(screen.getByRole('textbox', { name: 'PIN code' })).toHaveValue('1234');
+  expect(screen.getByRole('textbox', { name: 'Stop instructions' })).toHaveValue(
+    'Use the side entrance.'
+  );
+  await user.click(screen.getByRole('button', { name: 'Submit' }));
+  await waitFor(() => expect(save).toHaveBeenCalledOnce());
+  expect(save.mock.calls[0][0]).toMatchObject({
+    stopName: 'School pickup',
+    landmark: 'Blue gate',
+    pinCode: '1234',
+    description: 'Use the side entrance.',
+  });
+  expect(save.mock.calls[0][0]).not.toHaveProperty('googlePlaceId');
+});
+
+it('can save an existing manually located stop without selecting a Google place', async () => {
+  const user = userEvent.setup();
+  const save = vi.fn();
+  renderWithProviders(
+    <GoogleStopForm
+      stop={
+        {
+          id: 'manual-stop',
+          stopName: 'School pickup',
+          landmark: 'Blue gate',
+          latitude: 21.17,
+          longitude: 72.83,
+        } as IStopData
+      }
+      onSave={save}
+    />
+  );
+
+  expect(screen.queryByRole('textbox', { name: /latitude|longitude/i })).not.toBeInTheDocument();
+  expect(await screen.findByLabelText('Map coordinates')).toHaveTextContent('21.17, 72.83');
   await user.click(screen.getByRole('button', { name: 'Submit' }));
   await waitFor(() => expect(save).toHaveBeenCalledOnce());
   expect(save.mock.calls[0][0]).toMatchObject({ stopName: 'School pickup', landmark: 'Blue gate' });
   expect(save.mock.calls[0][0]).not.toHaveProperty('googlePlaceId');
+  expect(save.mock.calls[0][0]).not.toHaveProperty('latitude');
+  expect(save.mock.calls[0][0]).not.toHaveProperty('longitude');
 });

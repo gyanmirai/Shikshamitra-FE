@@ -57,6 +57,17 @@ export const stopManagementValidationSchema = yup.object({
     }),
 });
 
+export const googleStopManagementValidationSchema = stopManagementValidationSchema
+  .omit(['landmark', 'pincode', 'description', 'coordinates'])
+  .shape({
+    googlePlaceId: yup
+      .string()
+      .nullable()
+      .test('stop-location', 'Select a location from Google Maps.', function (placeId) {
+        return Boolean(placeId || this.parent.landmark?.trim());
+      }),
+  });
+
 export const stopStatusChangeValidationSchema = yup.object({
   status: yup.string().required('Status is required'),
 });

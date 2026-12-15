@@ -9,13 +9,12 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
 
 import { isApplicationStageType } from '../workflow-stage-configuration';
+import { WORKFLOW_START_POSITION, getWorkflowEntryForInsertion } from '../workflow-stage-graph';
 
 function insertionStages(stages: AdmissionWorkflowStage[]) {
-  const ordered = [...stages]
+  return stages
     .filter((stage) => isApplicationStageType(stage.stageType))
     .sort((left, right) => left.displayOrder - right.displayOrder);
-  const nonTerminal = ordered.filter((stage) => !stage.isTerminalStage);
-  return nonTerminal.length ? nonTerminal : ordered;
 }
 
 export function getDefaultStageInsertionSource(
@@ -31,6 +30,7 @@ export function getDefaultStageInsertionSource(
           (transition) => transition.fromStageId === stage.id && transition.isDefault
         )
     )?.id ??
+    options.findLast((stage) => !stage.isTerminalStage)?.id ??
     options.at(-1)?.id ??
     null
   );
@@ -38,34 +38,41 @@ export function getDefaultStageInsertionSource(
 
 export function WorkflowStagePosition({
   stages,
+  transitions,
   sourceId,
   locked,
   onChange,
 }: {
   stages: AdmissionWorkflowStage[];
+  transitions: AdmissionWorkflowTransition[];
   sourceId: string | null;
   locked: boolean;
   onChange: (id: string) => void;
 }) {
-  const options = insertionStages(stages);
-  const beforeFinal = options.length > 0 && options.every((stage) => stage.isTerminalStage);
-  const label = beforeFinal ? 'Insert Before *' : 'Insert After *';
+  const entry = getWorkflowEntryForInsertion({ stages, transitions });
+  const options = [
+    ...(entry ? [{ value: WORKFLOW_START_POSITION, label: `Before ${entry.name}` }] : []),
+    ...insertionStages(stages).map((stage) => ({
+      value: stage.id,
+      label: `${stage.isTerminalStage ? 'Before' : 'After'} ${stage.name}`,
+    })),
+  ];
   return (
     <Box sx={{ px: 2, pt: 2 }}>
       <FormSectionCard
         title="Journey Position"
         icon="mdi:source-branch"
-        descriptionTooltip="The Stage Is Inserted at This Position and the Usual Path Is Connected Automatically. Existing Special Paths Are Preserved."
+        descriptionTooltip="Choose where to insert the stage. The builder connects the usual path and keeps existing special paths."
       >
         <ShakingTextField>
           <CustomSelect
             fullWidth
             size="small"
-            label={label}
+            label="Position *"
             value={sourceId ?? ''}
             disabled={locked}
-            options={options.map((stage) => ({ value: stage.id, label: stage.name }))}
-            noOptionsMessage="No Safe Insertion Position Is Available. Review the Existing Journey."
+            options={options}
+            noOptionsMessage="Review the journey before inserting a stage."
             onChange={(value) => onChange(String(value))}
           />
         </ShakingTextField>

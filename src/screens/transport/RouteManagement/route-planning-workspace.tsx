@@ -360,24 +360,9 @@ export function RoutePlanningWorkspace({
             tableContainerProps={tableContainer}
             showExport={false}
             noDataText={
-              routeStops.length
-                ? 'No scheduled trips yet.'
-                : 'Add route stops before scheduling a trip.'
-            }
-            toolbarFilters={
-              canEdit &&
-              route &&
-              !error &&
-              routeStops.length > 0 && (
-                <Button
-                  size="small"
-                  variant="contained"
-                  startIcon={<Iconify icon={GlobalIcons.addIcon} />}
-                  onClick={() => setEditor({ kind: 'trip' })}
-                >
-                  Add scheduled trip
-                </Button>
-              )
+              planning?.publicationStatus === 'Draft'
+                ? 'Set pickup and drop schedules in Route Setup.'
+                : 'No schedules for this route.'
             }
           />
         )}
@@ -415,11 +400,12 @@ export function RoutePlanningWorkspace({
           onClose={closeEditor}
         />
       )}
-      {visibleEditor?.kind === 'trip' && (
+      {visibleEditor?.kind === 'trip' && visibleEditor.trip && (
         <ScheduledTripDrawer
           {...scope}
           routeStops={routeStops}
           trip={visibleEditor.trip}
+          fixedDirection={Boolean(route?.serviceDirection)}
           onClose={closeEditor}
         />
       )}
