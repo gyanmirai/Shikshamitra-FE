@@ -152,6 +152,7 @@ vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
   useMarkPayrollReviewedMutation: () => mocks.mark,
   useUnmarkPayrollReviewedMutation: () => mocks.unmark,
   useGenerateAndLockPayrollMutation: () => mocks.lock,
+  useLazyGetPayrollLockResultQuery: () => [vi.fn(), { isFetching: false }],
   useCreatePayrollAdjustmentMutation: () => mocks.adjustment,
   useUpdatePayrollAdjustmentMutation: () => mocks.adjustment,
   useDeletePayrollAdjustmentMutation: () => mocks.adjustment,

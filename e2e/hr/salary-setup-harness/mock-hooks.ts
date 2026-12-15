@@ -5,6 +5,7 @@ export { hasStatutoryNumber, emptyStatutoryProfile } from 'src/redux/hr/statutor
 export {
   useRouter,
   useGetPFQuery,
+  useGetPFRuleQuery,
   effectiveEsiPolicyVersion,
   useGetEsiPolicyOptionsQuery,
   useGetActiveSalaryTemplatesQuery,
@@ -198,7 +199,7 @@ function templatePreview(input: {
   pfApplicable: boolean;
   pfRuleId?: string | null;
 }) {
-  const applyPf = input.pfApplicable && input.pfRuleId === 'pf';
+  const applyPf = input.pfApplicable && ['pf', 'pf-page-two'].includes(input.pfRuleId ?? '');
   const estimatedGross = input.monthlyAmount / 1.096;
   const grossSalary =
     input.salaryBasis === 'EMPLOYER_COST' && applyPf

@@ -35,6 +35,7 @@ export default defineConfig({
             '/esi-policy-fields.tsx',
             '/salary-template-editor.tsx',
             '/salary-template-configure.tsx',
+            '/pf-rule-picker.tsx',
             '/salary-template-component-picker.tsx',
           ].some((file) => id.endsWith(file))
         )

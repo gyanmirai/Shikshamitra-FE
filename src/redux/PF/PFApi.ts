@@ -2,6 +2,17 @@ import { employeeType } from 'src/redux/tagTypes';
 
 import { employeeApi } from '../hr/employeeApi';
 
+export type PfRuleOption = {
+  id: string;
+  name: string;
+  code: string;
+  isActive: boolean;
+  effectiveFrom: string;
+  effectiveTo?: string | null;
+  employeePercentage: number;
+  employerPercentage: number;
+};
+
 export const pfApi = employeeApi.injectEndpoints({
   endpoints: (builder) => ({
     getPF: builder.query({
@@ -10,6 +21,10 @@ export const pfApi = employeeApi.injectEndpoints({
         method: 'GET',
         params: { academicYearId, ...params },
       }),
+      providesTags: [employeeType.pf],
+    }),
+    getPFRule: builder.query<PfRuleOption, string>({
+      query: (id) => ({ url: `/payroll/pf-rules/${id}` }),
       providesTags: [employeeType.pf],
     }),
 
@@ -42,4 +57,10 @@ export const pfApi = employeeApi.injectEndpoints({
   }),
 });
 
-export const { useGetPFQuery, useAddPFMutation, useUpdatePFMutation, useDeletePFMutation } = pfApi;
+export const {
+  useGetPFQuery,
+  useGetPFRuleQuery,
+  useAddPFMutation,
+  useUpdatePFMutation,
+  useDeletePFMutation,
+} = pfApi;

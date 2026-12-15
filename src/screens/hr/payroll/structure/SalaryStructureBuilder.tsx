@@ -17,7 +17,6 @@ import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
 import { Iconify } from 'src/components/iconify';
 import { ExpandMore } from '@mui/icons-material';
-import { useGetPFQuery } from 'src/redux/PF/PFApi';
 import { hrPermissions } from 'src/constants/hr-menus';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomStepper from 'src/components/custom-stepper';
@@ -83,6 +82,7 @@ import { getLocalMonthKey } from './salary-structure-builder-utils';
 import { formatPayrollMonth } from '../setting/esi-statutory-utils';
 import { EmployeeEsiDetails } from '../setting/employee-esi-details';
 import { SalaryTemplateSetupState } from './salary-template-setup-state';
+import { PfRulePicker, usePfRuleOptions } from '../setting/pf-rule-picker';
 import { SalaryTotals, SalaryBreakdown, StatutorySummary } from './salary-summary-view';
 
 export type OnboardingSalaryIssue = { key: string; message: string; selector?: string };
@@ -145,7 +145,6 @@ export function SalaryStructureBuilder({
     error: templateError,
     refetch: refetchTemplates,
   } = useGetActiveSalaryTemplatesQuery(undefined, { refetchOnMountOrArgChange: 30 });
-  const { data: pfData, isError: pfRulesError, refetch: refetchPfRules } = useGetPFQuery({});
   const {
     data: revisionData,
     isLoading: revisionsLoading,
@@ -292,7 +291,6 @@ export function SalaryStructureBuilder({
     ? templates.find((template) => template.id === selectedTemplateId)
     : defaultTemplate;
   const selectedVersion = selectedTemplate?.editableVersion;
-  const pfRules = (pfData?.items || []).filter((rule: any) => rule.isActive);
   const pfNotApplicable =
     pfHandledExternally || calculation?.pfEligibility?.status === 'NOT_APPLICABLE';
   const continuingPfMember =
@@ -306,6 +304,7 @@ export function SalaryStructureBuilder({
   const pfApplicable =
     !pfNotApplicable &&
     (statutoryDraft ? statutoryDraft.profile.applyPf : pfRequired || pfChoice === 'OPT_IN');
+  const pfOptions = usePfRuleOptions(effectiveMonth, pfRuleId, pfApplicable);
   const pfChoiceMissing =
     employeeId && !statutoryDraft
       ? true
@@ -316,11 +315,6 @@ export function SalaryStructureBuilder({
           pfChoice === null &&
           ((salaryBasis === 'GROSS' && monthlyAmount > 25000) ||
             calculation?.pfEligibility?.status === 'VOLUNTARY');
-  useEffect(() => {
-    if (pfApplicable && !pfRuleId) {
-      setPfRuleId(selectedVersion?.defaultPfRuleId || pfRules[0]?.id || '');
-    }
-  }, [pfApplicable, pfRuleId, selectedVersion?.defaultPfRuleId, pfRules]);
   const sourceRevision = revisionData?.items
     .filter(
       (item) =>
@@ -406,6 +400,12 @@ export function SalaryStructureBuilder({
     selectedTemplate,
   ]);
 
+  useEffect(() => {
+    if (initialized && pfApplicable && !pfRuleId) {
+      setPfRuleId(selectedVersion?.defaultPfRuleId || pfOptions.onlyRuleId || '');
+    }
+  }, [initialized, pfApplicable, pfRuleId, selectedVersion?.defaultPfRuleId, pfOptions.onlyRuleId]);
+
   useEffect(() => setActivationCompleted(false), [employeeId]);
 
   const signature = JSON.stringify({
@@ -446,7 +446,7 @@ export function SalaryStructureBuilder({
       initialized &&
       baseline === null &&
       (!employeeId || statutoryDraft) &&
-      (!pfApplicable || pfRuleId || !pfRules.length)
+      (!pfApplicable || pfRuleId || (!pfOptions.pending && !pfOptions.onlyRuleId))
     )
       setBaseline(signature);
   }, [
@@ -457,7 +457,8 @@ export function SalaryStructureBuilder({
     statutoryDraft,
     pfApplicable,
     pfRuleId,
-    pfRules.length,
+    pfOptions.pending,
+    pfOptions.onlyRuleId,
   ]);
   useEffect(() => {
     onEditorStateChange?.({
@@ -481,7 +482,7 @@ export function SalaryStructureBuilder({
     try {
       await Promise.all([
         refetchTemplates().unwrap(),
-        refetchPfRules().unwrap(),
+        pfOptions.refresh(),
         refetchEsiPolicies().unwrap(),
         ...(canManage ? [refetchPfManagement().unwrap()] : []),
       ]);
@@ -521,7 +522,7 @@ export function SalaryStructureBuilder({
   const pfConfigurationInvalid = Boolean(
     pfManagementUnavailable ||
     pfManagementFetching ||
-    (pfApplicable && (pfRulesError || !pfRules.some((rule: any) => rule.id === pfRuleId)))
+    (pfApplicable && (pfOptions.pending || !pfOptions.valid))
   );
   const esiConfigurationInvalid = Boolean(
     esiMode === 'IN_PLATFORM' && (!effectiveEsiVersion || esiPoliciesError || esiPoliciesFetching)
@@ -898,7 +899,7 @@ export function SalaryStructureBuilder({
   else if (pfConfigurationInvalid)
     issue(
       'pf-rule',
-      pfRulesError
+      pfOptions.failed
         ? 'PF rules could not be loaded. Refresh setup and retry.'
         : 'Choose an available active PF rule for PF enrollment.',
       '[data-salary-statutory]'
@@ -1031,7 +1032,7 @@ export function SalaryStructureBuilder({
   else if (pfManagementError) footerStatus = 'School PF settings could not be loaded';
   else if (pfManagementUnavailable || pfManagementFetching)
     footerStatus = 'Waiting for school PF settings';
-  else if (pfApplicable && pfRulesError) footerStatus = 'PF rules could not be loaded';
+  else if (pfApplicable && pfOptions.failed) footerStatus = 'PF rules could not be loaded';
   else if (pfChoiceMissing)
     footerStatus =
       statutoryDraft?.pfChoice === null
@@ -1104,43 +1105,30 @@ export function SalaryStructureBuilder({
 
   const pfSettings = (
     <Stack spacing={1.5}>
-      {(pfRulesError || (pfApplicable && !pfRules.length)) && (
-        <Alert severity="warning">
-          {pfRulesError
-            ? 'PF rules could not be loaded. Refresh setup and retry.'
-            : 'An active PF rule is required for the selected PF enrollment.'}
-          <HrSetupLink setup="pf" disabled={busy} />
-        </Alert>
+      {pfApplicable && (
+        <>
+          <PfRulePicker
+            id={pfRuleLabelId}
+            label="PF rule"
+            month={effectiveMonth}
+            value={pfRuleId}
+            options={pfOptions}
+            disabled={
+              !canManage || busy || (statutoryDraft?.pfChoice === null && !continuingPfMember)
+            }
+            onChange={(id) => {
+              setPfRuleId(id);
+              setCalculation(null);
+            }}
+          />
+          {!pfOptions.pending && !pfOptions.failed && !pfOptions.items.length && (
+            <Alert severity="warning">
+              No PF rules are effective for this payroll month.
+              <HrSetupLink setup="pf" disabled={busy} />
+            </Alert>
+          )}
+        </>
       )}
-      <FormControl
-        fullWidth
-        size="small"
-        disabled={
-          !canManage ||
-          busy ||
-          !pfApplicable ||
-          pfRulesError ||
-          (statutoryDraft?.pfChoice === null && !continuingPfMember)
-        }
-      >
-        <InputLabel id={pfRuleLabelId}>PF rule</InputLabel>
-        <Select
-          name="pfRuleId"
-          labelId={pfRuleLabelId}
-          label="PF rule"
-          value={pfRuleId}
-          onChange={(event) => {
-            setPfRuleId(event.target.value);
-            setCalculation(null);
-          }}
-        >
-          {pfRules.map((rule: any) => (
-            <MenuItem key={rule.id} value={rule.id}>
-              {rule.name}
-            </MenuItem>
-          ))}
-        </Select>
-      </FormControl>
       <TextField
         select
         size="small"

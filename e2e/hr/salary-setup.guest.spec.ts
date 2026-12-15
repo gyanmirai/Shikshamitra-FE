@@ -120,7 +120,11 @@ test('template basis choices invalidate the server preview and settings explain 
 test('template preview explains the amounts and follows the PF deduction', async ({ page }) => {
   await page.goto('/?view=template');
   await expect(page.getByRole('switch', { name: 'PF applicable by default' })).toHaveCount(0);
-  await expect(page.getByRole('combobox', { name: /Default PF rule/ })).toHaveText('Standard PF');
+  const pfRule = page.getByRole('combobox', { name: /Default PF rule/ });
+  await expect(pfRule).toHaveValue('Standard PF');
+  await pfRule.fill('Later');
+  await page.getByRole('option', { name: /Later PF rule/ }).click();
+  await expect(pfRule).toHaveValue('Later PF rule');
   await page.getByRole('radio', { name: /^Monthly salary/ }).check();
   await page.getByRole('textbox', { name: 'Monthly salary', exact: true }).fill('20000');
   await page.getByRole('button', { name: 'Preview salary', exact: true }).click();
@@ -170,4 +174,17 @@ test('template preview explains the amounts and follows the PF deduction', async
   await page.getByRole('button', { name: 'Refresh preview', exact: true }).click();
   await expect(breakdown.getByText('Professional Tax', { exact: true })).toBeVisible();
   await expect(breakdown.getByText(/Provident Fund/)).toHaveCount(0);
+});
+
+
+test('staff salary finds an eligible PF rule by code', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('textbox', { name: 'Monthly salary', exact: true }).fill('18000');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('switch', { name: 'Apply PF', exact: true }).click();
+  const pfRule = page.getByRole('combobox', { name: 'PF rule', exact: true });
+  await expect(pfRule).toHaveValue('Standard PF');
+  await pfRule.fill('LATER');
+  await page.getByRole('option', { name: /Later PF rule/ }).click();
+  await expect(pfRule).toHaveValue('Later PF rule');
 });
