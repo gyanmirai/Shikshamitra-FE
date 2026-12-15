@@ -1,6 +1,7 @@
 import type { Dayjs } from 'dayjs';
 
 import { useTheme } from '@mui/material/styles';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import { DateTimePicker } from '@mui/x-date-pickers';
@@ -120,6 +121,7 @@ export function InquiryFollowUpScheduler({
               variant={embedded ? 'outlined' : undefined}
               disabled={locked}
               onClick={onClose}
+              startIcon={embedded ? <Iconify icon={GlobalIcons.cancel} /> : undefined}
             >
               Cancel
             </Button>
@@ -130,6 +132,7 @@ export function InquiryFollowUpScheduler({
             size="small"
             loading={scheduling}
             disabled={locked || dateError || !purpose.trim() || !scheduledAt?.isValid()}
+            startIcon={embedded ? <Iconify icon="mdi:calendar-check-outline" /> : undefined}
           >
             {inPopover ? 'Schedule' : 'Schedule follow-up'}
           </LoadingButton>

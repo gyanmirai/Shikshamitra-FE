@@ -33,7 +33,7 @@ export function getFormRowActionVisibility(
     edit: canManage && isDraft,
     validate: canManage && isDraft && !canPublish,
     publish: canPublish && isDraft,
-    delete: canDelete && isDraft,
+    delete: canDelete,
     history: true,
     createVersion: canPublish && isPublished,
     archive: canManage && isPublished,
@@ -59,6 +59,14 @@ export function FormRowActions({
 }: Props) {
   const visible = getFormRowActionVisibility(form.status, canManage, canPublish, canDelete);
   const actions: AdaptiveThreeDotsAction[] = [];
+  const deleteAction: AdaptiveThreeDotsAction = {
+    id: 'delete',
+    label: 'Delete',
+    ariaLabel: `Delete ${form.name}, version ${form.version}`,
+    icon: 'solar:trash-bin-trash-bold',
+    color: 'error.main',
+    onClick: onDelete,
+  };
   if (visible.edit)
     actions.push({
       id: 'edit',
@@ -69,18 +77,11 @@ export function FormRowActions({
   if (visible.publish)
     actions.push({
       id: 'publish',
-      label: `Publish`,
+      label: form.version > 1 ? 'Review changes' : 'Publish',
       icon: 'mdi:publish',
       onClick: onPublish,
     });
-  if (visible.delete)
-    actions.push({
-      id: 'delete',
-      label: `Delete `,
-      icon: 'solar:trash-bin-trash-bold',
-      color: 'error.main',
-      onClick: onDelete,
-    });
+  if (visible.delete && form.status === 0) actions.push(deleteAction);
   if (visible.validate)
     actions.push({
       id: 'validate',
@@ -91,8 +92,8 @@ export function FormRowActions({
   if (visible.createVersion)
     actions.push({
       id: 'new-version',
-      label: `New Version`,
-      icon: 'mdi:source-branch-plus',
+      label: 'Edit form',
+      icon: 'solar:pen-bold',
       loading: creatingVersion,
       disabled: versionBusy,
       onClick: onCreateVersion,
@@ -118,13 +119,14 @@ export function FormRowActions({
       icon: 'mdi:history',
       onClick: onHistory,
     });
+  if (visible.delete && form.status !== 0) actions.push(deleteAction);
   return (
     <AdaptiveThreeDotsActions
       placement="right-top"
       popoverSlotProps={{ paper: { sx: { ml: -1 } } }}
       moreLabel={`More actions for ${form.name}, version ${form.version}`}
       moreTooltip="More actions"
-      directActionLimit={2}
+      directActionLimit={3}
       collapseOnOverflow={false}
       sx={{
         gap: 0,

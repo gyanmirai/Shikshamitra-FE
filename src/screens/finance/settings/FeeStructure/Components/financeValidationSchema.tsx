@@ -1,10 +1,10 @@
-import { financeNameSchema } from 'src/utils/finance-name';
+import { financeSettingNameSchema } from 'src/utils/finance-name';
 import * as yup from 'yup';
 
 export const finaceFeeStructureValidationSchema = [
   // Step 1: Fee Structure Basic Details
   yup.object().shape({
-    name: financeNameSchema('Fee Structure Name').required('Fee Structure Name is required'),
+    name: financeSettingNameSchema('Fee Structure Name').required('Fee Structure Name is required'),
     boardId: yup.string().required('Board is required'),
     mediumId: yup.string().required('Medium is required'),
     receiptBookId: yup.string().required('Receipt Book is required'),
@@ -26,7 +26,7 @@ export const finaceFeeStructureValidationSchema = [
             String(i + 1),
             yup.array().of(
               yup.object().shape({
-                feeStructureName: financeNameSchema('Class Fee Structure Name').required(
+                feeStructureName: financeSettingNameSchema('Class Fee Structure Name').required(
                   'Class Fee Structure Name is required'
                 ),
                 status: yup.string().required('Status is required'),

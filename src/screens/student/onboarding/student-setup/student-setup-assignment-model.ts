@@ -405,7 +405,8 @@ const runItem = async (
       if (['Pending', 'Approved', 'Scheduled'].includes(change.status)) {
         return result('pending', 'Roll change submitted for approval.');
       }
-      const message = 'The roll change could not be applied. Review it in Changes & Approvals.';
+      const message =
+        'The roll change could not be applied. Review it in the student’s History tab.';
       return result(
         'failed',
         change.exceptionCode

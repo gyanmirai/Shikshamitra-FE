@@ -1,6 +1,5 @@
 'use client';
 
-import { sanitizeFinanceName } from 'src/utils/finance-name';
 import type { FormikProps } from 'formik';
 import type { RefundPolicyImpactResponse } from 'src/redux/finance/refundPolicy';
 
@@ -70,7 +69,7 @@ export default function RefundGeneralSection({
               onChange={(event) => {
                 formik.setFieldValue(
                   'policyName',
-                  capitalizeWords(sanitizeFinanceName(event.target.value))
+                  capitalizeWords(event.target.value)
                 );
               }}
               onBlur={handleBlur}

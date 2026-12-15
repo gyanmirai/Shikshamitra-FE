@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { useState } from 'react';
 import { vi, it, expect, describe, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
@@ -70,8 +71,19 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
     type: string;
     currentQueryAndMutation: string;
   }) => {
-    if (type === 'mutation')
-      return [fixture.mutation, { isLoading: false, reset: fixture.resetPreview }];
+    if (type === 'mutation') {
+      const [, setResetRevision] = useState(0);
+      return [
+        fixture.mutation,
+        {
+          isLoading: false,
+          reset: () => {
+            fixture.resetPreview();
+            setResetRevision((revision) => revision + 1);
+          },
+        },
+      ];
+    }
     if (key === 'header') return { data: fixture.header };
     if (key === 'readiness') return { data: { isReady: true, checks: [] } };
     if (key === 'exams') return { data: { items: [{ examId: 'exam', examName: 'Term Exam' }] } };
@@ -93,6 +105,13 @@ beforeEach(() => {
 });
 
 describe('result action permissions', () => {
+  it('loads results once when the preview mutation reset callback changes', async () => {
+    render(<ResultCreation />);
+    await chooseExam();
+
+    expect(fixture.mutation).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['View', 'Add', 'Generate'])(
     'does not infer publish from the %s grant',
     async (action) => {

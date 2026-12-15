@@ -1,3 +1,4 @@
+import type { FormEvent } from 'react';
 import type { AdmissionFormField } from 'src/redux/student/admissions/admission-forms-api';
 import type { AdmissionOfferingListItem } from 'src/redux/student/admissions/admission-offerings-api';
 
@@ -636,6 +637,35 @@ describe('New inquiry form', () => {
       expect(screen.getAllByText('Guardian mobile is required.')).toHaveLength(1);
       expect(container.querySelector('[aria-invalid="true"]')).toHaveFocus();
     });
+  });
+
+  it('focuses the first invalid field after the capture fields are unlocked', async () => {
+    let busy = false;
+    function useBusyValidationController() {
+      const fixture = useValidationController();
+      return {
+        ...fixture,
+        busy,
+        formik: {
+          ...fixture.formik,
+          handleSubmit: (event?: FormEvent<HTMLFormElement>) => {
+            busy = true;
+            fixture.formik.handleSubmit(event);
+          },
+        },
+      };
+    }
+    vi.mocked(useAdmissionInquiryDialog).mockImplementation(useBusyValidationController);
+    const { rerender } = render(<AdmissionInquiryFormPage />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Create Inquiry' }));
+    const firstName = screen.getByRole('textbox', { name: 'Applicant first name' });
+    await waitFor(() => expect(firstName).toHaveAttribute('aria-invalid', 'true'));
+    expect(firstName).toBeDisabled();
+
+    busy = false;
+    rerender(<AdmissionInquiryFormPage />);
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /^Offering/ })).toHaveFocus());
   });
 
   it('shows a loading skeleton and then the configured form without capacity notices', () => {

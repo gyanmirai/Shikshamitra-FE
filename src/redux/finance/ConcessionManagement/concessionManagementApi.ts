@@ -19,6 +19,7 @@ import type {
   ConcessionApprovalResponse,
   ConcessionReversalPreview,
   ConcessionApplicationsResponse,
+  ConcessionTypeUsageRequest,
   PreviewConcessionApprovalCommand,
 } from './types';
 
@@ -299,6 +300,18 @@ export const concessionManagementApi = financeModuleApi.injectEndpoints({
         concessionReads(arg.studentConcessionTypeRequestId),
     }),
 
+    getConcessionTypeRequests: builder.query<
+      { totalCount: number; items: ConcessionTypeUsageRequest[] },
+      { concessionTypeId: string; academicYearId: string; page: number; pageSize: number }
+    >({
+      query: ({ concessionTypeId, ...params }) => ({
+        url: `/concession-request/types/${concessionTypeId}/requests`,
+        method: 'GET',
+        params,
+      }),
+      providesTags: [financeModuleType.concessionApplications],
+    }),
+
     getConcessionApplications: builder.query<
       ConcessionApplicationsResponse,
       Record<string, unknown>
@@ -392,6 +405,7 @@ export const {
   usePreviewConcessionApprovalMutation,
   useRejectConcessionRequestMutation,
   useGetConcessionApplicationsQuery,
+  useGetConcessionTypeRequestsQuery,
   useDeleteConcessionApplicationMutation,
   useGetConcessionRequestByIdQuery,
   useCancelConcessionRequestMutation,

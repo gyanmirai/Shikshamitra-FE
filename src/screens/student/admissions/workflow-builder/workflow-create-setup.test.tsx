@@ -98,6 +98,8 @@ it('shows saved details and the active journey as read-only progress without a B
   );
 
   const steps = screen.getByRole('list', { name: 'Workflow setup steps' });
+  expect(steps).toHaveClass('MuiStepper-horizontal');
+  expect(steps).not.toHaveClass('MuiStepper-alternativeLabel');
   expect(steps).toHaveTextContent('Workflow details');
   expect(steps).toHaveTextContent('Build journey');
   expect(screen.getAllByRole('listitem')[1]).toHaveAttribute('aria-current', 'step');
@@ -115,6 +117,9 @@ it('keeps the details step compact without duplicated progress text', () => {
     </ThemeProvider>
   );
   expect(screen.getAllByRole('listitem')[0]).toHaveAttribute('aria-current', 'step');
+  expect(screen.getByRole('list', { name: 'Workflow setup steps' })).not.toHaveClass(
+    'MuiStepper-alternativeLabel'
+  );
   expect(screen.queryByText(/Step \d of 2/)).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Back to details' })).not.toBeInTheDocument();
   expect(

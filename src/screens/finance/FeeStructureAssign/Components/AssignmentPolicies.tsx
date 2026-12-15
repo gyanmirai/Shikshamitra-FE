@@ -24,6 +24,7 @@ type AssignmentPolicyFieldsProps = {
   disabled?: boolean;
   editing?: boolean;
   flat?: boolean;
+  collapsible?: boolean;
 };
 
 export default function AssignmentPolicies({
@@ -47,6 +48,7 @@ export function AssignmentPolicyFields({
   disabled = false,
   editing = false,
   flat = false,
+  collapsible,
   options,
 }: AssignmentPolicyFieldsProps & {
   options: {
@@ -244,6 +246,7 @@ export function AssignmentPolicyFields({
   return (
     <FormSectionCard
       title="Policies"
+      collapsible={collapsible}
       icon="mdi:shield-check-outline"
       descriptionTooltip="Review the structure's policies or override them for this assignment."
     >

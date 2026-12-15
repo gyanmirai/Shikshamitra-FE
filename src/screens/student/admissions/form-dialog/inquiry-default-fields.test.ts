@@ -1,5 +1,6 @@
 import { it, expect, describe } from 'vitest';
 
+import { localizeAdmissionField } from './form-languages';
 import {
   newField,
   getAdmissionFormInitialValues,
@@ -16,6 +17,33 @@ import {
 } from './inquiry-default-fields';
 
 describe('admission core field lifecycle', () => {
+  it('provides editable defaults for versioned Registration drafts without changing saved copy', () => {
+    const template = getBlankAdmissionFormInitialValues(1);
+    const form = { ...template, supportedLanguages: ['en', 'gu', 'hi'] };
+    const dob = form.sections
+      .flatMap((section) => section.fields)
+      .find((field) => field.bindingKey === 'Applicant.DateOfBirth')!;
+    dob.translations = { hi: { label: 'स्कूल की जन्म तिथि', helpText: 'Saved guidance' } };
+    const saved = {
+      ...form,
+      id: 'saved',
+      version: 1,
+      status: 0 as const,
+      sectionCount: 1,
+      concurrencyStamp: undefined,
+    };
+    const draft = getAdmissionFormInitialValues(saved);
+    const translatedDob = draft.sections
+      .flatMap((section) => section.fields)
+      .find((field) => field.id === dob.id)!;
+    expect(localizeAdmissionField(translatedDob, 'gu').label).toBe('જન્મ તારીખ');
+    expect(localizeAdmissionField(translatedDob, 'hi')).toMatchObject({
+      label: 'स्कूल की जन्म तिथि',
+      helpText: 'Saved guidance',
+    });
+    expect(dob.translations.gu).toBeUndefined();
+    expect(getAdmissionFormInitialValues({ ...saved, status: 1 }).sections).toEqual(saved.sections);
+  });
   it('keeps optional last name on the canvas and locks renamed controls after save', () => {
     const form = JSON.parse(JSON.stringify(getBlankAdmissionFormInitialValues(0)));
     expect(form.sections[0].fields).toHaveLength(6);
@@ -93,5 +121,15 @@ describe('admission core field lifecycle', () => {
     const direct = changeNewFormInheritance(inherited, false);
     expect(direct.sections[0].fields).toHaveLength(8);
     expect(direct.sections[0].fields).toContainEqual(custom);
+  });
+
+  it('keeps custom core text available if Inquiry reuse is switched off', () => {
+    const form = getBlankAdmissionFormInitialValues(1);
+    const firstName = form.sections[0].fields[0];
+    firstName.placeholder = 'Use the birth certificate';
+    expect(hasOnlyInquiryDefaults(form)).toBe(false);
+    const inherited = changeNewFormInheritance(form, true);
+    const direct = changeNewFormInheritance(inherited, false);
+    expect(direct.sections.flatMap((section) => section.fields)).toContainEqual(firstName);
   });
 });

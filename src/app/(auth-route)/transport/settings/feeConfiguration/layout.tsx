@@ -1,12 +1,12 @@
 'use client';
 
-import { transportPermissions } from 'src/constants/transport-menu';
-import StudentPermissionGuard from 'src/components/student-permission-guard';
+import ExactPermissionGuard from 'src/components/exact-permission-guard';
+import { transportPricingModelPermissions } from 'src/constants/transport-menu';
 
-const FeeConfigurationLayout = ({ children }: { children: React.ReactNode }) => (
-  <StudentPermissionGuard permissionKey={transportPermissions.settings.feeConfiguration}>
+const PricingModelLayout = ({ children }: { children: React.ReactNode }) => (
+  <ExactPermissionGuard permissionKey={transportPricingModelPermissions.view}>
     {children}
-  </StudentPermissionGuard>
+  </ExactPermissionGuard>
 );
 
-export default FeeConfigurationLayout;
+export default PricingModelLayout;

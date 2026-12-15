@@ -70,6 +70,7 @@ import type { IFeeHeadRefundItem } from './initialValuesAndValidation';
 interface FeeRefundFormProps {
   scopeOptions?: import('src/redux/finance/financeWorkContextApi').FinanceScopeOption[] | null;
   onCancel?: (e: any, isSubmit: boolean) => void;
+  onSaved?: (status: FeeRefundStatusType) => void;
   onBusyChange?: (busy: boolean) => void;
   loading?: boolean;
   defaultBoardId?: string;
@@ -83,6 +84,7 @@ interface FeeRefundFormProps {
 
 const FeeRefundFormComponent = ({
   onCancel,
+  onSaved,
   onBusyChange,
   loading = false,
   defaultBoardId = '',
@@ -410,14 +412,14 @@ const FeeRefundFormComponent = ({
         chosen && chosen.studentId === values.studentId
           ? {
               studentName: values.studentName,
-              grNumber: chosen.grNo,
+              grNumber: (chosen.grNumber?.trim() || chosen.grNo) ?? undefined,
               rollNumber: chosen.rollNo,
               standardName: chosen.standardName,
               divisionName: chosen.divisionName,
             }
           : {
               studentName: values.studentName,
-              grNumber: saved?.studentGrNo ?? undefined,
+              grNumber: saved?.studentGrNumber ?? saved?.studentGrNo ?? undefined,
               rollNumber: saved?.studentRollNo ?? undefined,
               standardName: saved?.standardName || saved?.className || undefined,
               divisionName: saved?.divisionName ?? undefined,
@@ -524,6 +526,7 @@ const FeeRefundFormComponent = ({
           }).unwrap();
           if (updated.status === FeeRefundStatusType.Draft && submitIntent.current === 'submit') {
             const submitted = await submitFeeRefund(editRefundId).unwrap();
+            onSaved?.(submitted.status);
             if (
               isAdminCreator &&
               submitted.status !== 2 &&
@@ -543,6 +546,7 @@ const FeeRefundFormComponent = ({
               });
             }
           } else {
+            onSaved?.(updated.status);
             shikshaMitraToast.success({
               message:
                 updated.status === FeeRefundStatusType.Pending
@@ -556,6 +560,7 @@ const FeeRefundFormComponent = ({
             idempotencyKey: requestKey.current,
             replacesRefundRequestId: replacementRefundId,
           }).unwrap();
+          onSaved?.(created.status);
           if (
             isAdminCreator &&
             created.status !== 2 &&
@@ -917,7 +922,6 @@ const FeeRefundFormComponent = ({
                 editLoading ||
                 editFetching
               }
-              loadingPosition="start"
               startIcon={<Iconify icon={isEdit ? GlobalIcons.edit : GlobalIcons.submit} />}
             >
               Submit
@@ -978,11 +982,12 @@ const FeeRefundFormComponent = ({
                 </>
               )}
             </Box>
-            <Typography variant="body2" color="text.secondary">
-              {canCompleteCashOnSubmission && adminConfirmation?.method === 'Cash'
-                ? 'Confirming approves this request and completes the cash payout using the selected expense routing.'
-                : 'This request will be approved automatically when you confirm. The payout is recorded separately.'}
-            </Typography>
+            {(!canCompleteCashOnSubmission || adminConfirmation?.method !== 'Cash') && (
+              <Typography variant="body2" color="text.secondary">
+                This request will be approved automatically when you confirm. The payout is recorded
+                separately.
+              </Typography>
+            )}
           </Stack>
         </DialogScrollContent>
         <DialogActions>

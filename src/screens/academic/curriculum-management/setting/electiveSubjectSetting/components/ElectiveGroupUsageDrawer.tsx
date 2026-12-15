@@ -2,17 +2,15 @@
 
 import { useRouter } from 'src/routes/hooks';
 import { Label } from 'src/components/label';
-import { GlobalIcons } from 'src/utils/icons';
-import { useTheme } from '@mui/material/styles';
-import { Iconify } from 'src/components/iconify';
-import CancelButton from 'src/components/cancel-button';
+import { Stack, Skeleton, Typography } from '@mui/material';
+import { academicPaths } from 'src/constants/academic-menu';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { Box, Stack, Button, Skeleton, Typography, DialogActions } from '@mui/material';
 
+import { RelatedRecordsRow } from '../../components/RelatedRecordsRow';
 import { getSubjectMasterStatusLabel } from '../../subjectMasterStatus';
 import { ElectiveGroupUsageDetails } from './ElectiveGroupUsageDetails';
-import { ElectiveGroupUsageSummary } from './ElectiveGroupUsageSummary';
-import { ElectiveGroupStudentDistribution } from './ElectiveGroupStudentDistribution';
+import { RelatedRecordsCard } from '../../components/RelatedRecordsCard';
+import { DependencyUsageCard } from '../../components/DependencyUsageCard';
 
 import type { ElectiveGroupUsageDrawerProps } from './electiveGroupUsageTypes';
 
@@ -22,23 +20,15 @@ export default function ElectiveGroupUsageDrawer({
   selectedGroup,
   usageData,
   isLoading = false,
-  onArchive,
-  canArchive = false,
 }: ElectiveGroupUsageDrawerProps) {
-  const theme = useTheme();
   const router = useRouter();
   const statusLabel = getSubjectMasterStatusLabel(selectedGroup?.status);
-  const groupColor = selectedGroup?.color || theme.palette.primary.main;
   const sourceSubjects = selectedGroup?.subjects?.length
     ? selectedGroup.subjects
     : usageData?.subjects || [];
-  const subjects = sourceSubjects.map((subject) => ({
-    name: typeof subject === 'string' ? subject : subject.name,
-    color:
-      typeof subject === 'object'
-        ? subject.color || subject.subjectColor || groupColor
-        : groupColor,
-  }));
+  const subjects = sourceSubjects.map((subject) =>
+    typeof subject === 'string' ? subject : subject.name
+  );
   const classAllocations = usageData?.usage?.classAllocationsCount ?? 0;
   const studentSelections = usageData?.usage?.studentSelectionsCount ?? 0;
   const timetablePeriods = usageData?.usage?.timetablePeriodsCount ?? 0;
@@ -48,19 +38,32 @@ export default function ElectiveGroupUsageDrawer({
     distribution.length > 0
       ? distribution.reduce((total, subject) => total + (subject.count || 0), 0)
       : studentSelections;
-  const dependentModuleCount = [
-    classAllocations,
-    timetablePeriods,
-    examSchedules,
-    studentSelections,
-  ].filter((count) => count > 0).length;
-  const isInUse = !usageData?.canDelete && (dependentModuleCount > 0 || classAllocations > 0);
+  const metrics = [
+    { label: 'Subjects mapped', value: subjects.length },
+    { label: 'Class allocations', value: classAllocations },
+    { label: 'Student selections', value: studentSelections },
+    { label: 'Timetable periods', value: timetablePeriods },
+    { label: 'Exam schedules', value: examSchedules },
+    { label: 'Total students', value: totalStudents },
+  ];
+  const shortcuts = usageData?.canDelete
+    ? []
+    : [
+        {
+          label: 'Class allocations',
+          count: classAllocations,
+          path: academicPaths.curriculum.subjectsAssignment,
+        },
+        { label: 'Timetable', count: timetablePeriods, path: academicPaths.timetable.management },
+        { label: 'Examinations', count: examSchedules, path: academicPaths.examination.schedule },
+      ].filter(({ count }) => count > 0);
 
   return (
     <CustomDialog
       open={open}
       handleClose={onClose}
       hasForm={false}
+      guardUnsavedChanges={false}
       maxWidth="md"
       titleInfo="Saved elective group details, subject membership and current use across academic modules."
       title={
@@ -101,56 +104,31 @@ export default function ElectiveGroupUsageDrawer({
             </Stack>
           ) : (
             <>
-              <ElectiveGroupUsageDetails group={selectedGroup} subjects={subjects} />
-              <ElectiveGroupUsageSummary
-                subjectCount={subjects.length}
-                totalStudents={totalStudents}
-                dependentModuleCount={dependentModuleCount}
-                counts={{ classAllocations, studentSelections, timetablePeriods, examSchedules }}
-                isInUse={isInUse}
+              <ElectiveGroupUsageDetails group={selectedGroup} />
+              <DependencyUsageCard
+                metrics={metrics}
+                helpText="Counts show the subjects and academic records currently linked to this elective group."
+              />
+              <RelatedRecordsCard
+                helpText="View the subjects in this group and open the academic modules that use it."
+                shortcuts={shortcuts}
                 onNavigate={(path) => {
                   onClose();
                   router.push(path);
                 }}
               >
-                <ElectiveGroupStudentDistribution
-                  distribution={distribution}
-                  totalStudents={totalStudents}
-                />
-              </ElectiveGroupUsageSummary>
+                {subjects.length > 0 ? (
+                  <RelatedRecordsRow title="Subject Selection" labels={subjects} />
+                ) : (
+                  <Typography variant="body2" color="text.secondary" sx={{ pt: 1 }}>
+                    No subjects mapped to this group
+                  </Typography>
+                )}
+              </RelatedRecordsCard>
             </>
           )}
         </Stack>
       </DialogScrollContent>
-
-      <DialogActions
-        sx={{
-          p: 2,
-          px: { xs: 2, sm: 3 },
-          borderTop: 1,
-          borderColor: 'divider',
-          bgcolor: 'background.paper',
-          justifyContent: 'space-between',
-        }}
-      >
-        <Box>
-          {canArchive && onArchive && statusLabel !== 'Archived' && selectedGroup && (
-            <Button
-              size="small"
-              variant="outlined"
-              color="warning"
-              startIcon={<Iconify icon={GlobalIcons.archive} />}
-              onClick={() => {
-                onClose();
-                onArchive(selectedGroup);
-              }}
-            >
-              Archive group
-            </Button>
-          )}
-        </Box>
-        <CancelButton buttonText="Close" onClick={onClose} />
-      </DialogActions>
     </CustomDialog>
   );
 }

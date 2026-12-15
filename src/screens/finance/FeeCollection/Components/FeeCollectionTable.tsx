@@ -29,6 +29,8 @@ import {
 } from 'src/enums/fee-collection-type';
 
 import { feeCollectionRowId } from './feeCollectionRowId';
+import { FinanceInsights } from '../../components/FinanceInsights';
+import { sumCollectionPageAmount } from './collection-insight-totals';
 import { useFinancePermissions } from '../../hooks/useFinancePermissions';
 
 import type { IFeeData, IFeeTableProps } from './type';
@@ -41,6 +43,7 @@ const FEE_COLLECTION_AMOUNT_COLUMNS = [
   'pendingFees',
   'totalCharges',
   'paidCharges',
+  'refundChargeAmount',
   'pendingCharges',
 ] as const;
 
@@ -120,6 +123,7 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
 
   const {
     data: feeCollectionData,
+    currentData: currentCollectionData,
     isLoading: feeCollectionLoading,
     isFetching: feeCollectionFetching,
     isError: feeCollectionError,
@@ -182,6 +186,7 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
         refundAmount: item.refundAmount ?? 0,
         totalCharges: item.totalCharges ?? 0,
         paidCharges: item.paidCharges,
+        refundChargeAmount: item.refundChargeAmount,
         pendingCharges: item.pendingCharges ?? 0,
       })),
     [feeCollectionItems]
@@ -193,16 +198,54 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
       values: Object.fromEntries(
         FEE_COLLECTION_AMOUNT_COLUMNS.map((column) => {
           const rows = tableData ?? [];
-          if (rows.some((row) => row[column] == null)) return [column, '—'];
-          const total = rows.reduce((sum, row) => sum + Number(row[column] ?? 0), 0);
-          return [column, formatNumber(total, 'INR')];
+          const total = sumCollectionPageAmount(rows, column);
+          return [column, total == null ? '—' : formatNumber(total, 'INR')];
         })
       ),
     }),
     [tableData]
   );
+  const currentRows: readonly FeeCollectionSummaryItem[] = currentCollectionData?.items ?? [];
+  const statusCounts = [
+    FeeCollectionStatusType.Paid,
+    FeeCollectionStatusType.Partial,
+    FeeCollectionStatusType.Pending,
+    FeeCollectionStatusType.Overdue,
+    FeeCollectionStatusType.InReconciliation,
+    FeeCollectionStatusType.Waived,
+    FeeCollectionStatusType.NoFeeAssigned,
+    FeeCollectionStatusType.Reversed,
+    FeeCollectionStatusType.Cancelled,
+  ].flatMap((status) => {
+    const count = currentRows.filter((row) => row.status === status).length;
+    return count ? [[feeInstallmentStatusLabel(status), count] as const] : [];
+  });
   return (
     <>
+      {access.canView && (
+        <FinanceInsights
+          inHeader
+          title="Collection Insights"
+          description="Matching students reflect the active filters. The status breakdown and fee amounts cover the current table page."
+          showDescriptionInBody={false}
+          guidance={
+            !currentYear?.id ? 'Select an academic year to see collection insights.' :
+            !isReady ? 'Select a board and medium to see collection insights.' : undefined
+          }
+          loading={feeCollectionFetching && !currentCollectionData}
+          error={isReady && feeCollectionError}
+          onRetry={refetch}
+          counts={[[ 'Matching students', currentCollectionData?.totalCount ], ['Students on this page', currentCollectionData?.items.length]]}
+          comparison={currentCollectionData && { title: 'Fee Status on This Page', counts: statusCounts }}
+          amounts={currentRows.length > 0 ? [
+            ['Total fees on this page', sumCollectionPageAmount(currentRows, 'totalFees')],
+            ['Fees collected on this page', sumCollectionPageAmount(currentRows, 'paidFees')],
+            ['Outstanding fees on this page', sumCollectionPageAmount(currentRows, 'pendingFees')],
+            ['Overdue fees on this page', sumCollectionPageAmount(currentRows, 'overdueFees')],
+            ['Concessions on this page', sumCollectionPageAmount(currentRows, 'totalConcessionAmount')],
+          ] : undefined}
+        />
+      )}
       <Card sx={{ p: 1, mb: 1, overflow: 'visible' }}>
         <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
           <FinanceAcademicContextFilter
@@ -413,6 +456,21 @@ const FeeCollectionTable: React.FC<IFeeTableProps> = ({
                 </CustomTooltip>
               ),
               render: (value: any) => (value == null ? '—' : formatNumber(value, 'INR')),
+            },
+            {
+              id: 'refundChargeAmount',
+              label: 'Refund Charge Amount',
+              align: 'left',
+              isFilter: true,
+              isSort: true,
+              filterType: 'number',
+              valueType: 'money',
+              width: 235,
+              minWidth: 220,
+              cellSx: { textAlign: 'right' },
+              exportValue: (value) => (typeof value === 'number' ? value : null),
+              render: (value: number | null | undefined) =>
+                value == null ? '—' : formatNumber(value, 'INR'),
             },
             {
               id: 'pendingCharges',

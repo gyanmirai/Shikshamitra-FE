@@ -161,7 +161,7 @@ export function sessionSetupSchema(
         return Boolean(value?.isValid() && value.valueOf() > this.parent.startsAt?.valueOf());
       }),
     capacity: Yup.number()
-      .typeError('Capacity is required')
+      .typeError('Session capacity is required')
       .integer('Use a whole number')
       .min(
         Math.max(1, bookedCount),
@@ -170,7 +170,7 @@ export function sessionSetupSchema(
           : 'Capacity must be at least 1'
       )
       .max(10000, 'Capacity cannot exceed 10,000')
-      .required()
+      .required('Session capacity is required')
       .test('room-capacity', 'Capacity cannot exceed the room capacity', function valid(value) {
         const room = rooms.find((r) => r.id === this.parent.roomId);
         return this.parent.sessionType === 'individualInterview' || !room || value <= room.capacity;

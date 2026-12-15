@@ -6,6 +6,7 @@ import type { FinanceDashboardWork } from 'src/redux/finance/financeDashboardApi
 
 import { List, Typography } from '@mui/material';
 import { fNumber } from 'src/utils/format-number';
+import { Scrollbar } from 'src/components/scrollbar';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { financePaths, financePermissions } from 'src/constants/finance-menu';
@@ -15,6 +16,41 @@ import { reviewWorklistHref } from 'src/screens/finance/hooks/useFinanceReviewFi
 import { formatDashboardMoney } from '../finance-dashboard-format';
 
 const { fees } = financePermissions;
+const workIcons: Record<FinanceDashboardWork['kind'] | 'structureAssignment', string> = {
+  refundFailed: 'mdi:alert-circle-outline',
+  concessionReview: 'mdi:percent-outline',
+  adjustmentReview: 'mdi:clipboard-edit-outline',
+  refundReview: 'mdi:cash-refund',
+  chargeReview: 'mdi:receipt-text-outline',
+  refundPayment: 'mdi:cash-clock',
+  structureAssignment: 'mdi:clipboard-check-outline',
+};
+
+export type FinanceAttentionRow = DashboardWidget & { id: keyof typeof workIcons };
+
+export function FinanceAttentionRows({ rows }: { rows: FinanceAttentionRow[] }) {
+  return (
+    <Scrollbar
+      ariaLabel="Needs attention list"
+      autoHide={false}
+      sx={{
+        maxHeight: 240,
+        '& .simplebar-content-wrapper:focus-visible': {
+          outline: '2px solid',
+          outlineColor: 'primary.main',
+          outlineOffset: -2,
+        },
+      }}
+    >
+      <List disablePadding sx={{ borderTop: 1, borderColor: 'divider', pr: 1.5 }}>
+        {rows.map((row) => (
+          <DashboardWorkRow key={row.id} widget={row} icon={workIcons[row.id]} />
+        ))}
+      </List>
+    </Scrollbar>
+  );
+}
+
 const workLinks: Record<
   FinanceDashboardWork['kind'],
   {
@@ -84,7 +120,7 @@ export function FinanceAttentionQueue({
     return [{ ...link, ...data }];
   });
   const reviewCount = items.reduce((sum, item) => sum + (item.review ? item.count : 0), 0);
-  const rows: DashboardWidget[] = items.map((item) => ({
+  const rows: FinanceAttentionRow[] = items.map((item) => ({
     id: item.kind,
     title: item.title,
     count: item.count,
@@ -106,6 +142,7 @@ export function FinanceAttentionQueue({
     <FormSectionCard
       title="Needs Attention"
       aria-label="Needs Attention"
+      icon="mdi:clipboard-alert-outline"
       description={
         items.some((item) => item.review)
           ? `${fNumber(reviewCount)} requests awaiting your review`
@@ -113,17 +150,14 @@ export function FinanceAttentionQueue({
       }
       descriptionTooltip="Review and payout queues cover the selected academic year. A dash means the dashboard has no total for that field."
       contentSpacing={1}
+      sx={{ flexShrink: 0 }}
     >
       {rows.length === 0 ? (
         <Typography variant="body2" color="text.secondary">
           No requests or payouts need your attention.
         </Typography>
       ) : (
-        <List disablePadding>
-          {rows.map((row) => (
-            <DashboardWorkRow key={row.id} widget={row} />
-          ))}
-        </List>
+        <FinanceAttentionRows rows={rows} />
       )}
     </FormSectionCard>
   );

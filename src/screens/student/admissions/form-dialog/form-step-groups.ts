@@ -2,6 +2,16 @@ import type { CreateUpdateAdmissionForm } from 'src/redux/student/admissions/adm
 
 import { isAdmissionRuleVisible } from '../admission-visibility-rules';
 
+const registrationStepSectionPrefix = 'REGISTRATION_STEP_ONLY_';
+
+export function registrationStepSectionCode(id: string) {
+  return registrationStepSectionPrefix + id.replaceAll('-', '').toUpperCase();
+}
+
+export function isRegistrationStepSection(section: { code?: string; fields?: readonly unknown[] }) {
+  return section.fields?.length === 0 && Boolean(section.code?.startsWith(registrationStepSectionPrefix));
+}
+
 type StepSection = {
   id: string;
   code: string;
@@ -76,17 +86,21 @@ export function nextSectionNumber(sections: CreateUpdateAdmissionForm['sections'
 export function getVisibleAdmissionFormSteps<
   TSection extends StepSection & { visibilityRuleJson?: string | null },
 >(sections: TSection[], values: Record<string, string>, usePublishedGroups: boolean) {
-  const firstStepId = sections[0]?.stepId;
+  const displayed = sections
+    .map((section, sectionIndex) => ({ section, sectionIndex }))
+    .filter(({ section }) => !isRegistrationStepSection(section));
+  const displaySections = displayed.map(({ section }) => section);
+  const firstStepId = displaySections[0]?.stepId;
   // A composed single-page Registration already has one shared group in its frozen schema.
   const composedRegistrationPage =
     firstStepId &&
-    sections.every(
+    displaySections.every(
       (section) => section.stepId === firstStepId && section.stepCode === 'REGISTRATION_PAGE'
     );
   const groups =
     usePublishedGroups || composedRegistrationPage
-      ? getAdmissionFormStepGroups(sections)
-      : sections.map((section, sectionIndex) => ({
+      ? getAdmissionFormStepGroups(displaySections)
+      : displaySections.map((section, sectionIndex) => ({
           id: section.id,
           name: section.name,
           visibilityRuleJson: section.stepVisibilityRuleJson,
@@ -97,9 +111,9 @@ export function getVisibleAdmissionFormSteps<
     .filter((step) => isAdmissionRuleVisible(step.visibilityRuleJson, values))
     .map((step) => ({
       ...step,
-      sections: step.sections.filter(({ section }) =>
-        isAdmissionRuleVisible(section.visibilityRuleJson, values)
-      ),
+      sections: step.sections
+        .filter(({ section }) => isAdmissionRuleVisible(section.visibilityRuleJson, values))
+        .map(({ sectionIndex }) => displayed[sectionIndex]),
     }))
     .filter((step) => step.sections.length > 0);
 }

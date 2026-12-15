@@ -49,7 +49,7 @@ can be added later; until then, inspect these APIs instead of inventing props.
 | `TableToolbar` | Internal search, Columns popover, Export menu, fullscreen | [Toolbar](../../../../src/components/customizabaleTable/components/TableToolbar.tsx) |
 | `FilterChips`, `ColumnFilterMenu` | Internal active column criteria and filter editor | [Chips](../../../../src/components/customizabaleTable/components/FilterChips.tsx), [menu](../../../../src/components/customizabaleTable/components/ColumnFilterMenu.tsx) |
 | `TableHeader`, `TableBody`, `useStickyColumns` | Internal headings, cells, measured sticky offsets | [Header](../../../../src/components/customizabaleTable/components/TableHeader.tsx), [body](../../../../src/components/customizabaleTable/components/TableBody.tsx), [sticky hook](../../../../src/components/customizabaleTable/hooks/useStickyColumns.ts) |
-| `AdaptiveThreeDotsActions` | Required shared row-action composition; first two actions direct, remaining actions in menu | [Action guide and reference images](adaptive-three-dots-actions.md), [component](../../../../src/components/adaptive-three-dots-actions/index.tsx), [types](../../../../src/components/adaptive-three-dots-actions/types.ts) |
+| `AdaptiveThreeDotsActions` | Required shared row-action composition; first three permitted actions direct, fourth and later in the menu | [Action guide and reference images](adaptive-three-dots-actions.md), [component](../../../../src/components/adaptive-three-dots-actions/index.tsx), [types](../../../../src/components/adaptive-three-dots-actions/types.ts) |
 | `ThreeDotsActions`, `CustomPopover`, `usePopover` | Nested within adaptive actions: icon controls and anchored menu | [Actions](../../../../src/components/three-dots-actions/index.tsx), [popover](../../../../src/components/custom-popover/custom-popover.tsx), [hook](../../../../src/components/custom-popover/use-popover.ts) |
 | `Label` | Composed in status cells and counts | [Component](../../../../src/components/label/label.tsx) |
 | `EmptyContent`, `TableEmptyState`, `TableBodyLoadingRows` | Internal empty and skeleton presentation | [EmptyContent](../../../../src/components/empty-content/empty-content.tsx), [table empty state](../../../../src/components/customizabaleTable/components/TableEmptyState.tsx), [skeleton](../../../../src/components/customizabaleTable/components/TableBodyLoadingRows.tsx) |
@@ -131,7 +131,7 @@ in an implementation task. Preserve usable touch targets without enlarging all l
 | Columns | Internal small soft inherit button | Eye icon plus `Columns`; first utility at toolbar right |
 | Export | Internal small soft inherit button | Export icon plus `Export`; after Columns; format choices in menu |
 | Fullscreen | Internal `IconButton` | Maximize/minimize icon and tooltip; last utility; contextual accessible name required |
-| Row operations | `AdaptiveThreeDotsActions` | Most common permitted actions first; two direct icons maximum; rest in anchored menu |
+| Row operations | `AdaptiveThreeDotsActions` | First three permitted actions direct; fourth and later in the anchored menu, on desktop and mobile |
 | Clear criteria / retry | Small outlined/text button appropriate to state | Within the empty/error region; label the outcome |
 
 - The small labeled-button theme sets height 30 px and non-text horizontal padding 8 px. Let
@@ -290,10 +290,7 @@ const columns: IColumn[] = [
   and never add a filter, sorting arrow/priority, or sortable heading. Its `render` must compose
   `AdaptiveThreeDotsActions`, as shown in the [dedicated guide](adaptive-three-dots-actions.md).
 - Give actions record-specific labels, such as `Edit English` and `More actions for English`.
-  With zero actions render nothing; one/two actions remain direct with no three dots. With more
-  than two, keep the first two outside and put every remaining action in three dots. Never repeat
-  direct actions in overflow. Use `directActionLimit={2}`, `collapseOnOverflow={false}` and retain
-  the same default mobile limit for this pattern; do not collapse all actions into the menu.
+  Follow the [action-count rule](adaptive-three-dots-actions.md#action-count-rule) after applying permissions. Up to three actions appear directly. The fourth and later actions appear in the menu on desktop and mobile. Delete follows the same order.
 - Menus anchor to the trigger, avoid clipping, and close on selection/outside click/Escape with
   appropriate focus behavior. Action clicks must not trigger row navigation. Real navigation uses
   links; `handleRowClick` alone is not a keyboard-accessible record action.
@@ -315,7 +312,7 @@ and implementation when using this guide. This map does not replace the type def
 | Server operations | Wire matching `serverSidePagination`, `serverSideSearch`, `serverSideSort`, `serverSideFilter` flags and callbacks; `serverSide` alone does not wire these behaviors |
 | Column criteria | `filterType`, `enumOptions`, `isFilter`, `isSort`; controlled `filters` / `sorts` use `IParams`; callbacks serialize only supported backend fields |
 | Server-paged header filters | `serverSidePagination` without a real `onServerFilter` forces all column filters off; `serverSideFilter` alone is insufficient. Follow the wiring requirements above |
-| Content states | `isLoading` shows skeleton rows, `isRefreshing` retains current rows, `errorContent` supplies error content, and `noDataText` and `emptyAction` configure the unfiltered empty state |
+| Content states | `isLoading` and `isRefreshing` show skeleton rows by default, `errorContent` supplies error content, and `noDataText` and `emptyAction` configure the unfiltered empty state |
 | Export | `exportLabel`, `tableTitle`, `excludeFromExport`; built-in export receives current `sortedData`, which is only the loaded data under server paging |
 
 For growing datasets use server operations over the full active scope: filter/search before
@@ -336,7 +333,7 @@ Keep header, context, statuses, toolbar, headings, and footer mounted with stabl
 | State | Presentation / action |
 | --- | --- |
 | Initial loading | Shared skeleton via `isLoading`; preserve context/column widths. Charges image shows pending data, not a completed empty result |
-| Safe same-scope refresh | Retain valid rows with `isRefreshing`; use an optional circular indicator in the toolbar when visual feedback is needed |
+| Same-scope refresh | Use `isRefreshing` for body skeletons. Use `refreshIndicator="none"` for an intentional silent refresh with safe current rows. |
 | Scope transition | Show honest pending state; do not present previous-scope rows/counts as current |
 | Empty dataset | Center complete message/help/action group; offer create only when valid and permitted |
 | Search no-results | Describe search, retain term, offer `Clear search`; no create action |
@@ -353,7 +350,7 @@ selected size, and previous/next availability must agree with active data; pendi
 ## Verification
 
 - Check order, spacing ownership, optional tab gaps, remaining-height fill, and scroll ownership.
-- Check buttons, action order/permissions, disabled reasons, two-direct-action limit, menus,
+- Check buttons, action order/permissions, disabled reasons, three-direct-action limit, menus,
   confirmations, focus, and return context.
 - Check every heading is left aligned, numbers use `filterType: 'number'`, statuses use
   `filterType: 'enum'` with options, and Actions has no filter or sorting controls.

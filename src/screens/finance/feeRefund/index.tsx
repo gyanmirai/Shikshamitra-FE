@@ -11,7 +11,7 @@ import CustomDialog from 'src/components/customDialog';
 import { financeModuleType } from 'src/redux/tagTypes';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import { financePermissions } from 'src/constants/finance-menu';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
@@ -113,6 +113,7 @@ const FeeRefund = () => {
   const [evidenceReference, setEvidenceReference] = useState('');
   const [replacementRefundId, setReplacementRefundId] = useState<string | undefined>();
   const [refundFormBusy, setRefundFormBusy] = useState(false);
+  const [savedStatus, setSavedStatus] = useState<FeeRefundStatusType>();
 
   /**
    * Handles closing of the refund request form dialog
@@ -187,6 +188,7 @@ const FeeRefund = () => {
 
       {!addRefundRequest.value && (
         <RefundWorklist
+          savedStatus={savedStatus}
           primaryAction={
             hasGrantedPermission(permissions, financePermissions.fees.refundActions.add) ? (
               <Button
@@ -201,7 +203,7 @@ const FeeRefund = () => {
                 variant="contained"
                 sx={{ px: 4 }}
               >
-                Fee Refund
+                Add Fee Refund
               </Button>
             ) : undefined
           }
@@ -255,6 +257,11 @@ const FeeRefund = () => {
           <FeeRefundFormComponent
             scopeOptions={academicFilters.scopeOptions}
             onCancel={handleClose}
+            onSaved={(status) => setSavedStatus(
+              [FeeRefundStatusType.Approved, FeeRefundStatusType.Processed, FeeRefundStatusType.Failed].includes(status)
+                ? status
+                : FeeRefundStatusType.Pending
+            )}
             onBusyChange={setRefundFormBusy}
             defaultBoardId={academicFilters.selectedBoard}
             defaultMediumId={academicFilters.selectedMedium}
@@ -489,13 +496,13 @@ const FeeRefund = () => {
         </Stack>
       </CustomDialog>
 
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={deleteDialog.value}
         onClose={() => {
           setSelectedFeeRefund(null);
           deleteDialog.onFalse();
         }}
-        title="Delete"
+        title="Delete Refund Request?"
         content={
           <Stack spacing={2}>
             {selectedFeeRefund && <RefundDialogStudentDetails student={selectedFeeRefund} />}
@@ -546,7 +553,7 @@ const FeeRefund = () => {
               setTimeout(() => deleteDialog.onFalse(), 200);
             }}
           >
-            Yes
+            Delete
           </Button>
         }
       />

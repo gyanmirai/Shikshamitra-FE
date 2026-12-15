@@ -11,6 +11,7 @@ export const academicPaths = {
   setup: '/academic/setup',
   classTeacherAssignment: '/academic/assignClassTeacher',
   studentAcademic360: '/academic/studentAcademic360',
+  studentDiary: '/academic/student-diary',
   academicCalendar: {
     root: '/academic/academic-calendar',
     dashboard: '/academic/academicCalendarDashboard',
@@ -106,6 +107,7 @@ export const academicPermissions = {
   dashboard: `${defaultModulePermissionName}${defaultAcademicPermissionName}Dashboard`,
   classTeacherAssignment: classManagementPermissions.classTeacherAssignment,
   studentAcademic360: `${defaultModulePermissionName}${defaultAcademicPermissionName}Dashboard`,
+  studentDiary: `${defaultAcademicPermissionName}StudentDiary`,
   academicCalendar: {
     root: `${defaultModulePermissionName}${defaultAcademicPermissionName}AcademicCalendar`,
     dashboard: `${defaultAcademicPermissionName}AcademicCalendar.Dashboard`,
@@ -349,6 +351,13 @@ const academicModule = () => ({
               shortcutKeyName: 'Alt+A+S+1',
               permissionName: academicPermissions.curriculum.chaptersManagement,
               icon: menuIconView('mdi:bookmark-multiple-outline'),
+            },
+            {
+              title: 'Student Diary',
+              path: academicPaths.studentDiary,
+              _action: 'student-diary',
+              permissionName: academicPermissions.studentDiary,
+              icon: menuIconView('mdi:notebook-heart-outline'),
             },
             {
               title: 'Lesson Plan / Teacher Diary',

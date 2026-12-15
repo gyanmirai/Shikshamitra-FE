@@ -8,7 +8,7 @@ import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { formatNumber } from 'src/utils/formate_number';
 import { BudgetStatusType } from 'src/enums/budget-status';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { Box, Tab, Tabs, Button, Typography } from '@mui/material';
@@ -448,13 +448,14 @@ const BudgetTable: React.FC<IBudgetTableProps> = ({
       )}
 
       {/* Confirm Dialog */}
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={archiveDialog.value}
         onClose={() => {
           archiveDialog.onFalse();
           setSelectedBudget(null);
         }}
-        title="Archive"
+        title="Archive Budget?"
+        icon="warning"
         content={
           <>
             Are you sure you want to archive{' '}

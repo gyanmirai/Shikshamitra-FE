@@ -22,6 +22,7 @@ type Props = {
   allowAllScope?: boolean;
   requireClassForDivision?: boolean;
   divisionHelpInTooltip?: boolean;
+  allClassesLabel?: string;
   onChange: (changes: Partial<DirectoryFilters>) => void;
 };
 
@@ -35,6 +36,7 @@ export default function StudentDirectoryFilterFields({
   allowAllScope = true,
   requireClassForDivision = false,
   divisionHelpInTooltip = false,
+  allClassesLabel = 'All classes',
   onChange,
 }: Props) {
   const mediums = (options?.mediums ?? []).filter(
@@ -96,7 +98,7 @@ export default function StudentDirectoryFilterFields({
         multiple={false}
         isLoading={isLoading}
         disabled={disabled || (!allowAllScope && !hasMedium)}
-        options={choices('All classes', allowAllScope || hasMedium ? classes : [])}
+        options={choices(allClassesLabel, allowAllScope || hasMedium ? classes : [])}
         labelKey="name"
         valueKey="id"
         onChange={(value) => onChange({ class: scopeValue(String(value)), division: '' })}

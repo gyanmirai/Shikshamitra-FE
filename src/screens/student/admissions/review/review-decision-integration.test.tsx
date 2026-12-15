@@ -24,7 +24,7 @@ const application: AdmissionApplication = {
 };
 const path = '*/api/student/enrollment/admissions/applications/application-1';
 
-it.each([3, 5, 11] as const)(
+it.each([3, 5] as const)(
   'shows the saved family action in the compact decision workspace for status %i',
   async (status) => {
     mswServer.use(
@@ -43,11 +43,43 @@ it.each([3, 5, 11] as const)(
       <ApplicationDecisionCard
         compact
         application={{ ...application, status }}
-        journeyCompleted={status === 11}
+        journeyCompleted={false}
       />,
       ['Students.Admissions.Applications.View']
     );
     expect(await screen.findByRole('button', { name: 'Prepare Decision Email' })).toBeEnabled();
+  }
+);
+
+it.each([true, false])(
+  'keeps the finalized view free of decision email and duplicate status controls (simplified=%s)',
+  async (simplified) => {
+    const notificationRequest = vi.fn();
+    mswServer.use(
+      http.get(`${path}/decision-history`, () => HttpResponse.json([])),
+      http.get(`${path}/family-notifications`, () => {
+        notificationRequest();
+        return HttpResponse.json({
+          data: { canPrepareDecision: true, decisionRecipient: 'Robin Parent' },
+        });
+      })
+    );
+    renderReviewUi(
+      <ApplicationDecisionCard
+        compact
+        simplified={simplified}
+        application={{ ...application, status: 11 }}
+        journeyCompleted
+        stageStatus={2}
+      />,
+      ['Students.Admissions.Applications.View']
+    );
+    expect(await screen.findByRole('heading', { name: 'Admission Finalized' })).toBeVisible();
+    expect(screen.queryByText('Completed', { exact: true })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /decision email|back to applications/i })
+    ).not.toBeInTheDocument();
+    expect(notificationRequest).not.toHaveBeenCalled();
   }
 );
 

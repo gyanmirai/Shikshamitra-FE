@@ -56,7 +56,8 @@ export function getElectiveSubjectTableActions(
 
     actions.push({
       id: 'delete',
-      label: 'Delete group',
+      label: 'Delete',
+      ariaLabel: `Delete ${group.name}`,
       icon: GlobalIcons.delete,
       color: 'error.main',
       disabled,

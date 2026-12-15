@@ -1,4 +1,7 @@
-import type { StudentDirectoryOptions } from 'src/redux/student/records/student-records-types';
+import type {
+  StudentDirectoryOption,
+  StudentDirectoryOptions,
+} from 'src/redux/student/records/student-records-types';
 
 export type DirectoryAcademicScope = {
   board: string;
@@ -14,7 +17,8 @@ export const UNFILTERED_PLACEMENT = 'all';
 export function directoryScope(
   params: URLSearchParams,
   options?: StudentDirectoryOptions,
-  defaultToFirstPlacement = false
+  defaultToFirstPlacement = false,
+  allowAllScope = false
 ): DirectoryAcademicScope {
   const placementIds = (key: 'class' | 'division', firstId?: string) => {
     const saved = params.get(key);
@@ -24,14 +28,19 @@ export function directoryScope(
     }
     return ids(saved);
   };
-  const board =
-    options?.boards.find((item) => item.id === params.get('board'))?.id ??
-    options?.boards[0]?.id ??
-    '';
-  const mediums = options?.mediums.filter((item) => item.parentId === board) ?? [];
-  const medium =
-    mediums.find((item) => item.id === params.get('medium'))?.id ?? mediums[0]?.id ?? '';
-  const standards = options?.standards.filter((item) => item.parentId === medium) ?? [];
+  const hierarchyId = (key: 'board' | 'medium', choices: StudentDirectoryOption[]) =>
+    choices.find((item) => item.id === params.get(key))?.id ??
+    (allowAllScope ? '' : (choices[0]?.id ?? ''));
+  const board = hierarchyId('board', options?.boards ?? []);
+  const mediums =
+    options?.mediums.filter((item) => (allowAllScope && !board) || item.parentId === board) ?? [];
+  const medium = hierarchyId('medium', mediums);
+  const standards =
+    options?.standards.filter(
+      (item) =>
+        item.parentId === medium ||
+        (allowAllScope && !medium && mediums.some((choice) => choice.id === item.parentId))
+    ) ?? [];
   const requestedClasses = placementIds('class', standards[0]?.id);
   const classes = requestedClasses.filter((id) => standards.some((item) => item.id === id));
   const scopedDivisions =
@@ -54,7 +63,7 @@ export function directoryScope(
     medium,
     classes,
     divisions,
-    ready: Boolean(board && medium && validRequestedScope),
+    ready: Boolean(options && (allowAllScope || (board && medium)) && validRequestedScope),
   };
 }
 

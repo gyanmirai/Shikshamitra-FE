@@ -26,6 +26,7 @@ export function ApplicationManagedStages({
   documentHeaderActions,
   assessmentHeaderActions,
   paymentHeaderActions,
+  paymentStageActions,
   showStageTitle = true,
   showCompletionAction = true,
   onReadinessChange,
@@ -44,6 +45,7 @@ export function ApplicationManagedStages({
   documentHeaderActions?: HTMLElement | null;
   assessmentHeaderActions?: HTMLElement | null;
   paymentHeaderActions?: HTMLElement | null;
+  paymentStageActions?: HTMLElement | null;
   showStageTitle?: boolean;
   showCompletionAction?: boolean;
   onReadinessChange?: ApplicationStageReadinessHandler;
@@ -116,6 +118,7 @@ export function ApplicationManagedStages({
           compact={compact}
           showStageTitle={showStageTitle}
           headerActions={paymentHeaderActions}
+          stageHeadingActions={paymentStageActions}
           readOnly={historical}
           showCompletionAction={showCompletionAction}
           onReadinessChange={onReadinessChange}

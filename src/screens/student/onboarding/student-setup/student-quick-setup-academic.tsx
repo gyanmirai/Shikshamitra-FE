@@ -4,10 +4,10 @@ import type { ReactNode } from 'react';
 
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { useId, useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { studentPaths } from 'src/constants/student-menu';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { useId, useRef, useState, useEffect } from 'react';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { FormSectionCard } from 'src/components/form-section-card';
@@ -203,10 +203,14 @@ export default function StudentQuickSetupAcademic({
   editor: StudentQuickSetupAcademicEditor;
   overview?: boolean;
 }) {
-  const { caseData: item, form, disabled, closed, series, grPolicy } = editor;
+  const { caseData: item, form, disabled, closed, series, grPolicy, grSeries, grFormatError } = editor;
   const [editing, setEditing] = useState(false);
+  const grInputRef = useRef<HTMLInputElement>(null);
   const divisionHelpId = useId();
   useEffect(() => setEditing(false), [item?.id]);
+  useEffect(() => {
+    if (editor.editingGr) grInputRef.current?.focus();
+  }, [editor.editingGr]);
   const { values } = form;
   const rollDisabled = disabled || !values.divisionId;
   const grLoadError = editor.seriesQuery.isError
@@ -256,12 +260,12 @@ export default function StudentQuickSetupAcademic({
     helperText: fieldError(name),
   });
   const grAssigned = Boolean(item.grNumber && !editor.editingGr);
+  const grDraft = values.grValue.trim();
+  const grChanged = editor.editingGr && item.grNumber && grDraft && grDraft !== item.grNumber;
   const placementInvalidatesRoll = Boolean(
     item.divisionId && values.divisionId !== item.divisionId && !item.rollNumberLocked
   );
   const rollAssigned = Boolean(item.rollNumber && !editor.editingRoll && !placementInvalidatesRoll);
-  const grAuto =
-    Boolean(grPolicy && grPolicy !== 'manual') || Boolean(item.grNumberLocked && grPolicy);
   const grManual = Boolean(
     grPolicy && grPolicy !== 'automatic' && item.grManualEntryAllowed && !item.grNumberLocked
   );
@@ -272,25 +276,24 @@ export default function StudentQuickSetupAcademic({
   const rollManual =
     (item.rollAssignmentMode === 'manual' || item.rollAssignmentMode === 'both') &&
     !item.rollNumberLocked;
-  const grSeries =
-    series.find((entry) => entry.id === values.numberSeriesId) ??
-    (series.length === 1 ? series[0] : undefined);
   const selectedPlacement =
     values.divisionId && !editor.placements.isError
       ? editor.placements.currentData?.find((option) => option.id === values.divisionId)
       : undefined;
-  const grPlacementChanged = Boolean(values.divisionId && values.divisionId !== item.divisionId);
-  const grSeriesName = grPlacementChanged ? selectedPlacement?.grNumberSeriesName : grSeries?.name;
-  const hasSelectedGrMetadata =
-    grPlacementChanged && selectedPlacement?.grNumberSeriesName !== undefined;
-  const grDisplayError = hasSelectedGrMetadata ? undefined : grLoadError;
-  const grSeriesMissing = hasSelectedGrMetadata
-    ? !grSeriesName
-    : !editor.seriesQuery.isFetching && !series.length;
-  const grAutomaticValue =
-    grDisplayError || grSeriesMissing
-      ? ''
-      : (!grPlacementChanged && grSeries?.nextPreview) || 'Next available on save';
+  const grSeriesName = grSeries?.name;
+  const grSeriesMissing =
+    !editor.seriesQuery.isFetching && Boolean(editor.seriesQuery.currentData) && !series.length;
+  const grPolicyMissing =
+    !editor.settingsQuery.isFetching && Boolean(editor.settingsQuery.currentData) && !grPolicy;
+  const grAcademicPath = [item.intendedBoardName, item.intendedMediumName, item.intendedStandardName]
+    .filter(Boolean)
+    .join(' / ');
+  const grValueError = grFormatError ?? fieldError('grValue');
+  const grFormatHelp =
+    !grAssigned && !grLoadError && values.grMode === 'manual' && grSeries
+      ? `Format example ${grSeries.nextPreview}`
+      : undefined;
+  const grAutomaticValue = grLoadError ? '' : grSeries?.nextPreview ?? '';
   const placementRule = selectedPlacement?.rollNumberRuleName;
   const rollRuleName =
     editor.rollPreview.ruleName !== undefined
@@ -314,21 +317,33 @@ export default function StudentQuickSetupAcademic({
     (division && !editor.placements.isError
       ? `${division.availableSeats} seats available`
       : undefined);
-  const editAction = (name: string, onClick: () => void, actionDisabled = false) => (
-    <CustomTooltip describeChild title={`Change ${name}`}>
-      <Box component="span" sx={{ display: 'inline-flex', flexShrink: 0 }}>
-        <IconButton
-          size="small"
-          aria-label={`Change ${name}`}
-          onClick={onClick}
-          disabled={actionDisabled}
-          sx={numberControlSx}
-        >
-          <Iconify icon={GlobalIcons.edit} width={18} aria-hidden />
-        </IconButton>
-      </Box>
-    </CustomTooltip>
-  );
+  const editAction = (
+    name: string,
+    onClick: () => void,
+    { actionDisabled = false, isEditing = false } = {}
+  ) => {
+    const label = isEditing ? `Cancel ${name} edit` : `Change ${name}`;
+    return (
+      <CustomTooltip describeChild title={label}>
+        <Box component="span" sx={{ display: 'inline-flex', flexShrink: 0 }}>
+          <IconButton
+            size="small"
+            aria-label={label}
+            onClick={onClick}
+            disabled={actionDisabled}
+            sx={numberControlSx}
+          >
+            <Iconify
+              icon={isEditing ? 'mdi:close' : GlobalIcons.edit}
+              width={18}
+              sx={{ pointerEvents: 'none' }}
+              aria-hidden
+            />
+          </IconButton>
+        </Box>
+      </CustomTooltip>
+    );
+  };
   return (
     <Stack spacing={1.5} sx={{ flex: 1 }}>
       {editor.error && (
@@ -346,6 +361,7 @@ export default function StudentQuickSetupAcademic({
         title="Class & Numbers"
         icon="mdi:google-classroom"
         descriptionTooltip="Review class, division and assigned numbers. Changes follow the saved school rules."
+        collapsible={showOverview}
         contentSpacing={1.5}
         sx={{ flex: 1 }}
         action={
@@ -364,16 +380,42 @@ export default function StudentQuickSetupAcademic({
         }
       >
         {showOverview ? (
-          <ClassNumbersTable
-            values={[
-              item.intendedStandardName || '—',
-              division
-                ? `${division.name} · ${division.availableSeats} seats available`
-                : item.divisionName || 'Not assigned',
-              item.grNumber || 'Not assigned',
-              item.rollNumber || 'Not assigned',
-            ]}
-          />
+          <Box
+            component="dl"
+            aria-label="Class & Numbers summary"
+            sx={{
+              m: 0,
+              pt: 1.5,
+              borderTop: 1,
+              borderColor: 'divider',
+              display: 'grid',
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(3, minmax(0, 1fr))' },
+              gap: 1.5,
+              '& > div + div': {
+                pl: { sm: 1.5 },
+                borderLeft: { sm: 1 },
+                borderColor: 'divider',
+              },
+            }}
+          >
+            {[
+              [
+                'Class & division',
+                `${item.intendedStandardName || '—'} / ${division?.name || item.divisionName || 'Not assigned'}`,
+              ],
+              ['GR number', item.grNumber || 'Not assigned'],
+              ['Roll number', item.rollNumber ?? 'Not assigned'],
+            ].map(([label, value]) => (
+              <Box key={label} sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                <Typography component="dt" variant="caption" color="text.secondary">
+                  {label}
+                </Typography>
+                <Typography component="dd" variant="subtitle2" sx={{ m: 0 }}>
+                  {value}
+                </Typography>
+              </Box>
+            ))}
+          </Box>
         ) : (
           <ClassNumbersTable
             rollRule={
@@ -458,7 +500,7 @@ export default function StudentQuickSetupAcademic({
                 )}
               </Stack>,
               <Stack id="quick-setup-gr-number" spacing={1}>
-                {!grAssigned && series.length > 1 && !closed && !hasSelectedGrMetadata && (
+                {!grAssigned && series.length > 1 && !closed && (
                   <CustomSelect
                     label="GR series"
                     size="small"
@@ -470,11 +512,14 @@ export default function StudentQuickSetupAcademic({
                   />
                 )}
                 <Stack direction="row" spacing={0.5} alignItems="flex-start" sx={numberInputRowSx}>
-                  <ShakingTextField animateOnError={false} error={Boolean(fieldError('grValue'))}>
+                  <ShakingTextField animateOnError={false} error={Boolean(grValueError)}>
                     <TextField
                       size="small"
                       fullWidth
+                      inputRef={grInputRef}
                       {...field('grValue')}
+                      error={Boolean(grValueError)}
+                      helperText={grValueError || grFormatHelp || undefined}
                       value={
                         grAssigned
                           ? item.grNumber
@@ -485,30 +530,28 @@ export default function StudentQuickSetupAcademic({
                       slotProps={{
                         htmlInput: { 'aria-label': 'GR number' },
                         input: {
-                          readOnly: grAssigned || values.grMode !== 'manual' || !grManual || closed,
+                          readOnly: !editor.editingGr || !grManual || closed,
+                          endAdornment: !grAssigned &&
+                            values.grMode === 'automatic' &&
+                            editor.seriesQuery.isFetching && (
+                              <InputAdornment position="end">
+                                <CircularProgress size={16} aria-label="Loading GR number preview" />
+                              </InputAdornment>
+                            ),
                         },
                       }}
                       disabled={disabled && !grAssigned}
                     />
                   </ShakingTextField>
-                  {grAssigned && !disabled && grManual && editAction('GR number', editor.changeGr)}
-                  {!grAssigned && !closed && (
-                    <NumberMode
-                      name="GR number"
-                      value={values.grMode}
-                      disabled={
-                        disabled || editor.settingsQuery.isFetching || editor.seriesQuery.isFetching
-                      }
-                      automatic={grAuto && !item.grNumber}
-                      manual={grManual}
-                      onChange={(mode) => form.setFieldValue('grMode', mode)}
-                    />
-                  )}
+                  {!disabled &&
+                    grManual &&
+                    editAction('GR number', editor.editingGr ? editor.cancelGrEdit : editor.changeGr, {
+                      isEditing: editor.editingGr,
+                    })}
                 </Stack>
                 {!grAssigned &&
                   !closed &&
-                  !grDisplayError &&
-                  (hasSelectedGrMetadata || !editor.seriesQuery.isFetching) &&
+                  !grLoadError &&
                   grSeriesName && (
                     <Typography
                       variant="caption"
@@ -518,32 +561,42 @@ export default function StudentQuickSetupAcademic({
                       Series: {grSeriesName}
                     </Typography>
                   )}
-                {!grAssigned &&
-                  !closed &&
-                  !grDisplayError &&
-                  !editor.settingsQuery.isFetching &&
-                  !grPolicy && (
-                    <Typography variant="caption" color="text.secondary">
-                      GR settings are unavailable. Ask an administrator to check the settings.
-                    </Typography>
-                  )}
-                {!grAssigned && !closed && !grDisplayError && grSeriesMissing && (
-                  <Typography variant="caption" color="text.secondary">
-                    No published GR series covers this student. Ask your administrator to check the
-                    academic path in Onboarding Settings.
-                  </Typography>
+                {!grAssigned && !closed && !grLoadError && (grSeriesMissing || grPolicyMissing) && (
+                  <StudentFeedback
+                    notificationKey="STU-1032"
+                    presentation="inline"
+                    severity="warning"
+                    action={
+                      <Stack direction="row" spacing={1}>
+                        <Button size="small" onClick={editor.retry}>
+                          Refresh
+                        </Button>
+                        <Button
+                          size="small"
+                          href={studentPaths.onboarding.settingsSections.grNumber}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Open GR settings
+                        </Button>
+                      </Stack>
+                    }
+                  >
+                    {grSeriesMissing
+                      ? `No published GR series covers ${grAcademicPath || 'this student'}. Publish a series that covers this academic path.`
+                      : 'Review the GR assignment settings for this academic year.'}
+                  </StudentFeedback>
                 )}
                 {!grAssigned &&
                   !closed &&
-                  !grDisplayError &&
-                  !grPlacementChanged &&
+                  !grLoadError &&
                   values.grMode === 'automatic' &&
-                  grSeries && (
+                  grAutomaticValue && (
                     <Typography variant="caption" color="text.secondary">
                       Preview only · confirmed when saved.
                     </Typography>
                   )}
-                {grDisplayError && !closed && (
+                {grLoadError && !closed && (
                   <StudentFeedback
                     notificationKey="STU-1032"
                     presentation="inline"
@@ -562,10 +615,10 @@ export default function StudentQuickSetupAcademic({
                       </Stack>
                     }
                   >
-                    {grDisplayError}
+                    {grLoadError}
                   </StudentFeedback>
                 )}
-                {editor.editingGr && values.grValue !== item.grNumber && (
+                {grChanged && (
                   <ShakingTextField error={Boolean(fieldError('grReason'))}>
                     <TextField
                       size="small"
@@ -652,7 +705,7 @@ export default function StudentQuickSetupAcademic({
                   {rollAssigned &&
                     !disabled &&
                     rollManual &&
-                    editAction('roll number', editor.changeRoll, rollDisabled)}
+                    editAction('roll number', editor.changeRoll, { actionDisabled: rollDisabled })}
                   {!rollAssigned && !closed && (
                     <NumberMode
                       name="Roll number"

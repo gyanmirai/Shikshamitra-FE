@@ -1,45 +1,62 @@
 import * as yup from 'yup';
 
-// Stop Management Form Validation Schema
-export const stopManagementValidationSchema = yup.object().shape({
+const coordinate = () =>
+  yup
+    .number()
+    .transform((value, originalValue) => (originalValue === '' ? null : value))
+    .nullable()
+    .typeError('Enter a number');
+
+export const stopManagementValidationSchema = yup.object({
   stopName: yup
     .string()
-    .required('Stop Name is required')
-    .min(2, 'Stop Name must be at least 2 characters')
-    .max(100, 'Stop Name must not exceed 100 characters'),
-
+    .trim()
+    .required('Enter a stop name')
+    .min(2, 'Stop name must be at least 2 characters.')
+    .max(100, 'Use 100 characters or fewer for the stop name.'),
   landmark: yup
     .string()
-    .required('Landmark is required')
-    .min(2, 'Landmark must be at least 2 characters')
-    .max(100, 'Landmark must not exceed 100 characters'),
-  zone: yup.string().required('Zone is required'),
-  approxKmFromSchool: yup.number().required('Approx km from school is required'),
-  pincode: yup
-    .number()
-    .test('pincode', 'Must be exactly 6 numbers', (value) =>
-      value ? !!`${value}`.match(/\b\d{6}\b/) : true
+    .trim()
+    .test(
+      'landmark-length',
+      'Landmark must be at least 2 characters.',
+      (value) => !value || value.length >= 2
     )
-    .nullable(),
-  amount: yup.string().required('Amount is required'),
+    .max(100, 'Use 100 characters or fewer for the landmark.')
+    .when('googlePlaceId', {
+      is: (placeId?: string | null) => !placeId,
+      then: (schema) => schema.required('Enter a landmark'),
+    }),
+  zone: yup.string().required('Select a zone'),
+  approxKmFromSchool: yup
+    .number()
+    .typeError('Enter the distance from school')
+    .min(0, 'Enter a distance of 0 km or more.')
+    .required('Enter the distance from school'),
+  pincode: yup
+    .string()
+    .nullable()
+    .matches(/^\d{6}$/, { message: 'Enter a six-digit PIN code', excludeEmptyString: true }),
+  description: yup.string().nullable().max(500, 'Use 500 characters or fewer'),
+  coordinates: yup
+    .object({
+      latitude: coordinate()
+        .min(-90, 'Enter a latitude between -90 and 90')
+        .max(90, 'Enter a latitude between -90 and 90'),
+      longitude: coordinate()
+        .min(-180, 'Enter a longitude between -180 and 180')
+        .max(180, 'Enter a longitude between -180 and 180'),
+    })
+    .test('coordinate-pair', function (value) {
+      if ((value?.latitude == null) === (value?.longitude == null)) return true;
 
-  description: yup.string().nullable().max(500, 'Description must not exceed 500 characters'),
-
-  coordinates: yup.object().shape({
-    latitude: yup
-      .number()
-      .nullable()
-      .min(-90, 'Latitude must be between -90 and 90')
-      .max(90, 'Latitude must be between -90 and 90'),
-    longitude: yup
-      .number()
-      .nullable()
-      .min(-180, 'Longitude must be between -180 and 180')
-      .max(180, 'Longitude must be between -180 and 180'),
-  }),
+      return this.createError({
+        path: value?.latitude == null ? 'coordinates.latitude' : 'coordinates.longitude',
+        message: 'Enter both latitude and longitude',
+      });
+    }),
 });
 
-// Stop Status Change Validation Schema
-export const stopStatusChangeValidationSchema = yup.object().shape({
+export const stopStatusChangeValidationSchema = yup.object({
   status: yup.string().required('Status is required'),
 });

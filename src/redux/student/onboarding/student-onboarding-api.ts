@@ -197,6 +197,19 @@ export const studentOnboardingApi = api.injectEndpoints({
       ) => unwrap(response),
       invalidatesTags: (_result, _error, { id }) => caseTags(id, _error),
     }),
+    checkStudentOnboardingPhysicalOriginal: builder.mutation<
+      void,
+      { id: string; stageId: string; code: string }
+    >({
+      query: ({ id, stageId, code }) => ({
+        url: `/student/onboarding/${id}/workflow-documents/${stageId}/${encodeURIComponent(code)}/physical-original-check`,
+        method: 'POST',
+      }),
+      invalidatesTags: (_result, error, { id }) => [
+        { type: studentOnboardingType.onboardingCaseDetail, id },
+        ...(!error ? [{ type: studentOnboardingType.onboardingCaseList, id: 'LIST' }] : []),
+      ],
+    }),
     reviewStudentOnboardingWorkflowDocument: builder.mutation<
       ApplicationDocumentVerification,
       {
@@ -294,6 +307,7 @@ export const studentOnboardingApi = api.injectEndpoints({
       transformResponse: (
         response: Result<AdmissionFeeStructureCandidate[]> | AdmissionFeeStructureCandidate[]
       ) => unwrap(response),
+      providesTags: [financeModuleType.feeStructure],
     }),
     confirmStudentOnboardingFeeStructure: builder.mutation<
       AdmissionFeeSelection,
@@ -594,14 +608,26 @@ export const studentOnboardingApi = api.injectEndpoints({
         ],
       }
     ),
-    getAvailableStudentIdentifierSeries: builder.query<StudentIdentifierSeries[], string>({
-      query: (id) => `/student/onboarding/${id}/identifier-series`,
+    getAvailableStudentIdentifierSeries: builder.query<
+      StudentIdentifierSeries[],
+      string | { id: string; divisionId: string }
+    >({
+      query: (input) =>
+        typeof input === 'string'
+          ? `/student/onboarding/${input}/identifier-series`
+          : {
+              url: `/student/onboarding/${input.id}/identifier-series`,
+              params: { divisionId: input.divisionId },
+            },
       transformResponse: (
         response: Result<StudentIdentifierSeries[]> | StudentIdentifierSeries[]
       ) => unwrap(response),
-      providesTags: (_result, _error, id) => [
+      providesTags: (_result, _error, input) => [
         { type: studentOnboardingType.onboardingIdentifierSeries, id: 'AVAILABLE' },
-        { type: studentOnboardingType.onboardingIdentifierSeries, id },
+        {
+          type: studentOnboardingType.onboardingIdentifierSeries,
+          id: typeof input === 'string' ? input : input.id,
+        },
       ],
     }),
     refreshStudentOnboardingReadiness: builder.mutation<
@@ -1058,6 +1084,7 @@ export const {
   useGetStudentOnboardingWorkflowDocumentsQuery,
   useUploadStudentOnboardingWorkflowDocumentMutation,
   useRecordStudentOnboardingWorkflowOriginalMutation,
+  useCheckStudentOnboardingPhysicalOriginalMutation,
   useReviewStudentOnboardingWorkflowDocumentMutation,
   useAssignStudentOnboardingGrMutation,
   useAssignStudentOnboardingRollMutation,

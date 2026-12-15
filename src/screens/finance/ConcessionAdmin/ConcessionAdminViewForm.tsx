@@ -18,7 +18,7 @@ import CustomTooltip from 'src/components/custom-tooltip';
 import { EmptyContent } from 'src/components/empty-content';
 import React, { useId, useRef, useState, useEffect } from 'react';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import { financePermissions } from 'src/constants/finance-menu';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { ConcessionStatusType } from 'src/enums/concession-status-type';
@@ -776,13 +776,13 @@ const ViewConcessionRequest: React.FC<IViewConcessionRequestProps> = ({
           onClick={onClose}
         />
       </Box>
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={deleteDialog.value}
         onClose={() => {
           setSelectedItem(null);
           deleteDialog.onFalse();
         }}
-        title="Delete"
+        title="Delete Concession Request?"
         content={
           <Stack spacing={2}>
             <ConcessionDialogStudentDetails student={student} />
@@ -813,7 +813,7 @@ const ViewConcessionRequest: React.FC<IViewConcessionRequestProps> = ({
             }}
             // startIcon={<Iconify icon={GlobalIcons.delete} />}
           >
-            Yes
+            Delete
           </LoadingButton>
         }
       />

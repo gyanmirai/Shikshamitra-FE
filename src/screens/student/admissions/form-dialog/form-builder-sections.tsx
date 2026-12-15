@@ -47,6 +47,7 @@ import { FormBuilderFieldDragPreview } from './form-builder-field';
 import { FormBuilderCanvas } from './components/form-builder-canvas';
 import { FormBuilderWorkspace } from './components/form-builder-workspace';
 import { useFormBuilderCommands } from './hooks/use-form-builder-commands';
+import { getInquiryFieldPlacementTarget } from './form-builder-field-move';
 import { getLinkedFieldDeletionReasons } from './form-builder-linked-fields';
 import { useFormBuilderSelection } from './hooks/use-form-builder-selection';
 import { FormBuilderLivePreview } from './components/form-builder-live-preview';
@@ -161,6 +162,14 @@ export function FormBuilderSections({
   const [newStepId, setNewStepId] = useState<string | null>(null);
   const [mobilePanel, setMobilePanel] = useState<'fields' | 'form'>('form');
   const [sidePanel, setSidePanel] = useState<'settings' | null>(null);
+  const [invalidLabelDraft, setInvalidLabelDraft] = useState<{
+    fieldId: string | null;
+    value: string;
+  }>();
+  const closeFieldSettings = () => {
+    setInvalidLabelDraft(undefined);
+    setSidePanel(null);
+  };
   const [gridAnchor, setGridAnchor] = useState<HTMLElement | null>(null);
   const [navigationRequest, setNavigationRequest] = useState<BuilderNavigationRequest>();
 
@@ -184,12 +193,18 @@ export function FormBuilderSections({
     ? (formik.values.sections.find((section) => section.id === selection.selectedSectionId) ??
       formik.values.sections.find((section) => getSectionStepId(section) === selectedStepId))
     : undefined;
+  const inquiryFieldTarget =
+    selection.selectedSection &&
+    getInquiryFieldPlacementTarget(formik.values, selection.selectedSection)
+      ? selection.selectedSection
+      : undefined;
   const commands = useFormBuilderCommands(
     formik,
     authoredSection?.id ?? selection.selectedSectionId,
     selection.select,
     inheritedFields,
-    (field) => inheritance?.selectField(field)
+    (field) => inheritance?.selectField(field),
+    inquiryFieldTarget
   );
   const addStep = (afterStepId?: string) => {
     const stepId = commands.addStep(afterStepId);
@@ -299,6 +314,18 @@ export function FormBuilderSections({
       .find((item) => item.id === fieldId);
     setActiveFieldDrag(field ? { field, width: active.rect.current.initial?.width } : null);
   };
+  const selectedBaseField =
+    selectedBaseLocation &&
+    builderFormik.values.sections[selectedBaseLocation.sectionIndex]?.fields[
+      selectedBaseLocation.fieldIndex
+    ];
+  const labelDraft =
+    invalidLabelDraft?.fieldId === selection.selectedFieldId ? invalidLabelDraft?.value : undefined;
+  const invalidFieldLabel = Boolean(
+    selectedBaseField &&
+    !selectedBaseField.inheritedFrom &&
+    !(labelDraft ?? selectedBaseField.label).trim()
+  );
   const settingsContent = (
     <Stack sx={{ height: 1, minHeight: 0 }}>
       <Stack
@@ -322,7 +349,7 @@ export function FormBuilderSections({
             }
           />
         </Stack>
-        <IconButton aria-label="Close Field Settings" onClick={() => setSidePanel(null)}>
+        <IconButton aria-label="Close Field Settings" onClick={closeFieldSettings}>
           <Iconify icon="mdi:close" />
         </IconButton>
       </Stack>
@@ -348,6 +375,17 @@ export function FormBuilderSections({
             formik={builderFormik}
             selectedLocation={selectedBaseLocation}
             navigationRequest={navigationRequest}
+            labelDraft={labelDraft}
+            onLabelDraftChange={(value) =>
+              setInvalidLabelDraft(
+                value === undefined
+                  ? undefined
+                  : {
+                      fieldId: selection.selectedFieldId,
+                      value,
+                    }
+              )
+            }
             linkedFieldReason={
               selection.selectedFieldId
                 ? getLinkedFieldDeletionReasons(
@@ -368,7 +406,8 @@ export function FormBuilderSections({
           size="small"
           variant="contained"
           startIcon={<Iconify icon={GlobalIcons.approvedIcon} width={18} aria-hidden />}
-          onClick={() => setSidePanel(null)}
+          disabled={invalidFieldLabel}
+          onClick={closeFieldSettings}
         >
           Done
         </Button>
@@ -427,7 +466,9 @@ export function FormBuilderSections({
                       .map((field) => field.bindingKey!)
                   ),
                 ]}
-                targetLabel={authoredSection?.name ?? selectedSection?.name}
+                targetLabel={
+                  inquiryFieldTarget?.name ?? authoredSection?.name ?? selectedSection?.name
+                }
                 loading={commands.systemFieldsQuery.isLoading}
                 error={commands.systemFieldsQuery.isError}
                 onAddField={commands.addField}
@@ -641,7 +682,7 @@ export function FormBuilderSections({
         <Drawer
           anchor="right"
           open={sidePanel !== null}
-          onClose={() => setSidePanel(null)}
+          onClose={closeFieldSettings}
           // Portal order keeps settings above the wizard and newly opened menus above settings.
           sx={{ zIndex: theme.zIndex.modal }}
           slotProps={{

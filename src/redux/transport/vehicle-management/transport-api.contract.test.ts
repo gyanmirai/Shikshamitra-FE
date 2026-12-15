@@ -31,6 +31,15 @@ import {
   normalizeVehicleListResponse,
 } from './vehicle-management-api';
 import {
+  vehicleSettingsApi,
+  buildFeeDuesListRequest,
+  buildZoneAreaListRequest,
+  buildFuelTypeListRequest,
+  buildVehicleTypeListRequest,
+  buildServiceTypeOptionsRequest,
+  buildTransportMemberDuesRequest,
+} from './vehicleSettingsApi';
+import {
   memberManageApi,
   buildTransportCandidateRequest,
   buildTransportMemberListRequest,
@@ -47,17 +56,6 @@ import {
   buildTransportDashboardAlertsRequest,
   buildTransportDashboardSummaryRequest,
 } from './dashboard-report-api';
-import {
-  vehicleSettingsApi,
-  buildFeeRunListRequest,
-  buildFeeDuesListRequest,
-  buildZoneAreaListRequest,
-  buildFuelTypeListRequest,
-  buildVehicleTypeListRequest,
-  buildFeeConfigurationRequest,
-  buildFeeFrequencyOptionsRequest,
-  buildTransportMemberDuesRequest,
-} from './vehicleSettingsApi';
 
 describe('transport stop and route API contracts', () => {
   it('builds the stop list request with default pagination when params are omitted', () => {
@@ -266,20 +264,15 @@ describe('transport stop and route API contracts', () => {
       method: 'GET',
       params: { academicMediumId: 'medium-1' },
     });
-  });
 
-  it('builds transport billing settings requests against canonical URLs', () => {
-    expect(buildFeeConfigurationRequest({ academicMediumId: 'medium-1' })).toEqual({
-      url: '/transport/fee-configuration',
+    expect(buildServiceTypeOptionsRequest({ academicMediumId: 'medium-1' })).toEqual({
+      url: '/transport/servicing-types/options',
       method: 'GET',
       params: { academicMediumId: 'medium-1' },
     });
+  });
 
-    expect(buildFeeFrequencyOptionsRequest()).toEqual({
-      url: '/transport/fee-frequency-options',
-      method: 'GET',
-    });
-
+  it('builds the zone and area settings request against the canonical URL', () => {
     expect(buildZoneAreaListRequest({ academicMediumId: 'medium-1' })).toEqual({
       url: '/transport/zones-areas',
       method: 'GET',
@@ -287,23 +280,7 @@ describe('transport stop and route API contracts', () => {
     });
   });
 
-  it('builds transport fee run and dues requests with default paging', () => {
-    expect(
-      buildFeeRunListRequest({ academicMediumId: 'medium-1', academicYearId: 'year-1' })
-    ).toEqual({
-      url: '/transport/fees/runs',
-      method: 'GET',
-      params: {
-        academicMediumId: 'medium-1',
-        academicYearId: 'year-1',
-        pageNumber: 1,
-        pageSize: 10,
-        status: undefined,
-        periodFrom: undefined,
-        periodTo: undefined,
-      },
-    });
-
+  it('builds transport dues requests with default paging', () => {
     expect(
       buildFeeDuesListRequest({
         academicMediumId: 'medium-1',
@@ -378,24 +355,16 @@ describe('transport stop and route API contracts', () => {
 
     expect(vehicleSettingsApi.endpoints.getVehicleTypes).toBeTruthy();
     expect(vehicleSettingsApi.endpoints.addVehicleType).toBeTruthy();
-    expect(vehicleSettingsApi.endpoints.getVehicleDocuments).toBeTruthy();
-    expect(vehicleSettingsApi.endpoints.addVehicleDocument).toBeTruthy();
+    expect(vehicleSettingsApi.endpoints.getRequiredVehicleDocuments).toBeTruthy();
+    expect(vehicleSettingsApi.endpoints.addRequiredVehicleDocument).toBeTruthy();
     expect(vehicleSettingsApi.endpoints.getServiceTypes).toBeTruthy();
     expect(vehicleSettingsApi.endpoints.addServiceType).toBeTruthy();
     expect(vehicleSettingsApi.endpoints.getFuelTypes).toBeTruthy();
     expect(vehicleSettingsApi.endpoints.addFuelType).toBeTruthy();
-    expect(vehicleSettingsApi.endpoints.getFeeConfiguration).toBeTruthy();
-    expect(vehicleSettingsApi.endpoints.addFeeConfiguration).toBeTruthy();
-    expect(vehicleSettingsApi.endpoints.updateFeeConfiguration).toBeTruthy();
     expect(vehicleSettingsApi.endpoints.getZoneAreaOptions).toBeTruthy();
     expect(vehicleSettingsApi.endpoints.addZoneAreaOptions).toBeTruthy();
     expect(vehicleSettingsApi.endpoints.updateZoneAreaOptions).toBeTruthy();
     expect(vehicleSettingsApi.endpoints.deleteZoneAreaOptions).toBeTruthy();
-    expect(vehicleSettingsApi.endpoints.previewFeeRun).toBeTruthy();
-    expect(vehicleSettingsApi.endpoints.createFeeRun).toBeTruthy();
-    expect(vehicleSettingsApi.endpoints.getFeeRuns).toBeTruthy();
-    expect(vehicleSettingsApi.endpoints.getFeeRun).toBeTruthy();
-    expect(vehicleSettingsApi.endpoints.postFeeRunToFinance).toBeTruthy();
     expect(vehicleSettingsApi.endpoints.getTransportFeeDues).toBeTruthy();
     expect(vehicleSettingsApi.endpoints.getTransportMemberDues).toBeTruthy();
   });

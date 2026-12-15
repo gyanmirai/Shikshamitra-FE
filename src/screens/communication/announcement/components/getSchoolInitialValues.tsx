@@ -1,5 +1,7 @@
 import dayjs from 'dayjs';
 
+import { clearDisabledAutoAudienceScope } from '../audienceSelection';
+
 import type { ISchoolWiseAnnouncement } from '../type';
 
 export const getSchoolWiseAnnouncementInitialValues = (
@@ -9,7 +11,15 @@ export const getSchoolWiseAnnouncementInitialValues = (
   title: initialValues?.title || '',
   description: initialValues?.description || '',
   audience: initialValues?.audience || [],
-  startDate: initialValues?.startDate ? dayjs(initialValues.startDate) : dayjs().add(1, 'hour'),
+  audienceMode: initialValues?.audienceMode ?? null,
+  autoGroup: initialValues?.autoGroup
+    ? clearDisabledAutoAudienceScope(initialValues.autoGroup)
+    : null,
+  templateId: initialValues?.templateId ?? null,
+  channelFormats: initialValues?.channelFormats ?? [],
+  attachments: initialValues?.attachments ?? [],
+  academicYearId: initialValues?.academicYearId ?? null,
+  startDate: initialValues?.startDate ? dayjs(initialValues.startDate) : null,
   endDate: initialValues?.endDate ? dayjs(initialValues.endDate) : null,
   createdBy: initialValues?.createdBy || '',
   status: initialValues?.status ?? 0,
@@ -17,11 +27,9 @@ export const getSchoolWiseAnnouncementInitialValues = (
   duration: initialValues?.duration ?? 0,
   type: initialValues?.type || [],
   attachment: initialValues?.attachment || (null as unknown as File),
-  importance_level: initialValues?.importance_level || {
-    levelName: 'normal',
-    description: '',
-    color: '#1976d2',
-  },
+  importance_level: initialValues?.importance_level,
+  priorityId: initialValues?.priorityId ?? null,
+  priorityBadgeColor: initialValues?.priorityBadgeColor ?? null,
   link: initialValues?.link || '',
   active: initialValues?.active ?? 1,
   notification_preferences: initialValues?.notification_preferences || [],

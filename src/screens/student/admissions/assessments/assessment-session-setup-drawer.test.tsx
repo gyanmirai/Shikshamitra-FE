@@ -158,6 +158,7 @@ it('does not preview or create invalid session details', async () => {
   const options = props();
   render(<AssessmentSessionSetupDrawer {...options} />);
   await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Slot Name' })).toHaveFocus());
   expect(options.onPreview).not.toHaveBeenCalled();
   expect(options.onSubmit).not.toHaveBeenCalled();
   expect(options.onClose).not.toHaveBeenCalled();

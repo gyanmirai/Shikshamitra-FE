@@ -1,15 +1,15 @@
-import { expect, test } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 
-import { field, fixture, fixtureOrigin, login } from './helpers';
+import { field, login, fixture, fixtureOrigin } from './helpers';
 
 async function fillBoardDates(page: import('@playwright/test').Page) {
-  const start = page.getByRole('group', { name: /^Start Date/ });
-  await start.getByRole('spinbutton', { name: 'Month', exact: true }).fill('Jun');
-  await start.getByRole('spinbutton', { name: 'Day', exact: true }).fill('01');
+  const start = page.getByRole('group', { name: /^Start date/ });
+  await start.getByRole('spinbutton', { name: 'Month', exact: true }).fill('06');
+  await start.getByRole('spinbutton', { name: 'Day', exact: true }).fill('02');
   await start.getByRole('spinbutton', { name: 'Year', exact: true }).fill('2026');
-  const end = page.getByRole('group', { name: /^End Date/ });
-  await end.getByRole('spinbutton', { name: 'Month', exact: true }).fill('May');
-  await end.getByRole('spinbutton', { name: 'Day', exact: true }).fill('31');
+  const end = page.getByRole('group', { name: /^End date/ });
+  await end.getByRole('spinbutton', { name: 'Month', exact: true }).fill('05');
+  await end.getByRole('spinbutton', { name: 'Day', exact: true }).fill('29');
   await end.getByRole('spinbutton', { name: 'Year', exact: true }).fill('2027');
 }
 
@@ -88,6 +88,37 @@ test('already completed institutes log in to the dashboard and cannot reopen set
   await page.goto('/initial-setup');
   await expect(page).toHaveURL(/\/dashboard$/);
 });
+
+test('retrying a failed setup step confirms the retained edits and continues', async ({
+  page,
+  request,
+}) => {
+  let attempts = 0;
+  await page.route('**/api/institute-setup/initial/profile', async (route) => {
+    const method = route.request().method();
+    if (method === 'PUT') attempts += 1;
+    if (method === 'PUT' && attempts === 1) {
+      await route.abort('failed');
+      return;
+    }
+    await route.continue();
+  });
+  await login(page, 'SCHOOL_01');
+  await page.getByRole('button', { name: 'Get started', exact: true }).click();
+  await field(page, 'City').fill('Recovered city');
+  await page.getByRole('button', { name: 'Save and continue', exact: true }).click();
+  const retry = page.getByRole('button', { name: 'Retry', exact: true });
+  await expect(retry).toBeVisible();
+  await expect(field(page, 'City')).toHaveValue('Recovered city');
+  await field(page, 'City').fill('Edited before retry');
+  await retry.click();
+
+  await expect.poll(() => attempts, { timeout: 5000 }).toBe(2);
+  await expect(page.getByRole('heading', { name: 'Start with your academic year' })).toBeVisible();
+  const snapshot = await request.get(`${fixtureOrigin}/fixture/setup-snapshot`);
+  expect((await snapshot.json()).draft.profile.city).toBe('Edited before retry');
+});
+
 test('users without setup permission receive the setup-pending screen', async ({
   page,
   request,
@@ -152,25 +183,26 @@ async function verifyAcademicOnboarding(page: import('@playwright/test').Page) {
   await expect(
     page.getByRole('button', { name: 'Academic structure information', exact: true })
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Add board', exact: true }).click();
-  await field(page, 'Board Name').click();
+  const addBoard = page
+    .getByRole('region', { name: 'Academic year context' })
+    .getByRole('button', { name: 'Add board', exact: true });
+  await addBoard.click();
+  await field(page, 'Board name').click();
   await expect(page.getByRole('option', { name: /CBSE.*Already added/ })).toBeDisabled();
   await expect(page.getByRole('option', { name: 'GSEB', exact: true })).toBeVisible();
-  await expect(page.getByRole('option', { name: 'ICSE', exact: true })).toBeVisible();
-  await expect(page.getByRole('option', { name: 'IB', exact: true })).toBeVisible();
-  await expect(page.getByRole('option', { name: 'State Board', exact: true })).toBeVisible();
-  await expect(page.getByRole('option', { name: 'IGCSE', exact: true })).toBeVisible();
-  await page.getByRole('textbox', { name: /^Search Board Name/ }).fill('gseb');
-  await expect(page.getByRole('option', { name: 'ICSE', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('option')).toHaveCount(2);
+  await page.getByRole('textbox', { name: /^Search Board name/i }).fill('gseb');
+  await expect(page.getByRole('option')).toHaveCount(1);
   await page.getByRole('option', { name: 'GSEB', exact: true }).click();
   await page
     .getByRole('dialog')
     .last()
     .getByRole('button', { name: 'Cancel', exact: true })
     .click();
-  await page.getByRole('button', { name: 'Add board', exact: true }).click();
-  await expect(field(page, 'Board Name')).not.toContainText('GSEB');
-  await field(page, 'Board Name').click();
+  await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
+  await addBoard.click();
+  await expect(field(page, 'Board name')).not.toContainText('GSEB');
+  await field(page, 'Board name').click();
   await page.getByRole('option', { name: 'GSEB', exact: true }).click();
   await fillBoardDates(page);
   await page
@@ -184,25 +216,16 @@ async function verifyAcademicOnboarding(page: import('@playwright/test').Page) {
     .getByRole('button', { name: 'Confirm', exact: true })
     .click();
   await expect(page.getByRole('button', { name: 'Open Board GSEB', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Add board', exact: true }).click();
-  await field(page, 'Board Name').click();
+  await addBoard.click();
+  await field(page, 'Board name').click();
+  await expect(page.getByRole('option', { name: /CBSE.*Already added/ })).toBeDisabled();
   await expect(page.getByRole('option', { name: /GSEB.*Already added/ })).toBeDisabled();
-  await page.getByRole('option', { name: '+ Add Custom Board', exact: true }).click();
-  await field(page, 'Custom board name').fill('Regional Education Council');
-  await fillBoardDates(page);
+  await page.keyboard.press('Escape');
   await page
     .getByRole('dialog')
     .last()
-    .getByRole('button', { name: 'Submit', exact: true })
+    .getByRole('button', { name: 'Cancel', exact: true })
     .click();
-  await page
-    .getByRole('dialog')
-    .last()
-    .getByRole('button', { name: 'Confirm', exact: true })
-    .click();
-  await expect(
-    page.getByRole('button', { name: 'Open Board Regional Education Council', exact: true })
-  ).toBeVisible();
   await page.getByRole('button', { name: 'Open Board CBSE', exact: true }).click();
   await page.getByRole('button', { name: 'Open Medium English', exact: true }).click();
   await page.getByRole('button', { name: 'Open Stage Primary', exact: true }).click();
@@ -296,6 +319,55 @@ test('onboarding board options, standard, division and header regressions', asyn
   await verifyAcademicOnboarding(page);
 });
 
+[
+  { changePassword: false, title: 'recovers a committed staff account when its response is lost' },
+  { changePassword: true, title: 'treats edited credentials after a lost response as a new request' },
+].forEach(({ changePassword, title }) => {
+  test(title, async ({ page, request }) => {
+    await request.post(fixture, { data: { setupStep: 4, dropStaffResponseOnce: true } });
+    await login(page, 'SCHOOL_01');
+    await page.getByRole('button', { name: 'Add user', exact: true }).click();
+    await field(page, 'User name').fill('teacher.retry');
+    await field(page, 'Email').fill('teacher-retry@example.test');
+    await field(page, 'Initial password').fill('Fixture-Staff-29!');
+    const dialog = page.getByRole('dialog', { name: 'Add user', exact: true });
+    const submit = dialog.getByRole('button', { name: 'Submit', exact: true });
+    const isUserRequest = (outgoing: import('@playwright/test').Request) =>
+      outgoing.url().endsWith('/api/institute-setup/initial/users') &&
+      outgoing.method() === 'POST';
+
+    const firstRequest = page.waitForRequest(isUserRequest);
+    await submit.click();
+    const first = (await firstRequest).postDataJSON();
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await expect(submit).toBeEnabled();
+    const snapshot = async () =>
+      (await request.get(`${fixtureOrigin}/fixture/setup-snapshot`)).json();
+    expect((await snapshot()).createdUsers).toHaveLength(1);
+
+    if (changePassword) {
+      await field(page, 'Initial password').fill('Fixture-Staff-30!');
+    } else {
+      await request.post(`${fixtureOrigin}/fixture/setup-conflict`);
+    }
+    const retryRequest = page.waitForRequest(isUserRequest, { timeout: 10_000 });
+    await submit.click();
+    const retry = (await retryRequest).postDataJSON();
+    expect(retry.concurrencyStamp).toBe(first.concurrencyStamp);
+    if (changePassword) {
+      expect(retry.requestId).not.toBe(first.requestId);
+      await expect(dialog.getByRole('alert')).toContainText(/changed|reload/i);
+    } else {
+      expect(retry.requestId).toBe(first.requestId);
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByText('teacher.retry', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: /Institute profile/i }).click();
+      await expect(field(page, 'City')).toHaveValue('Changed by another administrator');
+    }
+    expect((await snapshot()).createdUsers).toHaveLength(1);
+  });
+});
+
 test('academic setup and staff creation finish the guided flow and preserve completed login', async ({
   page,
   request,
@@ -350,10 +422,7 @@ test('mobile setup saves and exits, then resumes the institute profile', async (
   await field(page, 'City').fill('Mobile saved city');
   await page.getByRole('button', { name: 'Save and exit', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
-  await page.getByLabel('School Code', { exact: true }).fill('SCHOOL_01');
-  await page.getByLabel('Email / Username', { exact: true }).fill('admin');
-  await page.getByLabel('Password', { exact: true }).fill('Fixture-Password-29!');
-  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await login(page, 'SCHOOL_01');
   await expect(page).toHaveURL(/\/initial-setup$/);
   await expect(field(page, 'City')).toHaveValue('Mobile saved city');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
@@ -375,9 +444,24 @@ test('a concurrent setup edit retains entered values until explicit reload', asy
     page.getByRole('alert').filter({ hasText: 'Another administrator changed this setup' })
   ).toBeVisible();
   await expect(field(page, 'City')).toHaveValue('My retained city');
+  let reloadAttempts = 0;
+  await page.route('**/api/institute-setup/initial', async (route) => {
+    const method = route.request().method();
+    if (method === 'GET') reloadAttempts += 1;
+    if (method === 'GET' && reloadAttempts === 1) {
+      await route.abort('failed');
+      return;
+    }
+    await route.continue();
+  });
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Reload', exact: true }).click();
+  await expect(page.getByText(/unable to reload saved setup/i)).toBeVisible({ timeout: 5000 });
+  await expect(field(page, 'City')).toHaveValue('My retained city');
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Reload', exact: true }).click();
   await expect(field(page, 'City')).toHaveValue('Changed by another administrator');
+  expect(reloadAttempts).toBe(2);
 });
 
 test('setup keeps its chrome fixed and supports day-first dates with month and year selection', async ({

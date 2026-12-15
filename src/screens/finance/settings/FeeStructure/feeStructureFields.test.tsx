@@ -158,7 +158,7 @@ const theme = createTheme(defaultSettings);
 const ui = (
   record?: any,
   isActive = true,
-  persistedStructures?: { id: string; name: string }[],
+  persistedStructures?: { id: string; name: string; revisionRootId?: string }[],
   onPublished?: (name: string) => void
 ) => (
   <ThemeProvider theme={theme}>
@@ -650,11 +650,9 @@ it('saves both required policies before allowing review and publication of the s
   state.mutate.mockReturnValueOnce({ unwrap: () => publishPending });
   fireEvent.click(publishButton());
   expect(onPublished).not.toHaveBeenCalled();
-  fireEvent.click(
-    await screen
-      .findByRole('dialog')
-      .then((dialog) => within(dialog).getByRole('button', { name: 'Publish' }))
-  );
+  const publishDialog = within(await screen.findByRole('dialog', { name: 'Publish Fee Structure' }));
+  expect(publishDialog.getByTestId('CheckCircleIcon')).toHaveClass('MuiSvgIcon-colorSuccess');
+  fireEvent.click(publishDialog.getByRole('button', { name: 'Publish' }));
   await waitFor(() => expect(state.mutate).toHaveBeenCalledTimes(4));
   expect(state.mutate.mock.calls[3][0]).toEqual({
     structureId: record.id,
@@ -1034,30 +1032,85 @@ it('saves an editable revision name as a name-only change', async () => {
   );
 });
 
-it('shows an inherited duplicate revision name and blocks unchanged saves until it is renamed', async () => {
-  const revision = { ...savedRecord(), revisionNumber: 2, previousRevisionId: 'published' };
-  state.mutate.mockReturnValue({
-    unwrap: async () => ({ ...revision, name: 'Revised fees' }),
+it.each([
+  { entry: 'Continue', hasRefund: true },
+  { entry: 'Step 2: Policies', hasRefund: false },
+])('lets a revision adopt a newer policy through $entry before saving', async ({ entry, hasRefund }) => {
+  const policy = {
+    id: 'school-collection',
+    versionId: 'collection-v2',
+    family: 'collection',
+    name: 'School Collection',
+    versionNumber: 2,
+  };
+  const revision = {
+    ...savedRecord(),
+    revisionNumber: 2,
+    previousRevisionId: 'published',
+    collectionPolicyId: policy.id,
+    collectionPolicyVersionId: 'collection-v1',
+    ...(hasRefund && { refundPolicyId: 'refund', refundPolicyVersionId: 'refund-v1' }),
+  };
+  const saved = {
+    ...revision,
+    name: 'Updated school fees',
+    collectionPolicyVersionId: policy.versionId,
+    concurrencyStamp: 'revision-saved',
+  };
+  state.lookups.settings.policies = [policy];
+  Object.assign(state.lookups.settings.permissions, { collection: true, collectionRead: true });
+  state.mutate.mockReturnValueOnce({ unwrap: async () => saved });
+  render(ui(revision, true, [{ id: 'published', name: revision.name }]));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Structure name' }), {
+    target: { value: saved.name },
   });
+
+  fireEvent.click(screen.getByRole('button', { name: entry }));
+  expect(await screen.findByRole('region', { name: 'Policies' })).toBeVisible();
+  expect(state.mutate).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByRole('textbox', { name: 'Structure name' })).toHaveValue(saved.name);
+  fireEvent.click(screen.getByRole('button', { name: entry }));
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Change Collection Policy' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select School Collection version 2' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Review & Continue' }));
+  await waitFor(() =>
+    expect(state.mutate).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        structureId: revision.id,
+        changes: {
+          name: saved.name,
+          policies: { collection: { policyId: policy.id, policyVersionId: policy.versionId } },
+        },
+      })
+    )
+  );
+  expect(await screen.findByRole('region', { name: 'Review & publish' })).toBeVisible();
+});
+
+it('allows saving a draft with the name shared by its revision history', async () => {
+  const revision = {
+    ...savedRecord(),
+    revisionRootId: 'root',
+    revisionNumber: 3,
+    previousRevisionId: 'published',
+  };
+  state.mutate.mockReturnValue({ unwrap: async () => revision });
   render(
     ui(revision, true, [
-      { id: 'published', name: 'SAVED FEES' },
-      { id: revision.id, name: revision.name },
+      { id: 'root', name: 'Saved fees', revisionRootId: 'root' },
+      { id: 'published', name: 'SAVED FEES', revisionRootId: 'root' },
+      { id: revision.id, name: revision.name, revisionRootId: 'root' },
     ])
   );
-  const name = screen.getByRole('textbox', { name: /Structure name/i });
-  expect(name).toHaveAccessibleDescription(/already exists in this class/i);
-  await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Save & Continue' }));
-  });
-  await waitFor(() => expect(name).toHaveFocus());
-  expect(state.mutate).not.toHaveBeenCalled();
-
-  fireEvent.change(name, { target: { value: 'Revised fees' } });
+  expect(screen.getByRole('textbox', { name: /Structure name/i })).not.toHaveAccessibleDescription(
+    /already exists in this class/i
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
   await waitFor(() =>
     expect(state.mutate).toHaveBeenCalledWith(
-      expect.objectContaining({ structureId: revision.id, changes: { name: 'Revised fees' } })
+      expect.objectContaining({ structureId: revision.id, changes: {} })
     )
   );
 });

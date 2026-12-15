@@ -9,7 +9,12 @@ import { useState } from 'react';
 import { fNumber } from 'src/utils/format-number';
 import CustomSelect from 'src/components/custom-select';
 import CustomizableTable from 'src/components/customizabaleTable';
+import { FormSectionCard } from 'src/components/form-section-card';
 import { Box, Link, Stack, Button, Typography } from '@mui/material';
+import FinanceBoardMediumSelect, {
+  financeBoardMediumKey,
+  financeBoardMediumOptions,
+} from 'src/screens/finance/components/FinanceBoardMediumSelect';
 
 import { dashboardNumberSx, formatDashboardMoney } from '../finance-dashboard-format';
 import {
@@ -68,9 +73,6 @@ const classColumn: IColumn = {
   isSort: true,
 };
 
-const boardKey = (row: FinanceDashboardClass) =>
-  row.boardId && row.mediumId ? `${row.boardId}:${row.mediumId}` : '';
-
 export default function ExposureAtlas({
   classes,
   yearLabel,
@@ -87,18 +89,12 @@ export default function ExposureAtlas({
   const [page, setPage] = useState(0);
   const [sorts, setSorts] = useState<IParams['sorts']>([{ column: 'overdue', direction: 'desc' }]);
 
-  const boardOptions = [
-    ...new Map(
-      classes
-        .filter((row) => row.boardMedium && boardKey(row))
-        .map((row) => [boardKey(row), row.boardMedium!])
-    ),
-  ]
-    .map(([value, label]) => ({ value, label }))
-    .sort((a, b) => optionOrder.compare(a.label, b.label));
+  const boardOptions = financeBoardMediumOptions(classes);
   const boardOption = boardOptions.find((option) => option.value === boardMedium);
   const activeBoard = boardOption?.value ?? 'all';
-  const matching = classes.filter((row) => activeBoard === 'all' || boardKey(row) === activeBoard);
+  const matching = classes.filter(
+    (row) => activeBoard === 'all' || financeBoardMediumKey(row) === activeBoard
+  );
   const names = new Set<string>();
   const duplicates = new Set<string>();
   matching.forEach((row) => {
@@ -166,7 +162,9 @@ export default function ExposureAtlas({
     if (
       classOption &&
       next !== 'all' &&
-      !classes.some((row) => row.classId === classOption.classId && boardKey(row) === next)
+      !classes.some(
+        (row) => row.classId === classOption.classId && financeBoardMediumKey(row) === next
+      )
     ) {
       setSelectedClass('all');
     }
@@ -174,7 +172,12 @@ export default function ExposureAtlas({
   };
 
   return (
-    <Box component="section" aria-label={tableTitle} sx={{ minWidth: 0 }}>
+    <FormSectionCard
+      title={tableTitle}
+      aria-label={tableTitle}
+      icon="mdi:account-group-outline"
+      sx={{ minWidth: 0 }}
+    >
       <CustomizableTable
         tableId="finance-outstanding-fees-by-class"
         tableTitle={tableTitle}
@@ -194,24 +197,18 @@ export default function ExposureAtlas({
                   display: 'grid',
                   gridTemplateColumns: {
                     xs: 'minmax(0, 1fr)',
-                    sm: boardOptions.length > 1 ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)',
+                    sm: 'repeat(2, minmax(0, 1fr))',
                   },
                   gap: 1,
                   flex: 1,
-                  minWidth: { sm: boardOptions.length > 1 ? 320 : 160 },
+                  minWidth: { sm: 320 },
                 }}
               >
-                {boardOptions.length > 1 && (
-                  <CustomSelect
-                    name="boardMedium"
-                    label="Board and medium"
-                    value={activeBoard}
-                    onChange={(value) => changeBoardMedium(String(value))}
-                    options={[{ label: 'All boards and mediums', value: 'all' }, ...boardOptions]}
-                    size="small"
-                    fullWidth
-                  />
-                )}
+                <FinanceBoardMediumSelect
+                  value={activeBoard}
+                  onChange={changeBoardMedium}
+                  options={boardOptions}
+                />
                 <CustomSelect
                   name="class"
                   label="Class"
@@ -232,11 +229,6 @@ export default function ExposureAtlas({
                   searchPlaceholder="Find a class"
                 />
               </Box>
-              {boardOptions.length === 1 && (
-                <Typography variant="caption" color="text.secondary">
-                  {boardOptions[0].label}
-                </Typography>
-              )}
               {(boardOption || classOption) && (
                 <Button
                   type="button"
@@ -281,9 +273,9 @@ export default function ExposureAtlas({
           inputProps: { 'aria-label': 'Search class fee balances' },
         }}
         noDataText="No balances to show for this academic year."
-        wrapperProps={{ sx: { minWidth: 0 } }}
+        wrapperProps={{ sx: { minWidth: 0, boxShadow: 'none' } }}
         tableContainerProps={{ sx: { maxHeight: 420 } }}
       />
-    </Box>
+    </FormSectionCard>
   );
 }

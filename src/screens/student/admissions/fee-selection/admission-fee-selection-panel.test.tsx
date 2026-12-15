@@ -379,7 +379,7 @@ describe('AdmissionFeeSelectionPanel', () => {
       setRead(selected);
       return selected;
     });
-    const tree = (open = true) => (
+    const tree = (open = true, continuing = false) => (
       <ThemeProvider theme={createTheme(defaultSettings)}>
         <LocalizationProvider dateAdapter={AdapterDayjs}>
           <AdmissionPaymentDraftProvider>
@@ -388,6 +388,7 @@ describe('AdmissionFeeSelectionPanel', () => {
                 applicationId="application-1"
                 compact
                 completionStageId="payment"
+                continuing={continuing}
               />
             )}
           </AdmissionPaymentDraftProvider>
@@ -395,7 +396,6 @@ describe('AdmissionFeeSelectionPanel', () => {
       </ThemeProvider>
     );
     const view = render(tree());
-    fireEvent.click(screen.getByRole('button', { name: 'Select Fee Structure' }));
     expect(await screen.findByRole('heading', { name: 'Fees & Dates' })).toBeVisible();
     expect(screen.getByText(formatNumber(26000, 'INR'))).toBeVisible();
     expect(screen.queryByText('1 required')).not.toBeInTheDocument();
@@ -404,12 +404,38 @@ describe('AdmissionFeeSelectionPanel', () => {
     const proration = screen.getByRole('group', { name: 'Proration fields' });
     expect(within(proration).getByRole('group', { name: /actual joining date/i })).toBeVisible();
     expect(within(proration).getByRole('combobox', { name: 'Proration policy' })).toBeVisible();
+    [
+      'Fee Structure',
+      'Fee Proration',
+      'Policies',
+      'Mandatory Fee Heads',
+      'Optional Fee Heads',
+      'Fees & Dates',
+    ].forEach((title) => {
+      const toggle = screen.getByRole('button', { name: `Collapse ${title}` });
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAccessibleName(`Expand ${title}`);
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    });
     expect(screen.queryByLabelText('Selection Summary')).not.toBeInTheDocument();
     const footer = within(screen.getByLabelText('Payment Actions'));
     expect(footer.getByText('Total fees')).toBeVisible();
     expect(await footer.findByText('Enter remaining fee amounts')).toBeVisible();
-    expect(screen.getByText('1,10,000 assigned', { exact: false })).toBeVisible();
-    expect(screen.getByText('₹ 5,000–₹ 10,000 / month')).toBeVisible();
+    const feeTable = within(screen.getByRole('table', { name: 'Mandatory Fee Heads' }));
+    expect(feeTable.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Fee head',
+      'Service dates',
+      'Standard rate',
+      'Monthly rate',
+      'Assigned',
+    ]);
+    const schoolRow = within(feeTable.getByRole('rowheader', { name: /School Fees/ }).closest('tr')!);
+    expect(schoolRow.getAllByRole('cell')[1]).toHaveTextContent(`${formatNumber(120000, 'INR')} / year`);
+    expect(schoolRow.getAllByRole('cell')[2]).toHaveTextContent('₹ 5,000–₹ 10,000');
+    expect(schoolRow.getAllByRole('cell')[3]).toHaveTextContent(formatNumber(110000, 'INR'));
     expect(screen.queryByText('Aug 2026')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'View monthly breakdown for School Fees' }));
     const schoolBreakdown = await screen.findByRole('dialog', {
@@ -420,7 +446,11 @@ describe('AdmissionFeeSelectionPanel', () => {
     fireEvent.keyDown(schoolBreakdown, { key: 'Escape' });
     await waitFor(() => expect(schoolBreakdown).not.toBeInTheDocument());
 
-    expect(screen.getByText('100 assigned', { exact: false })).toBeVisible();
+    const registrationRow = within(
+      feeTable.getByRole('rowheader', { name: /Registration Fee/ }).closest('tr')!
+    );
+    expect(registrationRow.getAllByRole('cell')[2]).toHaveTextContent('—');
+    expect(registrationRow.getAllByRole('cell')[3]).toHaveTextContent('₹ 100');
     fireEvent.click(
       screen.getByRole('button', { name: 'View installment breakdown for Registration Fee' })
     );
@@ -432,15 +462,12 @@ describe('AdmissionFeeSelectionPanel', () => {
     fireEvent.click(within(registrationBreakdown).getByRole('button', { name: /^close$/i }));
     await waitFor(() => expect(registrationBreakdown).not.toBeInTheDocument());
 
-    const schoolDates = within(screen.getByRole('region', { name: 'School Fees' })).getByRole(
-      'textbox',
-      { name: 'Effective start – end date' }
-    );
+    const schoolDates = schoolRow.getByRole('textbox', { name: 'Effective start – end date' });
     expect(schoolDates).toHaveAttribute('data-max', '2027-04-30');
     expect(schoolDates).toHaveValue('2026-07-01 to 2027-04-30');
     fireEvent.change(schoolDates, { target: { value: '2026-08-01 to 2026-10-31' } });
-    expect(screen.queryByText('1,10,000 assigned', { exact: false })).not.toBeInTheDocument();
-    expect(await screen.findByText('30,000 assigned', { exact: false })).toBeVisible();
+    expect(schoolRow.queryByText(formatNumber(110000, 'INR'))).not.toBeInTheDocument();
+    expect(await schoolRow.findByText('₹ 30,000')).toBeVisible();
     const schoolPeriod = expect.objectContaining({
       feeHeadId: 'school-fees',
       source: 'ManualOverride',
@@ -468,14 +495,37 @@ describe('AdmissionFeeSelectionPanel', () => {
       { timeout: 10000 }
     );
     expect(await footer.findByText(/8,250/)).toBeVisible();
-    expect(screen.getByText('Full-year fees').nextElementSibling).toHaveTextContent('9,000');
-    expect(screen.getByText('8,250 assigned', { exact: false })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Fees & Dates' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('textbox', { name: 'Monthly amount' })).not.toBeInTheDocument()
+    );
+    expect(footer.getByText(/8,250/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Expand Fees & Dates' }));
+    expect(screen.getByRole('textbox', { name: 'Monthly amount' })).toHaveValue(
+      formatNumber(750, 'INR')
+    );
+    expect(screen.queryByText('Full-year fees')).not.toBeInTheDocument();
+    const tuitionRow = within(feeTable.getByRole('rowheader', { name: /Tuition/ }).closest('tr')!);
+    expect(tuitionRow.getAllByRole('cell')[2]).toHaveTextContent('₹ 750');
+    expect(tuitionRow.getAllByRole('cell')[3]).toHaveTextContent('₹ 8,250');
     expect(
       within(proration).queryByText(/Some configured due dates are in the past/)
     ).not.toBeInTheDocument();
     expect(
       within(proration).getByText('Review the configured installment dates for this applicant.')
     ).toBeVisible();
+
+    mocks.draftRead.mockClear();
+    mocks.draftPreview.mockClear();
+    view.rerender(tree(true, true));
+    expect(mocks.draftRead).not.toHaveBeenCalledWith(expect.anything(), { skip: false });
+    expect(mocks.draftPreview).not.toHaveBeenCalledWith(expect.anything(), { skip: false });
+    expect(screen.getByRole('button', { name: 'Confirm Fee Structure' })).toBeDisabled();
+
+    // A failed Advance leaves Payment active and keeps the editable quote inputs.
+    view.rerender(tree());
+    expect(await screen.findByRole('textbox', { name: 'Monthly amount' })).toHaveValue('₹ 750');
+    expect(await footer.findByText(/8,250/)).toBeVisible();
     expect(mocks.save).not.toHaveBeenCalled();
     expect(mocks.saveDate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm Fee Structure' }));
@@ -510,8 +560,7 @@ describe('AdmissionFeeSelectionPanel', () => {
     );
   });
   it('closes an untouched automatically selected fee structure without a discard warning', async () => {
-    renderPanel();
-    fireEvent.click(screen.getByRole('button', { name: 'Select Fee Structure' }));
+    renderPanel({ compact: true, completionStageId: 'payment' });
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Confirm Fee Structure' })).toBeEnabled()
     );
@@ -522,12 +571,38 @@ describe('AdmissionFeeSelectionPanel', () => {
     expect(screen.getByRole('button', { name: 'Select Fee Structure' })).toBeVisible();
     expect(mocks.save).not.toHaveBeenCalled();
   });
+
+  it('preselects the Finance class default on opening an editable Payment stage', async () => {
+    mocks.candidates.mockReturnValue({
+      currentData: [
+        candidate,
+        {
+          ...candidate,
+          structureId: 'class-default',
+          structureName: 'Default class fees',
+          isClassDefault: true,
+        },
+      ],
+    });
+    renderPanel({ compact: true, completionStageId: 'payment' });
+
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: /^fee structure\s*\*?$/i })).toHaveTextContent(
+        'Default class fees · Revision 2'
+      )
+    );
+    expect(screen.queryByRole('button', { name: 'Select Fee Structure' })).not.toBeInTheDocument();
+    expect(mocks.save).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: /^fee structure\s*\*?$/i }));
+    fireEvent.click(screen.getByRole('option', { name: 'Class one fees · Revision 2' }));
+    expect(screen.getByRole('combobox', { name: /^fee structure\s*\*?$/i })).toHaveTextContent(
+      'Class one fees · Revision 2'
+    );
+  });
+
   it('opens collection only after confirmation and keeps the saved structure available to view', async () => {
     const view = renderPanel({ compact: true, completionStageId: 'payment' });
-    expect(
-      screen.queryByRole('button', { name: 'Test collection dialog' })
-    ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Select Fee Structure' }));
     expect(
       screen.queryByRole('button', { name: 'Test collection dialog' })
     ).not.toBeInTheDocument();
@@ -608,6 +683,38 @@ describe('AdmissionFeeSelectionPanel', () => {
       expect(mocks.dispatch).not.toHaveBeenCalled();
     } finally {
       header.remove();
+    }
+  });
+
+  it('places active Payment information and refresh controls in the stage heading', () => {
+    setRead(selected);
+    const headingActions = document.body.appendChild(document.createElement('div'));
+    try {
+      const view = renderPanel({
+        compact: true,
+        showStageTitle: false,
+        stageHeadingActions: headingActions,
+      });
+
+      const actions = within(headingActions).getByRole('group', {
+        name: 'Payment stage actions',
+      });
+      expect(
+        within(actions).getByRole('button', { name: 'Fee Structure Information' })
+      ).toBeVisible();
+      const refresh = within(actions).getByRole('button', { name: 'Refresh' });
+      expect(refresh).toBeVisible();
+      expect(
+        within(view.container).queryByRole('button', { name: /^Refresh$/ })
+      ).not.toBeInTheDocument();
+      expect(
+        within(view.container).queryByLabelText('Fee Structure Information')
+      ).not.toBeInTheDocument();
+
+      fireEvent.click(refresh);
+      expect(mocks.refetch).toHaveBeenCalledOnce();
+    } finally {
+      headingActions.remove();
     }
   });
 
@@ -784,7 +891,7 @@ describe('AdmissionFeeSelectionPanel', () => {
       expect(onCollectLater).toHaveBeenCalledOnce();
       expect(mocks.save).not.toHaveBeenCalled();
       expect(mocks.confirm).not.toHaveBeenCalled();
-      expect(mocks.candidates).not.toHaveBeenCalled();
+      if (unpaid.selection) expect(mocks.candidates).not.toHaveBeenCalled();
     }
   );
 
@@ -815,9 +922,9 @@ describe('AdmissionFeeSelectionPanel', () => {
     expect(mocks.save).not.toHaveBeenCalled();
   });
 
-  it('shows the saved deferral reason in historical review without collection actions', () => {
+  it('summarizes a completed payment with no selection and keeps the saved deferral collapsed', () => {
     setRead({
-      ...selected,
+      ...base,
       feeCollectionDeferral: {
         stageId: 'payment',
         reason: 'Parent will pay after confirmation.',
@@ -825,12 +932,44 @@ describe('AdmissionFeeSelectionPanel', () => {
         deferredBy: 'staff',
       },
     });
-    renderPanel({ readOnly: true, onCollectLater: vi.fn() });
+    renderPanel({
+      compact: true,
+      readOnly: true,
+      completionStageId: 'payment',
+      completionReason: 'Parent will pay after confirmation.',
+      onCollectLater: vi.fn(),
+    });
+    expect(screen.getByText('Not selected')).toBeVisible();
+    expect(screen.getByText('Deferred to Onboarding')).toBeVisible();
+    expect(screen.queryByText('No Fee Structure Selected')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Fee Structure Selection Is Managed In/i)).not.toBeInTheDocument();
+    const details = screen.getByRole('button', { name: /Deferral details/i });
+    expect(details).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText('Parent will pay after confirmation.')).not.toBeVisible();
+    fireEvent.click(details);
+    expect(details).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Parent will pay after confirmation.')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Collect in Onboarding' })).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Test collection dialog' })
     ).not.toBeInTheDocument();
+  });
+
+  it('keeps the confirmed fee structure and omits a deferral belonging to another stage', () => {
+    setRead({
+      ...selected,
+      feeCollectionDeferral: {
+        stageId: 'another-payment',
+        reason: 'Later payment stage only',
+        deferredAt: '2026-10-14T10:00:00Z',
+        deferredBy: 'staff',
+      },
+    });
+    renderPanel({ compact: true, readOnly: true, completionStageId: 'payment' });
+    expect(screen.getByText(/Class one fees/)).toBeVisible();
+    expect(screen.queryByText('Deferred to Onboarding')).not.toBeInTheDocument();
+    expect(screen.queryByText('Later payment stage only')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Deferral details/i })).not.toBeInTheDocument();
   });
 
   it.each(['empty', 'available', 'loading', 'error'])(
@@ -844,7 +983,6 @@ describe('AdmissionFeeSelectionPanel', () => {
         refetch: mocks.refetch,
       });
       render(<FeeSelectionWorkspace />);
-      fireEvent.click(screen.getByRole('button', { name: 'Select Fee Structure' }));
       if (candidateState === 'available') {
         await waitFor(() =>
           expect(screen.getByRole('combobox', { name: 'Fee Structure *' })).toHaveTextContent(
@@ -1082,8 +1220,9 @@ describe('AdmissionFeeSelectionPanel', () => {
   });
   it('requires application manage permission even when the backend reports an editable stage', () => {
     permissions = [{ name: 'Students.Admissions.Applicants.View', isGranted: true }];
-    renderPanel();
+    renderPanel({ compact: true, completionStageId: 'payment' });
     expect(screen.queryByRole('button', { name: 'Select Fee Structure' })).not.toBeInTheDocument();
+    expect(mocks.candidates).not.toHaveBeenCalled();
   });
   it('blocks saving during candidate loading and failure, then saves after candidate recovery', async () => {
     mocks.candidates.mockReturnValue({ isLoading: true, isFetching: true });
@@ -1172,12 +1311,16 @@ describe('AdmissionFeeSelectionPanel', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Select Fee Structure' }));
       fireEvent.mouseDown(screen.getByRole('combobox', { name: /^fee structure\s*\*?$/i }));
       fireEvent.click(screen.getByRole('option', { name: 'Class one fees · Revision 2' }));
+      if (compact) {
+        fireEvent.click(screen.getByRole('button', { name: 'Collapse Optional Fee Heads' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Collapse Fees & Dates' }));
+      }
       fireEvent.click(screen.getByRole('button', { name: 'Confirm Fee Structure' }));
       expect(
         await screen.findByText(
           'Select at least one optional fee head. This structure has no mandatory heads.'
         )
-      ).toBeInTheDocument();
+      ).toBeVisible();
       expect(mocks.save).not.toHaveBeenCalled();
     }
   );

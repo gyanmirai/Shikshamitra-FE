@@ -133,8 +133,46 @@ const edit = async () => {
   await open();
   await waitFor(() => expect(screen.getByRole('textbox', { name: /Blood group/ })).toBeEnabled());
 };
+
+it('opens pending details in the applied layout and keeps removed answers read-only', async () => {
+  source.definition!.id = 'version-2';
+  source.definition!.version = 2;
+  source.definition!.sections[0].fields.push(
+    customField('previousSchool', 0, { required: true, label: 'Previous school' }),
+    customField('consent', 9, { required: true, readOnly: true, label: 'Parent consent' })
+  );
+  source.formEditableFieldCodes!.push('previousSchool');
+  source.notCollectedFieldCodes = ['consent'];
+  source.previousDetails = [{ label: 'Old bus route', value: 'South' }];
+  renderStudentProfile(profileStudentId, grants);
+  await screen.findByText('Aanya Patel');
+  await userEvent.click(await screen.findByRole('tab', { name: /Details.*1 pending/ }));
+  await waitFor(() =>
+    expect(screen.getByRole('textbox', { name: /Previous school/ })).toBeEnabled()
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Go to first pending field' }));
+  expect(screen.getByRole('textbox', { name: /Previous school/ })).toHaveFocus();
+  expect(screen.getByLabelText('Parent consent')).toHaveValue('Not collected');
+  await userEvent.click(screen.getByRole('button', { name: 'Expand Previous Details' }));
+  expect(screen.getByText('South')).toBeVisible();
+});
 const set = (name: string, value: string) =>
   fireEvent.change(screen.getByRole('textbox', { name: new RegExp(name) }), { target: { value } });
+
+it('focuses the first pending field when opened from Student List', async () => {
+  profileNavigation.query = '?view=details&pendingDetails=1';
+  source.definition!.id = 'version-2';
+  source.definition!.sections[0].fields.push(
+    customField('previousSchool', 0, { required: true, label: 'Previous school' })
+  );
+  source.formEditableFieldCodes!.push('previousSchool');
+  renderStudentProfile(profileStudentId, grants);
+
+  await waitFor(() =>
+    expect(screen.getByRole('textbox', { name: /Previous school/ })).toHaveFocus()
+  );
+  expect(screen.getByRole('textbox', { name: /Previous school/ })).toBeEnabled();
+});
 const openSaveConfirmation = async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   return screen.findByRole('dialog', { name: /Save Student Details/ });

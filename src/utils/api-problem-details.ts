@@ -14,6 +14,8 @@ export interface ParsedApiProblemDetail {
 }
 
 const KNOWN_ERROR_MESSAGES: Record<string, string> = {
+  'TR:Route:020001': 'A route already uses this code. Enter a different route code.',
+  'TR:Stop:010001': 'A stop already uses this name. Choose the existing stop or enter a different name.',
   'Admissions.InquiryDuplicateStudent':
     'An inquiry for this student already exists in this admission cycle. Review the student name and date of birth or open the existing inquiry. A shared parent mobile is allowed for a different child; use Confirm Siblings to link their family.',
   'HR:Payroll:SalaryTemplateNameExists':
@@ -122,8 +124,6 @@ const KNOWN_ERROR_MESSAGES: Record<string, string> = {
   'Finance:PaymentTerm:000039':
     'These template options cannot produce a valid schedule for the selected board period. Review the installment count and date rules, then try again.',
   'Finance:Concession:030004': 'Select and review due-fee allocations before approval.',
-  'Finance:Concession:010030':
-    'The paid fee has no settled receipt available for an automatic refund. Review its payment before approving the concession.',
   'Finance:Concession:010031':
     'Close or reverse the linked refund requests before fully reversing this concession.',
   'Academic:Timetable:020004':

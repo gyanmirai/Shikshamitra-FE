@@ -1,6 +1,7 @@
 import React from 'react';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { ConcessionRequestStatusEnum } from 'src/redux/finance/ConcessionManagement/types';
 
 import Concession from './index';
 
@@ -29,14 +30,17 @@ vi.mock('src/screens/finance/hooks/useFinanceAcademicFilters', () => ({
   }),
 }));
 vi.mock('./Components/StudentConcessionTable', () => ({
-  default: ({ primaryAction }: any) => primaryAction,
+  default: ({ primaryAction, initialTab }: any) => <><output>{initialTab}</output>{primaryAction}</>,
 }));
 vi.mock('./Components/ConcessionRequestApprove', () => ({ default: () => null }));
 vi.mock('../ConcessionAdmin/ConcessionAdminViewForm', () => ({ default: () => null }));
 vi.mock('./Components/ConcessionRequestForm', () => ({
   default: (props: any) => {
     state.formProps = props;
-    return <div>Creation form</div>;
+    return <button type="button" onClick={() => {
+      props.onSaved(ConcessionRequestStatusEnum.APPROVED);
+      props.onClose(null, true);
+    }}>Save approved request</button>;
   },
 }));
 
@@ -47,13 +51,19 @@ describe('concession creation class scope', () => {
   });
   it('uses the complete class catalogue when the server confirms tenant-wide access', () => {
     render(<Concession />);
-    fireEvent.click(screen.getByRole('button', { name: 'Request' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Concession Request' }));
     expect(state.formProps.scopeOptions).toBeNull();
   });
   it('retains the exact server creation scope for a restricted user', () => {
     state.tenantWide = false;
     render(<Concession />);
-    fireEvent.click(screen.getByRole('button', { name: 'Request' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Concession Request' }));
     expect(state.formProps.scopeOptions).toEqual(restrictedScope);
+  });
+  it('opens Approved after saving an approved concession', () => {
+    render(<Concession />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Concession Request' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save approved request' }));
+    expect(screen.getByText('approved')).toBeVisible();
   });
 });

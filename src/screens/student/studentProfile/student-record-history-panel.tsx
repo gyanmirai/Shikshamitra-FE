@@ -18,6 +18,7 @@ import { useId, useRef, useMemo, useState, useCallback } from 'react';
 import { recordFieldLabel } from 'src/screens/student/records/record-diff';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import DatePickerCalendarHeader from 'src/components/date-picker-calendar-header';
+import RecordPhotoPreview from 'src/screens/student/records/record-photo-preview';
 import { DetailGrid, DetailField, DetailSection } from 'src/components/detail-view';
 import { useProfileChangeDiff } from 'src/screens/student/records/student-record-change-diff';
 import { TableOverflowText } from 'src/components/customizabaleTable/components/TableOverflowText';
@@ -36,7 +37,9 @@ import {
 } from '@mui/material';
 
 import { PROFILE_SECTIONS } from './student-record-profile-model';
+import { StudentRecordSavedAnswers } from './student-record-saved-answers';
 import { useStudentDrawerExit } from '../components/use-student-drawer-exit';
+import { StudentRecordDecisionActions } from './student-record-decision-actions';
 
 function changeSectionLabel(change: RecordChange) {
   if (change.isDivisionChange) return 'Division';
@@ -110,6 +113,9 @@ export function StudentRecordHistoryPanel({
   pageSize = 25,
   totalCount = changes.length,
   onPageChange,
+  linkedRequestId,
+  onCloseLinkedRequest,
+  canReviewCustomDetails = false,
 }: {
   student: Pick<StudentRecordProfile, 'studentId'>;
   changes: RecordChange[];
@@ -125,8 +131,13 @@ export function StudentRecordHistoryPanel({
   pageSize?: number;
   totalCount?: number;
   onPageChange?: (page: number) => void;
+  linkedRequestId?: string;
+  onCloseLinkedRequest?: () => void;
+  canReviewCustomDetails?: boolean;
 }) {
   const [selection, setSelection] = useState<{ studentId: string; changeId: string } | null>(null);
+  const [closedLink, setClosedLink] = useState<string>();
+  const [decisionBusy, setDecisionBusy] = useState(false);
   const trigger = useRef<HTMLElement | null>(null);
   const exit = useStudentDrawerExit();
   const { reopen } = exit;
@@ -187,17 +198,22 @@ export function StudentRecordHistoryPanel({
         .sort((a, b) => (Date.parse(b.occurredAt) || 0) - (Date.parse(a.occurredAt) || 0)),
     [changes]
   );
-  const selectedId =
-    canReadChanges && selection?.studentId === student.studentId ? selection.changeId : null;
+  const selectedId = canReadChanges
+    ? ((selection?.studentId === student.studentId ? selection.changeId : undefined) ??
+      (linkedRequestId !== closedLink ? linkedRequestId : undefined))
+    : undefined;
   const detail = useGetStudentRecordChangeQuery(selectedId ?? '', {
     skip: !selectedId,
+    refetchOnMountOrArgChange: true,
   });
+  const detailData = detail.currentData;
   const selected =
     canReadChanges &&
+    selectedId &&
     !detail.isError &&
-    detail.currentData?.id === selectedId &&
-    detail.currentData.studentId === student.studentId
-      ? detail.currentData
+    detailData?.id === selectedId &&
+    detailData.studentId === student.studentId
+      ? detailData
       : undefined;
   const titleId = useId();
   const {
@@ -206,18 +222,35 @@ export function StudentRecordHistoryPanel({
     isError: labelsError,
     retry: retryLabels,
   } = useProfileChangeDiff(selected, sources);
-  const closeDetail = () =>
+  const closeDetail = () => {
+    if (decisionBusy) return;
     exit.closeAfterExit(() => {
       const opener = trigger.current;
       trigger.current = null;
       setSelection(null);
+      if (linkedRequestId) {
+        setClosedLink(linkedRequestId);
+        onCloseLinkedRequest?.();
+      }
       window.requestAnimationFrame(() => {
         if (opener?.isConnected && trigger.current === null) opener.focus();
       });
     });
+  };
   const loadingHistory = isLoading || (isFetching && !changes.length && !isError);
   return (
     <>
+      {canReadChanges &&
+        sources
+          .filter((source) => Boolean(source.submittedDetails?.length))
+          .map((source) => (
+            <StudentRecordSavedAnswers
+              key={source.submissionId}
+              title={`Original submission · ${source.applicationNumber} · Version ${source.formVersion}`}
+              help={`Answers recorded on ${fDateTime(source.submittedAt)}.`}
+              answers={source.submittedDetails!}
+            />
+          ))}
       {canReadChanges ? (
         <FormSectionCard
           icon={GlobalIcons.history}
@@ -393,7 +426,7 @@ export function StudentRecordHistoryPanel({
           <IconButton
             aria-label="Close record change history"
             onClick={closeDetail}
-            disabled={exit.closing}
+            disabled={exit.closing || decisionBusy}
             sx={{ width: 44, height: 44, flexShrink: 0 }}
           >
             <Iconify icon={GlobalIcons.cancel} width={20} />
@@ -534,6 +567,20 @@ export function StudentRecordHistoryPanel({
                     </DetailSection>
                   </>
                 )}
+                {selected.section === 'photo' &&
+                  !selected.payloadMasked &&
+                  selected.photoPreviewUrl && (
+                    <DetailSection
+                      title="Proposed Photo"
+                      icon={GlobalIcons.image}
+                      helpText="Review the submitted student photo before making a decision."
+                    >
+                      <RecordPhotoPreview
+                        studentId={student.studentId}
+                        uri={selected.photoPreviewUrl}
+                      />
+                    </DetailSection>
+                  )}
                 {selected.decisions.length > 0 && (
                   <DetailSection
                     title="Recorded Decisions"
@@ -561,6 +608,19 @@ export function StudentRecordHistoryPanel({
                       </Stack>
                     ))}
                   </DetailSection>
+                )}
+                {(selected.canApprove || selected.canCancel) && (
+                  <StudentRecordDecisionActions
+                    key={selected.id}
+                    change={selected}
+                    refresh={() => detail.refetch()}
+                    disabled={detail.isFetching}
+                    reviewReady={
+                      selected.section !== 'custom-details' ||
+                      (canReviewCustomDetails && !loadingLabels && !labelsError && diffs.length > 0)
+                    }
+                    onBusyChange={setDecisionBusy}
+                  />
                 )}
               </>
             )}

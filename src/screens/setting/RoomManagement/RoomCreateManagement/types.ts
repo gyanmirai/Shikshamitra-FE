@@ -3,6 +3,7 @@ export interface IRoom {
   roomName: string;
   hasImage?: boolean;
   capacity: number;
+  divisionBookingConflict?: string;
   buildingId: string;
   buildingName: string;
   floorId?: string;

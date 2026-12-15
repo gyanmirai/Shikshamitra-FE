@@ -1,5 +1,6 @@
 'use client';
 
+import { FinanceInsightsHeaderSlot } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 
 import { useState } from 'react';
@@ -41,6 +42,7 @@ export default function FeeStructureAssign() {
       <CustomBreadcrumbs
         description="Review each student's fee heads, service period and installment schedule before assigning."
         heading={title}
+        action={<FinanceInsightsHeaderSlot />}
 
         links={[
           { name: 'Finance', href: '/finance/dashboard' },

@@ -75,6 +75,18 @@ describe('visibility prerequisites', () => {
       [studentPermissions.root],
     ]);
   });
+
+  it('requires Finance and Notifications visibility before granting Finance notification actions', () => {
+    const items = Object.values(financeModule).flatMap((sections) => sections.flatMap((section) => section.items));
+    expect(items.find((item) => item.path === financePaths.notification)).toMatchObject({
+      permissionName: 'Finance.Notification.View',
+      visibilityPermissionName: financePermissions.notification,
+    });
+    const prerequisites = buildVisibilityPrerequisites([
+      { title: 'Finance', permissionName: financePermissions.root, submodule: items },
+    ]);
+    expect(prerequisites['Finance.Notification']).toEqual([[financePermissions.root, financePermissions.notification]]);
+  });
   it('uses the Student and Records visibility flags for both Birthday read grants', () => {
     const items = Object.values(studentModule()).flatMap((sections) =>
       sections.flatMap((section) => section.items)

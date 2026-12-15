@@ -4,16 +4,14 @@ import type { Dayjs } from 'dayjs';
 
 import dayjs from 'dayjs';
 import React, { useState } from 'react';
-import { LoadingButton } from '@mui/lab';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
-import CustomTooltip from 'src/components/custom-tooltip';
+import { Stack, Alert, Button, DialogActions } from '@mui/material';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
-import { Stack, Alert, Button, Divider, Typography } from '@mui/material';
+import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { useGetChapterLookupQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/Chapter-management-api';
 
 import { todayIso } from '../lessonPlanData';
@@ -333,40 +331,29 @@ const AddLessonPlanModal = ({
       learningObjective: form.learningObjective,
       teachingMethod: form.teachingMethod,
       resourcesRequired: form.resourcesRequired,
-      plannedCompletionPercentage: completion.target,
+      plannedCompletionPercentage: form.plannedCompletionPercentage,
     }),
-    [completion.target, form]
+    [form]
   );
+  const { requestNavigation, confirmation } = useUnsavedNavigation(
+    open && JSON.stringify(initialValues) !== JSON.stringify(currentValues),
+    { guardContextChanges: true, blockNavigation: open && isSaving, onNavigationApproved: onClose }
+  );
+  const requestClose = () => requestNavigation(() => {});
+
   return (
-    <BackPopUpChecked initialValues={initialValues} currentValues={currentValues}>
+    <>
       <CustomDialog
         open={open}
-        title={
-          <Stack spacing={1}>
-            <Stack direction="row" spacing={1} alignItems="center">
-              <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                {form.id ? 'Edit Lesson Plan' : 'Add Lesson Plan'}
-              </Typography>
-              <CustomTooltip
-                arrow
-                placement="right"
-                sx={{ textAlign: 'justify' }}
-                title="Schedule a lesson, set its coverage plan, and track expected progress."
-              >
-                <Iconify icon="lucide:info" sx={{ cursor: 'pointer' }} color="info.main" />
-              </CustomTooltip>
-              {form.source === 'AiGenerated' && (
-                <Label color="info" variant="soft" startIcon={<Iconify icon="mdi:robot-outline" />}>
-                  AI Generated
-                </Label>
-              )}
-            </Stack>
-          </Stack>
-        }
+        title={form.id ? 'Edit Lesson Plan' : 'Create Lesson Plan'}
+        titleInfo="Set the lesson content and target chapter completion."
+        titleStatus={form.source === 'AiGenerated' && <Label color="info">AI generated</Label>}
         maxWidth="md"
-        handleClose={onClose}
+        handleClose={requestClose}
+        guardUnsavedChanges={false}
+        disableClose={isSaving}
       >
-        <DialogScrollContent sx={{ bgcolor: 'background.neutral', pb: 2 }}>
+        <DialogScrollContent inert={isSaving || undefined} aria-busy={isSaving}>
           <Stack spacing={2} sx={{ pt: 1 }}>
             {error && (
               <Alert
@@ -403,7 +390,8 @@ const AddLessonPlanModal = ({
             >
               <Stack spacing={1.5}>
                 <CustomSelect
-                  label="Chapter *"
+                  label="Chapter"
+                  required
                   options={chapterOptions}
                   value={form.chapterName}
                   onChange={(v) => handleChapterChange(v as string)}
@@ -470,34 +458,29 @@ const AddLessonPlanModal = ({
           </Stack>
         </DialogScrollContent>
 
-        <Divider />
-        <Stack
-          direction="row"
-          spacing={1}
-          justifyContent="flex-end"
-          alignItems="center"
-          sx={{ p: 2 }}
-        >
+        <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
           <Button
             size="small"
             variant="outlined"
-            startIcon={<Iconify icon="mdi:close" />}
-            onClick={onClose}
+            color="inherit"
+            startIcon={<Iconify icon={GlobalIcons.cancel} />}
+            onClick={requestClose}
             disabled={isSaving}
           >
             Cancel
           </Button>
-          <LoadingButton
+          <Button
             size="small"
             variant="outlined"
             loading={savingAction === 'draft'}
-            startIcon={<Iconify icon="mdi:content-save-outline" />}
+            color="inherit"
+            startIcon={<Iconify icon={GlobalIcons.submit} />}
             onClick={() => handleSave(false)}
             disabled={!completion.ready || isSaving}
           >
-            Draft
-          </LoadingButton>
-          <LoadingButton
+            Save draft
+          </Button>
+          <Button
             size="small"
             variant="contained"
             loading={savingAction === 'submit'}
@@ -506,10 +489,11 @@ const AddLessonPlanModal = ({
             disabled={!completion.ready || isSaving}
           >
             Submit
-          </LoadingButton>
-        </Stack>
+          </Button>
+        </DialogActions>
       </CustomDialog>
-    </BackPopUpChecked>
+      {confirmation}
+    </>
   );
 };
 

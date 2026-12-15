@@ -1,8 +1,11 @@
 'use client';
 
+import type { RootState } from 'src/redux/store';
+
 import Add from '@mui/icons-material/Add';
 import { Box, Button } from '@mui/material';
 import { useState, useCallback } from 'react';
+import { useSelector } from 'react-redux';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 
 import NotificationFormStepper from './NotificationFormStepper';
@@ -15,7 +18,7 @@ import SentNotificationTableView from './SentNotificationTableView';
  * - Managing the toggle between table view and creation form
  * - Providing layout-level navigation (breadcrumbs)
  */
-const SendNotification = () => {
+const SendNotificationWorkspace = () => {
   const [showForm, setShowForm] = useState(false);
 
   /**
@@ -88,6 +91,11 @@ const SendNotification = () => {
       </Box>
     </Box>
   );
+};
+
+const SendNotification = () => {
+  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
+  return <SendNotificationWorkspace key={academicYearId} />;
 };
 
 export default SendNotification;

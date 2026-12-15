@@ -317,6 +317,7 @@ export default function StudentOnboardingFees({
         expectedStructureId={feeState.selection.structureId}
         refreshing={saveRequested || saving.isLoading || selection.isFetching}
         stretch
+        studentSetupLayout={compact}
         showStageNotices={false}
         showInlineHelp={showInlineHelp}
         feeSummaryElement={feeSummaryElement}

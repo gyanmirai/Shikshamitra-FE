@@ -79,7 +79,7 @@ unknown code retained its exact code and reference fallback.
 | approved-benefit / partial-benefit | Existing ₹200 benefit blocks a new ₹1,000 request for the same student/year/type; type option explains why |
 | pending-benefit | Another Pending request blocks Save draft and Submit |
 | self-request | Current request ID is excluded; existing editor remains usable |
-| rejected-history / cancelled-history / reversed-history | Select the two eligible fees; a new request can be saved or submitted |
+| rejected-history / cancelled-history / reversed-history | Both eligible fees are included automatically. Continue to Supporting Documents, then submit or save a draft |
 | other-year / other-type | The selected type/year remains available |
 | policy-bypass | Switching either policy leaves the same type/year blocked |
 | approval-duplicate | Pending ₹1,000 request cannot be reviewed/approved while ₹200 is already approved; Back stays available |

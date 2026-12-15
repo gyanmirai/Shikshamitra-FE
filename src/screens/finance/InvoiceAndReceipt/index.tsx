@@ -1,5 +1,6 @@
 'use client';
 
+import { FinanceInsightsHeaderSlot } from 'src/screens/finance/components/FinanceInsights';
 import { Add } from '@mui/icons-material';
 import { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
@@ -68,7 +69,7 @@ const InvoiceAndReceipt = () => {
           { name: 'Fees', href: '/finance/invoice-receipt' },
           { name: 'Receipts' },
         ]}
-        action={activeTab === 'invoice' && renderButton.invoice}
+        action={activeTab === 'receipt' ? <FinanceInsightsHeaderSlot /> : activeTab === 'invoice' && renderButton.invoice}
       />
       <Card
         sx={{

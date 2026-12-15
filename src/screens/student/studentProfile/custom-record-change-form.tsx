@@ -53,6 +53,7 @@ export function CustomRecordChangeForm({
   onCanSubmitChange,
   direct = false,
   initialSections,
+  pendingSourceId,
   onStepChange,
   onDiscard,
 }: {
@@ -69,6 +70,7 @@ export function CustomRecordChangeForm({
   onCanSubmitChange?: (canSubmit: boolean) => void;
   direct?: boolean;
   initialSections?: Readonly<Record<string, string>>;
+  pendingSourceId?: string;
   onStepChange?: (instanceId: string, sectionId: string) => void;
   onDiscard?: () => void;
 }) {
@@ -374,6 +376,7 @@ export function CustomRecordChangeForm({
                         editing
                         busy={busy}
                         initialSectionId={initialSections?.[source.formInstanceId]}
+                        focusPending={source.formInstanceId === pendingSourceId}
                         onStepChange={(sectionId) =>
                           onStepChange?.(source.formInstanceId, sectionId)
                         }

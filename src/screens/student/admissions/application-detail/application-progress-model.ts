@@ -58,7 +58,9 @@ export function canStageTypeCompleteForStatus(
     case 2: // Assessment
       return applicationStatus === 0 || ACTIVE_POST_SUBMISSION_STATUSES.has(applicationStatus);
     case 7: // Approval
-      return RECORDED_DECISION_STATUSES.has(applicationStatus);
+      return stage.isAdmissionsReview
+        ? Boolean(stage.reviewRecommendation)
+        : RECORDED_DECISION_STATUSES.has(applicationStatus);
     case 4: // Finance fee structure confirmation
     case 5: // Document verification can precede form submission
       return applicationStatus === 0 || ACTIVE_POST_SUBMISSION_STATUSES.has(applicationStatus);

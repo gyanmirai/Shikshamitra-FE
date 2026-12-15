@@ -3,7 +3,7 @@ module: institute-setup
 domain: workflows
 content_type: How-to
 status: canonical
-updated_on: 2026-11-27
+updated_on: 2026-12-13
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -16,18 +16,18 @@ Open **Field formatting** in the header of Buildings, Room Types, Rooms, Shift M
 
 Selections with different rules show no selected case until a case is chosen. Empty selections disable the case controls. With a common rule, enter **Example text** to preview the result. The sample stays as entered.
 
-New-entry fields show the expected saved value without changing the text being typed. The same settings apply to new floors added while editing a building, new room features and new or changed School Identity signature details. Existing saved entries keep their case. Numeric fields, dates, dropdown choices and uploaded files are unaffected. See [clients](./clients.md#institute-form-field-formatting) for frontend ownership and the [backend rules](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md#institute-form-field-formatting) for saved behavior.
+New-entry fields show the expected saved value while keeping the raw input. When Submit changes a text case, the affected lists and details refresh with the saved formatting. Choosing Default keeps the current text. See [clients](./clients.md#institute-form-field-formatting) for frontend ownership and the [backend rules](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md#institute-form-field-formatting) for saved behavior.
 
 ## Academic field formatting
 
-Open **Field formatting** in Academic Setup to configure the school's new academic names in an anchored popover.
+Open **Field formatting** in Academic Setup to configure the school's academic names in an anchored popover.
 Check one or more fields, choose Default, Capitalize each word, camelCase, PascalCase, or Uppercase, and review the live example before Submit. Select All includes only editable fields; official board codes remain disabled and are excluded from batch changes.
 Uppercase changes letters to capitals without removing spaces or punctuation.
 Default starts selected and keeps entered casing; official board codes are read-only and keep their spelling.
 Changing fields preserves other draft choices, failed submissions retain the draft, and Cancel, Close, Escape, or click-away protect unsaved changes.
-New create forms show the result beside the raw name input; existing names and edit forms keep their saved format.
+Create forms show the result beside the raw name input. After a successful rule change, the hierarchy refreshes with the updated saved names.
 The popover is available to users with Academic Setup Edit and reuses the shared popover, select, confirmation, and toast components.
-See the [backend rules](../../../Shikshamitra-BE/docs/modules/institute-setup/product.md#academic-field-formatting) for persistence and create behavior.
+See the [backend rules](../../../Shikshamitra-BE/docs/modules/institute-setup/product.md#academic-field-formatting) for persistence and formatting behavior.
 
 ## Building floor capacity
 
@@ -61,6 +61,12 @@ School Documents adds register and category-count choices with no academic prere
 
 Forms and views reuse CustomDialog, FormSectionCard, CustomUpload and the configured theme. Notes and filenames wrap, file actions stack at phone widths, and closing a nested preview preserves the underlying form. Expiry tracking, renewals, verification and board/medium links are outside this version.
 
+## Edit an education board
+
+Select **Edit** on a board in Academic Setup. The dialog checks for dependencies before showing the board fields. If the board is in use, **Used In** lists where it is referenced and how many records use it. Remove or reassign those uses in their respective screens, then reopen **Edit**. If the check fails, select **Retry**.
+
+See the [backend contract](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md#education-board-edit-impact) for the permissions and save-time check.
+
 ## Academic hierarchy standard and division dialogs
 
 In Academic Setup, select a medium and choose **Reorder stages**, select a stage and choose **Reorder classes**, or select a standard and choose **Reorder divisions**.
@@ -73,7 +79,7 @@ The order survives reloads; [backend rules](../../../Shikshamitra-BE/docs/module
 
 The active stage supplies its existing standard names to `ClassForm`, including onboarding. Submitting an existing name shows a field error before confirmation. Case and surrounding spaces do not create a distinct name; editing excludes the current record. If another user creates the name after the form opens, the server conflict produces a specific toast and returns focus to an editable draft. The parser also recognizes the older shared duplicate code when its entity is explicitly `standard`.
 
-Initial setup Add Division and Edit Division expose name and strength only. In regular Academic Setup, choose a room before submitting a new division. The searchable Room picker shows available rooms, and the read-only Strength field below it fills from the selected room's capacity. When editing, the current room can be kept or cleared. Clearing it keeps the previously saved strength. See the [backend API contract](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md) for assignment rules.
+Initial setup Add Division and Edit Division expose name and strength only. In regular Academic Setup, set the shift on the class before choosing a room for a new division. The searchable Room picker disables rooms booked during that shift and shows the booking that blocks each option. The read-only Strength field fills from the selected room's capacity. When editing, keeping or clearing the room preserves the division and clearing it keeps the previously saved strength. The Class and Shift edit forms show a conflict message if the proposed change would overlap another booking. See the [backend API contract](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md#academic-setup-validation).
 
 The selected standard supplies its existing division names to `DivisionForm`. Onboarding and management share `useDivisionForm`: duplicate names show an inline error before confirmation, with case and surrounding spaces ignored and the edited record excluded. A server duplicate response closes confirmation, retains name and strength, and shows a specific toast and name-field error so the user can correct and resubmit. The parser supports both the dedicated division conflict code and the legacy shared code when `entityName` is `division`.
 
@@ -91,7 +97,10 @@ TL;DR: submit shared assets once, then change only the assets that differ for a 
 6. Review each effective asset's source before editing. Reset to inherited requires confirmation and does not change issued documents.
 7. In a new year, select the target context and Copy from another year. Review an explicitly selected source of the same override level before copying. Files are reused, not uploaded again.
 
-Editing captures the original profile and stamp. Background refetches cannot silently update an open editor's version. A conflict preserves the draft and asks the administrator to reload and review the latest settings.
+Editing captures the original profile and stamp, including when opened from first-login setup.
+Background refetches cannot silently update an open editor's version.
+A conflict preserves the draft for review and disables submission.
+Close the editor and reopen it to review the latest saved settings before editing again.
 
 Changing the year, board or medium clears child selections, including the organization. The organization name dialog contains no banner upload; all organization image changes use School Identity.
 
@@ -120,6 +129,7 @@ The totals show zero and Preview room displays `This room has no bench seating.`
 The [backend room layout contract](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md#rooms-management-endpoint-families) owns the saved bounds and derived totals.
 
 Preview room opens a separate read-only dialog showing unequal columns, illustrated desks/benches, seated student figures and total capacity.
+Benches align to the back of the room, leaving space at the front of shorter columns. The diagram shows an illustrative door entry at the front left.
 Fit room shows the complete layout; zoom controls allow closer inspection in a keyboard-scrollable canvas.
 Student figures indicate capacity.
 Back to form, Close and Escape dismiss only the preview and restore the draft and trigger focus.

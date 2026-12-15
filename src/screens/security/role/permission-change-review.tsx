@@ -115,7 +115,7 @@ export default function PermissionChangeReview({
         </Button>
         <LoadingButton
           size="small"
-          color="primary"
+          color="inherit"
           variant="contained"
           loading={draft.busy}
           disabled={draft.blocked || !draft.dirty}

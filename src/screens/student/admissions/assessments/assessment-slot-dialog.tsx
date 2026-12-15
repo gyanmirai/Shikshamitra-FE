@@ -41,6 +41,7 @@ const timeFields = [
 const sectionTitle = 'Slot Details';
 const sectionIcon = 'mdi:calendar-clock-outline';
 const footerSx = { p: 2, boxShadow: 'var(--shadows-10)' } as const;
+const duplicateNameMessage = 'This slot name already exists. Choose a different name.';
 
 const timeFormat = 'HH:mm';
 const validTime = Yup.mixed<Dayjs>()
@@ -74,6 +75,7 @@ export function AssessmentSlotEditorDialog({
   onSave: (input: AssessmentSlotInput) => Promise<void>;
 }) {
   const [saveError, setSaveError] = useState('');
+  const [duplicateName, setDuplicateName] = useState<string | null>(null);
   const formik = useFormik<SlotFormValues>({
     initialValues: {
       name: slot?.name ?? initialName ?? '',
@@ -82,12 +84,14 @@ export function AssessmentSlotEditorDialog({
       endsAt: slot ? assessmentSlotTimeValue(slot.endsAt) : null,
     },
     validationSchema: schema,
-    onSubmit: async ({ name, assessmentType, startsAt, endsAt }, { setFieldError }) => {
+    onSubmit: async ({ name, assessmentType, startsAt, endsAt }) => {
       if (!startsAt?.isValid() || !endsAt?.isValid()) return;
+      const submittedName = name.trim();
       setSaveError('');
+      setDuplicateName(null);
       try {
         await onSave({
-          name: name.trim(),
+          name: submittedName,
           assessmentType,
           startsAt: startsAt.format(timeFormat),
           endsAt: endsAt.format(timeFormat),
@@ -95,7 +99,7 @@ export function AssessmentSlotEditorDialog({
         onClose();
       } catch (error) {
         if (parseApiProblemDetail(error).errorCode === 'Admissions:Assessment:SlotNameInUse') {
-          setFieldError('name', 'This slot name already exists. Choose a different name.');
+          setDuplicateName(submittedName);
           return;
         }
         setSaveError(
@@ -111,6 +115,10 @@ export function AssessmentSlotEditorDialog({
     const helperText = formik.touched[key] ? formik.errors[key] : undefined;
     return { error: Boolean(helperText), helperText };
   };
+  const nameValidation =
+    duplicateName === formik.values.name.trim()
+      ? { error: true, helperText: duplicateNameMessage }
+      : validation('name');
 
   return (
     <>
@@ -125,7 +133,7 @@ export function AssessmentSlotEditorDialog({
           noValidate: true,
           onSubmit: (event) => {
             event.preventDefault();
-            formik.handleSubmit();
+            if (!busy) formik.handleSubmit();
           },
         }}
       >
@@ -136,7 +144,7 @@ export function AssessmentSlotEditorDialog({
                 {saveError}
               </StudentFeedback>
             )}
-            <ShakingTextField error={validation('name').error}>
+            <ShakingTextField error={nameValidation.error}>
               <TextField
                 label="Slot name"
                 required
@@ -144,7 +152,11 @@ export function AssessmentSlotEditorDialog({
                 size="small"
                 disabled={busy}
                 {...formik.getFieldProps('name')}
-                {...validation('name')}
+                onChange={(event) => {
+                  setDuplicateName(null);
+                  formik.handleChange(event);
+                }}
+                {...nameValidation}
               />
             </ShakingTextField>
             <CustomSelect
@@ -203,7 +215,7 @@ export function AssessmentSlotEditorDialog({
             loading={busy}
             startIcon={<Iconify icon={GlobalIcons.submit} />}
           >
-            Save
+            {busy ? 'Saving…' : 'Save'}
           </LoadingButton>
         </DialogActions>
       </CustomDialog>

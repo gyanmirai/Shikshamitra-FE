@@ -113,11 +113,18 @@ vi.mock('./admission-application-detail', () => ({
 vi.mock('./admission-academic-filters', () => ({
   AdmissionAcademicFilters: ({
     onLoadingChange,
+    filterAction,
   }: {
     onLoadingChange?: (value: boolean) => void;
+    filterAction?: React.ReactNode;
   }) => {
     useEffect(() => onLoadingChange?.(false), [onLoadingChange]);
-    return <div>Academic filters</div>;
+    return (
+      <div>
+        Academic filters
+        {filterAction}
+      </div>
+    );
   },
   useAdmissionAcademicFilters: () => ({
     academicYearId: state.academicYearId,

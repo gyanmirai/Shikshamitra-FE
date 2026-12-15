@@ -58,7 +58,6 @@ export function ApplicationFormStage({
       variant="contained"
       disabled={busy || !summary.canComplete}
       loading={advancing}
-      loadingPosition="end"
       onClick={onComplete}
     >
       Continue

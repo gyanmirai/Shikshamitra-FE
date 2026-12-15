@@ -1,44 +1,55 @@
 import type { RootState } from 'src/redux/store';
 import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { GroupAudienceInput, GroupAudiencePreview } from 'src/redux/calendar/GroupManagement/groupManagementApi';
 
 import * as Yup from 'yup';
-import { debounce } from 'lodash';
 import { useFormik } from 'formik';
+import { omit, isEqual } from 'lodash';
 import { useSelector } from 'react-redux';
 import { alpha } from '@mui/material/styles';
 import { Label } from 'src/components/label';
+import { useTabs } from 'src/hooks/use-tabs';
+import { GlobalIcons } from 'src/utils/icons';
 import { Editor } from 'src/components/editor';
 import { Iconify } from 'src/components/iconify';
 import CloseIcon from '@mui/icons-material/Close';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
 import { sanitizeHtml } from 'src/utils/sanitize-html';
+import { CustomTabs } from 'src/components/custom-tabs';
 import { shikshaMitraToast } from 'src/components/toast';
 import { useGetRolesQuery } from 'src/redux/role/roleApi';
 import { EmptyContent } from 'src/components/empty-content';
 import { useGetBoardsQuery } from 'src/redux/board/boardApi';
-import { LoadingScreen } from 'src/components/loading-screen';
 import ShakingTextField from 'src/components/shaking-text-field';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
+import { financeNameSchema, sanitizeFinanceName } from 'src/utils/finance-name';
+import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { CustomStepperWithFormik } from 'src/components/custom-stepper';
-import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
-import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
-import { SectionCard } from 'src/screens/hr/employee/employee-form-fields/InformationFields';
+import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
+import { FormSectionCard, FormSectionHeader } from 'src/components/form-section-card';
+import React, { useId, useMemo, useState, useEffect } from 'react';
 import {
   useGetGroupByIdQuery,
   useCreateGroupMutation,
   useUpdateGroupMutation,
   useGetUsersForSelectionMutation,
+  useValidateGroupDetailsMutation,
+  usePreviewGroupSelectionMutation,
 } from 'src/redux/calendar/GroupManagement/groupManagementApi';
 import {
   Box,
+  Tab,
   Grid,
   Stack,
   Paper,
   Alert,
+  Drawer,
   Button,
-  Divider,
+  Tooltip,
+  Skeleton,
   Checkbox,
   TextField,
   IconButton,
@@ -47,100 +58,81 @@ import {
   FormControlLabel,
 } from '@mui/material';
 
-import AdditionalFilters from './AdditionalFilters';
 import HierarchyTextView from './HorizonatalTreeView';
 import AcademicFilterDrawer from './AcademicFilterDrawer';
 import { transformApiToTree } from './TransformApiToTree';
 import { getGroupInitialValues } from './getGroupInitialValues';
-import { extractAllRuleIds, pruneTreeBySelectedIds } from './academicTreeUtils';
+import AdditionalFilters, { isConfiguredFilter } from './AdditionalFilters';
+import { flattenTree, pruneTreeBySelectedIds } from './academicTreeUtils';
 
-import type { IGroup, TreeNodeData, ISelectedMember } from './type';
+import type { FilterRow } from './AdditionalFilters';
+import type { IGroup, TreeNodeData, ISelectedMember, IAcademicSelection } from './type';
 // import HorizontalTreeView from './HorizonatalTreeView'; // legacy tree view not used in new flow
 import type { AcademicFilterDrawerProps } from './AcademicFilterDrawer';
 
-// Validation schema (reused)
-export const groupValidationSchema = Yup.object().shape({
-  name: Yup.string().trim().required('Group Name is required'),
-  description: Yup.string().nullable(),
-  ruleBased: Yup.object().shape({
-    academicRules: Yup.mixed().nullable(),
-    roles: Yup.array(),
-    studentFilters: Yup.array(),
-    employeeFilters: Yup.array(),
-  }),
-  nameBased: Yup.object().shape({
-    selectedMembers: Yup.array(),
-  }),
-});
+const GROUP_NAME_MAX_LENGTH = 100;
+const GROUP_NAME_LENGTH_ERROR = `Group name must be between 3 and ${GROUP_NAME_MAX_LENGTH} characters`;
+const GROUP_NAME_REQUIRED_ERROR = 'Group name is required';
+const GROUP_NAME_DUPLICATE_ERROR = 'Group name already exists';
+const savedGroupNameSchema = Yup.string().required(GROUP_NAME_REQUIRED_ERROR);
+const groupNameSchema = financeNameSchema('Group name')
+  .trim()
+  .required(GROUP_NAME_REQUIRED_ERROR)
+  .min(3, GROUP_NAME_LENGTH_ERROR)
+  .max(GROUP_NAME_MAX_LENGTH, GROUP_NAME_LENGTH_ERROR);
 
-const isRuleBasedEmpty = (ruleBased: any) => {
-  if (!ruleBased) return true;
-  const r = ruleBased.academicRules;
-  const hasAcademic =
-    r &&
-    !Array.isArray(r) &&
-    ((r.boards?.length || 0) > 0 ||
-      (r.mediums?.length || 0) > 0 ||
-      (r.stages?.length || 0) > 0 ||
-      (r.classes?.length || 0) > 0 ||
-      (r.divisions?.length || 0) > 0);
-
-  // Fallback for array if it somehow still is one
-  const hasAcademicArray =
-    Array.isArray(r) &&
-    r.some(
-      (ar: any) =>
-        (ar.boards?.length || 0) > 0 ||
-        (ar.mediums?.length || 0) > 0 ||
-        (ar.stages?.length || 0) > 0 ||
-        (ar.classes?.length || 0) > 0 ||
-        (ar.divisions?.length || 0) > 0
-    );
-
-  const hasRoles = (ruleBased.roles?.length || 0) > 0;
-  const hasStudentFilters = (ruleBased.studentFilters?.length || 0) > 0;
-  const hasEmployeeFilters = (ruleBased.employeeFilters?.length || 0) > 0;
-  return (
-    !hasAcademic && !hasAcademicArray && !hasRoles && !hasStudentFilters && !hasEmployeeFilters
-  );
-};
+const getGroupValidationSchema = (savedName?: string) =>
+  Yup.object().shape({
+    // Keep existing names editable without forcing a rename for other group changes.
+    name: Yup.lazy((value) =>
+      savedName && value === savedName ? savedGroupNameSchema : groupNameSchema
+    ),
+    description: Yup.string().nullable(),
+    ruleBased: Yup.object().shape({
+      academicRules: Yup.mixed().nullable(),
+      roles: Yup.array(),
+      studentFilters: Yup.array(),
+      employeeFilters: Yup.array(),
+    }),
+    nameBased: Yup.object().shape({
+      selectedMembers: Yup.array(),
+    }),
+  });
 
 interface GroupFormProps {
   initialValues?: Partial<IGroup> | null;
   isEdit?: boolean;
-  onClose?: (value: any, success: boolean) => void;
+  onClose: () => void;
 }
 
-// Fields per step for selective validation
-const STEP_FIELDS: string[][] = [
-  ['name', 'description'], // General Information
-  [], // Filters (currently no required fields gating progress)
-  [], // Final Preview
-];
+const STEP_VALIDATION_FIELDS = [
+  ['name', 'description'],
+  ['ruleBased', 'nameBased', 'selection'],
+] as const;
 
-const cardStyle = {
-  p: 2,
-  borderRadius: 2,
-  boxShadow: '0 0 2px 0 rgba(145, 158, 171, 0.2), 0 12px 24px -4px rgba(145, 158, 171, 0.12)',
-  border: '1px solid rgba(145, 158, 171, 0.08)',
+const drawerPadding = { xs: 2, sm: 3 };
+const audienceMethods = [
+  { value: 'ruleBased', label: 'Rule-based selection' },
+  { value: 'nameBased', label: 'Direct selection' },
+] as const;
+
+const extractUniqueIds = (rules: IRuleBasedForm['academicRules']): string[] => {
+  if (!rules) return [];
+  if (Array.isArray(rules)) {
+    return Array.from(new Set(rules.flatMap((rule) => rule.divisions || [])));
+  }
+  return rules.divisions || [];
 };
 
-// Dummy table columns will be created inside component to access formik safely.
-
 interface IRuleBasedForm {
-  academicRules: any; // Using any as the structure is complex and derived
+  academicRules: IAcademicSelection | IAcademicSelection[] | null;
   academicTree: TreeNodeData[];
   roles: string[];
-  studentFilters: any[];
-  employeeFilters: any[];
+  studentFilters: FilterRow[];
+  employeeFilters: FilterRow[];
 }
 
-interface INameBasedForm {
-  academicRules: any;
-  academicTree: TreeNodeData[];
-  roles: string[];
-  studentFilters: any[];
-  employeeFilters: any[];
+interface INameBasedForm extends IRuleBasedForm {
   selectedMembers: ISelectedMember[];
 }
 
@@ -152,24 +144,95 @@ interface IGroupFormValues extends Omit<IGroup, 'ruleBased' | 'nameBased'> {
   selection: string; // Dummy field for global selection error
 }
 
+function toRuleInputs(filters: FilterRow[]) {
+  return filters.filter(isConfiguredFilter).map(({ field, operator, value }) => ({
+    field,
+    operator,
+    value: value.trim(),
+  }));
+}
+
+function getAudienceInput(values: IGroupFormValues): GroupAudienceInput {
+  const getSelection = (selection: IRuleBasedForm) => ({
+    divisionIds: extractUniqueIds(selection.academicRules),
+    roleIds: selection.roles,
+    studentFilters: toRuleInputs(selection.studentFilters),
+    employeeFilters: toRuleInputs(selection.employeeFilters),
+  });
+
+  return {
+    ruleBased: getSelection(values.ruleBased),
+    nameBased: {
+      ...getSelection(values.nameBased),
+      selectedMembers: values.nameBased.selectedMembers.map(({ memberType, memberId, userId }) => ({
+        memberType,
+        memberId,
+        userId: userId ?? null,
+      })),
+    },
+  };
+}
+
+function getAcademicSelection(tree: TreeNodeData[]): IAcademicSelection {
+  const nodes = flattenTree(tree);
+  const idsFor = (type: string) => nodes.filter((node) => node.type === type).map(({ id }) => id);
+  return {
+    boards: idsFor('boards'),
+    mediums: idsFor('mediums'),
+    stages: idsFor('organizations'),
+    classes: idsFor('standards'),
+    divisions: idsFor('divisions'),
+  };
+}
+
+function countRoleAndAttributeFilters(values: IRuleBasedForm) {
+  return (
+    (values.roles?.length || 0) +
+    (values.studentFilters?.filter(isConfiguredFilter).length || 0) +
+    (values.employeeFilters?.filter(isConfiguredFilter).length || 0)
+  );
+}
+
+function getEditableGroupValues(values: IGroupFormValues) {
+  return {
+    name: values.name,
+    description: values.description,
+    ruleBased: omit(values.ruleBased, 'academicTree'),
+    nameBased: omit(values.nameBased, 'academicTree'),
+  };
+}
+
 const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose }) => {
+  const titleId = useId();
+  const descriptionId = useId();
+  const audienceTabId = useId();
+  const audienceMethod = useTabs('ruleBased');
+  const searchFilters = useBoolean(false);
   const [usersForSelection, setUsersForSelection] = useState<any[]>([]);
+  const [isMemberSearchPending, setIsMemberSearchPending] = useState(false);
   const academicDrawer = useBoolean(false);
   const [activeStep, setActiveStep] = useState(0);
-  const formikRef = useRef<any>(null);
-  const [currentFilterName, setCurrentFilterName] = useState('');
+  const [duplicateName, setDuplicateName] = useState<string>();
+  const [stepError, setStepError] = useState<{ step: number; message: string }>();
+  const [audiencePreview, setAudiencePreview] = useState<GroupAudiencePreview>();
+  const [validateGroupDetails, { isLoading: isValidatingDetails }] = useValidateGroupDetailsMutation();
+  const [previewGroupSelection, { isLoading: isPreviewing }] = usePreviewGroupSelectionMutation();
   const [createGroup, { isLoading: isCreatingGroup }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useCreateGroupMutation,
+    popupConfig: { error: false },
   });
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { data: roleData, isLoading: isRoleDataLoading } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetRolesQuery,
   });
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { data: groupData, isLoading: isGroupDataLoading } = useQueryAndMutation({
+  const {
+    data: groupData,
+    isLoading: isGroupDataLoading,
+    isError: isGroupDataError,
+    refetch: refetchGroup,
+  } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetGroupByIdQuery,
     params: {
@@ -178,23 +241,30 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
     options: {
       skip: !initialValues?.id,
     },
+    popupConfig: { error: false },
   });
   const { currentYear } = useSelector((state: RootState) => state.globalState);
 
   const [updateGroup, { isLoading: isUpdatingGroup }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useUpdateGroupMutation,
+    popupConfig: { error: false },
   });
 
-  const extractUniqueIds = (rules: any): string[] => {
-    if (!rules) return [];
-    if (Array.isArray(rules)) {
-      return Array.from(new Set(rules.flatMap((rule) => rule.divisions || [])));
-    }
-    return rules.divisions || [];
-  };
-
   const initialData = useMemo(() => getGroupInitialValues(groupData), [groupData]);
+  const savedName = isEdit ? initialData.name : undefined;
+  const validationSchema = useMemo(() => getGroupValidationSchema(savedName), [savedName]);
+  const groupDetails = ({ name, description }: IGroupFormValues) => ({
+    name: name === savedName ? name : name.trim(),
+    description,
+  });
+
+  const handleDuplicateName = (detail: string, name: string) => {
+    if (detail !== `A group with name '${name}' already exists.`) return false;
+    setDuplicateName(name.trim());
+    setActiveStep(0);
+    return true;
+  };
 
   const formik = useFormik<IGroupFormValues>({
     initialValues: {
@@ -204,42 +274,29 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
       selection: '',
     } as unknown as IGroupFormValues,
     enableReinitialize: true,
-    validationSchema: groupValidationSchema,
+    validationSchema,
     validate: (values) => {
       const errors: any = {};
-      if (isRuleBasedEmpty(values.ruleBased) && values.nameBased.selectedMembers.length === 0) {
+      if (duplicateName === values.name.trim()) errors.name = GROUP_NAME_DUPLICATE_ERROR;
+      const incompleteMethod = audienceMethods.find(({ value }) =>
+        [...values[value].studentFilters, ...values[value].employeeFilters].some(
+          (filter) => !isConfiguredFilter(filter)
+        )
+      );
+      if (incompleteMethod) {
+        errors.selection = `Complete or remove unfinished rules in ${  incompleteMethod.label  }.`;
+      } else if (
+        extractUniqueIds(values.ruleBased.academicRules).length === 0 &&
+        countRoleAndAttributeFilters(values.ruleBased) === 0 &&
+        values.nameBased.selectedMembers.length === 0
+      ) {
         errors.selection =
           'At least one selection is required (either via Rules or Name Based Selection)';
       }
       return errors;
     },
     onSubmit: async (values) => {
-      const mapFilters = (filters: any[]) =>
-        (filters || []).map((f) => ({
-          field: f.field,
-          operator: f.operator,
-          value: f.value,
-        }));
-      const mapRules = (rules: any) => ({
-        divisionIds: extractUniqueIds(rules.academicRules),
-        roleIds: rules.roles || [],
-        studentFilters: mapFilters(rules.studentFilters),
-        employeeFilters: mapFilters(rules.employeeFilters),
-      });
-
-      const payload = {
-        name: values.name,
-        description: values.description,
-        ruleBased: mapRules(values.ruleBased),
-        nameBased: {
-          ...mapRules(values.nameBased),
-          selectedMembers: (values.nameBased.selectedMembers || []).map((m: any) => ({
-            memberType: m.memberType,
-            memberId: m.memberId,
-            userId: m.userId ?? null,
-          })),
-        },
-      };
+      const payload = { ...groupDetails(values), ...getAudienceInput(values) };
 
       try {
         if (!currentYear?.id) {
@@ -260,14 +317,29 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
           await createGroup({ academicYearId: currentYear?.id, body: payload }).unwrap();
           shikshaMitraToast.success({ message: 'Group created successfully' });
         }
-        onClose?.(values, true);
+        onClose();
       } catch (error) {
+        const { detail } = parseApiProblemDetail(error);
+        if (handleDuplicateName(detail, payload.name)) return;
         shikshaMitraToast.error({
-          message: isEdit ? 'Failed to update group' : 'Failed to create group',
+          message: detail || (isEdit ? 'Failed to update group' : 'Failed to create group'),
         });
       }
     },
   });
+
+  const isLoadingGroup = Boolean(isEdit && isGroupDataLoading);
+  const isSavingGroup = formik.isSubmitting || isCreatingGroup || isUpdatingGroup;
+  const isAdvancing = isValidatingDetails || isPreviewing;
+  const isBusy = isLoadingGroup || isAdvancing || isSavingGroup;
+  const hasUnsavedChanges =
+    formik.dirty &&
+    !isEqual(getEditableGroupValues(formik.values), getEditableGroupValues(formik.initialValues));
+  const { requestNavigation, confirmation } = useUnsavedNavigation(hasUnsavedChanges, {
+    blockNavigation: isBusy,
+    guardContextChanges: true,
+  });
+  const requestClose = () => requestNavigation(onClose);
 
   const { data: boardsData } = useQueryAndMutation({
     type: 'query',
@@ -280,62 +352,46 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
   }, [boardsData, currentYear?.id]);
 
   const fullAcademicTree = useMemo(() => transformApiToTree(allBoards), [allBoards]);
+  const { academicRules: ruleAcademicRules, academicTree: ruleAcademicTree } =
+    formik.values.ruleBased;
+  const academicDrawerSelection = useMemo(
+    () => getAcademicSelection(ruleAcademicTree),
+    [ruleAcademicTree]
+  );
+  const { setFieldValue } = formik;
 
   useEffect(() => {
-    if (fullAcademicTree.length === 0) return;
+    if (!isEdit || fullAcademicTree.length === 0) return;
 
-    // Helper to generate tree if rules exist but tree is empty
-    const syncTree = (path: 'ruleBased' | 'nameBased') => {
-      const rules = formik.values[path].academicRules;
-      const tree = formik.values[path].academicTree;
-      const selectedIds = extractAllRuleIds(rules);
-
-      if (selectedIds.size > 0 && (!tree || tree.length === 0)) {
-        const pruned = pruneTreeBySelectedIds(fullAcademicTree, selectedIds);
-        formik.setFieldValue(`${path}.academicTree`, pruned);
-      }
-    };
-
-    if (isEdit) {
-      syncTree('ruleBased');
-      syncTree('nameBased');
+    const selectedIds = new Set(extractUniqueIds(ruleAcademicRules));
+    if (selectedIds.size > 0 && !ruleAcademicTree?.length) {
+      const pruned = pruneTreeBySelectedIds(fullAcademicTree, selectedIds);
+      setFieldValue('ruleBased.academicTree', pruned);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    fullAcademicTree,
-    isEdit,
-    formik.values.ruleBased.academicRules,
-    formik.values.nameBased.academicRules,
-    formik.setFieldValue,
-  ]);
+  }, [fullAcademicTree, isEdit, ruleAcademicRules, ruleAcademicTree, setFieldValue]);
 
-  const [getUsersForSelection, { isLoading: loadingUsersData, isFetching: fetchingUsersData }] =
-    useQueryAndMutation({
-      type: 'mutation',
-      currentQueryAndMutation: useGetUsersForSelectionMutation,
-    });
-
-  const buildUserSearchPayload = () => ({
-    maxResultCount: 10,
-    skipCount: 0,
-    academicYearId: currentYear?.id,
-    searchTerm: formik.values.searchQuery,
-    divisionFilters: extractUniqueIds(formik.values.nameBased.academicRules),
-    roleFilters: formik.values.nameBased.roles || [],
-    studentFilters: (formik.values.nameBased.studentFilters || []).map((f: any) => ({
-      field: f.field,
-      operator: f.operator,
-      value: f.value,
-    })),
-    employeeFilters: (formik.values.nameBased.employeeFilters || []).map((f: any) => ({
-      field: f.field,
-      operator: f.operator,
-      value: f.value,
-    })),
+  const [getUsersForSelection, { isError: isMemberSearchError }] = useQueryAndMutation({
+    type: 'mutation',
+    currentQueryAndMutation: useGetUsersForSelectionMutation,
   });
 
+  const { roles, studentFilters, employeeFilters } = formik.values.nameBased;
+  const { searchQuery } = formik.values;
+  const searchPayload = useMemo(() => {
+    if (searchQuery.trim().length < 2 || !currentYear?.id) return '';
+    return JSON.stringify({
+      maxResultCount: 10,
+      skipCount: 0,
+      academicYearId: currentYear.id,
+      searchTerm: searchQuery,
+      divisionFilters: [],
+      roleFilters: roles || [],
+      studentFilters: toRuleInputs(studentFilters),
+      employeeFilters: toRuleInputs(employeeFilters),
+    });
+  }, [currentYear?.id, employeeFilters, roles, searchQuery, studentFilters]);
+
   // attach formik to ref for table render access
-  formikRef.current = formik;
   // Keep computed total in sync (number of selected users)
   // useEffect(() => {
   //   const total = (formik.values.nameBased.selectedMembers || []).length;
@@ -388,6 +444,7 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
           <Checkbox
             size="small"
             checked={isSelected}
+            slotProps={{ input: { 'aria-label': `Select ${  row.displayName || row.identifier || 'member'}` } }}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
               const current = [...formik.values.nameBased.selectedMembers];
               if (e.target.checked) {
@@ -410,6 +467,7 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
               size="small"
               checked={allSelectedInView}
               indeterminate={indeterminate}
+              slotProps={{ input: { 'aria-label': 'Select all search results' } }}
               onChange={() => {
                 if (allSelectedInView) {
                   const viewIds = usersForSelection.map((r: any) => r.memberId);
@@ -482,246 +540,122 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
     },
   ];
 
-  const gotoNext = async () => {
-    const fields = STEP_FIELDS[activeStep];
-    if (activeStep === 0 && fields.length) {
-      // Mark touched
-      fields.forEach((f: string) => formik.setFieldTouched(f, true, false));
-      const errors = await formik.validateForm();
-      const stepErrors = Object.keys(errors).filter((e) => fields.includes(e));
-      if (stepErrors.length) {
-        return; // Abort progression if errors
-      }
-    }
-
-    if (activeStep === 1) {
-      const errors = await formik.validateForm();
-      if (errors.selection) {
-        formik.setFieldTouched('selection', true, false);
-        return;
-      }
-    }
-    setActiveStep((prev: number) => prev + 1);
-  };
-
   const gotoBack = () => {
     setActiveStep((prev: number) => prev - 1);
   };
 
+  const nameError =
+    duplicateName === formik.values.name.trim()
+      ? GROUP_NAME_DUPLICATE_ERROR
+      : formik.touched.name && formik.errors.name;
+
   const renderGeneralInformation = () => (
-    <SectionCard
+    <FormSectionCard
       title="General Information"
-      paperProps={{
-        sx: {
-          ...cardStyle,
-          mb: 3,
-        },
-      }}
-      gridProps={{ sx: { alignItems: 'stretch', gap: 3 } }}
+      icon={GlobalIcons.notebook}
+      descriptionTooltip="Give the group a unique name so it is easy to find when choosing an audience."
+      titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
     >
-      <Grid size={{ xs: 12 }}>
-        <Typography variant="body2" color="text.secondary">
-          Provide a unique name and a brief description for this group.
+      <ShakingTextField error={Boolean(nameError)}>
+        <TextField
+          fullWidth
+          required
+          label="Group name"
+          name="name"
+          data-testid="calendar-group-name-input"
+          value={formik.values.name}
+          onChange={(event) => {
+            const name = sanitizeFinanceName(event.target.value);
+            if (duplicateName && name.trim() !== duplicateName) setDuplicateName(undefined);
+            formik.setFieldValue('name', name);
+          }}
+          onBlur={formik.handleBlur}
+          error={Boolean(nameError)}
+          helperText={nameError || undefined}
+          size="small"
+          inputProps={{ maxLength: GROUP_NAME_MAX_LENGTH }}
+        />
+      </ShakingTextField>
+      <Stack spacing={0.75} sx={{ minWidth: 0 }}>
+        <Typography id={descriptionId} variant="body2" color="text.secondary">
+          Description
         </Typography>
-      </Grid>
-      <Grid size={{ xs: 12, md: 5 }}>
-        <ShakingTextField error={!!(formik.touched.name && formik.errors.name)}>
-          <TextField
-            fullWidth
-            label="Group Name *"
-            name="name"
-            data-testid="calendar-group-name-input"
-            value={formik.values.name}
-            onChange={formik.handleChange}
-            error={formik.touched.name && Boolean(formik.errors.name)}
-            helperText={(formik.touched.name && (formik.errors.name as string)) || ''}
-            size="small"
-          />
-        </ShakingTextField>
-      </Grid>
-      <Grid size={{ xs: 12, md: 7 }}>
         <Editor
           value={formik.values.description}
           onChange={(value) => formik.setFieldValue('description', value)}
           placeholder="Write a description..."
-          data-testid="calendar-group-description-editor"
-          sx={{
-            border: (t) => `1px solid ${t.palette.divider}`,
-            borderRadius: 1,
-            '&:hover': { borderColor: 'text.primary' },
-            ...(!!formik.touched.description &&
-              !!formik.errors.description && {
-                borderColor: 'error.main',
-              }),
-            '&:focus-within': {
-              borderColor: 'primary.main',
+          editorProps={{
+            attributes: {
+              'aria-labelledby': descriptionId,
+              role: 'textbox',
+              'aria-multiline': 'true',
             },
-            minHeight: 120,
-            overflow: 'hidden',
           }}
+          data-testid="calendar-group-description-editor"
+          sx={{ minHeight: 120 }}
         />
-      </Grid>
-    </SectionCard>
+      </Stack>
+    </FormSectionCard>
   );
-
-  const debouncedSearch = useRef(
-    debounce(async (payload) => {
-      const res = await getUsersForSelection(payload).unwrap();
-      setUsersForSelection(res?.items || []);
-    }, 400)
-  ).current;
 
   useEffect(() => {
-    const search = formik.values.searchQuery?.trim();
-    if (!search) {
-      setUsersForSelection([]);
-      return;
+    setUsersForSelection([]);
+    setIsMemberSearchPending(Boolean(searchPayload));
+    if (!searchPayload) {
+      return undefined;
     }
-    if (search.length < 2) return;
-    debouncedSearch(buildUserSearchPayload());
-    // eslint-disable-next-line consistent-return
-    return () => debouncedSearch.cancel();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formik.values.searchQuery]);
 
-  const handleAcademicApply: AcademicFilterDrawerProps['onApply'] = useCallback(
-    (
-      _ids: string[],
-      _breakdown: any,
-      _nodes: any,
-      _breakdownNodes: any,
-      hierarchicalSelectedTree: TreeNodeData[] | undefined,
-      filterName?: string
-    ) => {
-      const extractOnlyIds = (nodes: TreeNodeData[], targetType: string): string[] => {
-        let ids: string[] = [];
-        nodes.forEach((node) => {
-          if (node.type === targetType) {
-            ids.push(node.id);
-          }
-          if (node.children && node.children.length > 0) {
-            ids = [...ids, ...extractOnlyIds(node.children, targetType)];
-          }
-        });
-        return Array.from(new Set(ids));
-      };
-
-      const newRule = {
-        boards: extractOnlyIds(hierarchicalSelectedTree || [], 'boards'),
-        mediums: extractOnlyIds(hierarchicalSelectedTree || [], 'mediums'),
-        stages: extractOnlyIds(hierarchicalSelectedTree || [], 'organizations'),
-        classes: extractOnlyIds(hierarchicalSelectedTree || [], 'standards'),
-        divisions: extractOnlyIds(hierarchicalSelectedTree || [], 'divisions'),
-      };
-
-      if (filterName === 'ruleBased') {
-        formik.setFieldValue('ruleBased.academicRules', newRule);
-        formik.setFieldValue('ruleBased.academicTree', hierarchicalSelectedTree || []);
-      } else if (filterName === 'nameBased') {
-        formik.setFieldValue('nameBased.academicRules', newRule);
-        formik.setFieldValue('nameBased.academicTree', hierarchicalSelectedTree || []);
+    let active = true;
+    let request: ReturnType<typeof getUsersForSelection> | undefined;
+    const timer = setTimeout(async () => {
+      try {
+        const search = getUsersForSelection(JSON.parse(searchPayload));
+        request = search;
+        const response = await search.unwrap();
+        if (active) setUsersForSelection(response?.items || []);
+      } catch {
+        // The existing query wrapper reports search failures.
+      } finally {
+        if (active) setIsMemberSearchPending(false);
       }
-    },
-    [formik]
-  );
+    }, 400);
 
-  const handleRemoveAcademicRule = useCallback(
-    (nodes: TreeNodeData[], filterName: 'ruleBased' | 'nameBased') => {
-      const currentRules = formik.values[filterName].academicRules;
-      if (!currentRules || nodes.length === 0) return;
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      request?.abort?.();
+    };
+  }, [getUsersForSelection, searchPayload]);
 
-      // The last node in the path is the one being removed (e.g., the specific division or class)
-      // We only want to remove THIS specific node from the rules, not its parents.
-      // Parents are shared. If we remove a parent ID, all other paths using it are gone.
-      const leafNode = nodes[nodes.length - 1];
-      const leafType = leafNode.type; // 'boards', 'mediums', 'organizations', 'standards', 'divisions'
-      const leafId = leafNode.id;
+  const applyAcademicDivisions = (divisionIds: string[]) => {
+    const academicTree = pruneTreeBySelectedIds(fullAcademicTree, new Set(divisionIds));
+    formik.setValues((values) => ({
+      ...values,
+      ruleBased: {
+        ...values.ruleBased,
+        academicRules: { ...getAcademicSelection(academicTree), divisions: divisionIds },
+        academicTree,
+      },
+    }));
+  };
 
-      const newRules = { ...currentRules };
+  const handleAcademicApply: AcademicFilterDrawerProps['onApply'] = (_ids, breakdown) => {
+    applyAcademicDivisions(breakdown?.divisions ?? []);
+  };
 
-      // Map the tree node type to the rule key
-      const typeToKeyMap: Record<string, keyof typeof newRules> = {
-        boards: 'boards',
-        mediums: 'mediums',
-        organizations: 'stages', // 'organizations' in tree -> 'stages' in rules
-        standards: 'classes', // 'standards' in tree -> 'classes' in rules
-        divisions: 'divisions',
-      };
+  const handleRemoveAcademicRule = (nodes: TreeNodeData[]) => {
+    const removed = new Set(nodes.filter((node) => node.type === 'divisions').map(({ id }) => id));
+    applyAcademicDivisions(
+      extractUniqueIds(formik.values.ruleBased.academicRules).filter((id) => !removed.has(id))
+    );
+  };
 
-      const ruleKey = typeToKeyMap[leafType];
+  const selectedMembers = formik.values.nameBased.selectedMembers;
 
-      if (ruleKey && Array.isArray(newRules[ruleKey])) {
-        newRules[ruleKey] = newRules[ruleKey].filter((id: string) => id !== leafId);
-      } else {
-        // Fallback or error handling if type doesn't match
-        return;
-      }
-
-      // Re-prune the full tree with the new IDs to maintain consistency
-      const allSelectedIds = new Set([
-        ...(newRules.boards || []),
-        ...(newRules.mediums || []),
-        ...(newRules.stages || []),
-        ...(newRules.classes || []),
-        ...(newRules.divisions || []),
-      ]);
-
-      const newTree = pruneTreeBySelectedIds(fullAcademicTree, allSelectedIds);
-
-      formik.setFieldValue(`${filterName}.academicRules`, newRules);
-      formik.setFieldValue(`${filterName}.academicTree`, newTree);
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fullAcademicTree, formik.values.ruleBased.academicRules, formik.values.nameBased.academicRules]
-  );
-
-  const selectedMembers = formik.values.nameBased.selectedMembers || [];
-  const selectedStudentCount = selectedMembers.filter(
-    (member: any) => member.memberType === 0
-  ).length;
-  const selectedEmployeeCount = selectedMembers.filter(
-    (member: any) => member.memberType === 1
-  ).length;
   const ruleCount =
     extractUniqueIds(formik.values.ruleBased.academicRules).length +
-    (formik.values.ruleBased.roles?.length || 0) +
-    (formik.values.ruleBased.studentFilters?.length || 0) +
-    (formik.values.ruleBased.employeeFilters?.length || 0);
-
-  const renderAudienceHeader = (
-    icon: string,
-    title: string,
-    description: string,
-    countLabel: string
-  ) => (
-    <Stack direction="row" spacing={1.5} alignItems="flex-start" sx={{ mb: 2 }}>
-      <Box
-        sx={{
-          width: 36,
-          height: 36,
-          borderRadius: 1,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08),
-          color: 'primary.main',
-        }}
-      >
-        <Iconify icon={icon} width={22} />
-      </Box>
-      <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.25 }}>
-          <Typography variant="subtitle1">{title}</Typography>
-          <Label color="primary" variant="soft">
-            {countLabel}
-          </Label>
-        </Stack>
-        <Typography variant="body2" color="text.secondary">
-          {description}
-        </Typography>
-      </Box>
-    </Stack>
-  );
+    countRoleAndAttributeFilters(formik.values.ruleBased);
+  const searchFilterCount = countRoleAndAttributeFilters(formik.values.nameBased);
 
   const renderEmptyAudience = (title: string, description: string) => (
     <Box
@@ -739,18 +673,30 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
   const renderRoleSelector = (basePath: 'ruleBased' | 'nameBased') => {
     const selectedRoles = formik.values[basePath].roles || [];
     return (
-      <Box>
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
-          <Iconify icon="solar:users-group-rounded-bold-duotone" width={18} />
-          <Typography variant="subtitle2">Roles</Typography>
-          <Label variant="soft">{selectedRoles.length}</Label>
-        </Stack>
-        <Scrollbar sx={{ maxHeight: 220 }}>
-          <Grid container spacing={0.5}>
-            {roleData?.items?.length > 0 ? (
-              roleData.items.map((role: any) => (
-                <Grid size={{ xs: 12 }} key={`${basePath}-${role.id}`}>
+      <FormSectionCard
+        title="Roles"
+        icon={GlobalIcons.family}
+        action={<Label variant="soft">{selectedRoles.length} selected</Label>}
+      >
+        {isRoleDataLoading ? (
+          <Typography role="status" variant="body2" color="text.secondary">
+            Loading roles…
+          </Typography>
+        ) : (
+          <Scrollbar sx={{ maxHeight: 220 }}>
+            <Box
+              role="group"
+              aria-label="Roles"
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 172px), 1fr))',
+                gap: 0.5,
+              }}
+            >
+              {roleData?.items?.length > 0 ? (
+                roleData.items.map((role: any) => (
                   <FormControlLabel
+                    key={role.id}
                     control={
                       <Checkbox
                         size="small"
@@ -764,72 +710,61 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
                       />
                     }
                     label={
-                      <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                      <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
                         {role.name}
                       </Typography>
                     }
                     sx={{
                       width: '100%',
-                      mr: 0,
+                      m: 0,
                       px: 1,
                       borderRadius: 1,
                       '&:hover': { bgcolor: (theme) => alpha(theme.palette.primary.main, 0.04) },
                     }}
                   />
-                </Grid>
-              ))
-            ) : (
-              <Grid size={{ xs: 12 }}>
+                ))
+              ) : (
                 <EmptyContent title="No roles found" sx={{ py: 2 }} />
-              </Grid>
-            )}
-          </Grid>
-        </Scrollbar>
-      </Box>
+              )}
+            </Box>
+          </Scrollbar>
+        )}
+      </FormSectionCard>
     );
   };
 
-  const renderAcademicSelector = (basePath: 'ruleBased' | 'nameBased') => {
-    const isRuleBased = basePath === 'ruleBased';
-    const tree = formik.values[basePath].academicTree || [];
+  const renderAcademicSelector = () => {
+    const tree = formik.values.ruleBased.academicTree || [];
     return (
-      <Box>
-        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.5 }}>
-          <Stack direction="row" spacing={1} alignItems="center">
-            <Iconify icon="solar:globus-outline" width={18} />
-            <Typography variant="subtitle2">Academic hierarchy</Typography>
-            <Label variant="soft">
-              {extractUniqueIds(formik.values[basePath].academicRules).length}
-            </Label>
-          </Stack>
+      <FormSectionCard
+        aria-label="Academic Filters"
+        title="Academic Filters"
+        icon={GlobalIcons.admissionInterest}
+        descriptionTooltip="Use the academic hierarchy to include students from selected divisions."
+        sx={{ minWidth: 0 }}
+        action={
           <Button
+            type="button"
             size="small"
             variant="outlined"
-            startIcon={<Iconify icon="mingcute:add-line" />}
-            onClick={() => {
-              setCurrentFilterName(basePath);
-              academicDrawer.onTrue();
-            }}
+            color="inherit"
+            startIcon={<Iconify icon={GlobalIcons.applyFilter} aria-hidden />}
+            onClick={academicDrawer.onTrue}
           >
-            {tree.length ? 'Edit' : 'Add'}
+            Choose academic filters
           </Button>
-        </Stack>
+        }
+      >
         {tree.length === 0 ? (
-          renderEmptyAudience(
-            isRuleBased ? 'No academic rules' : 'No direct-selection filters',
-            isRuleBased
-              ? 'Add classes, divisions, boards, or mediums to resolve an audience automatically.'
-              : 'Optionally narrow the direct search by academic hierarchy before selecting users.'
-          )
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            No academic filters selected.
+          </Typography>
         ) : (
-          <Scrollbar sx={{ maxHeight: 260 }}>
-            <HierarchyTextView
-              data={tree}
-              onRemove={(ids) => handleRemoveAcademicRule(ids, basePath)}
-            />
+          <Scrollbar sx={{ maxHeight: 220 }}>
+            <HierarchyTextView data={tree} onRemove={handleRemoveAcademicRule} />
           </Scrollbar>
         )}
-      </Box>
+      </FormSectionCard>
     );
   };
 
@@ -893,20 +828,32 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
                   {title?.charAt(0) || '?'}
                 </Box>
                 <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-                  <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.25 }}>
-                    <Typography variant="subtitle2" noWrap>
+                  <Stack
+                    direction="row"
+                    gap={1}
+                    flexWrap="wrap"
+                    alignItems="center"
+                    sx={{ mb: 0.25 }}
+                  >
+                    <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
                       {title}
                     </Typography>
                     <Label color={isStudent ? 'info' : 'success'} variant="soft">
                       {isStudent ? 'Student' : 'Active employee'}
                     </Label>
                   </Stack>
-                  <Typography variant="caption" color="text.secondary" noWrap>
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ overflowWrap: 'anywhere' }}
+                  >
                     {details || (isStudent ? 'Student' : 'Employee')}
                   </Typography>
                 </Box>
                 <IconButton
                   size="small"
+                  color="error"
+                  aria-label={`Remove ${title || 'selected member'}`}
                   onClick={() => {
                     formik.setFieldValue(
                       'nameBased.selectedMembers',
@@ -914,7 +861,7 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
                     );
                   }}
                 >
-                  <Iconify icon="mingcute:close-line" width={16} />
+                  <Iconify icon={GlobalIcons.delete} width={16} />
                 </IconButton>
               </Paper>
             );
@@ -934,6 +881,21 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
       );
     }
 
+    if (!searchPayload) {
+      return (
+        <Typography variant="body2" color="text.secondary">
+          Enter at least two characters to search.
+        </Typography>
+      );
+    }
+    if (isMemberSearchError && !isMemberSearchPending) {
+      return (
+        <Typography variant="body2" color="text.secondary">
+          Search results are unavailable. Edit the search to try again.
+        </Typography>
+      );
+    }
+
     return (
       <Box
         sx={{
@@ -947,7 +909,7 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
         <CustomizableTable
           tableId="group-selection-table"
           noDataText="No users found matching your search."
-          isLoading={loadingUsersData || fetchingUsersData}
+          isLoading={isMemberSearchPending}
           data={usersForSelection}
           columns={selectionColumns}
         />
@@ -955,322 +917,264 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
     );
   };
 
-  const renderAudienceStats = () => (
-    <Grid container spacing={1.5}>
-      {[
-        ['Total audience', selectedMembers.length, 'solar:users-group-rounded-bold-duotone'],
-        ['Students', selectedStudentCount, 'solar:square-academic-cap-bold-duotone'],
-        ['Employees', selectedEmployeeCount, 'solar:user-id-bold-duotone'],
-        ['Rules', ruleCount, 'solar:filter-bold-duotone'],
-      ].map(([label, value, icon]) => (
-        <Grid key={label} size={{ xs: 6, md: 3 }}>
-          <Paper
-            variant="outlined"
-            sx={{
-              p: 1.5,
-              borderRadius: 1,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1.25,
-              bgcolor: (theme) => alpha(theme.palette.grey[500], 0.04),
-            }}
-          >
-            <Box
-              sx={{
-                width: 32,
-                height: 32,
-                borderRadius: 1,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08),
-                color: 'primary.main',
-                flexShrink: 0,
-              }}
+  const renderCriteria = (method: 'ruleBased' | 'nameBased') => (
+    <>
+      {method === 'ruleBased' ? (
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
+            gap: '2px',
+          }}
+        >
+          {renderAcademicSelector()}
+          {renderRoleSelector(method)}
+        </Box>
+      ) : (
+        renderRoleSelector(method)
+      )}
+      <AdditionalFilters
+        basePath={method}
+        values={formik.values[method]}
+        setFieldValue={formik.setFieldValue}
+      />
+    </>
+  );
+
+  const renderDirectSelection = () => (
+    <>
+      <TextField
+        fullWidth
+        size="small"
+        data-testid="calendar-group-member-search"
+        label="Search members"
+        value={formik.values.searchQuery || ''}
+        onChange={({ target: { value } }) => {
+          formik.setFieldValue('searchQuery', value);
+          formik.setFieldValue('searchTriggered', value.trim().length > 0);
+        }}
+        InputProps={{
+          startAdornment: (
+            <InputAdornment position="start">
+              <Iconify icon={GlobalIcons.search} sx={{ color: 'text.disabled' }} />
+            </InputAdornment>
+          ),
+          endAdornment: formik.values.searchQuery ? (
+            <InputAdornment position="end">
+              <IconButton
+                size="small"
+                aria-label="Clear member search"
+                onClick={() => {
+                  formik.setFieldValue('searchQuery', '');
+                  formik.setFieldValue('searchTriggered', false);
+                }}
+              >
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            </InputAdornment>
+          ) : null,
+        }}
+        helperText="Search for students or active employees, then select the people you want to add."
+      />
+      <FormSectionCard
+        title="Search Filters"
+        icon={GlobalIcons.applyFilter}
+        descriptionTooltip="Roles and attribute rules narrow your search results."
+        action={searchFilterCount > 0 && <Label variant="soft">{searchFilterCount} active</Label>}
+        collapsible
+        toggleLabels={{ expand: 'Show search filters', collapse: 'Hide search filters' }}
+        expanded={searchFilters.value}
+        onExpandedChange={searchFilters.setValue}
+      >
+        {searchFilters.value && (
+          <Stack spacing="2px" useFlexGap>
+            {renderCriteria('nameBased')}
+          </Stack>
+        )}
+      </FormSectionCard>
+      {renderUserSearchTable()}
+      <FormSectionCard
+        title={`Selected direct members (${  selectedMembers.length  })`}
+        icon={GlobalIcons.family}
+        action={
+          selectedMembers.length > 0 && (
+            <Button
+              type="button"
+              size="small"
+              color="error"
+              onClick={() => formik.setFieldValue('nameBased.selectedMembers', [])}
             >
-              <Iconify icon={icon as string} width={18} />
-            </Box>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="subtitle1" sx={{ lineHeight: 1 }}>
-                {value}
-              </Typography>
-              <Typography variant="caption" color="text.secondary" noWrap>
-                {label}
-              </Typography>
-            </Box>
-          </Paper>
-        </Grid>
-      ))}
-    </Grid>
+              Clear all
+            </Button>
+          )
+        }
+      >
+        {renderSelectedMembers()}
+      </FormSectionCard>
+    </>
   );
 
   const renderFilters = () => (
-    <SectionCard
-      title="Audience Builder"
-      paperProps={{ sx: { ...cardStyle, mb: 3, p: { xs: 2, md: 3 } } }}
-      gridProps={{ sx: { gap: 2.5 } }}
-    >
-      <Grid size={{ xs: 12 }}>
-        {formik.errors.selection ? (
-          <Alert severity="warning">{formik.errors.selection as string}</Alert>
-        ) : (
-          <Alert severity="success">
-            This group can combine rule-based audience targeting with directly selected members.
-          </Alert>
-        )}
-      </Grid>
-
-      <Grid size={{ xs: 12 }}>{renderAudienceStats()}</Grid>
-
-      <Grid size={{ xs: 12 }}>
-        <Paper variant="outlined" sx={{ p: { xs: 2, md: 2.5 }, borderRadius: 1 }}>
-          {renderAudienceHeader(
-            'solar:filter-bold-duotone',
-            'Rule Based Audience',
-            'Resolve students and employees automatically from academic hierarchy, roles, and filters.',
-            `${ruleCount} rules`
+    <Stack spacing={2}>
+      <FormSectionHeader
+        title="Audience Builder"
+        icon={GlobalIcons.family}
+        description="Rule-based membership updates when the group is opened or used. Directly selected members are saved individually."
+        titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
+      />
+      {formik.touched.selection && formik.errors.selection && (
+        <Alert severity="warning">{formik.errors.selection}</Alert>
+      )}
+      <Paper variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
+        <CustomTabs
+          aria-label="Audience selection method"
+          value={audienceMethod.value}
+          onChange={audienceMethod.onChange}
+          guardUnsavedChanges={false}
+          variant="scrollable"
+          scrollButtons="auto"
+          allowScrollButtonsMobile
+        >
+          {audienceMethods.map(({ value, label }) => (
+            <Tab
+              key={value}
+              value={value}
+              label={label}
+              icon={
+                <Iconify
+                  icon={value === 'ruleBased' ? GlobalIcons.applyFilter : GlobalIcons.assigned}
+                />
+              }
+              iconPosition="start"
+              id={`${audienceTabId  }-${  value  }-tab`}
+              aria-controls={`${audienceTabId  }-${  value  }-panel`}
+            />
+          ))}
+        </CustomTabs>
+      </Paper>
+      {audienceMethods.map(({ value }) => (
+        <Box
+          key={value}
+          id={`${audienceTabId  }-${  value  }-panel`}
+          role="tabpanel"
+          aria-labelledby={`${audienceTabId  }-${  value  }-tab`}
+          hidden={audienceMethod.value !== value}
+        >
+          {audienceMethod.value === value && (
+            <Stack spacing="2px" useFlexGap>
+              {value === 'ruleBased' ? renderCriteria(value) : renderDirectSelection()}
+            </Stack>
           )}
-          <Grid container spacing={2.5}>
-            <Grid size={{ xs: 12, md: 7 }}>{renderAcademicSelector('ruleBased')}</Grid>
-            <Grid size={{ xs: 12, md: 5 }}>{renderRoleSelector('ruleBased')}</Grid>
-            <Grid size={{ xs: 12 }}>
-              <Divider sx={{ my: 0.5 }} />
-              <AdditionalFilters formik={formik} basePath="ruleBased" />
-            </Grid>
-          </Grid>
-        </Paper>
-      </Grid>
-
-      <Grid size={{ xs: 12 }}>
-        <Paper variant="outlined" sx={{ p: { xs: 2, md: 2.5 }, borderRadius: 1 }}>
-          {renderAudienceHeader(
-            'solar:user-check-rounded-bold-duotone',
-            'Direct Selection',
-            'Search active HR employees or students, then keep explicit members in this group.',
-            `${formik.values.nameBased.selectedMembers.length} selected`
-          )}
-          <Grid container spacing={2.5}>
-            <Grid size={{ xs: 12, md: 7 }}>{renderAcademicSelector('nameBased')}</Grid>
-            <Grid size={{ xs: 12, md: 5 }}>{renderRoleSelector('nameBased')}</Grid>
-            <Grid size={{ xs: 12 }}>
-              <Divider sx={{ my: 0.5 }} />
-              <AdditionalFilters formik={formik} basePath="nameBased" />
-            </Grid>
-            <Grid size={{ xs: 12, lg: 7 }}>
-              <Typography variant="subtitle2" sx={{ mb: 1 }}>
-                Search and select members
-              </Typography>
-              <TextField
-                fullWidth
-                size="small"
-                data-testid="calendar-group-member-search"
-                placeholder="Search name, employee code, role, department, mobile, email, or roll no..."
-                value={formik.values.searchQuery || ''}
-                onChange={({ target: { value } }) => {
-                  formik.setFieldValue('searchQuery', value);
-                  formik.setFieldValue('searchTriggered', value.trim().length > 0);
-                }}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Iconify icon="eva:search-fill" sx={{ color: 'text.disabled' }} />
-                    </InputAdornment>
-                  ),
-                  endAdornment: formik.values.searchQuery ? (
-                    <InputAdornment position="end">
-                      <IconButton
-                        size="small"
-                        onClick={() => {
-                          formik.setFieldValue('searchQuery', '');
-                          formik.setFieldValue('searchTriggered', false);
-                        }}
-                      >
-                        <CloseIcon fontSize="small" />
-                      </IconButton>
-                    </InputAdornment>
-                  ) : null,
-                }}
-                sx={{ mb: 1.5 }}
-              />
-              {renderUserSearchTable()}
-            </Grid>
-            <Grid size={{ xs: 12, lg: 5 }}>
-              <Stack
-                direction="row"
-                alignItems="center"
-                justifyContent="space-between"
-                sx={{ mb: 1 }}
-              >
-                <Typography variant="subtitle2">
-                  Selected direct members ({formik.values.nameBased.selectedMembers.length})
-                </Typography>
-                {formik.values.nameBased.selectedMembers.length > 0 && (
-                  <Button
-                    size="small"
-                    color="error"
-                    onClick={() => formik.setFieldValue('nameBased.selectedMembers', [])}
-                  >
-                    Clear all
-                  </Button>
-                )}
-              </Stack>
-              {renderSelectedMembers()}
-            </Grid>
-          </Grid>
-        </Paper>
-      </Grid>
-    </SectionCard>
+        </Box>
+      ))}
+      <Paper variant="outlined" sx={{ px: 2, py: 1, bgcolor: 'background.neutral' }}>
+        <Stack direction="row" alignItems="center" flexWrap="wrap" gap={2} role="status">
+          <Typography variant="body2">
+            <strong>Rules</strong> {ruleCount}
+          </Typography>
+          <Typography variant="body2">
+            <strong>Directly selected</strong> {selectedMembers.length}
+          </Typography>
+        </Stack>
+      </Paper>
+    </Stack>
   );
 
   const renderPreview = () => (
-    <SectionCard
-      title="Final Preview"
-      paperProps={{
-        sx: {
-          ...cardStyle,
-          mb: 3,
-        },
-      }}
-    >
-      <Grid size={{ xs: 12 }}>
-        <Grid container spacing={3}>
-          {/* Summary Cards */}
-          <Grid size={{ xs: 12 }}>
-            <Box
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' },
-                gap: 2,
-                mb: 3,
-              }}
-            >
-              <Paper
-                variant="outlined"
-                sx={{
-                  p: 3,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 2.5,
-                  borderRadius: 2,
-                  bgcolor: (theme) => alpha(theme.palette.primary.main, 0.05),
-                  borderColor: (theme) => alpha(theme.palette.primary.main, 0.1),
-                  borderStyle: 'dashed',
-                  '&:hover': {
-                    bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08),
-                  },
-                }}
-              >
-                <Box
+    <Stack spacing={2}>
+      <FormSectionCard title="Final Preview" icon={GlobalIcons.admissionDetails}>
+        <Stack spacing={1.5}>
+          <Box>
+            <Typography variant="caption" color="text.secondary">
+              Group name
+            </Typography>
+            <Typography variant="subtitle1" sx={{ overflowWrap: 'anywhere' }}>
+              {groupDetails(formik.values).name}
+            </Typography>
+          </Box>
+          {formik.values.description && (
+            <Box>
+              <Typography variant="caption" color="text.secondary">
+                Description
+              </Typography>
+              <Typography
+                component="div"
+                variant="body2"
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(formik.values.description) }}
+                sx={{ overflowWrap: 'anywhere', '& p': { m: 0 }, '& img': { maxWidth: '100%' } }}
+              />
+            </Box>
+          )}
+        </Stack>
+      </FormSectionCard>
+
+      {audiencePreview && (
+        <FormSectionCard
+          title="Audience"
+          icon={GlobalIcons.family}
+          descriptionTooltip="Counts include people matched by rules and directly selected members. A person who matches both is counted once."
+        >
+          <Grid container spacing={1.5} aria-label="Audience counts">
+            {[
+              {
+                label: 'Total members',
+                value: audiencePreview.memberCount,
+                icon: GlobalIcons.family,
+                primary: true,
+              },
+              {
+                label: 'Students',
+                value: audiencePreview.studentCount,
+                icon: GlobalIcons.admissionStudent,
+              },
+              {
+                label: 'Employees',
+                value: audiencePreview.employeeCount,
+                icon: GlobalIcons.assigned,
+              },
+              {
+                label: 'Direct members',
+                value: audiencePreview.directMemberCount,
+                icon: GlobalIcons.studentProfile,
+              },
+            ].map(({ label, value, icon, primary }) => (
+              <Grid key={label} size={{ xs: 6, md: 3 }}>
+                <Stack
+                  role="group"
+                  aria-label={label}
+                  spacing={1}
                   sx={{
-                    width: 56,
-                    height: 56,
+                    height: '100%',
+                    p: 2,
                     borderRadius: 2,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    bgcolor: 'primary.main',
-                    color: 'common.white',
+                    border: 1,
+                    borderColor: primary ? 'primary.main' : 'divider',
+                    bgcolor: primary
+                      ? (theme) => alpha(theme.palette.primary.main, 0.08)
+                      : 'background.neutral',
                   }}
                 >
-                  <Iconify icon="solar:users-group-rounded-bold" width={32} />
-                </Box>
-                <Box sx={{ textAlign: 'left' }}>
-                  <Typography variant="h3" sx={{ fontWeight: 800, lineHeight: 1 }}>
-                    {formik.values.nameBased.selectedMembers.length || 0}
+                  <Iconify
+                    icon={icon}
+                    width={20}
+                    sx={{ color: primary ? 'primary.main' : 'text.secondary' }}
+                  />
+                  <Typography variant="h4">{value}</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {label}
                   </Typography>
-                  <Typography variant="subtitle2" sx={{ color: 'text.secondary', mt: 0.5 }}>
-                    Total Users selected
-                  </Typography>
-                </Box>
-              </Paper>
-              <Paper
-                variant="outlined"
-                sx={{
-                  p: 2,
-                  textAlign: 'center',
-                  bgcolor: 'background.paper',
-                }}
-              >
-                {/* Calculate students count from selection */}
-                <Typography variant="h4" sx={{ mb: 0.5 }}>
-                  {
-                    formik.values.nameBased.selectedMembers.filter((m: any) => m.memberType === 0)
-                      .length
-                  }
-                </Typography>
-                <Typography variant="subtitle2" color="text.secondary">
-                  Students
-                </Typography>
-              </Paper>
-              <Paper
-                variant="outlined"
-                sx={{
-                  p: 2,
-                  textAlign: 'center',
-                  bgcolor: 'background.paper',
-                }}
-              >
-                {/* Calculate employee count from selection */}
-                <Typography variant="h4" sx={{ mb: 0.5 }}>
-                  {
-                    formik.values.nameBased.selectedMembers.filter((m: any) => m.memberType === 1)
-                      .length
-                  }
-                </Typography>
-                <Typography variant="subtitle2" color="text.secondary">
-                  Employees
-                </Typography>
-              </Paper>
-            </Box>
-          </Grid>
-
-          <Grid size={{ xs: 12 }}>
-            <Divider sx={{ mb: 3 }} />
-            <Typography variant="h6" sx={{ mb: 2 }}>
-              Group Details
-            </Typography>
-            <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
-              <Grid container spacing={2}>
-                <Grid size={{ xs: 12, md: 4 }}>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ display: 'block', mb: 0.5 }}
-                  >
-                    Group Name
-                  </Typography>
-                  <Typography variant="subtitle1">{formik.values.name || '-'}</Typography>
-                </Grid>
-                <Grid size={{ xs: 12, md: 8 }}>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ display: 'block', mb: 0.5 }}
-                  >
-                    Description
-                  </Typography>
-                  {formik.values.description ? (
-                    <Typography
-                      component="div"
-                      variant="body2"
-                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(formik.values.description) }}
-                      sx={{
-                        '& p': { m: 0 },
-                        color: 'text.primary',
-                      }}
-                    />
-                  ) : (
-                    <Typography variant="body2" color="text.secondary">
-                      No description provided.
-                    </Typography>
-                  )}
-                </Grid>
+                </Stack>
               </Grid>
-            </Paper>
+            ))}
           </Grid>
-        </Grid>
-      </Grid>
-    </SectionCard>
+          {audiencePreview.memberCount === 0 && (
+            <Alert severity="info">
+              No one matches the current rules. This group can gain members when records change.
+            </Alert>
+          )}
+        </FormSectionCard>
+      )}
+    </Stack>
   );
 
   const steps = [
@@ -1279,14 +1183,10 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
     { label: 'Preview & Submit', content: renderPreview() },
   ];
 
-  if (!currentYear?.id || (isGroupDataLoading && isEdit)) {
-    return <LoadingScreen />;
-  }
-
   const currentStep = steps[activeStep];
   const stepErrors = [
-    Boolean(formik.touched.name && formik.errors.name),
-    Boolean(formik.errors.selection),
+    Boolean(nameError),
+    Boolean(formik.touched.selection && formik.errors.selection),
     false,
   ];
 
@@ -1296,87 +1196,165 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
     _stepperFormik: any,
     setIsLoading: (val: boolean) => void
   ) => {
-    if (!isLastStep) {
-      await gotoNext();
-      return;
-    }
-
+    if (!currentYear?.id) return;
+    setStepError(undefined);
     setIsLoading(true);
     try {
-      await formik.submitForm();
+      if (isLastStep) {
+        await formik.submitForm();
+        return;
+      }
+
+      if (activeStep === 0) {
+        await validateGroupDetails({
+          academicYearId: currentYear.id,
+          groupId: isEdit ? initialValues?.id : undefined,
+          body: groupDetails(formik.values),
+        }).unwrap();
+      } else {
+        const preview = await previewGroupSelection({
+          academicYearId: currentYear.id,
+          body: getAudienceInput(formik.values),
+        }).unwrap();
+        setAudiencePreview(preview);
+      }
+      setActiveStep(activeStep + 1);
+    } catch (error) {
+      const { detail } = parseApiProblemDetail(error);
+      if (activeStep === 0 && handleDuplicateName(detail, groupDetails(formik.values).name)) return;
+      setStepError({ step: activeStep, message: detail });
     } finally {
       setIsLoading(false);
     }
   };
 
+  const title = isEdit ? 'Update Group' : 'Add Group';
+  const closeLabel = `Close ${title}`;
+
   return (
-    <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
-      <Box
-        sx={{
-          height: { xs: 'calc(100vh - 88px)', md: 'calc(100vh - 112px)' },
-          minHeight: 560,
-          display: 'flex',
-          flexDirection: 'column',
+    <>
+      <Drawer
+        open
+        anchor="right"
+        onClose={requestClose}
+        slotProps={{
+          paper: {
+            'aria-labelledby': titleId,
+            sx: {
+              width: { xs: '100%', sm: 'min(1160px, 96vw)' },
+              maxWidth: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              bgcolor: 'background.neutral',
+            },
+          },
         }}
       >
-        <Box sx={{ flexGrow: 1, minHeight: 0 }}>
-          <Box sx={{ height: '100%', px: { xs: 1, md: 2 }, py: 1 }}>
-            <Box sx={{ height: '100%', maxWidth: 1280, mx: 'auto' }}>
-              <CustomStepperWithFormik
-                activeStep={activeStep}
-                initialValues={formik.initialValues}
-                formikInstance={formik}
-                steps={steps.map((step) => step.label)}
-                validationSchema={groupValidationSchema}
-                handleNext={handleStepperNext}
-                handleBack={gotoBack}
-                showSaveButton={false}
-                viewMode="horizontal"
-                errors={stepErrors}
-                nextButtonLabel="Save & Next"
-                finalButtonLabel={isEdit ? 'Update' : 'Create'}
-                isStepClickable={(index) => index <= activeStep}
-                onStepClick={(index) => setActiveStep(index)}
-                saveAndNextButtonProps={{
-                  loading: isCreatingGroup || isUpdatingGroup,
-                }}
-                renderItem={() => (
-                  <Box
-                    sx={{
-                      px: { xs: 0, md: 1 },
-                      py: 2,
-                      maxWidth: activeStep === 1 ? 1280 : 980,
-                      mx: 'auto',
-                      width: '100%',
-                    }}
-                  >
-                    {currentStep.content}
-                  </Box>
+        <Stack
+          direction="row"
+          spacing={1}
+          alignItems="center"
+          sx={{
+            px: drawerPadding,
+            py: 1,
+            flexShrink: 0,
+            bgcolor: 'background.paper',
+            borderBottom: 1,
+            borderColor: 'divider',
+          }}
+        >
+          <Typography id={titleId} variant="h6" component="h2">
+            {title}
+          </Typography>
+          <InfoTooltipIcon
+            compact
+            label={`${title} information`}
+            title="Define who belongs to this group for use when choosing an audience."
+            disabled={Boolean(isBusy)}
+          />
+          <Box sx={{ flexGrow: 1 }} />
+          <Tooltip title={closeLabel}>
+            <span>
+              <IconButton
+                aria-label={closeLabel}
+                onClick={requestClose}
+                size="small"
+                disabled={Boolean(isBusy)}
+              >
+                <Iconify icon={GlobalIcons.cancel} width={20} />
+              </IconButton>
+            </span>
+          </Tooltip>
+        </Stack>
+
+        {isLoadingGroup ? (
+          <Stack role="status" aria-label="Loading group" spacing={2} sx={{ p: drawerPadding }}>
+            <Skeleton variant="rounded" height={38} />
+            <Skeleton variant="rounded" height={120} />
+          </Stack>
+        ) : isEdit && isGroupDataError ? (
+          <Alert
+            severity="error"
+            sx={{ m: drawerPadding }}
+            action={
+              <Button size="small" color="inherit" onClick={() => refetchGroup()}>
+                Retry
+              </Button>
+            }
+          >
+            Could not load the group details.
+          </Alert>
+        ) : !currentYear?.id ? (
+          <Alert severity="warning" sx={{ m: drawerPadding }}>
+            Select an academic year before managing a group.
+          </Alert>
+        ) : (
+          <CustomStepperWithFormik
+            activeStep={activeStep}
+            initialValues={formik.initialValues}
+            formikInstance={formik}
+            steps={steps.map((step) => step.label)}
+            validationSchema={validationSchema}
+            stepValidationFields={STEP_VALIDATION_FIELDS[activeStep]}
+            handleNext={handleStepperNext}
+            handleBack={gotoBack}
+            onCancel={requestClose}
+            backButtonProps={
+              activeStep === 0
+                ? { color: 'inherit', startIcon: <Iconify icon={GlobalIcons.cancel} /> }
+                : { color: 'inherit' }
+            }
+            showSaveButton={false}
+            viewMode="horizontal"
+            errors={stepErrors}
+            nextButtonLabel="Next"
+            isStepClickable={(index) => index <= activeStep}
+            onStepClick={(index) => setActiveStep(index)}
+            saveAndNextButtonProps={{ color: 'inherit', loading: Boolean(isAdvancing || isSavingGroup) }}
+            renderItem={() => (
+              <Box sx={{ px: drawerPadding, pb: 2, width: '100%', minWidth: 0 }}>
+                {stepError?.step === activeStep && (
+                  <Alert severity="error" sx={{ mb: 2 }}>{stepError.message}</Alert>
                 )}
-              />
-            </Box>
-          </Box>
-        </Box>
-      </Box>
+                {currentStep.content}
+              </Box>
+            )}
+          />
+        )}
+      </Drawer>
+
+      {confirmation}
 
       <AcademicFilterDrawer
         open={academicDrawer.value}
         onClose={academicDrawer.onFalse}
-        currentFilterName={currentFilterName}
         onApply={handleAcademicApply}
-        initialSelectedNodes={
-          currentFilterName === 'ruleBased'
-            ? formik.values.ruleBased.academicTree
-            : formik.values.nameBased.academicTree
-        }
-        academicRules={
-          currentFilterName === 'ruleBased'
-            ? formik.values.ruleBased.academicRules
-            : formik.values.nameBased.academicRules
-        }
+        initialSelectedNodes={formik.values.ruleBased.academicTree}
+        academicRules={academicDrawerSelection}
         fullAcademicTree={fullAcademicTree}
       />
-    </BackPopUpChecked>
+    </>
   );
 };
 

@@ -150,7 +150,8 @@ vi.mock('src/utils/permissions', () => ({
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 
 vi.mock('src/redux/PF/PFApi', () => ({
-  useGetPFQuery: () => ({ data: { items: [] }, isError: false }),
+  useGetPFQuery: () => ({ currentData: { items: [], totalCount: 0 }, isError: false }),
+  useGetPFRuleQuery: () => ({}),
 }));
 vi.mock('src/redux/hr/salary-template-api', () => ({
   useGetSalaryTemplateQuery: (_id: string, options: { skip: boolean }) => ({
@@ -432,9 +433,7 @@ describe('SalaryTemplateEditor', () => {
       </HrSetupTaskContext.Provider>
     );
     expect(openTask).not.toHaveBeenCalled();
-    expect(
-      screen.queryByRole('button', { name: 'Create required PF rule' })
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create PF rule' })).not.toBeInTheDocument();
     await user.click(
       screen.getByRole('button', { name: 'Configure required Professional Tax rule' })
     );
@@ -1304,7 +1303,7 @@ describe('SalaryTemplateEditor', () => {
     expect(details).not.toHaveAttribute('open');
     await user.click(summary);
     expect(details).toHaveAttribute('open');
-    expect(screen.getByText(/ESIC eligibility remains based on staff enrollment/)).toBeVisible();
+    expect(screen.getByText(/Add or remove the provident fund deduction/)).toBeVisible();
     await user.click(summary);
     expect(details).not.toHaveAttribute('open');
   });

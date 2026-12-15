@@ -21,7 +21,7 @@ export default function DocumentHistoryActions({ number, actions }: Props) {
         color: action.danger ? 'error.main' : undefined,
       }))}
       moreLabel={`More actions for ${number}`}
-      directActionLimit={2}
+      directActionLimit={3}
       collapseOnOverflow={false}
       placement="right-top"
       sx={{ justifyContent: 'flex-end' }}

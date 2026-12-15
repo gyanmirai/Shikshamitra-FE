@@ -10,6 +10,7 @@ import OverviewLayout from 'src/app/(auth-route)/student/overview/layout';
 import AdmissionsLayout from 'src/app/(auth-route)/student/admissions/layout';
 import AttendanceLayout from 'src/app/(auth-route)/student/attendance/layout';
 import SiblingLayout from 'src/app/(auth-route)/student/student-sibling/layout';
+import ReportsLayout from 'src/app/(auth-route)/student/admissions/reports/layout';
 import FormLayout from 'src/app/(auth-route)/student/admissions/settings/forms/layout';
 import ApplicantLayout from 'src/app/(auth-route)/student/admissions/applicants/layout';
 import CycleLayout from 'src/app/(auth-route)/student/admissions/settings/cycles/layout';
@@ -47,6 +48,7 @@ const routes: [string, (props: { children: ReactNode }) => ReactNode, string][] 
   ['Assessment slots', AssessmentSlotsLayout, 'Students.Admissions.Assessments.View'],
   ['Workflows', WorkflowLayout, 'Students.Admissions.Workflows.View'],
   ['Forms', FormLayout, 'Students.Admissions.Forms.View'],
+  ['Admissions reports', ReportsLayout, 'Students.Admissions.Reports.View'],
   ['Upload photo', UploadPhotoLayout, 'Students.Records.StudentList.View'],
   ['Upload documents', UploadDocumentsLayout, 'Students.Records.StudentList.View'],
   ['Siblings', SiblingLayout, 'Students.Records.StudentList.View'],

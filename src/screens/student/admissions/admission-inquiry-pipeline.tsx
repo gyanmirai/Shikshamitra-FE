@@ -88,16 +88,16 @@ export default function AdmissionInquiryPipelineScreen() {
     academicYearId: academic.academicYearId ?? '',
     boardId: academic.boardId || undefined,
     mediumId: academic.mediumId || undefined,
+    divisionId: academic.dashboardScope ? params.get('division') || undefined : undefined,
     ...academicClassFilterInput(academic.standardId),
   };
-  const yearChanging = previousYear.current !== academic.academicYearId;
+  const yearChanging = !academic.dashboardScope && previousYear.current !== academic.academicYearId;
   const skip =
     scopeLoading ||
     yearChanging ||
     !canView ||
     !academic.academicYearId ||
-    !academic.boardId ||
-    !academic.mediumId;
+    (!academic.dashboardScope && (!academic.boardId || !academic.mediumId));
   const optionsQuery = useGetAdmissionPipelineOptionsQuery(academicInput, {
     skip,
     refetchOnMountOrArgChange: true,
@@ -230,14 +230,16 @@ export default function AdmissionInquiryPipelineScreen() {
     if (applicationId) return;
     if (previousYear.current !== academic.academicYearId) {
       previousYear.current = academic.academicYearId;
-      update({
-        board: undefined,
-        medium: undefined,
-        class: undefined,
-        counsellor: undefined,
-        stage: undefined,
-      });
-      return;
+      if (!academic.dashboardScope) {
+        update({
+          board: undefined,
+          medium: undefined,
+          class: undefined,
+          counsellor: undefined,
+          stage: undefined,
+        });
+        return;
+      }
     }
     if (
       data &&
@@ -249,6 +251,7 @@ export default function AdmissionInquiryPipelineScreen() {
   }, [
     applicationId,
     academic.academicYearId,
+    academic.dashboardScope,
     data,
     listQuery.isFetching,
     state.page,
@@ -450,7 +453,7 @@ export default function AdmissionInquiryPipelineScreen() {
               noDataText={
                 !academic.academicYearId
                   ? 'Select an Academic Year to View Pipeline'
-                  : !academic.boardId || !academic.mediumId
+                  : !academic.dashboardScope && (!academic.boardId || !academic.mediumId)
                     ? 'Select an Available Board and Medium to View Pipeline'
                     : 'No Active Admissions in the Selected Scope'
               }

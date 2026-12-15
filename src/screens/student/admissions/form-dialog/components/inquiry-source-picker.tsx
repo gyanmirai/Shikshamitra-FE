@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
-import { Stack, TextField, Typography, CircularProgress } from '@mui/material';
 import { createFilterOptions } from '@mui/material/Autocomplete';
+import { Stack, TextField, Typography, CircularProgress } from '@mui/material';
 import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
 
 import { useFormInheritance } from '../hooks/use-form-inheritance';
@@ -99,6 +99,8 @@ export function InquirySourcePicker() {
       size="small"
       minChars={0}
       debounceMs={300}
+      clearSearchOnOpen
+      searchOnValueReset={false}
       value={value}
       disabled={inheritance.formik.isSubmitting}
       isLoading={inheritance.sourceLoading}

@@ -1,6 +1,7 @@
 import type { CreateUpdateAdmissionForm } from 'src/redux/student/admissions/admission-forms-api';
 
 import { isLockedInquiryField } from './inquiry-default-fields';
+import { getCoreFieldDestinationError } from './form-builder-field-move';
 import { getSectionStepId, getAdmissionFormStepGroups } from './form-step-groups';
 
 export function getSectionMoveDestinations(form: CreateUpdateAdmissionForm, sectionId: string) {
@@ -19,10 +20,9 @@ export function getSectionMoveDestinations(form: CreateUpdateAdmissionForm, sect
             value: step.id,
             label: `Step ${index + 1} · ${step.name}`,
             group: '',
-            reason:
-              hasCoreFields && step.visibilityRuleJson?.trim()
-                ? 'Core fields need an always-visible step.'
-                : '',
+            reason: hasCoreFields
+              ? (getCoreFieldDestinationError({ ...section, stepId: step.id }, form.sections) ?? '')
+              : '',
           },
         ]
   );
@@ -40,13 +40,18 @@ export function moveBuilderSection(
   if (!section || !destination) return undefined;
 
   const steps = getAdmissionFormStepGroups(form.sections);
+  const sectionOrders = form.sections.map((item) => item.displayOrder).sort((a, b) => a - b);
+  const hasLegacySlot = sectionOrders[0] < 0;
   return steps
     .filter((group) => group.id !== getSectionStepId(section) || group.sections.length > 1)
-    .flatMap((group, stepDisplayOrder) => {
+    .flatMap((group, stepIndex) => {
+      const stepDisplayOrder = steps[stepIndex].displayOrder;
       const sections = group.sections
         .map((item) => item.section)
         .filter((item) => item.id !== sectionId)
-        .map((item) => ({ ...item, stepDisplayOrder }));
+        .map((item) =>
+          stepDisplayOrder === group.displayOrder ? item : { ...item, stepDisplayOrder }
+        );
       if (group.id !== destinationId) return sections;
       return [
         ...sections,
@@ -60,5 +65,5 @@ export function moveBuilderSection(
         },
       ];
     })
-    .map((item, displayOrder) => ({ ...item, displayOrder }));
+    .map((item, index) => ({ ...item, displayOrder: hasLegacySlot ? index : sectionOrders[index] }));
 }

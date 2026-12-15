@@ -26,6 +26,7 @@ import { FormSectionCard } from 'src/components/form-section-card';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
+import { ChargeWorkflowStatus } from 'src/enums/fee-charges-status';
 import { useGetChargeCategoriesQuery } from 'src/redux/finance/chargeCategory';
 import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
@@ -81,6 +82,7 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
   chargeId,
   open,
   onClose,
+  onCreated,
   isEdit,
   defaultBoardId = '',
   defaultMediumId = '',
@@ -323,6 +325,9 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
             academicYearId: currentYear.id,
             body: payload,
           }).unwrap();
+          onCreated?.(created.data.workflowStatus ?? (
+            created.data.status === 1 ? ChargeWorkflowStatus.InProcess : ChargeWorkflowStatus.Pending
+          ));
           shikshaMitraToast.success({
             message:
               created.data.status === 1
@@ -1523,13 +1528,6 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
         >
           <DialogScrollContent>
             <Stack spacing={2}>
-              <Typography
-                id="create-charge-review-description"
-                variant="body2"
-                color="text.secondary"
-              >
-                Review the details before applying this charge to the selected students.
-              </Typography>
               <Box component="dl" sx={{ m: 0 }}>
                 {[
                   ['Charge name', adminConfirmation?.name],
@@ -1574,7 +1572,7 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                   </Box>
                 ))}
               </Box>
-              <Alert severity="info">
+              <Alert id="create-charge-review-description" severity="info">
                 This request will be approved automatically when you confirm. The approved charge
                 will become available for collection. Choose Keep editing to return to the form
                 without creating the charge.

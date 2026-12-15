@@ -6,7 +6,7 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
 import { capitalizeFirstLetter } from 'src/utils/input-format';
-import { financeNameSchema, sanitizeFinanceName } from 'src/utils/finance-name';
+import { financeSettingNameSchema } from 'src/utils/finance-name';
 import CustomSelect from 'src/components/custom-select';
 import SubmitButton from 'src/components/submit-button';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -70,7 +70,7 @@ export default function CopyFeeStructureDialog({
           options.map((option) => option.value),
           'Select an available fee structure.'
         ),
-      name: financeNameSchema('Structure name')
+      name: financeSettingNameSchema('Structure name')
         .trim()
         .required('Enter a structure name.')
         .max(feeStructureNameMaxLength, feeStructureNameLengthError),
@@ -271,7 +271,7 @@ export default function CopyFeeStructureDialog({
                       onChange={(event) =>
                         formik.setFieldValue(
                           event.target.name,
-                          capitalizeFirstLetter(sanitizeFinanceName(event.target.value))
+                          capitalizeFirstLetter(event.target.value)
                         )
                       }
                       onBlur={formik.handleBlur}

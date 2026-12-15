@@ -170,4 +170,32 @@ describe('academic setup states and actions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create academic year' }));
     expect(createYear).toHaveBeenCalledOnce();
   });
+
+  it('leaves the year selector available when there are no permitted write actions', () => {
+    const year = { id: 'year-1', name: '2025-2026' };
+    renderWithTheme(
+      <AcademicYearContext
+        years={[year]}
+        selectedYearId={year.id}
+        currentYear={year}
+        isLoading={false}
+        onSelectYear={vi.fn()}
+      />,
+      ['View']
+    );
+
+    expect(screen.getByRole('combobox', { name: 'Academic year' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Create academic year' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add board' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Edit academic year 2025-2026' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('describes an empty year list without offering unavailable creation', () => {
+    renderWithTheme(<AcademicSetupStatus kind="empty" />, ['View']);
+
+    expect(screen.getByText('No academic year yet')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Create academic year' })).not.toBeInTheDocument();
+  });
 });

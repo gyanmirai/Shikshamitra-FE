@@ -220,6 +220,74 @@ beforeEach(() => {
 });
 
 describe('Student List workspace', () => {
+  it('drops old request context when opening a student and retains list filters', () => {
+    mocks.params = new URLSearchParams(
+      'board=board-1&search=Riya&correctEmail=father&reviewRequest=other-student-request'
+    );
+    render(<StudentDirectory />);
+
+    const profile = screen.getByRole('link', { name: 'Riya Shah' });
+    const query = new URL(profile.getAttribute('href')!, 'http://localhost').searchParams;
+    expect(Object.fromEntries(query)).toMatchObject({
+      board: 'board-1',
+      search: 'Riya',
+      student: 'student-1',
+    });
+    expect(query.has('correctEmail')).toBe(false);
+    expect(query.has('reviewRequest')).toBe(false);
+  });
+
+  it('keeps duplicate reviews out of the list for staff with Records Changes access', () => {
+    mocks.params = new URLSearchParams('board=board-1&search=Riya&page=2');
+    mocks.permissions = [{ name: 'Students.Records.Changes.View', isGranted: true }];
+    render(<StudentDirectory />);
+
+    expect(screen.queryByRole('link', { name: 'Duplicate reviews' })).not.toBeInTheDocument();
+    expect(mocks.input).toMatchObject({ includePendingDetails: true });
+  });
+
+  it('hides duplicate reviews when Records Changes View is missing', () => {
+    render(<StudentDirectory />);
+
+    expect(screen.queryByRole('link', { name: 'Duplicate reviews' })).not.toBeInTheDocument();
+  });
+
+  it('preserves the class strength cohort and broad scope through paging', () => {
+    mocks.params = new URLSearchParams('dashboard=class-strength&year=year-2&board=board-1');
+    render(<StudentDirectory />);
+    expect(mocks.input).toMatchObject({
+      academicYearId: 'year-2',
+      population: 'Active',
+      activeEnrollmentOnly: true,
+      boardId: 'board-1',
+      mediumId: undefined,
+    });
+    expect(mocks.queryOptions).toEqual({ skip: false });
+    expect(screen.getByLabelText('Medium')).toHaveValue('all');
+    mocks.table.onServerPagination(2, 25);
+    expect(pushedParams()).toMatchObject({
+      dashboard: 'class-strength',
+      year: 'year-2',
+      board: 'board-1',
+      page: '1',
+    });
+    expect(pushedParams()).not.toHaveProperty('medium');
+  });
+
+  it('keeps the dashboard KPI directory population and all permitted boards', () => {
+    mocks.params = new URLSearchParams('dashboard=directory&year=year-1&population=Active');
+    render(<StudentDirectory />);
+    expect(mocks.input).toMatchObject({
+      academicYearId: 'year-1',
+      population: 'Active',
+      activeEnrollmentOnly: undefined,
+      boardId: undefined,
+      mediumId: undefined,
+    });
+    expect(mocks.queryOptions).toEqual({ skip: false });
+    expect(screen.getByLabelText('Board')).toHaveValue('all');
+  });
+
   it('restores the dashboard year and preserves it while paging the exact scoped population', () => {
     mocks.params = new URLSearchParams(
       'dashboard=directory&year=year-2&board=board-1&class=class-1&division=division-1'
@@ -504,6 +572,46 @@ describe('Student List workspace', () => {
       sort: 'name desc',
       page: '0',
     });
+  });
+
+  it('applies and restores Details Pending through the existing server Status filter', () => {
+    mocks.permissions = ['View', 'Add'].map((action) => ({
+      name: `Students.Records.Changes.${action}`,
+      isGranted: true,
+    }));
+    mocks.params = new URLSearchParams({ board: 'board-1', search: 'Shah', page: '2' });
+    const view = render(<StudentDirectory />);
+    const status = mocks.table.columns.find((column: any) => column.id === 'status');
+    expect(status.enumOptions).toContainEqual({
+      label: 'Details Pending',
+      value: 'detailsPending',
+    });
+
+    mocks.table.onServerFilter([
+      { column: 'status', type: 'equals', value: 'detailsPending', valueType: 'enum' },
+    ]);
+    const next = pushedParams();
+    expect(next).toMatchObject({ board: 'board-1', search: 'Shah', page: '0' });
+    mocks.params = new URLSearchParams(next);
+    view.unmount();
+    render(<StudentDirectory />);
+    expect(mocks.input.columnFilters).toEqual([
+      { column: 'status', operator: 'equals', value: 'detailsPending' },
+    ]);
+    expect(mocks.table.filters).toEqual([
+      expect.objectContaining({ column: 'status', displayValue: 'Details Pending' }),
+    ]);
+  });
+
+  it('does not offer Details Pending when staff cannot complete the details', () => {
+    mocks.permissions = [{ name: 'Students.Records.Changes.View', isGranted: true }];
+    render(<StudentDirectory />);
+    const status = mocks.table.columns.find((column: any) => column.id === 'status');
+    expect(status.enumOptions.map((option: { label: string }) => option.label)).toEqual([
+      'Active',
+      'Inactive',
+      'Left',
+    ]);
   });
 
   it('offers Active recovery from an empty Former view without clearing table sort', () => {

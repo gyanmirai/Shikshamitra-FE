@@ -12,7 +12,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import { financePermissions } from 'src/constants/finance-menu';
 import { FinanceSettingDeleteDialog } from 'src/screens/finance/settings/components/FinanceSettingDeleteDialog';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -31,7 +31,6 @@ import {
   Drawer,
   Switch,
   Skeleton,
-  TextField,
   Typography,
 } from '@mui/material';
 import {
@@ -42,10 +41,15 @@ import {
   usePatchFeeCategoryStatusMutation,
 } from 'src/redux/feeCategory/feeCategoryApi';
 
-import FeeHeadDependencies from '../../components/FeeHeadDependencies';
+import { FinanceArchiveMessage } from 'src/screens/finance/components/FinanceArchiveMessage';
+import { FINANCE_ARCHIVE_AUDIT_NOTE } from 'src/screens/finance/components/finance-archive';
+
+import { getFinanceSettingErrorMessage } from '../../components/finance-setting-error';
+import { feeHeadUsage, usageCount } from '../../components/FinanceLifecycleImpact';
 
 import { collectFeeCategoryExportRows } from './fee-category-export';
 
+import type { FinanceImpactUsage } from '../../components/FinanceLifecycleImpact';
 import type { IFeeCategory, IFeeCategoryTableProps } from './type';
 
 const feeCategoryPageSizes = [10, 25, 50, 100];
@@ -53,6 +57,19 @@ const defaultColumnVisibility: IParams['columnVisibility'] = {};
 
 const getMappedFeeHeadCount = (category: IFeeCategory) =>
   category.totalFeeHeads ?? category.feeHeads?.length ?? 0;
+
+const getCategoryUsage = (category: IFeeCategory | null) =>
+  (category?.feeHeads ?? []).flatMap<FinanceImpactUsage>((head) => {
+    const details = feeHeadUsage(head.dependencies);
+    if (details.length) return [{ label: head.name, details }];
+    return head.isUsedInDownstream ? [{ label: head.name, description: 'Fee setup or assignments' }] : [];
+  });
+
+const isCategoryUsed = (category: IFeeCategory | null, usages: readonly FinanceImpactUsage[]) =>
+  Boolean(category?.isUsedInDownstream || usages.length);
+
+const dependencyMessage =
+  'Remove or reassign these references in Fee Structure or Structure Assignment. Keep saved financial records.';
 
 const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
   onAddFeeCategory,
@@ -145,11 +162,10 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
   const [selectedFeeCategory, setSelectedFeeCategory] = React.useState<IFeeCategory | null>(null);
   const [feeHeadsCategoryId, setFeeHeadsCategoryId] = useState<string | null>(null);
   const [statusData, setStatusData] = useState<null | IFeeCategory>(null);
-  const [deactivationReason, setDeactivationReason] = useState('');
+  const [statusError, setStatusError] = useState('');
 
   const feeHeadStatusConfirm = useBoolean();
   const [feeHeadStatusData, setFeeHeadStatusData] = useState<any | null>(null);
-  const [feeHeadDeactivationReason, setFeeHeadDeactivationReason] = useState('');
   const headDependencyCheck = useGetFeeCategoryByIdQuery(feeHeadsCategoryId ?? '', {
     skip: !feeHeadStatusConfirm.value || !feeHeadStatusData?.isActive,
     refetchOnMountOrArgChange: true,
@@ -167,16 +183,18 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
 
   const handleOpenStatusConfirm = (row: IFeeCategory) => {
     setStatusData(row);
-    setDeactivationReason('');
+    setStatusError('');
     statusConfirm.onTrue();
   };
 
   const nextStatus = statusData ? !statusData.isActive : false;
+  const deletionUsage = getCategoryUsage(selectedFeeCategory);
+  const deletionBlocked = isCategoryUsed(selectedFeeCategory, deletionUsage);
+  const mappedHeads = usageCount(selectedFeeCategory ? getMappedFeeHeadCount(selectedFeeCategory) : 0, 'mapped fee head');
 
   const handleOpenFeeHeadStatusConfirm = (row: any) => {
     if (!feeHeadsCategory?.isActive) return;
     setFeeHeadStatusData(row);
-    setFeeHeadDeactivationReason('');
     feeHeadStatusConfirm.onTrue();
   };
 
@@ -288,7 +306,7 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
                 disabled={!category.isActive}
                 slotProps={{
                   input: {
-                    'aria-label': `${row.isActive ? 'Deactivate' : 'Activate'} ${row.name}`,
+                    'aria-label': `${row.isActive ? 'Archive' : 'Restore'} ${row.name}`,
                   },
                 }}
                 onClick={(event) => event.stopPropagation()}
@@ -437,9 +455,8 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
                     label: 'Delete',
                     icon: GlobalIcons.delete,
                     color: 'error.main',
-                    disabled: row?.isUsedInDownstream,
                     tooltip: row?.isUsedInDownstream
-                      ? 'This category is used elsewhere and cannot be deleted.'
+                      ? 'Review what uses this category before deleting it.'
                       : undefined,
                     onClick: () => {
                       setSelectedFeeCategory(row as IFeeCategory);
@@ -678,20 +695,26 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
       <FinanceSettingDeleteDialog
         open={deleteFeeCategoryDialog.value}
         title="Delete Fee Category"
+        usages={deletionUsage}
+        blocker={deletionBlocked ? dependencyMessage : undefined}
         onClose={() => {
           setSelectedFeeCategory(null);
           deleteFeeCategoryDialog.onFalse();
         }}
         onDelete={
-          canDelete && selectedFeeCategory?.isActive && !selectedFeeCategory.isUsedInDownstream
+          canDelete && selectedFeeCategory?.isActive
             ? () => deleteFeeCategory({ id: selectedFeeCategory.id }).unwrap()
             : undefined
         }
         successMessage="Fee category deleted successfully."
       >
-        Delete fee category <strong>{selectedFeeCategory?.name}</strong> and its fee heads?
+        {deletionBlocked ? (
+          <><strong>{selectedFeeCategory?.name}</strong> is still in use.</>
+        ) : (
+          <>Deleting <strong>{selectedFeeCategory?.name}</strong> permanently removes the category and {mappedHeads || 'any mapped fee heads'}.</>
+        )}
       </FinanceSettingDeleteDialog>
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={statusConfirm.value}
         icon={nextStatus ? 'info' : 'warning'}
         disableCancel={isStatusLoading}
@@ -701,37 +724,18 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
           if (isStatusLoading) return;
           statusConfirm.onFalse();
           setStatusData(null);
-          setDeactivationReason('');
         }}
         title={nextStatus ? 'Restore Fee Category' : 'Archive Fee Category?'}
         content={
           <Stack spacing={2}>
-            <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-              {nextStatus && 'Restore '}
-              <strong>{statusData?.name}</strong>
-              {nextStatus
-                ? '?'
-                : ' and its fee heads will be unavailable for new fee setups until restored. Existing records will keep using them.'}
-            </Typography>
-            {!nextStatus && (
-              <TextField
-                fullWidth
-                multiline
-                minRows={2}
-                size="small"
-                label="Archive reason"
-                required
-                error={!!deactivationReason && !deactivationReason.trim()}
-                helperText={
-                  deactivationReason && !deactivationReason.trim()
-                    ? 'Enter a reason containing text.'
-                    : undefined
-                }
-                value={deactivationReason}
-                onChange={(event) => setDeactivationReason(event.target.value)}
-                slotProps={{ htmlInput: { maxLength: 500 } }}
-              />
+            {nextStatus ? (
+              <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                Restore <strong>{statusData?.name}</strong>?
+              </Typography>
+            ) : (
+              <FinanceArchiveMessage name={statusData?.name} />
             )}
+            {statusError && <Alert severity="error">{statusError}</Alert>}
           </Stack>
         }
         action={
@@ -740,17 +744,17 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
             startIcon={<Iconify icon={nextStatus ? 'mdi:restore' : 'mdi:archive-outline'} />}
             loading={isStatusLoading}
             variant="contained"
-            color={nextStatus ? 'primary' : 'inherit'}
+            color="inherit"
             size="small"
-            disabled={!nextStatus && !deactivationReason.trim()}
             onClick={async () => {
-              if (!statusData) return;
+              if (!statusData || isStatusLoading) return;
+              setStatusError('');
               try {
                 await patchFeeCategoryStatus({
                   id: statusData.id,
                   body: {
                     isActive: nextStatus,
-                    deactivationReason: nextStatus ? null : deactivationReason.trim(),
+                    deactivationReason: nextStatus ? null : FINANCE_ARCHIVE_AUDIT_NOTE,
                   },
                 }).unwrap();
                 shikshaMitraToast.success({
@@ -758,9 +762,8 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
                 });
                 statusConfirm.onFalse();
                 setStatusData(null);
-                setDeactivationReason('');
-              } catch {
-                // Keep dialog open on error
+              } catch (error) {
+                setStatusError(getFinanceSettingErrorMessage(error, 'Could not update the fee category. Refresh the list before retrying.'));
               }
             }}
           >
@@ -768,9 +771,9 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
           </LoadingButton>
         }
       />
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={feeHeadStatusConfirm.value}
-        icon="info"
+        icon={nextFeeHeadStatus ? 'info' : 'warning'}
         disableCancel={isFeeHeadStatusLoading}
         disableEscapeKeyDown={isFeeHeadStatusLoading}
         disableBackdropClick={isFeeHeadStatusLoading}
@@ -778,20 +781,19 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
           if (isFeeHeadStatusLoading) return;
           feeHeadStatusConfirm.onFalse();
           setFeeHeadStatusData(null);
-          setFeeHeadDeactivationReason('');
         }}
-        title={nextFeeHeadStatus ? 'Activate Fee Head' : 'Deactivate Fee Head'}
+        title={nextFeeHeadStatus ? 'Restore Fee Head?' : 'Archive Fee Head?'}
         content={
           <Stack spacing={2}>
-            <Typography variant="body2">
-              Are you sure you want to {nextFeeHeadStatus ? 'activate' : 'deactivate'}{' '}
-              <Box component="span" fontWeight="bold" color="text.primary">
-                {feeHeadStatusData?.name}
-              </Box>
-              ?
-            </Typography>
-            {!nextFeeHeadStatus && headDependencyCheck.isFetching && (
-              <Typography role="status">Checking fee head dependencies…</Typography>
+            {nextFeeHeadStatus ? (
+              <Typography variant="body2">
+                Restore <strong>{feeHeadStatusData?.name}</strong>?
+              </Typography>
+            ) : (
+              <FinanceArchiveMessage
+                name={feeHeadStatusData?.name}
+                blocker={headBlocked ? 'Remove or reassign active references first.' : undefined}
+              />
             )}
             {!nextFeeHeadStatus && headDependencyCheck.isError && (
               <Alert
@@ -802,49 +804,24 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
                   </Button>
                 }
               >
-                Could not verify dependencies. Retry before deactivating.
+                Could not verify dependencies. Retry before archiving.
               </Alert>
-            )}
-            {!nextFeeHeadStatus && headBlocked && (
-              <FeeHeadDependencies
-                name={currentHead?.name ?? feeHeadStatusData?.name ?? 'Fee head'}
-                feeHeadId={currentHead?.id}
-                dependencies={currentHead?.dependencies}
-              />
-            )}
-            {!nextFeeHeadStatus && !headBlocked && (
-              <TextField
-                fullWidth
-                multiline
-                minRows={2}
-                size="small"
-                label="Deactivation reason"
-                required
-                error={!!feeHeadDeactivationReason && !feeHeadDeactivationReason.trim()}
-                helperText={
-                  (feeHeadDeactivationReason && !feeHeadDeactivationReason.trim()
-                    ? 'Enter a reason containing text.'
-                    : undefined) || undefined
-                }
-                value={feeHeadDeactivationReason}
-                onChange={(event) => setFeeHeadDeactivationReason(event.target.value)}
-              />
             )}
           </Stack>
         }
         action={
           <LoadingButton
             startIcon={
-              <Iconify icon={nextFeeHeadStatus ? 'mdi:check-circle-outline' : 'mdi:cancel'} />
+              <Iconify icon={nextFeeHeadStatus ? 'mdi:archive-arrow-up-outline' : 'mdi:archive-outline'} />
             }
             loading={isFeeHeadStatusLoading}
+            aria-busy={!nextFeeHeadStatus && headDependencyCheck.isFetching}
             variant="contained"
             color={nextFeeHeadStatus ? 'primary' : 'warning'}
             size="small"
             disabled={
               !nextFeeHeadStatus &&
-              (!feeHeadDeactivationReason.trim() ||
-                headDependencyCheck.isFetching ||
+              (headDependencyCheck.isFetching ||
                 headDependencyCheck.isError ||
                 !currentHead ||
                 Boolean(headBlocked))
@@ -856,22 +833,21 @@ const FeeCategoryTable: React.FC<IFeeCategoryTableProps> = ({
                   feeHeadId: feeHeadStatusData.id,
                   body: {
                     isActive: nextFeeHeadStatus,
-                    deactivationReason: nextFeeHeadStatus ? null : feeHeadDeactivationReason.trim(),
+                    deactivationReason: nextFeeHeadStatus ? null : FINANCE_ARCHIVE_AUDIT_NOTE,
                   },
                 }).unwrap();
                 shikshaMitraToast.success({
-                  message: `Fee Head ${nextFeeHeadStatus ? 'activated' : 'deactivated'} successfully`,
+                  message: `Fee Head ${nextFeeHeadStatus ? 'restored' : 'archived'} successfully`,
                 });
                 refetch();
                 feeHeadStatusConfirm.onFalse();
                 setFeeHeadStatusData(null);
-                setFeeHeadDeactivationReason('');
               } catch {
                 // Keep dialog open on error
               }
             }}
           >
-            {nextFeeHeadStatus ? 'Activate' : 'Deactivate'}
+            {nextFeeHeadStatus ? 'Restore' : 'Archive'}
           </LoadingButton>
         }
       />

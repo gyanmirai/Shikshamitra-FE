@@ -3,9 +3,10 @@ import type { FinanceDashboardClass } from 'src/redux/finance/financeDashboardAp
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Typography } from '@mui/material';
 import { fNumber } from 'src/utils/format-number';
 import CustomizableTable from 'src/components/customizabaleTable';
+import { FormSectionCard } from 'src/components/form-section-card';
 
 import { formatDashboardMoney } from '../FinanceAdminDashboard/finance-dashboard-format';
 import { scopeFromClass, financeRoleCollectionsHref } from './finance-role-dashboard-model';
@@ -91,7 +92,12 @@ export default function FinanceRoleClassTable({
   const rows = classes.map((row) => ({ ...row, id: row.classId ?? 'unassigned' }));
 
   return (
-    <Box component="section" aria-label="Class fee balances" sx={{ minWidth: 0 }}>
+    <FormSectionCard
+      title="Class fee balances"
+      aria-label="Class fee balances"
+      icon="mdi:account-group-outline"
+      sx={{ minWidth: 0 }}
+    >
       <CustomizableTable
         tableId="finance-role-class-balances"
         tableTitle="Class fee balances"
@@ -113,8 +119,9 @@ export default function FinanceRoleClassTable({
         exportScope="all"
         exportContext={context}
         noDataText="No fee balances for this academic scope."
+        wrapperProps={{ sx: { minWidth: 0, boxShadow: 'none' } }}
         tableContainerProps={{ sx: { maxHeight: 420 } }}
       />
-    </Box>
+    </FormSectionCard>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { toast } from 'sonner';
+import { shikshaMitraToast } from 'src/components/toast';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -9,7 +9,7 @@ import CommonReport from 'src/components/common-report';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
-import { Box, Chip, Alert, Stack, Button, IconButton, CircularProgress } from '@mui/material';
+import { Box, Chip, Alert, Stack, Button, IconButton } from '@mui/material';
 import {
   useGetLibraryReportOptionsQuery,
   useGetLibraryReportExportsQuery,
@@ -100,7 +100,7 @@ const LibraryReportsScreen = () => {
       window.URL.revokeObjectURL(url);
     } catch (error) {
       const parsed = parseApiProblemDetail(error);
-      toast.error(parsed.detail || 'Download failed.');
+      shikshaMitraToast.error({ message: parsed.detail || 'Download failed.' });
     }
   };
 
@@ -240,14 +240,12 @@ const LibraryReportsScreen = () => {
                   return (
                     <IconButton
                       size="small"
-                      disabled={!isReady || downloadState.isFetching}
+                      disabled={!isReady}
+                      loading={downloadState.isFetching}
+                      aria-label="Download report"
                       onClick={() => handleDownload(row.id)}
                     >
-                      {downloadState.isFetching ? (
-                        <CircularProgress size={16} />
-                      ) : (
-                        <Iconify icon={GlobalIcons.download} />
-                      )}
+                      <Iconify icon={GlobalIcons.download} />
                     </IconButton>
                   );
                 },
@@ -261,7 +259,7 @@ const LibraryReportsScreen = () => {
         open={openAiReport.value}
         onClose={openAiReport.onFalse}
         onExportQueued={() => {
-          toast.success('Library report export queued successfully.');
+          shikshaMitraToast.success({ message: 'Library report export queued successfully.' });
           refetchExports().catch(() => undefined);
         }}
       />

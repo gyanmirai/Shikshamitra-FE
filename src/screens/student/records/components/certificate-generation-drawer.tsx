@@ -226,6 +226,7 @@ export default function CertificateGenerationDrawer({
             {choice && !flow.attempted && (
               <Button
                 size="small"
+                variant="outlined"
                 color="inherit"
                 disabled={flow.busy || form.isSubmitting}
                 startIcon={<Iconify icon={GlobalIcons.back} />}

@@ -16,6 +16,7 @@ import { useBoolean } from 'src/hooks/use-boolean';
 import CustomAccordion from 'src/components/custom-accordian';
 
 import { getAdmissionLanguageLabel } from './form-languages';
+import { removeRegistrationFormSection } from './form-inheritance-model';
 import { isSectionDeletionLocked } from './inquiry-default-fields';
 import { FormBuilderSectionHeader } from './components/form-builder-section-header';
 import { FormBuilderSectionFields } from './components/form-builder-section-fields';
@@ -32,6 +33,7 @@ type Props = {
   readOnly?: boolean;
   navigationRequest?: BuilderNavigationRequest;
   linkedFieldLocks?: ReadonlyMap<string, string>;
+  sectionFieldLocks?: ReadonlyMap<string, string>;
   onFieldAction?: (fieldId: string, type: 'move' | 'delete') => void;
   onMoveSection?: () => void;
   onSelectSection: (sectionId: string) => void;
@@ -48,6 +50,7 @@ export function FormBuilderSection({
   readOnly = false,
   navigationRequest,
   linkedFieldLocks,
+  sectionFieldLocks = linkedFieldLocks,
   onFieldAction,
   onMoveSection,
   onSelectSection,
@@ -94,25 +97,26 @@ export function FormBuilderSection({
     return () => cancelAnimationFrame(frame);
   }, [navigationRequest, section.id, expand, openSettings, readOnly]);
   const contentId = `section-content-${section.id}`;
-  const sortable = useSortable({
-    id: `section:${section.id}`,
-    disabled: readOnly || !sectionReorderEnabled || formik.isSubmitting,
-  });
-  const deleteDisabled = isSectionDeletionLocked(
+  const hasLockedFields = isSectionDeletionLocked(
     formik.values.purpose,
     formik.values.sections,
     section,
     formik.values.coreFieldPolicyVersion
   );
+  const canReorder = !readOnly && sectionReorderEnabled && !formik.isSubmitting;
+  const sortable = useSortable({
+    id: `section:${section.id}`,
+    disabled: !canReorder,
+  });
   const linkedFieldReason = [section, formik.values.sections[sectionIndex]]
     .flatMap((item) => item.fields)
-    .map((field) => linkedFieldLocks?.get(field.id))
+    .map((field) => sectionFieldLocks?.get(field.id))
     .find(Boolean);
   const removeSection = () => {
-    if (deleteDisabled || linkedFieldReason) return;
+    if (hasLockedFields || linkedFieldReason) return;
     formik.setFieldValue(
       'sections',
-      formik.values.sections.filter((_, index) => index !== sectionIndex)
+      removeRegistrationFormSection(formik.values, sectionIndex)
     );
   };
 
@@ -155,13 +159,13 @@ export function FormBuilderSection({
               expanded={expanded}
               contentId={contentId}
               readOnly={readOnly}
-              deleteDisabled={deleteDisabled}
+              deleteDisabled={hasLockedFields}
               deleteBlockedReason={linkedFieldReason}
               onToggleExpanded={() => {
                 if (settingsOpen) settings.onFalse();
                 expansion.setValue(!expanded);
               }}
-              reorderEnabled={!readOnly && sectionReorderEnabled && !formik.isSubmitting}
+              reorderEnabled={canReorder}
               sortable={sortable}
               onSelect={() => {
                 expand();
@@ -178,7 +182,7 @@ export function FormBuilderSection({
                 formik.setFieldValue(`${path}.name`, value);
               }}
               onDelete={removeSection}
-              onMove={readOnly || formik.isSubmitting ? undefined : onMoveSection}
+              onMove={formik.isSubmitting ? undefined : onMoveSection}
             />
           </Box>
         }
@@ -210,7 +214,7 @@ export function FormBuilderSection({
               sectionIndex={sectionIndex}
               displaySection={section}
               linkedFieldLocks={linkedFieldLocks}
-              onFieldAction={readOnly ? undefined : onFieldAction}
+              onFieldAction={onFieldAction}
               selectedFieldId={selectedFieldId}
               onSelectField={onSelectField}
             />

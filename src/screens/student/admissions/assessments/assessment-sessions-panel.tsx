@@ -6,15 +6,14 @@ import * as Yup from 'yup';
 import { useState } from 'react';
 import { useFormik } from 'formik';
 import { Label } from 'src/components/label';
-import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { fIsSame, fDateTime } from 'src/utils/format-time';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import ThreeDotsActions from 'src/components/three-dots-actions';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { Box, Stack, Button, MenuItem, TextField, Typography } from '@mui/material';
+import { Box, Stack, Button, TextField, Typography } from '@mui/material';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { TableOverflowText } from 'src/components/customizabaleTable/components/TableOverflowText';
 
 import { assessmentErrorMessage } from './assessment-utils';
@@ -103,7 +102,9 @@ export function AssessmentSessionsPanel({
       maxWidth: 144,
       isSort: false,
       isFilter: false,
-      render: (_, row) => <TableOverflowText variant="body2">{classes(row as SharedSessionView)}</TableOverflowText>,
+      render: (_, row) => (
+        <TableOverflowText variant="body2">{classes(row as SharedSessionView)}</TableOverflowText>
+      ),
       exportValue: (_, row) => classes(row as SharedSessionView),
     },
     {
@@ -169,44 +170,50 @@ export function AssessmentSessionsPanel({
       excludeFromExport: true,
       render: (_, raw) => {
         const row = raw as SharedSessionView;
+        if (!canManage) return null;
+        const hasStarted = Date.parse(row.startsAt) <= Date.now();
+        const editTooltip =
+          row.canManage === false ? 'Editing Requires Access to All Linked Offerings' : undefined;
+        const cancelTooltip =
+          row.canManage === false
+            ? 'Cancellation Requires Access to All Linked Offerings'
+            : undefined;
         return (
-          <ThreeDotsActions
+          <AdaptiveThreeDotsActions
             sx={{
               justifyContent: 'flex-start',
               gap: 0.5,
               '& .MuiIconButton-root': { width: { xs: 44, sm: 30 }, height: { xs: 44, sm: 30 } },
             }}
-            showEditIcon={canManage}
-            editLabel={
-              row.canManage === false
-                ? 'Editing Requires Access to All Linked Offerings'
-                : `Edit ${row.name}`
-            }
-            disableEditIcon={
-              row.canManage === false || row.isCancelled || Date.parse(row.startsAt) <= Date.now()
-            }
-            handleEditClick={() => onEdit(row)}
-            showThreeDots={canManage && !row.isCancelled}
             moreLabel={`More Actions For ${row.name}`}
-            actions={({ popover }) => (
-              <MenuItem
-                disabled={
-                  row.canManage === false || !canManage || Date.parse(row.startsAt) <= Date.now()
-                }
-                onClick={() => {
-                  popover.onClose();
-                  setSelected(row);
-                  cancellationForm.resetForm();
-                  setCancelError('');
-                  cancellation.onTrue();
-                }}
-              >
-                <Iconify icon="mdi:calendar-remove-outline" />
-                {row.canManage === false
-                  ? 'Cancellation Requires Access to All Linked Offerings'
-                  : 'Cancel Session'}
-              </MenuItem>
-            )}
+            actions={[
+              {
+                id: 'edit',
+                label: editTooltip ?? `Edit ${row.name}`,
+                icon: 'solar:pen-new-square-bold',
+                disabled: row.canManage === false || row.isCancelled || hasStarted,
+                tooltip: editTooltip,
+                onClick: () => onEdit(row),
+              },
+              ...(!row.isCancelled
+                ? [
+                    {
+                      id: 'cancel',
+                      label: 'Cancel Session',
+                      ariaLabel: cancelTooltip ?? `Cancel session ${row.name}`,
+                      icon: 'mdi:calendar-remove-outline',
+                      disabled: row.canManage === false || hasStarted,
+                      tooltip: cancelTooltip,
+                      onClick: () => {
+                        setSelected(row);
+                        cancellationForm.resetForm();
+                        setCancelError('');
+                        cancellation.onTrue();
+                      },
+                    },
+                  ]
+                : []),
+            ]}
           />
         );
       },

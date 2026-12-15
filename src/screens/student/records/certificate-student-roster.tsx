@@ -237,7 +237,7 @@ export default function CertificateStudentRoster({
         const name = directoryStudentName(student);
         return (
           <AdaptiveThreeDotsActions
-            directActionLimit={2}
+            directActionLimit={3}
             collapseOnOverflow={false}
             placement="right-top"
             sx={{

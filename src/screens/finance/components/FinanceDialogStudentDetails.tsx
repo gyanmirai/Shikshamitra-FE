@@ -13,14 +13,17 @@ export interface FinanceDialogStudent {
 
 export default function FinanceDialogStudentDetails({
   student,
+  collapsible,
 }: {
   student: FinanceDialogStudent;
+  collapsible?: boolean;
 }) {
   const classDivision = [student.standardName, student.divisionName].filter(Boolean).join(' / ');
 
   return (
     <DetailSection
       title="Student Details"
+      collapsible={collapsible}
       icon={GlobalIcons.assigned}
       helpText="The student and academic details associated with this request."
     >

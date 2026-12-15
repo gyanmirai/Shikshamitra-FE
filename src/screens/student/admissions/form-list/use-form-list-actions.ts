@@ -13,11 +13,11 @@ import { useRouter } from 'next/navigation';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
 import { useRef, useState, useCallback, createElement } from 'react';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { usePendingNavigation } from 'src/hooks/use-pending-navigation';
 import {
   useLazyGetAdmissionFormQuery,
   useCreateAdmissionFormMutation,
-  useDeleteAdmissionFormMutation,
   useUpdateAdmissionFormMutation,
   usePublishAdmissionFormMutation,
   useValidateAdmissionFormMutation,
@@ -25,6 +25,7 @@ import {
 } from 'src/redux/student/admissions/admission-forms-api';
 
 import { getAdmissionFormAccess } from '../form-access';
+import { readExistingDraftId } from '../read-existing-draft-id';
 import { getAdmissionFormPreviewUrl } from '../form-preview/form-preview-navigation';
 import { getInquiryFormConfigurationIssues } from '../admission-inquiry-field-bindings';
 import { SavedAdmissionFormValidationError } from '../form-dialog/form-publish-validation';
@@ -56,9 +57,6 @@ export function useFormListActions() {
   const [loadLatestForm] = useLazyGetAdmissionFormQuery();
   const versionLock = useRef(false);
   const [creatingVersionId, setCreatingVersionId] = useState<string | null>(null);
-  const [deleteForm, deleteState] = useDeleteAdmissionFormMutation();
-  const [pendingDelete, setPendingDelete] = useState<AdmissionForm | null>(null);
-  const [checkingDelete, setCheckingDelete] = useState(false);
   const [pendingPublish, setPendingPublish] = useState<AdmissionForm | null>(null);
   const publishLock = useRef(false);
   const [publishing, setPublishing] = useState(false);
@@ -162,6 +160,10 @@ export function useFormListActions() {
         if (message) throw new UnchangedAdmissionFormError(message);
         throw new SavedAdmissionFormValidationError(readiness.errors, values);
       }
+      if (draft.version > 1) {
+        setPendingPublish(draft);
+        return;
+      }
       await publish({ id: draft.id, concurrencyStamp: draft.concurrencyStamp }).unwrap();
       shikshaMitraToast.success({ message: 'Form published' });
     } catch (error) {
@@ -176,14 +178,29 @@ export function useFormListActions() {
       throw new Error(`Draft saved, but not published. ${admissionFormActionErrorMessage(error, 'Review the form and try again.')}`);
     }
   };
-  const requestVersion = async (id: string) => {
+  const requestVersion = async (id: string, openDraft = false) => {
     if (versionLock.current) return false;
     versionLock.current = true;
     setCreatingVersionId(id);
     try {
-      await createVersion(id).unwrap();
+      const draft = await createVersion(id).unwrap();
+      if (openDraft && draft?.id) {
+        editRequest.current += 1;
+        setEditingId(draft.id);
+        setEditingForm(draft);
+        setEditingError(false);
+        setInitialPurpose(draft.purpose ?? 1);
+        dialog.onTrue();
+      }
       shikshaMitraToast.success({ message: 'New form version created' });
       return true;
+    } catch (error) {
+      const draftId = readExistingDraftId(error);
+      if (openDraft && draftId && parseApiProblemDetail(error).errorCode === 'Admissions.FormDraftAlreadyExists') {
+        await edit(draftId);
+        return true;
+      }
+      throw error;
     } finally {
       versionLock.current = false;
       setCreatingVersionId(null);
@@ -236,6 +253,7 @@ export function useFormListActions() {
           showPublishValidation(pendingPublish, result.errors);
           return false;
         }
+        if (pendingPublish.version > 1) return false;
         await publish({
           id: pendingPublish.id,
           concurrencyStamp: pendingPublish.concurrencyStamp ?? '',
@@ -263,7 +281,7 @@ export function useFormListActions() {
     creatingVersionId,
     createVersion: async (id: string) => {
       try {
-        return await requestVersion(id);
+        return await requestVersion(id, true);
       } catch (error) {
         shikshaMitraToast.error({
           message: admissionFormActionErrorMessage(error, 'Unable to create the form draft. Please try again.'),
@@ -271,41 +289,5 @@ export function useFormListActions() {
         return false;
       }
     },
-    requestDelete: setPendingDelete,
-    pendingDelete,
-    clearPendingDelete: () => {
-      if (checkingDelete || deleteState.isLoading) return;
-      setPendingDelete(null);
-    },
-    confirmDelete: async () => {
-      if (!pendingDelete || checkingDelete || deleteState.isLoading) return false;
-      setCheckingDelete(true);
-      try {
-        // The list row can be stale; confirm against a fresh version before deleting.
-        const latestRequest = loadLatestForm(pendingDelete.id, false);
-        const current = await latestRequest.unwrap().finally(() => latestRequest.unsubscribe());
-        if (current.status !== 0) {
-          throw new Error('Only a draft admission form can be deleted. Refresh the list.');
-        }
-        if (!current.concurrencyStamp) {
-          throw new Error(
-            'Unable to verify the latest form version. Refresh the list and try again.'
-          );
-        }
-        await deleteForm({
-          id: pendingDelete.id,
-          concurrencyStamp: current.concurrencyStamp,
-        }).unwrap();
-        shikshaMitraToast.success({ message: 'Admission form draft deleted successfully' });
-        setPendingDelete(null);
-        return true;
-      } catch (error) {
-        shikshaMitraToast.error({ message: admissionFormActionErrorMessage(error, 'Unable to delete this draft. Please try again.') });
-        return false;
-      } finally {
-        setCheckingDelete(false);
-      }
-    },
-    deleting: checkingDelete || deleteState.isLoading,
   };
 }

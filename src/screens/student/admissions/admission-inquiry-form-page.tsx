@@ -109,18 +109,30 @@ export default function AdmissionInquiryFormPage() {
   };
   useEffect(() => {
     if (
+      controller.busy ||
+      formik.isValidating ||
       !formik.submitCount ||
       !validationMessages.length ||
       lastFocusedSubmit.current === formik.submitCount
     )
       return;
     if (hasInterestErrors && !interestExpanded) return;
-    const invalidField = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    const invalidField = formRef.current?.querySelector<HTMLElement>(
+      '[aria-invalid="true"]:not(:disabled):not([aria-disabled="true"]):not([aria-hidden="true"]):not([type="hidden"])'
+    );
     if (!invalidField) return;
-    lastFocusedSubmit.current = formik.submitCount;
     invalidField.focus();
-    invalidField.scrollIntoView({ block: 'center' });
-  }, [formik.submitCount, validationMessages, hasInterestErrors, interestExpanded]);
+    if (document.activeElement !== invalidField) return;
+    lastFocusedSubmit.current = formik.submitCount;
+    invalidField.scrollIntoView?.({ block: 'center' });
+  }, [
+    controller.busy,
+    formik.isValidating,
+    formik.submitCount,
+    validationMessages,
+    hasInterestErrors,
+    interestExpanded,
+  ]);
   const hierarchySelected = Boolean(
     formik.values.boardId && formik.values.mediumId && formik.values.standardId
   );

@@ -3,7 +3,7 @@ module: institute-setup
 domain: testing
 content_type: Troubleshooting
 status: canonical
-updated_on: 2026-11-04
+updated_on: 2026-12-13
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -21,6 +21,8 @@ In the in-app browser, use an isolated academic year and board. Open Calendar Ma
 Run `use-academic-setup-year-context.test.tsx` and `use-academic-setup-workspace.test.tsx` under `src/components/academic-setup`.
 They cover the shell year, explicit initial year, manual selection, unavailable-year fallback, late context hydration and selected-year query/cache behavior.
 In browser verification, begin with a newer shell year and an older year first in the API list; Academic Setup must open the shell year, while explicitly provided years and manual changes retain their requested year.
+Run `academic-setup-route.test.tsx` for exact View and permission initialization.
+In the Codex browser, check that a direct link without View starts no year or hierarchy requests, an ordinary viewer can browse both, and the authorized first-login Academic structure dialog can still open.
 
 ## Academic field formatting
 
@@ -47,6 +49,9 @@ Run `report-source-permissions.test.ts` for exact source View, Reports View, sep
 
 The browser suite also checks that an AI shift request displays an extra Total hours column, with same-day and overnight example values, before explicit approval. Pass an alternate fixture base URL as the final argument to `node e2e/institute-reports/check.mjs` when the default port is in use.
 
+Run `node e2e/institute-reports/session-guard-check.mjs` against the same fixture to check single-file downloads and saved-report regeneration after a school switch, source grant revocation, or leaving Reports.
+The fixture holds responses until each transition and also verifies authorized actions while the original session remains active.
+
 Run `npm run ts`, focused ESLint on `src/screens/setting/reports`, `src/redux/InstituteSetup/instituteReportsApi.ts` and the route, and focused Vitest for `institute-report-permissions.test.ts` plus `report-filters.test.ts`. Backend contracts and file-format tests are owned by the [backend testing guide](../../../Shikshamitra-BE/docs/modules/institute-setup/testing.md#reports).
 
 The browser fixture is `node node_modules/vite/bin/vite.js --config e2e/fixtures/institute-reports/vite.config.mjs`. It serves the production screen at `http://127.0.0.1:4331` with explicitly synthetic APIs; it never contacts a school database or AI provider. `?access=view` and `?access=none` exercise frontend permissions. Run `node e2e/institute-reports/check.mjs` for automated UI coverage, then perform the final smoke in the Codex in-app browser. Check 390/768/1440 widths, both themes, keyboard access, manual/AI flows, preview failures, table utilities and downloads. Regression cases include Institute Setup provider-error copy with retained prompt, the exact single-division prompt preview, and no division prefilter on manual class summaries. Browser fixture downloads are synthetic; backend tests verify actual PDF/Excel/CSV bytes.
@@ -60,8 +65,15 @@ The browser fixture is `node node_modules/vite/bin/vite.js --config e2e/fixtures
 | Focused lint | `npx eslint src/screens/setting/school-documents src/redux/InstituteSetup/schoolDocumentsApi.ts --max-warnings 0` |
 | Browser fixture | `node node_modules/vite/bin/vite.js --config e2e/fixtures/school-documents/vite.config.mjs` |
 | Real API browser workflows | `node e2e/school-documents/check.mjs` |
+| Access loss with an open preview | `node e2e/school-documents/access-loss-check.mjs` |
+| Download ownership with a delayed file response | `node e2e/school-documents/download-session-check.mjs` |
 
 Start the isolated backend bridge from the [backend testing guide](../../../Shikshamitra-BE/docs/modules/institute-setup/testing.md#school-documents) first. The frontend fixture listens at `http://127.0.0.1:4324` and uses the production screen, components and RTK Query with the real ABP API and disposable in-memory SQLite. Authentication and outer workspace are explicitly synthetic. `?access=view` and `?access=none` exercise frontend access states; backend permission enforcement is proven by API tests. No school data is modified.
+
+The access-loss check intercepts detail and file responses in the same frontend fixture and can run without the backend bridge.
+It verifies that a forbidden or missing detail refresh closes the open file preview and conceals cached details until a fresh successful read.
+The download check also runs without the backend bridge.
+It verifies allowed and denied downloads, plus cancellation after the dialog closes, the active account or school changes, or the View grant is lost.
 
 Final in-app browser acceptance must follow automated checks and cover create/edit/reload, grouped image/PDF preview and download, failure/retry, dirty-close confirmation, read-only access, deletion, keyboard focus, both themes and 390/768/1440 widths. Keep screenshots and logs under ignored `.artifacts/school-documents/`.
 
@@ -85,6 +97,8 @@ The permission fixture uses the production permission form and RTK Query client 
 Store screenshots, generated PDFs and fixture state under ignored `.artifacts/`; never commit credentials, authentication state, or test outputs. Deployment and database migration are separate release actions, not evidence that browser acceptance has occurred.
 
 The fixture imports the production screen and shared components, with synthetic permissions and mock API responses. It does not authenticate or write to a school. Copy the synthetic `school-identity-preview.pdf` produced by the backend PostgreSQL test into `.artifacts/school-identity/preview.pdf` before testing PDF preview/download. The fixture serves those real generated bytes; draft content and authorization require the backend tests. Missing PDF fixtures produce a visible preview error rather than a fake document.
+Run the fixture on port 4519 for `node e2e/school-identity/setup-branding-check.mjs`.
+The concurrency scenario commits an independent logo change before the first save and verifies that the original draft cannot take the refreshed version.
 
 ## Academic Setup regressions
 
@@ -111,11 +125,18 @@ Division regression coverage also checks that known duplicates send no POST, tha
 
 ## Shift tenant isolation
 
+Run `standard-management-form.test.tsx` under `src/components/academic-setup` to verify that editing a class shows its existing shift when the first catalogue page does not include it.
+Check that the class keeps its saved shift ID on an unchanged submission, that a matching catalogue entry replaces the saved option when available, and that unrelated shift metadata stays out of the list.
+
 | Check | Command |
 | --- | --- |
 | Identity transition and cached bearer token | `node --require ./src/test/patch-vite-windows-net-use.cjs ./node_modules/vitest/vitest.mjs run src/redux/auth/load-session.test.tsx src/redux/session-cache.test.ts --pool=threads` |
 | Production grid and standard form | `node node_modules/vite/bin/vite.js --config e2e/fixtures/shift-isolation/vite.config.mjs` |
 | Automated isolation, forged foreign CRUD/reference and own edit | `node e2e/fixtures/shift-isolation/check.mjs` |
+| Delete failure, dialog recovery, and successful retry | `node e2e/fixtures/shift-isolation/check-delete-feedback.mjs` |
+
+The delete-feedback check uses the production grid and mutation client with controlled HTTP responses.
+It verifies actionable feedback for class assignments, a separate request failure, keyboard dismissal, no duplicate error toast, and a successful retry.
 
 Start the backend bridge using the command in the [backend testing guide](../../../Shikshamitra-BE/docs/modules/institute-setup/testing.md) before the Vite fixture. The fixture at `http://127.0.0.1:4321` uses the production grid, ClassForm, LoadSession, session cache and RTK Query. Shift and standard requests go to the real ABP HTTP pipeline in the bridge; authentication, permissions and school context are synthetic. It never writes to QA/Staging.
 
@@ -124,6 +145,10 @@ The automated run expects a freshly started bridge: DDVS has four shifts, Swamin
 The existing shift form emits React warnings about nested block elements inside a paragraph. This is an unrelated baseline markup issue; the isolation checks distinguish these warnings from uncaught runtime exceptions.
 
 ## Room form
+
+For Rooms deletion, verify Undo restores the row without sending DELETE.
+After Undo expires, the room remains pending until the server responds.
+A dependency error restores the row without success feedback, and only a confirmed deletion in the current session produces a success notice.
 
 Capacity regressions in `room-capacity.test.tsx` and `room-capacity-race.test.tsx` use the real forms, Redux and RTK Query with controlled HTTP responses. They cover immediate full-floor feedback, blocked native submission, permission-aware building editing, save/cancel/failure recovery, retained room details, same-floor room edits, unchanged full limits, refresh retry and server conflicts. Start the synthetic browser fixture with `node --require ./src/test/patch-vite-windows-net-use.cjs node_modules/vite/bin/vite.js --config e2e/fixtures/room-capacity/vite.config.mts`; it uses synthetic HTTP data and never writes school records. Run the focused Playwright spec in `e2e/institute-setup/room-capacity.spec.ts`, then finish with the Codex in-app browser. Keep evidence in ignored `.artifacts/room-capacity/`. This does not establish deployed backend acceptance.
 

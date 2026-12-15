@@ -125,6 +125,38 @@ it('waits for a successful save before resetting or closing and locks Cancel whi
   await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1));
 });
 
+it('reviews a new adjustment before submitting and keeps the draft when dismissed', async () => {
+  state.eligibility = {
+    currentData: { totalAdjustable: 100, feeHeads: [{ feeHeadId: 'head', months: [{ dueFeeId: 'june', adjustable: 100, kind: 2, outstandingAmount: 100 }] }] },
+  };
+  const onSubmit = vi.fn().mockResolvedValue(undefined);
+  render(
+    <AdjustmentForm
+      requireConfirmation
+      hideStudentInfoForm
+      initialData={{
+        studentId: 'student',
+        studentName: 'Example Student',
+        remarks: 'QA adjustment',
+        feeHeadRefunds: [{ feeHeadId: 'head', months: [{ month: 'June 2026', dueFeeId: 'june', amount: '25' }] }],
+      }}
+      onSubmit={onSubmit}
+      onCancel={vi.fn()}
+    />
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  expect(await screen.findByRole('dialog', { name: 'Submit Adjustment?' })).toBeVisible();
+  expect(screen.getByText('Example Student')).toBeVisible();
+  expect(screen.getByText(/June 2026/)).toHaveTextContent(/25\.00.*75\.00/);
+  expect(onSubmit).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+  expect(screen.getByRole('textbox', { name: /remarks/i })).toHaveValue('QA adjustment');
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  await screen.findByRole('dialog', { name: 'Submit Adjustment?' });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm adjustment' }));
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+});
+
 it('keeps the entered source and remarks after a rejected save so the user can retry', async () => {
   state.eligibility = {
     currentData: { totalAdjustable: 100, feeHeads: [{ months: [{ adjustable: 100 }] }] },

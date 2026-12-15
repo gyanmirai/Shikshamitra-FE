@@ -6,6 +6,7 @@ import { saveUnicodeTablePdf } from './pdf-export';
 import { parseTableDate, getExportableColumns, extractTextFromReactNode } from './utils';
 
 import type { IData, IColumn } from './types';
+import type { WorkbookCell } from './table-workbook';
 
 type TableExportArgs = {
   format: string;
@@ -15,7 +16,17 @@ type TableExportArgs = {
   tableTitle: ReactNode;
   context?: string[];
   beforeDownload?: () => void;
+  excelWorkerSignal?: AbortSignal;
 };
+
+function yieldToBrowser(): Promise<void> {
+  const { scheduler } = globalThis as typeof globalThis & {
+    scheduler?: { yield?: () => Promise<void> };
+  };
+  return scheduler?.yield?.() ?? new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
 
 export function formatExportTimestamp(date = new Date()): string {
   const dateLabel = date.toLocaleDateString('en-GB', {
@@ -128,6 +139,30 @@ function downloadTableFile(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(href), 0);
 }
 
+async function prepareWorkbookRows(
+  rows: IData[],
+  formatRow: (row: IData) => WorkbookCell[],
+  signal: AbortSignal,
+  assertCurrent?: () => void
+) {
+  const typedRows: WorkbookCell[][] = [];
+  signal.throwIfAborted();
+  assertCurrent?.();
+  let yieldAt = performance.now() + 8;
+  for (let index = 0; index < rows.length; index += 1) {
+    typedRows.push(formatRow(rows[index]));
+    if (performance.now() >= yieldAt) {
+      // Let Cancel and browser input run during cell formatting.
+      // eslint-disable-next-line no-await-in-loop
+      await yieldToBrowser();
+      signal.throwIfAborted();
+      assertCurrent?.();
+      yieldAt = performance.now() + 8;
+    }
+  }
+  return typedRows;
+}
+
 export async function exportTable({
   format,
   columns,
@@ -136,6 +171,7 @@ export async function exportTable({
   tableTitle,
   context = [],
   beforeDownload,
+  excelWorkerSignal,
 }: TableExportArgs): Promise<void> {
   beforeDownload?.();
   if (format === 'print') {
@@ -155,10 +191,13 @@ export async function exportTable({
   const head = exportColumns.map((column) =>
     typeof column.label === 'string' ? column.label : column.id
   );
-  const body = rows.map((row) => exportColumns.map((column) => getCellValueForExport(row, column)));
+  const formatRowsAsText = () =>
+    rows.map((row) => exportColumns.map((column) => getCellValueForExport(row, column)));
 
   if (format === 'csv') {
-    const csv = [head, ...body].map((row) => row.map(escapeCsvCell).join(',')).join('\r\n');
+    const csv = [head, ...formatRowsAsText()]
+      .map((row) => row.map(escapeCsvCell).join(','))
+      .join('\r\n');
     beforeDownload?.();
     downloadTableFile(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }), `${title}.csv`);
     return;
@@ -171,59 +210,26 @@ export async function exportTable({
   ];
 
   if (format === 'pdf') {
-    await saveUnicodeTablePdf({ title, head, body, context: details }, beforeDownload);
+    await saveUnicodeTablePdf(
+      { title, head, body: formatRowsAsText(), context: details },
+      beforeDownload
+    );
     return;
   }
 
   if (format === 'excel') {
-    const XLSX = await import('xlsx');
-    const worksheet = XLSX.utils.aoa_to_sheet(
-      [
-        head,
-        ...rows.map((row) =>
-          exportColumns.map((column) => getTypedCellValueForExport(row, column))
-        ),
-      ],
-      { cellDates: true }
-    );
-    worksheet['!autofilter'] = {
-      ref: XLSX.utils.encode_range({
-        s: { r: 0, c: 0 },
-        e: { r: rows.length, c: Math.max(0, head.length - 1) },
-      }),
-    };
-    worksheet['!cols'] = head.map((label) => ({
-      wch: Math.min(45, Math.max(16, label.length + 3)),
-    }));
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Data');
-    XLSX.utils.book_append_sheet(
-      workbook,
-      XLSX.utils.aoa_to_sheet([[title], ...details.map((line) => [line])]),
-      'Details'
-    );
-    // SheetJS CE does not serialize frozen panes; amend its own OOXML archive.
-    const archive = XLSX.CFB.read(
-      new Uint8Array(XLSX.write(workbook, { type: 'array', bookType: 'xlsx' })),
-      { type: 'array' }
-    );
-    const sheetPath = archive.FullPaths.find((name: string) =>
-      name.endsWith('/xl/worksheets/sheet1.xml')
-    );
-    if (!sheetPath)
-      throw new Error('The Excel worksheet could not be prepared. Try exporting again.');
-    const entry = XLSX.CFB.find(archive, sheetPath);
-    const xml = new TextDecoder().decode(entry.content);
-    const frozenColumns = Math.min(2, exportColumns.length);
-    const view = `<sheetView workbookViewId="0"><pane xSplit="${frozenColumns}" ySplit="1" topLeftCell="${XLSX.utils.encode_cell({ r: 1, c: frozenColumns })}" activePane="bottomRight" state="frozen"/></sheetView>`;
-    XLSX.CFB.utils.cfb_add(
-      archive,
-      sheetPath,
-      new TextEncoder().encode(
-        xml.replace(/<sheetViews>[\s\S]*?<\/sheetViews>/, `<sheetViews>${view}</sheetViews>`)
-      )
-    );
-    const bytes = new Uint8Array(XLSX.CFB.write(archive, { type: 'array', fileType: 'zip' }));
+    const workbook = { head, title, details };
+    const formatRow = (row: IData) =>
+      exportColumns.map((column) => getTypedCellValueForExport(row, column));
+    let bytes: ArrayBuffer;
+    if (excelWorkerSignal) {
+      const { renderTableWorkbook } = await import('./table-workbook-render');
+      const typedRows = await prepareWorkbookRows(rows, formatRow, excelWorkerSignal, beforeDownload);
+      bytes = await renderTableWorkbook({ ...workbook, rows: typedRows }, excelWorkerSignal);
+    } else {
+      const { writeTableWorkbook } = await import('./table-workbook');
+      bytes = writeTableWorkbook({ ...workbook, rows: rows.map(formatRow) });
+    }
     beforeDownload?.();
     downloadTableFile(
       new Blob([bytes], {

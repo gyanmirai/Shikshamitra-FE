@@ -1,3 +1,5 @@
+import type { ConcessionStatusType } from 'src/enums/concession-status-type';
+
 export interface FeeHead {
   feeHeadId: string;
   feeHeadName: string;
@@ -228,6 +230,15 @@ export interface ConcessionApplication {
   createdAt: string;
   concurrencyStamp: string;
   availableActions: string[];
+}
+
+export interface ConcessionTypeUsageRequest {
+  id: string;
+  studentName: string;
+  grNumber?: string;
+  status: ConcessionStatusType;
+  statusName: string;
+  createdAt: string;
 }
 
 export interface ConcessionApplicationsResponse {

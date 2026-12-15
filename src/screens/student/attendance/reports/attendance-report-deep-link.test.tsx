@@ -114,6 +114,17 @@ it('uses the digest year, placement, and full week in the report request', async
   expect(screen.getByRole('checkbox', { name: 'Below school target only' })).not.toBeChecked();
 });
 
+it('preserves the all-assigned-class trend population instead of defaulting to the first board and medium', async () => {
+  route.search = `year=${linkedYearId}&from=2026-11-23&to=2026-11-29&assignedOnly=1&belowTarget=1`;
+  renderReport();
+  await waitFor(() => expect(reports).toEqual([{
+    academicYearId: linkedYearId, startDate: '2026-11-23', endDate: '2026-11-29',
+    belowTargetOnly: 'true', assignedClassesOnly: 'true', skipCount: '0', maxResultCount: '50',
+  }]));
+  expect(screen.getByText('My assigned classes')).toBeVisible();
+  expect(screen.getByRole('checkbox', { name: 'Below school target only' })).toBeChecked();
+});
+
 it.each([headerYearId, linkedYearId])(
   'opens a digest outside the default board-list page when the header year is %s',
   async (currentYearId) => {

@@ -35,7 +35,8 @@ export function LessonPlanTextInput({
       name={field}
       placeholder={placeholder}
       size="small"
-      label={field === 'topic' ? `${label} *` : label}
+      label={label}
+      required={field === 'topic'}
       value={value}
       onChange={(event) => onChange(event.target.value)}
       onBlur={onBlur}

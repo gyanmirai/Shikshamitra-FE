@@ -49,9 +49,10 @@ export function NotificationDraftPreview({ event, values, academicMediumId, iden
 
   return (
     <Stack gap={1.5} aria-live="polite">
-      <Typography variant="caption" color="text.secondary">Draft preview with sample data</Typography>
       {!command ? (
-        <Typography variant="body2" color="text.secondary">Enter a valid subject and message to see the preview.</Typography>
+        <Typography variant="body2" color="text.secondary">
+          Complete the required delivery fields and enter a valid message to see a sample.
+        </Typography>
       ) : !current || result.isLoading ? (
         <CircularProgress size={20} aria-label="Loading draft preview" />
       ) : result.isError ? (

@@ -2,7 +2,6 @@ import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots
 import type { AdmissionWorkflow } from 'src/redux/student/admissions/admission-workflows-api';
 
 import { GlobalIcons } from 'src/utils/icons';
-import { useResponsive } from 'src/hooks/use-responsive';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 
 import { isAdmissionWorkflowPublishable } from '../workflow-access';
@@ -47,8 +46,6 @@ export function WorkflowRowActions({
   onDelete,
   onPublish,
 }: Props) {
-  const isMobile = useResponsive('down', 'sm');
-  const directActionLimit = 2;
   const actions: AdaptiveThreeDotsAction[] = [];
   const showPublish = Boolean(canPublish && isAdmissionWorkflowPublishable(workflow.status));
   const deleteAction: AdaptiveThreeDotsAction = {
@@ -56,14 +53,13 @@ export function WorkflowRowActions({
     label: 'Delete',
     ariaLabel: `Delete ${workflow.name}`,
     icon: GlobalIcons.delete,
-    color: workflow.status === 0 ? 'error.main' : 'text.disabled',
-    disabled: workflow.status !== 0,
+    color: 'error.main',
     onClick: onDelete,
   };
   if (showPublish)
     actions.push({
       id: 'publish',
-      label: 'Publish',
+      label: workflow.version > 1 ? 'Review changes' : 'Publish',
       icon: 'mdi:publish',
       loading: publishing,
       onClick: onPublish,
@@ -75,7 +71,7 @@ export function WorkflowRowActions({
       icon: 'mdi:archive-arrow-up-outline',
       onClick: onReopen,
     });
-  if (canEdit)
+  if (canEdit && !(canCreateVersion && workflow.status === 1))
     actions.push({
       id: 'edit',
       label: 'Edit',
@@ -87,12 +83,11 @@ export function WorkflowRowActions({
         : 'Only Draft and Validated Workflows Can Be Edited.',
       onClick: onEdit,
     });
-  if (canDelete && !showPublish) actions.push(deleteAction);
-  if (canDelete && showPublish) actions.push(deleteAction);
+  if (canDelete && workflow.status === 0) actions.push(deleteAction);
   if (canCreateVersion && [1, 2, 7].includes(workflow.status))
     actions.push({
       id: 'new-version',
-      label: 'Create New Version',
+      label: workflow.status === 1 ? 'Edit stages' : 'Create New Version',
       icon: 'mdi:file-plus-outline',
       loading: creatingVersion,
       onClick: onCreateVersion,
@@ -105,12 +100,13 @@ export function WorkflowRowActions({
       color: 'warning.main',
       onClick: onArchive,
     });
+  if (canDelete && workflow.status !== 0) actions.push(deleteAction);
 
   return (
     <AdaptiveThreeDotsActions
       placement="right-top"
       moreLabel="More actions"
-      directActionLimit={directActionLimit}
+      directActionLimit={3}
       collapseOnOverflow={false}
       sx={{
         justifyContent: 'flex-start',

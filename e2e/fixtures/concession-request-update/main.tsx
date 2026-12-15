@@ -99,8 +99,8 @@ function Fixture() {
         'other-type',
       ].includes(mode) && (
         <Typography variant="body2">
-          History does not block School concession in this academic year. Select both eligible fees
-          to request ₹1,000, or save a draft.
+          History does not block School concession in this academic year. The policy includes both
+          eligible fees automatically for the ₹1,000 request.
         </Typography>
       )}
       {outcome && <Alert severity="success">{outcome}</Alert>}

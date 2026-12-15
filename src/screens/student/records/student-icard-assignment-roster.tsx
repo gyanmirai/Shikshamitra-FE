@@ -444,7 +444,6 @@ export default function StudentICardAssignmentRoster({
                 variant="contained"
                 color="inherit"
                 startIcon={<Iconify icon={GlobalIcons.eye} />}
-                loadingPosition="start"
                 loading={previewing}
                 disabled={!canProcess}
                 onClick={startPreview}
@@ -558,7 +557,6 @@ export default function StudentICardAssignmentRoster({
                   variant="outlined"
                   color="inherit"
                   startIcon={<Iconify icon={GlobalIcons.printer} />}
-                  loadingPosition="start"
                   loading={exporting}
                   disabled={!canProcess}
                   onClick={downloadSheet}

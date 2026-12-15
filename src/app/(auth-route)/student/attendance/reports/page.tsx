@@ -1,6 +1,5 @@
-import React from 'react';
-import AttendanceReportScreen from 'src/screens/student/attendance/reports';
+import AttendanceReportsWorkspace from 'src/screens/student/attendance/reports/attendance-reports-workspace';
 
-const AttendanceReport = () => <AttendanceReportScreen />;
+const AttendanceReport = () => <AttendanceReportsWorkspace />;
 
 export default AttendanceReport;

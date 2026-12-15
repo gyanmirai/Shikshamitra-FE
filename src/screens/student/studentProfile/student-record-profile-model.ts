@@ -254,6 +254,59 @@ export function visibleRegistrationSections(
 
 const TECHNICAL_FIELDS =
   /^(id|studentId|studentEnrollmentId|tenantId|concurrencyStamp|extraProperties|creationTime|creatorId|lastModificationTime|lastModifierId|isDeleted|deleterId|deletionTime|profilePictureUrl|photoBlobName|formNumber|inquiryPreferenceId|academicMediumId|standardId|divisionId)$/;
+
+export function pendingRegistrationFields(
+  source: RecordRegistrationSource,
+  values = source.currentValues
+) {
+  if (!source.definition || source.definition.id === source.formDefinitionId) return [];
+  const editable = new Set(source.formEditableFieldCodes);
+  const missingValues = visibleRegistrationSections(
+    { ...source, currentValues: values },
+    false,
+    false,
+    true
+  ).flatMap(({ section, entryIndex, fields }) => {
+    const row = profileRuleValues(profileSectionRowValues(section, values, entryIndex));
+    return fields
+      .filter(
+        ({ field, value }) =>
+          editable.has(field.code) &&
+          !field.readOnly &&
+          !source.formMaskedFieldCodes?.includes(field.code) &&
+          !hasProfileValue([7, 11].includes(field.fieldType) ? decodeProfileValue(value) : value) &&
+          (field.required ||
+            Boolean(field.requiredRuleJson && isAdmissionRuleVisible(field.requiredRuleJson, row)))
+      )
+      .map(({ field }) => ({
+        code: field.code,
+        sectionId: section.id,
+        entryIndex,
+        id: `record-detail-${source.submissionId}-${field.code}-${entryIndex ?? 'single'}`,
+      }));
+  });
+  const missingEntries = source.definition.sections
+    .filter(
+      (section) =>
+        section.isRepeatable &&
+        (section.minEntries ?? 0) >
+          Math.max(
+            0,
+            ...section.fields.map((field) => typedRepeatableValues(values[field.code]).length)
+          ) &&
+        section.fields.some((field) => editable.has(field.code)) &&
+        section.fields.every((field) => field.fieldType === 12 || editable.has(field.code)) &&
+        isAdmissionRuleVisible(section.stepVisibilityRuleJson, profileRuleValues(values)) &&
+        isAdmissionRuleVisible(section.visibilityRuleJson, profileRuleValues(values))
+    )
+    .map((section) => ({
+      code: section.code,
+      sectionId: section.id,
+      entryIndex: undefined,
+      id: `record-detail-${source.submissionId}-${section.id}-add`,
+    }));
+  return [...missingValues, ...missingEntries];
+}
 export function structuredProfileEntries(
   data?: Record<string, unknown> | null
 ): { label: string; value: string }[] {

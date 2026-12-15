@@ -6,24 +6,28 @@ import { Stack, Typography } from '@mui/material';
 import { formatNumber } from 'src/utils/formate_number';
 import { FormSectionCard } from 'src/components/form-section-card';
 
-export function AssignmentStructureSection({ children }: { children: ReactNode }) {
+type AssignmentSectionProps = { children: ReactNode; collapsible?: boolean; expandOnError?: boolean };
+
+export function AssignmentStructureSection({ children, ...sectionProps }: AssignmentSectionProps) {
   return (
     <FormSectionCard
       title="Fee Structure"
       icon="mdi:file-document-outline"
       descriptionTooltip="Choose a published fee structure for this academic year."
+      {...sectionProps}
     >
       {children}
     </FormSectionCard>
   );
 }
 
-export function AssignmentProrationSection({ children }: { children: ReactNode }) {
+export function AssignmentProrationSection({ children, ...sectionProps }: AssignmentSectionProps) {
   return (
     <FormSectionCard
       title="Fee Proration"
       icon="mdi:calendar-range"
       descriptionTooltip="Finance uses the actual joining date and the fee-head rules when calculating the fees."
+      {...sectionProps}
     >
       {children}
     </FormSectionCard>
@@ -60,12 +64,13 @@ export function AssignmentStructureFacts({
   );
 }
 
-export function AssignmentFeesAndDatesSection({ children }: { children: ReactNode }) {
+export function AssignmentFeesAndDatesSection({ children, ...sectionProps }: AssignmentSectionProps) {
   return (
     <FormSectionCard
       title="Fees & Dates"
       icon="mdi:format-list-checks"
       descriptionTooltip="Review included fee heads and enter amounts and service dates where permitted."
+      {...sectionProps}
     >
       {children}
     </FormSectionCard>

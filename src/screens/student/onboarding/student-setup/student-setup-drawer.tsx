@@ -7,10 +7,10 @@ import type {
 } from 'src/redux/student/onboarding/student-onboarding-types';
 
 import Link from 'next/link';
-import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { useTabs } from 'src/hooks/use-tabs';
 import { Label } from 'src/components/label';
+import { LoadingButton } from 'src/components/loading-button';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
@@ -1171,7 +1171,7 @@ export default function StudentSetupDrawer({
         )}
       </Scrollbar>
 
-      {!isAppLoginTask && (
+      {!detailsOnly && !isAppLoginTask && (
         <>
           <Divider />
           <Stack
@@ -1187,7 +1187,7 @@ export default function StudentSetupDrawer({
               bgcolor: 'background.paper',
             }}
           >
-            {!detailsOnly && activeStudent.source !== 'onboarding-case' && (
+            {activeStudent.source !== 'onboarding-case' && (
               <Typography variant="caption" color="text.secondary" sx={{ flex: 1 }}>
                 This record has no onboarding case, so activation is unavailable.
               </Typography>
@@ -1225,8 +1225,7 @@ export default function StudentSetupDrawer({
                   Confirm fee structure
                 </Button>
               )}
-              {!detailsOnly &&
-                taskView === 'readiness' &&
+              {taskView === 'readiness' &&
                 activeStudent.backendStatus !== 4 &&
                 activeStudent.backendStatus !== 5 && (
                   <LoadingButton

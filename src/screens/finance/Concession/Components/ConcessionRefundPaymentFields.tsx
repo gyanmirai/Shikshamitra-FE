@@ -15,6 +15,7 @@ import CashRefundRouting from '../../feeRefund/Components/CashRefundRouting';
 import {
   isValidConcessionRecipient,
   getConcessionRecipientFields,
+  getConcessionRefundBlockerMessage,
   getConcessionRefundMethodOptions,
 } from './concessionRefundPayment';
 
@@ -72,7 +73,7 @@ export default function ConcessionRefundPaymentFields({
         )}
       </Box>
       {impact.refundBlocker ? (
-        <Alert severity="error">{impact.refundBlocker}</Alert>
+        <Alert severity="error">{getConcessionRefundBlockerMessage(impact.refundBlocker)}</Alert>
       ) : (
         <>
           {!options.length ? (

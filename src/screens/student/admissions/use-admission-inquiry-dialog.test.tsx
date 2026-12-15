@@ -223,6 +223,7 @@ it.each(['guardian', 'father', 'mother'] as const)(
             availability: { canCreateInquiry: true },
             policy: null,
             form: {
+              id: 'loaded-inquiry-v1',
               sections: [
                 {
                   fields: [
@@ -315,7 +316,11 @@ it.each(['guardian', 'father', 'mother'] as const)(
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(duplicateChecks).toBe(1);
     expect(submitted).toHaveLength(1);
-    expect(submitted[0]).toMatchObject({ guardianPhone: '9876543210', phone: '9876543210' });
+    expect(submitted[0]).toMatchObject({
+      expectedInquiryFormId: 'loaded-inquiry-v1',
+      guardianPhone: '9876543210',
+      phone: '9876543210',
+    });
   }
 );
 

@@ -1,4 +1,4 @@
-import type { IdentityCardPhotoEdit } from 'src/components/identity-card-designer/types';
+import type { IdentityCardPhotoEdit, IdentityCardTextFitIssue } from 'src/components/identity-card-designer/types';
 import type { IdentityChoices, IdentityContext, IdentitySelection } from 'src/screens/setting/school-identity/types';
 
 import { api } from 'src/redux/service';
@@ -92,6 +92,10 @@ export const studentRecordDocumentsApi = api.injectEndpoints({
     getRecordIdPhoto: builder.query<IdentityCardPhotoEdit, string>({ query: studentId => `/students/records/ids/photos/${encodeURIComponent(studentId)}`, transformResponse: unwrap<IdentityCardPhotoEdit>, keepUnusedDataFor: 0 }),
     saveRecordIdTemplate: builder.mutation<IdCardTemplate, IdCardTemplate>({ query: body => ({ url: '/students/records/ids/templates', method: 'PUT', body }), transformResponse: unwrap<IdCardTemplate>, invalidatesTags: (_result, error) => error ? [] : [...documentTags, iCardAssignmentTag] }),
     getRecordIdTemplates: builder.query<IdCardTemplate[], void>({ query: () => '/students/records/ids/templates/list', transformResponse: unwrap<IdCardTemplate[]>, providesTags: documentTags }),
+    checkRecordIdTemplateTextFit: builder.mutation<IdentityCardTextFitIssue[], Partial<IdCardTemplate>>({
+      query: body => ({ url: '/students/records/ids/templates/text-fit', method: 'POST', body }),
+      transformResponse: unwrap<IdentityCardTextFitIssue[]>,
+    }),
     createRecordIdTemplate: builder.mutation<IdCardTemplate, IdCardTemplate>({ query: body => ({ url: '/students/records/ids/templates', method: 'POST', body }), transformResponse: unwrap<IdCardTemplate>, invalidatesTags: (_result, error) => error ? [] : documentTags }),
     updateRecordIdTemplate: builder.mutation<IdCardTemplate, { id: string; body: IdCardTemplate }>({ query: ({ id, body }) => ({ url: `/students/records/ids/templates/${id}`, method: 'PUT', body }), transformResponse: unwrap<IdCardTemplate>, invalidatesTags: (_result, error) => error ? [] : [...documentTags, iCardAssignmentTag] }),
     deleteRecordIdTemplate: builder.mutation<void, string>({ query: id => ({ url: `/students/records/ids/templates/${id}`, method: 'DELETE' }), invalidatesTags: (_result, error) => error ? [] : documentTags }),
@@ -117,6 +121,7 @@ export const studentRecordDocumentsApi = api.injectEndpoints({
 export const { useGetRecordCertificateTemplateQuery, useSaveRecordCertificateTemplateMutation, usePreviewRecordCertificateMutation, useIssueRecordCertificateMutation, useExportRecordIdsMutation, useGetRecordCertificateHistoryQuery, useGetRecordIdTemplateQuery, useSaveRecordIdTemplateMutation, useGetRecordIdTemplatesQuery, useCreateRecordIdTemplateMutation, useUpdateRecordIdTemplateMutation, useDeleteRecordIdTemplateMutation, usePreviewRecordIdsMutation, useIssueRecordIdsMutation, useGetRecordIdHistoryQuery, useDownloadRecordDocumentMutation, useReprintRecordDocumentMutation, useVoidRecordDocumentMutation, useDuplicateRecordCertificateMutation, useGetRecordGuardianLinksQuery, useGetRecordGuardianReviewsQuery, useGetRecordGuardianCandidateQuery, useResolveRecordGuardianReviewMutation } = studentRecordDocumentsApi;
 
 export const { useGetRecordCertificateBatchesQuery, useGetRecordCertificateBatchQuery } = studentRecordDocumentsApi;
+export const { useCheckRecordIdTemplateTextFitMutation } = studentRecordDocumentsApi;
 export const { useGetRecordIdPhotoQuery, useLazyGetRecordIdPhotoQuery } = studentRecordDocumentsApi;
 export const { useGetRecordCertificateQuery, useLazyGetRecordCertificateQuery } = studentRecordDocumentsApi;
 

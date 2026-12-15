@@ -3,7 +3,7 @@ module: hr
 domain: workflows
 content_type: Reference
 status: canonical
-updated_on: 2026-12-02
+updated_on: 2026-12-13
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -98,6 +98,8 @@ Submitted By, Organization, and Remarks remain available through Columns without
 View Calendar opens read-only Month, Week, and Agenda views with leave shown through its final day.
 The calendar uses the available desktop workspace height and scrolls within the calendar when needed.
 Failed calendar reads show a persistent Retry action for the currently visible date range.
+If a request's detail read fails, its dialog stays open and offers Retry for temporary errors.
+Unavailable requests show the access or availability message in place of the detail fields.
 The staff-profile leave tab retains its existing employee-specific history.
 
 Apply Leave reads the selected paid-type rule from the current staff/date policy preview for minimum notice, including zero-day and one-day rules. Keep candidate dates selectable: one date's notice requirement must not become a global calendar minimum that hides another date with a different effective policy. Validate the selected date only against its own resolved preview, refresh notice errors when that preview changes, and retain the no-past-date picker rule. Loading or failed previews remain submission prerequisites. Requested days and balance warnings are advisory estimates: the server validates the request-date policy and staff work calendar, including weekends and holidays. A local estimate must not block submission; server notice and balance errors stay attached to the draft.
@@ -145,6 +147,9 @@ Review stays mounted while moving through finalization steps, so returning to it
 Salary preview uses the complete unsaved PF/ESIC draft before staff creation. Missing-context responses explain how to review the draft and retry without losing entries or creating staff early.
 
 Staff Directory's Add Staff form opens Personal Information without fetching policy lists or requiring policy-management grants.
+Opening Add Staff requires the exact Staff Directory Add action.
+The row's Edit and Change Status actions require Staff Directory Edit.
+The Salary Structure shortcut follows the payroll editor's navigation and compensation access checks.
 Its profile photo is optional; a selected photo retains the 3MB form limit and is sent as the `ProfilePicture` multipart part.
 Saving a basic profile omits `policyOverride`; it uses backend effective-policy inheritance rather than creating an employee-specific assignment.
 Missing policy setup does not block profile entry. Payroll/activation readiness and explicit assignment remain separate authorized workflows.
@@ -188,6 +193,7 @@ The one-card preview clamps its position whenever the selected employee set shri
 ## School CPD and personal staff records
 
 The account menu can open a read-only personal attendance calendar and the current issued payslip for a selected month.
+My Attendance defaults to the current school date in Asia/Kolkata and uses that date as the picker limit.
 My Training displays the employee's records and any available outside claim or correction action.
 In School CPD, a coordinator can paste staff codes from a signed roster, resolve unmatched codes and preview the rows before saving.
 Removing the optional official-duty nomination reference clears the duty dates and the nomination selections for all attendees.
@@ -227,6 +233,12 @@ Teaching employees marked Absent or Half Day have an Arrange substitution row ac
 The shared quick-substitution drawer is also used from Academic teacher availability. It loads the saved attendance absence window, scoped published periods, and current substitute suggestions. Staff assign one period at a time; unavailable or partial-only candidates are disabled, failures preserve the selection for retry, and successful assignment refreshes period coverage without closing the drawer. Acknowledgement remains a separate state.
 Locked saved attendance may still be used to arrange cover. Approved-leave rows, non-teaching employees, Present/Pending rows, holidays, future dates, and dates outside the selected year do not offer this manual-attendance action. Approved-leave synchronization and batch assignment remain separate follow-up work.
 The device attendance screen starts with the current month and keeps the empty-state icon and message in the shared empty-state layout.
+Selecting a CSV or XLSX file opens a review with the payroll month found in the file, counts, per-row add or replace actions, and errors for skipped rows.
+The operator confirms the import explicitly before attendance records change.
+Cancel leaves attendance unchanged and allows the same file to be selected again.
+The server checks duplicate filenames in the file's payroll month, independently of the history filter.
+After confirmation, history switches to the imported month when a different month was selected.
+An expired or stale preview requires a new upload.
 Payslip content is keyed by both employee and payroll month, and a previous response is not rendered while a new selection is loading.
 An empty issued-document list opens availability guidance; access, server and network failures retain a distinct error and retry action.
 Percentage-based earning components list only valid earning-component dependencies and surface backend dependency errors on the component field.
@@ -290,6 +302,9 @@ Failures retain a Retry action, and navigation or changing month/year clears pen
 ### Run Payroll approval
 
 The register opens saved working rows and issued payroll for the selected month.
+If the direct lock response is interrupted, Run Payroll checks whether the finalization committed.
+While the result is still unknown, use Check lock result or Retry same lock to recover the exact confirmed submission.
+The register can be reopened to check finalized staff and issued payslips after leaving the workbench.
 Status and issue filters live in their table columns.
 The Staff, Payable days, Net pay and Variance columns support register sorting.
 Search, filters and sorting apply before pagination and carry through to the register export.
@@ -338,6 +353,8 @@ Work calendars prevent all seven days from becoming weekly offs and constrain ef
 The leave-policy impact drawer is read-only, and archive confirmation is a separate explicit action.
 Attendance advanced-rule disclosure preserves both draft values and the save payload; a separate cancelable reset lists the values it will replace with existing form defaults.
 Changing the selected work calendar preserves the explicit default-policy choice.
+The attendance and payroll policy editors, including those opened from HR Setup, enable the Default policy switch only with the Set Default grant.
+Editors without that grant can change other fields but cannot move an existing default policy to Draft.
 Dirty policy drawers and the leave editor use Keep editing / Discard changes for local dismissal while retaining existing navigation guards and save locks.
 Saved leave rules open separately from the qualitative impact checklist, whose affected-record measures remain Not calculated until an authoritative server assessment exists.
 Leave create/duplicate, edit, set-default and archive/restore controls use their exact existing action grants.
@@ -503,12 +520,20 @@ If creation is rejected because the template name is already used, the editor ex
 An empty earning catalogue or active ESIC policy list shows its actual prerequisite and the shared permission-gated setup link. Setup opens in a separate tab; explicit Refresh setup keeps the original form values and invalidates the previous preview.
 Catalogue load failures are distinct from successful empty results, and denied salary-component reads explain that salary template View access needs review. Unknown errors do not invent a setup prerequisite.
 Late responses for superseded inputs are ignored, calculation errors remain inline, and the preview expires after 30 minutes.
-Sample Calculation shows the sample earning and deduction breakdown, employer contributions, target difference, and statutory warnings.
+Salary preview shows full-month gross, employee deductions, take-home pay, and cost to school.
+The earning, deduction, and employer contribution lines give the basis and rate or rule, including applicable caps, exemptions, and rounding.
+The totals and individual lines also show their share of the entered monthly salary or CTC.
 The sample does not establish universal employee eligibility.
 Basic Information explains that the new version applies to future salary setups while existing employees remain pinned to their saved version.
 Template formulas override component-master formulas only when the template generates an employee salary structure.
-Template versions define a default salary basis, PF applicability, and PF rule.
-New templates default to Monthly cost to school (CTC); the backend derives the corresponding protection target.
+Add or remove the provident fund deduction to include or exclude PF in the template sample.
+Choose its Default PF rule in Statutory Defaults when the deduction is present.
+Search by rule name or code in both the template and staff salary editors.
+Choices are active rules in effect on the first day of the selected payroll month.
+An unavailable saved rule remains visible so it can be replaced deliberately.
+Professional Tax in salary previews and Run Payroll uses the rule active on that same day.
+School-level PF management and staff enrollment still determine staff applicability.
+Monthly cost to school (CTC) appears first as Recommended and is selected by default on new templates.
 One salary-basis selector determines the target and amount label; the backend derives the protection policy.
 Viewing or closing this help preserves the draft and preview, including in read-only mode.
 Fixed and percentage formulas keep an editable empty numeric value, while remainder and statutory formulas explicitly show that their value is calculated automatically.
@@ -529,6 +554,9 @@ The payroll overview, monthly payslips and salary-document periods read the sele
 Overview links into Run Payroll and Payslips, salary setup recovery and payroll breadcrumbs retain that month.
 Changing month drops the previous preview generation and page while preserving unrelated query fields.
 Reload and browser navigation restore the URL month; invalid month values fall back to the current month.
+
+Payroll Overview opens with its own navigation grant, and only the separate Run Payroll View grant enables monthly readiness reads and Refresh status.
+The overview links to payroll tasks and blocker recovery destinations only when the user can open them.
 
 Refresh status repeats the month lookup or reads the existing preview status and employee results without starting a calculation or replacing its review generation.
 The action remains unavailable while an initial lookup or generation is in progress.

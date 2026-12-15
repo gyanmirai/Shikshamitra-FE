@@ -31,7 +31,7 @@ const props = () => ({
   onReopen: vi.fn(),
 });
 
-it('keeps Publish visible before overflow and does not trigger the row click', () => {
+it('keeps Publish, Edit, and Delete direct without triggering row navigation', () => {
   const actions = props();
   const rowClick = vi.fn();
   render(
@@ -44,10 +44,8 @@ it('keeps Publish visible before overflow and does not trigger the row click', (
   expect(rowClick).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Edit Regular admission' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Clone as Draft' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-  expect(screen.queryByRole('menuitem', { name: 'Clone as Draft' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('menuitem', { name: 'View Usage' })).not.toBeInTheDocument();
-  expect(screen.getByRole('menuitem', { name: 'Delete Regular admission' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Delete Regular admission' })).toBeVisible();
 });
 
 it.each([0, 3, 5, 6] as const)('shows Publish for eligible status %s', (status) => {
@@ -63,4 +61,11 @@ it.each([1, 2, 4, 7] as const)('does not offer Publish for status %s', (status) 
 it('does not expose Publish without its existing manage permission', () => {
   render(<WorkflowRowActions {...props()} canPublish={false} />);
   expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
+});
+
+it('lets staff review deletion on a published workflow with Delete permission', () => {
+  const actions = props();
+  render(<WorkflowRowActions {...actions} workflow={{ ...workflow, status: 1 }} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Regular admission' }));
+  expect(actions.onDelete).toHaveBeenCalledOnce();
 });

@@ -13,7 +13,6 @@ export type EditorValues = {
   name: string;
   description: string;
   defaultSalaryBasis: SalaryBasis;
-  defaultPfApplicable: boolean;
   defaultPfRuleId: string;
   defaultEsiManagementMode: EsiManagementMode;
   defaultEsiPolicyId: string;
@@ -25,13 +24,17 @@ export const initialEditorValues = (template?: SalaryTemplate): EditorValues => 
   name: template?.name || '',
   description: template?.description || '',
   defaultSalaryBasis: template?.editableVersion.defaultSalaryBasis || 'EMPLOYER_COST',
-  defaultPfApplicable: template?.editableVersion.defaultPfApplicable || false,
   defaultPfRuleId: template?.editableVersion.defaultPfRuleId || '',
   defaultEsiManagementMode: template?.editableVersion.defaultEsiManagementMode || 'IN_PLATFORM',
   defaultEsiPolicyId: template?.editableVersion.defaultEsiPolicyId || '',
   defaultEsiExternalReason: template?.editableVersion.defaultEsiExternalReason || '',
   rules: template?.editableVersion.rules || [],
 });
+
+export const hasPfDeduction = (rules?: SalaryTemplateRule[]) =>
+  (rules ?? []).some(
+    (rule) => rule.lineKind === 'DEDUCTION' && rule.formulaType === 'EMPLOYEE_PROVIDENT_FUND'
+  );
 
 export const editorSchema = Yup.object({
   name: Yup.string()
@@ -40,8 +43,8 @@ export const editorSchema = Yup.object({
     .max(160, 'Template name must be 160 characters or fewer.'),
   description: Yup.string().trim().max(500, 'Description must be 500 characters or fewer.'),
   defaultSalaryBasis: Yup.string().required(),
-  defaultPfRuleId: Yup.string().when('defaultPfApplicable', {
-    is: true,
+  defaultPfRuleId: Yup.string().when('rules', {
+    is: hasPfDeduction,
     then: (schema) => schema.required('Choose the default PF rule.'),
   }),
   defaultEsiManagementMode: Yup.string().oneOf(['IN_PLATFORM', 'EXTERNAL']).required(),
@@ -77,9 +80,7 @@ export const editorSchema = Yup.object({
   ),
 });
 
-export const configurationIssues = (values: EditorValues) => {
-  const pfPresent = values.rules.some((rule) => rule.formulaType === 'EMPLOYEE_PROVIDENT_FUND');
-  return [
+export const configurationIssues = (values: EditorValues) => [
     ...getSaveIssues(values.rules),
     ...(values.defaultEsiManagementMode === 'IN_PLATFORM' && !values.defaultEsiPolicyId
       ? ['Choose an ESIC policy.']
@@ -87,11 +88,8 @@ export const configurationIssues = (values: EditorValues) => {
     ...(values.defaultEsiManagementMode === 'EXTERNAL' && !values.defaultEsiExternalReason.trim()
       ? ['Enter the external ESIC management reason.']
       : []),
-    ...(pfPresent && !values.defaultPfRuleId
+    ...(hasPfDeduction(values.rules) && !values.defaultPfRuleId
       ? ['Choose an active PF rule for the PF formula.']
-      : []),
-    ...(values.defaultPfApplicable && !pfPresent
-      ? ['Add a PF deduction when PF applies by default.']
       : []),
     ...values.rules
       .filter(
@@ -105,7 +103,6 @@ export const configurationIssues = (values: EditorValues) => {
       )
       .map(() => 'Choose an existing, different basis component.'),
   ];
-};
 
 export const configurationFeedback = (values: EditorValues) => {
   let fields: string[] = [];

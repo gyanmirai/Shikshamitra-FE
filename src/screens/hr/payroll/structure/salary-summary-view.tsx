@@ -149,6 +149,7 @@ type SalaryAmountsProps = {
   deductions: number | null;
   net: number | null;
   employerCost: number | null;
+  formatShare?: (amount: number) => string;
 };
 
 function SalaryAmounts({
@@ -156,6 +157,7 @@ function SalaryAmounts({
   deductions,
   net,
   employerCost,
+  formatShare,
   loading = false,
 }: SalaryAmountsProps & { loading?: boolean }) {
   return (
@@ -214,6 +216,11 @@ function SalaryAmounts({
             })}
           >
             {loading ? <Skeleton width="75%" /> : money(value)}
+            {!loading && value !== null && formatShare && (
+              <Typography component="span" variant="caption" color="text.secondary" display="block">
+                {formatShare(value)}
+              </Typography>
+            )}
           </Typography>
         </Box>
       ))}

@@ -7,8 +7,8 @@ import type {
 import { vi, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { studentPaths } from 'src/constants/student-menu';
+import { render, screen, waitFor } from '@testing-library/react';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { expectStudentErrorToast } from 'src/test/student-toast-test-fixture';
 
 import {
@@ -22,7 +22,12 @@ const mocks = vi.hoisted(() => ({
   retryCase: vi.fn(),
   retryFee: vi.fn(),
   retryHistory: vi.fn(),
+  recordsLinkPending: false,
   permissions: [] as Array<{ name: string; isGranted: boolean }>,
+}));
+vi.mock('next/link', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/link')>()),
+  useLinkStatus: () => ({ pending: mocks.recordsLinkPending }),
 }));
 vi.mock('react-redux', () => ({
   useSelector: (selector: (state: unknown) => unknown) =>
@@ -115,6 +120,7 @@ const renderSummary = (props = {}) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.recordsLinkPending = false;
   mocks.permissions = [{ name: 'Students.Onboarding.View', isGranted: true }];
   mocks.caseQuery.mockReturnValue({ currentData: onboardingCase, refetch: mocks.retryCase });
   mocks.feeQuery.mockReturnValue({
@@ -268,17 +274,10 @@ it('keeps saved-but-uncompleted fee selections distinct from confirmation', () =
   expect(screen.queryByText('Confirmed')).not.toBeInTheDocument();
 });
 
-it('preserves the guarded back action and disables onward navigation while the workspace is busy', () => {
-  const onBack = vi.fn();
-  const view = render(
-    <ApplicationFinalizedActions application={application} disabled onBack={onBack} />
-  );
-  expect(screen.getByRole('button', { name: 'Back to Applications' })).toBeDisabled();
+it('disables onward navigation while the workspace is busy', () => {
+  render(<ApplicationFinalizedActions application={application} disabled />);
   expect(screen.getByRole('button', { name: 'Continue Onboarding' })).toBeDisabled();
   expect(screen.queryByRole('link')).not.toBeInTheDocument();
-  view.rerender(<ApplicationFinalizedActions application={application} onBack={onBack} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Back to Applications' }));
-  expect(onBack).toHaveBeenCalledOnce();
 });
 
 it.each([0, 1, 2, 3, 6] as const)(
@@ -323,7 +322,7 @@ it('replaces both completed summary and footer navigation with the exact Student
   );
   view.unmount();
   render(<ApplicationFinalizedActions application={application} />);
-  expect(screen.getByText('Onboarding Completed')).toBeVisible();
+  expect(screen.queryByText('Onboarding Completed')).not.toBeInTheDocument();
   const recordsLink = screen.getByRole('link', { name: 'View in Student Records' });
   expect(recordsLink).toHaveAttribute('href', `${studentPaths.records.studentList}?student=student-1`);
   expect(recordsLink.querySelector('.MuiButton-startIcon')).toBeInTheDocument();
@@ -340,10 +339,28 @@ it('updates the action when the same case changes from in progress to completed'
   expect(screen.getByRole('link', { name: 'View in Student Records' })).toBeVisible();
 });
 
-it('keeps completion informational without Records access and locks the replacement while busy', () => {
+it('shows progress on the Records link during navigation and clears it when navigation settles', () => {
+  mocks.permissions.push({ name: 'Students.Records.StudentList.View', isGranted: true });
   mocks.caseQuery.mockReturnValue({ currentData: { ...onboardingCase, status: 4 } });
   const view = render(<ApplicationFinalizedActions application={application} />);
-  expect(screen.getByText('Onboarding Completed')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'View in Student Records' })).toBeVisible();
+  expect(screen.queryByText('Opening Student Records…')).not.toBeInTheDocument();
+  mocks.recordsLinkPending = true;
+  view.rerender(<ApplicationFinalizedActions application={application} />);
+  expect(screen.getByRole('status')).toHaveTextContent('Opening Student Records…');
+  expect(screen.getByRole('link', { name: 'View in Student Records' })).toHaveAttribute(
+    'href',
+    `${studentPaths.records.studentList}?student=student-1`
+  );
+  mocks.recordsLinkPending = false;
+  view.rerender(<ApplicationFinalizedActions application={application} />);
+  expect(screen.queryByText('Opening Student Records…')).not.toBeInTheDocument();
+});
+
+it('withholds the Records link without access and locks it while busy', () => {
+  mocks.caseQuery.mockReturnValue({ currentData: { ...onboardingCase, status: 4 } });
+  const view = render(<ApplicationFinalizedActions application={application} />);
+  expect(screen.queryByText('Onboarding Completed')).not.toBeInTheDocument();
   expect(screen.queryByRole('link')).not.toBeInTheDocument();
   mocks.permissions.push({ name: 'Students.Records.StudentList.View', isGranted: true });
   view.rerender(<ApplicationFinalizedActions application={application} disabled />);

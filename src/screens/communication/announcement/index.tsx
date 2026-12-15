@@ -1,7 +1,9 @@
 'use client';
 
+import type { RootState } from 'src/redux/store';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 
+import { useSelector } from 'react-redux';
 import { Box, Card } from '@mui/material';
 
 import AnnouncementForm from './components/AnnouncementForm';
@@ -11,7 +13,7 @@ import AnnouncementBreadcrumbs from './components/AnnouncementBreadcrumbs';
 import AnnouncementActionDialogs from './components/AnnouncementActionDialogs';
 import SchoolManagementViewDetails from './components/SchoolWiseDetails/SchoolManagementViewDetails';
 
-const Announcement = (props: TabComponentType) => {
+const AnnouncementWorkspace = () => {
   const { state, dialogs, handlers } = useAnnouncementLogic();
 
   return (
@@ -27,7 +29,7 @@ const Announcement = (props: TabComponentType) => {
       />
 
       {state.open ? (
-        <Card sx={{ height: '100%', boxShadow: 'var(--shadows-4)' }}>
+        <Card sx={{ flex: 1, minHeight: 0 }}>
           <AnnouncementForm
             initialValues={state.editingAnnouncement}
             isEdit={!!state.editingAnnouncement}
@@ -35,13 +37,15 @@ const Announcement = (props: TabComponentType) => {
           />
         </Card>
       ) : dialogs.viewDialog.value ? (
-        <Card sx={{ height: '100%', boxShadow: 'var(--shadows-4)' }}>
+        <Card sx={{ flex: 1, minHeight: 0 }}>
           <SchoolManagementViewDetails announcement={state.viewAnnouncement} />
         </Card>
       ) : (
         <AnnouncementTable
           data={state.announcementData?.data}
           isLoading={state.isLoading}
+          error={state.announcementError}
+          onRetry={handlers.refetchAnnouncements}
           setOpen={handlers.setOpen}
           onEdit={handlers.handleEdit}
           handleSwitchChange={handlers.handleSwitchChange}
@@ -70,6 +74,11 @@ const Announcement = (props: TabComponentType) => {
       />
     </Box>
   );
+};
+
+const Announcement = (_props: TabComponentType) => {
+  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
+  return <AnnouncementWorkspace key={academicYearId} />;
 };
 
 export default Announcement;

@@ -6,30 +6,6 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings';
 
 import FeeCollectionPreviewDialog from './FeeCollectionPreviewDialog';
-import { allocatePayment, summarizeFundedAllocations } from './paymentAllocationUtils';
-
-it('sums funded installments by fee head and omits unfunded fees', () => {
-  const fees = [
-    { dueFeeId: 'reg-june', feeHeadId: 'reg', period: '2026-06', dueAmount: 7493 },
-    { dueFeeId: 'reg-july', feeHeadId: 'reg', period: '2026-07', dueAmount: 7497 },
-    { dueFeeId: 'reg-august', feeHeadId: 'reg', period: '2026-08', dueAmount: 7497 },
-    { dueFeeId: 'tuition', feeHeadId: 'tuition', period: '2026-06', dueAmount: 9996 },
-  ];
-  expect(
-    summarizeFundedAllocations(
-      allocatePayment(fees, [], { reg: 'Registration Fee' }, 10000).allocatedRows
-    )
-  ).toEqual([
-    {
-      id: 'fee:reg',
-      name: 'Registration Fee',
-      periods: ['Jun 2026', 'Jul 2026'],
-      originalAmount: 14990,
-      paidAmount: 10000,
-      remainingAmount: 4990,
-    },
-  ]);
-});
 
 vi.mock('src/components/customDialog', () => ({
   default: ({ open, children }: any) => (open ? <div role="dialog">{children}</div> : null),
@@ -49,10 +25,10 @@ it('shows bank transfer evidence and records a provisional receipt from the same
           onConfirm,
           student: null,
           chargesData: [],
-          feeHeadMap: {},
+          feeHeadMap: { tuition: 'Tuition' },
           bankAccounts: [{ id: 'school-bank-id', name: 'SBI • 9384' }],
           formValues: {
-            selectedItems: [],
+            selectedItems: [{ feeHeadId: 'tuition', period: '2026-10', dueAmount: 250 }],
             charges: [],
             remarks: '',
             payment: {
@@ -81,4 +57,54 @@ it('shows bank transfer evidence and records a provisional receipt from the same
   expect(screen.queryByText(/Finance will verify this payment/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Record & issue provisional receipt' }));
   expect(onConfirm).toHaveBeenCalledOnce();
+});
+
+it.each(['Cash', 'UPI'])('shows the selected installment and charge separately for %s', (paymentMethod) => {
+  const onConfirm = vi.fn();
+  render(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <FeeCollectionPreviewDialog
+        {...({
+          open: true,
+          onClose: vi.fn(),
+          onConfirm,
+          student: { name: 'Example Student', grNumber: 'GR-000001' },
+          chargesData: [{ chargeId: 'annual-day', chargeName: 'Annual Day Participation', amount: 500, sourceType: 'Charge' }],
+          feeHeadMap: { tuition: 'Tuition' },
+          formValues: {
+            selectedItems: [{ dueFeeId: 'april-september', feeHeadId: 'tuition', period: '2026-09', installmentLabel: 'Apr 2026 – Sep 2026', dueAmount: 4000 }],
+            charges: ['annual-day'],
+            payment: { paymentMethod, amount: '4500', details: {} },
+          },
+        } as any)}
+      />
+    </ThemeProvider>
+  );
+  expect(screen.getByText('GR No. GR-000001')).toBeVisible();
+  expect(screen.getByRole('row', { name: /Tuition.*Apr 2026 – Sep 2026.*4,000.*4,000/ })).toBeVisible();
+  expect(screen.getByRole('row', { name: /Annual Day Participation.*Additional charge.*500.*500/ })).toBeVisible();
+});
+
+it('blocks confirmation when the reviewed amount exceeds the selected allocations', () => {
+  render(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <FeeCollectionPreviewDialog
+        {...({
+          open: true,
+          onClose: vi.fn(),
+          onConfirm: vi.fn(),
+          student: null,
+          chargesData: [],
+          feeHeadMap: { tuition: 'Tuition' },
+          formValues: {
+            selectedItems: [{ feeHeadId: 'tuition', period: '2026-09', dueAmount: 4000 }],
+            charges: [],
+            payment: { paymentMethod: 'Cash', amount: '4500', details: {} },
+          },
+        } as any)}
+      />
+    </ThemeProvider>
+  );
+  expect(screen.getByText(/500 unallocated/)).toBeVisible();
+  expect(screen.getByRole('button', { name: /Collect.*4,500/ })).toBeDisabled();
 });

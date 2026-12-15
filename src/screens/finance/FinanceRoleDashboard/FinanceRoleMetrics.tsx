@@ -7,6 +7,7 @@ import type {
 import { fNumber } from 'src/utils/format-number';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { Box, Stack, Alert, Typography } from '@mui/material';
+import { FormSectionCard } from 'src/components/form-section-card';
 import { DashboardCard } from 'src/components/dashboard-card/dashboard-card';
 import { financePaths, financePermissions } from 'src/constants/finance-menu';
 
@@ -36,7 +37,7 @@ export function MetricGrid({ metrics }: { metrics: Metric[] }) {
     <Box
       sx={{
         display: 'grid',
-        gap: 1,
+        gap: 1.5,
         gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 216px), 1fr))',
         overflowWrap: 'anywhere',
         ...dashboardNumberSx,
@@ -48,9 +49,9 @@ export function MetricGrid({ metrics }: { metrics: Metric[] }) {
           title={title}
           icon={icon}
           value={amount == null ? '—' : count ? fNumber(amount) : formatDashboardMoney(amount)}
-          density="compact"
+          density="overview"
           color="text.secondary"
-          bgColor="action.hover"
+          bgColor="background.neutral"
           description={amount == null ? (helper ?? 'Total unavailable') : helper}
           href={href}
         />
@@ -61,10 +62,11 @@ export function MetricGrid({ metrics }: { metrics: Metric[] }) {
 
 export function OverdueAging({ buckets }: { buckets?: FinanceDashboardAgingBucket[] }) {
   return (
-    <Stack component="section" aria-label="Overdue fee aging" spacing={1}>
-      <Typography component="h3" variant="subtitle2">
-        Overdue Fee Aging
-      </Typography>
+    <FormSectionCard
+      title="Overdue Fee Aging"
+      aria-label="Overdue fee aging"
+      icon="mdi:calendar-clock-outline"
+    >
       {buckets?.length ? (
         <MetricGrid
           metrics={buckets.map(({ minimumDaysOverdue, maximumDaysOverdue, outstanding }) => ({
@@ -81,7 +83,7 @@ export function OverdueAging({ buckets }: { buckets?: FinanceDashboardAgingBucke
           Overdue aging is unavailable.
         </Typography>
       )}
-    </Stack>
+    </FormSectionCard>
   );
 }
 

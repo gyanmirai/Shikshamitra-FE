@@ -1,5 +1,8 @@
 import type { PointerEvent } from 'react';
 
+import { useId } from 'react';
+import { useTheme } from '@mui/material/styles';
+
 import { handles } from './gesture-geometry';
 
 import type { Handle } from './gesture-geometry';
@@ -8,16 +11,20 @@ import type { IdentityCardElement } from '../types';
 export function CanvasSelection({
   element,
   selected,
+  error,
   scale,
   onBegin,
   onSelect,
 }: {
   element: IdentityCardElement;
   selected: boolean;
+  error?: string;
   scale: number;
   onBegin: (event: PointerEvent<SVGElement>, id: string, handle?: Handle) => void;
   onSelect: () => void;
 }) {
+  const theme = useTheme();
+  const descriptionId = useId();
   const { id, x, y, w, h, rotation = 0, locked } = element;
   const size = 9 / scale;
   return (
@@ -28,11 +35,13 @@ export function CanvasSelection({
         width={w}
         height={h}
         fill="transparent"
-        stroke={selected ? '#1877F2' : 'transparent'}
-        strokeWidth={1.5 / scale}
+        stroke={error ? theme.palette.error.main : selected ? '#1877F2' : 'transparent'}
+        strokeWidth={(error ? 2 : 1.5) / scale}
+        strokeDasharray={error ? `${4 / scale} ${2 / scale}` : undefined}
         role="button"
         tabIndex={0}
         aria-label={`Edit ${element.label || element.type}`}
+        aria-describedby={error ? descriptionId : undefined}
         onClick={(event) => {
           if (event.detail === 0) onSelect();
         }}
@@ -44,7 +53,9 @@ export function CanvasSelection({
         }}
         onPointerDown={(event) => onBegin(event, id)}
         style={{ cursor: locked ? 'not-allowed' : 'move' }}
-      />
+      >
+        {error && <desc id={descriptionId}>{error}</desc>}
+      </rect>
       {selected && !locked && (
         <>
           {handles.map((handle) => {

@@ -86,7 +86,6 @@ export type TransportDashboardSummary = {
   routeCapacityUsagePercent: number;
   missingRequiredDocuments: number;
   expiringComplianceItems: number;
-  feeRunsPendingFinancePost: number;
   routeCapacityUsage: TransportDashboardRouteUsage[];
   activeRouteOperations: TransportDashboardOperationRow[];
 };

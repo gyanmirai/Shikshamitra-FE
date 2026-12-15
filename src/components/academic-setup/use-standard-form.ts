@@ -69,6 +69,13 @@ export function useStandardForm({
         formik.setFieldError('name', problem.detail);
         formik.setFieldTouched('name', true, false);
       }
+      if (
+        problem.errorCode === 'ShikshaMitra.TenantSettings:DivisionRoomAlreadyAssigned' ||
+        problem.errorCode === 'ShikshaMitra.TenantSettings:DivisionRoomShiftRequired'
+      ) {
+        confirm.onFalse();
+        formik.setFieldError('shiftId', problem.detail);
+      }
     }
   };
   return { formik, confirm, saveStandard, isSaving: isCreating || isUpdating };

@@ -88,6 +88,7 @@ export interface FeeRefundRequestDto {
   // Student snapshot populated by the backend
   studentName: string;
   studentGrNo: number | null;
+  studentGrNumber?: string | null;
   studentRollNo: number | null;
   className: string | null;
   boardName: string | null;
@@ -500,14 +501,12 @@ export const feeRefundApi = financeModuleApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: [
-        financeModuleType.studentFeeAssignment,
-        financeModuleType.charges,
-        financeModuleType.feeRefund,
-        financeModuleType.feeDetails,
-        financeModuleType.feeCollection,
-        financeModuleType.accountPosting,
-      ],
+      invalidatesTags: (result, error) =>
+        error
+          ? []
+          : result?.refundMethod === 'Cash'
+            ? [...refundPayoutChangedTags, financeModuleType.cashManagement]
+            : refundPayoutChangedTags,
     }),
     failRefundPayout: builder.mutation<
       FeeRefundRequestDto,

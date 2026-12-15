@@ -145,6 +145,7 @@ export function InquiryOverviewForm({
             id: current.id,
             body: {
               admissionOfferingId: selectedOffering.id,
+              expectedInquiryFormId: form.id,
               boardId: values.boardId,
               mediumId: values.mediumId,
               standardId: values.standardId,
@@ -687,7 +688,6 @@ export function InquiryOverviewForm({
             size="small"
             variant="contained"
             startIcon={<Iconify icon="mdi:content-save-outline" width={16} aria-hidden />}
-            loadingPosition="start"
             loading={operationBusy || formik.isSubmitting || updateState.isLoading}
             disabled={
               readingPhoto ||

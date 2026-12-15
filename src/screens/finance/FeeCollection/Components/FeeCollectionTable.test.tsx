@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { FeeCollectionStatusType } from 'src/enums/fee-collection-type';
+import { formatNumber } from 'src/utils/formate_number';
 
 import FeeCollectionTable from './FeeCollectionTable';
 
@@ -51,6 +52,11 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
           totalFees: 43000,
           paidFees: 13224,
           refundAmount: 1500,
+          refundChargeAmount: 350,
+          refundedCharges: [
+            { name: 'Library fine', amount: 250 },
+            { name: 'Late Fee - Tuition', amount: 100 },
+          ],
           pendingFees: 29776,
           overdueFees: 3306,
           isFeeStructureAssigned: true,
@@ -59,6 +65,7 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
         {
           studentId: 'unassigned',
           studentName: 'Sara Hiren Akbari',
+          refundChargeAmount: 0,
           grNumber: '10096',
           totalFees: 0,
           paidFees: 0,
@@ -70,6 +77,7 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
         {
           studentId: 'paid',
           studentName: 'Paid Student',
+          refundChargeAmount: 0,
           totalFees: 40800,
           paidFees: 40800,
           pendingFees: 0,
@@ -80,6 +88,7 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
         {
           studentId: 'partly-overdue',
           studentName: 'Partly Overdue Student',
+          refundChargeAmount: 0,
           totalFees: 18000,
           paidFees: 6000,
           pendingFees: 12000,
@@ -90,6 +99,7 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
         {
           studentId: 'fully-overdue',
           studentName: 'Fully Overdue Student',
+          refundChargeAmount: 0,
           totalFees: 6000,
           paidFees: 0,
           pendingFees: 6000,
@@ -176,8 +186,8 @@ describe('Collections status', () => {
     );
     const totalRow = screen.getByText('Total', { exact: true }).closest('tr')!;
     expect(within(totalRow).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
-      'Total', '', '', '₹ 107,800', '₹ 0', '₹ 1,500',
-      '₹ 60,024', '₹ 47,776', '₹ 0', '—', '₹ 0', '', '',
+      'Total', '', '', formatNumber(107800, 'INR'), '₹ 0', '₹ 1,500',
+      '₹ 60,024', '₹ 47,776', '₹ 0', '—', '₹ 350', '₹ 0', '', '',
     ]);
   });
   it('shows refunds separately and keeps the requested financial column order', () => {
@@ -200,6 +210,7 @@ describe('Collections status', () => {
       'Pending Fees',
       'Total Charges',
       'Paid Charges',
+      'Refund Charge Amount',
       'Pending Charges',
       'Status',
       'Actions',
@@ -208,9 +219,11 @@ describe('Collections status', () => {
       screen.getByText('Future Installment Student').closest('tr')!
     ).getAllByRole('cell');
     expect(cells[headings.indexOf('Refund Amount')]).toHaveTextContent('₹ 1,500');
+    expect(cells[headings.indexOf('Refund Charge Amount')]).toHaveTextContent(/^₹ 350$/);
     expect(cells[headings.indexOf('Paid Fees')]).toHaveTextContent('₹ 13,224');
     const noRefund = within(screen.getByText('Paid Student').closest('tr')!).getAllByRole('cell');
     expect(noRefund[headings.indexOf('Refund Amount')]).toHaveTextContent('₹ 0');
+    expect(noRefund[headings.indexOf('Refund Charge Amount')]).toHaveTextContent('₹ 0');
   });
   it('displays No Fee Assigned separately from fully paid students and offers it as a filter', () => {
     render(

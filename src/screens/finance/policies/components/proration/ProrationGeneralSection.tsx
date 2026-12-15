@@ -1,6 +1,5 @@
 'use client';
 
-import { sanitizeFinanceName } from 'src/utils/finance-name';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { capitalizeWords } from 'src/utils/input-format';
@@ -53,7 +52,7 @@ export default function ProrationGeneralSection({
               onChange={(event) => {
                 formik.setFieldValue(
                   'policyName',
-                  capitalizeWords(sanitizeFinanceName(event.target.value))
+                  capitalizeWords(event.target.value)
                 );
               }}
               onBlur={formik.handleBlur}

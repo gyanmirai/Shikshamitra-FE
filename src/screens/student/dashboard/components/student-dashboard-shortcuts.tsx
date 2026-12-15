@@ -3,6 +3,7 @@ import type { StudentModuleDashboardLink } from 'src/redux/student/dashboard/stu
 import Link from 'next/link';
 import { Iconify } from 'src/components/iconify';
 import { Box, Stack, ButtonBase, Typography } from '@mui/material';
+import { attendanceLiveRegisterHref } from 'src/constants/attendance-report-links';
 import { DashboardSectionCard } from 'src/screens/academic/AcademicDashboard/Components/DashboardSectionCard';
 
 export default function StudentDashboardShortcuts({
@@ -30,7 +31,7 @@ export default function StudentDashboardShortcuts({
           <ButtonBase
             key={link.id}
             component={Link}
-            href={link.href}
+            href={attendanceLiveRegisterHref(link.href)}
             prefetch={false}
             sx={{
               p: 1.5,

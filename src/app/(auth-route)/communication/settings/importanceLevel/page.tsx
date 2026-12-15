@@ -1,6 +1,5 @@
-import React from 'react';
-import ImportanceLevelCreation from 'src/screens/communication/settings/ImportanceLevel';
+import CommunicationSettingPage from 'src/screens/communication/settings/CommunicationSetting';
 
-const page = () => <ImportanceLevelCreation />;
-
-export default page;
+export default function Page() {
+  return <CommunicationSettingPage kind="priorities" />;
+}

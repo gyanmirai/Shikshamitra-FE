@@ -1,6 +1,7 @@
 import type { NotificationInboxItem } from 'src/redux/communication/notification-self-api';
 
 import { studentPaths } from 'src/constants/student-menu';
+import { attendanceLiveRegisterHref } from 'src/constants/attendance-report-links';
 import { notificationRecordId } from 'src/redux/academic-notifications/delivery-adapters';
 import { studentLifecycleNotifications } from 'src/constants/student-lifecycle-notifications';
 
@@ -54,5 +55,9 @@ export function studentNotificationAction(item: NotificationInboxItem, safeLink:
     return { kind: 'link', label, href: null } as const;
   }
   url.searchParams.set('belowTarget', '1');
-  return { kind: 'link', label, href: `${url.pathname}${url.search}${url.hash}` } as const;
+  return {
+    kind: 'link',
+    label,
+    href: attendanceLiveRegisterHref(`${url.pathname}${url.search}${url.hash}`),
+  } as const;
 }

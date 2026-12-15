@@ -1,6 +1,7 @@
-import React from 'react';
-import VehicleTypeSettingScreen from 'src/screens/transport/settings/VehicleType';
+import type { LegacyVehicleSettingsPageProps } from 'src/screens/transport/settings/redirect-vehicle-setting';
 
-const VehicleTypeSetting = () => <VehicleTypeSettingScreen />;
+import { redirectVehicleSetting } from 'src/screens/transport/settings/redirect-vehicle-setting';
 
-export default VehicleTypeSetting;
+export default async function VehicleTypeSetting({ searchParams }: LegacyVehicleSettingsPageProps) {
+  return redirectVehicleSetting('vehicle', await searchParams);
+}

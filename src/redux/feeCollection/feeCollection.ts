@@ -38,6 +38,11 @@ export function buildFeeCollectionStudentFeeDetailsUrl(arg: StudentIdArg | undef
 
 // ─── V2 DTO Types (mirroring backend contracts) ──────────────────────────────
 
+export interface RefundedChargeSummary {
+  name: string;
+  amount: number;
+}
+
 export interface FeeCollectionSummaryItem {
   studentId: string | null;
   financeFeeAccountId?: string | null;
@@ -54,6 +59,9 @@ export interface FeeCollectionSummaryItem {
   totalCharges: number;
   /** Missing only for older/cached API responses; unavailable must not be displayed as zero. */
   paidCharges?: number | null;
+  /** Completed charge and late-fee refunds, net of reversals. */
+  refundChargeAmount?: number | null;
+  refundedCharges?: RefundedChargeSummary[];
   pendingCharges: number;
   totalConcessionAmount: number;
   isFeeStructureAssigned: boolean;
@@ -275,6 +283,7 @@ export interface FeeChargeDetail {
 
 export interface PaymentHistoryItem {
   paymentId: string;
+  collectionReference?: string | null;
   receiptNumber: string;
   date: string;
   amount: number;
@@ -288,6 +297,9 @@ export interface PaymentHistoryReceipt {
   receiptId: string;
   receiptNumber: string;
   scope: 'Fee' | 'Charge' | 'Combined';
+  isProvisional?: boolean;
+  linkedProvisionalReceiptId?: string | null;
+  linkedProvisionalReceiptNumber?: string | null;
   hasPdf: boolean;
 }
 
@@ -382,6 +394,7 @@ export interface CollectFeeOutput {
   chargeReceiptAmount?: number | null;
   id: string;
   receiptNumber: string;
+  collectionReference?: string | null;
   feeReceiptNumber?: string;
   feeReceiptPdfFileName?: string;
   chargeReceiptPdfFileName?: string;

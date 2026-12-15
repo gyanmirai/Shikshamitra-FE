@@ -484,7 +484,6 @@ export default function ReadOnlyConcessionApprovalView({
                 (!refreshCash && requiresRefund && !refundPayment))
             }
             loading={isBusy}
-            loadingPosition="start"
             sx={{ flexShrink: 0 }}
             onClick={handleAction}
           >

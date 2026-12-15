@@ -54,13 +54,14 @@ vi.mock('src/components/toast', () => ({
   },
 }));
 vi.mock('src/components/customizabaleTable', () => ({
-  default: ({ data, onServerPagination }: {
-    data: { receiptNumber: string }[];
+  default: ({ data, tableTitle, onServerPagination }: {
+    data: { receiptNumber?: string; feeHeadName?: string; id: string }[];
+    tableTitle: string;
     onServerPagination?: (page: number, size: number) => void;
   }) => (
-    <div aria-label="Fee receipts">
+    <div aria-label={tableTitle === 'Receipts' ? 'Fee receipts' : tableTitle}>
       {data.map((row) => (
-        <span key={row.receiptNumber}>{row.receiptNumber}</span>
+        <span key={row.id}>{row.receiptNumber ?? row.feeHeadName}</span>
       ))}
       {onServerPagination && (
         <button type="button" onClick={() => onServerPagination(1, 10)}>Next receipt page</button>
@@ -1244,6 +1245,39 @@ it('shows the Finance breakdown when fee-head totals are available', () => {
   const breakdown = screen.getByRole('region', { name: 'Collapse Fee Breakdown by Head' });
   expect(within(breakdown).getByText('Tuition').nextElementSibling).toHaveTextContent('12,000');
   expect(within(breakdown).getByText('Confirmed ₹4,000 · Balance ₹6,000')).toBeVisible();
+});
+
+it('keeps Finance totals visible while switching the Student Setup fee detail tabs', async () => {
+  mocks.summary.mockReturnValue({
+    currentData: {
+      ...summary,
+      concessionAmount: 2000,
+      feeHeads: [
+        {
+          feeHeadId: 'tuition',
+          feeHeadName: 'Tuition',
+          totalAmount: 12000,
+          paidAmount: 4000,
+          outstandingAmount: 6000,
+          status: 'partial',
+        },
+      ],
+    },
+    isFetching: false,
+  });
+  renderPanel({ stretch: true, studentSetupLayout: true });
+
+  const totals = screen.getByLabelText('Fee totals');
+  expect(within(totals).getByText('Assigned fees').nextElementSibling).toHaveTextContent('12,000');
+  expect(within(totals).getByText('Confirmed payments').nextElementSibling).toHaveTextContent('4,000');
+  expect(within(totals).getByText('Balance due').nextElementSibling).toHaveTextContent('6,000');
+  expect(within(screen.getByRole('tabpanel', { name: 'Fee Breakdown' })).getByText('Tuition')).toBeVisible();
+  await userEvent.click(screen.getByRole('tab', { name: 'Receipts' }));
+  expect(within(screen.getByRole('tabpanel', { name: 'Receipts' })).getByText('FEE-0001')).toBeVisible();
+  expect(screen.queryByText('Tuition')).not.toBeInTheDocument();
+  expect(totals).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Expand Fee Calculation' }));
+  expect(screen.getByText('Concessions').nextElementSibling).toHaveTextContent('2,000');
 });
 
 it.each([false, true])(

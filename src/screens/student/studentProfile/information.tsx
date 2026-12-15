@@ -5,9 +5,9 @@ import { Iconify } from 'src/components/iconify';
 import { RouterLink } from 'src/routes/components';
 import React, { useMemo, useCallback } from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
+import { Box, Card, Grid, Button } from '@mui/material';
 import { studentPaths } from 'src/constants/student-menu';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { Box, Card, Grid, Stack, Button } from '@mui/material';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { useCustomSearchParams } from 'src/hooks/use-search-param';
 import { StudentInformationForm } from 'src/components/studentProfile/StudentInformationForm';
@@ -113,7 +113,7 @@ export const StudentInformation = React.memo(
       [searchParams.tab]
     );
     const permissions = useSelector((state: RootState) => state.auth.permissions);
-    const canCreate = hasGrantedPermission(permissions, 'Students.Records.Changes.Add');
+    const canViewHistory = hasGrantedPermission(permissions, 'Students.Records.Changes.View');
     const section = [
       'general',
       'family',
@@ -201,42 +201,15 @@ export const StudentInformation = React.memo(
                     </StudentFeedback>
                   ) : (
                     <>
-                      <StudentFeedback
-                        notificationKey="STU-0750"
-                        presentation="inline"
-                        severity="info"
-                        sx={{ mb: 2 }}
-                        action={
-                          canCreate ? (
-                            <Button
-                              component={RouterLink}
-                              href={`${studentPaths.records.changes}?mode=new&student=${encodeURIComponent(student.studentId)}&section=${section}`}
-                            >
-                              Request change
-                            </Button>
-                          ) : undefined
-                        }
-                      >
-                        Changes to these details are submitted through Changes & Approvals.
-                      </StudentFeedback>
-                      <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mb: 2 }}>
-                        {hasGrantedPermission(permissions, 'Students.Records.Changes.View') && (
-                          <Button
-                            component={RouterLink}
-                            href={`${studentPaths.records.changes}?student=${encodeURIComponent(student.studentId)}`}
-                          >
-                            Change history
-                          </Button>
-                        )}
-                        {section === 'general' && canCreate && (
-                          <Button
-                            component={RouterLink}
-                            href={`${studentPaths.records.changes}?mode=new&student=${encodeURIComponent(student.studentId)}&section=photo`}
-                          >
-                            Change photo
-                          </Button>
-                        )}
-                      </Stack>
+                      {canViewHistory && (
+                        <Button
+                          component={RouterLink}
+                          href={`${studentPaths.records.studentList}?student=${encodeURIComponent(student.studentId)}&view=history`}
+                          sx={{ mb: 2 }}
+                        >
+                          Change history
+                        </Button>
+                      )}
                       <Box
                         component="fieldset"
                         disabled

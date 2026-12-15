@@ -8,6 +8,7 @@ import {
   years,
   chooseYear,
   savedPayloads,
+  firstRevision,
   requestedYears,
   renderAcademicPermission as renderDialog,
 } from './academic-permission.test.support';
@@ -41,7 +42,7 @@ describe('academic permission year selection', () => {
     expect(requestedYears).toEqual([]);
     await chooseYear(user, years[0].name);
     expect(await screen.findByRole('checkbox', { name: 'Access to CBSE' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
   });
 
   it('loads and saves the locally selected year without changing global context', async () => {
@@ -54,6 +55,7 @@ describe('academic permission year selection', () => {
     expect(savedPayloads).toEqual([
       {
         academicYearId: 'year-2',
+        expectedRevision: firstRevision,
         userIds: ['user-1'],
         scopes: [{ educationBoardId: 'board-2' }],
         clearExisting: false,
@@ -93,4 +95,35 @@ describe('academic permission year selection', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('checkbox', { name: 'Access to CBSE' })).toBeInTheDocument();
   });
+});
+
+it('keeps raw assignments and does not read effective scope for editing', async () => {
+  const hiddenScope = { educationBoardId: null, divisionId: 'out-of-view-division' };
+  const effectiveHierarchy = vi.fn();
+  mswServer.use(
+    http.get('*/api/app/user-scope/user-scope-hierarchy', () => {
+      effectiveHierarchy();
+      return HttpResponse.json({ accessibleHierarchy: [{ hasFullBoardAccess: true }] });
+    }),
+    http.get('*/api/app/user-scope/manual-academic-scope', () =>
+      HttpResponse.json({ scopes: [hiddenScope], revision: firstRevision })
+    )
+  );
+  const { user, onClose } = renderAcademicPermission();
+  const board = await screen.findByRole('checkbox', { name: 'Access to CBSE' });
+  expect(board).not.toBeChecked();
+  expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+  await user.click(board);
+  await user.click(screen.getByRole('button', { name: 'Submit' }));
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(effectiveHierarchy).not.toHaveBeenCalled();
+  expect(savedPayloads).toEqual([
+    {
+      academicYearId: 'year-1',
+      expectedRevision: firstRevision,
+      userIds: ['user-1'],
+      clearExisting: false,
+      scopes: [hiddenScope, { educationBoardId: 'board-1' }],
+    },
+  ]);
 });

@@ -5,6 +5,7 @@ import type { CashDetail, CashDeposit } from 'src/redux/finance/cashManagementAp
 
 import dayjs from 'dayjs';
 import { useFormik } from 'formik';
+import { useDefaultBankAccount } from 'src/screens/finance/components/useDefaultBankAccount';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
@@ -188,6 +189,11 @@ export default function CashCommandDialog({
     },
   });
   const locked = formik.isSubmitting;
+  useDefaultBankAccount(
+    formik,
+    approve && allowed && !uncertain ? options.currentData?.bankAccounts.find((bank) => bank.isDefault)?.id : undefined
+  );
+
   useEffect(() => {
     if (!formik.dirty && !locked) return undefined;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -345,7 +351,10 @@ export default function CashCommandDialog({
                         isSearch
                         isLoading={options.isFetching}
                         disabled={fieldsBlocked || options.isError}
-                        onChange={(value) => formik.setFieldValue('bankAccountId', value)}
+                        onChange={(value) => {
+                          void formik.setFieldTouched('bankAccountId', true, false);
+                          void formik.setFieldValue('bankAccountId', value);
+                        }}
                         onBlur={formik.handleBlur}
                         {...field('bankAccountId')}
                       />

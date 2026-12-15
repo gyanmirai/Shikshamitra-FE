@@ -61,7 +61,7 @@ describe('Fee Collection waiver', () => {
     open();
     expect(screen.getByRole('dialog', { name: 'Waive Charge' })).toBeVisible();
     expect(screen.getByText('Transport damage')).toBeVisible();
-    expect(screen.getByText(/non-cash reduction/i)).toBeVisible();
+    expect(screen.queryByText(/non-cash reduction/i)).not.toBeInTheDocument();
     fireEvent.change(reason(), { target: { value: '   ' } });
     submit();
     expect(await screen.findByText('Enter a waiver reason.')).toBeVisible();
@@ -253,6 +253,7 @@ describe('Fee Collection waiver', () => {
     mount({ sourceType: 'LateFee', sourceId: 'due-one' });
     open();
     expect(screen.getByRole('dialog', { name: 'Waive Late Fee' })).toBeVisible();
+    expect(screen.getByText(/non-cash reduction/i)).toBeVisible();
     fireEvent.change(reason(), { target: { value: 'Late fee excused' } });
     submit();
     await waitFor(() => expect(mocks.apply).toHaveBeenCalledOnce());

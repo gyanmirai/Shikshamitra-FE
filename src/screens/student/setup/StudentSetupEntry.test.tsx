@@ -78,7 +78,8 @@ beforeEach(() => {
 
 it('hides ordinary content until visit status is known and scopes its cache to identity', () => {
   render(entry());
-  expect(screen.getByText('Checking setup')).toBeInTheDocument();
+  expect(screen.getByRole('status', { name: 'Loading student dashboard' })).toBeInTheDocument();
+  expect(screen.queryByText('Checking setup')).not.toBeInTheDocument();
   expect(screen.queryByText('Student manager')).not.toBeInTheDocument();
   expect(query).toHaveBeenCalledWith(
     'school-1:user-1',

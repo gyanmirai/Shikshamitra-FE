@@ -33,6 +33,7 @@ export type RecordChange = {
   action: string;
   isDivisionChange?: boolean;
   isRollNumberChange?: boolean;
+  familyEmailRelationships?: string[];
   reason: string;
   status: string;
   concurrencyStamp: string;
@@ -148,6 +149,8 @@ export const studentRecordChangesApi = api.injectEndpoints({
         mediumId?: string;
         standardId?: string;
         divisionId?: string;
+        section?: RecordSection;
+        inProgressOnly?: boolean;
         status?: string;
         createdFrom?: string;
         createdBefore?: string;

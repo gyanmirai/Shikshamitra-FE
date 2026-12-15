@@ -20,18 +20,28 @@ type Props = {
 const TeachingKpiCards = ({ lessonPlans, diaryEntries, counts, onCardClick }: Props) => {
   const weekStart = dayjs(weekStartIso).format('YYYY-MM-DD');
   const weekEnd = dayjs(weekStartIso).add(6, 'day').format('YYYY-MM-DD');
-  const lessonsPlanned = counts?.lessonsPlanned ?? lessonPlans.filter(
-    (plan) => plan.plannedDate >= weekStart && plan.plannedDate <= weekEnd
-  ).length;
-  const diariesSubmitted = counts?.diariesSubmitted ?? diaryEntries.filter(
-    (entry) => entry.actualDate === todayIso && entry.diaryStatus === 'Submitted'
-  ).length;
-  const pendingDiaries = counts?.pendingDiaries ?? lessonPlans.filter((plan) => plan.diaryStatus === 'NotSubmitted').length;
-  const pendingApprovals = counts?.pendingApprovals ?? lessonPlans.filter((plan) => plan.planStatus === 'Submitted').length;
-  const missedLessons = counts?.missedLessons ?? diaryEntries.filter((entry) => !entry.classConducted).length;
-  const syllabusDelayed = counts?.syllabusDelayed ?? lessonPlans.filter(
-    (plan) => plan.plannedCompletionPercentage - plan.actualCompletionPercentage > 10
-  ).length;
+  const lessonsPlanned =
+    counts?.lessonsPlanned ??
+    lessonPlans.filter((plan) => plan.plannedDate >= weekStart && plan.plannedDate <= weekEnd)
+      .length;
+  const diariesSubmitted =
+    counts?.diariesSubmitted ??
+    diaryEntries.filter(
+      (entry) => entry.actualDate === todayIso && entry.diaryStatus === 'Submitted'
+    ).length;
+  const pendingDiaries =
+    counts?.pendingDiaries ??
+    lessonPlans.filter((plan) => plan.diaryStatus === 'NotSubmitted').length;
+  const pendingApprovals =
+    counts?.pendingApprovals ??
+    lessonPlans.filter((plan) => plan.planStatus === 'Submitted').length;
+  const missedLessons =
+    counts?.missedLessons ?? diaryEntries.filter((entry) => !entry.classConducted).length;
+  const syllabusDelayed =
+    counts?.syllabusDelayed ??
+    lessonPlans.filter(
+      (plan) => plan.plannedCompletionPercentage - plan.actualCompletionPercentage > 10
+    ).length;
 
   const metrics: AcademicInsightMetric[] = [
     {
@@ -40,7 +50,6 @@ const TeachingKpiCards = ({ lessonPlans, diaryEntries, counts, onCardClick }: Pr
       value: lessonsPlanned,
       helper: 'Scheduled this week',
       icon: 'solar:book-bookmark-outline',
-      onClick: () => onCardClick('lessons_planned'),
     },
     {
       id: 'diaries_submitted',
@@ -48,7 +57,6 @@ const TeachingKpiCards = ({ lessonPlans, diaryEntries, counts, onCardClick }: Pr
       value: diariesSubmitted,
       helper: 'Submitted today',
       icon: 'solar:notebook-bookmark-outline',
-      onClick: () => onCardClick('diaries_submitted'),
     },
     {
       id: 'pending_diaries',
@@ -56,7 +64,6 @@ const TeachingKpiCards = ({ lessonPlans, diaryEntries, counts, onCardClick }: Pr
       value: pendingDiaries,
       helper: 'Teaching records still due',
       icon: 'solar:clock-circle-outline',
-      onClick: () => onCardClick('pending_diaries'),
     },
     {
       id: 'pending_approvals',

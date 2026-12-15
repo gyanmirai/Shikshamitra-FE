@@ -7,7 +7,7 @@ import { useGetUserScopeHierarchyQuery } from 'src/redux/userScope/userScopeApi'
 import { notificationScopeOptions } from 'src/screens/academic/AcademicNotification/notification-scope-options';
 
 export function useStudentNotificationScope(identity: StudentNotificationOwner, schoolScope?: boolean) {
-  const currentYear = useSelector((state: RootState) => state.globalState.currentYear);
+  const currentYear = useSelector((state: RootState) => state.globalState.currentYear) ?? {};
   const refresh = { refetchOnMountOrArgChange: true, refetchOnFocus: true };
   const query = useGetUserScopeHierarchyQuery({
     userId: identity.userCacheKey, cacheTenantId: identity.tenantCacheKey,

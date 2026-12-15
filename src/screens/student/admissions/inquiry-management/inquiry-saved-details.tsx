@@ -134,6 +134,8 @@ function InquirySavedDetails({
           title={section.title}
           icon={GlobalIcons.admissionStudent}
           helpText="Saved answers from this inquiry’s form."
+          collapsible
+          defaultExpanded
         >
           <Stack spacing={2}>
             {section.entries.map((entry) => (
@@ -182,6 +184,8 @@ function InquirySavedDetails({
           title="Inquiry Details"
           icon={GlobalIcons.admissionStudent}
           helpText="Contact details saved on the inquiry."
+          collapsible
+          defaultExpanded
         >
           <DetailGrid desktopColumns={2} desktopMinWidth={680}>
             <DetailField

@@ -6,6 +6,8 @@ import type {
 } from 'src/redux/student/admissions/admission-document-types';
 
 import { useMemo } from 'react';
+import { Label } from 'src/components/label';
+import { fDateTime } from 'src/utils/format-time';
 import { Stack, Typography } from '@mui/material';
 import { useResponsive } from 'src/hooks/use-responsive';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -20,6 +22,37 @@ import type { useDocumentPermissions } from './use-document-permissions';
 
 const noRequirements: AdmissionDocumentRequirement[] = [];
 
+function physicalCopyStatus(requirement: AdmissionDocumentRequirement) {
+  if (requirement.physicalReceipt) return 'Received';
+  if (
+    requirement.status === 'notRequired' ||
+    requirement.conditionStatus === 'undetermined' ||
+    requirement.canRecordPhysicalReceipt === undefined
+  ) return '—';
+  return 'Not received';
+}
+
+function PhysicalCopyStatus({
+  requirement,
+  status,
+}: {
+  requirement: AdmissionDocumentRequirement;
+  status: string;
+}) {
+  const receipt = requirement.physicalReceipt;
+  if (status === '—') return <Typography variant="body2">{status}</Typography>;
+  return (
+    <Stack spacing={0.25} alignItems="flex-start">
+      <Label color={receipt ? 'success' : 'default'}>{status}</Label>
+      {receipt && (
+        <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+          {[fDateTime(receipt.receivedAt), receipt.receivedByName].filter(Boolean).join(' · ')}
+        </Typography>
+      )}
+    </Stack>
+  );
+}
+
 export function DocumentRequirementTable({
   applicationId,
   stageInstanceId,
@@ -28,6 +61,7 @@ export function DocumentRequirementTable({
   permissions,
   onView,
   onAction,
+  onRecordPhysicalReceipt,
   disabled = false,
   readOnly = false,
   isLoading = false,
@@ -37,6 +71,7 @@ export function DocumentRequirementTable({
   permissions: ReturnType<typeof useDocumentPermissions>;
   onView?: (requirement: AdmissionDocumentRequirement) => void;
   onAction?: (action: DocumentAction, requirement: AdmissionDocumentRequirement) => void;
+  onRecordPhysicalReceipt?: (requirement: AdmissionDocumentRequirement) => void;
   disabled?: boolean;
   readOnly?: boolean;
   isLoading?: boolean;
@@ -52,6 +87,7 @@ export function DocumentRequirementTable({
           format:
             format.actual || (requirement.collectionMode === 'original' ? format.fallback : '—'),
           status: documentStatusLabels[requirement.status],
+          physicalCopy: physicalCopyStatus(requirement),
           blockers: requirement.blockers.map((blocker) => {
             const prefix = `${requirement.name}: `;
             if (!blocker.startsWith(prefix)) return blocker;
@@ -64,8 +100,8 @@ export function DocumentRequirementTable({
       }),
     [requirements, policy]
   );
-  const columns = useMemo<IColumn[]>(
-    () => [
+  const columns = useMemo<IColumn[]>(() => {
+    const all: IColumn[] = [
       {
         id: 'name',
         label: 'Document Name',
@@ -86,6 +122,12 @@ export function DocumentRequirementTable({
               {row.file ? ` · Copy version ${row.file.versionNumber}` : ''}
             </Typography>
             {compact && <DocumentStatusLabel status={row.requirement.status} />}
+            {compact && row.physicalCopy !== '—' && (
+              <Stack spacing={0.25}>
+                <Typography variant="caption" color="text.secondary">Physical copy</Typography>
+                <PhysicalCopyStatus requirement={row.requirement} status={row.physicalCopy} />
+              </Stack>
+            )}
             {row.blockers.map((blocker: string) => (
               <Typography
                 key={blocker}
@@ -107,6 +149,16 @@ export function DocumentRequirementTable({
         render: (_, row) => <Typography variant="body2">{row.format}</Typography>,
       },
       {
+        id: 'physicalCopy',
+        label: 'Physical Copy',
+        minWidth: 140,
+        isSort: false,
+        isFilter: false,
+        render: (_, row) => (
+          <PhysicalCopyStatus requirement={row.requirement} status={row.physicalCopy} />
+        ),
+      },
+      {
         id: 'status',
         label: 'Status',
         minWidth: 110,
@@ -125,8 +177,8 @@ export function DocumentRequirementTable({
         isFilter: false,
         sticky: true,
         stickyPosition: 'right',
-        minWidth: 144,
-        width: 144,
+        minWidth: 168,
+        width: 168,
         align: 'left',
         excludeFromExport: true,
         render: (_, row) => (
@@ -138,12 +190,18 @@ export function DocumentRequirementTable({
             allowWaivers={policy?.allowWaivers === true}
             onView={onView ? () => onView(row.requirement) : undefined}
             onAction={onAction ? (action) => onAction(action, row.requirement) : undefined}
+            onRecordPhysicalReceipt={
+              onRecordPhysicalReceipt ? () => onRecordPhysicalReceipt(row.requirement) : undefined
+            }
           />
         ),
       },
-    ],
-    [permissions, onView, onAction, disabled, readOnly, policy?.allowWaivers, compact]
-  );
+    ];
+    return compact ? all.filter((column) => column.id !== 'physicalCopy') : all;
+  }, [
+    permissions, onView, onAction, onRecordPhysicalReceipt, disabled, readOnly,
+    policy?.allowWaivers, compact,
+  ]);
   return (
     <CustomizableTable
       // A changed visible checklist must not retain an out-of-range page or stale criteria.

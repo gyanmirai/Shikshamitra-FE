@@ -1,5 +1,6 @@
 'use client';
 
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { GrantedPermission } from 'src/utils/permissions';
 import type { FinanceSetupScope } from 'src/redux/finance/setup/types';
 
@@ -66,6 +67,14 @@ export default function FinanceSetupWorkspace({
   const visible = financeSetupSettings.filter((item) =>
     visibleSettings.some((status) => status.key === item.key && status.canView)
   );
+  const setupMetrics = state ? ([
+    ['Configured', 'configured'],
+    ['Needs configuration', 'empty'],
+    ['Check unavailable', 'unavailable'],
+  ] as const).map(([label, status]) => [
+    label,
+    visibleSettings.filter((setting) => setting.canView && setting.configurationState === status).length,
+  ] as const) : [];
   const disabled =
     editorOpen ||
     !state ||
@@ -244,6 +253,15 @@ export default function FinanceSetupWorkspace({
               >
                 <GlobalAcademicSearch />
               </Box>
+              <FinanceInsights
+                title="Finance Setup Insights"
+                description="Configuration checks for the settings you can view in this academic year."
+                loading={query.isFetching && !state}
+                error={query.isError}
+                onRetry={refetch}
+                counts={setupMetrics}
+                comparison={{ title: 'Setup Checks by Status', counts: setupMetrics }}
+              />
               {tableStage && state && !query.isError && (
                 <Button
                   startIcon={<Iconify icon={GlobalIcons.refresh} width={18} />}

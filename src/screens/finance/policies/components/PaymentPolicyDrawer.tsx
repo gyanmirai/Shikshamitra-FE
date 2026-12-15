@@ -1,7 +1,6 @@
 'use client';
 
-import { sanitizeFinanceName } from 'src/utils/finance-name';
-import { financeNameSchema } from 'src/utils/finance-name';
+import { financeSettingNameSchema } from 'src/utils/finance-name';
 /**
  * PaymentPolicyDrawer
  *
@@ -148,7 +147,7 @@ const getInitialValues = (
 // ─── Validation schema ────────────────────────────────────────────────────────
 
 const validationSchema = Yup.object({
-  policyName: financeNameSchema('Policy name').required('Policy name is required'),
+  policyName: financeSettingNameSchema('Policy name').required('Policy name is required'),
   academicYearId: Yup.string().required('Academic year is required'),
   effectiveTo: Yup.mixed().test(
     'date-order',
@@ -293,7 +292,7 @@ const SectionGeneral = ({
         name="policyName"
         value={formik.values.policyName}
         onChange={(event) =>
-          formik.setFieldValue(event.target.name, sanitizeFinanceName(event.target.value))
+          formik.setFieldValue(event.target.name, event.target.value)
         }
         onBlur={formik.handleBlur}
         error={formik.touched.policyName && Boolean(formik.errors.policyName)}
@@ -966,7 +965,7 @@ const PaymentPolicyDrawer: React.FC<PaymentPolicyDrawerProps> = ({
   const checks = useMemo(() => {
     const v = formik.values;
     const nameValid =
-      v.policyName.trim().length > 0 && financeNameSchema('Policy name').isValidSync(v.policyName);
+      v.policyName.trim().length > 0 && financeSettingNameSchema('Policy name').isValidSync(v.policyName);
     const yearValid = !!v.academicYearId;
     const partialValid =
       !v.allowPartialPayment || (v.minimumPaymentValue !== null && v.minimumPaymentValue > 0);

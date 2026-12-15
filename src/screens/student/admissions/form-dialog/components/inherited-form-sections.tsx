@@ -18,6 +18,7 @@ type SectionProps = {
   onSelect: (sectionId: string, fieldId: string | null) => void;
   navigationRequest?: BuilderNavigationRequest;
   linkedFieldLocks?: ReadonlyMap<string, string>;
+  sectionFieldLocks?: ReadonlyMap<string, string>;
   onFieldAction?: (fieldId: string, type: 'move' | 'delete') => void;
   onMoveSection?: () => void;
 };
@@ -32,6 +33,7 @@ export function EffectiveFormBuilderSection({
   onSelect,
   navigationRequest,
   linkedFieldLocks,
+  sectionFieldLocks,
   onFieldAction,
   onMoveSection,
 }: SectionProps) {
@@ -46,6 +48,7 @@ export function EffectiveFormBuilderSection({
       readOnly={readOnly}
       navigationRequest={navigationRequest}
       linkedFieldLocks={linkedFieldLocks}
+      sectionFieldLocks={sectionFieldLocks}
       onFieldAction={onFieldAction}
       onMoveSection={onMoveSection}
       selectedSectionId={selectedSectionId}

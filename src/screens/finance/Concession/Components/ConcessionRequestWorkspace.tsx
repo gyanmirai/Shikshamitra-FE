@@ -7,9 +7,8 @@ import type {
 import { useId, useState } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
 import { formatNumber } from 'src/utils/formate_number';
-import { Box, Stack, Button, Divider, Typography } from '@mui/material';
+import { Box, Stack, Divider, Typography } from '@mui/material';
 import { DetailField } from 'src/screens/finance/components/detail-view';
 import { FormSectionCard, FormSectionHeader } from 'src/components/form-section-card';
 
@@ -25,6 +24,7 @@ type Props = {
   feeHeads: ConcessionSelectableFeeHead[];
   installments: ConcessionEligibleDueFee[];
   selectedIds: string[];
+  policyFixed?: boolean;
   onToggle: (id: string) => void;
   preview?: ConcessionRequestPreview | null;
   loading?: boolean;
@@ -41,6 +41,7 @@ export default function ConcessionRequestWorkspace({
   feeHeads,
   installments,
   selectedIds,
+  policyFixed = false,
   onToggle,
   preview,
   loading = false,
@@ -63,7 +64,7 @@ export default function ConcessionRequestWorkspace({
       return;
     }
     setOpenFeeId(id);
-    // Opening an editable fee starts its draft; policy-set fees still require explicit inclusion.
+    // Opening an editable fee starts its installment draft.
     if (renderFeeValueFields && !selectedIds.includes(id)) onToggle(id);
   };
 
@@ -112,26 +113,6 @@ export default function ConcessionRequestWorkspace({
 
   const renderFeeDetails = (head: ConcessionSelectableFeeHead, included: boolean) => {
     const lines = installments.filter((line) => line.feeHeadId === head.feeHeadId);
-    const feeAction = !renderFeeValueFields && (
-      <Button
-        type="button"
-        size="small"
-        color="inherit"
-        variant="outlined"
-        sx={{ flexShrink: 0 }}
-        startIcon={
-          <Iconify
-            icon={included ? GlobalIcons.cancel : GlobalIcons.addIcon}
-            width={18}
-            aria-hidden
-          />
-        }
-        onClick={() => onToggle(head.feeHeadId)}
-      >
-        {included ? 'Remove fee' : 'Include fee'}
-      </Button>
-    );
-
     return (
       <Stack spacing={1.25} sx={{ minWidth: 0, color: 'text.primary' }}>
         {included && renderFeeValueFields ? (
@@ -149,7 +130,6 @@ export default function ConcessionRequestWorkspace({
           </>
         ) : (
           <Stack spacing={0.75}>
-            {feeAction && <Box sx={{ alignSelf: 'flex-end' }}>{feeAction}</Box>}
             {lines.length > 0 && (
               <Stack
                 component="ul"
@@ -194,7 +174,7 @@ export default function ConcessionRequestWorkspace({
           icon={GlobalIcons.receiptIcon}
           iconContainerSize={28}
           contentSpacing={1}
-          descriptionTooltip="Select a policy, concession type and eligible fees. Enter installment values when the policy allows them."
+          descriptionTooltip="Select a policy and concession type. Enter installment values when the policy allows them."
           action={policyRetryAction}
           sx={{ p: { xs: 1.25, sm: 1.25 }, minWidth: 0, bgcolor: 'background.paper' }}
         >
@@ -214,12 +194,16 @@ export default function ConcessionRequestWorkspace({
         >
           <Stack spacing={1} sx={{ minWidth: 0 }}>
             <FormSectionCard
-              title="Choose Eligible Fees"
+              title={policyFixed ? 'Eligible Fees' : 'Choose Eligible Fees'}
               titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
               icon={GlobalIcons.receiptIcon}
               iconContainerSize={28}
               contentSpacing={1}
-              descriptionTooltip="Open each fee to see its installments and enter a concession when the policy allows it."
+              descriptionTooltip={
+                policyFixed
+                  ? 'Open each fee to review its installments and the policy calculation.'
+                  : 'Open each fee to see its installments and enter a concession.'
+              }
               action={
                 <Stack
                   direction="row"
@@ -229,11 +213,14 @@ export default function ConcessionRequestWorkspace({
                   gap={1}
                 >
                   <Label color="default">
-                    {selectedIds.length} selected fee{selectedIds.length === 1 ? '' : 's'}
+                    {selectedIds.length} {policyFixed ? 'included' : 'selected'} fee
+                    {selectedIds.length === 1 ? '' : 's'}
                   </Label>
-                  <Typography variant="caption" color="text.secondary">
-                    {feeHeads.length} fee{feeHeads.length === 1 ? '' : 's'} available
-                  </Typography>
+                  {!policyFixed && (
+                    <Typography variant="caption" color="text.secondary">
+                      {feeHeads.length} fee{feeHeads.length === 1 ? '' : 's'} available
+                    </Typography>
+                  )}
                 </Stack>
               }
               sx={{ p: { xs: 1.25, sm: 1.25 }, minWidth: 0, bgcolor: 'background.paper' }}
@@ -268,6 +255,7 @@ export default function ConcessionRequestWorkspace({
             <ConcessionImpactSummary
               preview={preview}
               selectedFeeHeadCount={selectedIds.length}
+              policyFixed={policyFixed}
               loading={loading}
             />
             {documents && (

@@ -1,7 +1,7 @@
+import type { ReactElement } from 'react';
 import type { ReportSubCategory } from 'src/components/common-report/types';
 import type { ComplianceReportType } from 'src/redux/student/records/student-record-reports-api';
 
-import ComplianceReportForm from './components/ComplianceReportForm';
 import { complianceReportDefinitions } from './utils/compliance-report-model';
 
 const reports: [ComplianceReportType, string, string][] = [
@@ -27,15 +27,17 @@ const reports: [ComplianceReportType, string, string][] = [
   ],
 ];
 
-export function complianceReportCatalog(onGenerated: () => void): ReportSubCategory[] {
+export function complianceReportCatalog(
+  renderReport: (reportType: ComplianceReportType) => ReactElement
+): (ReportSubCategory & { reportType: ComplianceReportType })[] {
   return reports.map(([reportType, id, description]) => ({
     id,
+    reportType,
     name: complianceReportDefinitions[reportType].title,
     description,
+    configurationHelp: description,
     categoryId: 'Compliance',
     icon: '',
-    render: () => (
-      <ComplianceReportForm key={reportType} reportType={reportType} onGenerated={onGenerated} />
-    ),
+    render: () => renderReport(reportType),
   }));
 }

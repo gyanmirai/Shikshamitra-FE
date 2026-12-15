@@ -4,6 +4,7 @@ import type { RoutingOption } from 'src/redux/finance/financeRoutingApi';
 
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
+import { useDefaultBankAccount } from 'src/screens/finance/components/useDefaultBankAccount';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
@@ -79,6 +80,16 @@ export default function RefundPaymentDialog({
   const formRef = useRef<HTMLFormElement>(null);
   const focusedSubmission = useRef(0);
   const methodOptions = getAllowedRefundMethodOptions(refund._allowedPayoutMethods);
+  const savedCategoryId = refund._expenseCategoryId ?? refund._defaultExpenseCategoryId;
+  const categoryOptions = savedCategoryId && !expenseCategories.some(({ id }) => id === savedCategoryId)
+    ? [...expenseCategories, { id: savedCategoryId, label: refund._expenseCategoryName ?? 'Saved refund expense category' }]
+    : expenseCategories;
+  const payoutBankId = refund._payingBankAccountId;
+  const policyBankId = bankAccounts.find(({ id }) => id === refund._defaultPayingBankAccountId)?.id;
+  const bankOptions = refund._payoutPending && payoutBankId &&
+    !bankAccounts.some(({ id }) => id === payoutBankId)
+    ? [...bankAccounts, { id: payoutBankId, label: refund._payingBankLabel ?? 'Recorded payout bank account' }]
+    : bankAccounts;
   const formik = useFormik<RefundPaymentValues>({
     initialValues: {
       method: normalizeRefundMethod(refund._refundMethod ?? ''),
@@ -86,8 +97,8 @@ export default function RefundPaymentDialog({
       bankAccountId:
         normalizeRefundMethod(refund._refundMethod ?? '') === 'Cash'
           ? ''
-          : (refund._payingBankAccountId ?? refund._defaultPayingBankAccountId ?? ''),
-      expenseCategoryId: refund._expenseCategoryId ?? refund._defaultExpenseCategoryId ?? '',
+          : (payoutBankId ?? policyBankId ?? ''),
+      expenseCategoryId: savedCategoryId ?? '',
     },
     validationSchema: Yup.object({
       method: Yup.string()
@@ -104,7 +115,11 @@ export default function RefundPaymentDialog({
         }),
       bankAccountId: Yup.string().when('method', {
         is: (method: string) => method !== 'Cash',
-        then: (schema) => schema.required('Source school bank account is required'),
+        then: (schema) => schema
+          .required('Source school bank account is required')
+          .test('available-bank', 'Select an available school bank account', (id) =>
+            bankOptions.some((bank) => bank.id === id)
+          ),
       }),
       expenseCategoryId: Yup.string().required('Expense category is required'),
     }),
@@ -127,11 +142,11 @@ export default function RefundPaymentDialog({
     isError: routingError,
     isUninitialized: routingUninitialized,
   };
-  if (isFinancePrerequisiteMissing({ ...routingState, options: expenseCategories }))
+  if (isFinancePrerequisiteMissing({ ...routingState, options: categoryOptions }))
     requirements.push({ key: 'expense-category' });
   if (
     formik.values.method !== 'Cash' &&
-    isFinancePrerequisiteMissing({ ...routingState, options: bankAccounts })
+    isFinancePrerequisiteMissing({ ...routingState, options: bankOptions })
   )
     requirements.push({ key: 'bank-account' });
   const setupMissing = requirements.length > 0;
@@ -153,6 +168,12 @@ export default function RefundPaymentDialog({
   }, [formik.submitCount, formik.isSubmitting, formik.isValidating]);
   const busy = loading || formik.isSubmitting;
   const nonCash = Boolean(formik.values.method) && formik.values.method !== 'Cash';
+  useDefaultBankAccount(
+    formik,
+    nonCash && !busy && !routingUnavailable
+      ? (policyBankId ?? bankAccounts.find((bank) => bank.isDefault)?.id)
+      : undefined
+  );
   const requestClose = () => {
     if (busy) return;
     if (formik.dirty) setConfirmClose(true);
@@ -274,7 +295,7 @@ export default function RefundPaymentDialog({
                     <RefundRoutingField
                       field="expenseCategoryId"
                       value={formik.values.expenseCategoryId}
-                      options={expenseCategories}
+                      options={categoryOptions}
                       loading={bankAccountsLoading && !busy}
                       disabled={busy}
                       error={fieldError('expenseCategoryId')}
@@ -304,14 +325,19 @@ export default function RefundPaymentDialog({
                     {nonCash && (
                       <RefundRoutingField
                         field="bankAccountId"
-                        value={formik.values.bankAccountId}
-                        options={bankAccounts}
+                        value={bankOptions.some(({ id }) => id === formik.values.bankAccountId)
+                          ? formik.values.bankAccountId
+                          : ''}
+                        options={bankOptions}
                         loading={bankAccountsLoading && !busy}
                         disabled={
                           busy || Boolean(refund._payoutPending && refund._payingBankAccountId)
                         }
                         error={fieldError('bankAccountId')}
-                        onChange={formik.handleChange}
+                        onChange={(event) => {
+                          void formik.setFieldTouched('bankAccountId', true, false);
+                          formik.handleChange(event);
+                        }}
                         onBlur={formik.handleBlur}
                       />
                     )}
@@ -337,7 +363,6 @@ export default function RefundPaymentDialog({
               size="small"
               variant="contained"
               loading={busy}
-              loadingPosition="start"
               disabled={
                 busy || routingUnavailable || !refund._refundRequestId || methodOptions.length === 0
               }

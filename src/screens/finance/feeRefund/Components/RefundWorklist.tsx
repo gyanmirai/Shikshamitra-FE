@@ -1,5 +1,6 @@
 'use client';
 
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 import type { IColumn, IParams } from 'src/components/customizabaleTable/types';
 import type { FeeRefundRequestDto } from 'src/redux/finance/RefundManagement/feeRefundManage';
@@ -59,6 +60,7 @@ const historicalLabels: Record<number, string> = {
 
 type WorklistProps = {
   primaryAction?: React.ReactNode;
+  savedStatus?: FeeRefundStatusType;
   filters: ReturnType<typeof useFinanceAcademicFilters>;
   onView: (row: IStudentFeeData) => void;
   onEdit: (row: IStudentFeeData) => void;
@@ -79,7 +81,7 @@ function toRow(item: FeeRefundRequestDto, index: number): IStudentFeeData {
     class: item.standardName ?? '',
     division: item.divisionName ?? '',
     classDivision: `${item.standardName || '—'} / ${item.divisionName || '—'}`,
-    grNo: String(item.studentGrNo ?? ''),
+    grNo: String(item.studentGrNumber ?? item.studentGrNo ?? ''),
     rollNo: String(item.studentRollNo ?? ''),
     totalPaidFees: 0,
     totalPendingFees: 0,
@@ -95,7 +97,9 @@ function toRow(item: FeeRefundRequestDto, index: number): IStudentFeeData {
     _refundMethod: item.refundMethod ?? undefined,
     _allowedPayoutMethods: item.allowedPayoutMethods,
     _expenseCategoryId: item.expenseCategoryId ?? undefined,
+    _expenseCategoryName: item.expenseCategoryName ?? undefined,
     _payingBankAccountId: item.payingBankAccountId ?? undefined,
+    _payingBankLabel: item.payingBankLabel ?? undefined,
     _defaultExpenseCategoryId: item.defaultExpenseCategoryId ?? undefined,
     _defaultPayingBankAccountId: item.defaultPayingBankAccountId ?? undefined,
     _settlementId: payout?.id,
@@ -113,6 +117,7 @@ function toRow(item: FeeRefundRequestDto, index: number): IStudentFeeData {
 
 export default function RefundWorklist({
   primaryAction,
+  savedStatus,
   filters,
   onView,
   onEdit,
@@ -124,7 +129,7 @@ export default function RefundWorklist({
 }: WorklistProps) {
   const searchParams = useSearchParams();
   const linkedStatus = linkedStatuses.get(searchParams?.get('status') ?? '') ?? FeeRefundStatusType.Pending;
-  const [selection, setSelection] = useState({ linkedStatus, status: linkedStatus });
+  const [selection, setSelection] = useState({ linkedStatus, status: savedStatus ?? linkedStatus });
   const status = selection.linkedStatus === linkedStatus ? selection.status : linkedStatus;
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(20);
@@ -155,6 +160,7 @@ export default function RefundWorklist({
     isLoading,
     isFetching,
     isError,
+    refetch,
   } = useGetFeeRefundsQuery(
     {
       academicYearId: currentYear?.id,
@@ -180,6 +186,7 @@ export default function RefundWorklist({
   const tabCounts = STATUSES.map((entry) =>
     statusCounts ? (statusCounts[entry.value] ?? 0) : undefined
   );
+  const refundMetrics = STATUSES.map(({ label }, index) => [label, tabCounts[index]] as const);
   const rows = useMemo(() => (data?.items ?? []).map(toRow), [data?.items]);
   const action = (
     row: IStudentFeeData,
@@ -211,7 +218,19 @@ export default function RefundWorklist({
           classesLoading={filters.classesLoading}
         />
       </FinanceListFilterRow>
-      <FinanceListActionRow>
+      <FinanceListActionRow action={
+        <FinanceInsights
+            title="Refund Insights"
+            description="Refund counts by workflow status for the current academic scope and filters."
+            showDescriptionInBody={false}
+            guidance={!filters.isReady || !currentYear?.id ? 'Select an academic year, board and medium to view refund insights.' : undefined}
+            error={isError}
+            loading={isFetching && !statusCounts}
+            onRetry={refetch}
+            counts={refundMetrics}
+            comparison={{ title: 'Refunds by Status', counts: refundMetrics }}
+          />
+      }>
         <Tabs
           value={status}
           onChange={(_, value) => {

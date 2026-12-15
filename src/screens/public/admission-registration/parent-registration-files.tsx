@@ -17,7 +17,6 @@ import {
   Typography,
   IconButton,
   DialogActions,
-  CircularProgress,
 } from '@mui/material';
 
 import type { ParentRegistrationTransport } from './parent-registration-transport';
@@ -89,17 +88,14 @@ export function ParentRegistrationAttachment({
               <span>
                 <IconButton
                   size="small"
-                  disabled={!file.canDownload || downloading}
+                  disabled={!file.canDownload}
+                  loading={downloading}
                   onClick={download}
                   aria-label={`Download ${file.fileName}`}
                   aria-busy={downloading || undefined}
                   sx={touchTarget}
                 >
-                  {downloading ? (
-                    <CircularProgress size={16} aria-hidden />
-                  ) : (
-                    <Iconify icon="mdi:download" width={18} aria-hidden />
-                  )}
+                  <Iconify icon="mdi:download" width={18} aria-hidden />
                 </IconButton>
               </span>
             </CustomTooltip>

@@ -59,8 +59,9 @@ CustomDialog
 
 - Reuse the shared dialog; do not hand-roll a modal, repeat the title inside the body, or put
   page breadcrumbs, table filters, summary cards, or unrelated actions in the form.
-- A small form may have one meaningful section containing its related fields. Do not split
-  every isolated input into a separate card or remove sections simply because the form is short.
+- A small form may use one shared `FormSectionCard` for its related fields, with a leading
+  icon and a heading such as Vehicle Type Details. Keep inline validation with each field
+  in the card. Add another section only for a separate logical group.
 - Preserve parent table filters, paging, and selection context while the dialog opens/closes.
   The dialog owns focus while open and returns it to the launching control on close.
 - Match equivalent create/edit widths. Default `maxWidth="xs"` is the compact reference; choose

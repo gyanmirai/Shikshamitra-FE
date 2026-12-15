@@ -95,10 +95,8 @@ export function StudentFeeBreakdown({ feeHeads, charges, concessions }: StudentF
         status: head.status,
       }))}
       noDataText="No fee heads for this academic year."
-      wrapperProps={{
-        sx: { flex: 1, minHeight: { xs: 216, lg: hasSupportingSections ? 260 : 0 } },
-      }}
-      tableContainerProps={{ sx: { height: 1 } }}
+      wrapperProps={{ sx: { flex: 'unset', minHeight: 0 } }}
+      tableContainerProps={{ sx: { height: 'auto' } }}
     />
   );
 

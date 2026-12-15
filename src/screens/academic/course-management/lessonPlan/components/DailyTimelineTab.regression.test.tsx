@@ -52,7 +52,7 @@ describe('Daily Timeline numeric API data and request failures', () => {
     );
     renderTimeline();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'View' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'View details' }));
 
     expect(screen.getByRole('heading', { name: 'Lesson & Diary Details' })).toBeVisible();
     expect(screen.getAllByText('Approved').at(-1)).toBeVisible();
@@ -64,7 +64,7 @@ describe('Daily Timeline numeric API data and request failures', () => {
     );
     expect(requestCount).toBe(1);
     fireEvent.click(screen.getByRole('button', { name: 'Close lesson and diary details' }));
-    expect(screen.getByRole('button', { name: 'View' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'View details' })).toBeVisible();
   });
 
   it.each([404, 500])(
@@ -84,11 +84,11 @@ describe('Daily Timeline numeric API data and request failures', () => {
         'Failed to load lesson details. Please try again.'
       );
       expect(screen.getByRole('button', { name: 'Today' })).toBeVisible();
-      expect(screen.queryByText('No Lessons Scheduled for Today')).not.toBeInTheDocument();
+      expect(screen.queryByText('No Lessons Scheduled')).not.toBeInTheDocument();
 
       fail = false;
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-      expect(await screen.findByRole('button', { name: 'View' })).toBeVisible();
+      expect(await screen.findByRole('button', { name: 'View details' })).toBeVisible();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     }
   );

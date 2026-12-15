@@ -70,6 +70,7 @@ async function renderFixture() {
   });
   function Fixture() {
     const bulkSidebar = new URLSearchParams(window.location.search).has('bulkSidebar');
+    const classDefault = new URLSearchParams(window.location.search).has('classDefault');
     const bulkStudents: IFeeStructureData[] = Array.from({ length: 45 }, (_, index) => ({
       id: `bulk-${index}`,
       studentId: `bulk-${index}`,
@@ -88,7 +89,7 @@ async function renderFixture() {
       isFeeStructureAssigned: false,
     }));
     const [students, setStudents] = React.useState<IFeeStructureData[]>(
-      bulkSidebar ? bulkStudents : []
+      bulkSidebar ? bulkStudents : classDefault ? bulkStudents.slice(0, 1) : []
     );
     const [editAssignedPolicies, setEditAssignedPolicies] = React.useState(false);
     const [historyStudent, setHistoryStudent] = React.useState<IFeeStructureData>();

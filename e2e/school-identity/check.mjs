@@ -27,14 +27,15 @@ try {
     await expect(page.getByText('Do not display', { exact: true })).toBeVisible();
     await expect(page.getByRole('img', { name: 'School logo', exact: true })).toBeVisible();
   });
-  await check('invalid principal details focus the field that needs correction', async () => {
+  await check('invalid principal details keep Submit disabled until corrected', async () => {
     await page.getByRole('button', { name: 'Edit school defaults', exact: true }).click();
     const dialog = page.getByRole('dialog');
     const name = dialog.getByRole('textbox', { name: 'Principal’s name', exact: true });
     await name.fill('P'.repeat(129));
-    await dialog.getByRole('button', { name: 'Submit', exact: true }).click();
-    await expect(name).toBeFocused();
-    await expect(name).toHaveAttribute('aria-invalid', 'true');
+    const submit = dialog.getByRole('button', { name: 'Submit', exact: true });
+    await expect(submit).toBeDisabled();
+    await name.fill('Acting Principal');
+    await expect(submit).toBeEnabled();
     page.once('dialog', prompt => prompt.accept());
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(dialog).not.toBeVisible();
@@ -62,7 +63,7 @@ try {
     await expect(dialog).not.toBeVisible();
     await expect(page.getByText('Do not display', { exact: true })).toBeVisible();
   });
-  await check('conflict preserves draft and supports a subsequent successful save', async () => {
+  await check('conflict preserves draft and requires reopening before saving', async () => {
     await page.getByRole('button', { name: 'Simulate next save conflict', exact: true }).click();
     await page.getByRole('button', { name: 'Edit school defaults', exact: true }).click();
     const dialog = page.getByRole('dialog');
@@ -70,6 +71,11 @@ try {
     await dialog.getByRole('button', { name: 'Submit', exact: true }).click();
     await expect(dialog.getByRole('alert')).toContainText('changed since you opened');
     await expect(dialog.getByRole('combobox', { name: 'School banner / letterhead setting' })).toContainText('No image configured');
+    await expect(dialog.getByRole('button', { name: 'Submit', exact: true })).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
+    await page.getByRole('button', { name: 'Edit school defaults', exact: true }).click();
+    await choose('School banner / letterhead setting', 'No image configured', dialog);
     await dialog.getByRole('button', { name: 'Submit', exact: true }).click();
     await expect(dialog).not.toBeVisible();
   });

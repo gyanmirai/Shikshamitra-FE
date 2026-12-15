@@ -77,3 +77,25 @@ it('inserts source context-only sections before Registration using the source di
     mergeInquiryContextSections([source, registration], [context]).map((section) => section.id)
   ).toEqual(['context', 'source', 'base']);
 });
+
+it('keeps a moved Inquiry section and its context after the authored destination sections', () => {
+  const base = getBlankAdmissionFormInitialValues(1).sections[0];
+  const family = { ...base, id: 'family', displayOrder: 1, stepDisplayOrder: 1 };
+  const inherited = {
+    ...base,
+    id: 'moved',
+    displayOrder: 2,
+    stepDisplayOrder: 1,
+    sourceSectionCode: 'PARENTS',
+    fields: [{ ...newField('moved', 0), id: 'name', code: 'NAME' }],
+  };
+  const context = {
+    ...inherited,
+    fields: [{ ...newField('moved', 1), id: 'role', code: 'ROLE' }],
+  };
+
+  const combined = mergeInquiryContextSections([base, family, inherited], [context]);
+
+  expect(combined.map(({ id }) => id)).toEqual([base.id, 'family', 'moved']);
+  expect(combined[2].fields.map(({ id }) => id)).toEqual(['name', 'role']);
+});

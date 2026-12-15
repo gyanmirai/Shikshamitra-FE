@@ -1,5 +1,4 @@
 import type { ReactElement } from 'react';
-import type { IParams } from './types';
 
 import { useState } from 'react';
 import { ThemeProvider } from '@mui/material/styles';
@@ -10,6 +9,8 @@ import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
 import CustomizableTable from '.';
+
+import type { IParams } from './types';
 
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 
@@ -178,7 +179,7 @@ describe('CustomizableTable controlled server state', () => {
     expect(screen.getByRole('button', { name: 'Filter Name' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sort by Name' })).toBeInTheDocument();
   });
-  it('retains safe rows and labels refresh without reporting an empty or initial-loading state', () => {
+  it('retains safe rows when a table opts into silent refreshes', () => {
     renderTable(
       <CustomizableTable
         tableId="hr-refresh-regression"
@@ -187,10 +188,12 @@ describe('CustomizableTable controlled server state', () => {
         data={[{ name: 'School calendar' }]}
         isRefreshing
         isLoading={false}
+        refreshIndicator="none"
       />
     );
     expect(screen.getByText('School calendar')).toBeVisible();
-    expect(screen.getByRole('progressbar', { name: 'Refreshing Work calendars' })).toBeVisible();
+    expect(screen.getByRole('table', { name: 'Work calendars table' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(screen.queryByText('No data available')).not.toBeInTheDocument();
   });
 
@@ -443,6 +446,36 @@ describe('CustomizableTable controlled server state', () => {
     expect(screen.getByRole('textbox', { name: /search/i })).toHaveValue('');
     act(() => vi.advanceTimersByTime(500));
     expect(onServerSearch).toHaveBeenCalledExactlyOnceWith('');
+  });
+
+  it('replaces an active client sort and clears it on the third click', () => {
+    const onSortChange = vi.fn();
+    renderTable(
+      <CustomizableTable
+        tableId="single-client-sort"
+        columns={[
+          { id: 'name', label: 'Name' },
+          { id: 'startTime', label: 'Start time' },
+        ]}
+        data={[
+          { id: 'shift-1', name: 'Morning', startTime: '09:00:00' },
+          { id: 'shift-2', name: 'Pre-primary', startTime: '08:00:00' },
+        ]}
+        clientSideSortMode="single"
+        onSortChange={onSortChange}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sort by Name' }));
+    const startSort = screen.getByRole('button', { name: 'Sort by Start time' });
+    fireEvent.click(startSort);
+    expect(onSortChange).toHaveBeenLastCalledWith([
+      expect.objectContaining({ column: 'startTime', direction: 'asc' }),
+    ]);
+    expect(screen.getByRole('columnheader', { name: /start time/i })).toHaveAttribute('aria-sort', 'ascending');
+    fireEvent.click(startSort);
+    fireEvent.click(startSort);
+    expect(onSortChange).toHaveBeenLastCalledWith([]);
   });
 
   it('hydrates controlled sorting and reports the complete server sort order', () => {

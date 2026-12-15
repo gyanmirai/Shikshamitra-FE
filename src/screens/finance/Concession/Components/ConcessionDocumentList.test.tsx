@@ -37,6 +37,7 @@ function Documents() {
       submittedDocuments={documents}
       onSave={setDocuments}
       requirements={requirements}
+      canView
     />
   );
 }
@@ -59,7 +60,7 @@ describe('concession supporting documents', () => {
       'true'
     );
     expect(screen.getByRole('button', { name: 'Upload Income proof' })).toBeDisabled();
-    expect(screen.getByText('Uploading…')).toBeVisible();
+    expect(screen.getByRole('progressbar', { name: 'Upload Income proof' })).toBeVisible();
     await act(async () => {
       finishUpload({ url: '/files/income-proof.pdf' });
     });
@@ -109,7 +110,11 @@ describe('concession supporting documents', () => {
     expect(screen.queryByText(/Uploaded ·/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Income proof is required/)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Replace Income proof' })).toBeEnabled();
+    const replace = screen.getByRole('button', { name: 'Replace Income proof' });
+    expect(replace).toBeEnabled();
+    expect(replace.nextElementSibling).toBe(
+      screen.getByRole('button', { name: 'Preview Income proof' })
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Remove Income proof' }));
     expect(screen.getByText('Not uploaded')).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

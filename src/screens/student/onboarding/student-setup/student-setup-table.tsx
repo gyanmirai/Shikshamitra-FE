@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import type { AssignmentContext } from 'src/redux/finance/studentFeeAssignment';
 import type { IData, IParams, IColumn } from 'src/components/customizabaleTable/types';
 
@@ -81,6 +82,7 @@ export default function StudentSetupTable({
   noDataText,
   noDataDescription,
   onClearWorklistFilters,
+  toolbarFilters,
   onOpen,
   onOpenTask,
   selectedStudentIds,
@@ -130,6 +132,7 @@ export default function StudentSetupTable({
   noDataText: string;
   noDataDescription?: string;
   onClearWorklistFilters?: () => void;
+  toolbarFilters?: ReactNode;
   onOpen: (studentId: string) => void;
   onOpenTask: (studentId: string, view: StudentSetupView) => void;
   selectedStudentIds: string[];
@@ -174,6 +177,10 @@ export default function StudentSetupTable({
       rows.map((student) => {
         const setup = getStudentSetupSummary(student);
         const pendingTasks = getStudentPendingTasks(student);
+        const originals = student.physicalOriginalsPendingCount ?? 0;
+        const originalsPendingLabel = originals > 0
+          ? `${originals} ${originals === 1 ? 'original' : 'originals'} pending`
+          : '';
         const assigned =
           view === 'division'
             ? hasAssignedDivision(student)
@@ -220,7 +227,9 @@ export default function StudentSetupTable({
           grNumberTask: student.grNo ?? student.grPreview ?? 'Not assigned',
           rollNumberTask: student.rollNo ?? 0,
           divisionTask: `${student.standardName} / ${student.divisionName}`,
-          pendingWork: pendingTasks.map((task) => task.label).join('; ') || setup.pendingText,
+          originalsPendingLabel,
+          pendingWork: [...pendingTasks.map((task) => task.label), originalsPendingLabel]
+            .filter(Boolean).join('; ') || setup.pendingText,
           studentLogin,
           guardianLogin,
           accounts: `Student: ${studentLogin.label} · Parent / guardian: ${guardianLogin.label}`,
@@ -366,13 +375,18 @@ export default function StudentSetupTable({
         minWidth: 240,
         cellSx: { whiteSpace: 'normal' },
         render: (_value, row) => (
-          <StudentPendingTasks
-            studentName={row.studentName}
-            tasks={row.pendingTasks}
-            emptyText={row.setup.pendingText}
-            disabled={assignmentBusy}
-            onOpenTask={(nextView) => onOpenTask(String(row.id), nextView)}
-          />
+          <Stack spacing={0.5} alignItems="flex-start">
+            {(row.pendingTasks.length > 0 || !row.originalsPendingLabel) && (
+              <StudentPendingTasks
+                studentName={row.studentName}
+                tasks={row.pendingTasks}
+                emptyText={row.setup.pendingText}
+                disabled={assignmentBusy}
+                onOpenTask={(nextView) => onOpenTask(String(row.id), nextView)}
+              />
+            )}
+            {row.originalsPendingLabel && <Label color="warning">{row.originalsPendingLabel}</Label>}
+          </Stack>
         ),
       },
       {
@@ -852,6 +866,7 @@ export default function StudentSetupTable({
       page={page - 1}
       rowsPerPage={rowsPerPage}
       searchTerm={searchTerm}
+      toolbarFilters={toolbarFilters}
       rowsPerPageOptions={[10, 25, 100]}
       onServerPagination={onPaginationChange}
       onServerSearch={onSearchChange}

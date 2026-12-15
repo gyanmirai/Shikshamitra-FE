@@ -153,7 +153,12 @@ vi.mock('src/components/toast', () => ({
 }));
 vi.mock('src/components/scrollbar', () => ({ Scrollbar: ({ children }: any) => children }));
 vi.mock('src/components/customDialog', () => ({
-  default: ({ open, children }: any) => (open ? children : null),
+  default: ({ open, children, handleClose }: any) => open ? (
+    <>
+      {handleClose && <button type="button" onClick={handleClose}>Close</button>}
+      {children}
+    </>
+  ) : null,
   DialogScrollContent: ({ children }: any) => children,
 }));
 vi.mock('src/components/back-popup-check/BackPopUpCheck', () => ({
@@ -1007,6 +1012,44 @@ describe('Fee Collection independent additional charges', () => {
     mocks.collect.mockReset();
     mocks.collect.mockReturnValue({ unwrap: async () => ({ studentName: student.name }) });
   });
+
+  it.each(['Cash', 'UPI'])('submits a mixed %s collection only for the selected entries', async (method) => {
+    const first = mocks.data.ledger[0];
+    Object.assign(first.items[0], { due: 4000, total: 4000 });
+    mocks.data.ledger.push({
+      ...first,
+      month: FeeMonth.July,
+      items: [{ ...first.items[0], dueFeeId: 'unselected', installmentLabel: 'Jul 2026' }],
+    });
+    mocks.data.charges = [{
+      ...lateFees[0],
+      chargeId: 'annual-day', sourceId: 'annual-day', sourceType: 'Charge',
+      name: 'Annual Day Participation', amount: 500, pendingAmount: 500,
+    }];
+    render(<FeeCollectComponentForm student={student} />);
+    fireEvent.click(ledger().getByRole('checkbox', { name: 'Select Class 3 Tuition Fee, June 2026' }));
+    const charge = ledger().getByText('Annual Day Participation').closest('tr')!;
+    fireEvent.click(within(charge).getByRole('checkbox'));
+    if (method === 'UPI') {
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: /Payment Method/ }));
+      fireEvent.click(await screen.findByRole('option', { name: 'UPI' }));
+      await selectReceivingBank();
+      fireEvent.change(screen.getByLabelText(/UPI ID/), { target: { value: 'example@bank' } });
+      fireEvent.change(screen.getByLabelText(/Transaction ID/), { target: { value: 'UPI431256780912' } });
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Collect Payment' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Review payment' }));
+    await waitFor(() => expect(mocks.collect).toHaveBeenCalledOnce());
+    expect(mocks.collect.mock.calls[0][0]).toMatchObject({
+      dueFeePayments: [{ dueFeeId: 'due-0', feeHeadId: 'tuition', amount: 4000 }],
+      chargePayments: [{ chargeId: 'annual-day', amount: 500 }],
+      lateFeePayments: [],
+      payments: [{
+        amount: 4500,
+        ...(method === 'UPI' && { bankAccountId: 'school-bank', details: { upiTransactionId: 'UPI431256780912' } }),
+      }],
+    });
+  }, 30_000);
 
   it('filters charges and fee rows uniformly, counts visible entries and shows a filtered empty state in both views', () => {
     mocks.data.ledger[0].items[0].status = 'Overdue';

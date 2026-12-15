@@ -212,6 +212,7 @@ describe('student navigation', () => {
       'Pipeline',
       'Assessments',
       'Applications',
+      'Reports',
       'Settings',
     ]);
 
@@ -226,6 +227,11 @@ describe('student navigation', () => {
     expect(applications?.path).toBe('/student/admissions/applications');
     expect(applications?.permissionName).toBe(studentPermissions.enrollment.applications);
     expect(applications?.permissionChildren).toBeUndefined();
+
+    const reports = admissions?.children?.find((item) => item.title === 'Reports');
+    expect(reports?.path).toBe('/student/admissions/reports');
+    expect(reports?.permissionName).toBe('Students.Admissions.Reports.View');
+    expect(studentPermissions.enrollment.root).toContain('Students.Admissions.Reports.View');
 
     const settings = admissions?.children?.find((item) => item.title === 'Settings');
     expect(settings?.children?.map((item) => item.title)).toEqual([

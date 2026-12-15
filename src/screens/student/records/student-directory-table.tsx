@@ -31,11 +31,12 @@ type Props = {
   columnFilters: StudentDirectoryColumnFilter[];
   update: (values: Record<string, string | number | undefined>) => void;
   population: 'Active' | 'Former';
+  canFilterPendingDetails: boolean;
   academicYearReady: boolean;
   academicOptionsLoading?: boolean;
   academicOptionsError?: ReactNode;
   academicContextMessage?: string;
-  profileHref: (studentId: string) => string;
+  profileHref: (studentId: string, pendingDetails?: boolean) => string;
   rowActions?: DirectoryRowActions;
   onClearFilters: () => void;
   onProfileOpen: (studentId: string) => void;
@@ -62,6 +63,7 @@ export default function StudentDirectoryTable({
   columnFilters,
   update,
   population,
+  canFilterPendingDetails,
   academicYearReady,
   academicOptionsLoading = false,
   academicOptionsError,
@@ -188,7 +190,12 @@ export default function StudentDirectoryTable({
   };
   const columns = [
     ...(selection.visible ? [selectionColumn] : []),
-    ...buildDirectoryColumns({ profileHref, rowActions: documentActions, compact }),
+    ...buildDirectoryColumns({
+      profileHref,
+      rowActions: documentActions,
+      compact,
+      canFilterPendingDetails,
+    }),
   ];
 
   return (

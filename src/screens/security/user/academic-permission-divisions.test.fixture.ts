@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
 
-import { renderAcademicPermission } from './academic-permission.test.support';
+import { firstRevision, renderAcademicPermission } from './academic-permission.test.support';
 
 const boards = [
   {
@@ -37,10 +37,11 @@ const boards = [
 
 export function renderDivisionPermission(full = false) {
   mswServer.use(
-    http.get('*/api/app/education-board', () => HttpResponse.json({ items: boards })),
-    http.get('*/api/app/user-scope/user-scope-hierarchy', () =>
+    http.get('*/api/app/education-board/hierarchy', () => HttpResponse.json({ items: boards })),
+    http.get('*/api/app/user-scope/manual-academic-scope', () =>
       HttpResponse.json({
-        accessibleHierarchy: full ? [{ hasFullBoardAccess: true, boards: [] }] : [],
+        scopes: full ? [{}] : [],
+        revision: firstRevision,
       })
     )
   );

@@ -3,12 +3,27 @@ import { financeModuleType } from 'src/redux/tagTypes';
 import { financeModuleApi } from './financeModuleApi';
 
 export interface ChargeCategoryUsage {
+  hasOpenCharges?: boolean;
+  hasProtectedReferences?: boolean;
   categoryId: string;
   categoryName: string;
   chargeCount: number;
   studentAssignmentCount: number;
   chargeNames: string[];
   canDelete: boolean;
+}
+
+interface ChargeCategoryVersionImpact {
+  usageAreas: string[];
+  updatableStudentChargeCount?: number;
+  existingUsesToken?: string | null;
+}
+
+export interface ChargeCategoryExistingUsesUpdate {
+  updateExistingUses: true;
+  expectedExistingUseCount: number;
+  existingUsesToken: string;
+  changeReason: string;
 }
 
 export const buildChargeCategoryUsageRequest = (chargeCategoryId: string) => ({
@@ -49,6 +64,10 @@ export const chargeCategoryApi = financeModuleApi.injectEndpoints({
       query: buildChargeCategoryUsageRequest,
       providesTags: [financeModuleType.chargeCategory],
     }),
+    getChargeCategoryVersionImpact: builder.query<ChargeCategoryVersionImpact, string>({
+      query: (id) => ({ url: `/charge-categories/${id}/version-impact`, method: 'GET' }),
+      providesTags: [financeModuleType.chargeCategory],
+    }),
     // Get charge categories data (paginated)
     getChargeCategories: builder.query({
       query: buildChargeCategoryListRequest,
@@ -84,7 +103,11 @@ export const chargeCategoryApi = financeModuleApi.injectEndpoints({
         method: 'PUT',
         body,
       }),
-      invalidatesTags: [financeModuleType.chargeCategory],
+      invalidatesTags: (_result, error, { body }) =>
+        error ? [] : [
+          financeModuleType.chargeCategory,
+          ...(body.updateExistingUses ? [financeModuleType.charges] : []),
+        ],
     }),
 
     // Delete charge category
@@ -107,6 +130,7 @@ export const chargeCategoryApi = financeModuleApi.injectEndpoints({
 
 export const {
   useLazyGetChargeCategoryUsageQuery,
+  useGetChargeCategoryVersionImpactQuery,
   useGetChargeCategoriesQuery,
   useGetChargeCategoryByIdQuery,
   usePostChargeCategoryMutation,

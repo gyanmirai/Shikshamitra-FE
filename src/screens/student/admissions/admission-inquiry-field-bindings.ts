@@ -309,6 +309,25 @@ function couldShowForRole(
 }
 
 /** Drafts stay editable; publication catches incomplete identity before staff enter data. */
+export function getRegistrationStudentNameIssue(form: InquiryConfigurationForm): string | undefined {
+  if (form.purpose !== 1) return undefined;
+  const hasStudentName = form.sections.some(
+    (section) =>
+      !section.isRepeatable &&
+      !section.visibilityRuleJson?.trim() &&
+      !section.stepVisibilityRuleJson?.trim() &&
+      section.fields.some((field) =>
+        field.bindingType === 0 &&
+        field.fieldType === 0 &&
+        field.required &&
+        !field.readOnly &&
+        !field.visibilityRuleJson?.trim() &&
+        ['applicant.firstname', 'applicant.name'].includes(field.bindingKey?.trim().toLowerCase() ?? '')
+      )
+  );
+  return hasStudentName ? undefined : 'Add a required Student first name before publishing.';
+}
+
 export function getInquiryFormConfigurationIssues(
   form?: InquiryConfigurationForm | null
 ): string[] {

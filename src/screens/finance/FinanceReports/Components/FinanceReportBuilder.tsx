@@ -2,12 +2,13 @@
 
 import type { DateRange } from 'src/components/custom-date-range-picker';
 import type {
-  FinanceReportFilter, FinanceReportFormat, FinanceReportOption, FinanceReportOptions,
+  FinanceReportGroup, FinanceReportFilter, FinanceReportFormat, FinanceReportOption, FinanceReportOptions,
+  FinanceReportPreview,
 } from 'src/redux/finance/reports/financeReportsApi';
 
 import dayjs from 'dayjs';
 import { mixed, object } from 'yup';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useFormik } from 'formik';
 import { LoadingButton } from '@mui/lab';
 import { Box, Alert, Stack, Paper, MenuItem, TextField, Typography, TablePagination } from '@mui/material';
@@ -23,7 +24,7 @@ import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { CurriculumReportPreviewTable } from 'src/screens/academic/curriculum-management/reports/CurriculumReportPreviewTable';
 
 import {
-  reportFields, phaseOneReports, reportAgeingOptions, reportStatusOptions,
+  reportFields, phaseOneReports, reportAgeingOptions, reportFilterSummary, reportStatusOptions,
 } from '../finance-report-catalog';
 
 type Props = {
@@ -40,14 +41,26 @@ const unique = (values: FinanceReportOption[]) =>
   [...new Map(values.map((value) => [value.id, value])).values()];
 const namedOptions = (values: string[]) => values.map((value) => ({ id: value, label: value }));
 
+function pageGroupHeadings(groups: FinanceReportGroup[], offset: number) {
+  const headings: Record<number, { label: string; depth: number }[]> = {};
+  function add(items: FinanceReportGroup[], depth: number) {
+    items.forEach((group) => {
+      const row = Math.max(0, group.startRow - offset);
+      (headings[row] ??= []).push({ label: group.label, depth });
+      add(group.children, depth + 1);
+    });
+  }
+  add(groups, 0);
+  return headings;
+}
+
 export function FinanceReportBuilder({ report, options, defaultYear, onQueued }: Props) {
   const [format, setFormat] = useState<FinanceReportFormat>('excel');
   const [error, setError] = useState<string>();
   const [preview, previewState] = usePreviewFinanceReportMutation();
   const [queue, queueState] = useCreateFinanceReportExportMutation();
-  const [confirmedPage, setConfirmedPage] = useState<number>();
-  const [requestVersion, setRequestVersion] = useState(0);
-  const [previewVersion, setPreviewVersion] = useState<number>();
+  const [previewData, setPreviewData] = useState<FinanceReportPreview>();
+  const requestVersion = useRef(0);
   const [dateInputError, setDateInputError] = useState<string | null>(null);
   const years = options.academicYears.filter((year) => !report.yearWideOnly || year.yearWideOnly);
   const initialYear = years.find((year) => year.id === defaultYear)?.id ?? years[0]?.id;
@@ -78,6 +91,7 @@ export function FinanceReportBuilder({ report, options, defaultYear, onQueued }:
   });
   const { filters } = form.values;
   const fields = reportFields(reportType);
+  const groupingOptions = report.groupingOptions ?? [];
   const year = filters.academicYearIds?.[0];
   const hierarchy = options.scope.filter((row) =>
     row.academicYearId === year &&
@@ -85,7 +99,15 @@ export function FinanceReportBuilder({ report, options, defaultYear, onQueued }:
     (!filters.mediumId || row.medium.id === filters.mediumId) &&
     (!filters.organizationIds?.length || filters.organizationIds.includes(row.stage.id)) &&
     (!filters.classIds?.length || filters.classIds.includes(row.class.id)));
-  const previewData = previewVersion === requestVersion && confirmedPage != null ? previewState.data : undefined;
+  const outstanding = previewData?.outstanding;
+  const previewGroups = outstanding?.groups ?? previewData?.grouping?.groups;
+  const previewGrouping = outstanding?.grouping ?? previewData?.grouping?.label ??
+    (groupingOptions.find((choice) => choice.id === previewData?.normalizedFilters.groupBy) ?? groupingOptions[0])?.label;
+  const previewFilters = outstanding?.appliedFilters ??
+    (previewData && reportFilterSummary(previewData.normalizedFilters, options));
+  const previewYear = outstanding?.academicYear ??
+    years.find((item) => previewData?.normalizedFilters.academicYearIds?.includes(item.id))?.label;
+  const confirmedPage = (previewData?.page ?? 1) - 1;
   const dateRangeError = dateInputError || form.errors.dateRange;
   const statementWithoutPayer = reportType === phaseOneReports[2] && !filters.payerSearch?.trim();
   const canPreview = !!year && !dateRangeError && !statementWithoutPayer;
@@ -97,19 +119,20 @@ export function FinanceReportBuilder({ report, options, defaultYear, onQueued }:
     const requestFilters = start && end
       ? { ...values.filters, fromDate: toDateOnly(start), toDate: toDateOnly(end) }
       : values.filters;
+    const version = ++requestVersion.current;
     setError(undefined);
     try {
-      await preview({ reportType, filters: requestFilters, format, page: page + 1, pageSize: PAGE_SIZE }).unwrap();
-      setConfirmedPage(page);
-      setPreviewVersion(requestVersion);
+      const result = await preview({ reportType, filters: requestFilters, format, page: page + 1, pageSize: PAGE_SIZE }).unwrap();
+      if (version === requestVersion.current) setPreviewData(result);
     } catch (exception) {
-      setPreviewVersion(undefined);
+      if (version !== requestVersion.current) return;
+      setPreviewData(undefined);
       setError(parseApiProblemDetail(exception).detail || 'Could not load the report preview.');
     }
   }
 
   async function generate() {
-    if (!previewData || busy) return;
+    if (!previewData || !canPreview || busy) return;
     setError(undefined);
     try {
       await queue({ reportType, filters: previewData.normalizedFilters, format }).unwrap();
@@ -120,8 +143,8 @@ export function FinanceReportBuilder({ report, options, defaultYear, onQueued }:
   }
 
   const invalidatePreview = () => {
-    setRequestVersion(requestVersion + 1);
-    setConfirmedPage(undefined);
+    requestVersion.current += 1;
+    setPreviewData(undefined);
     setError(undefined);
   };
 
@@ -176,13 +199,16 @@ export function FinanceReportBuilder({ report, options, defaultYear, onQueued }:
                 if (id === year) return;
                 invalidatePreview();
                 setDateInputError(null);
-                form.setValues({ filters: { academicYearIds: [id] }, dateRange: [null, null] });
+                form.setValues({ filters: { academicYearIds: [id], groupBy: filters.groupBy }, dateRange: [null, null] });
               }, '')}
             {optionField('Format', format, [{ id: 'excel', label: 'Excel' }, { id: 'pdf', label: 'PDF' }],
               (id) => setFormat(id as FinanceReportFormat), '')}
+            {groupingOptions.length > 0 && optionField('Group by', filters.groupBy ?? groupingOptions[0].id,
+              groupingOptions, (id) => update({ groupBy: id === 'none' ? undefined : id }), '')}
           </Box>
           {fields.length > 0 && (
-            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' } }}>
+            <Box component="section" aria-label="Filters" sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' } }}>
+              <Typography variant="subtitle2" sx={{ gridColumn: '1 / -1' }}>Filters</Typography>
               {fields.includes('boardId') && optionField('Board', filters.boardId,
                 unique(options.scope.filter((row) => row.academicYearId === year).map((row) => row.board)),
                 (id) => update({ boardId: id || undefined, mediumId: undefined, organizationIds: undefined, classIds: undefined, divisionIds: undefined }))}
@@ -206,8 +232,6 @@ export function FinanceReportBuilder({ report, options, defaultYear, onQueued }:
                 options.feeHeads.filter((option) => option.academicYearId === year), (id) => update({ feeHeadIds: id ? [id] : undefined }))}
               {fields.includes('receiptBookIds') && optionField('Receipt book', filters.receiptBookIds?.[0],
                 options.receiptBooks.filter((option) => option.academicYearId === year), (id) => update({ receiptBookIds: id ? [id] : undefined }))}
-              {fields.includes('groupBy') && optionField('Group by', filters.groupBy ?? 'classDivision',
-                [{ id: 'classDivision', label: 'Class and division' }, { id: 'feeHead', label: 'Fee head' }], (id) => update({ groupBy: id }), '')}
               {fields.includes('payerSearch') && textField('payerSearch', reportType === phaseOneReports[2] ? 'Payer name, admission no. or ID' : 'Payer name')}
               {fields.includes('installment') && textField('installment', 'Installment')}
               {fields.includes('collector') && textField('collector', 'Collector')}
@@ -242,7 +266,10 @@ export function FinanceReportBuilder({ report, options, defaultYear, onQueued }:
                     disabled={busy}
                     error={Boolean(dateRangeError)}
                     helperText={dateRangeError}
-                    onInputErrorChange={setDateInputError}
+                    onInputErrorChange={(inputError) => {
+                      setDateInputError(inputError);
+                      if (inputError) invalidatePreview();
+                    }}
                     onAccept={() => setDateInputError(null)}
                     onChange={(range) => {
                       invalidatePreview();
@@ -260,7 +287,7 @@ export function FinanceReportBuilder({ report, options, defaultYear, onQueued }:
               Preview
             </LoadingButton>
             <LoadingButton size="small" variant="contained" startIcon={<Iconify icon="mdi:tray-arrow-down" />}
-              loading={queueState.isLoading} disabled={!previewData || busy} onClick={() => { generate(); }}>
+              loading={queueState.isLoading} disabled={!previewData || !canPreview || busy} onClick={() => { generate(); }}>
               Queue export
             </LoadingButton>
           </Stack>
@@ -268,15 +295,38 @@ export function FinanceReportBuilder({ report, options, defaultYear, onQueued }:
       </Paper>
       {(previewData || previewState.isLoading) && (
         <Paper variant="outlined" sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 180, overflow: 'hidden' }}>
-          <Typography variant="subtitle2" sx={{ p: 1.5 }}>Report preview</Typography>
+          <Stack spacing={0.5} sx={{ p: 1.5 }}>
+            <Typography variant="subtitle2">Report preview</Typography>
+            {previewData && (
+              <>
+                <Typography variant="body2" color="text.secondary">
+                  {[
+                    previewYear,
+                    outstanding && `Balance as of ${dayjs(outstanding.balanceDate).format('DD MMM YYYY')} IST`,
+                    previewGrouping && `Group by ${previewGrouping}`,
+                  ].filter(Boolean).join(' · ')}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {previewFilters?.length ? previewFilters.join(' · ') : 'No additional filters'}
+                </Typography>
+                {outstanding && (
+                  <Typography variant="body2">
+                    Outstanding principal across matching dues {formatNumber(outstanding.totals.outstanding, 'INR', { fractionDigits: 2 })}
+                  </Typography>
+                )}
+              </>
+            )}
+          </Stack>
           <CurriculumReportPreviewTable
             columns={(previewData?.columns ?? []).map((column) => ({
-              ...column, align: column.kind === 'money' || column.kind === 'number' ||
+              ...column, wrap: !!outstanding && ['Student', 'FeeHead'].includes(column.id),
+              align: column.kind === 'money' || column.kind === 'number' ||
                 /^(Amount|Total)$|^(FH|STD|M|Cash|Gateway|Total)_/.test(column.id) ? 'right' : 'left',
             }))}
             rows={rows} rowsPerPage={5} isLoading={previewState.isLoading}
+            groupHeadings={previewGroups ? pageGroupHeadings(previewGroups, confirmedPage * PAGE_SIZE) : undefined}
           />
-          {previewData && <TablePagination component="div" count={previewData.totalCount} page={confirmedPage ?? 0}
+          {previewData && <TablePagination component="div" count={previewData.totalCount} page={confirmedPage}
             rowsPerPage={PAGE_SIZE} rowsPerPageOptions={[PAGE_SIZE]}
             onPageChange={(_, page) => { if (!busy) runPreview(form.values, page); }} />}
         </Paper>

@@ -10,6 +10,12 @@ audience: humans-and-agents
 
 # Validate Student Enrollment Admissions changes
 
+## Admissions Reports
+
+Run `npm test -- src/screens/student/admissions/reports src/constants/student-menu.test.ts src/constants/student-route-permissions.test.tsx`. Cover the exact View grant, report and document-section availability, date validation, saved scope validation, and export criteria independent of preview paging.
+
+In the browser, check requester history, permitted report types, dependent scope fields, preview search and sorting, queue progress, download eligibility, reopening, and filtered-empty or failed requests. Check table scrolling and keyboard actions at 390, 768, and 1440 pixels. On the matching backend, verify different school, user, and class scopes with QA data.
+
 ## Student Records App Access
 
 Run the focused Student Profile App Access, Onboarding App Login and Student permission-matrix tests with `node --require ./src/test/patch-vite-windows-net-use.cjs node_modules/vitest/vitest.mjs run student-profile-app-access student-onboarding-portal-accounts.ui student-record-menu-permissions student-permission-actions --pool=threads --maxWorkers=2 --testTimeout=20000`. The tests cover read-only and restricted profiles, explicit confirmation, exact recipient payloads, stale reason retention, returned history, and blocked send and resend actions. Browser acceptance covers the recipient deep link and the card and dialog at desktop and phone widths.
@@ -303,12 +309,12 @@ Run the core/default/model, template, locked-field UI, reorder, builder-details,
 Include `src/screens/student/admissions/form-dialog/academic-class-selector.test.ts`, `src/screens/student/admissions/form-dialog/form-builder-palette.test.tsx`, `src/screens/student/admissions/admission-master-data-runtime-field.test.tsx`, `src/screens/student/admissions/admission-runtime-field.test.tsx` and `src/screens/student/admissions/application-detail/application-runtime-options.test.ts` for the academic flow.
 Use bounded workers, for example `npx vitest run src/screens/student/admissions/form-dialog/admission-core-policy.test.ts src/screens/student/admissions/form-dialog/inquiry-locked-fields.ui.test.tsx src/screens/student/admissions/form-dialog/academic-class-selector.test.ts --maxWorkers=2`.
 
-Cover all six Inquiry core fields, optional Last name, editable labels/translations, version-and-binding locks after save/reopen, protected ancestor deletion, safe cross-section moves, and preservation of extra questions and partial drafts.
+Cover all six Inquiry core fields, optional Last name, immutable labels and translations, protected field and ancestor positions, save/reopen, and ordinary edits to extra questions. Run `admission-publication-review.test.tsx` for multi-offering review, per-offering blockers, stale previews and the exact apply request.
 Verify Registration defaults, source-owned fields/layout/requiredness, historical full-name reuse, duplicate suppression, and conditional direct-entry Parent email without changing existing parent/guardian selection semantics.
 Check Board/Medium/Class creation and reuse, stable IDs, prerequisite resets, unavailable saved choices, failed-load retention, source/type locks and searchable scrolling.
 Run `npm run ts`, scoped ESLint, `npm run docs:check` and `git diff --check`; backend integrity results remain in the [backend testing guide](../../../Shikshamitra-BE/docs/modules/student/testing.md).
 
-In-app-browser acceptance must separately save/reopen a synthetic definition, edit a core label, exercise desktop/mobile dragging and source reuse, and submit invalid/valid Inquiry and Registration answers against a freshly built API.
+In-app-browser acceptance should save and reopen a synthetic definition, verify that a core label stays locked, edit an ordinary field, exercise desktop/mobile dragging and source reuse, and submit invalid and valid Inquiry and Registration answers against a freshly built API.
 Component serialization and local automated tests do not establish server persistence, staging or production acceptance.
 
 ## Birthday roster checks
@@ -1780,7 +1786,7 @@ npm run docs:check
 
 Twelve network-backed tests exercise real RTK Query, Redux, session and components: teacher order and destination links; absent exact grant; denied context; independent failed-section retry; immediate year-result clearing including graphs; GET-only refresh with preserved strength expansion; shared read counts and graph order; a restricted default workspace; forbidden graph/priority values; an incomplete queue on failure; true zero/empty graphs; and a verified personal view without staff queries. Decorative Iconify components are stubbed to avoid third-party TLS requests; service hooks and dashboard data flow remain real.
 
-The Admin suite adds eighteen real shared-component/RTK/MSW tests: four-level scope and dependent resets, URL round trips, invalid-scope blocking/recovery, filter-read failure, bounded setup preview, zero/illustrated empty states, independent section retry, keyboard division expansion, immediate year/identity clearing, exact View and visibility guards, single section subscriptions, successful-mutation section-only refresh, failed-mutation cache preservation, unassigned hierarchy labels without misleading broad links, focusable custom helper tooltips, and no success empty state when a source fails. Owning destination suites cover dashboard presets, pending-register pagination and explicit linked-year Attendance reads. These tests verify integration behavior; runtime/database acceptance is a separate boundary.
+The Admin suite exercises shared components, RTK Query and scoped HTTP fixtures. It covers Option A sections and work queue links, dependent filter resets, direct URLs, genuine zero and independent retries, complete class rows without a table footer, masked breakdowns, refresh, and permission/identity changes. The Attendance date picker tests cover month navigation, daily counts and dated queue links. The Birthday preview and owning Admissions, Attendance, Birthday and Directory presets have focused tests alongside their screens. These tests establish fixture parity; authenticated runtime checks exercise the deployed query translation and data.
 
 On 2026-10-14 the combined dashboard suites passed 28 tests; the final bounded-preview/loading refinement passed both focused regression scenarios. Full-project TypeScript, changed-source lint and Student documentation validation passed. Authenticated local acceptance used automated Chromium with the user's explicit choice after in-app automation initialization failed. Actual local Directory, Applications, unfinished/attention Onboarding and pending-register totals matched their dashboard summaries. Checks covered one initial read per section, class/division URL reload/reset, owning-screen year/population/all-scope navigation, keyboard expansion, visible actions and no document overflow at 1440/768/390 pixels, dark theme, and isolated Attendance failure/retry. The injected transport failure changed no stored data. Populated setup preview and alternate permissions remain covered by automated fixtures; staging and PostgreSQL load performance were not verified.
 

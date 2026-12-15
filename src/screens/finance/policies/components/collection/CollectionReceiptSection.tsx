@@ -12,8 +12,10 @@ import type { ICollectionPolicyFormValues } from '../../types/finance-policy.typ
 
 export default function CollectionReceiptSection({
   formik,
+  disabled = false,
 }: {
   formik: FormikProps<ICollectionPolicyFormValues>;
+  disabled?: boolean;
 }) {
   const error = Boolean(formik.touched.receiptGrouping && formik.errors.receiptGrouping);
 
@@ -26,6 +28,7 @@ export default function CollectionReceiptSection({
       <ShakingTextField error={error}>
         <CustomSelect
           fullWidth
+          disabled={disabled}
           size="small"
           required
           name="receiptGrouping"

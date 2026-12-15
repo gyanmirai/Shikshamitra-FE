@@ -44,6 +44,8 @@ Backend endpoint behavior is canonical in `https://github.com/gyanmirai/Shiksham
 `hr-setup-review-api.ts` supplies on-demand evidence for the Policies & Rules overview.
 
 Policy screens request only the current workspace's data and required policy lookups.
+The policy assignment editor owns the draft and resolution preview reads, while the assignment commands share the same payload for impact preview and save.
+The policy version workflow owns history, comparison, and restore requests and their permission checks.
 Archive lists and leave year-end settlements load when opened.
 Focusing or hovering over a permitted policy link on the overview prefetches its first page for the selected academic year.
 See [setup review integration](references/setup-review.md) for mounting, cache and API details.
@@ -103,6 +105,13 @@ Use this table before searching `src/redux`:
 | `hrReportsApi.ts`                  | Narrow existing payroll salary-document preview/export adapter                                  | HR reports                      |
 | Calendar clients                   | Event and holiday type APIs, event and holiday APIs, employee selection                       | HR calendar and Calendar module |
 
+The biometric attendance history screen owns batch paging, locking, and downloads.
+The batch detail workspace owns its row queries, edit draft, and discard confirmation, and mounts only when an operator opens a batch.
+
+The staff profile Attendance tab requests the complete selected interval in one bounded employee-wise read.
+The server supports up to 91 inclusive days and returns one row per date.
+The table pages the loaded interval locally and enables export only when the returned rows match the server total.
+
 ## Cache and invalidation rules
 
 Operational overview queries use existing HR dashboard, employee, attendance, leave-policy, onboarding-application, professional-review, and payroll tags.
@@ -153,6 +162,11 @@ Download retains the original stored bytes.
 
 The durable payroll preview client is a pending coordinated release and requires the additive backend schema.
 `src/screens/hr/payroll/run-payroll/use-payroll-preview-run.ts` owns month/run URL state, bounded polling, debounced search, and late-response protection.
+Run Payroll delegates review, locking, and adjustment commands to the payroll command hook.
+The register column builder owns table presentation, selection controls, and row action rendering.
+The policy lifecycle hook owns archive, restore, and default commands and uses the existing policy impact confirmation.
+Onboarding finalization builds form defaults and the submitted API request in separate modules.
+The workbench still owns the selected period and staff selection, and the adjustments card renders the current staff draft.
 The Run Payroll register reads the selected month through `/payroll/run/register` and passes the same criteria to the generic export.
 On direct entry, the academic year, boards, and signed-in user's scope requests start alongside session initialization.
 When the first register page is missing from the session cache, the client requests `rowsOnly=true` and the full register in parallel.

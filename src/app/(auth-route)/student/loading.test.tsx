@@ -7,6 +7,18 @@ const { usePathname } = vi.hoisted(() => ({ usePathname: vi.fn() }));
 vi.mock('next/navigation', () => ({ usePathname }));
 
 describe('Student route loading', () => {
+  it.each(['/student/dashboard', '/student/dashboard/'])(
+    'uses the dashboard loading screen for %s',
+    (path) => {
+      usePathname.mockReturnValue(path);
+      render(<Loading />);
+      expect(screen.getByRole('status', { name: 'Loading student dashboard' })).toBeVisible();
+      expect(
+        screen.queryByRole('status', { name: 'Loading Student screen' })
+      ).not.toBeInTheDocument();
+    }
+  );
+
   it.each([
     '/student/profile',
     '/student/records/birthdays',

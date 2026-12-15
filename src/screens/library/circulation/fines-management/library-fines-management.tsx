@@ -2,7 +2,7 @@
 
 import type { IColumn } from 'src/components/customizabaleTable/types';
 
-import { toast } from 'sonner';
+import { shikshaMitraToast } from 'src/components/toast';
 import React, { useState } from 'react';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
@@ -85,11 +85,11 @@ const LibraryFineManagement = () => {
           selectedStudents
         )
       ).unwrap();
-      toast.success('Notification recorded.');
+      shikshaMitraToast.success({ message: 'Notification recorded.' });
       closeNotificationDialog();
     } catch (error) {
       const parsed = parseApiProblemDetail(error);
-      toast.error(parsed.detail);
+      shikshaMitraToast.error({ message: parsed.detail });
       throw error;
     }
   };

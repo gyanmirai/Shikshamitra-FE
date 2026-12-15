@@ -1,6 +1,6 @@
 'use client';
 
-import { sanitizeFinanceName } from 'src/utils/finance-name';
+import { financeSettingNameCharacters } from 'src/utils/finance-name';
 import type { FormikProps } from 'formik';
 
 import { useId } from 'react';
@@ -71,7 +71,7 @@ export function GeneralInfoSection({ formik, boards }: GeneralInfoSectionProps) 
               placeholder="e.g. Monthly installments"
               value={formik.values.paymentTermName || ''}
               onChange={(event) => {
-                formik.setFieldValue(event.target.name, sanitizeFinanceName(event.target.value));
+                formik.setFieldValue(event.target.name, event.target.value);
                 // Clear any server-side name-conflict error as soon as the user
                 // starts editing, so the stale error does not block re-submission.
                 if (formik.status?.nameConflict) {
@@ -83,7 +83,7 @@ export function GeneralInfoSection({ formik, boards }: GeneralInfoSectionProps) 
                 formik.handleBlur(event);
               }}
               error={Boolean(nameError)}
-              helperText={nameError}
+              helperText={nameError || financeSettingNameCharacters}
               inputProps={{ maxLength: 100 }}
             />
           </ShakingTextField>

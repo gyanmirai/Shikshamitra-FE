@@ -36,6 +36,7 @@ import type { VersionValueContext } from './finance-policy-version-formatters';
 interface VersionDiffTableProps {
   selectedVersion: PolicyVersion;
   showChanges?: boolean;
+  showChangesHeading?: boolean;
   valueContext?: VersionValueContext;
   showSummary?: boolean;
   showChangeReason?: boolean;
@@ -161,6 +162,7 @@ const renderValueCell = (fieldName: string, value: unknown, valueContext?: Versi
 function VersionDiffTable({
   selectedVersion,
   showChanges = true,
+  showChangesHeading = true,
   valueContext,
   showSummary = true,
   showChangeReason = true,
@@ -249,7 +251,7 @@ function VersionDiffTable({
         compact={compact}
         hidden={!showChanges}
       >
-        {!collapsibleChanges && (
+        {!collapsibleChanges && showChangesHeading && (
           <Stack
             direction="row"
             spacing={1}

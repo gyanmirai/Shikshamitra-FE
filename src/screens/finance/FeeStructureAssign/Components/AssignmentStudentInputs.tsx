@@ -59,6 +59,8 @@ type AssignmentStudentInputsProps = {
   minimumServiceDate?: string;
   showErrors?: boolean;
   flat?: boolean;
+  collapsibleGroups?: boolean;
+  compareFeeRates?: boolean;
   optionalServiceAction?: (feeHeadId: string) => ReactNode;
   allowTransportSource?: boolean;
   lockOptionalSelection?: boolean;
@@ -148,6 +150,8 @@ function AssignmentStudentFields({
   minimumServiceDate,
   showErrors = false,
   flat = false,
+  collapsibleGroups,
+  compareFeeRates = false,
   optionalServiceAction,
   allowTransportSource = false,
   lockOptionalSelection = false,
@@ -210,6 +214,8 @@ function AssignmentStudentFields({
     <Stack spacing={editing ? 2 : 1.5}>
       <FeeStructureEditor
         heads={candidate.heads}
+        collapsibleGroups={collapsibleGroups}
+        comparisonTable={compareFeeRates && !editing}
         optionalError={optionalError}
         renderGroup={
           editing
@@ -554,52 +560,86 @@ function AssignmentStudentFields({
             );
           }
 
+          const selection = head.isOptional
+            ? {
+                checked: included,
+                disabled: selectionDisabled || lockOptionalSelection,
+                onChange: selectOptional,
+              }
+            : undefined;
+          const labelAdornment = (
+            <>
+              {!head.isOptional && (
+                <Typography component="span" color="error.main">
+                  *
+                </Typography>
+              )}
+              {head.isVariable && <Label>Variable</Label>}
+              {head.isOptional && optionalServiceAction?.(feeHeadId)}
+              {!flat && included && !expanded && (
+                <CustomTooltip title={`Expand ${feeHeadName}`}>
+                  <IconButton
+                    size="small"
+                    disabled={disabled}
+                    aria-label={`Expand ${feeHeadName}`}
+                    onClick={() => setExpandedHeads((previous) => [...previous, feeHeadId])}
+                  >
+                    <Iconify icon="mdi:chevron-down" />
+                  </IconButton>
+                </CustomTooltip>
+              )}
+            </>
+          );
+          const formattedAmount =
+            amount == null ? undefined : formatNumber(amount, quote?.currency ?? 'INR');
+
+          if (compareFeeRates) {
+            const rateSuffix = head.isVariable && !head.isOneTime ? ' / term' : fixedAmountSuffix;
+            const standardRate =
+              included && !monthly && formattedAmount ? `${formattedAmount}${rateSuffix}` : undefined;
+            return (
+              <AssignmentFeeInstallments
+                key={feeHeadId}
+                feeHeadId={feeHeadId}
+                quote={included ? quote : undefined}
+                renderAmounts={({ monthlyRate, ...assigned }) => (
+                  <FeeHeadSelectionRow
+                    name={feeHeadName}
+                    selection={selection}
+                    labelAdornment={labelAdornment}
+                    details={
+                      included ? (
+                        <Stack spacing={1.5}>
+                          {serviceFields}
+                          {moneyFields}
+                        </Stack>
+                      ) : undefined
+                    }
+                    comparison={{
+                      ...assigned,
+                      standardRate,
+                      monthlyRate: included && monthly ? formattedAmount : monthlyRate,
+                    }}
+                  />
+                )}
+              />
+            );
+          }
+
           return (
             <FeeHeadSelectionRow
               key={feeHeadId}
               name={feeHeadName}
               datesBeforeAmount
-              selection={
-                head.isOptional
-                  ? {
-                      checked: included,
-                      disabled: selectionDisabled || lockOptionalSelection,
-                      onChange: selectOptional,
-                    }
-                  : undefined
-              }
-              labelAdornment={
-                <>
-                  {!head.isOptional && (
-                    <Typography component="span" color="error.main">
-                      *
-                    </Typography>
-                  )}
-                  {head.isVariable && <Label>Variable</Label>}
-                  {head.isOptional && optionalServiceAction?.(feeHeadId)}
-                  {!flat && included && !expanded && (
-                    <CustomTooltip title={`Expand ${feeHeadName}`}>
-                      <IconButton
-                        size="small"
-                        disabled={disabled}
-                        aria-label={`Expand ${feeHeadName}`}
-                        onClick={() => setExpandedHeads((previous) => [...previous, feeHeadId])}
-                      >
-                        <Iconify icon="mdi:chevron-down" />
-                      </IconButton>
-                    </CustomTooltip>
-                  )}
-                </>
-              }
+              selection={selection}
+              labelAdornment={labelAdornment}
               details={included ? serviceFields : null}
               amount={
                 included ? (
                   <Stack spacing={0.5} sx={{ textAlign: { xs: 'left', sm: 'right' } }}>
                     {moneyFields ?? (
                       <FeeHeadSelectionAmount>
-                        {amount == null
-                          ? '—'
-                          : `${formatNumber(amount, quote?.currency ?? 'INR')}${fixedAmountSuffix}`}
+                        {formattedAmount ? `${formattedAmount}${fixedAmountSuffix}` : '—'}
                       </FeeHeadSelectionAmount>
                     )}
                     <AssignmentFeeInstallments feeHeadId={feeHeadId} quote={quote} />

@@ -218,6 +218,7 @@ export const TableHeader = React.memo(
                         {column.label} {column?.renderColumn?.(column)}
                       </Box>
                     )}
+                    {column.headerAction}
                     {column.isFilter && (
                       <Box position="relative" display="flex" alignItems="center" flexShrink={0}>
                         <IconButton

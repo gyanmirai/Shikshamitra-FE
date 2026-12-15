@@ -36,7 +36,11 @@ export type CashDeposit = {
   bankLabel?: string;
 };
 export type CashExpense = { id: string; name: string; amount: number; paymentDate: string };
-export type CashExpenseRow = CashExpense & { sourceReference: string };
+export type CashExpenseRow = CashExpense & {
+  sourceReference: string | null;
+  payee?: string | null;
+  studentId?: string | null;
+};
 export type CashManagementCriteria = {
   academicYearId: string;
   boardId?: string;
@@ -79,7 +83,7 @@ export type CashPage = {
   };
 };
 export type CashOptions = {
-  bankAccounts: { id: string; label: string }[];
+  bankAccounts: { id: string; label: string; isDefault?: boolean }[];
   cashSources: { id: string; label: string; remainingAmount: number; concurrencyStamp: string }[];
 };
 type Command = {

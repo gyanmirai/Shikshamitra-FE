@@ -29,6 +29,8 @@ export function StudentRegistrationFormLayout({
   children,
   initialSectionId,
   onStepChange,
+  pendingTarget,
+  focusPending = false,
 }: {
   stepper: boolean;
   bounded?: boolean;
@@ -41,10 +43,15 @@ export function StudentRegistrationFormLayout({
   children: (sectionIds?: Set<string>) => ReactNode;
   initialSectionId?: string;
   onStepChange?: (sectionId: string) => void;
+  pendingTarget?: { sectionId: string; id: string };
+  focusPending?: boolean;
 }) {
   const desktop = useResponsive('up', 'lg');
   const [selection, setSelection] = useState<{ id?: string; backwards?: boolean }>(() => {
-    const initialSection = sections.find((section) => section.id === initialSectionId);
+    const targetSectionId = focusPending
+      ? (pendingTarget?.sectionId ?? initialSectionId)
+      : initialSectionId;
+    const initialSection = sections.find((section) => section.id === targetSectionId);
     return { id: initialSection ? getSectionStepId(initialSection) : undefined };
   });
   const [checking, setChecking] = useState(false);
@@ -65,6 +72,40 @@ export function StudentRegistrationFormLayout({
     if (stepper && activeSectionId) onStepChange?.(activeSectionId);
   }, [activeSectionId, onStepChange, stepper]);
   const previousStep = useRef(active?.id);
+  const [jumpTarget, setJumpTarget] = useState(focusPending ? pendingTarget?.id : undefined);
+  useEffect(() => {
+    if (!jumpTarget || !formRoot.current) return undefined;
+    const focusTarget = () => {
+      const target = document.getElementById(jumpTarget);
+      if (!target) return false;
+      const control = target.querySelector<HTMLElement>(
+        'input:not([type="hidden"]), textarea, [role="combobox"], button'
+      );
+      (control ?? target).focus();
+      target.scrollIntoView?.({ block: 'nearest' });
+      setJumpTarget(undefined);
+      return true;
+    };
+    if (focusTarget()) return undefined;
+    // A stepped form can mount its next fields after the outgoing slide finishes.
+    const observer = new MutationObserver(focusTarget);
+    observer.observe(formRoot.current, { subtree: true, childList: true });
+    return () => observer.disconnect();
+  }, [jumpTarget, active?.id]);
+  const pendingLink = pendingTarget && (
+    <Button
+      size="small"
+      disabled={busy}
+      sx={{ alignSelf: 'flex-start' }}
+      onClick={() => {
+        const section = sections.find((item) => item.id === pendingTarget.sectionId);
+        if (section && stepper) setSelection({ id: getSectionStepId(section) });
+        setJumpTarget(pendingTarget.id);
+      }}
+    >
+      Go to first pending field
+    </Button>
+  );
   useEffect(() => {
     if (previousStep.current !== active?.id && stepper && !focusRequested.current) {
       if (bounded) {
@@ -154,7 +195,13 @@ export function StudentRegistrationFormLayout({
     setSelection({ id: next.id, backwards: index < activeIndex });
   };
   if (!active) return <EmptyContent title="No visible form fields" />;
-  if (!stepper) return <Box ref={formRoot}>{children()}</Box>;
+  if (!stepper)
+    return (
+      <Box ref={formRoot}>
+        {pendingLink}
+        {children()}
+      </Box>
+    );
   const StepNavigation = desktop && !bounded ? Box : Scrollbar;
   const Fields = bounded ? Scrollbar : Box;
   return (
@@ -210,6 +257,7 @@ export function StudentRegistrationFormLayout({
         </StepNavigation>
       </Box>
       <Stack spacing={2} sx={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+        {pendingLink}
         <Fields
           {...(bounded && {
             ref: fieldsScroll,

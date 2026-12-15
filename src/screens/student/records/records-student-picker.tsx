@@ -1,4 +1,7 @@
-import type { StudentDirectoryItem } from 'src/redux/student/records/student-records-types';
+import type {
+  StudentDirectoryItem,
+  StudentDirectoryInput,
+} from 'src/redux/student/records/student-records-types';
 
 import { useDebounceEffect } from 'src/hooks/use-debounce';
 import { formatStudentName } from 'src/utils/format-student-name';
@@ -12,6 +15,7 @@ export default function RecordsStudentPicker({
   disabled = false,
   selectedId,
   includeActiveStudentList = false,
+  requireEnrollment,
   toastRecovery = false,
   size = 'medium',
   helperText = 'Search across active and former records.',
@@ -19,11 +23,16 @@ export default function RecordsStudentPicker({
   onSearchInput,
   label = 'Student',
   placeholder,
+  placementScope,
+  searchOnly = false,
+  required = false,
+  error = false,
 }: {
   onSelect: (student: StudentDirectoryItem | null) => void;
   disabled?: boolean;
   selectedId?: string;
   includeActiveStudentList?: boolean;
+  requireEnrollment?: boolean;
   toastRecovery?: boolean;
   size?: 'small' | 'medium';
   helperText?: string | null;
@@ -31,6 +40,10 @@ export default function RecordsStudentPicker({
   onSearchInput?: () => void;
   label?: string;
   placeholder?: string;
+  placementScope?: Pick<StudentDirectoryInput, 'boardId' | 'mediumId' | 'standardId' | 'divisionId'>;
+  searchOnly?: boolean;
+  required?: boolean;
+  error?: boolean;
 }) {
   const [localSelection, setLocalSelection] = useState<StudentDirectoryItem | null>(null);
   const [search, setSearch] = useState('');
@@ -41,19 +54,28 @@ export default function RecordsStudentPicker({
   const debounceSearch = useCallback(() => setDebounced(search), [search]);
   const debounceDeps = useMemo(() => [search], [search]);
   useDebounceEffect(debounceSearch, 350, debounceDeps);
-  const query = useGetStudentRecordsDirectoryQuery({
-    search: debounced,
-    population: 'All',
-    includeActiveStudentList,
-    academicYearId,
-    maxResultCount: 100,
-  });
+  const searchTerm = searchOnly ? debounced.trim() : debounced;
+  const readyToSearch = !disabled && searchTerm.length >= 2 && searchTerm === search.trim();
+  const query = useGetStudentRecordsDirectoryQuery(
+    {
+      search: searchTerm,
+      population: 'All',
+      includeActiveStudentList,
+      ...(requireEnrollment && { requireEnrollment }),
+      academicYearId,
+      ...placementScope,
+      maxResultCount: searchOnly ? 25 : 100,
+    },
+    searchOnly ? { skip: !readyToSearch } : undefined
+  );
   const selectedQuery = useGetStudentRecordsDirectoryQuery(
     {
       studentId: selectedId,
       academicYearId,
+      ...placementScope,
       population: 'All',
       includeActiveStudentList,
+      ...(requireEnrollment && { requireEnrollment }),
       maxResultCount: 1,
     },
     { skip: !selectedId }
@@ -90,13 +112,17 @@ export default function RecordsStudentPicker({
       <Autocomplete
         size={size}
         value={selection}
-        inputValue={onSearchInput ? inputText : undefined}
-        options={query.currentData?.items ?? []}
-        loading={query.isFetching || selectedQuery.isFetching}
+        inputValue={onSearchInput || searchOnly ? inputText : undefined}
+        options={(!searchOnly || readyToSearch ? query.currentData?.items : undefined) ?? []}
+        loading={
+          query.isFetching ||
+          selectedQuery.isFetching ||
+          (searchOnly && search.trim().length >= 2 && search.trim() !== searchTerm)
+        }
         loadingText="Loading students…"
         openOnFocus
         onOpen={() => {
-          if (!query.isUninitialized && !query.isFetching) query.refetch();
+          if (!searchOnly && !query.isUninitialized && !query.isFetching) query.refetch();
         }}
         disabled={disabled}
         filterOptions={(options) => options}
@@ -104,13 +130,18 @@ export default function RecordsStudentPicker({
         getOptionLabel={studentLabel}
         getOptionKey={(student) => student.studentId}
         getOptionDisabled={(student) =>
-          includeActiveStudentList && (student.maskedFields ?? []).includes('Identity')
+          (includeActiveStudentList || Boolean(requireEnrollment)) &&
+          (student.maskedFields ?? []).includes('Identity')
         }
         onInputChange={(_event, value, reason) => {
           if (reason === 'input' || reason === 'clear') {
             typing.current = reason === 'input';
             setInputText(value);
             setSearch(value);
+            if (searchOnly && reason === 'input' && localSelection) {
+              setLocalSelection(null);
+              onSelect(null);
+            }
             onSearchInput?.();
           } else if (!typing.current) {
             setInputText(value);
@@ -118,7 +149,7 @@ export default function RecordsStudentPicker({
         }}
         onChange={(_event, value) => {
           typing.current = false;
-          if (onSearchInput) setInputText(value ? studentLabel(value) : '');
+          if (onSearchInput || searchOnly) setInputText(value ? studentLabel(value) : '');
           setLocalSelection(value);
           onSelect(value);
         }}
@@ -139,7 +170,9 @@ export default function RecordsStudentPicker({
           );
         }}
         noOptionsText={
-          query.isError
+          searchOnly && search.trim().length < 2
+            ? 'Enter at least 2 characters to find a student.'
+            : query.isError
             ? toastRecovery
               ? 'Students could not be loaded. Use Retry in the notification.'
               : 'Students could not be loaded. Use Retry below.'
@@ -155,6 +188,8 @@ export default function RecordsStudentPicker({
           <TextField
             {...params}
             label={label}
+            required={required}
+            error={error}
             helperText={helperText}
             placeholder={placeholder ?? (size === 'small' ? 'Search name or GR number' : undefined)}
           />

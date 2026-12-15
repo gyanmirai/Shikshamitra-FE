@@ -9,7 +9,7 @@ import { FormLabel, FormControl, FormHelperText } from '@mui/material';
 
 import { DocumentFileList } from './document-file-list';
 import { LocalFilePreview } from './local-file-preview';
-import { documentFileHelp, documentFilesError } from '../document-form';
+import { documentFileHelp, documentFilesError, formatDocumentFileSize } from '../document-form';
 
 import type { DocumentFormValues } from '../types';
 
@@ -66,6 +66,8 @@ export function DocumentAttachmentsField({
             disabled={formik.isSubmitting}
             accept=".pdf,.jpg,.jpeg,.png"
             primaryText="Choose files or drop them here"
+            formatFileSize={formatDocumentFileSize}
+            showRejectionToast={false}
             error={error}
             parentsProps={{
               role: 'group',
@@ -105,11 +107,6 @@ export function DocumentAttachmentsField({
             {documentFileHelp} {formik.values.retainedFiles.length + formik.values.files.length} of
             5 files selected.
           </FormHelperText>
-          {error && formik.values.files.length > 0 && (
-            <FormHelperText error role="alert">
-              {error}
-            </FormHelperText>
-          )}
         </FormControl>
       </ShakingTextField>
       {preview && <LocalFilePreview file={preview} onClose={() => setPreview(null)} />}

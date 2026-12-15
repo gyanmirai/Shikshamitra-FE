@@ -2,12 +2,12 @@ import * as Yup from 'yup';
 
 import type { IdentityKind, IdentityChoices, IdentitySelection } from './types';
 
-export const selectionSchema = (signature = false) =>
+export const selectionSchema = (signature = false, assetRequired = 'Upload an image.') =>
   Yup.object({
     mode: Yup.number().oneOf([0, 1, 2]).required(),
     assetId: Yup.string()
       .nullable()
-      .when('mode', { is: 1, then: (schema) => schema.required('Upload an image.') }),
+      .when('mode', { is: 1, then: (schema) => schema.required(assetRequired) }),
     principalName: Yup.string()
       .nullable()
       .max(128)
@@ -24,9 +24,9 @@ export const selectionSchema = (signature = false) =>
       }),
   });
 export const identitySchema = Yup.object({
-  logo: selectionSchema(),
-  banner: selectionSchema(),
-  signature: selectionSchema(true).nullable().default(null),
+  logo: selectionSchema(false, 'Upload the school logo.'),
+  banner: selectionSchema(false, 'Upload the school banner or letterhead.'),
+  signature: selectionSchema(true, 'Upload the principal’s signature.').nullable().default(null),
 });
 export const templateIdentitySchema = Yup.object({
   logo: selectionSchema().optional().default(undefined),
@@ -47,13 +47,20 @@ export function changedSelection(mode: 0 | 1 | 2, kind: IdentityKind): IdentityS
 export function inheritedChoices(signature: boolean): IdentityChoices {
   return { logo: { mode: 0 }, banner: { mode: 0 }, signature: signature ? { mode: 0 } : null };
 }
+type IdentityFailure = { status?: number; data?: { error?: { code?: string } } };
+
+export function isIdentityConflict(error: unknown): boolean {
+  const failure = error as IdentityFailure | null | undefined;
+  return failure?.status === 409 || Boolean(failure?.data?.error?.code?.includes('Concurrency'));
+}
+
 export function identityError(error: unknown, operation: 'save' | 'upload' = 'save') {
-  const value = error as { status?: number; data?: { error?: { code?: string } } };
-  if (value.status === 409 || value.data?.error?.code?.includes('Concurrency'))
+  if (isIdentityConflict(error))
     return 'These settings changed since you opened them. Close the editor, refresh, and review the latest settings.';
-  if (value.data?.error?.code?.includes('DraftExpired'))
+  const code = (error as IdentityFailure | null | undefined)?.data?.error?.code;
+  if (code?.includes('DraftExpired'))
     return 'This draft image expired. Upload the image again before submitting.';
-  if (value.data?.error?.code === 'SchoolIdentity:ImageTooSmall')
+  if (code === 'SchoolIdentity:ImageTooSmall')
     return 'The image is too small. Use at least 32 × 32 px for a logo or signature, or 1400 × 300 px for a letterhead.';
   if (operation === 'upload')
     return 'The image could not be uploaded. Use a valid PNG or JPG within the stated size limit and try again.';

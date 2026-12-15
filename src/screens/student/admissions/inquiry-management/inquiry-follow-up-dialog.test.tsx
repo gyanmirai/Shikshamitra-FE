@@ -170,7 +170,10 @@ beforeEach(() => {
 
 it('shows notes and exactly three statuses, then saves one atomic Interested follow-up with distinct stamps', async () => {
   const user = userEvent.setup();
-  render(<InquiryFollowUpDialog inquiry={inquiry} onClose={mocks.close} />);
+  const onStatusChanged = vi.fn();
+  render(
+    <InquiryFollowUpDialog inquiry={inquiry} onClose={mocks.close} onStatusChanged={onStatusChanged} />
+  );
   expect(screen.getByText('Parent asked about campus visit.')).toBeVisible();
   expect(screen.getByText('Asha Shah')).toBeVisible();
   expect(screen.getAllByRole('option').map((item) => item.textContent)).toEqual([
@@ -194,6 +197,7 @@ it('shows notes and exactly three statuses, then saves one atomic Interested fol
     })
   );
   await waitFor(() => expect(mocks.close).toHaveBeenCalledOnce());
+  expect(onStatusChanged).toHaveBeenCalledExactlyOnceWith(inquiry.id, 2);
   expect(mocks.move).not.toHaveBeenCalled();
 });
 

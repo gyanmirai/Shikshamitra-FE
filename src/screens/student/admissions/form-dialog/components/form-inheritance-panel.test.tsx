@@ -46,10 +46,14 @@ function ReusePanel({
   enabled = false,
   failed = false,
   approved = false,
+  expandWhenEnabled = true,
+  compact = false,
 }: {
   enabled?: boolean;
   failed?: boolean;
   approved?: boolean;
+  expandWhenEnabled?: boolean;
+  compact?: boolean;
 }) {
   const initial = getBlankAdmissionFormInitialValues(1);
   if (approved) {
@@ -85,7 +89,7 @@ function ReusePanel({
           };
           return (
             <>
-              <FormInheritancePanel />
+              <FormInheritancePanel compact={compact} expandWhenEnabled={expandWhenEnabled} />
               <output data-testid="reuse-draft">{JSON.stringify(formik.values)}</output>
             </>
           );
@@ -110,6 +114,22 @@ it('starts unused Inquiry reuse collapsed and toggles disclosure without changin
   expect(screen.getByTestId('reuse-draft').textContent).toBe(original);
 });
 
+it('keeps Review reuse controls reachable when reuse is turned off', () => {
+  render(<ReusePanel approved compact />);
+  expect(screen.queryByRole('button', { name: /Collapse Inquiry Questions/i })).toBeNull();
+  const toggle = screen.getByRole('switch', { name: 'Reuse in registration' });
+  expect(screen.getByRole('combobox', { name: 'Preview inquiry form' })).toBeVisible();
+  fireEvent.click(toggle);
+  expect(toggle).not.toBeChecked();
+  expect(screen.queryByRole('combobox', { name: 'Preview inquiry form' })).toBeNull();
+  fireEvent.click(toggle);
+  expect(toggle).toBeChecked();
+  expect(screen.getByRole('combobox', { name: 'Preview inquiry form' })).toBeVisible();
+  expect(
+    JSON.parse(screen.getByTestId('reuse-draft').textContent!).inheritance.sources
+  ).toHaveLength(1);
+});
+
 it('reopens reused Inquiry details when a new recovery error arrives', async () => {
   const view = render(<ReusePanel enabled />);
   fireEvent.click(screen.getByRole('button', { name: 'Collapse Inquiry Questions' }));
@@ -119,6 +139,27 @@ it('reopens reused Inquiry details when a new recovery error arrives', async () 
   view.rerender(<ReusePanel enabled failed />);
   expect(await screen.findByRole('button', { name: /^Check Again$/ })).toBeVisible();
   expect(screen.getByRole('alert')).toHaveTextContent('Inquiry versions could not be loaded.');
+});
+
+it('starts enabled reuse collapsed when requested and opens automatically for a recovery error', async () => {
+  const view = render(<ReusePanel enabled expandWhenEnabled={false} />);
+  expect(screen.getByRole('button', { name: 'Expand Inquiry Questions' })).toHaveAttribute(
+    'aria-expanded',
+    'false'
+  );
+  view.rerender(<ReusePanel enabled failed expandWhenEnabled={false} />);
+  expect(await screen.findByRole('button', { name: /^Check Again$/ })).toBeVisible();
+});
+
+it('shows recovery in compact Review without hiding the reuse controls', async () => {
+  const view = render(<ReusePanel enabled compact />);
+  view.rerender(<ReusePanel enabled failed compact />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Inquiry versions could not be loaded.');
+  expect(screen.getByRole('button', { name: 'Check Again' })).toBeVisible();
+  const toggle = screen.getByRole('switch', { name: 'Reuse in registration' });
+  expect(toggle).toBeEnabled();
+  fireEvent.click(toggle);
+  expect(toggle).not.toBeChecked();
 });
 
 it('turns reuse off and back on in a draft while retaining its approved Inquiry version', () => {
@@ -300,7 +341,9 @@ describe('Inherited Registration field settings', () => {
     expect(
       screen.getByRole('region', { name: 'Collapse Inquiry Questions' })
     ).toContainElement(screen.getByRole('button', { name: 'More options' }));
-    expect(screen.getByRole('combobox', { name: 'Preview inquiry form' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'More options' }).parentElement).toContainElement(
+      screen.getByRole('combobox', { name: 'Preview inquiry form' })
+    );
     expect(screen.queryByText('Questions are ready to use.')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Allow These Questions' })).toBeEnabled();
     expect(
@@ -384,7 +427,8 @@ describe('Inherited Registration field settings', () => {
         </Formik>
       </ThemeProvider>
     );
-    expect(screen.getByText('Review the removed field override.')).toBeVisible();
+    expect(screen.queryByText('Review the removed field override.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check Again' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'More options' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Reset Question Adjustments' }));
     fireEvent.click(screen.getByRole('button', { name: 'Reset Adjustments' }));
@@ -404,14 +448,8 @@ describe('Inherited Registration field settings', () => {
     expect(screen.getByLabelText('Field Type')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Delete field' })).toBeDisabled();
     expect(screen.getByText('Inherited fields are managed in Inquiry.')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Open inquiry form' })).toHaveAttribute(
-      'href',
-      '/student/admissions/settings/forms/inquiry-b/preview'
-    );
-    expect(screen.getByRole('link', { name: 'Open inquiry form' })).toHaveAttribute(
-      'target',
-      '_blank'
-    );
+    expect(screen.getByText('Inquiry B · v3')).toBeVisible();
+    expect(screen.queryByText('Open inquiry form')).not.toBeInTheDocument();
   });
   it('locks optional Inquiry requiredness and does not offer Registration placement or order overrides', () => {
     const initialValues = setup();
@@ -453,8 +491,12 @@ it('gives the inherited question drawer an accessible title and retains its sele
     </ThemeProvider>
   );
   expect(screen.getByRole('dialog', { name: 'Inquiry Question Settings' })).toBeVisible();
-  expect(screen.getByRole('heading', { name: 'Inquiry Question Settings', level: 2 })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Inquiry question settings information' })).toBeVisible();
+  expect(
+    screen.getByRole('heading', { name: 'Inquiry Question Settings', level: 2 })
+  ).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Inquiry question settings information' })
+  ).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Close Inherited Field Settings' }));
   expect(selectField).not.toHaveBeenCalled();
   await waitFor(() => expect(selectField).toHaveBeenCalledWith(null));

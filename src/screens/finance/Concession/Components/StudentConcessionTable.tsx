@@ -1,5 +1,6 @@
 'use client';
 
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { RootState } from 'src/redux/store';
 import type { LabelColor } from 'src/components/label';
 import type { IColumn, IParams } from 'src/components/customizabaleTable/types';
@@ -17,7 +18,7 @@ import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { formatNumber } from 'src/utils/formate_number';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { FinanceImpactDialog } from 'src/screens/finance/components/FinanceImpactDialog';
 import { financePermissions } from 'src/constants/finance-menu';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -72,6 +73,7 @@ interface ICombinedProps {
 interface StudentConcessionTableProps extends ICombinedProps {
   primaryAction?: React.ReactNode;
   academicFilters?: UseFinanceAcademicFiltersResult;
+  initialTab?: 'pending' | 'approved';
 }
 
 const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
@@ -83,6 +85,7 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
   onViewAllConcession,
   academicFilters,
   primaryAction,
+  initialTab = 'pending',
 }) => {
   const localFilters = useFinanceAcademicFilters();
   const filters = academicFilters || localFilters;
@@ -105,7 +108,7 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
     academicOptionsLoading,
     classesLoading,
   } = filters;
-  const tabs = useTabs('pending');
+  const tabs = useTabs(initialTab);
   const currentYear = useSelector((state: RootState) => state.globalState.currentYear);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const actions = financePermissions.fees.concessionActions;
@@ -266,7 +269,19 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
           classesLoading={classesLoading}
         />
       </FinanceListFilterRow>
-      <FinanceListActionRow>
+      <FinanceListActionRow action={
+        <FinanceInsights
+            title="Concession Insights"
+            description="Request counts for the current academic scope and filters. The groups match the worklist tabs."
+            showDescriptionInBody={false}
+            guidance={!isReady ? 'Select a board and medium to view these insights.' : undefined}
+            error={isReady && concessionError}
+            loading={isFetchingConcessionData && !concessionCounts}
+            onRetry={refetchConcessions}
+            counts={TABS.map(({ label, count }) => [label, count])}
+            comparison={{ title: 'Concession Worklists', counts: TABS.map(({ label, count }) => [label, count]) }}
+          />
+      }>
         <Tabs
           variant="scrollable"
           value={tabs.value}
@@ -631,7 +646,7 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
         />
       )}
 
-      <ConfirmDialog
+      <FinanceImpactDialog
         open={removeConcessionDialog.value}
         onClose={() => {
           setSelectedConcession(null);

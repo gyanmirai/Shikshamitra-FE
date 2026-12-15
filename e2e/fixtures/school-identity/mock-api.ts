@@ -25,6 +25,7 @@ const assets = new Map<string, { metadata: IdentityAsset; bytes: Blob }>();
 const revisions = new Map<string, unknown[]>();
 const restricted = new URLSearchParams(window.location.search).has('signatureRestricted');
 const readOnly = new URLSearchParams(window.location.search).has('readOnly');
+let commitBeforeSave = new URLSearchParams(window.location.search).has('commitBeforeSave');
 let failRead = new URLSearchParams(window.location.search).has('failReadOnce');
 let failImage = new URLSearchParams(window.location.search).has('failImageOnce');
 let failOptions = new URLSearchParams(window.location.search).has('failOptionsOnce');
@@ -230,10 +231,15 @@ export function installFixture() {
     if (url.pathname === base && request.method === 'PUT') {
       if (readOnly) return json({}, 403);
       const body = await request.json();
+      if (commitBeforeSave) {
+        commitBeforeSave = false;
+        save(body, { ...read(body).choices, logo: { mode: 2 } });
+      }
       if (fixtureState.conflict) {
         fixtureState.conflict = false;
         return json({}, 409);
       }
+      if (body.concurrencyStamp !== read(body).concurrencyStamp) return json({}, 409);
       const choices = {
         ...body.choices,
         signature: body.choices.signature ?? profiles.get(key(body))?.choices.signature,

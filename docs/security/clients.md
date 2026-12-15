@@ -16,13 +16,27 @@ audience: humans-and-agents
 `getRolePage` in `src/redux/role/roleApi.ts` requests `/identity/roles` with paging, search, and sorting.
 Role mutations invalidate the Role Management pages and both role lookups.
 
+Role Management creates private, non-default roles.
+Edits preserve the role's existing default and public settings and send the concurrency stamp from the loaded role record.
+If a concurrent edit prevents saving, close and reopen the role to review the latest settings before resubmitting.
+
 Both management tables use server pagination, debounced global search, supported identity-field sorting, and backend totals. Search, sorting, and page-size changes return to the first page. Each query argument has a separate cache entry; rows from an earlier page or search are not displayed while the new query loads. A reduced total moves an out-of-range page back to the last available page. Column filters and assigned-role sorting remain unavailable because the identity list APIs do not support those operations; the tables never apply them only to the loaded page. Full Name sorting is also unavailable: displayed names can fall back to usernames or email, which cannot be ordered faithfully through the identity API's field sorting. Email, phone, and role-name sorting remain server-backed.
 
 `user-table.tsx` reads `getAssignableRoles` at `/identity/users/assignable-roles` for the filter choices and saved role colors.
 `user-role-column.tsx` renders assigned role names with the same `SubjectColorIndicator` used by Role Management and supplies comma-separated export text.
 Missing color metadata uses a neutral marker.
+The directory preserves the server username and shows it alongside the full name when they differ.
+Permission actions and dialogs identify the account by both labels and use the account ID for access changes.
 
 `identity-table-export.ts` retrieves every matching page on export, preserving the selected role, search, ordering, visible columns, and user display names. A failed or incomplete page prevents a partial download. Cancellation aborts the active request and prevents downloading. Normal table navigation requests only the current page.
+
+## Academic Permission
+
+The User Management dialog reads the selected-year direct scope snapshot from `GET /app/user-scope/manual-academic-scope`.
+The editor sends the snapshot revision and complete changed direct selection to `PUT /app/user-scope/manual-academic-scope`.
+A stale revision returns HTTP 409 and leaves the draft available for review before reloading.
+The existing scoped academic hierarchy supplies labels and visible paths, while untouched assignments retain their original hierarchy IDs and wildcard form.
+The effective user-scope hierarchy endpoint remains separate for access consumers.
 
 ## Permission-denied feedback
 

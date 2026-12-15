@@ -12,8 +12,10 @@ import type { ICollectionPolicyFormValues } from '../../types/finance-policy.typ
 
 export default function CollectionAllocationSection({
   formik,
+  disabled = false,
 }: {
   formik: FormikProps<ICollectionPolicyFormValues>;
+  disabled?: boolean;
 }) {
   const legacy = formik.values.allocationBasis === 'Legacy';
   const priorityHelp =
@@ -33,6 +35,7 @@ export default function CollectionAllocationSection({
       >
         <CustomSelect
           fullWidth
+          disabled={disabled}
           size="small"
           label="Prioritize automatic payments by"
           required

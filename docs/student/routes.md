@@ -20,6 +20,10 @@ The guide uses the existing Academic Year, Board and Medium selector so its conf
 
 TL;DR: use this page to map the implemented Admissions and Onboarding routes to their screens and visible Student menu entries.
 
+## Student dashboard
+
+`/student/dashboard` uses `src/screens/student/dashboard/index.tsx`. The server-confirmed Admin workspace uses the same route and dashboard View permission. Its links carry the selected year and academic hierarchy into the existing Inquiry, Pipeline, Setup, Attendance, Record Changes, Birthday and Directory routes. See the [Admin workflow](workflows.md#admin-operations-workspace) for the exact destinations.
+
 ## House Management
 
 Student Records → House Management is registered after Student List in `src/constants/student-menu.ts`. Its operational route is `/student/records/houses`, sourced from `studentPaths.records.houseManagement`. Student Records → Settings → Create House opens the medium-wide catalogue at `/student/records/settings/create-house`, also available from the Student Setup guide. Both routes require `Students.Records.HouseManagement.View`. Configuration and operational mutations use the existing `Add` or `Delete` grants and server-side academic scope checks. The existing Student and Student Records visibility flags apply.
@@ -69,6 +73,7 @@ The settings page contains only student leave types. Former `task`, `view`, and 
 | Legacy applicant bookmark                    | `/student/admissions/applicants/[id]`               | `src/screens/student/admissions/admission-applicant-360.tsx`               | `Students.Admissions.Applicants.View`; application access remains separate |
 | Admissions → Assessments                     | `/student/admissions/assessments`                   | `src/screens/student/admissions/admission-assessments.tsx`                 | `Students.Admissions.Assessments.View`                                     |
 | Admissions → Applications                    | `/student/admissions/applications`                  | `src/screens/student/admissions/admission-applications.tsx`                | `Students.Admissions.Applications`                                         |
+| Admissions → Reports                         | `/student/admissions/reports`                       | `src/screens/student/admissions/reports/index.tsx`                        | `Students.Admissions.Reports.View`. Queueing requires Reports Add.          |
 | Admissions → Applicant 360                   | `/student/admissions/pipeline/applications/[id]`    | `src/screens/student/admissions/admission-application-detail.tsx`          | `Students.Admissions.Applications.View`                                    |
 | Admissions → Decision Applicant 360          | `/student/admissions/applications/[id]`             | `src/screens/student/admissions/admission-application-detail.tsx`          | `Students.Admissions.Applications.View`                                    |
 
@@ -141,12 +146,13 @@ The heading is Student List and its description uses the shared information tool
 | Primary profile views   | `view=overview`, `details`, `documents`, `attendance`, `academic`, `finance`, `history`   | Real tab links retain the Student and list context                       |
 | Legacy admission view   | `view=admission`                                                                           | Resolves to Details; there is no separate Admission & Onboarding tab     |
 | Legacy detail bookmarks | `view=details&section=<section>`, `tab=general` and existing structured-section values     | Resolve to the retained Registration form in Details                     |
-| School exit             | Contextual drawer on `/student/profile`; pending exit review from `/student/records/transitions` | Uses exact Transitions View/Add and server stage capabilities; the retained status-correction URL remains available independently |
+| School exit             | Contextual drawer on `/student/profile`; pending exit review from `/student/records/transitions` | Uses exact Transitions View/Add and server stage capabilities             |
 
 Student-name and View actions are native profile links, so modifier-click and opening another tab work.
-Back to Student List removes only profile-specific `student`, `view`, `section` and `tab` state.
+Back to Student List clears profile tabs, editing state, and request links while keeping the list filters.
 Other existing service views remain accessible through the profile's Related menu.
-Division changes are available from **Onboarding → Student Setup → Division** for eligible students. Legacy Changes & Approvals links with `mode=new&section=placement` show the request list and direct staff to Student Setup.
+Division changes are available from **Onboarding → Student Setup → Division** for eligible students. Record requests and decisions can be opened from the student's **History** tab. **Details Pending** opens the student's **Details** with `pendingDetails=1` and retains the list filters.
+The former `/student/records/changes` page returns 404. Student Profile actions use the existing Records requests and permissions.
 The list's authorized historical-entry action and Finance-owned fee-structure assignment remain available with their existing guards.
 
 ## Menu ownership
@@ -159,7 +165,7 @@ It opens the student roster directly. Slot templates are owned by Assessment Slo
 The former `/student/admissions/reviews` App Router entry and Application Reviews permission-editor exposure are removed. Review working panels do not mount in Application detail. Backend permission identifiers remain unchanged; retired admission operations reject unsupported types.
 
 The Admissions menu and route constants are defined in `src/constants/student-menu.ts`.
-The Admissions menu exposes Inquiries, Pipeline, Assessments, Applications, and Settings. Settings follows the school setup order: Admission Periods, Admission Form, Admission Stage, Admission Offering, Public Inquiry Links, and Assessment Slots. There are no numbered labels, and the Admissions root redirects to Inquiries.
+The Admissions menu exposes Inquiries, Pipeline, Assessments, Applications, Reports, and Settings. Settings follows the school setup order: Admission Periods, Admission Form, Admission Stage, Admission Offering, Public Inquiry Links, and Assessment Slots. There are no numbered labels, and the Admissions root redirects to Inquiries.
 Pipeline keeps its existing name and Applications View access.
 It lists active inquiry-linked cases and started special registrations before Admission Decision with server paging and scoped stage/status filters.
 Board, Medium and Class remain visible; the adjacent Filters button opens Cases, Counsellor, Current step and Status without changing the route or server-filter contract.

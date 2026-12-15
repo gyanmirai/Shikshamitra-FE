@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Chip, Stack, Paper, Typography } from '@mui/material';
+import { Chip, Stack, Paper } from '@mui/material';
 import { CALENDAR_AUDIT_ACTION_LABELS } from 'src/enums/academic-calendar';
 
 import AuditSavedFilters from './AuditSavedFilters';
@@ -21,9 +21,6 @@ interface Props {
   filters: AuditFilterState;
   onChange: (next: AuditFilterState) => void;
   onReset: () => void;
-  totalCount?: number;
-  displayedCount?: number;
-  failed?: boolean;
   entityTypes?: string[];
   canManageSavedFilters?: boolean;
 }
@@ -61,9 +58,6 @@ export default function AuditSmartFilters({
   filters,
   onChange,
   onReset,
-  totalCount,
-  displayedCount,
-  failed,
   entityTypes,
   canManageSavedFilters = true,
 }: Props) {
@@ -80,20 +74,6 @@ export default function AuditSmartFilters({
         onSaved={() => setSavedOpen(true)}
         canManageSavedFilters={canManageSavedFilters}
       />
-      <Typography
-        component="p"
-        variant="caption"
-        color="text.secondary"
-        sx={{ mt: 1, mb: 0 }}
-        role="status"
-      >
-        {failed
-          ? 'Audit history unavailable.'
-          : typeof totalCount === 'number'
-            ? `${totalCount} ${totalCount === 1 ? 'entry' : 'entries'} in history. ${displayedCount ?? 0} shown on this page.`
-            : 'Loading audit history…'}{' '}
-        Action filters apply to the full history. Search and advanced filters apply to this page.
-      </Typography>
       {active.length > 0 && (
         <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 1 }}>
           {active.map(([key, value]) => (

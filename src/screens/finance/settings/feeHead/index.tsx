@@ -14,6 +14,7 @@ import { useSelector } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
 import { Box, Button, Typography } from '@mui/material';
 
+import { feeHeadUsage } from '../components/FinanceLifecycleImpact';
 import { FinanceSettingDeleteDialog } from 'src/screens/finance/settings/components/FinanceSettingDeleteDialog';
 import { financePermissions } from 'src/constants/finance-menu';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
@@ -120,7 +121,7 @@ const FeeHeadCreation = () => {
           addFeeHeadDialog.onTrue();
         }}
         onDelete={(data) => {
-          if (!access.canDelete || data.isUsedInDownstream) return;
+          if (!access.canDelete) return;
           setSelectedEntry(data);
           deleteDialog.onTrue();
         }}
@@ -176,6 +177,10 @@ const FeeHeadCreation = () => {
       <FinanceSettingDeleteDialog
         open={deleteDialog.value && access.canDelete}
         title="Delete Fee Head"
+        usages={feeHeadUsage(selectedEntry?.dependencies)}
+        blocker={selectedEntry?.isUsedInDownstream || selectedEntry?.dependencies?.isBlocked
+          ? 'Remove or reassign this fee head in Fee Structure or Structure Assignment before deleting it. Retain saved financial history.'
+          : undefined}
         onClose={() => {
           deleteDialog.onFalse();
           setSelectedEntry(null);

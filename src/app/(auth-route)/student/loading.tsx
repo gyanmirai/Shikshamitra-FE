@@ -5,6 +5,7 @@ import { studentPaths } from 'src/constants/student-menu';
 import { skeletonReducedMotionSx } from 'src/theme/styles/skeleton';
 import { Box, Paper, Stack, Table, Skeleton, TableRow, TableBody, TableCell, TableHead } from '@mui/material';
 import OnboardingConfigurationSkeleton from 'src/screens/student/onboarding/onboarding-configuration-skeleton';
+import { StudentDashboardSkeleton } from 'src/screens/student/dashboard/components/student-dashboard-skeleton';
 import { ApplicationWorkspaceSkeleton } from 'src/screens/student/admissions/application-detail/application-workspace-skeleton';
 
 function PageHeading({ width = 280 }: { width?: number }) {
@@ -22,21 +23,6 @@ function TablePageSkeleton({ columns = 6, rows = 8, filters = true }: { columns?
           <TableBody>{Array.from({ length: rows }, (_row, row) => <TableRow key={row}>{Array.from({ length: columns }, (_, column) => <TableCell key={column}><Skeleton width={`${60 + ((row + column) % 3) * 12}%`} /></TableCell>)}</TableRow>)}</TableBody>
         </Table>
       </Paper>
-    </Stack>
-  );
-}
-
-function DashboardSkeleton() {
-  return (
-    <Stack spacing={2} role="status" aria-label="Loading Student dashboard" aria-busy sx={{ minWidth: 0, ...skeletonReducedMotionSx }}>
-      <PageHeading />
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, minmax(0, 1fr))' }, gap: 2 }}>
-        {Array.from({ length: 4 }, (_, index) => <Paper key={index} variant="outlined" sx={{ p: 2 }}><Skeleton variant="text" width="55%" /><Skeleton variant="text" width="35%" height={38} /></Paper>)}
-      </Box>
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1fr' }, gap: 2 }}>
-        <Paper variant="outlined" sx={{ p: 2 }}><Skeleton variant="text" width={180} height={28} /><Skeleton variant="rounded" height={240} /></Paper>
-        <Paper variant="outlined" sx={{ p: 2 }}><Skeleton variant="text" width={150} height={28} />{Array.from({ length: 5 }, (_, index) => <Skeleton key={index} height={38} />)}</Paper>
-      </Box>
     </Stack>
   );
 }
@@ -69,7 +55,7 @@ export default function Loading() {
   ) {
     return null;
   }
-  if (path === '/student/dashboard' || path === '/student/overview') return <DashboardSkeleton />;
+  if (path === '/student/dashboard' || path === '/student/overview') return <StudentDashboardSkeleton />;
   if (path === '/student/onboarding' || path === '/student/onboarding/setup') {
     return <OnboardingConfigurationSkeleton settings={false} embedded={false} />;
   }

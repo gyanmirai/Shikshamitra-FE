@@ -25,6 +25,7 @@ public/fonts/NotoSansGujarati-Regular.ttf
 public/fonts/NotoSansGujarati-Bold.ttf
 
 # production
+/public/documentation.html
 .next
 .agent/
 .agents/*
@@ -36,6 +37,12 @@ public/fonts/NotoSansGujarati-Bold.ttf
 !.agents/skills/shikshamitra-fe-patterns/**
 !.agents/skills/shikshamitra-ui-consistency/
 !.agents/skills/shikshamitra-ui-consistency/**
+!.agents/skills/shikshamitra-performance/
+!.agents/skills/shikshamitra-performance/**
+!.agents/skills/shikshamitra-user-guide/
+!.agents/skills/shikshamitra-user-guide/**
+!.agents/skills/erp-documentation-guardian/
+!.agents/skills/erp-documentation-guardian/**
 .claude/
 .swc
 _static

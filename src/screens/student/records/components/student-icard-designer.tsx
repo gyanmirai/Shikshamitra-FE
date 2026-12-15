@@ -2,7 +2,7 @@ import type {
   IdCard,
   IdCardTemplate,
 } from 'src/redux/student/records/student-record-documents-api';
-import type { IdentityCardPhotoEdit, IdentityCardPhotoRecord } from 'src/components/identity-card-designer/types';
+import type { IdentityCardPhotoEdit, IdentityCardPhotoRecord, IdentityCardTextFitIssue } from 'src/components/identity-card-designer/types';
 
 import { Stack, Alert } from '@mui/material';
 import { IdentityCardDesigner } from 'src/components/identity-card-designer';
@@ -29,6 +29,7 @@ export function StudentICardDesigner({
   photoRecords,
   photoEdits,
   onPhotoEdit,
+  textFitIssues,
 }: {
   template: IdCardTemplate;
   card?: Pick<IdCard, 'studentSnapshot' | 'hasPhoto' | 'cardNumber'>;
@@ -38,6 +39,7 @@ export function StudentICardDesigner({
   photoRecords?: IdentityCardPhotoRecord[];
   photoEdits?: IdentityCardPhotoEdit[];
   onPhotoEdit?: (edit: IdentityCardPhotoEdit) => void;
+  textFitIssues?: IdentityCardTextFitIssue[];
 }) {
   const layout = getStudentICardLayout(template);
   const settings = getStudentICardPrintSettings(template);
@@ -66,6 +68,7 @@ export function StudentICardDesigner({
       configurationPanelSize="wide"
       showConfigurationHints={false}
       borderStylesEnabled
+      textFitIssues={textFitIssues}
       photoRecords={photoRecords}
       photoEdits={photoEdits}
       onPhotoEdit={onPhotoEdit}

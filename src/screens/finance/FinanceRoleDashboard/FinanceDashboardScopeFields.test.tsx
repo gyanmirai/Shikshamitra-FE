@@ -24,7 +24,7 @@ const classes = [
   },
 ];
 
-it('lists only mediums for the selected permitted board and clears child selections', () => {
+it('selects a permitted board and medium together and clears dependent filters', () => {
   const setScope = vi.fn();
   render(
     <FinanceDashboardScopeFields
@@ -35,12 +35,16 @@ it('lists only mediums for the selected permitted board and clears child selecti
     />
   );
 
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: /^medium/i }));
-  expect(screen.queryByRole('option', { name: 'Gujarati' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('option', { name: 'English' }));
-  expect(setScope).toHaveBeenLastCalledWith({ boardId: 'cbse', mediumId: 'english' });
+  const boardMedium = screen.getByRole('combobox', { name: /^board and medium/i });
+  expect(boardMedium).toHaveTextContent('CBSE / All mediums');
+  expect(screen.getByRole('combobox', { name: /^class/i })).toHaveTextContent('Class 1');
 
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: /^board/i }));
-  fireEvent.click(screen.getByRole('option', { name: 'GSEB' }));
-  expect(setScope).toHaveBeenLastCalledWith({ boardId: 'gseb' });
+  fireEvent.mouseDown(boardMedium);
+  expect(screen.getByRole('option', { name: 'CBSE / English' })).toBeVisible();
+  fireEvent.click(screen.getByRole('option', { name: 'GSEB / Gujarati' }));
+  expect(setScope).toHaveBeenLastCalledWith({ boardId: 'gseb', mediumId: 'gujarati' });
+
+  fireEvent.mouseDown(boardMedium);
+  fireEvent.click(screen.getByRole('option', { name: 'All boards and mediums' }));
+  expect(setScope).toHaveBeenLastCalledWith({});
 });

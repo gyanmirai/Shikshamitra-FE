@@ -1,5 +1,6 @@
 'use client';
 
+import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { IParams } from 'src/components/customizabaleTable/types';
 import type { DateRange } from 'src/components/custom-date-range-picker';
 
@@ -13,7 +14,7 @@ import CustomSelect from 'src/components/custom-select';
 import React, { useMemo, useState, useEffect } from 'react';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { Box, Tab, Tabs, Alert, Button, Typography } from '@mui/material';
+import { Box, Tab, Tabs, Alert, Stack, Button, Typography } from '@mui/material';
 import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import FinanceListActionRow from 'src/screens/finance/components/FinanceListActionRow';
@@ -40,6 +41,7 @@ import type { IChargeData } from './type';
 
 const PENDING = ChargeWorkflowStatus.Pending;
 const ALL_CATEGORIES = { id: 'all', name: 'All Categories' };
+const chargeFilterSize = { width: 180, maxWidth: '100%' };
 const EMPTY_DUE_DATES: DateRange = [null, null];
 
 const ChargesTable = ({
@@ -210,6 +212,7 @@ const ChargesTable = ({
   );
 
   // Table data — backend already filters by status; no client-side status filter needed
+  const chargeMetrics = TABS.map(({ label, count }) => [label, count] as const);
   const tableData = useMemo(
     () =>
       chargesData?.items?.map((item: IChargeData) => ({
@@ -247,39 +250,37 @@ const ChargesTable = ({
           onDivisionChange={setSelectedDivisionId}
           classesLoading={classesLoading}
         />
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, maxWidth: 1 }}>
-          <CustomSelect
-            label="Charge Category"
-            options={[ALL_CATEGORIES, ...(categoryOptions.currentData ?? [])]}
-            labelKey="name"
-            valueKey="id"
-            value={categoryId ?? ALL_CATEGORIES.id}
-            isLoading={categoryOptions.isFetching && !categoryOptions.currentData}
-            disabled={!academicYearId || !categoryOptions.currentData}
-            error={categoryOptions.isError}
-            onChange={(value) => {
-              if (!academicYearId || typeof value !== 'string') return;
-              setCategory(value === ALL_CATEGORIES.id ? undefined : { academicYearId, id: value });
+        <CustomSelect
+          label="Charge Category"
+          options={[ALL_CATEGORIES, ...(categoryOptions.currentData ?? [])]}
+          labelKey="name"
+          valueKey="id"
+          value={categoryId ?? ALL_CATEGORIES.id}
+          isLoading={categoryOptions.isFetching && !categoryOptions.currentData}
+          disabled={!academicYearId || !categoryOptions.currentData}
+          error={categoryOptions.isError}
+          onChange={(value) => {
+            if (!academicYearId || typeof value !== 'string') return;
+            setCategory(value === ALL_CATEGORIES.id ? undefined : { academicYearId, id: value });
+            setPage(1);
+          }}
+          formControlProps={{ sx: chargeFilterSize }}
+        />
+        <Box sx={chargeFilterSize}>
+          <CustomDateRangePicker
+            label="Due Date"
+            dateFormat="DD/MM/YYYY"
+            placeholder="All dates"
+            value={dueDates}
+            onChange={(range) => {
+              setDueDates(range);
               setPage(1);
             }}
-            formControlProps={{ sx: { width: 180, maxWidth: 1 } }}
+            onClear={() => {
+              setDueDates(EMPTY_DUE_DATES);
+              setPage(1);
+            }}
           />
-          <Box sx={{ width: 255, maxWidth: 1 }}>
-            <CustomDateRangePicker
-              label="Due Date"
-              dateFormat="DD/MM/YYYY"
-              placeholder="All dates"
-              value={dueDates}
-              onChange={(range) => {
-                setDueDates(range);
-                setPage(1);
-              }}
-              onClear={() => {
-                setDueDates(EMPTY_DUE_DATES);
-                setPage(1);
-              }}
-            />
-          </Box>
         </Box>
         {categoryOptions.isError && (
           <Button size="small" onClick={() => categoryOptions.refetch()}>
@@ -292,7 +293,21 @@ const ChargesTable = ({
           </Button>
         )}
       </FinanceListFilterRow>
-      <FinanceListActionRow action={primaryAction}>
+      <FinanceListActionRow action={
+        <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+          <FinanceInsights
+            title="Charge Insights"
+            description="Charge counts for the current academic scope and worklist filters."
+            guidance={!isReady ? 'Select a board and medium to view these insights.' : undefined}
+            error={isReady && chargesError}
+            loading={chargesFetching && !chargeCounts}
+            onRetry={refetch}
+            counts={chargeMetrics}
+            comparison={{ title: 'Charges by Workflow', counts: chargeMetrics }}
+          />
+          {primaryAction}
+        </Stack>
+      }>
         <Tabs
           variant="scrollable"
           value={tabs.value}

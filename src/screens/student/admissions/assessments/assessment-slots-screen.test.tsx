@@ -17,7 +17,6 @@ const mocks = vi.hoisted(() => ({
   canDelete: true,
   create: vi.fn(),
   update: vi.fn(),
-  deleteSlot: vi.fn(),
   refetch: vi.fn(),
   getSlots: vi.fn(),
 }));
@@ -30,7 +29,11 @@ vi.mock('src/redux/student/admissions/admission-assessment-slots-api', () => ({
   useGetAssessmentSlotsQuery: mocks.getSlots,
   useCreateAssessmentSlotMutation: () => [mocks.create],
   useUpdateAssessmentSlotMutation: () => [mocks.update],
-  useDeleteAssessmentSlotMutation: () => [mocks.deleteSlot, { isLoading: false }],
+}));
+vi.mock('../admission-settings-delete-dialog', () => ({
+  AdmissionSettingsDeleteDialog: ({ target }: { target: { kind: string; id: string } }) => (
+    <div role="dialog">{target.kind}/{target.id}</div>
+  ),
 }));
 vi.mock('./use-assessment-permissions', () => ({
   useAssessmentPermissions: () => ({ manageSessions: mocks.canManage, deleteSlots: mocks.canDelete }),
@@ -90,7 +93,6 @@ beforeEach(() => {
   mocks.canDelete = true;
   mocks.create.mockReturnValue({ unwrap: () => Promise.resolve(slot) });
   mocks.update.mockReturnValue({ unwrap: () => Promise.resolve(slot) });
-  mocks.deleteSlot.mockReturnValue({ unwrap: () => Promise.resolve() });
   mocks.refetch.mockResolvedValue(undefined);
   mocks.getSlots.mockReturnValue({
     currentData: { items: [slot], totalCount: 1 },
@@ -98,35 +100,25 @@ beforeEach(() => {
   });
 });
 
-it('shows the duration and asks for confirmation before deleting an unused slot', async () => {
+it('shows the duration and opens use review for the selected slot', () => {
   mount();
   expect(screen.getByRole('columnheader', { name: 'Duration' })).toBeVisible();
   expect(screen.getByRole('cell', { name: '1 hr 30 min' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Page description' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Edit slot Morning interview' })).toBeEnabled();
   fireEvent.click(screen.getByRole('button', { name: 'Delete Morning interview' }));
-  const confirmation = within(screen.getByRole('dialog', { name: 'Delete Assessment Slot?' }));
-  expect(confirmation.getByText(/Morning interview/)).toBeVisible();
-  expect(mocks.deleteSlot).not.toHaveBeenCalled();
-  fireEvent.click(confirmation.getByRole('button', { name: /^Delete$/ }));
-  await waitFor(() =>
-    expect(mocks.deleteSlot).toHaveBeenCalledExactlyOnceWith({
-      id: slot.id,
-      concurrencyStamp: slot.concurrencyStamp,
-    })
-  );
+  expect(screen.getByRole('dialog')).toHaveTextContent('assessment-slot/slot-1');
 });
 
-it('disables deletion when the slot is attached and never calls delete', () => {
+it('opens a fresh use review even when the list reports a linked session', () => {
   mocks.getSlots.mockReturnValue({
     currentData: { items: [{ ...slot, canDelete: false }], totalCount: 1 },
   });
   mount();
   const remove = screen.getByRole('button', { name: 'Delete Morning interview' });
-  expect(remove).toBeDisabled();
+  expect(remove).toBeEnabled();
   fireEvent.click(remove);
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  expect(mocks.deleteSlot).not.toHaveBeenCalled();
+  expect(screen.getByRole('dialog')).toHaveTextContent('assessment-slot/slot-1');
 });
 
 it('shows short Edit help while keeping the row name available to assistive technology', async () => {
@@ -163,19 +155,54 @@ it('keeps a duplicate-name error beside Slot name and leaves the dialog open', a
   fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
   expect(await dialog.findByText('This slot name already exists. Choose a different name.')).toBeVisible();
   expect(name).toHaveAttribute('aria-invalid', 'true');
+  await act(async () => {
+    fireEvent.change(dialog.getByLabelText(/Ends at/), { target: { value: '10:30' } });
+  });
+  expect(name).toHaveAttribute('aria-invalid', 'true');
+  fireEvent.change(name, { target: { value: 'Evening interview' } });
+  expect(dialog.queryByText('This slot name already exists. Choose a different name.')).not.toBeInTheDocument();
 });
 
-it('refreshes the available actions if another user attaches the slot before deletion', async () => {
-  mocks.deleteSlot.mockReturnValue({
-    unwrap: () => Promise.reject(Object.assign(new Error('Slot linked'), { status: 409 })),
+it.each(['Create', 'Edit'] as const)('ignores a late duplicate-name response for a corrected %s draft', async (mode) => {
+  const mutation = mode === 'Create' ? mocks.create : mocks.update;
+  let rejectSave!: (error: unknown) => void;
+  mutation.mockReturnValueOnce({
+    unwrap: () => new Promise<never>((_resolve, reject) => { rejectSave = reject; }),
   });
   mount();
-  fireEvent.click(screen.getByRole('button', { name: 'Delete Morning interview' }));
-  const confirmation = screen.getByRole('dialog', { name: 'Delete Assessment Slot?' });
-  fireEvent.click(within(confirmation).getByRole('button', { name: 'Delete' }));
+  fireEvent.click(screen.getByRole('button', {
+    name: mode === 'Create' ? 'Create Slot' : 'Edit slot Morning interview',
+  }));
+  const dialog = within(screen.getByRole('dialog', { name: `${mode} Assessment Slot` }));
+  const name = dialog.getByLabelText(/Slot name/);
+  fireEvent.change(name, { target: { value: 'Taken interview' } });
+  if (mode === 'Create') {
+    fireEvent.change(dialog.getByLabelText(/Starts at/), { target: { value: '09:00' } });
+    fireEvent.change(dialog.getByLabelText(/Ends at/), { target: { value: '10:00' } });
+  }
+  fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(mutation).toHaveBeenCalledOnce());
+  expect(dialog.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+  expect(name).toBeDisabled();
+  // Deliver a change that raced with the submit lock before resolving the request.
+  await act(async () => {
+    fireEvent.change(name, { target: { value: 'Evening interview' } });
+  });
+  expect(name).toHaveValue('Evening interview');
+  await act(async () => rejectSave({
+    status: 409,
+    data: { error: { code: 'Admissions:Assessment:SlotNameInUse' } },
+  }));
 
-  await waitFor(() => expect(mocks.refetch).toHaveBeenCalledOnce());
-  await waitFor(() => expect(confirmation).not.toBeInTheDocument());
+  expect(dialog.queryByText('This slot name already exists. Choose a different name.')).not.toBeInTheDocument();
+  expect(name).toHaveValue('Evening interview');
+  fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(mutation).toHaveBeenCalledTimes(2);
+  const correctedName = expect.objectContaining({ name: 'Evening interview' });
+  expect(mutation).toHaveBeenLastCalledWith(
+    mode === 'Create' ? correctedName : expect.objectContaining({ input: correctedName })
+  );
 });
 
 it('keeps the slot name header and cells sticky on the left', () => {

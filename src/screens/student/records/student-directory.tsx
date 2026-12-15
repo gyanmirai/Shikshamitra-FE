@@ -45,18 +45,19 @@ export default function StudentDirectory({ rowActions }: Props) {
   const currentQuery = params.toString();
   const currentYear = useSelector((state: RootState) => state.globalState.currentYear);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
-  const population = params.get('population') === 'Former' ? 'Former' : 'Active';
-  const year =
-    params.get('dashboard') === 'directory'
-      ? params.get('year') || currentYear?.id || ''
-      : (currentYear?.id ?? '');
+  const dashboardPreset = params.get('dashboard');
+  const classStrength = dashboardPreset === 'class-strength';
+  const fromDashboard = classStrength || dashboardPreset === 'directory';
+  const population = !classStrength && params.get('population') === 'Former' ? 'Former' : 'Active';
+  const year = (fromDashboard ? params.get('year') : null) || currentYear?.id || '';
   const options = useGetStudentRecordsDirectoryOptionsQuery(
     { academicYearId: year },
     { skip: !year }
   );
   const scope = useMemo(
-    () => directoryScope(new URLSearchParams(currentQuery), options.currentData),
-    [currentQuery, options.currentData]
+    () =>
+      directoryScope(new URLSearchParams(currentQuery), options.currentData, false, fromDashboard),
+    [currentQuery, options.currentData, fromDashboard]
   );
   const page = positivePageValue(params.get('page'), 0, 100000);
   const pageSize = Math.max(10, positivePageValue(params.get('pageSize'), 25, 100));
@@ -67,15 +68,16 @@ export default function StudentDirectory({ rowActions }: Props) {
     (values: Record<string, string | number | undefined>) => {
       const url = recordsQueryUrl(pathname, currentQuery, {
         ...values,
-        year: params.get('dashboard') === 'directory' ? year : undefined,
+        year: fromDashboard ? year : undefined,
       });
       if (url !== `${pathname}${currentQuery ? `?${currentQuery}` : ''}`)
         router.push(url, { scroll: false });
     },
-    [currentQuery, pathname, router, params, year]
+    [currentQuery, pathname, router, fromDashboard, year]
   );
   const input: StudentDirectoryInput = {
     population,
+    activeEnrollmentOnly: classStrength || undefined,
     academicYearId: year || undefined,
     boardId: scope.board || undefined,
     mediumId: scope.medium || undefined,
@@ -92,7 +94,10 @@ export default function StudentDirectory({ rowActions }: Props) {
   const academicYearReady = Boolean(year && scope.ready);
   const academicOptionsLoading =
     Boolean(year) && (options.isLoading || (options.isFetching && !options.currentData));
-  const query = useGetStudentRecordsDirectoryQuery(input, { skip: !academicYearReady });
+  const query = useGetStudentRecordsDirectoryQuery(
+    { ...input, includePendingDetails: population === 'Active' || undefined },
+    { skip: !academicYearReady }
+  );
   const exportDirectory = useStudentDirectoryExport(input, [
     `Academic year: ${currentYear?.id === year ? currentYear.name : year}`,
     `Board: ${options.currentData?.boards.find((item) => item.id === scope.board)?.name ?? ''}`,
@@ -114,6 +119,7 @@ export default function StudentDirectory({ rowActions }: Props) {
     year,
     scope,
     population,
+    classStrength,
     search,
     sorting,
     columnFilters,
@@ -226,18 +232,21 @@ export default function StudentDirectory({ rowActions }: Props) {
     });
   };
   const profileHref = useCallback(
-    (studentId: string) =>
+    (studentId: string, pendingDetails = false) =>
       recordsQueryUrl(studentPaths.records.studentList, currentQuery, {
         board: scope.board || undefined,
         medium: scope.medium || undefined,
         student: studentId,
-        view: undefined,
+        view: pendingDetails ? 'details' : undefined,
+        pendingDetails: pendingDetails ? 1 : undefined,
         ...academicProfileQueryReset,
         ...financeProfileQueryReset,
         edit: undefined,
         section: undefined,
         tab: undefined,
         year: undefined,
+        correctEmail: undefined,
+        reviewRequest: undefined,
       }),
     [currentQuery, scope.board, scope.medium]
   );
@@ -272,7 +281,11 @@ export default function StudentDirectory({ rowActions }: Props) {
     <Box sx={{ display: 'flex', flexDirection: 'column', height: 1, minHeight: 0, minWidth: 0 }}>
       <CustomBreadcrumbs
         heading="Student List"
-        description="Find active and former students and open their permanent profile."
+        description={
+          classStrength
+            ? 'View students with active enrollments in the selected academic year.'
+            : 'Find active and former students and open their permanent profile.'
+        }
         descriptionDisplay="tooltip"
         links={[
           { name: 'Student', href: studentPaths.dashboard },
@@ -303,13 +316,13 @@ export default function StudentDirectory({ rowActions }: Props) {
             </Button>
           }
         >
-          Some academic selections are unavailable. Reset the filters or choose an available board
-          and medium.
+          Some academic selections are unavailable. Reset the filters or choose available options.
         </StudentFeedback>
       )}
       <Paper variant="outlined" sx={{ p: 1, mb: 1, borderRadius: 2, flexShrink: 0 }}>
         <StudentDirectoryAcademicFilters
           scope={scope}
+          allowAllScope={fromDashboard}
           includeAllDivisions={false}
           options={options.currentData}
           isLoading={academicOptionsLoading}
@@ -386,9 +399,12 @@ export default function StudentDirectory({ rowActions }: Props) {
           academicContextMessage={
             !year
               ? 'Select an academic year to view students.'
-              : 'Choose an available board and medium to view students.'
+              : fromDashboard
+                ? 'Choose available academic filters to view students.'
+                : 'Choose an available board and medium to view students.'
           }
           onExport={exportDirectory}
+          canFilterPendingDetails={population === 'Active' && hasAction('Students.Records.Changes')}
           canPrintIds={canPrintIds}
           canGenerateCertificates={canGenerateCertificates}
           onDocumentAction={openDocuments}

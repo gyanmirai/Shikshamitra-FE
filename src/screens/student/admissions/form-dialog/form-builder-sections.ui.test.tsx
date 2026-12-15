@@ -58,6 +58,7 @@ it('moves an entire section into another step and keeps it selected', async () =
   const user = userEvent.setup({ delay: null });
   const form = { ...getBlankAdmissionFormInitialValues(1), layoutType: 1 as const };
   const [source] = form.sections;
+  source.fields = [newField(source.id, 0)];
   form.sections.push({
     ...source,
     id: 'family-section',
@@ -76,6 +77,11 @@ it('moves an entire section into another step and keeps it selected', async () =
   await user.click(screen.getByRole('button', { name: `Move ${source.name} Section` }));
   const dialog = screen.getByRole('dialog', { name: 'Move section' });
   expect(within(dialog).getByText(/current step will be removed/i)).toBeVisible();
+  expect(within(dialog).queryByText(/and all its fields to the end of another step/i)).toBeNull();
+  await user.click(within(dialog).getByRole('button', { name: 'Move section information' }));
+  expect(await screen.findByRole('tooltip')).toHaveTextContent(
+    `Move ${source.name} and all its fields to the end of another step.`
+  );
   expect(within(dialog).getByRole('button', { name: 'Move section' })).toBeDisabled();
   await user.click(within(dialog).getByRole('combobox', { name: 'Destination step' }));
   await user.click(screen.getByRole('option', { name: 'Step 2 · Family' }));
@@ -177,32 +183,37 @@ it('moves the whole address group to another step and removes only that group af
   ).toHaveLength(3);
 }, 15000);
 
-it('moves an ordinary field to another section of a single-page form', async () => {
-  const user = userEvent.setup({ delay: null });
-  const form = getBlankAdmissionFormInitialValues(0);
-  const source = form.sections[0];
-  const field = { ...newField(source.id, source.fields.length), label: 'School notes' };
-  source.fields.push(field);
-  form.sections.push({
-    ...source,
-    id: 'contact',
-    code: 'CONTACT',
-    name: 'Contact',
-    displayOrder: 1,
-    fields: [],
-  });
-  renderBuilder(form);
-  await user.click(screen.getByRole('button', { name: 'Actions For School notes field' }));
-  await user.click(screen.getByRole('menuitem', { name: 'Move to' }));
-  const dialog = screen.getByRole('dialog', { name: 'Move field' });
-  expect(within(dialog).getByRole('button', { name: 'Move field' })).toBeDisabled();
-  await user.click(within(dialog).getByRole('combobox', { name: 'Destination section' }));
-  await user.click(screen.getByRole('option', { name: 'Contact' }));
-  await user.click(within(dialog).getByRole('button', { name: 'Move field' }));
-  const moved = savedForm();
-  expect(moved.sections[0].fields.some((item) => item.id === field.id)).toBe(false);
-  expect(moved.sections[1].fields).toEqual([{ ...field, displayOrder: 0, sectionId: 'contact' }]);
-}, 15000);
+it.each(['School notes', 'Parent email'])(
+  'moves %s to another section of a single-page form',
+  async (label) => {
+    const user = userEvent.setup({ delay: null });
+    const form = getBlankAdmissionFormInitialValues(0);
+    const source = form.sections[0];
+    const existing = source.fields.find((item) => item.label === label);
+    const field = existing ?? { ...newField(source.id, source.fields.length), label };
+    if (!existing) source.fields.push(field);
+    form.sections.push({
+      ...source,
+      id: 'contact',
+      code: 'CONTACT',
+      name: 'Contact',
+      displayOrder: 1,
+      fields: [],
+    });
+    renderBuilder(form);
+    await user.click(screen.getByRole('button', { name: `Actions For ${label} field` }));
+    await user.click(screen.getByRole('menuitem', { name: 'Move to' }));
+    const dialog = screen.getByRole('dialog', { name: 'Move field' });
+    expect(within(dialog).getByRole('button', { name: 'Move field' })).toBeDisabled();
+    await user.click(within(dialog).getByRole('combobox', { name: 'Destination section' }));
+    await user.click(screen.getByRole('option', { name: 'Contact' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Move field' }));
+    const moved = savedForm();
+    expect(moved.sections[0].fields.some((item) => item.id === field.id)).toBe(false);
+    expect(moved.sections[1].fields).toEqual([{ ...field, displayOrder: 0, sectionId: 'contact' }]);
+  },
+  30000
+);
 
 it('labels and confirms deletion from the step actions menu', async () => {
   const user = userEvent.setup({ delay: null });
@@ -423,9 +434,7 @@ it.each([0, 1] as const)(
     await waitFor(() => expect(actions).toHaveFocus());
     expect(savedForm()).toEqual(values);
     await openDelete();
-    await user.click(
-      within(screen.getByRole('dialog', { name: 'Delete section?' })).getByRole('button', { name: 'Delete' })
-    );
+    await user.click(within(screen.getByRole('dialog', { name: 'Delete section?' })).getByRole('button', { name: 'Delete' }));
     expect(savedForm().sections).toEqual([]);
     expect(screen.getByTestId('form-dirty')).toHaveTextContent('true');
   },

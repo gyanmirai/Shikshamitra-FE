@@ -29,6 +29,15 @@ export interface NotificationStudentRecord {
   decisionReason?: string | null;
 }
 
+export interface NotificationFinanceRecord {
+  studentId: string;
+  academicYearId: string;
+  studentName: string;
+  status: string;
+  receipts: { id: string; receiptNumber: string; isProvisional: boolean }[];
+  due?: { dueDate: string; outstandingAmount: number } | null;
+}
+
 export interface NotificationPreference {
   category: string;
   studentId: string | null;
@@ -86,6 +95,25 @@ export const notificationSelfApi = api.enhanceEndpoints({ addTagTypes: [inboxTag
       }),
       keepUnusedDataFor: 0,
     }),
+    personalNotificationFinanceRecord: builder.query<NotificationFinanceRecord, OwnedInboxItem>({
+      query: ({ owner, id }) => ({
+        url: `${root}/inbox/${encodeURIComponent(id)}/finance-record`,
+        cache: 'no-store',
+        expectedSessionOwner: owner,
+      }),
+      keepUnusedDataFor: 0,
+    }),
+    downloadPersonalNotificationReceipt: builder.mutation<Blob, {
+      owner: string; studentId: string; academicYearId: string; receiptId: string;
+    }>({
+      query: ({ owner, studentId, academicYearId, receiptId }) => ({
+        url: `/mobile/v1/finance/students/${encodeURIComponent(studentId)}/receipts/${encodeURIComponent(receiptId)}/pdf`,
+        params: { academicYearId },
+        cache: 'no-store',
+        expectedSessionOwner: owner,
+        responseHandler: (response) => response.ok ? response.blob() : response.json(),
+      }),
+    }),
     changePersonalNotificationItem: builder.mutation<NotificationInboxItem, InboxCommand>({
       query: ({ owner, id, action }) => ({
         url: `${root}/inbox/${encodeURIComponent(id)}/${action}`, method: 'POST', expectedSessionOwner: owner,
@@ -115,6 +143,8 @@ export const {
   usePersonalNotificationInboxInfiniteQuery,
   usePersonalNotificationUnreadCountQuery,
   usePersonalNotificationStudentRecordQuery,
+  usePersonalNotificationFinanceRecordQuery,
+  useDownloadPersonalNotificationReceiptMutation,
   useChangePersonalNotificationItemMutation,
   usePersonalNotificationPreferencesQuery,
   usePersonalNotificationPreferenceOptionsQuery,

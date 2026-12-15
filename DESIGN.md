@@ -218,7 +218,7 @@ Keep selection in the table controls and operation-specific scope choices in the
 Every table has a contextual accessible name that identifies its records.
 Initial table loading uses table-shaped skeleton rows through `isLoading`. Leave the pagination range blank until the current count is known.
 The animated character loader is retained in `src/assets/illustrations/table-loading-illustration.tsx` and `src/components/table-loading-state/` for future use. It is not wired into any active table or screen.
-Server refetches retain the current rows when safe and mark the table as busy. The shared default is a thin labelled progress indicator. Admissions tables use `refreshIndicator="none"`. Finance Settings uses the initiating control and toast for mutation feedback.
+Server refetches mark the table as busy and show body skeletons by default. Tables that intentionally refresh silently use `refreshIndicator="none"` to retain safe rows. Finance Settings uses the initiating control and toast for mutation feedback.
 Pass `isRefreshing` for a same-scope refetch with safe current data; keep `isLoading` for the initial request or a new scope without current data.
 Finance tables use body skeletons for visible refetch states and keep the toolbar, column headers, and pagination in place.
 Column headings default to left alignment independently of body-cell `align`; use the explicit `headerAlign` column option only for a documented specialized control.
@@ -283,7 +283,7 @@ Group advanced numeric controls by purpose instead of rendering an unexplained w
 Use dedicated pages for complex template configuration that requires comparing interdependent settings.
 Salary Template create, edit, and view pages use one continuous form with Basic Information beside compact Statutory Defaults in a two-to-one desktop layout.
 Use 24 px field-row spacing, 16 px column spacing, and persistent labels in Basic Information.
-Use one salary-basis selector with Monthly cost to school (CTC) as the new-template default and Monthly salary as the alternative.
+Use one salary-basis selector with Monthly cost to school (CTC) first and marked Recommended as the new-template default, followed by Monthly salary.
 Derive the compensation target from this selection; do not add a separate protection selector or comparison dialog.
 Use the chosen basis as the amount label, without routine helper text.
 Show the calculated breakdown in the existing calculation section before saving.
@@ -297,10 +297,14 @@ Use SectionCard headers for section titles and Add actions without component-cou
 Use a subtle success-green header divider for Earnings and warning-amber for Deductions; retain neutral panel surfaces and explicit section labels.
 These accents distinguish component categories and do not represent validation status.
 Keep amount, salary basis, month and one Preview salary or Refresh preview action together in Salary preview.
+Align the preview action to the right edge of the form row, or to the right of its own row on narrow screens.
 The footer shows preview validity and Save, which requires a current successful server preview.
 Show four monthly figures: full-month gross, estimated deductions, estimated take-home and monthly cost to school.
 Group earnings, employee deductions and employer contributions below, without repeated yearly amounts.
 Pair PF and ESIC controls in Statutory defaults; disclose advanced policy parameters only when requested.
+Show the PF rule selector only when the template has a provident fund deduction.
+Pair each preview amount with its applied calculation basis and rate or rule, and show caps, exemptions, and rounding where they affect interpretation.
+Label the share of the entered CTC or monthly salary beside each monthly total and line amount.
 Use compact component rows with the name and calculation summary beside the value and expand action.
 Omit Ordinary from row summaries and use inline text for meaningful purposes instead of purpose chips.
 Allow long names and mobile controls to wrap, and keep advanced settings expandable.
@@ -317,7 +321,7 @@ Choose a loader that matches the scope of work.
 | Authentication, permission, or application bootstrap | `SplashScreen`                                                     |
 | Lazy route or major tab panel                        | Keep the shell visible and render a stable content-shaped skeleton |
 | First table request                                  | `CustomizableTable` skeleton rows                                  |
-| Table refetch                                        | Retain safe rows and mark the table as busy. Finance tables may show body skeletons. |
+| Table refetch                                        | Show body skeletons by default. Silent background refreshes retain safe rows and mark the table busy. |
 | Dashboard request                                    | Card and chart skeletons that preserve final geometry              |
 | Button or row mutation                               | Loading state on the initiating control                            |
 | Background refresh                                   | Non-blocking status near the affected content                      |
@@ -1069,10 +1073,10 @@ Use `ThreeDotsActions` from `src/components/three-dots-actions/` for row actions
 | Status column    | Always set `sticky: true`, normally use `stickyPosition: 'right'`, set `filterType: 'enum'` when filterable, and render the value with `Label`.                   |
 | Action column    | Always set `sticky: true`, `stickyPosition: 'right'`, `isSort: false`, and `isFilter: false`; always use the shared `ThreeDotsActions` component for its row actions. |
 | View destination | Set `ThreeDotsActions.viewHref` for a profile/detail destination with native link semantics; keep `viewLabel` specific to the row. Existing `handleViewClick` consumers remain supported. |
-| Direct actions   | Show at most three frequent row actions directly. Use built-in view/edit/delete props first and `directActions` for a feature-specific `mdi:` action; place every remaining action in the three-dot menu. |
+| Direct actions   | On desktop and mobile, show the first three permitted row actions as direct icons in their configured order. Put the fourth and later actions in the three-dot menu. Delete follows the same order. |
 | Server-side data | When the API supports server-side pagination, search, sorting, or filtering, enable the corresponding `serverSide*` props and provide the matching callbacks.     |
 | Loading          | Pass the API loading state through `isLoading`; retain the table geometry while the request is in progress.                                                       |
-| Scoped refresh   | Use `isRefreshing` to retain safe current rows and mark the table as busy. Student tables use the Student layout's refresh policy to retain rows without a visible refresh loader. Other modules can opt into `"circular"` for a reserved spinner outside the table header or `"linear"` for labelled overlay progress. |
+| Scoped refresh   | Use `isRefreshing` for a same-scope refetch. The default shows body skeletons and marks the table busy. Student tables use the Student layout's silent refresh policy to retain safe rows. |
 | Pagination       | Use server-side pagination for API-backed collections that can grow; pass `totalCount` and handle `onServerPagination`.                                           |
 
 **Field-to-filter mapping**
@@ -1172,7 +1176,7 @@ When the API provides paging, search, sorting, or filtering, connect those capab
 - Always render status values with `Label`; do not use plain text, an unstyled `Chip`, or color alone for status presentation.
 - Use one consistent label and color mapping for the same domain status across related screens.
 - Always use the shared `ThreeDotsActions` component in the action column; do not create ad-hoc icon buttons or menus for standard view, edit, and delete actions.
-- Keep at most three direct icons before the three-dot control. Configure feature-specific direct icons through `directActions` with a stable id, specific label, `mdi:` icon, disabled state, and handler; keep less-frequent actions in `actions`.
+- Build the ordered action list after applying permission and record-state checks. Use `AdaptiveThreeDotsActions` with its shared three-action default on desktop and mobile. Show the three-dot trigger only when a fourth or later action is available. Delete can appear directly when it falls within the first three positions.
 - Give row actions specific accessible labels that identify the affected record, such as `Edit Spring admission cycle`, rather than repeating generic labels when the row context is available.
 - Stop row-action events from triggering row navigation; `ThreeDotsActions` handles event propagation for its built-in actions.
 - When View navigates to another workspace, use `viewHref` so modifier-click and opening a new tab retain native link behavior; do not prevent the link's default action. A disabled View renders as a disabled button without a destination.
@@ -1196,6 +1200,7 @@ When the API provides paging, search, sorting, or filtering, connect those capab
 - Verify status and action columns are both sticky and remain visible during horizontal scrolling.
 - Verify status cells render through `Label` with the correct label and color mapping.
 - Verify action cells render through `ThreeDotsActions` with specific accessible labels and correct handlers.
+- Verify action order for full and limited permissions at desktop and mobile widths. Three permitted actions show three direct icons. A fourth action adds the three-dot menu without removing any of the first three.
 - Verify the table receives view-shaped data rather than incorrectly displaying raw API values.
 - Verify server-side pagination, search, sorting, and filtering callbacks are connected whenever the API supports them.
 - Verify loading, empty, error, permission, pagination, filter, and refetch states.

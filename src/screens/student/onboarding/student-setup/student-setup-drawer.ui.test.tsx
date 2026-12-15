@@ -430,7 +430,8 @@ describe('Student Setup drawer readiness UI', () => {
       screen.queryByRole('button', { name: 'Simulate credential request' })
     ).not.toBeInTheDocument();
     expect(mocks.feesRendered).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(within(drawer).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Close Student Setup' }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -445,7 +446,7 @@ describe('Student Setup drawer readiness UI', () => {
     };
     const { rerender } = render(<StudentSetupDrawer {...props} />);
     expect(screen.getByLabelText('Loading additional admission details')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Close Student Setup' })).toBeEnabled();
     mocks.capturedFieldsLoading = false;
     mocks.capturedFieldsError = true;
     rerender(<StudentSetupDrawer {...props} />);
@@ -459,7 +460,7 @@ describe('Student Setup drawer readiness UI', () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     expect(mocks.refetchCapturedFields).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Close Student Setup' })).toBeEnabled();
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   });
 
@@ -947,6 +948,27 @@ describe('Student Setup drawer readiness UI', () => {
     expect(within(dialog).getByRole('button', { name: 'Activating...' })).toBeDisabled();
     fireEvent.keyDown(dialog, { key: 'Escape', code: 'Escape' });
     expect(screen.getByRole('dialog', { name: 'Activate Student' })).toBeInTheDocument();
+  });
+
+  it('keeps the primary action label visible alongside its loading spinner', () => {
+    const liveStudent = {
+      ...student,
+      source: 'onboarding-case' as const,
+      backendStatus: 2 as const,
+    };
+    const props = {
+      open: true,
+      canManage: true,
+      student: liveStudent,
+      onClose: vi.fn(),
+      onPrimaryAction: vi.fn(),
+    };
+    const { rerender } = render(<StudentSetupDrawer {...props} />);
+    rerender(<StudentSetupDrawer {...props} primaryActionLoading />);
+
+    const primaryAction = screen.getByRole('button', { name: 'Activate Student' });
+    expect(primaryAction).toBeVisible();
+    expect(within(primaryAction).getByRole('progressbar')).toBeVisible();
   });
 
   it('links a failed communication requirement to the existing student record', () => {
