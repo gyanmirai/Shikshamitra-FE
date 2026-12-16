@@ -27,10 +27,10 @@ import {
 } from '@mui/material';
 
 import { getPlanningError } from './route-planning-model';
-import { invalidStopFare, routeStopPayload } from './route-setup-model';
 import { useRouteStopSorting } from './route-stop-sorting';
-import { RouteStopFareFields } from './route-stop-fare-fields';
 import { RoutePlanningDrawer } from './route-planning-drawer';
+import { RouteStopFareFields } from './route-stop-fare-fields';
+import { invalidStopFare, routeStopPayload } from './route-setup-model';
 
 import type { PlanningStop } from './route-planning-model';
 import type { RouteStopPricing } from './route-setup-model';
@@ -170,6 +170,7 @@ export function RouteStopOrderFields({
                 order: selected.length + 1,
                 latitude: option.latitude,
                 longitude: option.longitude,
+                googlePlaceId: option.googlePlaceId,
               },
             ]);
             setInput('');

@@ -26,6 +26,7 @@ import {
 
 import type {
   StopGooglePlace,
+  StopMapColorScheme,
   StopMapCoordinates,
   GoogleStopAutocomplete,
 } from './google-stop-maps';
@@ -34,25 +35,31 @@ const searchLabel = 'Search on Google Maps';
 const searchPlaceholder = 'Search for a place or address';
 
 type GoogleStopLocationProps = {
+  beforePreview?: React.ReactNode;
   existingPlaceId?: string | null;
   coordinates: StopMapCoordinates | null;
   previewId?: string;
   expanded?: boolean;
   error?: string;
   disabled?: boolean;
+  pinLabel?: string;
+  onPinChange?: (coordinates: StopMapCoordinates) => void;
   onSelect: (place: StopGooglePlace) => void;
-  onResolve: (place: StopGooglePlace) => void;
+  onResolve?: (place: StopGooglePlace) => void;
   onClear: () => void;
   onSelectionLoadingChange?: (loading: boolean) => void;
 };
 
 export function GoogleStopLocation({
+  beforePreview,
   existingPlaceId,
   coordinates,
   previewId,
   expanded = false,
   error,
   disabled,
+  pinLabel,
+  onPinChange,
   onSelect,
   onResolve,
   onClear,
@@ -154,7 +161,9 @@ export function GoogleStopLocation({
       .then((PlaceAutocompleteElement) => {
         if (!active || hasFailed) return;
         widget = new PlaceAutocompleteElement({
-          description: 'Search for the pickup or drop location.',
+          description: pinLabel
+            ? 'Search for the school.'
+            : 'Search for the pickup or drop location.',
           placeholder: searchPlaceholder,
           requestedRegion: 'in',
           disabled: Boolean(callbacks.current.disabled),
@@ -183,7 +192,7 @@ export function GoogleStopLocation({
       widget?.remove();
       widgetRef.current = null;
     };
-  }, [searchAttempt, searchId, searchErrorId]);
+  }, [searchAttempt, searchId, searchErrorId, pinLabel]);
 
   useEffect(() => {
     if (!existingPlaceId || !googleStopMapsConfigured || ignoreSavedPlace.current) return undefined;
@@ -205,7 +214,7 @@ export function GoogleStopLocation({
         linkedLabel.current = place.label;
         const widget = widgetRef.current;
         if (widget && !widget.value) widget.value = place.label;
-        callbacks.current.onResolve(place);
+        callbacks.current.onResolve?.(place);
         setRestoreStatus('idle');
       },
       () => {
@@ -268,6 +277,7 @@ export function GoogleStopLocation({
         <Typography variant="caption" color="text.secondary">
           Google Maps search is unavailable. Contact your administrator to configure it.
         </Typography>
+        {beforePreview}
       </Stack>
     );
   }
@@ -281,7 +291,7 @@ export function GoogleStopLocation({
         sx={{
           display: searchStatus === 'failed' && !selectedLocation ? 'none' : undefined,
           position: 'relative',
-          zIndex: 1,
+          zIndex: 2,
         }}
       >
         <Box
@@ -393,8 +403,16 @@ export function GoogleStopLocation({
       {selectionFailed && (
         <Alert severity="warning">Could not load that location. Search and select it again.</Alert>
       )}
+      {beforePreview}
       {coordinates ? (
-        <GoogleStopMap id={previewId} coordinates={coordinates} expanded={expanded} />
+        <GoogleStopMap
+          id={previewId}
+          coordinates={coordinates}
+          expanded={expanded}
+          pinLabel={pinLabel}
+          onPinChange={onPinChange}
+          disabled={disabled}
+        />
       ) : (
         <Box id={previewId} sx={{ p: 2, borderRadius: 1, bgcolor: 'background.neutral' }}>
           <Typography variant="body2" color="text.secondary">
@@ -406,14 +424,22 @@ export function GoogleStopLocation({
   );
 }
 
-function GoogleStopMap({
+export function GoogleStopMap({
   id,
   coordinates,
   expanded,
+  pinLabel,
+  colorScheme,
+  onPinChange,
+  disabled,
 }: {
   id?: string;
   coordinates: StopMapCoordinates;
   expanded: boolean;
+  pinLabel?: string;
+  colorScheme?: StopMapColorScheme;
+  onPinChange?: GoogleStopLocationProps['onPinChange'];
+  disabled?: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const controls = useRef<ReturnType<Awaited<ReturnType<typeof loadGoogleStopMap>>> | null>(null);
@@ -421,6 +447,13 @@ function GoogleStopMap({
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const { latitude, longitude } = coordinates;
+  const pinChange = useRef(onPinChange);
+
+  useEffect(() => {
+    pinChange.current = disabled ? undefined : onPinChange;
+  }, [disabled, onPinChange]);
+
+  const canMovePin = Boolean(onPinChange);
 
   useEffect(() => {
     let cancelled = false;
@@ -432,7 +465,13 @@ function GoogleStopMap({
     loadGoogleStopMap()
       .then((mountMap) => {
         if (cancelled || failed || !container.current) return;
-        const mounted = mountMap(container.current, initialPosition);
+        const mounted = pinLabel
+          ? mountMap(container.current, initialPosition, {
+              pinLabel,
+              colorScheme,
+              onPinChange: canMovePin ? (point) => pinChange.current?.(point) : undefined,
+            })
+          : mountMap(container.current, initialPosition);
         if (failed) {
           mounted.dispose();
           return;
@@ -450,22 +489,28 @@ function GoogleStopMap({
       controls.current?.dispose();
       controls.current = null;
     };
-  }, [attempt, initialPosition]);
+  }, [attempt, initialPosition, pinLabel, colorScheme, canMovePin]);
 
   useEffect(() => {
     if (status === 'ready') controls.current?.moveTo({ latitude, longitude });
   }, [latitude, longitude, status]);
 
+  useEffect(() => {
+    if (canMovePin && status === 'ready') controls.current?.setPinEnabled(!disabled);
+  }, [canMovePin, disabled, status]);
+
   return (
     <Box
       id={id}
       role="region"
-      aria-label="Google Maps stop preview"
+      aria-label={pinLabel ? 'Google Maps school preview' : 'Google Maps stop preview'}
       sx={{
         position: 'relative',
-        height: expanded
-          ? { xs: 260, sm: 320, md: 'clamp(235px, 36dvh, 340px)' }
-          : { xs: 180, sm: 220, md: 'clamp(170px, 27dvh, 250px)' },
+        height: pinLabel
+          ? { xs: 260, sm: 'clamp(320px, 47dvh, 540px)' }
+          : expanded
+            ? { xs: 260, sm: 320, md: 'clamp(235px, 36dvh, 340px)' }
+            : { xs: 180, sm: 220, md: 'clamp(170px, 27dvh, 250px)' },
         borderRadius: 1,
         overflow: 'hidden',
         isolation: 'isolate',

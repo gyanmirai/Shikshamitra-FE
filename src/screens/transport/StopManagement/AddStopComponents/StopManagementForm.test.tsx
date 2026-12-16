@@ -1,8 +1,8 @@
 import { useFormik } from 'formik';
 import { it, vi, expect } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor } from '@testing-library/react';
 import { renderWithProviders } from 'src/test/test-utils';
+import { act, screen, waitFor } from '@testing-library/react';
 
 import StopInformation from './StopManagementForm';
 import { buildStopSaveBody } from '../Components/stop-save-body';
@@ -26,7 +26,13 @@ const samplePlace = vi.hoisted(() => ({
   pinCode: '395007',
 }));
 
-vi.mock('./google-stop-maps', () => ({ googleStopMapsConfigured: true }));
+const { getRoadDistance } = vi.hoisted(() => ({ getRoadDistance: vi.fn() }));
+const schoolGate = { latitude: 21.1, longitude: 72.8 };
+
+vi.mock('./google-stop-maps', () => ({
+  googleStopMapsConfigured: true,
+  getGoogleStopRoadDistance: getRoadDistance,
+}));
 
 vi.mock('./google-stop-location', () => ({
   GoogleStopLocation: ({
@@ -35,18 +41,27 @@ vi.mock('./google-stop-location', () => ({
     onSelect,
     onResolve,
     error,
+    beforePreview,
   }: {
     existingPlaceId?: string;
     coordinates?: StopMapCoordinates | null;
     onSelect: (place: StopGooglePlace) => void;
     onResolve: (place: StopGooglePlace) => void;
     error?: string;
+    beforePreview?: React.ReactNode;
   }) => (
     <>
       <button type="button" onClick={() => onSelect(samplePlace)}>
         Select Lakeview Circle
       </button>
+      <button
+        type="button"
+        onClick={() => onSelect({ ...samplePlace, id: 'next-place', latitude: 21.2 })}
+      >
+        Select another stop
+      </button>
       {error && <p>{error}</p>}
+      {beforePreview}
       {coordinates && (
         <output aria-label="Map coordinates">{`${coordinates.latitude}, ${coordinates.longitude}`}</output>
       )}
@@ -68,7 +83,7 @@ function StopForm() {
 
   return (
     <form noValidate onSubmit={formik.handleSubmit}>
-      <StopInformation formik={formik} previewLocation />
+      <StopInformation formik={formik} zones={{ currentData: ['Lake Road'] }} previewLocation />
       <button type="submit">Submit</button>
     </form>
   );
@@ -120,26 +135,105 @@ it('reveals an address error on submit and lets the user collapse the section ag
 function GoogleStopForm({
   stop,
   onSave,
+  initialDistance = 3,
+  schoolOrigin,
+  onAddZone,
 }: {
   stop?: IStopData;
   onSave: (body: ReturnType<typeof buildStopSaveBody>) => void;
+  initialDistance?: number | null;
+  schoolOrigin?: StopMapCoordinates;
+  onAddZone?: () => void;
 }) {
   const formik = useFormik<IStopPayload>({
     initialValues: {
       ...getStopManagementInitialValues('Main Gate Pickup', stop),
       zone: 'West',
-      approxKmFromSchool: 3,
+      approxKmFromSchool: initialDistance,
     },
     validationSchema: googleStopManagementValidationSchema,
     onSubmit: (values) => onSave(buildStopSaveBody(values, stop)),
   });
   return (
     <form noValidate onSubmit={formik.handleSubmit}>
-      <StopInformation formik={formik} googleLocation={{ existingPlaceId: stop?.googlePlaceId }} />
+      <StopInformation
+        formik={formik}
+        zones={{ currentData: onAddZone ? [] : ['Lake Road'] }}
+        onAddZone={onAddZone}
+        googleLocation={{ existingPlaceId: stop?.googlePlaceId, schoolOrigin }}
+      />
       <button type="submit">Submit</button>
     </form>
   );
 }
+
+it('offers zone creation inside the empty dropdown and leaves the stop draft intact', async () => {
+  const user = userEvent.setup();
+  const onAddZone = vi.fn();
+  renderWithProviders(<GoogleStopForm onSave={vi.fn()} onAddZone={onAddZone} />);
+
+  expect(screen.queryByRole('option', { name: 'Add zone / area' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('combobox', { name: /zone \/ area/i }));
+  await user.click(screen.getByRole('option', { name: 'Add zone / area' }));
+  expect(onAddZone).toHaveBeenCalledOnce();
+  expect(screen.getByRole('textbox', { name: /stop name/i })).toHaveValue('Main Gate Pickup');
+});
+
+it('fills the road distance and offers the replacement after a manual edit', async () => {
+  const user = userEvent.setup();
+  getRoadDistance.mockResolvedValueOnce(4.8).mockResolvedValueOnce(6.7);
+  renderWithProviders(
+    <GoogleStopForm onSave={vi.fn()} initialDistance={null} schoolOrigin={schoolGate} />
+  );
+
+  await user.click(await screen.findByRole('button', { name: 'Select Lakeview Circle' }));
+  const distance = screen.getByRole('textbox', { name: /distance from school/i });
+  expect(distance.closest('section')).toHaveTextContent('Stop Location');
+  await waitFor(() => expect(distance).toHaveValue('4.8'));
+  expect(getRoadDistance).toHaveBeenCalledWith(
+    schoolGate,
+    expect.objectContaining({ latitude: samplePlace.latitude, longitude: samplePlace.longitude })
+  );
+  await user.clear(distance);
+  await user.type(distance, '5.1');
+  await user.click(screen.getByRole('button', { name: 'Select another stop' }));
+  const replace = await screen.findByRole('button', { name: /use new distance/i });
+  expect(distance).toHaveValue('5.1');
+  await user.click(replace);
+  expect(distance).toHaveValue('6.7');
+});
+
+it('ignores an earlier route response and accepts manual distance if routing fails', async () => {
+  const user = userEvent.setup();
+  let resolveEarlier: (distance: number) => void = () => {};
+  const earlier = new Promise<number>((resolve) => {
+    resolveEarlier = resolve;
+  });
+  getRoadDistance.mockReturnValueOnce(earlier).mockRejectedValueOnce(new Error('No route'));
+  renderWithProviders(
+    <GoogleStopForm onSave={vi.fn()} initialDistance={null} schoolOrigin={schoolGate} />
+  );
+
+  await user.click(await screen.findByRole('button', { name: 'Select Lakeview Circle' }));
+  await user.click(screen.getByRole('button', { name: 'Select another stop' }));
+  expect(
+    await screen.findByText('Could not calculate the road distance. Enter it manually.')
+  ).toBeVisible();
+  const distance = screen.getByRole('textbox', { name: /distance from school/i });
+  expect(distance).toHaveValue('');
+  await user.type(distance, '2.5');
+  await act(async () => resolveEarlier(4.8));
+  expect(distance).toHaveValue('2.5');
+});
+
+it('uses configured zones and keeps the existing zone available when editing an old stop', async () => {
+  const user = userEvent.setup();
+  renderWithProviders(<GoogleStopForm onSave={vi.fn()} />);
+  await user.click(screen.getByRole('combobox', { name: /zone \/ area/i }));
+  expect(screen.getByRole('option', { name: 'Lake Road' })).toBeVisible();
+  expect(screen.getByRole('option', { name: 'West' })).toBeVisible();
+  expect(screen.queryByRole('option', { name: 'North' })).not.toBeInTheDocument();
+});
 
 it('requires a place selection when there is no saved location', async () => {
   const user = userEvent.setup();

@@ -95,6 +95,7 @@ export const GlobalIcons = {
   tick: 'mdi:tick-circle',
   reject: 'fluent:text-change-reject-24-filled',
   lockIcon: 'mdi:lock-outline',
+  unlockIcon: 'mdi:lock-open-outline',
   archive: 'mdi:archive',
   restore: 'solar:restart-bold',
   printer: 'mdi:printer',

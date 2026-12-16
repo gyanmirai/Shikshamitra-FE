@@ -21,6 +21,8 @@ type StopSave = {
   body: ReturnType<typeof buildStopSaveBody>;
 };
 
+type StopSchoolOrigin = { latitude: number; longitude: number };
+
 const readSavedStop = (response: IStopData | { data: IStopData }) =>
   'data' in response ? response.data : response;
 
@@ -44,6 +46,24 @@ export const normalizeStopListResponse = (response: any) => {
 
 export const stopManagementApi = transportApi.injectEndpoints({
   endpoints: (builder) => ({
+    getStopSchoolOrigin: builder.query<
+      StopSchoolOrigin | null,
+      { academicMediumId: string; tenantId: string }
+    >({
+      query: ({ academicMediumId }) => ({
+        url: '/transport/stops/school-origin',
+        params: { academicMediumId },
+      }),
+      transformResponse: (response: { data?: StopSchoolOrigin | null }) => response.data ?? null,
+      providesTags: (_result, _error, { tenantId }) => [
+        { type: transportType.locationOptions, id: tenantId },
+      ],
+    }),
+    getStopZoneOptions: builder.query<string[], { academicMediumId: string }>({
+      query: (params) => ({ url: '/transport/stops/zone-options', params }),
+      transformResponse: (response: { data: string[] }) => response.data,
+      providesTags: [transportType.zoneAreaOptions],
+    }),
     // Get stops (Paginated)
     getStops: builder.query<any, StopListQuery | void>({
       query: buildStopListRequest,
@@ -91,6 +111,8 @@ export const stopManagementApi = transportApi.injectEndpoints({
 
 export const {
   useGetStopsQuery,
+  useGetStopZoneOptionsQuery,
+  useGetStopSchoolOriginQuery,
   useCreateStopMutation,
   useUpdateStopMutation,
   useChangeStopStatusMutation,

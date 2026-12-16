@@ -1,3 +1,4 @@
+import type { RouteEndpoints } from 'src/screens/transport/RouteManagement/route-endpoints-model';
 import type {
   RoutePlan,
   ScheduledTrip,
@@ -20,15 +21,18 @@ type TripWrite = RouteScope & {
 };
 type DraftResult = { id: string };
 type DraftRouteDetails = RouteDetailsValues & {
-  startPoint: string;
-  endPoint: string;
+  startPoint?: string;
+  endPoint?: string;
   serviceDirection?: RouteServiceDirection;
+  routeEndpoints?: RouteEndpoints;
 };
+type RouteSchoolGate = { latitude: number; longitude: number };
 type StopOption = {
   id: string;
   stopName: string;
   latitude?: number | null;
   longitude?: number | null;
+  googlePlaceId?: string | null;
 };
 
 const root = '/transport/routes';
@@ -108,6 +112,16 @@ const routePlanningApi = transportApi.injectEndpoints({
       transformResponse: unwrapResult<StopOption[]>,
       providesTags: [transportType.stopManagement],
     }),
+    getRouteSchoolGate: builder.query<RouteSchoolGate | null, MediumScope & { tenantId: string }>({
+      query: ({ academicMediumId }) => ({
+        url: `${root}/school-location`,
+        params: { academicMediumId },
+      }),
+      transformResponse: (response: { data?: RouteSchoolGate | null }) => response.data ?? null,
+      providesTags: (_result, _error, { tenantId }) => [
+        { type: transportType.locationOptions, id: tenantId },
+      ],
+    }),
     publishRoute: builder.mutation<RoutePlan, RouteScope>({
       query: ({ routeId, academicMediumId }) => ({
         url: `${root}/${routeId}/publish`,
@@ -146,6 +160,7 @@ export const {
   useCreateRouteDraftMutation,
   useUpdateRouteDraftMutation,
   useGetRouteStopOptionsQuery,
+  useGetRouteSchoolGateQuery,
   usePublishRouteMutation,
   useSaveScheduledTripMutation,
   useRemoveScheduledDraftTripMutation,

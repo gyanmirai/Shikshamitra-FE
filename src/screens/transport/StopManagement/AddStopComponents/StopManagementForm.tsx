@@ -13,11 +13,12 @@ import { FormSectionCard } from 'src/components/form-section-card';
 import { Box, Grid, Stack, Button, Skeleton, TextField, Typography } from '@mui/material';
 
 import { googleStopMapsConfigured } from './google-stop-maps';
+import { useStopRoadDistance } from './use-stop-road-distance';
 import { toFareCoordinates } from '../../RouteManagement/fare-distance-path';
 import { selectStopGooglePlace } from '../Components/stop-google-place-draft';
 
 import type { IStopPayload } from '../Components/type';
-import type { StopGooglePlace } from './google-stop-maps';
+import type { StopGooglePlace, StopMapCoordinates } from './google-stop-maps';
 
 const TransportStopMap = dynamic(() => import('../../components/transport-stop-map'), {
   ssr: false,
@@ -32,34 +33,54 @@ const GoogleStopLocation = dynamic(
   }
 );
 
-const stopZones = ['North', 'South', 'East', 'West', 'Central'].map((value) => ({
-  value,
-  label: value,
-}));
 const stopInformationHelperSx = { minHeight: { xs: '1lh', sm: '2lh' } };
 
 export default function StopInformation({
   formik,
+  zones,
+  onAddZone,
   previewLocation = false,
   googleLocation,
 }: {
   formik: FormikProps<IStopPayload>;
+  zones: {
+    currentData?: string[];
+    isFetching?: boolean;
+    isError?: boolean;
+    refetch?: () => unknown;
+  };
+  onAddZone?: () => void;
   previewLocation?: boolean;
   googleLocation?: {
     existingPlaceId?: string | null;
     onSelectionLoadingChange?: (loading: boolean) => void;
+    schoolOrigin?: StopMapCoordinates | null;
+    schoolOriginUnavailable?: boolean;
   };
 }) {
   const [mapOpen, setMapOpen] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
   const [addressToggle, setAddressToggle] = useState<{ expanded: boolean; submitCount: number }>();
   const [fetchedPlace, setFetchedPlace] = useState<StopGooglePlace | null>(null);
+  const { setFieldValue } = formik;
+  const setRoadDistance = useCallback(
+    (distance: number) => {
+      setFieldValue('approxKmFromSchool', distance);
+    },
+    [setFieldValue]
+  );
+  const roadDistance = useStopRoadDistance(
+    googleLocation?.schoolOrigin,
+    formik.initialValues.approxKmFromSchool,
+    setRoadDistance
+  );
   const mapId = useId();
   const zone = formik.values.zone ?? '';
-  const zoneOptions =
-    zone && !stopZones.some((option) => option.value === zone)
-      ? [...stopZones, { value: zone, label: zone }]
-      : stopZones;
+  const savedZone = formik.initialValues.zone ?? '';
+  const zoneOptions = (zones.currentData ?? []).map((value) => ({ value, label: value }));
+  if (savedZone && !zoneOptions.some((option) => option.value === savedZone)) {
+    zoneOptions.push({ value: savedZone, label: savedZone });
+  }
 
   const fieldError = (name: string) =>
     getIn(formik.touched, name) || formik.submitCount > 0
@@ -96,19 +117,30 @@ export default function StopInformation({
 
   const pickGooglePlace = (place: StopGooglePlace) => {
     setFetchedPlace(place);
-    formik.setValues((values) => selectStopGooglePlace(values, place.id));
+    if (place.id === formik.values.googlePlaceId) return;
+    const clearDistance = roadDistance.changeStop(place);
+    formik.setValues((values) => ({
+      ...selectStopGooglePlace(values, place.id),
+      ...(clearDistance && { approxKmFromSchool: null }),
+    }));
   };
 
   const clearGooglePlace = () => {
     setFetchedPlace(null);
-    formik.setFieldValue('googlePlaceId', null);
+    const clearDistance = roadDistance.changeStop(null);
+    formik.setValues((values) => ({
+      ...values,
+      googlePlaceId: null,
+      ...(clearDistance && { approxKmFromSchool: null }),
+    }));
   };
 
   const field = (name: string, label: string, options?: React.ComponentProps<typeof TextField>) => {
     const props = formik.getFieldProps(name);
     const error = fieldError(name);
     const readOnly = Boolean(googleLocation) && (name in googleValues || name === 'description');
-    const reserveHelperSpace = Boolean(googleLocation) && !readOnly;
+    const reserveHelperSpace =
+      Boolean(googleLocation) && !readOnly && name !== 'approxKmFromSchool';
     const showGoogleValue = props.value == null || props.value === '';
     const googleValue = showGoogleValue ? googleValues[name] : null;
     return (
@@ -149,10 +181,54 @@ export default function StopInformation({
       </Grid>
     </>
   );
-  const distanceField = field('approxKmFromSchool', 'Distance from school (km)', {
-    required: true,
-    slotProps: { htmlInput: { inputMode: 'decimal' } },
-  });
+  const { suggestedDistance } = roadDistance;
+  const enteredDistance = formik.values.approxKmFromSchool;
+  const hasDistance = enteredDistance != null && String(enteredDistance).trim() !== '';
+  const showSuggestion =
+    suggestedDistance != null && (!hasDistance || suggestedDistance !== Number(enteredDistance));
+  const distanceHelp = (() => {
+    if (!googleLocation) return undefined;
+    if (roadDistance.calculating) return 'Calculating road distance…';
+    if (roadDistance.failed) return 'Could not calculate the road distance. Enter it manually.';
+    if (googleLocation.schoolOrigin === null)
+      return 'Save the school bus gate or enter the distance manually.';
+    if (googleLocation.schoolOriginUnavailable || !googleStopMapsConfigured)
+      return 'Enter the distance manually.';
+    if (showSuggestion) return `New road distance: ${suggestedDistance} km.`;
+    if (roadDistance.source === 'map')
+      return 'Road distance from the saved school gate. You can edit it.';
+    if (!linkedPlace && roadDistance.source === 'empty')
+      return 'Select a stop to calculate the road distance.';
+    return undefined;
+  })();
+  const distanceField = (
+    <Stack spacing={0.5} alignItems="flex-start">
+      {field('approxKmFromSchool', 'Distance from school (km)', {
+        required: true,
+        helperText: fieldError('approxKmFromSchool') ?? distanceHelp,
+        onChange: (event) => {
+          roadDistance.editManually();
+          formik.handleChange(event);
+        },
+        disabled: formik.isSubmitting,
+        slotProps: {
+          htmlInput: { inputMode: 'decimal' },
+          formHelperText: { 'aria-live': 'polite' },
+        },
+      })}
+      {showSuggestion && (
+        <Button
+          type="button"
+          size="small"
+          onClick={roadDistance.useSuggested}
+          disabled={formik.isSubmitting}
+        >
+          Use new distance
+        </Button>
+      )}
+    </Stack>
+  );
+  const emptyZones = zones.currentData?.length === 0 && !zones.isFetching && !zones.isError;
   const zoneField = (
     <ShakingTextField error={Boolean(fieldError('zone'))}>
       <CustomSelect
@@ -160,16 +236,34 @@ export default function StopInformation({
         label="Zone / area"
         required
         options={zoneOptions}
+        isLoading={Boolean(zones.isFetching && !zones.currentData && !savedZone)}
+        noOptionsMessage={
+          zones.isError && !zones.currentData
+            ? 'Could not load zones and areas.'
+            : 'No active zones or areas available.'
+        }
+        menuAction={
+          emptyZones && onAddZone ? { label: 'Add zone / area', onClick: onAddZone } : undefined
+        }
         onChange={(value) => {
           formik.setFieldTouched('zone', true, false);
           formik.setFieldValue('zone', value);
         }}
         value={zone}
         error={Boolean(fieldError('zone'))}
-        helperText={fieldError('zone') ?? (googleLocation ? ' ' : undefined)}
+        helperText={
+          zones.isError && !zones.currentData
+            ? 'Could not load zones and areas.'
+            : (fieldError('zone') ?? (googleLocation ? ' ' : undefined))
+        }
         helperTextProps={googleLocation ? { sx: stopInformationHelperSx } : undefined}
         formControlProps={{ fullWidth: true }}
       />
+      {zones.isError && !zones.currentData && (
+        <Button type="button" size="small" onClick={() => zones.refetch?.()}>
+          Retry loading zones
+        </Button>
+      )}
     </ShakingTextField>
   );
   const pinField = field('pincode', 'PIN code', {
@@ -237,6 +331,7 @@ export default function StopInformation({
       <Grid container spacing={2}>
         {locationFields}
       </Grid>
+      {distanceField}
       {previewLocation && manualMapPreview}
     </FormSectionCard>
   );
@@ -271,20 +366,12 @@ export default function StopInformation({
           <Grid size={previewLocation && !googleLocation ? 12 : { xs: 12, sm: 6 }}>
             {field('stopName', 'Stop name', { required: true })}
           </Grid>
-          {googleLocation ? (
-            <>
-              <Grid size={{ xs: 12, sm: 3 }}>{zoneField}</Grid>
-              <Grid size={{ xs: 12, sm: 3 }}>{distanceField}</Grid>
-            </>
-          ) : (
-            <>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                {field('landmark', 'Landmark', { required: true })}
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>{zoneField}</Grid>
-              <Grid size={previewLocation ? 12 : { xs: 12, sm: 6 }}>{distanceField}</Grid>
-            </>
+          {!googleLocation && (
+            <Grid size={{ xs: 12, sm: 6 }}>
+              {field('landmark', 'Landmark', { required: true })}
+            </Grid>
           )}
+          <Grid size={{ xs: 12, sm: 6 }}>{zoneField}</Grid>
         </Grid>
       </FormSectionCard>
 
@@ -314,6 +401,7 @@ export default function StopInformation({
               }
             >
               <GoogleStopLocation
+                beforePreview={distanceField}
                 existingPlaceId={googleLocation.existingPlaceId}
                 coordinates={effectiveCoordinates}
                 previewId={mapId}

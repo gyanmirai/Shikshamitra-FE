@@ -68,6 +68,31 @@ it('shows clear gaps in an incomplete route and opens the matching editor', asyn
   expect(onEdit.mock.calls).toEqual([['details'], ['stops'], ['schedules']]);
 });
 
+it('shows the actual endpoints for each direction in the review', () => {
+  render(
+    <RouteSummary
+      details={{
+        serviceDirection: 'Both',
+        routeEndpoints: {
+          pickupStart: { source: 'Stop', label: 'Circle' },
+          pickupEnd: { source: 'School', label: 'School bus gate' },
+          dropStart: { source: 'Stop', label: 'Main Gate' },
+          dropEnd: { source: 'Stop', label: 'Library' },
+        },
+      }}
+      stops={[]}
+      trips={[]}
+    />
+  );
+
+  const pickup = within(screen.getByRole('group', { name: 'Pickup endpoints' }));
+  expect(pickup.getByText('Circle')).toBeVisible();
+  expect(pickup.getByText('School bus gate')).toBeVisible();
+  const drop = within(screen.getByRole('group', { name: 'Drop endpoints' }));
+  expect(drop.getByText('Main Gate')).toBeVisible();
+  expect(drop.getByText('Library')).toBeVisible();
+});
+
 it('keeps a migrated trip visible when only part of its schedule is known', () => {
   render(
     <RouteSummary

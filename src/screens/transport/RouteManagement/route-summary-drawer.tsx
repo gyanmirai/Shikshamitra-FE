@@ -8,6 +8,7 @@ import { useGetRoutePlanQuery } from 'src/redux/transport/vehicle-management/rou
 import { useGetRouteByIdQuery } from 'src/redux/transport/vehicle-management/route-management-api';
 
 import { RouteSummary } from './route-summary';
+import { RouteMapPreview } from './route-map-preview';
 import { canResumeRouteSetup } from './route-setup-model';
 import { getPlanningError } from './route-planning-model';
 import { routeWorkspaceHref } from './route-planning-paths';
@@ -20,17 +21,19 @@ export function RouteSummaryDrawer({
   routeId,
   academicMediumId,
   canEdit,
+  canEditLegacy,
   canManage,
   onClose,
-  onResume,
+  onEdit,
   onManage,
 }: {
   routeId: string;
   academicMediumId: string;
   canEdit: boolean;
+  canEditLegacy: boolean;
   canManage: boolean;
   onClose: () => void;
-  onResume: () => void;
+  onEdit: () => void;
   onManage: () => void;
 }) {
   const scope = { routeId, academicMediumId };
@@ -62,6 +65,7 @@ export function RouteSummaryDrawer({
 
   const publication = planning?.publicationStatus;
   const canResume = canEdit && canResumeRouteSetup(planning);
+  const canEditRoute = canEdit || (canEditLegacy && publication === 'Legacy');
   const stops: PlanningStop[] = route?.stopData ?? [];
 
   return (
@@ -89,23 +93,37 @@ export function RouteSummaryDrawer({
           </Stack>
         ) : (
           <>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
+            <Stack
+              direction="row"
+              justifyContent="space-between"
+              alignItems="center"
+              flexWrap="wrap"
+              gap={1}
+            >
               <Label color={publication === 'Draft' ? 'warning' : 'default'}>
                 {publication === 'Legacy' ? 'Existing route' : publication}
               </Label>
-              {canResume || canManage ? (
-                <Button size="small" variant="outlined" onClick={canResume ? onResume : onManage}>
-                  {canResume ? 'Resume setup' : 'Manage route'}
-                </Button>
-              ) : trips.length > 0 ? (
-                <Button
-                  component={Link}
-                  href={routeWorkspaceHref(routeId, 'trips', query)}
-                  size="small"
-                >
-                  View schedules
-                </Button>
-              ) : null}
+              <Stack direction="row" flexWrap="wrap" gap={1}>
+                {canManage || planning.canPublish ? (
+                  <Button size="small" variant="outlined" onClick={onManage}>
+                    Manage route
+                  </Button>
+                ) : trips.length > 0 ? (
+                  <Button
+                    component={Link}
+                    href={routeWorkspaceHref(routeId, 'trips', query)}
+                    scroll={false}
+                    size="small"
+                  >
+                    View schedules
+                  </Button>
+                ) : null}
+                {canEditRoute && (
+                  <Button size="small" variant="contained" onClick={onEdit}>
+                    {canResume ? 'Resume setup' : 'Edit route'}
+                  </Button>
+                )}
+              </Stack>
             </Stack>
             <RouteSummary
               details={{
@@ -113,6 +131,8 @@ export function RouteSummaryDrawer({
                 code: route.routeCode,
                 startPoint: route.startPoint,
                 endPoint: route.endPoint,
+                routeEndpoints: route.routeEndpoints,
+                serviceDirection: route.serviceDirection,
                 description: route.description,
               }}
               stops={[...stops]
@@ -124,6 +144,15 @@ export function RouteSummaryDrawer({
                 vehicleName: vehicles.options.find(({ value }) => value === trip.vehicleId)?.label,
               }))}
               farePending={planning.farePending}
+            />
+            <RouteMapPreview
+              academicMediumId={academicMediumId}
+              stops={stops}
+              routeEndpoints={route.routeEndpoints}
+              serviceDirection={route.serviceDirection}
+              trips={trips}
+              startPoint={route.startPoint}
+              endPoint={route.endPoint}
             />
           </>
         )}

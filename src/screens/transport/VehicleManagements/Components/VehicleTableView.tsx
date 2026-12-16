@@ -23,6 +23,12 @@ import { VehicleStatusType, VehicleStatusOptions, VehicleStatusTypeColors } from
 
 import type { IVehicleData } from './type';
 
+const vehicleStatusActionIcons: Record<VehicleStatusType, string> = {
+  [VehicleStatusType.Active]: 'mdi:pause-circle-outline',
+  [VehicleStatusType.Inactive]: 'mdi:check-circle-outline',
+  [VehicleStatusType.Maintenance]: GlobalIcons.refresh,
+};
+
 interface VehicleTableViewProps {
   onEdit?: (row: IVehicleData) => void;
   onView: (row: IVehicleData) => void;
@@ -140,7 +146,7 @@ const VehicleTableView = ({ onEdit, onView }: VehicleTableViewProps) => {
               const registration = row.regNo || vehicle.registrationNo;
               return (
                 <AdaptiveThreeDotsActions
-                  sx={{ justifyContent: 'flex-end' }}
+                  sx={{ justifyContent: 'flex-start' }}
                   moreLabel={`More actions for ${registration}`}
                   actions={[
                     {
@@ -164,7 +170,7 @@ const VehicleTableView = ({ onEdit, onView }: VehicleTableViewProps) => {
                       id: 'status',
                       label: 'Change Status',
                       ariaLabel: `Change status for ${registration}`,
-                      icon: GlobalIcons.refresh,
+                      icon: vehicleStatusActionIcons[vehicle.status] ?? GlobalIcons.refresh,
                       onClick: () => {
                         setSelectedVehicle(vehicle);
                         changeStatusDialog.onTrue();
