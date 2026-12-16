@@ -3,7 +3,7 @@ module: hr
 domain: testing
 content_type: Reference
 status: canonical
-updated_on: 2026-11-17
+updated_on: 2026-12-15
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -843,6 +843,10 @@ Use an authenticated local backend for the final Codex-browser smoke at 390, 768
 Inspect application-rendered monthly PDFs, inclusive statements, missing months and register totals with anonymized data.
 
 ## Operational dashboard decision cue checks
+
+Run `src/screens/hr/payroll/dashboard/index.test.tsx` and `dashboard-permissions.test.ts` for the separate payroll KPI and preview grants, revoked access and failed refresh recovery.
+For a failed preview with a saved payload, verify the counts remain visible while lock advice stays hidden until the server confirms a fresh preview.
+For a failed HTTP read, verify that Refresh retries the read and no cached staff data or first-snapshot preparation message appears.
 
 Run `operational-dashboard-state.test.ts` for selective cue colours, unavailable data, payroll guidance precedence, and singular/plural and Indian-number formatting.
 Run `e2e/hr/hr-dashboard-standard-design.spec.ts` for loading geometry, selective priority cues, compact header spacing, minimal attendance, payroll messages, stale data, permissions, and keyboard behaviour.

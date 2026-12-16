@@ -228,7 +228,7 @@ export const dashboardWidgetRegistry: DashboardWidgetRegistry = {
     id: 'hr-payroll-readiness',
     zone: DASHBOARD_ZONE_KEYS.kpis,
     drilldownUrl: hrPaths.payroll.dashboard,
-    requiredPermissions: hrPermissions.payroll.dashboard,
+    requiredPermissions: hrPermissions.payroll.dashboardView,
   },
   'hr-staff-attendance': {
     id: 'hr-staff-attendance',
