@@ -16,15 +16,14 @@ import dayjs from 'dayjs';
 import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
 import { hrPermissions } from 'src/constants/hr-menus';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { shikshaMitraToast } from 'src/components/toast';
-import CustomStepper from 'src/components/custom-stepper';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { useId, useRef, useMemo, useState, useEffect } from 'react';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
-import NumericFormatCustom from 'src/components/custom-numeric-format';
 import { useUpdateEmployeeStatusMutation } from 'src/redux/hr/employeeApi';
 import { useGetSchoolPfManagementQuery } from 'src/redux/hr/pf-coverage-api';
 import { type HrFailure, normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
@@ -46,11 +45,6 @@ import {
   useCalculateSalaryTemplateMutation,
 } from 'src/redux/hr/salary-template-api';
 import {
-  useGetCompensationRevisionsQuery,
-  useSaveEmployeeCompensationMutation,
-  useGetEmployeeActivationReadinessQuery,
-} from 'src/redux/hr/compensation-revision-api';
-import {
   Box,
   Grid,
   Stack,
@@ -59,18 +53,24 @@ import {
   Select,
   MenuItem,
   Skeleton,
-  TextField,
   Typography,
   InputLabel,
   FormControl,
   LinearProgress,
 } from '@mui/material';
+import {
+  useGetCompensationRevisionsQuery,
+  useSaveEmployeeCompensationMutation,
+  useGetEmployeeActivationReadinessQuery,
+} from 'src/redux/hr/compensation-revision-api';
 
+import { getSalaryPfState } from './salary-pf-state';
 import { SalaryPfSettings } from './salary-pf-settings';
+import { SalaryAmountFields } from './SalaryAmountFields';
+import { SalarySetupProgress } from './SalarySetupProgress';
 import { usePfRuleOptions } from '../setting/pf-rule-picker';
 import { SalaryCustomization } from './salary-customization';
 import { SalaryEditorActions } from './salary-editor-actions';
-import SalaryBasisChoice from '../setting/salary-basis-choice';
 import { EsiPolicyFields } from '../setting/esi-policy-fields';
 import { SalaryPreviewSection } from './salary-preview-section';
 import { SalaryRevisionHistory } from './salary-revision-history';
@@ -227,7 +227,9 @@ export function SalaryStructureBuilder({
   const [initialized, setInitialized] = useState(false);
   const [baseline, setBaseline] = useState<string | null>(null);
   const [esiEditorState, setEsiEditorState] = useState({ dirty: false, busy: false });
-  const [savedSignature, setSavedSignature] = useState('');
+  const [savedReceipt, setSavedReceipt] = useState<{ signature: string; message: string } | null>(
+    null
+  );
   const [operationError, setOperationError] = useState('');
   const [operationFailure, setOperationFailure] = useState<HrFailure | null>(null);
   const [operationSection, setOperationSection] = useState<'salary' | 'statutory'>('salary');
@@ -244,6 +246,8 @@ export function SalaryStructureBuilder({
     selector?: string;
   } | null>(null);
   const guidedSetup = guided && !onboarding;
+  const narrow = useMediaQuery((theme) => theme.breakpoints.down('sm'));
+  const showReceiptInFooter = guidedSetup && narrow && Boolean(actionContainer);
   const [amountTouched, setAmountTouched] = useState(false);
   const [reasonTouched, setReasonTouched] = useState(false);
   const reasonInput = useRef<HTMLInputElement>(null);
@@ -283,30 +287,19 @@ export function SalaryStructureBuilder({
     ? templates.find((template) => template.id === selectedTemplateId)
     : defaultTemplate;
   const selectedVersion = selectedTemplate?.editableVersion;
-  const pfNotApplicable =
-    pfHandledExternally || calculation?.pfEligibility?.status === 'NOT_APPLICABLE';
-  const continuingPfMember =
-    pfEnrollment.membership === 'EXISTING_MEMBER' ||
-    calculation?.pfEligibility?.status === 'CONTINUING_MEMBER';
-  const pfRequired =
-    !pfNotApplicable &&
-    (continuingPfMember ||
-      (salaryBasis === 'GROSS' && monthlyAmount > 0 && monthlyAmount <= 25000) ||
-      calculation?.pfEligibility?.enrollmentRequired === true);
-  const pfApplicable =
-    !pfNotApplicable &&
-    (statutoryDraft ? statutoryDraft.profile.applyPf : pfRequired || pfChoice === 'OPT_IN');
+
+  const { pfRequired, pfApplicable, pfChoiceMissing, continuingPfMember } = getSalaryPfState({
+    employeeId,
+    pfHandledExternally,
+    calculation,
+    pfEnrollment,
+    salaryBasis,
+    monthlyAmount,
+    statutoryDraft,
+    pfChoice,
+  });
   const pfOptions = usePfRuleOptions(effectiveMonth, pfRuleId, pfApplicable);
-  const pfChoiceMissing =
-    employeeId && !statutoryDraft
-      ? true
-      : statutoryDraft
-        ? !statutoryDraft.valid
-        : !pfRequired &&
-          !pfNotApplicable &&
-          pfChoice === null &&
-          ((salaryBasis === 'GROSS' && monthlyAmount > 25000) ||
-            calculation?.pfEligibility?.status === 'VOLUNTARY');
+
   const sourceMonth = initialMonth || getLocalMonthKey();
   const { sourceRevision, exactMonthRevision, currentRevision } = useMemo(
     () => selectSalaryRevisions(revisionData?.items || [], sourceMonth, effectiveMonth),
@@ -557,7 +550,7 @@ export function SalaryStructureBuilder({
     calculation,
     calculationCurrent,
     hasPreview: Boolean(calculatedSignature),
-    saved: savedSignature === signature,
+    saved: savedReceipt?.signature === signature,
     canManage,
     busy,
     historyBlocked: hasConflict || historyUnavailable,
@@ -572,12 +565,8 @@ export function SalaryStructureBuilder({
   };
   const salaryReadiness = getSalaryReadiness(editorState);
   const {
-    amountInvalid,
-    amountTooHigh,
     statutoryBlocked,
-    previewReady,
-    reviewStatutory,
-    salaryDetailsReady,
+
     canPreview,
     canSave,
     canFinalize,
@@ -683,14 +672,13 @@ export function SalaryStructureBuilder({
         : signature;
       setSavedStatutoryProfile(result.savedStatutoryProfile);
       setBaseline(savedSignatureValue);
-      setSavedSignature(savedSignatureValue);
+      const message = result.isScheduled
+        ? `Salary revision ${result.revisionNumber} is scheduled for ${effectiveMonth}.`
+        : `Salary revision ${result.revisionNumber} is effective.`;
+      setSavedReceipt({ signature: savedSignatureValue, message });
       setCalculatedSignature(savedSignatureValue);
       if (refetchRevisions) await refetchRevisions();
-      shikshaMitraToast.success({
-        message: result.isScheduled
-          ? `Salary revision ${result.revisionNumber} is scheduled for ${effectiveMonth}.`
-          : `Salary revision ${result.revisionNumber} is effective.`,
-      });
+      if (!showReceiptInFooter) shikshaMitraToast.success({ message });
       if (canActivate) {
         await refetchReadiness();
       }
@@ -863,6 +851,7 @@ export function SalaryStructureBuilder({
     formik.values.fullName ||
     [formik.values.firstName, formik.values.lastName].filter(Boolean).join(' ');
   const footerStatus = getSalaryFooterStatus(editorState, salaryReadiness, {
+    savedMessage: showReceiptInFooter ? savedReceipt?.message : undefined,
     operation,
     activating: activationState.isLoading,
     pfManagementError,
@@ -924,81 +913,23 @@ export function SalaryStructureBuilder({
         alignItems: 'start',
       }}
     >
-      {guidedSetup && (
-        <Box component="nav" aria-label="Salary setup stages" sx={{ minWidth: 0, p: 2 }}>
-          <CustomStepper
-            ariaLabel="Salary setup progress"
-            steps={['Salary Details', 'Statutory Setup', 'Review & Save']}
-            activeStep={setupStep}
-            disabled={busy}
-            stepStates={[
-              salaryDetailsReady ? 'completed' : 'pending',
-              salaryDetailsReady && !reviewStatutory ? 'completed' : 'pending',
-              previewReady ? 'completed' : 'pending',
-            ]}
-            onStepClick={(index) => {
-              if (index > 0 && !salaryDetailsReady) {
-                setAmountTouched(true);
-                focusSection(
-                  'salary',
-                  amountInvalid || amountTooHigh ? '[name="monthlyAmount"]' : undefined
-                );
-                return;
-              }
-              if (index === 2 && reviewStatutory) {
-                focusSection('statutory');
-                return;
-              }
-              focusSection(index === 0 ? 'salary' : index === 1 ? 'statutory' : 'preview');
-            }}
-          />
-        </Box>
-      )}
-      {onboarding && (
-        <Box component="nav" aria-label="Salary setup sections" sx={{ minWidth: 0 }}>
-          <CustomStepper
-            orientation="vertical"
-            ariaLabel="Salary setup progress"
-            steps={['Template and amount', 'Statutory deductions', 'Salary preview']}
-            activeStep={!salaryDetailsReady ? 0 : reviewStatutory ? 1 : 2}
-            stepStates={[
-              salaryDetailsReady ? 'completed' : 'active',
-              onboardingSalary ? 'completed' : 'pending',
-              onboardingSalary ? 'completed' : 'pending',
-            ]}
-            stepCaptions={[
-              <Typography variant="caption" key="amount" color="text.secondary">
-                {!selectedVersion
-                  ? 'Choose an active template.'
-                  : amountInvalid
-                    ? 'Enter a monthly amount greater than zero.'
-                    : amountTooHigh
-                      ? 'Enter a monthly amount up to 100,000,000.'
-                      : 'Template and amount selected.'}
-              </Typography>,
-              <Typography variant="caption" key="statutory" color="text.secondary">
-                {reviewStatutory
-                  ? 'Complete PF and ESIC details before previewing.'
-                  : 'Review PF and ESIC declarations; preview checks eligibility.'}
-              </Typography>,
-              <Typography variant="caption" key="preview" color="text.secondary">
-                {onboardingSalary
-                  ? 'Ready for final review. Finalize saves staff and salary together.'
-                  : 'Preview salary after setup. Changes require a fresh preview.'}
-              </Typography>,
-            ]}
-            disabled={busy}
-            onStepClick={(index) => {
-              if (index < 2) focusSection(index === 0 ? 'salary' : 'statutory');
-              else {
-                const target = calculation ? previewSection.current : previewButton.current;
-                target?.scrollIntoView?.({ block: 'center' });
-                target?.focus();
-              }
-            }}
-          />
-        </Box>
-      )}
+      <SalarySetupProgress
+        guidedSetup={Boolean(guidedSetup)}
+        onboarding={isOnboarding}
+        setupStep={setupStep}
+        hasVersion={Boolean(selectedVersion)}
+        onboardingReady={Boolean(onboardingSalary)}
+        busy={busy}
+        readiness={salaryReadiness}
+        focusSection={focusSection}
+        onAmountTouched={() => setAmountTouched(true)}
+        focusPreview={() => {
+          const target = calculation ? previewSection.current : previewButton.current;
+          target?.scrollIntoView?.({ block: 'center' });
+          target?.focus();
+        }}
+      />
+
       <Box
         component="fieldset"
         disabled={busy}
@@ -1119,68 +1050,29 @@ export function SalaryStructureBuilder({
                 </Typography>
               )}
             </Grid>
-            <Grid size={{ xs: 12 }}>
-              <SalaryBasisChoice
-                value={salaryBasis}
-                disabled={!canManage || busy}
-                onChange={(value) => {
-                  setSalaryBasis(value);
-                  setCalculation(null);
-                }}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField
-                fullWidth
-                size="small"
-                label="Effective month"
-                name="effectiveMonth"
-                autoComplete="off"
-                type="month"
-                value={effectiveMonth}
-                disabled={Boolean(onboarding) || !canManage || busy}
-                onChange={(event) => {
-                  const month = event.target.value;
-                  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month === effectiveMonth) return;
-                  if (statutoryDraft?.dirty) setPendingMonth(month);
-                  else changeEffectiveMonth(month);
-                }}
-                slotProps={{ inputLabel: { shrink: true } }}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <NumericFormatCustom
-                fullWidth
-                size="small"
-                roundToWholeRupees={false}
-                name="monthlyAmount"
-                autoComplete="off"
-                label={
-                  salaryBasis === 'EMPLOYER_COST'
-                    ? 'Monthly cost to school (CTC)'
-                    : 'Monthly salary'
-                }
-                value={monthlyAmount || ''}
-                allowNegative
-                isAllowed={() => true}
-                disabled={!canManage || busy}
-                onValueChange={({ floatValue }, { source }) => {
-                  if (source !== 'event') return;
-                  setMonthlyAmount(floatValue ?? 0);
-                  setCalculation(null);
-                }}
-                onBlur={() => setAmountTouched(true)}
-                error={amountTouched && (amountInvalid || amountTooHigh)}
-                helperText={
-                  amountTouched && amountInvalid
-                    ? 'Enter an amount greater than zero.'
-                    : amountTouched && amountTooHigh
-                      ? 'Enter a monthly amount up to 100,000,000.'
-                      : ''
-                }
-                slotProps={{ htmlInput: { inputMode: 'decimal' } }}
-              />
-            </Grid>
+
+            <SalaryAmountFields
+              salaryBasis={salaryBasis}
+              effectiveMonth={effectiveMonth}
+              monthlyAmount={monthlyAmount}
+              disabled={!canManage || busy}
+              onboarding={isOnboarding}
+              amountTouched={amountTouched}
+              readiness={salaryReadiness}
+              onBasisChange={(value) => {
+                setSalaryBasis(value);
+                setCalculation(null);
+              }}
+              onMonthChange={(month) => {
+                if (statutoryDraft?.dirty) setPendingMonth(month);
+                else changeEffectiveMonth(month);
+              }}
+              onAmountChange={(amount) => {
+                setMonthlyAmount(amount);
+                setCalculation(null);
+              }}
+              onAmountTouched={() => setAmountTouched(true)}
+            />
           </Grid>
         </FormSectionCard>
         <FormSectionCard

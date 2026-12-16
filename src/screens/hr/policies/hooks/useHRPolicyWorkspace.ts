@@ -7,17 +7,14 @@ import type {
   AttendancePolicy,
   WorkCalendarPolicy,
   HrPolicyAssignment,
-  WorkCalendarHoliday,
   EditablePolicyStatus,
   CreateUpdatePayrollPolicy,
   CreateUpdateAttendancePolicy,
-  CreateUpdateWorkCalendarPolicy,
 } from 'src/redux/hr/hr-policy-api';
 
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import { useTheme } from '@mui/material/styles';
-import { toDateOnly } from 'src/utils/date-only';
 import { useSearchParams } from 'next/navigation';
 import { hrPermissions } from 'src/constants/hr-menus';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -28,12 +25,6 @@ import { hrLeavePolicyPermissions } from 'src/constants/hr-policy-permissions';
 import { hasGrantedPermission, hasNavigationPermission } from 'src/utils/permissions';
 import { useGetGroupsQuery } from 'src/redux/calendar/GroupManagement/groupManagementApi';
 import { useGetEmployeeQuery, EMPLOYEE_LIST_MAX_PAGE_SIZE } from 'src/redux/hr/employeeApi';
-import {
-  getHolidayToDate,
-  getHolidayFromDate,
-  findIncludedHolidayOverlap,
-  mergeNonOverlappingHolidayRows,
-} from 'src/screens/hr/policies/holiday-overlap-utils';
 import {
   isPayrollPolicyUnchanged,
   filterPoliciesByArchiveView,
@@ -66,20 +57,19 @@ import {
   useGetPolicyHolidayImpactPreviewQuery,
   useCreatePayrollPolicyWithTokenMutation,
   useUpdatePayrollPolicyWithTokenMutation,
-  useLazyGetWorkCalendarPolicyHolidaysQuery,
   useCreateAttendancePolicyWithTokenMutation,
   useUpdateAttendancePolicyWithTokenMutation,
   useUpdateWorkCalendarPolicyWithTokenMutation,
-  useLazyGetWorkCalendarHolidayImportPreviewQuery,
 } from 'src/redux/hr/hr-policy-api';
 
+import { useWorkCalendarDraft } from './use-work-calendar-draft';
 import { usePolicyVersionWorkflow } from './use-policy-version-workflow';
 import { usePolicyAssignmentEditor } from './use-policy-assignment-editor';
 import { usePolicyLifecycleCommands } from './use-policy-lifecycle-commands';
 import { usePolicyAssignmentCommands } from './use-policy-assignment-commands';
+import { buildCalendarPayload, getCalendarValidationError } from './work-calendar-draft';
 import {
   defaultPayrollForm,
-  defaultCalendarForm,
   defaultAttendanceForm,
   defaultAssignmentForm,
   ATTENDANCE_ADVANCED_KEYS,
@@ -90,24 +80,15 @@ import {
   formatRange,
   optionLabel,
   numberOrNull,
-  sortWeekDays,
-  holidayRowKey,
   getErrorMessage,
-  mergeHolidayRows,
-  getHolidayDayCount,
-  toApiWeeklyPattern,
-  normalizeWeeklyRule,
-  getWeeklyOffsForRule,
   buildManualMonthDaysMap,
   getLookupOrganizationNames,
   getAcademicYearMonthRanges,
   getDefaultPolicySetupState,
   buildManualMonthDaysPayload,
   payrollManualMonthDaysToMap,
-  formatHolidayOverlapMessage,
   selectSingleActiveDefaultPolicy,
   normalizePayrollDayCalculationType,
-  getHolidayAcademicYearValidationError,
 } from '../hr-policy-workspace-utils';
 
 import type { AttendanceNumericField } from '../hr-policy-ui-utils';
@@ -119,12 +100,9 @@ import type {
   WorkspaceTab,
   LookupOption,
   AttendanceForm,
-  WorkCalendarForm,
-  ManualHolidayForm,
   PolicyArchiveView,
   AssignmentTableRow,
   PendingImpactAction,
-  HolidayReviewFilter,
   PolicyOperationState,
   HrPolicyImpactPreview,
   PolicyAssignmentTargetType,
@@ -202,28 +180,8 @@ export function useHRPolicyWorkspace({
   const [drawer, setDrawer] = useState<DrawerState>(null);
   const [formError, setFormError] = useState('');
 
-  // --- Calendar form state --------------------------------------------------
-  const [calendarForm, setCalendarForm] = useState<WorkCalendarForm>(
-    defaultCalendarForm(currentYear?.startDate)
-  );
-  const [holidayReviewFilters, setHolidayReviewFilters] = useState<{
-    search: string;
-    month: string;
-    source: HolidayReviewFilter;
-  }>({ search: '', month: '', source: 'all' });
-  const [centralHolidayPreviewRows, setCentralHolidayPreviewRows] = useState<WorkCalendarHoliday[]>(
-    []
-  );
-  const [holidayReviewError, setHolidayReviewError] = useState('');
-  const [holidayReviewInfo, setHolidayReviewInfo] = useState('');
-  const [manualHolidayForm, setManualHolidayForm] = useState<ManualHolidayForm>({
-    holidayName: '',
-    fromDate: '',
-    toDate: '',
-    notes: '',
-  });
-  const [manualHolidayDialogOpen, setManualHolidayDialogOpen] = useState(false);
-  const [editingManualHolidayIndex, setEditingManualHolidayIndex] = useState<number | null>(null);
+  const calendarDraft = useWorkCalendarDraft({ currentYear, tab, setDrawer, setFormError });
+  const { calendarForm, openCalendarDrawer } = calendarDraft;
 
   // --- Payroll form state ----------------------------------------------------
   const [payrollForm, setPayrollForm] = useState<PayrollForm>(defaultPayrollForm());
@@ -237,9 +195,19 @@ export function useHRPolicyWorkspace({
     hrPermissions.policyActions.previewImpact
   );
   const assignmentEditor = usePolicyAssignmentEditor({
-    academicYearId, yearStartDate: currentYear?.startDate, drawer, canPreviewImpact,
+    academicYearId,
+    yearStartDate: currentYear?.startDate,
+    drawer,
+    canPreviewImpact,
   });
-  const { assignmentForm, assignmentSearch, setAssignmentForm, setAssignmentSampleEmployeeId, setAssignmentDateError, setAssignmentConflict } = assignmentEditor;
+  const {
+    assignmentForm,
+    assignmentSearch,
+    setAssignmentForm,
+    setAssignmentSampleEmployeeId,
+    setAssignmentDateError,
+    setAssignmentConflict,
+  } = assignmentEditor;
   // --- Archive view ----------------------------------------------------------
   const [policyArchiveView, setPolicyArchiveView] = useState<Record<DrawerKind, PolicyArchiveView>>(
     { calendar: 'current', payroll: 'current', attendance: 'current', assignment: 'current' }
@@ -412,10 +380,6 @@ export function useHRPolicyWorkspace({
   const [updateWorkCalendarPolicyWithToken, updateCalendarState] =
     useUpdateWorkCalendarPolicyWithTokenMutation();
   const [cloneWorkCalendarPolicy, cloneCalendarState] = useCloneWorkCalendarPolicyMutation();
-  const [loadCalendarHolidays, loadCalendarHolidaysState] =
-    useLazyGetWorkCalendarPolicyHolidaysQuery();
-  const [loadHolidayImportPreview, loadHolidayImportPreviewState] =
-    useLazyGetWorkCalendarHolidayImportPreviewQuery();
 
   const [createPayrollPolicy, createPayrollState] = useCreatePayrollPolicyMutation();
   const [createPayrollPolicyWithToken] = useCreatePayrollPolicyWithTokenMutation();
@@ -428,7 +392,6 @@ export function useHRPolicyWorkspace({
   const [updateAttendancePolicyWithToken, updateAttendanceState] =
     useUpdateAttendancePolicyWithTokenMutation();
   const [cloneAttendancePolicy, cloneAttendanceState] = useCloneAttendancePolicyMutation();
-
 
   const [previewPolicyImpact, previewPolicyImpactState] = usePreviewPolicyImpactMutation();
   // --- Derived values (memoized) --------------------------------------------
@@ -611,30 +574,6 @@ export function useHRPolicyWorkspace({
 
   // --- Payload builders -----------------------------------------------------
 
-  const buildCalendarPayload = useCallback((): CreateUpdateWorkCalendarPolicy | null => {
-    if (!academicYearId) return null;
-    const customWeeklyOffs = sortWeekDays(calendarForm.customWeeklyOffs);
-    const weeklyOffs = getWeeklyOffsForRule(calendarForm.weeklyOffPattern, customWeeklyOffs);
-    return {
-      academicYearId,
-      name: calendarForm.name.trim(),
-      status: calendarForm.status,
-      effectiveFrom: calendarForm.effectiveFrom,
-      effectiveTo: calendarForm.effectiveTo || null,
-      weeklyOffPattern: toApiWeeklyPattern(calendarForm.weeklyOffPattern),
-      customWeeklyOffs: weeklyOffs,
-      holidaySyncMode: 'snapshot',
-      holidays: calendarForm.holidays.map((holiday) => ({
-        ...holiday,
-        academicYearId,
-        date: toDateOnly(getHolidayFromDate(holiday)),
-        fromDate: toDateOnly(getHolidayFromDate(holiday)),
-        toDate: toDateOnly(getHolidayToDate(holiday)),
-        dayCount: getHolidayDayCount(holiday),
-      })),
-    };
-  }, [academicYearId, calendarForm]);
-
   const buildPayrollPayload = useCallback((): CreateUpdatePayrollPolicy | null => {
     if (!academicYearId) return null;
     const dayCalculationType = normalizePayrollDayCalculationType(payrollForm.dayCalculationType);
@@ -692,7 +631,11 @@ export function useHRPolicyWorkspace({
   }, [academicYearId, attendanceCalendarId, attendanceForm]);
 
   // --- Diff checks ----------------------------------------------------------
-  const calendarPayload = buildCalendarPayload();
+  // Memoization Justification: avoid mapping every holiday when unrelated drawers change.
+  const calendarPayload = useMemo(
+    () => buildCalendarPayload(calendarForm, academicYearId),
+    [calendarForm, academicYearId]
+  );
   const payrollPayload = buildPayrollPayload();
   const attendancePayload = buildAttendancePayload();
 
@@ -719,18 +662,21 @@ export function useHRPolicyWorkspace({
   );
 
   // --- Operation runner -----------------------------------------------------
-  const runPolicyOperation = useCallback(async <T>(
-    operation: Exclude<PolicyOperationState, null>,
-    task: () => Promise<T>
-  ): Promise<T | undefined> => {
-    if (isPolicyOperationActive) return undefined;
-    setActivePolicyOperation(operation);
-    try {
-      return await task();
-    } finally {
-      setActivePolicyOperation(null);
-    }
-  }, [isPolicyOperationActive]);
+  const runPolicyOperation = useCallback(
+    async <T>(
+      operation: Exclude<PolicyOperationState, null>,
+      task: () => Promise<T>
+    ): Promise<T | undefined> => {
+      if (isPolicyOperationActive) return undefined;
+      setActivePolicyOperation(operation);
+      try {
+        return await task();
+      } finally {
+        setActivePolicyOperation(null);
+      }
+    },
+    [isPolicyOperationActive]
+  );
 
   // --- Drawer open / close --------------------------------------------------
   const clearDrawer = useCallback(() => {
@@ -750,63 +696,6 @@ export function useHRPolicyWorkspace({
   const closeDrawer = useCallback(() => {
     discardDrawer();
   }, [discardDrawer]);
-
-  const openCalendarDrawer = useCallback(
-    async (item?: WorkCalendarPolicy) => {
-      setFormError('');
-      const customWeeklyOffs = sortWeekDays(item?.customWeeklyOffs || []);
-      setHolidayReviewFilters({ search: '', month: '', source: 'all' });
-      setHolidayReviewError('');
-      setHolidayReviewInfo('');
-      setCentralHolidayPreviewRows([]);
-      setManualHolidayForm({ holidayName: '', fromDate: '', toDate: '', notes: '' });
-      setManualHolidayDialogOpen(false);
-      setEditingManualHolidayIndex(null);
-      const holidays = item?.id
-        ? item.holidays?.length
-          ? item.holidays
-          : await loadCalendarHolidays({ id: item.id })
-              .unwrap()
-              .catch(() => [])
-        : [];
-      setDrawer({
-        kind: 'calendar',
-        mode: item ? 'edit' : 'create',
-        item: item ? { ...item, holidays } : undefined,
-      });
-      setCalendarForm(
-        item
-          ? {
-              name: item.name,
-              status: toEditablePolicyStatus(item.status),
-              effectiveFrom: toDateInput(item.effectiveFrom),
-              effectiveTo: toDateInput(item.effectiveTo),
-              weeklyOffPattern: normalizeWeeklyRule(item.weeklyOffPattern, customWeeklyOffs),
-              customWeeklyOffs,
-              holidaySyncMode: 'snapshot',
-              holidays,
-            }
-          : defaultCalendarForm(currentYear?.startDate)
-      );
-
-      if (academicYearId) {
-        try {
-          const previewRows = await loadHolidayImportPreview({ academicYearId }).unwrap();
-          setCentralHolidayPreviewRows(previewRows);
-          if (!item && previewRows.length === 0) {
-            setHolidayReviewInfo(
-              'No central holidays found for this academic year. Add manual holidays or create holidays in Calendar first.'
-            );
-          }
-        } catch (error) {
-          setHolidayReviewError(
-            getErrorMessage(error, 'Could not load central Calendar holidays.')
-          );
-        }
-      }
-    },
-    [academicYearId, currentYear, loadCalendarHolidays, loadHolidayImportPreview]
-  );
 
   const openPayrollDrawer = useCallback(
     (item?: PayrollPolicy) => {
@@ -903,7 +792,16 @@ export function useHRPolicyWorkspace({
       );
       setDrawer({ kind: 'assignment', mode: item ? mode : 'create', item });
     },
-    [currentYear, defaultAttendancePolicy?.id, defaultLeavePolicy?.id, defaultPayroll?.id, setAssignmentConflict, setAssignmentDateError, setAssignmentForm, setAssignmentSampleEmployeeId]
+    [
+      currentYear,
+      defaultAttendancePolicy?.id,
+      defaultLeavePolicy?.id,
+      defaultPayroll?.id,
+      setAssignmentConflict,
+      setAssignmentDateError,
+      setAssignmentForm,
+      setAssignmentSampleEmployeeId,
+    ]
   );
 
   // --- Impact drawer --------------------------------------------------------
@@ -1048,12 +946,27 @@ export function useHRPolicyWorkspace({
   }, []);
 
   const versionWorkflow = usePolicyVersionWorkflow({
-    academicYearId, permissions, openCalendarDrawer, openPayrollDrawer, openAttendanceDrawer, runPolicyOperation,
+    academicYearId,
+    permissions,
+    openCalendarDrawer,
+    openPayrollDrawer,
+    openAttendanceDrawer,
+    runPolicyOperation,
   });
   const assignmentCommands = usePolicyAssignmentCommands({
-    academicYearId, defaultLeavePolicyId: defaultLeavePolicy?.id, drawer, assignmentForm, clearDrawer, setFormError,
-    setAssignmentDateError, setAssignmentConflict, openImpactDrawerLoading, setImpactPreview, setImpactPreviewError,
-    runPolicyOperation, runWithImpactConfirmation,
+    academicYearId,
+    defaultLeavePolicyId: defaultLeavePolicy?.id,
+    drawer,
+    assignmentForm,
+    clearDrawer,
+    setFormError,
+    setAssignmentDateError,
+    setAssignmentConflict,
+    openImpactDrawerLoading,
+    setImpactPreview,
+    setImpactPreviewError,
+    runPolicyOperation,
+    runWithImpactConfirmation,
   });
 
   const clonePolicy = useCallback(
@@ -1109,79 +1022,14 @@ export function useHRPolicyWorkspace({
   );
 
   const saveCalendar = useCallback(async () => {
-    if (
-      !academicYearId ||
-      !calendarForm.name.trim() ||
-      !calendarForm.effectiveFrom ||
-      !calendarForm.weeklyOffPattern
-    ) {
-      setFormError('Name, effective from, and weekly rule are required.');
+    const errorMessage = getCalendarValidationError(calendarForm, currentYear);
+    if (errorMessage) {
+      setFormError(errorMessage);
       return;
     }
-    if (
-      calendarForm.effectiveTo &&
-      dayjs(calendarForm.effectiveTo).isBefore(dayjs(calendarForm.effectiveFrom), 'day')
-    ) {
-      setFormError('Effective to must be on or after effective from.');
-      return;
-    }
-    const policyDates = [calendarForm.effectiveFrom, calendarForm.effectiveTo].filter(Boolean);
-    if (
-      policyDates.some((date) => {
-        const year = dayjs(date).year();
-        return year < 1900 || year > 2100;
-      })
-    ) {
-      setFormError('Please enter a valid year between 1900 and 2100.');
-      return;
-    }
-    const customWeeklyOffs = sortWeekDays(calendarForm.customWeeklyOffs);
-    const weeklyOffs = getWeeklyOffsForRule(calendarForm.weeklyOffPattern, customWeeklyOffs);
-    if (calendarForm.weeklyOffPattern === 'custom' && weeklyOffs.length === 0) {
-      setFormError('Select at least one weekly off day for a custom weekly rule.');
-      return;
-    }
-    if (calendarForm.weeklyOffPattern === 'custom' && weeklyOffs.length >= 7) {
-      setFormError(
-        'Select at least one working day. A work calendar cannot mark all seven days as weekly offs.'
-      );
-      return;
-    }
-    const invalidHoliday = calendarForm.holidays.find(
-      (holiday) =>
-        !holiday.holidayName.trim() ||
-        !getHolidayFromDate(holiday) ||
-        !getHolidayToDate(holiday) ||
-        !(() => {
-          const from = toDateOnly(getHolidayFromDate(holiday));
-          const to = toDateOnly(getHolidayToDate(holiday));
-          const rangeFrom = calendarForm.effectiveFrom;
-          const rangeTo = calendarForm.effectiveTo;
-          const fromD = dayjs(from);
-          const toD = dayjs(to);
-          if (!fromD.isValid() || toD.isBefore(fromD, 'day')) return false;
-          if (rangeFrom && fromD.isBefore(dayjs(rangeFrom), 'day')) return false;
-          if (rangeTo && toD.isAfter(dayjs(rangeTo), 'day')) return false;
-          return true;
-        })()
-    );
-    if (invalidHoliday) {
-      setFormError(
-        'All finalized holidays need a name, valid date range, and must stay inside the work calendar effective date range.'
-      );
-      return;
-    }
-    const academicYearHolidayError = getHolidayAcademicYearValidationError(
-      calendarForm.holidays,
-      currentYear?.startDate,
-      currentYear?.endDate
-    );
-    if (academicYearHolidayError) {
-      setFormError(academicYearHolidayError);
-      return;
-    }
-    const body = buildCalendarPayload();
-    if (!body) return;
+    const body = calendarPayload;
+    if (!body || !academicYearId) return;
+
     await runPolicyOperation(
       {
         key: 'save-calendar',
@@ -1220,14 +1068,13 @@ export function useHRPolicyWorkspace({
         }
       }
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     academicYearId,
-    buildCalendarPayload,
+    calendarPayload,
     calendarForm,
     clearDrawer,
-    currentYear?.endDate,
-    currentYear?.startDate,
+    currentYear,
+    runPolicyOperation,
     createWorkCalendarPolicy,
     drawer,
     previewPolicyImpact,
@@ -1424,197 +1271,6 @@ export function useHRPolicyWorkspace({
     updateAttendancePolicyWithToken,
   ]);
 
-  // --- Holiday form actions --------------------------------------------------
-
-  /**
-   * Memoization Justification:
-   * Runs O(n) holiday overlap detection against the calendar's holiday list on
-   * every date field change in the manual holiday dialog. Without memoization, this
-   * algorithm runs on every parent re-render including unrelated form state changes.
-   */
-  const manualHolidayConflict = useMemo(() => {
-    const toDate = manualHolidayForm.toDate || manualHolidayForm.fromDate;
-    if (!manualHolidayForm.fromDate || !toDate) return null;
-    if (dayjs(toDate).isBefore(dayjs(manualHolidayForm.fromDate), 'day')) return null;
-    return findIncludedHolidayOverlap(
-      calendarForm.holidays,
-      { fromDate: manualHolidayForm.fromDate, toDate },
-      editingManualHolidayIndex
-    );
-  }, [
-    calendarForm.holidays,
-    editingManualHolidayIndex,
-    manualHolidayForm.fromDate,
-    manualHolidayForm.toDate,
-  ]);
-
-  const manualHolidayConflictMessage = manualHolidayConflict
-    ? formatHolidayOverlapMessage(manualHolidayConflict)
-    : '';
-
-  const importCentralHolidays = useCallback(async () => {
-    if (!academicYearId) {
-      setHolidayReviewError('Select an academic year before importing central holidays.');
-      return;
-    }
-    setHolidayReviewError('');
-    setHolidayReviewInfo('');
-    try {
-      const rows = centralHolidayPreviewRows.length
-        ? centralHolidayPreviewRows
-        : await loadHolidayImportPreview({ academicYearId }).unwrap();
-      setCentralHolidayPreviewRows(rows);
-      if (!rows.length) {
-        setHolidayReviewInfo(
-          'No central holidays found for this academic year. Add manual holidays or create holidays in Calendar first.'
-        );
-        return;
-      }
-      const mergeResult = mergeNonOverlappingHolidayRows(
-        calendarForm.holidays,
-        rows,
-        holidayRowKey
-      );
-      setCalendarForm((current) => ({ ...current, holidays: mergeResult.rows }));
-      if (mergeResult.skippedOverlapCount > 0) {
-        setHolidayReviewInfo(
-          `${mergeResult.skippedOverlapCount} central holiday${mergeResult.skippedOverlapCount === 1 ? '' : 'ies'} skipped because an included holiday already exists on the same date.`
-        );
-      }
-      shikshaMitraToast.success({
-        message: mergeResult.addedCount
-          ? `${mergeResult.addedCount} central holidays added`
-          : 'Central holidays are already in this work calendar',
-      });
-    } catch (error) {
-      setHolidayReviewError(getErrorMessage(error, 'Could not import central holidays.'));
-    }
-  }, [academicYearId, calendarForm.holidays, centralHolidayPreviewRows, loadHolidayImportPreview]);
-
-  const openManualHolidayDialog = useCallback(
-    (index?: number) => {
-      const existing = typeof index === 'number' ? calendarForm.holidays[index] : null;
-      setEditingManualHolidayIndex(typeof index === 'number' ? index : null);
-      setManualHolidayForm(
-        existing
-          ? {
-              holidayName: existing.holidayName,
-              fromDate: toDateInput(getHolidayFromDate(existing)),
-              toDate: toDateInput(getHolidayToDate(existing)),
-              notes: existing.notes || '',
-            }
-          : { holidayName: '', fromDate: '', toDate: '', notes: '' }
-      );
-      setFormError('');
-      setManualHolidayDialogOpen(true);
-    },
-    [calendarForm.holidays]
-  );
-
-  const closeManualHolidayDialog = useCallback(() => {
-    setManualHolidayDialogOpen(false);
-    setEditingManualHolidayIndex(null);
-    setManualHolidayForm({ holidayName: '', fromDate: '', toDate: '', notes: '' });
-  }, []);
-
-  const saveManualHoliday = useCallback(() => {
-    const toDate = manualHolidayForm.toDate || manualHolidayForm.fromDate;
-    if (
-      !academicYearId ||
-      !manualHolidayForm.holidayName.trim() ||
-      !manualHolidayForm.fromDate ||
-      !toDate
-    ) {
-      setFormError('Manual holiday name, from date, and to date are required.');
-      return;
-    }
-    if (dayjs(toDate).isBefore(dayjs(manualHolidayForm.fromDate), 'day')) {
-      setFormError('Manual holiday to date must be on or after from date.');
-      return;
-    }
-    const rangeFrom = calendarForm.effectiveFrom;
-    const rangeTo = calendarForm.effectiveTo;
-    const fromD = dayjs(manualHolidayForm.fromDate);
-    const toD = dayjs(toDate);
-    const insideRange =
-      fromD.isValid() &&
-      !toD.isBefore(fromD, 'day') &&
-      (!rangeFrom || !fromD.isBefore(dayjs(rangeFrom), 'day')) &&
-      (!rangeTo || !toD.isAfter(dayjs(rangeTo), 'day'));
-    if (!insideRange) {
-      setFormError('Manual holiday range must be inside the work calendar effective date range.');
-      return;
-    }
-    const row: WorkCalendarHoliday = {
-      academicYearId,
-      date: manualHolidayForm.fromDate,
-      fromDate: manualHolidayForm.fromDate,
-      toDate,
-      dayCount: dayjs(toDate).diff(dayjs(manualHolidayForm.fromDate), 'day') + 1,
-      holidayName: manualHolidayForm.holidayName.trim(),
-      source: 'manual',
-      calendarHolidayId: null,
-      isIncluded: true,
-      notes: manualHolidayForm.notes.trim() || null,
-    };
-    const academicYearHolidayError = getHolidayAcademicYearValidationError(
-      [row],
-      currentYear?.startDate,
-      currentYear?.endDate
-    );
-    if (academicYearHolidayError) {
-      setFormError(academicYearHolidayError);
-      return;
-    }
-    if (manualHolidayConflict) {
-      setFormError(manualHolidayConflictMessage);
-      return;
-    }
-    setCalendarForm((current) => ({
-      ...current,
-      holidays:
-        editingManualHolidayIndex === null
-          ? mergeHolidayRows(current.holidays, [row])
-          : current.holidays
-              .map((item, i) => (i === editingManualHolidayIndex ? { ...item, ...row } : item))
-              .sort(
-                (left, right) =>
-                  dayjs(toDateOnly(getHolidayFromDate(left))).valueOf() -
-                  dayjs(toDateOnly(getHolidayFromDate(right))).valueOf()
-              ),
-    }));
-    setFormError('');
-    closeManualHolidayDialog();
-  }, [
-    academicYearId,
-    calendarForm.effectiveFrom,
-    calendarForm.effectiveTo,
-    closeManualHolidayDialog,
-    currentYear?.endDate,
-    currentYear?.startDate,
-    editingManualHolidayIndex,
-    manualHolidayConflict,
-    manualHolidayConflictMessage,
-    manualHolidayForm,
-  ]);
-
-  const updateCalendarHoliday = useCallback(
-    (index: number, changes: Partial<WorkCalendarHoliday>) => {
-      setCalendarForm((current) => ({
-        ...current,
-        holidays: current.holidays.map((item, i) => (i === index ? { ...item, ...changes } : item)),
-      }));
-    },
-    []
-  );
-
-  const removeManualHoliday = useCallback((index: number) => {
-    setCalendarForm((current) => ({
-      ...current,
-      holidays: current.holidays.filter((_, i) => i !== index),
-    }));
-  }, []);
-
   // --- Numeric field props helper --------------------------------------------
   const getAttendanceNumericFieldProps = useCallback(
     (field: AttendanceNumericField) => {
@@ -1684,7 +1340,7 @@ export function useHRPolicyWorkspace({
 
     // Drawer
     drawer,
-    openCalendarDrawer,
+
     openPayrollDrawer,
     openAttendanceDrawer,
     openAssignmentDrawer,
@@ -1781,22 +1437,7 @@ export function useHRPolicyWorkspace({
     drawerTransitionDuration,
 
     // Calendar form
-    calendarForm,
-    setCalendarForm,
-    holidayReviewFilters,
-    setHolidayReviewFilters,
-    centralHolidayPreviewRows,
-    holidayReviewError,
-    holidayReviewInfo,
-    manualHolidayForm,
-    setManualHolidayForm,
-    manualHolidayDialogOpen,
-    setManualHolidayDialogOpen,
-    editingManualHolidayIndex,
-    manualHolidayConflict,
-    manualHolidayConflictMessage,
-    loadCalendarHolidaysState,
-    loadHolidayImportPreviewState,
+    ...calendarDraft,
     currentCalendarUnchanged,
     createCalendarState,
     updateCalendarState,
@@ -1871,12 +1512,7 @@ export function useHRPolicyWorkspace({
     previewPolicyRowImpact,
     openPolicyAudit,
     openEntityAudit,
-    importCentralHolidays,
-    openManualHolidayDialog,
-    closeManualHolidayDialog,
-    saveManualHoliday,
-    updateCalendarHoliday,
-    removeManualHoliday,
+
     getAttendanceNumericFieldProps,
 
     // Misc

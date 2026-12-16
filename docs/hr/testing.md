@@ -36,6 +36,9 @@ Finish browser acceptance in the Codex in-app browser, checking keyboard control
 
 ## Attendance correction contracts
 
+Run `attendance-status-controls.test.tsx` and `attendance-register-model.test.ts` for bulk action availability, saved Pending restrictions, leave protection, register lock precedence and adjustment status mappings.
+Use the [synthetic register fixture](../../e2e/fixtures/attendance-register/README.md) for daily row expansion, filtering, paging, retry and read-only controls.
+
 Run `npx vitest run src/screens/hr/attendance/manual-attendance/status-mapper.test.ts src/screens/hr/attendance-tracking/adjustment-state.test.ts src/screens/hr/attendance-tracking/adjustment-workflow.test.tsx` for saved-versus-unsaved Pending transitions, approved-leave guards, status-only and mixed capture modes, all-unmarked bulk payloads, single-row skipped acknowledgements, and bulk partial/all-skipped recovery with draft retention and retry. Bulk cases verify per-row reasons, exclusion of successful targets from retry, unmarked employee/date matching, query-refresh resilience, incomplete or failed responses, and submission/dismissal locks. The workflow tests mount the real register screen with synthetic mutation responses and mocked UI/query dependencies; they do not validate backend persistence, visual layout, or authentication.
 
 Run the normal full typecheck, changed-file lint, production build and HR documentation validator in a complete checkout. Browser acceptance must verify disabled Pending/help text, approved-leave read-only rows, mixed-selection punch controls and a concurrent-lock skip without losing remarks. Finish with the Codex in-app browser; isolated utility and component tests are not browser acceptance.
@@ -166,6 +169,10 @@ On a phone, check that PAN requests an alphanumeric keyboard and Aadhaar request
 Enter synthetic values, save, and verify that the wizard advances and the staff record appears in Staff Directory.
 
 ## Staff terminology and policy setup regression coverage
+
+Run `npx playwright test --config tests/browser/payroll-policy-drawer.config.ts hr-policy-drawers.spec.ts` for the policy drawers against synthetic data.
+When a saved work calendar's holidays cannot be loaded, Edit must leave the drawer closed and explain how to retry.
+On a successful retry, confirm that changing only the calendar name keeps the original holiday in the impact preview payload.
 
 Run `e2e/hr/hr-staff-policy-navigation.spec.ts` and `e2e/hr/employee/employee-list.spec.ts` with the authenticated Chromium project.
 The navigation suite verifies the five ordered setup tabs, keyboard route changes, academic-year preservation, mobile Staff Directory and Staff Onboarding labels, and the standard not-found page at `/hr/effective-preview`.
@@ -1092,6 +1099,8 @@ Perform the final smoke test in the Codex in-app browser after automated checks.
 
 Run `npx playwright test --config e2e/hr/salary-setup.config.ts` for the production salary page with loopback-only synthetic hooks.
 The journey verifies stage validation, retained drafts, preview invalidation, failed-save retry, confirmed-save metadata, mobile containment and the persistent footer.
+At 390px, correct an over-limit monthly amount, preview and save the salary, then verify that the inline confirmation leaves the footer buttons usable.
+Run `salary-pf-state.test.ts` for enrollment decisions around the gross salary threshold, external handling and continuing membership.
 Screenshots stay under `.artifacts/salary-setup-browser`; these checks do not certify backend calculations or deployed persistence.
 Use `SalaryStructureBuilder.test.tsx`, `salary-editor-screen.test.tsx`, `salary-template-editor.test.tsx`, `payroll-settings.test.tsx` and `permissions.test.ts` for focused component and navigation coverage.
 

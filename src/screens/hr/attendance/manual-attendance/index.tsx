@@ -33,7 +33,6 @@ import {
   useUnlockDayAttendanceMutation,
 } from 'src/redux/hr/attendanceApi';
 import {
-  APPROVED_LEAVE_EDIT_REASON,
   toAttendanceTableTimeValue,
   restoreManualAttendanceRows,
   getDirtyManualAttendanceRows,
@@ -45,13 +44,17 @@ import {
   isManualAttendanceBulkStatusDisabled,
   mapManualAttendanceDayResponseToRows,
   MANUAL_ATTENDANCE_UI_STATUS as STATUS,
-  getManualAttendanceStatusDisabledReason,
 } from 'src/screens/hr/attendance/manual-attendance/status-mapper';
 
 import { useAttendanceDaySave } from './use-attendance-day-save';
 import { useHrSubstitution } from './substitution/use-hr-substitution';
 import { HrSubstitutionAction } from './substitution/HrSubstitutionAction';
 import { HrSubstitutionDrawer } from './substitution/HrSubstitutionDrawer';
+import {
+  AttendanceStatusHeader,
+  AttendanceStatusButtons,
+  type AttendanceStatusRow,
+} from './attendance-status-controls';
 
 // ---------------------------------------------------------------------------
 // Status constants (mirroring AttendanceStatus enum from student module)
@@ -66,19 +69,6 @@ type EditingCell = {
   field: 'timeIn' | 'timeOut';
   value: Dayjs | null;
 } | null;
-
-// ---------------------------------------------------------------------------
-// Shared segmented-control button styles
-// ---------------------------------------------------------------------------
-const segmentBtnBase = {
-  flex: 1,
-  minWidth: 0,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  borderRadius: '4px',
-  transition: 'all 0.2s',
-};
 
 const attendanceCacheFreshnessSeconds = 30;
 
@@ -208,10 +198,10 @@ const ManualAttendanceScreen = () => {
     (selectedDate: Dayjs | null) =>
       Boolean(
         selectedDate &&
-          academicYearStart &&
-          academicYearEnd &&
-          (dayjs(selectedDate).isBefore(academicYearStart, 'day') ||
-            dayjs(selectedDate).isAfter(academicYearEnd, 'day'))
+        academicYearStart &&
+        academicYearEnd &&
+        (dayjs(selectedDate).isBefore(academicYearStart, 'day') ||
+          dayjs(selectedDate).isAfter(academicYearEnd, 'day'))
       ),
     [academicYearStart, academicYearEnd]
   );
@@ -448,52 +438,6 @@ const ManualAttendanceScreen = () => {
       });
     }
   };
-
-  // -------------------------------------------------------------------------
-  // Count helpers used in column header badges & tooltips
-  // -------------------------------------------------------------------------
-  const presentCount = employeeData.filter((e) => e.status === STATUS.Present).length;
-  const halfDayCount = employeeData.filter((e) => e.status === STATUS.HalfDay).length;
-  const absentCount = employeeData.filter((e) => e.status === STATUS.Absent).length;
-  const onLeaveCount = employeeData.filter((e) => e.status === STATUS.OnLeave).length;
-  const pendingCount = employeeData.filter((e) => e.status === STATUS.Pending).length;
-
-  const renderStatusSummaryTooltip = (
-    status: AttendanceStatusType,
-    label: string,
-    count: number,
-    hint: string
-  ) =>
-    count > 0 ? (
-      <Box sx={{ p: 1, maxWidth: 260 }}>
-        <Typography variant="caption" fontWeight={600} display="block" mb={0.5}>
-          {label} ({count})
-        </Typography>
-        {employeeData
-          .filter((e) => e.status === status)
-          .slice(0, 8)
-          .map((e) => (
-            <Typography key={e.id} variant="caption" display="block">
-              • {e.fullName} ({e.employeeCode})
-            </Typography>
-          ))}
-        {count > 8 && (
-          <Typography variant="caption" display="block" sx={{ fontStyle: 'italic', mt: 0.5 }}>
-            +{count - 8} more
-          </Typography>
-        )}
-        <Typography
-          variant="caption"
-          display="block"
-          mt={1}
-          sx={{ fontStyle: 'italic', opacity: 0.8 }}
-        >
-          {hint}
-        </Typography>
-      </Box>
-    ) : (
-      hint
-    );
 
   // -------------------------------------------------------------------------
   // Columns
@@ -804,572 +748,20 @@ const ManualAttendanceScreen = () => {
               sticky: true,
               stickyPosition: 'right' as const,
               label: (
-                <Stack spacing={0.75} alignItems="flex-start" sx={{ width: 230 }}>
-                  {/* ── Count badges ── */}
-                  <Box
-                    sx={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-                      width: '230px',
-                      gap: 0.25,
-                      px: 0.25,
-                    }}
-                  >
-                    {/* Present */}
-                    <CustomTooltip
-                      title={
-                        presentCount > 0 ? (
-                          <Box sx={{ p: 1, maxWidth: 260 }}>
-                            <Typography variant="caption" fontWeight={600} display="block" mb={0.5}>
-                              Present ({presentCount})
-                            </Typography>
-                            {employeeData
-                              .filter((e) => e.status === STATUS.Present)
-                              .slice(0, 8)
-                              .map((e) => (
-                                <Typography key={e.id} variant="caption" display="block">
-                                  • {e.fullName} ({e.employeeCode})
-                                </Typography>
-                              ))}
-                            {presentCount > 8 && (
-                              <Typography
-                                variant="caption"
-                                display="block"
-                                sx={{ fontStyle: 'italic', mt: 0.5 }}
-                              >
-                                +{presentCount - 8} more
-                              </Typography>
-                            )}
-                            <Typography
-                              variant="caption"
-                              display="block"
-                              mt={1}
-                              sx={{ fontStyle: 'italic', opacity: 0.8 }}
-                            >
-                              Click ✓ to mark this page as Present
-                            </Typography>
-                          </Box>
-                        ) : (
-                          'Click ✓ to mark this page as Present'
-                        )
-                      }
-                      arrow
-                      placement="top"
-                      slotProps={{
-                        tooltip: {
-                          sx: {
-                            bgcolor: 'background.paper',
-                            color: 'text.primary',
-                            boxShadow: (t) => t.shadows[8],
-                            border: (t) => `1px solid ${t.vars.palette.divider}`,
-                            '& .MuiTooltip-arrow': {
-                              color: 'background.paper',
-                              '&::before': {
-                                border: (t) => `1px solid ${t.vars.palette.divider}`,
-                              },
-                            },
-                          },
-                        },
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          flex: 1,
-                          height: '20px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          borderRadius: '10px',
-                          bgcolor: (t) => varAlpha(t.vars.palette.success.mainChannel, 0.16),
-                          color: 'success.dark',
-                          fontSize: '0.75rem',
-                          fontWeight: 600,
-                          cursor: 'default',
-                        }}
-                      >
-                        {presentCount}
-                      </Box>
-                    </CustomTooltip>
-
-                    {/* Half Day */}
-                    <CustomTooltip
-                      title={renderStatusSummaryTooltip(
-                        STATUS.HalfDay,
-                        'Half Day',
-                        halfDayCount,
-                        'Click ½ to mark this page as Half Day'
-                      )}
-                      arrow
-                      placement="top"
-                      slotProps={{
-                        tooltip: {
-                          sx: {
-                            bgcolor: 'background.paper',
-                            color: 'text.primary',
-                            boxShadow: (t) => t.shadows[8],
-                            border: (t) => `1px solid ${t.vars.palette.divider}`,
-                            '& .MuiTooltip-arrow': {
-                              color: 'background.paper',
-                              '&::before': {
-                                border: (t) => `1px solid ${t.vars.palette.divider}`,
-                              },
-                            },
-                          },
-                        },
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          flex: 1,
-                          height: '20px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          borderRadius: '10px',
-                          bgcolor: (t) => varAlpha(t.vars.palette.info.mainChannel, 0.16),
-                          color: 'info.dark',
-                          fontSize: '0.75rem',
-                          fontWeight: 600,
-                          cursor: 'default',
-                        }}
-                      >
-                        {halfDayCount}
-                      </Box>
-                    </CustomTooltip>
-
-                    {/* Pending */}
-                    <CustomTooltip
-                      title={renderStatusSummaryTooltip(
-                        STATUS.Pending,
-                        'Pending',
-                        pendingCount,
-                        'Pending rows need individual attendance marks'
-                      )}
-                      arrow
-                      placement="top"
-                      slotProps={{
-                        tooltip: {
-                          sx: {
-                            bgcolor: 'background.paper',
-                            color: 'text.primary',
-                            boxShadow: (t) => t.shadows[8],
-                            border: (t) => `1px solid ${t.vars.palette.divider}`,
-                            '& .MuiTooltip-arrow': {
-                              color: 'background.paper',
-                              '&::before': {
-                                border: (t) => `1px solid ${t.vars.palette.divider}`,
-                              },
-                            },
-                          },
-                        },
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          flex: 1,
-                          height: '20px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          borderRadius: '10px',
-                          bgcolor: (t) => varAlpha(t.vars.palette.warning.mainChannel, 0.16),
-                          color: 'warning.dark',
-                          fontSize: '0.75rem',
-                          fontWeight: 600,
-                          cursor: 'default',
-                        }}
-                      >
-                        {pendingCount}
-                      </Box>
-                    </CustomTooltip>
-
-                    {/* Absent */}
-                    <CustomTooltip
-                      title={
-                        absentCount > 0 ? (
-                          <Box sx={{ p: 1, maxWidth: 260 }}>
-                            <Typography variant="caption" fontWeight={600} display="block" mb={0.5}>
-                              Absent ({absentCount})
-                            </Typography>
-                            {employeeData
-                              .filter((e) => e.status === STATUS.Absent)
-                              .slice(0, 8)
-                              .map((e) => (
-                                <Typography key={e.id} variant="caption" display="block">
-                                  • {e.fullName} ({e.employeeCode})
-                                </Typography>
-                              ))}
-                            {absentCount > 8 && (
-                              <Typography
-                                variant="caption"
-                                display="block"
-                                sx={{ fontStyle: 'italic', mt: 0.5 }}
-                              >
-                                +{absentCount - 8} more
-                              </Typography>
-                            )}
-                            <Typography
-                              variant="caption"
-                              display="block"
-                              mt={1}
-                              sx={{ fontStyle: 'italic', opacity: 0.8 }}
-                            >
-                              Click ✗ to mark this page as Absent
-                            </Typography>
-                          </Box>
-                        ) : (
-                          'Click ✗ to mark this page as Absent'
-                        )
-                      }
-                      arrow
-                      placement="top"
-                      slotProps={{
-                        tooltip: {
-                          sx: {
-                            bgcolor: 'background.paper',
-                            color: 'text.primary',
-                            boxShadow: (t) => t.shadows[8],
-                            border: (t) => `1px solid ${t.vars.palette.divider}`,
-                            '& .MuiTooltip-arrow': {
-                              color: 'background.paper',
-                              '&::before': {
-                                border: (t) => `1px solid ${t.vars.palette.divider}`,
-                              },
-                            },
-                          },
-                        },
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          flex: 1,
-                          height: '20px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          borderRadius: '10px',
-                          bgcolor: (t) => varAlpha(t.vars.palette.error.mainChannel, 0.16),
-                          color: 'error.dark',
-                          fontSize: '0.75rem',
-                          fontWeight: 600,
-                          cursor: 'default',
-                        }}
-                      >
-                        {absentCount}
-                      </Box>
-                    </CustomTooltip>
-                  </Box>
-
-                  {/* ── Mark-all segmented control ── */}
-                  <Box
-                    sx={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-                      width: '230px',
-                      height: '32px',
-                      bgcolor: (t) => t.vars.palette.background.neutral,
-                      borderRadius: '6px',
-                      p: 0.25,
-                      gap: 0.25,
-                    }}
-                  >
-                    {/* Mark all Present */}
-                    <CustomTooltip title="Mark this page as Present" arrow placement="top">
-                      <Box
-                        component="button"
-                        type="button"
-                        aria-label="Mark this page as Present"
-                        data-testid="manual-attendance-mark-all-present"
-                        aria-disabled={isBulkStatusDisabled(STATUS.Present)}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (isBulkStatusDisabled(STATUS.Present)) return;
-                          setAllStatus(STATUS.Present);
-                        }}
-                        sx={{
-                          ...segmentBtnBase,
-                          cursor: isBulkStatusDisabled(STATUS.Present) ? 'not-allowed' : 'pointer',
-                          opacity: isBulkStatusDisabled(STATUS.Present) ? 0.5 : 1,
-                          border: 0,
-                          font: 'inherit',
-                          bgcolor: (t) =>
-                            presentCount > 0 ? t.vars.palette.success.main : 'transparent',
-                          color: (t) =>
-                            presentCount > 0
-                              ? t.vars.palette.success.contrastText
-                              : t.vars.palette.text.secondary,
-                          '&:hover': {
-                            bgcolor: (t) => varAlpha(t.vars.palette.success.mainChannel, 0.12),
-                          },
-                        }}
-                      >
-                        <Iconify icon="eva:checkmark-fill" width={18} />
-                      </Box>
-                    </CustomTooltip>
-
-                    {/* Mark all Half Day */}
-                    <CustomTooltip title="Mark this page as Half Day" arrow placement="top">
-                      <Box
-                        component="button"
-                        type="button"
-                        aria-label="Mark this page as Half Day"
-                        data-testid="manual-attendance-mark-all-half-day"
-                        aria-disabled={isBulkStatusDisabled(STATUS.HalfDay)}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (isBulkStatusDisabled(STATUS.HalfDay)) return;
-                          setAllStatus(STATUS.HalfDay);
-                        }}
-                        sx={{
-                          ...segmentBtnBase,
-                          cursor: isBulkStatusDisabled(STATUS.HalfDay) ? 'not-allowed' : 'pointer',
-                          opacity: isBulkStatusDisabled(STATUS.HalfDay) ? 0.5 : 1,
-                          border: 0,
-                          font: 'inherit',
-                          bgcolor: (t) =>
-                            halfDayCount > 0 ? t.vars.palette.info.main : 'transparent',
-                          color: (t) =>
-                            halfDayCount > 0
-                              ? t.vars.palette.info.contrastText
-                              : t.vars.palette.text.secondary,
-                          '&:hover': {
-                            bgcolor: (t) => varAlpha(t.vars.palette.info.mainChannel, 0.12),
-                          },
-                        }}
-                      >
-                        <Iconify icon="mdi:fraction-one-half" width={18} />
-                      </Box>
-                    </CustomTooltip>
-
-                    {/* Pending indicator (display only) */}
-                    <Box
-                      sx={{
-                        ...segmentBtnBase,
-                        cursor: 'default',
-                        bgcolor: (t) =>
-                          pendingCount > 0 ? t.vars.palette.warning.main : 'transparent',
-                        color: (t) =>
-                          pendingCount > 0
-                            ? t.vars.palette.warning.contrastText
-                            : t.vars.palette.text.secondary,
-                      }}
-                    >
-                      <Iconify icon="eva:minus-fill" width={18} />
-                    </Box>
-
-                    {/* Mark all Absent */}
-                    <CustomTooltip title="Mark this page as Absent" arrow placement="top">
-                      <Box
-                        component="button"
-                        type="button"
-                        aria-label="Mark this page as Absent"
-                        data-testid="manual-attendance-mark-all-absent"
-                        aria-disabled={isBulkStatusDisabled(STATUS.Absent)}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (isBulkStatusDisabled(STATUS.Absent)) return;
-                          setAllStatus(STATUS.Absent);
-                        }}
-                        sx={{
-                          ...segmentBtnBase,
-                          cursor: isBulkStatusDisabled(STATUS.Absent) ? 'not-allowed' : 'pointer',
-                          opacity: isBulkStatusDisabled(STATUS.Absent) ? 0.5 : 1,
-                          border: 0,
-                          font: 'inherit',
-                          bgcolor: (t) =>
-                            absentCount > 0 ? t.vars.palette.error.main : 'transparent',
-                          color: (t) =>
-                            absentCount > 0
-                              ? t.vars.palette.error.contrastText
-                              : t.vars.palette.text.secondary,
-                          '&:hover': {
-                            bgcolor: (t) => varAlpha(t.vars.palette.error.mainChannel, 0.12),
-                          },
-                        }}
-                      >
-                        <Iconify icon="eva:close-fill" width={18} />
-                      </Box>
-                    </CustomTooltip>
-                  </Box>
-                </Stack>
+                <AttendanceStatusHeader
+                  rows={employeeData}
+                  onMark={setAllStatus}
+                  isDisabled={isBulkStatusDisabled}
+                />
               ),
               align: 'left',
               minWidth: '230px',
               headerAlign: 'left',
               isSort: false,
               isFilter: false,
-              render(value: any, row: any) {
-                if (row.isApprovedLeave || value === STATUS.OnLeave) {
-                  return (
-                    <CustomTooltip title={APPROVED_LEAVE_EDIT_REASON} arrow>
-                      <Box>
-                        <Label color="info">{row.approvedLeaveLabel || 'Approved leave'}</Label>
-                      </Box>
-                    </CustomTooltip>
-                  );
-                }
-                const pendingDisabledReason = getManualAttendanceStatusDisabledReason(
-                  row,
-                  STATUS.Pending
-                );
-                return (
-                  <Box
-                    sx={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-                      width: '230px',
-                      height: '32px',
-                      bgcolor: (t) => t.vars.palette.background.neutral,
-                      borderRadius: '6px',
-                      p: 0.25,
-                      gap: 0.25,
-                    }}
-                  >
-                    {/* Present */}
-                    <CustomTooltip title="Present" arrow placement="top">
-                      <Box
-                        component="button"
-                        type="button"
-                        aria-label={`Mark ${row.employeeCode || row.fullName || row.id} Present`}
-                        data-testid={`manual-attendance-${row.id}-present`}
-                        onClick={() => setRowStatus(row.id, STATUS.Present)}
-                        sx={{
-                          ...segmentBtnBase,
-                          cursor: isLocked || isHoliday || isFutureDate ? 'not-allowed' : 'pointer',
-                          opacity: isLocked || isHoliday || isFutureDate ? 0.5 : 1,
-                          border: 0,
-                          font: 'inherit',
-                          bgcolor:
-                            value === STATUS.Present
-                              ? (t) => t.vars.palette.success.main
-                              : 'transparent',
-                          color:
-                            value === STATUS.Present
-                              ? (t) => t.vars.palette.success.contrastText
-                              : (t) => t.vars.palette.text.secondary,
-                          '&:hover': {
-                            bgcolor:
-                              value === STATUS.Present
-                                ? (t) => t.vars.palette.success.dark
-                                : (t) => varAlpha(t.vars.palette.success.mainChannel, 0.08),
-                          },
-                        }}
-                      >
-                        <Iconify icon="eva:checkmark-fill" width={18} />
-                      </Box>
-                    </CustomTooltip>
-
-                    {/* Half Day */}
-                    <CustomTooltip title="Half Day" arrow placement="top">
-                      <Box
-                        component="button"
-                        type="button"
-                        aria-label={`Mark ${row.employeeCode || row.fullName || row.id} Half Day`}
-                        data-testid={`manual-attendance-${row.id}-half-day`}
-                        onClick={() => setRowStatus(row.id, STATUS.HalfDay)}
-                        sx={{
-                          ...segmentBtnBase,
-                          cursor: isLocked || isHoliday || isFutureDate ? 'not-allowed' : 'pointer',
-                          opacity: isLocked || isHoliday || isFutureDate ? 0.5 : 1,
-                          border: 0,
-                          font: 'inherit',
-                          bgcolor:
-                            value === STATUS.HalfDay
-                              ? (t) => t.vars.palette.info.main
-                              : 'transparent',
-                          color:
-                            value === STATUS.HalfDay
-                              ? (t) => t.vars.palette.info.contrastText
-                              : (t) => t.vars.palette.text.secondary,
-                          '&:hover': {
-                            bgcolor:
-                              value === STATUS.HalfDay
-                                ? (t) => t.vars.palette.info.dark
-                                : (t) => varAlpha(t.vars.palette.info.mainChannel, 0.08),
-                          },
-                        }}
-                      >
-                        <Iconify icon="mdi:fraction-one-half" width={18} />
-                      </Box>
-                    </CustomTooltip>
-
-                    {/* Pending */}
-                    <CustomTooltip title={pendingDisabledReason || 'Pending'} arrow placement="top">
-                      <Box
-                        component="button"
-                        type="button"
-                        aria-label={`Mark ${row.employeeCode || row.fullName || row.id} Pending`}
-                        data-testid={`manual-attendance-${row.id}-pending`}
-                        aria-disabled={Boolean(pendingDisabledReason)}
-                        onClick={() => setRowStatus(row.id, STATUS.Pending)}
-                        sx={{
-                          ...segmentBtnBase,
-                          cursor:
-                            pendingDisabledReason || isLocked || isHoliday || isFutureDate
-                              ? 'not-allowed'
-                              : 'pointer',
-                          opacity:
-                            pendingDisabledReason || isLocked || isHoliday || isFutureDate
-                              ? 0.5
-                              : 1,
-                          border: 0,
-                          font: 'inherit',
-                          bgcolor:
-                            value === STATUS.Pending
-                              ? (t) => t.vars.palette.warning.main
-                              : 'transparent',
-                          color:
-                            value === STATUS.Pending
-                              ? (t) => t.vars.palette.warning.contrastText
-                              : (t) => t.vars.palette.text.secondary,
-                          '&:hover': {
-                            bgcolor:
-                              value === STATUS.Pending
-                                ? (t) => t.vars.palette.warning.dark
-                                : (t) => varAlpha(t.vars.palette.warning.mainChannel, 0.08),
-                          },
-                        }}
-                      >
-                        <Iconify icon="eva:minus-fill" width={18} />
-                      </Box>
-                    </CustomTooltip>
-
-                    {/* Absent */}
-                    <CustomTooltip title="Absent" arrow placement="top">
-                      <Box
-                        component="button"
-                        type="button"
-                        aria-label={`Mark ${row.employeeCode || row.fullName || row.id} Absent`}
-                        data-testid={`manual-attendance-${row.id}-absent`}
-                        onClick={() => setRowStatus(row.id, STATUS.Absent)}
-                        sx={{
-                          ...segmentBtnBase,
-                          cursor: isLocked || isHoliday || isFutureDate ? 'not-allowed' : 'pointer',
-                          opacity: isLocked || isHoliday || isFutureDate ? 0.5 : 1,
-                          border: 0,
-                          font: 'inherit',
-                          bgcolor:
-                            value === STATUS.Absent
-                              ? (t) => t.vars.palette.error.main
-                              : 'transparent',
-                          color:
-                            value === STATUS.Absent
-                              ? (t) => t.vars.palette.error.contrastText
-                              : (t) => t.vars.palette.text.secondary,
-                          '&:hover': {
-                            bgcolor:
-                              value === STATUS.Absent
-                                ? (t) => t.vars.palette.error.dark
-                                : (t) => varAlpha(t.vars.palette.error.mainChannel, 0.08),
-                          },
-                        }}
-                      >
-                        <Iconify icon="eva:close-fill" width={18} />
-                      </Box>
-                    </CustomTooltip>
-                  </Box>
-                );
-              },
+              render: (value: string, row: AttendanceStatusRow) => (
+                <AttendanceStatusButtons row={row} value={value} onMark={setRowStatus} />
+              ),
             },
           ]),
       ...(substitution.allowed
@@ -1411,11 +803,7 @@ const ManualAttendanceScreen = () => {
       isLocked,
       isHoliday,
       holidayReason,
-      presentCount,
-      halfDayCount,
-      onLeaveCount,
-      pendingCount,
-      absentCount,
+
       isFutureDate,
       isOutsideAcademicYear,
       showTimeColumns,
