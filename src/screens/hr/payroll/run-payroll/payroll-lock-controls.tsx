@@ -11,6 +11,8 @@ export function PayrollLockNotice({ lock }: Props) {
   const {
     pending,
     canRetry,
+    canDismiss,
+    dismissReminder,
     checkLockResult,
     retryPendingLock,
     busy,
@@ -21,8 +23,9 @@ export function PayrollLockNotice({ lock }: Props) {
     <>
       {pending && (
         <HrNotice severity="warning">
-          The lock result could not be confirmed. Check for a saved result or retry the same lock
-          request.
+          {canDismiss
+            ? 'No receipt was found. Verify the refreshed register and issued payslips before clearing this reminder. Clearing it does not cancel a lock.'
+            : 'The lock result could not be confirmed. Check for a saved result.'}
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 1 }}>
             <Button size="small" disabled={busy} onClick={checkLockResult}>
               Check lock result
@@ -30,6 +33,11 @@ export function PayrollLockNotice({ lock }: Props) {
             {canRetry && (
               <Button size="small" disabled={busy} onClick={retryPendingLock}>
                 Retry same lock
+              </Button>
+            )}
+            {canDismiss && (
+              <Button size="small" disabled={busy} onClick={dismissReminder}>
+                Clear local reminder
               </Button>
             )}
           </Box>

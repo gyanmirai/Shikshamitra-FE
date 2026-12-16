@@ -1,8 +1,10 @@
 import type { RefObject } from 'react';
+import type { RootState } from 'src/redux/store';
 import type { PayrollLockRequest, PayrollLockResponse } from 'src/redux/runPayroll/runPayrollApi';
 
-import { useRef, useState, useEffect } from 'react';
+import { useSelector } from 'react-redux';
 import { shikshaMitraToast } from 'src/components/toast';
+import { useRef, useMemo, useState, useEffect } from 'react';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import {
@@ -11,7 +13,9 @@ import {
 } from 'src/redux/runPayroll/runPayrollApi';
 
 import { getPayrollMutationErrorMessage } from './run-payroll-error-utils';
+import { receiptKey, receiptFor, readReceiptKey, saveReceiptKey } from './payroll-lock-receipt';
 
+import type { LockReceipt } from './payroll-lock-receipt';
 import type { usePayrollPreviewRun } from './use-payroll-preview-run';
 
 export type PayrollLockOptions = {
@@ -34,12 +38,12 @@ export type PayrollLockOptions = {
   clearSelection: () => void;
 };
 
-function completeResult(result: PayrollLockResponse | undefined, request: PayrollLockRequest) {
+function completeResult(result: PayrollLockResponse | undefined, receipt: LockReceipt) {
   if (!result) return undefined;
   const { employeesProcessed: processed, employeesFailed: failed, employeesSkipped: skipped = 0 } = result;
   if (![processed, failed, skipped].every((count) => Number.isSafeInteger(count) && count >= 0))
     return undefined;
-  return processed + failed + skipped === request.employeeIds.length ? result : undefined;
+  return processed + failed + skipped === receipt.count ? result : undefined;
 }
 
 function uncertainResponse(error: unknown) {
@@ -68,6 +72,14 @@ export function usePayrollLock({
   otherActionBusy,
 }: PayrollLockOptions & { otherActionBusy: boolean }) {
   const [pendingLocks, setPendingLocks] = useState<Record<string, PayrollLockRequest | null>>({});
+  const key = useSelector(({ auth }: RootState) => {
+    const profile = auth.user?.profile ?? auth.user;
+    const tenant = auth.sessionContext?.tenantId;
+    if (tenant && profile?.tenantid && tenant !== profile.tenantid) return '';
+    return receiptKey(profile?.sub || profile?.id, tenant || profile?.tenantid, academicYearId, selectedMonthKey);
+  });
+  const restored = useMemo(() => readReceiptKey(key), [key]);
+  const [checkedMissing, setCheckedMissing] = useState<string | null>(null);
   const [readLockResult] = useLazyGetPayrollLockResultQuery();
   const [lockConfirmOpen, setLockConfirmOpen] = useState(false);
   const [sectionOverrideReason, setSectionOverrideReason] = useState('');
@@ -100,13 +112,18 @@ export function usePayrollLock({
   const canStart = () => inScope() && !otherActionBusy && !mutationPending.current;
   const { loadPreview, refreshStatus } = preview;
   const pendingLockHere = pendingLocks[previewContextKey];
-  const rememberLock = (request: PayrollLockRequest | null) =>
+  const receipt = pendingLockHere === undefined
+    ? restored
+    : pendingLockHere && receiptFor(pendingLockHere);
+  const rememberLock = (request: PayrollLockRequest | null) => {
+    saveReceiptKey(key, request);
     setPendingLocks((previous) => ({ ...previous, [previewContextKey]: request }));
+  };
 
   const busy = otherActionBusy || lockLoading;
   const canOpen = Boolean(
     !busy &&
-    !pendingLockHere &&
+    !receipt &&
     canLockPayroll &&
     directLockAvailable &&
     selectedMonthKey &&
@@ -147,25 +164,28 @@ export function usePayrollLock({
     setLockConfirmOpen(false);
   };
 
-  const reconcile = async (request: PayrollLockRequest) => {
+  const reconcile = async (request: LockReceipt) => {
     let result: PayrollLockResponse | undefined;
+    let missing = false;
+    setCheckedMissing(null);
     try {
       result = completeResult(await readLockResult(request.operationId).unwrap(), request);
-    } catch {
-      // A missing or unavailable receipt is not proof that the request failed.
+    } catch (error) {
+      missing = (error as { status?: unknown })?.status === 404;
     }
     if (!inScope()) return;
     if (result) finishLock(result);
     // Receipt lookup is read-only, even if a committed lock is discovered.
-    await refreshStatus();
+    const refreshed = await refreshStatus();
+    if (missing && refreshed && inScope()) setCheckedMissing(request.operationId);
   };
 
   const checkLockResult = async () => {
-    if (!pendingLockHere || !canStart()) return;
+    if (!receipt || !canStart()) return;
     mutationPending.current = true;
     setLockLoading(true);
     try {
-      await reconcile(pendingLockHere);
+      await reconcile(receipt);
     } finally {
       mutationPending.current = false;
       if (previewMounted.current) setLockLoading(false);
@@ -197,7 +217,8 @@ export function usePayrollLock({
     try {
       let result: PayrollLockResponse | undefined;
       try {
-        result = completeResult(await generateAndLockPayroll(request).unwrap(), request);
+        saveReceiptKey(key, request);
+        result = completeResult(await generateAndLockPayroll(request).unwrap(), receiptFor(request));
       } catch (error: unknown) {
         if (!previewMounted.current) return;
         if (!uncertainResponse(error)) {
@@ -216,7 +237,7 @@ export function usePayrollLock({
       rememberLock(request);
       if (!inScope()) return;
       setLockConfirmOpen(false);
-      await reconcile(request);
+      await reconcile(receiptFor(request));
     } finally {
       mutationPending.current = false;
       if (previewMounted.current) setLockLoading(false);
@@ -225,6 +246,13 @@ export function usePayrollLock({
 
   const retryPendingLock = async () => {
     if (pendingLockHere) await submitLock(pendingLockHere);
+  };
+
+  const canDismiss = !pendingLockHere && receipt?.operationId === checkedMissing && preview.isCurrent;
+  const dismissReminder = () => {
+    if (!canDismiss || !canStart()) return;
+    clearSelection();
+    rememberLock(null);
   };
 
   const lockPayroll = async () => {
@@ -245,8 +273,10 @@ export function usePayrollLock({
   return {
     lockFeedback: lockFeedback?.context === previewContextKey ? lockFeedback : null,
     busy,
-    pending: Boolean(pendingLockHere && canLockPayroll),
-    canRetry: directLockAvailable,
+    pending: Boolean(receipt && canLockPayroll),
+    canRetry: Boolean(pendingLockHere && directLockAvailable),
+    canDismiss,
+    dismissReminder,
     sectionReview,
     count: lockableIds.length,
     canOpen,

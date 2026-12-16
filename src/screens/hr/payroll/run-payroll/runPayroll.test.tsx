@@ -171,6 +171,7 @@ const view = () => (
 );
 
 beforeEach(() => {
+  sessionStorage.clear();
   mocks.approvalUnavailable = false;
   mocks.approvalMode = 'Legacy';
   vi.clearAllMocks();

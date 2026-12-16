@@ -3,7 +3,7 @@ module: hr
 domain: workflows
 content_type: Reference
 status: canonical
-updated_on: 2026-12-15
+updated_on: 2026-12-16
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -275,6 +275,14 @@ Review and unreview require the existing RunPayroll Add action, independently of
 Review, adjustment, lock and preview completions belong to the month/year and mounted session that submitted them.
 Navigating away and back does not authorize an earlier completion to reload payroll, clear a new selection or replace a later adjustment draft.
 Ignoring an obsolete UI completion does not cancel an already submitted server operation; reopening reads current server state.
+
+Before locking reviewed rows, the workbench records the operation ID and selected row count in tab storage for the operator, school, year and month.
+It does not persist employee IDs, amounts or override reasons.
+After a reload, **Check lock result** reads the saved receipt and refreshes the register without submitting payroll.
+Only the original in-memory request supports **Retry same lock**.
+When the receipt is missing and the current register refresh succeeds, verify issued payslips before clearing the local reminder.
+Clearing a reminder never cancels a submitted operation.
+Blocked storage or closing the tab can prevent automatic recovery of the reference.
 
 Opening a payroll month checks for a saved run and resumes existing progress.
 Generate payroll starts the first calculation, and Recalculate payroll requests a replacement after a run exists.

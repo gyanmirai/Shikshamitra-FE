@@ -7,7 +7,7 @@ const statementsPath = '/hr/payroll/employee-statements';
 const registerPath = '/hr/payroll/school-payroll-register';
 const emailLabel = 'Email each employee after payroll finalization';
 
-async function mockPayrollDocuments(page: Page, { canEdit = true, canViewReports = false } = {}) {
+async function mockPayrollDocuments(page: Page, { canEdit = true, canViewReports = false, tds = false } = {}) {
   const year = { id: '11111111-1111-1111-1111-111111111111', name: '2026-2027' };
   let settings = {
     schoolName: 'Institute Setup School',
@@ -62,6 +62,7 @@ async function mockPayrollDocuments(page: Page, { canEdit = true, canViewReports
               'ShikshaMitra.Module.HR.Payroll',
               'ShikshaMitra.Module.HR.Payroll.Settings',
               'HR.PayrollManagement.Overview.View',
+              ...(tds ? ['HR.PayrollManagement.Settings.Tds'] : []),
               'HR.PayrollManagement.GenerateSalarySlip.View',
               'ShikshaMitra.Module.InstituteSetup',
               'InstituteSetup.SchoolIdentity.View',
@@ -103,6 +104,25 @@ async function mockPayrollDocuments(page: Page, { canEdit = true, canViewReports
     });
   });
   return writes;
+}
+
+for (const canViewReports of [true, false]) {
+  test(`TDS shows no inactive form and respects report access (${canViewReports})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const requests: string[] = [];
+    page.on('request', (request) => {
+      if (/\/api\/.*employees?\b/i.test(request.url())) requests.push(request.url());
+    });
+    await mockPayrollDocuments(page, { tds: true, canViewReports });
+    await page.goto('/hr/payroll/setting/tds');
+    await expect(page.getByText('TDS', { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
+    await expect(page.getByText(/TDS setup is unavailable/)).toBeVisible();
+    const link = page.getByRole('link', { name: 'Open payroll register' });
+    if (canViewReports) await expect(link).toHaveAttribute('href', registerPath);
+    else await expect(link).toHaveCount(0);
+    expect(requests).toEqual([]);
+  });
 }
 
 for (const viewport of [
