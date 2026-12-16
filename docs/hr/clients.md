@@ -277,6 +277,8 @@ Staff choices use scoped server search and preserve selected labels.
 ## School CPD and staff self-service clients
 
 The personal routes use `src/redux/hr/staff-self-service-api.ts` for capability, attendance, and current issued payslip reads and download.
+Personal attendance and payslip screens hide data and PDF actions during refresh or after a failed read.
+Changing the signed-in tenant or staff account resets the selected date, payslip page and download status before the new queries run.
 The training workspace uses `src/redux/hr/school-cpd-api.ts` and its `SchoolCpd` invalidation tag for periods, population, records and progress.
 Both clients key query data by the authenticated session owner and discard unused cached results.
 Documents download directly through the authenticated transport, with no PDF or workbook binary cached in Redux.
