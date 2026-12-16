@@ -22,60 +22,39 @@ import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { useId, useRef, useMemo, useState, useEffect } from 'react';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
+import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { useUpdateEmployeeStatusMutation } from 'src/redux/hr/employeeApi';
-import { useGetSchoolPfManagementQuery } from 'src/redux/hr/pf-coverage-api';
+import { Box, Alert, Button, Typography, LinearProgress } from '@mui/material';
 import { type HrFailure, normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
-import { HrSetupLink, HrSetupRefresh } from 'src/screens/hr/recovery/hr-setup-controls';
-import {
-  effectiveEsiPolicyVersion,
-  useGetEsiPolicyOptionsQuery,
-} from 'src/redux/hr/esi-policy-api';
-import {
-  StatutoryProfileFields,
-  statutoryProfileSchema,
-} from 'src/screens/hr/employee/statutory-profile-fields';
-import {
-  StatutoryProfileEditor,
-  type StatutoryProfileDraft,
-} from 'src/screens/hr/employee/statutory-profile-editor';
+import { StatutoryProfileFields } from 'src/screens/hr/employee/statutory-profile-fields';
+import { StatutoryProfileEditor } from 'src/screens/hr/employee/statutory-profile-editor';
 import {
   useGetActiveSalaryTemplatesQuery,
   useCalculateSalaryTemplateMutation,
 } from 'src/redux/hr/salary-template-api';
-import {
-  Box,
-  Grid,
-  Stack,
-  Alert,
-  Button,
-  Select,
-  MenuItem,
-  Skeleton,
-  Typography,
-  InputLabel,
-  FormControl,
-  LinearProgress,
-} from '@mui/material';
 import {
   useGetCompensationRevisionsQuery,
   useSaveEmployeeCompensationMutation,
   useGetEmployeeActivationReadinessQuery,
 } from 'src/redux/hr/compensation-revision-api';
 
-import { getSalaryPfState } from './salary-pf-state';
 import { SalaryPfSettings } from './salary-pf-settings';
 import { SalaryAmountFields } from './SalaryAmountFields';
+import { salarySaveFailure } from './salary-save-failure';
 import { SalarySetupProgress } from './SalarySetupProgress';
-import { usePfRuleOptions } from '../setting/pf-rule-picker';
+import { useSalaryStatutory } from './use-salary-statutory';
 import { SalaryCustomization } from './salary-customization';
 import { SalaryEditorActions } from './salary-editor-actions';
 import { EsiPolicyFields } from '../setting/esi-policy-fields';
 import { SalaryPreviewSection } from './salary-preview-section';
 import { SalaryRevisionHistory } from './salary-revision-history';
+import { SalaryTemplateSection } from './salary-template-section';
+import { buildSalaryDraft, templateDefaults } from './salary-draft';
 import { EmployeeEsiDetails } from '../setting/employee-esi-details';
+import { salaryTemplateSelection } from './salary-template-selection';
 import { SalaryTemplateSetupState } from './salary-template-setup-state';
+import { SalaryEditorFailure, SalaryEditorSkeleton } from './salary-editor-feedback';
 import { getLocalMonthKey, selectSalaryRevisions } from './salary-structure-builder-utils';
 import {
   getSalaryReadiness,
@@ -104,7 +83,6 @@ type Props = {
   onEditorStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
 };
 
-const monthlyPayload = (month: string) => `${month}-01T00:00:00.000Z`;
 const newKey = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
 
 export function SalaryStructureBuilder({
@@ -159,16 +137,6 @@ export function SalaryStructureBuilder({
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
   const [salaryBasis, setSalaryBasis] = useState<SalaryBasis>('EMPLOYER_COST');
   const [effectiveMonth, setEffectiveMonth] = useState(initialMonth || getLocalMonthKey());
-  const {
-    currentData: schoolPfManagement,
-    isError: pfManagementError,
-    isFetching: pfManagementFetching,
-    refetch: refetchPfManagement,
-  } = useGetSchoolPfManagementQuery(monthlyPayload(effectiveMonth), {
-    skip: !canManage || !/^\d{4}-(0[1-9]|1[0-2])$/.test(effectiveMonth),
-  });
-  const pfHandledExternally = schoolPfManagement?.isHandledExternally === true;
-  const pfManagementUnavailable = canManage && (!schoolPfManagement || pfManagementError);
   const [pendingMonth, setPendingMonth] = useState<string | null>(null);
   useEffect(
     () => onEffectiveMonthChange?.(effectiveMonth),
@@ -183,38 +151,45 @@ export function SalaryStructureBuilder({
   const [esiMode, setEsiMode] = useState<EsiManagementMode>('IN_PLATFORM');
   const [esiPolicyId, setEsiPolicyId] = useState('');
   const [esiReason, setEsiReason] = useState('');
-  const esiInvalid = esiMode === 'IN_PLATFORM' ? !esiPolicyId : !esiReason.trim();
   const [savedStatutoryProfile, setSavedStatutoryProfile] =
     useState<import('src/redux/hr/statutory-profile-api').StaffStatutoryProfileResponse>();
-  const [existingStatutoryDraft, setStatutoryDraft] = useState<StatutoryProfileDraft | null>(null);
-  const onboardingForm = onboarding?.statutoryForm;
   const isOnboarding = Boolean(onboarding);
   const [calculation, setCalculation] = useState<SalaryTemplateCalculation | null>(null);
-  const onboardingGross = salaryBasis === 'GROSS' ? monthlyAmount : calculation?.grossSalary;
-  const onboardingPfChoiceRequired =
-    isOnboarding && !pfHandledExternally && onboardingGross != null && onboardingGross > 25000;
-  const statutoryDraft = useMemo<StatutoryProfileDraft | null>(
-    () =>
-      onboardingForm
-        ? {
-            profile: onboardingForm.values,
-            valid:
-              statutoryProfileSchema.isValidSync(onboardingForm.values) &&
-              (!onboardingPfChoiceRequired || pfChoice !== null),
-            dirty: onboardingForm.dirty,
-            effectiveMonth,
-            concurrencyStamp: null,
-            updatePf: true,
-            updateEsic: true,
-            pfChoice: onboardingPfChoiceRequired
-              ? pfChoice === null
-                ? null
-                : pfChoice === 'OPT_IN'
-              : onboardingForm.values.applyPf,
-          }
-        : existingStatutoryDraft,
-    [onboardingForm, effectiveMonth, existingStatutoryDraft, onboardingPfChoiceRequired, pfChoice]
-  );
+  const {
+    pfManagementError,
+    pfManagementPending,
+    pfHandledExternally,
+    refetchPfManagement,
+    statutoryDraft,
+    setStatutoryDraft,
+    onboardingPfChoiceRequired,
+    pfRequired,
+    pfApplicable,
+    pfChoiceMissing,
+    continuingPfMember,
+    pfOptions,
+    esiPoliciesError,
+    esiPoliciesFetching,
+    refetchEsiPolicies,
+    pfRulesFailed,
+    pfConfigurationInvalid,
+    esiInvalid,
+    calculationPolicyCurrent,
+  } = useSalaryStatutory({
+    employeeId,
+    canManage,
+    effectiveMonth,
+    onboardingForm: onboarding?.statutoryForm,
+    calculation,
+    monthlyAmount,
+    salaryBasis,
+    pfRuleId,
+    pfEnrollment,
+    pfChoice,
+    esiMode,
+    esiPolicyId,
+    esiReason,
+  });
   useEffect(() => {
     if (isOnboarding && initialMonth) setEffectiveMonth(initialMonth);
   }, [isOnboarding, initialMonth]);
@@ -260,7 +235,6 @@ export function SalaryStructureBuilder({
   const suggestedMonthRef = useRef('');
   const operationKeyRef = useRef('');
   const operationSignatureRef = useRef('');
-  const salaryTemplateLabelId = useId();
   useEffect(() => {
     if (!focusRequest) return;
     const group =
@@ -282,35 +256,27 @@ export function SalaryStructureBuilder({
 
   const templates = templateData?.items || [];
   const templateLookupReady = Boolean(templateData) && !templatesError && !templatesFetching;
-  const defaultTemplate = templates.find((template) => template.isDefault) || templates[0];
-  const selectedTemplate = selectedTemplateId
-    ? templates.find((template) => template.id === selectedTemplateId)
-    : defaultTemplate;
-  const selectedVersion = selectedTemplate?.editableVersion;
-
-  const { pfRequired, pfApplicable, pfChoiceMissing, continuingPfMember } = getSalaryPfState({
-    employeeId,
-    pfHandledExternally,
-    calculation,
-    pfEnrollment,
-    salaryBasis,
-    monthlyAmount,
-    statutoryDraft,
-    pfChoice,
-  });
-  const pfOptions = usePfRuleOptions(effectiveMonth, pfRuleId, pfApplicable);
-
   const sourceMonth = initialMonth || getLocalMonthKey();
   const { sourceRevision, exactMonthRevision, currentRevision } = useMemo(
     () => selectSalaryRevisions(revisionData?.items || [], sourceMonth, effectiveMonth),
     [revisionData?.items, sourceMonth, effectiveMonth]
   );
-  const templateChangeRequired = Boolean(
-    sourceRevision?.sourceSalaryTemplateVersionId &&
-    selectedVersion?.id !== sourceRevision.sourceSalaryTemplateVersionId &&
-    !templateChangeAccepted
-  );
+  const { selectedTemplate, selectedVersion, templateChangeRequired } = salaryTemplateSelection({
+    templates,
+    selectedTemplateId,
+    sourceVersionId: sourceRevision?.sourceSalaryTemplateVersionId,
+    templateChangeAccepted,
+  });
 
+  const applyTemplateDefaults = useCallback((version: NonNullable<typeof selectedVersion>) => {
+    const defaults = templateDefaults(version);
+    setSalaryBasis(defaults.salaryBasis);
+    setPfChoice(null);
+    setPfRuleId(defaults.pfRuleId);
+    setEsiMode(defaults.esiMode);
+    setEsiPolicyId(defaults.esiPolicyId);
+    setEsiReason(defaults.esiReason);
+  }, []);
   useEffect(() => {
     const initializationKey = employeeId || 'unsaved-employee';
     if (
@@ -341,12 +307,7 @@ export function SalaryStructureBuilder({
       setCustomizing(source.isCustomized);
     } else {
       setSelectedTemplateId(selectedTemplate.id);
-      setSalaryBasis(selectedTemplate.editableVersion.defaultSalaryBasis);
-      setPfChoice(null);
-      setPfRuleId(selectedTemplate.editableVersion.defaultPfRuleId || '');
-      setEsiMode(selectedTemplate.editableVersion.defaultEsiManagementMode || 'IN_PLATFORM');
-      setEsiPolicyId(selectedTemplate.editableVersion.defaultEsiPolicyId || '');
-      setEsiReason(selectedTemplate.editableVersion.defaultEsiExternalReason || '');
+      applyTemplateDefaults(selectedTemplate.editableVersion);
       const joining = dateOfJoining;
       if (joining && !initialMonth)
         setEffectiveMonth(
@@ -358,6 +319,7 @@ export function SalaryStructureBuilder({
     initializedRef.current = initializationKey;
     setInitialized(true);
   }, [
+    applyTemplateDefaults,
     dateOfJoining,
     initialMonth,
     sourceRevision,
@@ -377,10 +339,9 @@ export function SalaryStructureBuilder({
 
   useEffect(() => setActivationCompleted(false), [employeeId]);
 
-  const signature = JSON.stringify({
+  const { signature, salaryInputs, statutoryOverrides, reviewedSalary } = buildSalaryDraft({
     templateChangeAccepted,
-    statutoryProfile: statutoryDraft?.profile,
-    statutoryProfileConcurrencyStamp: statutoryDraft?.concurrencyStamp,
+    statutoryDraft,
     templateVersionId: selectedVersion?.id,
     salaryBasis,
     effectiveMonth,
@@ -388,19 +349,15 @@ export function SalaryStructureBuilder({
     pfEnrollment,
     pfHandledExternally,
     pfApplicable,
-    pfChoice: statutoryDraft
-      ? statutoryDraft.pfChoice == null
-        ? null
-        : statutoryDraft.pfChoice
-          ? 'OPT_IN'
-          : 'OPT_OUT'
-      : pfChoice,
+    pfChoice,
     pfRuleId,
     esiMode,
     esiPolicyId,
     esiReason,
-    overrides: customizing ? overrides : [],
-    customizationReason: customizing ? customizationReason.trim() : '',
+    overrides,
+    customizing,
+    customizationReason,
+    calculation,
   });
   const busy =
     localBusy ||
@@ -435,12 +392,6 @@ export function SalaryStructureBuilder({
       busy: busy || esiEditorState.busy,
     });
   }, [baseline, signature, busy, esiEditorState.dirty, esiEditorState.busy, onEditorStateChange]);
-  const {
-    data: esiPolicies,
-    isError: esiPoliciesError,
-    isFetching: esiPoliciesFetching,
-    refetch: refetchEsiPolicies,
-  } = useGetEsiPolicyOptionsQuery();
   const refreshSetup = async () => {
     if (operationPending.current) throw new Error('A salary operation is already in progress.');
     operationPending.current = true;
@@ -460,10 +411,6 @@ export function SalaryStructureBuilder({
       setSetupRefreshing(false);
     }
   };
-  const effectiveEsiVersion = effectiveEsiPolicyVersion(
-    esiPolicies?.find((policy) => policy.id === esiPolicyId),
-    effectiveMonth
-  );
   const reloadSalaryHistory = async () => {
     if (operationPending.current || !employeeId || !canReadCompensation) return;
     operationPending.current = true;
@@ -488,16 +435,6 @@ export function SalaryStructureBuilder({
       setHistoryRefreshing(false);
     }
   };
-  const pfRulesFailed = pfApplicable && (pfOptions.failed || pfOptions.selectedFailed);
-  const pfConfigurationInvalid = Boolean(
-    pfManagementUnavailable ||
-    pfManagementFetching ||
-    pfRulesFailed ||
-    (pfApplicable && (pfOptions.pending || !pfOptions.valid))
-  );
-  const esiConfigurationInvalid = Boolean(
-    esiMode === 'IN_PLATFORM' && (!effectiveEsiVersion || esiPoliciesError || esiPoliciesFetching)
-  );
   useEffect(() => {
     if (onboarding?.invalidatePreviewKey) {
       setCalculation(null);
@@ -505,15 +442,7 @@ export function SalaryStructureBuilder({
       if (canManage) refetchPfManagement();
     }
   }, [onboarding?.invalidatePreviewKey, canManage, refetchPfManagement]);
-  const calculationCurrent = Boolean(
-    calculation &&
-    calculatedSignature === signature &&
-    !pfManagementUnavailable &&
-    !pfManagementFetching &&
-    (esiMode === 'EXTERNAL' ||
-      (calculation.employeeStateInsurance.ruleId &&
-        calculation.employeeStateInsurance.ruleId === effectiveEsiVersion?.id))
-  );
+  const calculationCurrent = calculationPolicyCurrent && calculatedSignature === signature;
 
   useEffect(() => {
     if (operationSignatureRef.current && operationSignatureRef.current !== signature) {
@@ -526,12 +455,7 @@ export function SalaryStructureBuilder({
     setSelectedTemplateId(templateId);
     setTemplateChangeAccepted(true);
     if (template) {
-      setSalaryBasis(template.editableVersion.defaultSalaryBasis);
-      setPfChoice(null);
-      setPfRuleId(template.editableVersion.defaultPfRuleId || '');
-      setEsiMode(template.editableVersion.defaultEsiManagementMode || 'IN_PLATFORM');
-      setEsiPolicyId(template.editableVersion.defaultEsiPolicyId || '');
-      setEsiReason(template.editableVersion.defaultEsiExternalReason || '');
+      applyTemplateDefaults(template.editableVersion);
       setCustomizing(false);
       setOverrides([]);
       setCustomizationReason('');
@@ -557,10 +481,10 @@ export function SalaryStructureBuilder({
     pfChoiceMissing,
     pfChoiceUndeclared: statutoryDraft?.pfChoice === null,
     pfConfigurationInvalid,
-    pfManagementPending: pfManagementUnavailable || pfManagementFetching,
+    pfManagementPending,
     pfRulesFailed,
     pfRuleMissing: pfApplicable && !pfRuleId,
-    esiInvalid: esiInvalid || esiConfigurationInvalid,
+    esiInvalid,
     esiMode,
   };
   const salaryReadiness = getSalaryReadiness(editorState);
@@ -571,34 +495,6 @@ export function SalaryStructureBuilder({
     canSave,
     canFinalize,
   } = salaryReadiness;
-
-  // Keep preview, revision save and onboarding on the same salary inputs.
-  const salaryInputs = {
-    salaryBasis,
-    monthlyAmount,
-    effectiveMonth: monthlyPayload(effectiveMonth),
-    pfEnrollment,
-    pfApplicable,
-    pfRuleId: pfApplicable ? pfRuleId : null,
-    esiManagementMode: esiMode,
-    esiPolicyId: esiPolicyId || null,
-    esiExternalReason: esiReason.trim() || null,
-    overrides: customizing ? overrides : [],
-    customizationReason: customizing ? customizationReason.trim() || null : null,
-  };
-  // Onboarding submits the statutory profile separately during finalization.
-  const statutoryOverrides = {
-    statutoryProfileOverride: statutoryDraft?.profile,
-    statutoryProfileConcurrencyStamp: statutoryDraft?.concurrencyStamp,
-    statutoryProfileUpdatePf: statutoryDraft?.updatePf,
-    statutoryProfileUpdateEsic: statutoryDraft?.updateEsic,
-  };
-  const reviewedSalary = {
-    ...salaryInputs,
-    expectedEsiPolicyVersionId: calculation?.employeeStateInsurance.ruleId || null,
-    expectedPfHandledExternally: calculation?.pfEligibility?.status === 'HANDLED_EXTERNALLY',
-    statutoryProfile: 'IN-GJ' as const,
-  };
 
   const calculateSalary = async () => {
     if (operationPending.current || !canPreview || !selectedVersion) return;
@@ -682,30 +578,17 @@ export function SalaryStructureBuilder({
       if (canActivate) {
         await refetchReadiness();
       }
-    } catch (error: any) {
-      const parsed = parseApiProblemDetail(error);
-      const failure = normalizeHrFailure(error);
-      const previewStale = parsed.errorCode === 'HR:Payroll:CompensationPreviewStale';
-      const pfManagementChanged = parsed.errorCode === 'HR:Payroll:PfManagementChanged';
-      if (previewStale || pfManagementChanged) {
+    } catch (error) {
+      const failure = salarySaveFailure(error);
+      if (failure.refresh) {
         setCalculation(null);
         operationKeyRef.current = '';
-        if (pfManagementChanged) await refetchPfManagement();
+        if (failure.refresh === 'pf') await refetchPfManagement();
         else await refetchEsiPolicies();
-      } else if (error?.status === 409) setHasConflict(true);
-      setOperationError(
-        pfManagementChanged
-          ? failure.message
-          : previewStale
-            ? 'ESIC policy changed. Refresh preview and review the updated salary before saving.'
-            : error?.status === 409
-              ? 'Salary changed in another session. Reload the history and review before saving again.'
-              : failure.message
-      );
-      setOperationFailure(previewStale || error?.status === 409 ? null : failure);
-      setOperationSection(
-        /Pf|Statutory|Esi/i.test(parsed.errorCode ?? '') ? 'statutory' : 'salary'
-      );
+      } else if (failure.conflict) setHasConflict(true);
+      setOperationError(failure.message);
+      setOperationFailure(failure.failure);
+      setOperationSection(failure.section);
     } finally {
       operationPending.current = false;
       setOperation(null);
@@ -794,50 +677,20 @@ export function SalaryStructureBuilder({
     revisionsLoading ||
     (!initialized && (templatesFetching || revisionsFetching))
   ) {
-    return (
-      <Box aria-busy="true" aria-label="Loading staff salary" display="grid" gap={2.5}>
-        <Grid container spacing={2}>
-          {[6, 3, 3].map((width, index) => (
-            <Grid key={index} size={{ xs: 12, md: width }}>
-              <Skeleton width="40%" height={20} />
-              <Skeleton variant="rounded" height={40} />
-            </Grid>
-          ))}
-          {['Earnings', 'Deductions'].map((title) => (
-            <Grid key={title} size={{ xs: 12, md: 6 }}>
-              <Typography variant="subtitle1">{title}</Typography>
-              {[0, 1, 2].map((row) => (
-                <Skeleton key={row} height={40} />
-              ))}
-            </Grid>
-          ))}
-        </Grid>
-        <Box display="flex" justifyContent="flex-end">
-          <Button size="small" variant="contained" disabled>
-            Preview salary
-          </Button>
-        </Box>
-      </Box>
-    );
+    return <SalaryEditorSkeleton />;
   }
-  if (!templateData || (templatesError && !templates.length)) {
-    return (
-      <SalaryTemplateSetupState
-        onboarding={isOnboarding}
-        failed
-        accessDenied={Boolean(
-          templateError && 'status' in templateError && templateError.status === 403
-        )}
-        busy={busy}
-        refresh={refreshSetup}
-      />
-    );
-  }
-  if (!templates.length) {
-    return (
-      <SalaryTemplateSetupState onboarding={isOnboarding} busy={busy} refresh={refreshSetup} />
-    );
-  }
+  const templateSetup = (
+    <SalaryTemplateSetupState
+      onboarding={isOnboarding}
+      failed={!templateData || templatesError}
+      accessDenied={Boolean(
+        templateError && 'status' in templateError && templateError.status === 403
+      )}
+      busy={busy}
+      refresh={refreshSetup}
+    />
+  );
+  if (!templateData || !templates.length) return templateSetup;
   if (!employeeId && !onboarding) {
     return (
       <HrNotice role="alert" severity="info">
@@ -936,17 +789,7 @@ export function SalaryStructureBuilder({
         sx={{ border: 0, p: 0, m: 0, minWidth: 0, display: 'grid', gap: 2.5 }}
       >
         {templatesFetching && <LinearProgress aria-label="Refreshing salary templates" />}
-        {templatesError && (
-          <SalaryTemplateSetupState
-            onboarding={isOnboarding}
-            failed
-            accessDenied={Boolean(
-              templateError && 'status' in templateError && templateError.status === 403
-            )}
-            busy={busy}
-            refresh={refreshSetup}
-          />
-        )}
+        {templatesError && templateSetup}
         <Box
           display="flex"
           alignItems="center"
@@ -976,105 +819,43 @@ export function SalaryStructureBuilder({
             />
           )}
         </Box>
-        <FormSectionCard
-          icon="solar:wallet-money-bold"
-          title="Salary Details"
-          descriptionTooltip="Preview a full month before saving. Attendance and monthly adjustments are applied in Run Payroll."
-          sx={{ display: guidedSetup && setupStep !== 0 ? 'none' : undefined }}
-          contentSpacing={3}
+        <SalaryTemplateSection
+          hidden={guidedSetup && setupStep !== 0}
+          guidedSetup={guidedSetup}
+          selectedTemplate={selectedTemplate}
+          templates={templates}
+          templateChangeRequired={templateChangeRequired}
+          templateLookupReady={templateLookupReady}
+          canManage={canManage}
+          busy={busy}
+          refreshSetup={refreshSetup}
+          onAccept={() => setTemplateChangeAccepted(true)}
+          chooseTemplate={chooseTemplate}
+          salaryFields={salaryFields}
         >
-          {!selectedVersion && (
-            <Alert severity="warning">
-              The selected salary template is no longer available. Choose an active template before
-              previewing or saving.
-            </Alert>
-          )}
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-            {(!guidedSetup || !selectedVersion || templateChangeRequired) && (
-              <HrSetupLink setup="templates" disabled={busy} />
-            )}
-            <HrSetupRefresh refresh={refreshSetup} disabled={busy} />
-          </Stack>
-          {templateChangeRequired && (
-            <Alert
-              severity="warning"
-              action={
-                <Button size="small" onClick={() => setTemplateChangeAccepted(true)}>
-                  Use current template
-                </Button>
-              }
-            >
-              This salary was saved with an earlier template version. Using the current template may
-              change its earnings breakdown.
-            </Alert>
-          )}
-          <Grid
-            ref={salaryFields}
-            data-salary-details
-            tabIndex={-1}
-            aria-label="Salary details fields"
-            container
-            columnSpacing={2}
-            rowSpacing={3}
-          >
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <FormControl
-                fullWidth
-                size="small"
-                disabled={!canManage || busy || !templateLookupReady}
-              >
-                <InputLabel id={salaryTemplateLabelId}>Salary template</InputLabel>
-                <Select
-                  labelId={salaryTemplateLabelId}
-                  label="Salary template"
-                  value={selectedTemplate?.id || ''}
-                  onChange={(event) => chooseTemplate(event.target.value)}
-                >
-                  {templates.map((template) => (
-                    <MenuItem key={template.id} value={template.id}>
-                      {template.name}
-                      {template.isDefault ? ' (School default)' : ''}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-              {selectedTemplate?.description && (
-                <Typography variant="caption" color="text.secondary">
-                  {selectedTemplate.description}
-                </Typography>
-              )}
-              {selectedVersion?.versionNumber && (
-                <Typography variant="caption" color="text.secondary" display="block">
-                  Template version {selectedVersion.versionNumber}. This staff salary keeps its own
-                  agreed amount and effective month.
-                </Typography>
-              )}
-            </Grid>
-
-            <SalaryAmountFields
-              salaryBasis={salaryBasis}
-              effectiveMonth={effectiveMonth}
-              monthlyAmount={monthlyAmount}
-              disabled={!canManage || busy}
-              onboarding={isOnboarding}
-              amountTouched={amountTouched}
-              readiness={salaryReadiness}
-              onBasisChange={(value) => {
-                setSalaryBasis(value);
-                setCalculation(null);
-              }}
-              onMonthChange={(month) => {
-                if (statutoryDraft?.dirty) setPendingMonth(month);
-                else changeEffectiveMonth(month);
-              }}
-              onAmountChange={(amount) => {
-                setMonthlyAmount(amount);
-                setCalculation(null);
-              }}
-              onAmountTouched={() => setAmountTouched(true)}
-            />
-          </Grid>
-        </FormSectionCard>
+          <SalaryAmountFields
+            salaryBasis={salaryBasis}
+            effectiveMonth={effectiveMonth}
+            monthlyAmount={monthlyAmount}
+            disabled={!canManage || busy}
+            onboarding={isOnboarding}
+            amountTouched={amountTouched}
+            readiness={salaryReadiness}
+            onBasisChange={(value) => {
+              setSalaryBasis(value);
+              setCalculation(null);
+            }}
+            onMonthChange={(month) => {
+              if (statutoryDraft?.dirty) setPendingMonth(month);
+              else changeEffectiveMonth(month);
+            }}
+            onAmountChange={(amount) => {
+              setMonthlyAmount(amount);
+              setCalculation(null);
+            }}
+            onAmountTouched={() => setAmountTouched(true)}
+          />
+        </SalaryTemplateSection>
         <FormSectionCard
           icon="solar:shield-check-bold"
           title="Statutory Setup"
@@ -1186,53 +967,18 @@ export function SalaryStructureBuilder({
           }}
         />
 
-        {operationError && (
-          <Alert
-            severity="error"
-            action={
-              hasConflict ? (
-                <Button
-                  size="small"
-                  disabled={busy}
-                  loading={historyRefreshing}
-                  onClick={reloadSalaryHistory}
-                >
-                  Reload salary history
-                </Button>
-              ) : undefined
-            }
-          >
-            {operationError}
-            {operationFailure && (
-              <Stack spacing={1}>
-                {operationFailure.fields.map((field, index) => (
-                  <Typography key={`${field.name}-${index}`} variant="body2">
-                    {field.name}: {field.message}
-                  </Typography>
-                ))}
-                <Typography variant="body2">{operationFailure.guidance}</Typography>
-                {canManage && (
-                  <Button
-                    size="small"
-                    disabled={busy}
-                    onClick={() => focusSection(operationSection)}
-                  >
-                    {operationSection === 'statutory'
-                      ? 'Review statutory deductions'
-                      : 'Review salary details'}
-                  </Button>
-                )}
-                {operationFailure.setup && (
-                  <HrSetupLink
-                    setup={operationFailure.setup}
-                    employeeId={employeeId}
-                    disabled={busy}
-                  />
-                )}
-              </Stack>
-            )}
-          </Alert>
-        )}
+        <SalaryEditorFailure
+          operationError={operationError}
+          operationFailure={operationFailure}
+          operationSection={operationSection}
+          canManage={canManage}
+          busy={busy}
+          hasConflict={hasConflict}
+          historyRefreshing={historyRefreshing}
+          reloadSalaryHistory={reloadSalaryHistory}
+          focusSection={focusSection}
+          employeeId={employeeId}
+        />
         <SalaryPreviewSection
           guidedSetup={guidedSetup}
           hidden={guidedSetup && setupStep !== 2}

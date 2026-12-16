@@ -31,6 +31,7 @@ export default defineConfig({
         if (
           ![
             '/SalaryStructureBuilder.tsx',
+            '/use-salary-statutory.ts',
             '/salary-editor-screen.tsx',
             '/statutory-profile-editor.tsx',
             '/esi-policy-fields.tsx',

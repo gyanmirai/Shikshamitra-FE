@@ -8,9 +8,6 @@ import dynamic from 'next/dynamic';
 import { useSelector } from 'react-redux';
 import { useReactToPrint } from 'react-to-print';
 import { DatePicker } from '@mui/x-date-pickers';
-import { skipToken } from '@reduxjs/toolkit/query';
-import ExpandMore from '@mui/icons-material/ExpandMore';
-import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
@@ -18,48 +15,20 @@ import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useLazyGetEmployeeOptionsQuery } from 'src/redux/hr/employeeApi';
+import { useLazyGetPayslipDocumentPdfQuery } from 'src/redux/hr/payslip-api';
 import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
-import { useGetEmployeeSalarySlipQuery } from 'src/redux/runPayroll/runPayrollApi';
-import {
-  Box,
-  Stack,
-  Alert,
-  Button,
-  Skeleton,
-  Accordion,
-  Typography,
-  AccordionSummary,
-  AccordionDetails,
-} from '@mui/material';
-import {
-  useSendPayslipMutation,
-  useGetPayslipDocumentsQuery,
-  useGetPayslipDeliveriesQuery,
-  useLazyGetPayslipDocumentPdfQuery,
-} from 'src/redux/hr/payslip-api';
+import { Box, Stack, Alert, Button, Skeleton, Typography } from '@mui/material';
 
+import { PayslipHistory } from './payslip-history';
+import { usePayslipSend } from './use-payslip-send';
 import { usePayslipActions } from './use-payslip-actions';
-import { payslipActionError } from './payslip-action-error';
-import { formatPayslipIssueDate } from './payslip-issue-date';
+import { usePayslipDocuments } from './use-payslip-documents';
 import PayslipCorrectionDialog from './payslip-correction-dialog';
 import { usePayrollMonth } from '../payroll-cycle/use-payroll-month';
 import PayslipAvailabilityNotice from './payslip-availability-notice';
 import PayslipDocumentActionDialog from './payslip-document-action-dialog';
 import EmployeeAccountEmailAction from '../../employee/employee-account-email-action';
-import {
-  buildPayslipSelection,
-  payslipMatchesSelection,
-  buildPayslipEmployeeSearch,
-} from './payslip-selection';
-
-const deliveryLabels = {
-  QUEUED: 'Queued',
-  PROCESSING: 'Sending',
-  PROVIDER_ACCEPTED: 'Accepted by email provider',
-  FAILED: 'Failed',
-  UNCERTAIN: 'Send outcome unknown',
-  SUPERSEDED: 'Document replaced',
-};
+import { buildPayslipSelection, buildPayslipEmployeeSearch } from './payslip-selection';
 
 const PayslipPdfViewer = dynamic(() => import('./payslip-pdf-viewer'), { ssr: false });
 
@@ -117,59 +86,34 @@ export default function PaySlipGenerationScreen({
     [searchEmployees]
   );
   const selection = buildPayslipSelection(employee?.id, month);
-  const args =
-    selection && canView
-      ? { employeeId: selection.employeeId, monthYear: selection.monthYear }
-      : skipToken;
-  const versions = useGetPayslipDocumentsQuery(args, {
-    refetchOnMountOrArgChange: true,
-    refetchOnFocus: true,
-  });
-  const documentStatusKnown = versions.isSuccess && !versions.isFetching && !versions.isError;
-  const currentDocument = versions.currentData?.find((version) => version.isCurrent);
-  const slips = useGetEmployeeSalarySlipQuery(currentDocument ? args : skipToken);
-  const selectionKey = selection?.key;
-  const [deniedSelections, setDeniedSelections] = useState<
-    Map<
-      string,
-      { documentRequestId?: string; deliveryRequestId?: string; summaryRequestId?: string }
-    >
-  >(() => new Map());
-  const documentReadDenied =
-    versions.isError &&
-    !!versions.error &&
-    'status' in versions.error &&
-    (versions.error.status === 401 || versions.error.status === 403);
-  const recordedDenial = selectionKey ? deniedSelections.get(selectionKey) : undefined;
-  const documentAccessRestored =
-    !!recordedDenial &&
-    documentStatusKnown &&
-    !!versions.requestId &&
-    versions.requestId !== recordedDenial.documentRequestId;
-  const documentQueryAccessDenied =
-    documentReadDenied || (!!recordedDenial && !documentAccessRestored);
-  const summaryReadDenied =
-    slips.isError &&
-    !!slips.error &&
-    'status' in slips.error &&
-    (slips.error.status === 401 || slips.error.status === 403) &&
-    (!documentAccessRestored || slips.requestId !== recordedDenial?.summaryRequestId);
-  const unknownDocumentStatus = versions.isFetching ? 'Refreshing status' : 'Status unavailable';
-  const slip = payslipMatchesSelection(slips.currentData, selection) ? slips.currentData : null;
-  const [viewedVersion, setViewedVersion] = useState<{ selection: string; id: string } | null>(
-    null
-  );
-  const displayedDocument =
-    viewedVersion && viewedVersion.selection === selection?.key
-      ? (versions.currentData?.find((version) => version.id === viewedVersion.id) ??
-        currentDocument)
-      : currentDocument;
-  const viewingCurrent = !!displayedDocument?.isCurrent && documentStatusKnown;
+  const documents = usePayslipDocuments(selection, canView);
+  const {
+    versions,
+    documentStatusKnown,
+    currentDocument,
+    slips,
+    selectionKey,
+    unknownDocumentStatus,
+    slip,
+    displayedDocument,
+    viewingCurrent,
+    deliveries,
+    documentAccessDenied,
+    canReadDocument,
+  } = documents;
+  const canMutateCurrent = canReadDocument && canSend && viewingCurrent;
+  const {
+    sending,
+    resendConfirmation,
+    setResendConfirmation,
+    previousAttempts,
+    sendBlocked,
+    handleSend,
+  } = usePayslipSend({ currentDocument, canMutateCurrent, deliveries });
   const [action, setAction] = useState<{
     document: PayslipDocument;
     mode: 'payment' | 'replace';
   } | null>(null);
-  const [resendConfirmation, setResendConfirmation] = useState<string | null>(null);
   const dialogOpener = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     if (
@@ -192,77 +136,7 @@ export default function PaySlipGenerationScreen({
     });
     return () => cancelAnimationFrame(frame);
   }, [action, correctionDocument, resendConfirmation, documentStatusKnown]);
-  const deliveries = useGetPayslipDeliveriesQuery(
-    canView && !documentQueryAccessDenied && !summaryReadDenied
-      ? (currentDocument?.salarySlipId ?? skipToken)
-      : skipToken,
-    {
-      pollingInterval: 5000,
-      skipPollingIfUnfocused: true,
-      refetchOnMountOrArgChange: true,
-    }
-  );
-  const deliveryReadDenied =
-    deliveries.isError &&
-    !!deliveries.error &&
-    'status' in deliveries.error &&
-    (deliveries.error.status === 401 || deliveries.error.status === 403) &&
-    (!documentAccessRestored || deliveries.requestId !== recordedDenial?.deliveryRequestId);
-  const documentAccessDenied = documentQueryAccessDenied || deliveryReadDenied || summaryReadDenied;
-  const canReadDocument = canView && !documentAccessDenied;
-  const canMutateCurrent = canReadDocument && canSend && viewingCurrent;
-  useEffect(() => {
-    if (!selectionKey) return;
-    if (documentReadDenied || deliveryReadDenied || summaryReadDenied) {
-      setDeniedSelections((previous) => {
-        const existing = previous.get(selectionKey);
-        const deliveryRequestId = deliveries.requestId ?? existing?.deliveryRequestId;
-        const summaryRequestId = slips.requestId ?? existing?.summaryRequestId;
-        if (
-          existing &&
-          existing.documentRequestId === versions.requestId &&
-          existing.deliveryRequestId === deliveryRequestId &&
-          existing.summaryRequestId === summaryRequestId
-        )
-          return previous;
-        const next = new Map(previous);
-        next.set(selectionKey, {
-          documentRequestId: versions.requestId,
-          deliveryRequestId,
-          summaryRequestId,
-        });
-        return next;
-      });
-    } else if (
-      documentAccessRestored &&
-      (!currentDocument ||
-        (slips.isSuccess && !slips.isFetching && deliveries.isSuccess && !deliveries.isFetching))
-    ) {
-      setDeniedSelections((previous) => {
-        if (!previous.has(selectionKey)) return previous;
-        const next = new Map(previous);
-        next.delete(selectionKey);
-        return next;
-      });
-    }
-  }, [
-    selectionKey,
-    documentReadDenied,
-    deliveryReadDenied,
-    summaryReadDenied,
-    documentAccessRestored,
-    currentDocument,
-    versions.requestId,
-    slips.requestId,
-    slips.isSuccess,
-    slips.isFetching,
-    deliveries.requestId,
-    deliveries.isSuccess,
-    deliveries.isFetching,
-  ]);
   const [loadDocument] = useLazyGetPayslipDocumentPdfQuery();
-  const [send, sending] = useSendPayslipMutation();
-  const unconfirmedSendKeys = useRef(new Map<string, string>());
   const currentDocumentId = displayedDocument?.id;
   const loadPdf = useCallback(async () => {
     if (currentDocumentId) return loadDocument(currentDocumentId).unwrap();
@@ -304,18 +178,6 @@ export default function PaySlipGenerationScreen({
     actions.pdfUrl,
     renderedPdfUrl,
   ]);
-  const previousAttempts =
-    deliveries.currentData?.filter((attempt) => attempt.documentId === currentDocument?.id) ?? [];
-  const queued = previousAttempts.some((attempt) =>
-    ['QUEUED', 'PROCESSING'].includes(attempt.status)
-  );
-  const sendBlocked =
-    !canMutateCurrent ||
-    !currentDocument?.recipientEmail ||
-    queued ||
-    sending.isLoading ||
-    deliveries.isFetching ||
-    deliveries.isError;
   const documentActionDisabledReason = (documentId: string) => {
     if (!canView || !canSend) return 'You do not have permission to change payslips.';
     if (versions.isFetching) return 'Refreshing payslip status.';
@@ -330,51 +192,6 @@ export default function PaySlipGenerationScreen({
           versions.refetch();
         }
       : undefined;
-
-  const handleSend = async () => {
-    if (!currentDocument || sendBlocked) return;
-    const pendingKey = unconfirmedSendKeys.current.get(currentDocument.id);
-    const acknowledged = previousAttempts.some((attempt) => attempt.idempotencyKey === pendingKey);
-    const key = pendingKey && !acknowledged ? pendingKey : crypto.randomUUID();
-    unconfirmedSendKeys.current.set(currentDocument.id, key);
-    try {
-      const result = await send({ documentId: currentDocument.id, idempotencyKey: key }).unwrap();
-      if (
-        !result?.id ||
-        result.documentId !== currentDocument.id ||
-        result.idempotencyKey !== key ||
-        !Object.hasOwn(deliveryLabels, result.status)
-      ) {
-        shikshaMitraToast.error({
-          message:
-            'The server response could not be confirmed. Check delivery history and try again.',
-        });
-        return;
-      }
-      if (unconfirmedSendKeys.current.get(currentDocument.id) === key)
-        unconfirmedSendKeys.current.delete(currentDocument.id);
-      setResendConfirmation(null);
-      if (result.status === 'PROVIDER_ACCEPTED') {
-        shikshaMitraToast.success({
-          message: 'This payslip request was already accepted by the email provider.',
-        });
-      } else if (result.status === 'QUEUED' || result.status === 'PROCESSING') {
-        shikshaMitraToast.success({ message: 'Payslip queued for email.' });
-      } else {
-        const message =
-          result.status === 'FAILED'
-            ? 'This delivery attempt failed. Review delivery history before resending.'
-            : result.status === 'UNCERTAIN'
-              ? 'The send outcome is unknown. Confirm receipt before resending.'
-              : 'This delivery attempt was replaced. Refresh the payslip before resending.';
-        shikshaMitraToast.error({ message });
-      }
-    } catch (error) {
-      shikshaMitraToast.error({
-        message: payslipActionError(error, 'Payslip could not be queued.'),
-      });
-    }
-  };
 
   return (
     <Stack spacing={1} sx={{ minWidth: 0 }}>
@@ -627,103 +444,7 @@ export default function PaySlipGenerationScreen({
               initialZoom="fit"
             />
           )}
-          {canReadDocument && currentDocument && (
-            <Accordion disableGutters elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
-              <AccordionSummary expandIcon={<ExpandMore />}>
-                <Typography variant="subtitle2">Delivery history</Typography>
-              </AccordionSummary>
-              <AccordionDetails>
-                {deliveries.isError && (
-                  <Alert
-                    severity="error"
-                    action={
-                      <Button size="small" onClick={() => deliveries.refetch()}>
-                        Retry
-                      </Button>
-                    }
-                  >
-                    History could not be loaded.
-                  </Alert>
-                )}
-                {deliveries.isFetching && !deliveries.currentData && (
-                  <Skeleton aria-label="Loading delivery history" height={48} />
-                )}
-                {!deliveries.isError &&
-                  !deliveries.isFetching &&
-                  !deliveries.currentData?.length && (
-                    <Typography variant="body2">No delivery attempts.</Typography>
-                  )}
-                {deliveries.currentData?.map((attempt) => (
-                  <Stack
-                    key={attempt.id}
-                    sx={{
-                      py: 1,
-                      borderBottom: 1,
-                      borderColor: 'divider',
-                      overflowWrap: 'anywhere',
-                    }}
-                  >
-                    <Typography variant="body2">
-                      Revision {attempt.revision} · {deliveryLabels[attempt.status]} ·{' '}
-                      {attempt.recipient || 'Employee email not resolved'}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {dayjs(attempt.requestedAt).format('DD MMM YYYY HH:mm')}
-                      {` · Requested by: ${attempt.requestedByDisplayName?.trim() || (attempt.requestedBy ? 'Unavailable' : 'Not recorded')}`}
-                      {attempt.errorCategory
-                        ? ` · ${attempt.errorCategory === 'EMPLOYEE_EMAIL_REQUIRED' ? 'Update the employee email and retry.' : attempt.errorCategory === 'RECIPIENT_CHANGED' ? 'The employee email changed. Check the recipient before resending.' : attempt.errorCategory === 'SEND_OUTCOME_UNKNOWN' ? 'Confirm receipt before deliberately resending.' : 'Review employee access or document status.'}`
-                        : ''}
-                    </Typography>
-                  </Stack>
-                ))}
-              </AccordionDetails>
-            </Accordion>
-          )}
-          {canReadDocument && !!versions.currentData?.length && (
-            <Accordion disableGutters elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
-              <AccordionSummary expandIcon={<ExpandMore />}>
-                <Typography variant="subtitle2">Document versions</Typography>
-              </AccordionSummary>
-              <AccordionDetails>
-                {versions.currentData.map((version) => (
-                  <Stack
-                    key={version.id}
-                    direction="row"
-                    spacing={1}
-                    alignItems="center"
-                    sx={{ py: 1 }}
-                  >
-                    <Box flex={1}>
-                      <Typography variant="body2">
-                        Revision {version.revision} ·{' '}
-                        {documentStatusKnown
-                          ? version.isCurrent
-                            ? 'Current'
-                            : 'Replaced'
-                          : unknownDocumentStatus}{' '}
-                        · {formatPayslipIssueDate(version.issuedAt, true)}
-                      </Typography>
-                      {version.replacementReason && (
-                        <Typography variant="body2" color="text.secondary">
-                          {version.replacementReason}
-                        </Typography>
-                      )}
-                    </Box>
-                    <Button
-                      size="small"
-                      disabled={displayedDocument?.id === version.id}
-                      onClick={() => {
-                        if (selection)
-                          setViewedVersion({ selection: selection.key, id: version.id });
-                      }}
-                    >
-                      View
-                    </Button>
-                  </Stack>
-                ))}
-              </AccordionDetails>
-            </Accordion>
-          )}
+          {canReadDocument && <PayslipHistory {...documents} />}
         </>
       )}
       {canReadDocument && action && (
