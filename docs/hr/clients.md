@@ -140,7 +140,7 @@ Use these expectations when reviewing client behavior:
 | Payroll review, adjustment, or lock                    | Run payroll rows and salary slips                                                            |
 | Leave create, approve, reject, or cancel               | Leave lists, balances, HR dashboard, and payroll impact                                      |
 | Policy create, update, assignment, restore, or archive | Policy workspace, impact, audit, effective preview, and dependent payroll or attendance data |
-| Teacher performance pilot mutation | Refetch active pilot queries, with no persistent case cache |
+| Teacher performance pilot mutation | Refresh the active account's pilot queries on success, loss of access or revision conflict. Keep an unconfirmed draft open on a transient failure. |
 
 Pilot dialogs wait for their affected record or roster query to refresh after a successful save.
 Dependent write actions stay disabled during a refresh so the next dialog opens with the latest revision.

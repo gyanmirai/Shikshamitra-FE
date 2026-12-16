@@ -12,6 +12,8 @@ audience: humans-and-agents
 
 Run the HR menu and pilot permission tests with the frontend typecheck and `npm run docs:hr:check`.
 Run `e2e/hr/teacher-performance-pilot.guest.spec.ts` against a loopback frontend with the spec's synthetic session and API fixtures.
+The duplicate-submit journey checks that a second form submission cannot start a concurrent command and that an unchanged retry reuses its request ID.
+Run `src/redux/hr/teacher-performance-pilot-api.test.ts` to check session ownership, pagination and refresh behavior after a failed write.
 The browser checks cover the retired review redirect, teacher goal proposal, Gujarati reflection guidance, open-view access revocation, a prescribed CPD contribution, and the exact cohort management entry point.
 The synthetic pilot journeys use phone, tablet and desktop viewport widths.
 For the PostgreSQL browser journey, start the [TeacherPerformancePilotBrowser project](https://github.com/gyanmirai/Shikshamitra-BE/tree/main/test/browser/teacher-performance-pilot) from the backend repository with `TEACHER_PILOT_TEST_POSTGRES` pointing at the migrated disposable loopback test database.

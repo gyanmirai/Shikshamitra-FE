@@ -54,6 +54,8 @@ async function mockWorkspace(page: Page, catalogueDelay = 0, grantedPermissions 
       };
     else if (pathname.includes('user-scope-hierarchy'))
       body = { userId: user, isAdmin: true, accessibleHierarchy: [] };
+    else if (pathname.endsWith('/me/preferences'))
+      body = { toast: { position: 'bottom-end', displayTimeMs: 5000, buttonMode: 'ok-and-cancel' } };
     else if (pathname.endsWith('/hr/school-cpd/access'))
       body = {
         own: false,
