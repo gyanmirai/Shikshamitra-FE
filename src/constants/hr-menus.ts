@@ -146,6 +146,7 @@ export const hrPermissions = {
     root: `${defaultModulePermissionName}${defaultHrPermissionName}Payroll`,
     overview: `${defaultHrPermissionName}PayrollManagement.Overview`,
     dashboard: `${defaultHrPermissionName}PayrollManagement.Dashboard`,
+    dashboardView: `${defaultHrPermissionName}PayrollManagement.Dashboard.View`,
     runPayroll: `${defaultHrPermissionName}PayrollManagement.RunPayroll`,
     runPayrollLock: `${defaultHrPermissionName}PayrollManagement.RunPayroll.Lock`,
     runPayrollSubmit: `${defaultHrPermissionName}PayrollManagement.RunPayroll.Submit`,
