@@ -77,11 +77,11 @@ function editValues(operation: GrowthOperation, record: GrowthPlan): Record<stri
   return {};
 }
 
-export function TeacherPilotGrowth({ paused }: { paused: boolean }) {
+export function TeacherPilotGrowth({ paused, owner }: { paused: boolean; owner: string }) {
   const [page, setPage] = useState(firstPilotPage);
   const [selected, setSelected] = useState<string>();
   const [operation, setOperation] = useState<GrowthOperation>();
-  const query = useGetTeacherGrowthPlansQuery(page, freshPilotQuery);
+  const query = useGetTeacherGrowthPlansQuery({ owner, ...page }, freshPilotQuery);
   const [write] = useWriteTeacherPilotMutation();
   if (query.isError) return <PilotQueryError error={query.error} retry={query.refetch} />;
   const rows = query.currentData?.items ?? [];
@@ -92,7 +92,7 @@ export function TeacherPilotGrowth({ paused }: { paused: boolean }) {
     <Stack spacing={2}>
       <PilotTable
         id="teacher-pilot-growth" columns={columns} rows={rows} total={query.currentData?.totalCount ?? 0}
-        page={page} setPage={setPage} loading={query.isLoading}
+        page={page} setPage={setPage} loading={query.isFetching && !query.currentData}
         empty="No coaching assignments are available in your scope."
         onRow={(row) => { setSelected(row.memberId); setOperation(undefined); }}
       />
@@ -129,8 +129,8 @@ export function TeacherPilotGrowth({ paused }: { paused: boolean }) {
           key={`${active.memberId}:${operation}`}
           title={flow.title} fields={flow.fields} initial={editValues(operation, active)} submitLabel={flow.action}
           close={() => setOperation(undefined)}
-          refreshAfterSave={query.refetch}
           submit={(values, requestId) => write({
+            owner,
             path: `/growth/${active.memberId}/transition`, method: 'POST',
             body: { requestId, expectedRevision: active.revision, mentorRevision: active.mentorRevision,
               operation, text: values.text, action: values.action, support: values.support, date: values.date || null },

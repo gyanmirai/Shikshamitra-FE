@@ -21,18 +21,18 @@ const memberColumns: IColumn[] = [
   { id: 'closed', label: 'Enrollment', render: (closed: boolean) => closed ? 'Closed' : 'Active' },
 ];
 
-function CohortForm({ cohort, cpd, close, refresh }: {
+function CohortForm({ owner, cohort, cpd, close }: {
   cohort: PilotCohort | null;
   cpd: boolean;
   close: () => void;
-  refresh: () => Promise<unknown>;
+  owner: string;
 }) {
-  const years = useGetTeacherPilotYearsQuery(undefined, freshPilotQuery);
+  const years = useGetTeacherPilotYearsQuery(owner, freshPilotQuery);
   const initialYear = cohort?.academicYearId;
   const [search, setSearch] = useState('');
   const [write] = useWriteTeacherPilotMutation();
   const staff = useGetTeacherPilotStaffQuery(initialYear && cpd
-    ? { academicYearId: initialYear, search } : skipToken, freshPilotQuery);
+    ? { owner, academicYearId: initialYear, search } : skipToken, freshPilotQuery);
   const officerOptions = (staff.currentData?.items ?? []).map((person) => ({ value: person.userId, label: person.name.trim() || person.code }));
   if (cohort?.worksheetOfficerUserId && !officerOptions.some((person) => person.value === cohort.worksheetOfficerUserId)) {
     officerOptions.unshift({ value: cohort.worksheetOfficerUserId, label: 'Current worksheet officer' });
@@ -65,8 +65,7 @@ function CohortForm({ cohort, cpd, close, refresh }: {
         worksheetReference: cohort?.worksheetReference ?? '', worksheetOfficerUserId: cohort?.worksheetOfficerUserId ?? '',
       }}
       close={close}
-      refreshAfterSave={refresh}
-      submit={(values, requestId) => write({ method: 'PUT', path: '/cohort',
+      submit={(values, requestId) => write({ owner, method: 'PUT', path: '/cohort',
         body: { ...values, requestId, expectedRevision: cohort?.revision ?? 0, worksheetOfficerUserId: values.worksheetOfficerUserId || null },
       }).unwrap()}
     >
@@ -80,18 +79,18 @@ function CohortForm({ cohort, cpd, close, refresh }: {
   );
 }
 
-function EnrollmentForm({ cohort, member, close, refresh }: {
+function EnrollmentForm({ owner, cohort, member, close }: {
   cohort: PilotCohort;
   member?: PilotMember;
   close: () => void;
-  refresh: () => Promise<unknown>;
+  owner: string;
 }) {
   const [teacherSearch, setTeacherSearch] = useState('');
   const [mentorSearch, setMentorSearch] = useState('');
   const [write] = useWriteTeacherPilotMutation();
   const teacherOptions = useGetTeacherPilotStaffQuery(member
-    ? skipToken : { academicYearId: cohort.academicYearId, search: teacherSearch }, freshPilotQuery);
-  const mentorOptions = useGetTeacherPilotStaffQuery({ academicYearId: cohort.academicYearId, search: mentorSearch }, freshPilotQuery);
+    ? skipToken : { owner, academicYearId: cohort.academicYearId, search: teacherSearch }, freshPilotQuery);
+  const mentorOptions = useGetTeacherPilotStaffQuery({ owner, academicYearId: cohort.academicYearId, search: mentorSearch }, freshPilotQuery);
   const staffChoices = (query: typeof mentorOptions) => (query.isError ? [] : query.currentData?.items ?? [])
     .map((person) => ({ value: person.id, label: [person.name.trim(), person.code].filter(Boolean).join(' · ') }));
   const fields: PilotField[] = [{ name: 'mentorEmployeeId', label: 'Mentor', options: staffChoices(mentorOptions), required: true }];
@@ -101,8 +100,8 @@ function EnrollmentForm({ cohort, member, close, refresh }: {
     <PilotFormDialog
       title={member ? 'Reassign Mentor' : 'Enroll Teacher'} fields={fields} initial={{}}
       submitLabel={member ? 'Reassign mentor' : 'Enroll teacher'} close={close}
-      refreshAfterSave={refresh}
       submit={(values, requestId) => write({
+        owner,
         method: 'POST', path: member ? `/cohort/members/${member.id}/reassign-mentor` : '/cohort/members',
         body: { ...values, requestId, expectedRevision: member?.revision ?? cohort.revision },
       }).unwrap()}
@@ -117,12 +116,12 @@ function EnrollmentForm({ cohort, member, close, refresh }: {
   );
 }
 
-function PilotSetupContent({ paused, cpd }: { paused: boolean; cpd: boolean }) {
+function PilotSetupContent({ owner, paused, cpd }: { owner: string; paused: boolean; cpd: boolean }) {
   const [page, setPage] = useState(firstPilotPage);
   const [selected, setSelected] = useState('');
   const [form, setForm] = useState<'cohort' | 'enroll' | 'reassign' | 'close'>();
-  const cohortQuery = useGetTeacherPilotCohortQuery(undefined, freshPilotQuery);
-  const members = useGetTeacherPilotMembersQuery(cohortQuery.currentData ? page : skipToken, freshPilotQuery);
+  const cohortQuery = useGetTeacherPilotCohortQuery(owner, freshPilotQuery);
+  const members = useGetTeacherPilotMembersQuery(cohortQuery.currentData ? { owner, ...page } : skipToken, freshPilotQuery);
   const [write] = useWriteTeacherPilotMutation();
   if (cohortQuery.isError) return <PilotQueryError error={cohortQuery.error} retry={cohortQuery.refetch} />;
   if (cohortQuery.isLoading) return <LinearProgress aria-label="Loading pilot cohort" />;
@@ -156,7 +155,7 @@ function PilotSetupContent({ paused, cpd }: { paused: boolean; cpd: boolean }) {
       {cohort && !members.isError && (
         <PilotTable id="teacher-pilot-members" columns={memberColumns} rows={rows}
           total={members.currentData?.totalCount ?? 0} page={page} setPage={setPage}
-          loading={members.isLoading} empty="No teachers have been enrolled."
+          loading={members.isFetching && !members.currentData} empty="No teachers have been enrolled."
           onRow={(row) => { setSelected(row.id); close(); }}
         />
       )}
@@ -165,13 +164,12 @@ function PilotSetupContent({ paused, cpd }: { paused: boolean; cpd: boolean }) {
         <Button variant="outlined" disabled={members.isFetching} onClick={() => setForm('reassign')}>Reassign mentor</Button>
         <Button variant="outlined" disabled={members.isFetching} onClick={() => setForm('close')}>Close enrollment</Button>
       </Stack>}
-      {!paused && form === 'cohort' && <CohortForm cohort={cohort} cpd={cpd} close={close} refresh={cohortQuery.refetch} />}
+      {!paused && form === 'cohort' && <CohortForm owner={owner} cohort={cohort} cpd={cpd} close={close} />}
       {!paused && cohort && (form === 'enroll' || (member && form === 'reassign')) &&
-        <EnrollmentForm cohort={cohort} member={form === 'reassign' ? member : undefined} close={close}
-          refresh={form === 'reassign' ? members.refetch : () => Promise.all([cohortQuery.refetch(), members.refetch()])} />}
+        <EnrollmentForm owner={owner} cohort={cohort} member={form === 'reassign' ? member : undefined} close={close} />}
       {!paused && member && form === 'close' && (
-        <PilotFormDialog title="Close Enrollment" initial={{}} fields={[]} close={close} submitLabel="Close enrollment" refreshAfterSave={members.refetch}
-          submit={(_values, requestId) => write({ method: 'POST', path: `/cohort/members/${member.id}/close`,
+        <PilotFormDialog title="Close Enrollment" initial={{}} fields={[]} close={close} submitLabel="Close enrollment"
+          submit={(_values, requestId) => write({ owner, method: 'POST', path: `/cohort/members/${member.id}/close`,
             body: { requestId, expectedRevision: member.revision } }).unwrap()}>
           <Alert severity="warning">Closing enrollment stops new work for this teacher and revokes their mentor’s access.</Alert>
         </PilotFormDialog>
@@ -183,7 +181,7 @@ function PilotSetupContent({ paused, cpd }: { paused: boolean; cpd: boolean }) {
 export default function TeacherPilotSetup() {
   return (
     <PilotPageFrame title="Pilot Setup" description="Configure the school cohort, teacher prompts, and mentor assignments.">
-      {(context) => <PilotSetupContent paused={context.paused} cpd={context.cpd} />}
+      {(context, owner) => <PilotSetupContent owner={owner} paused={context.paused} cpd={context.cpd} />}
     </PilotPageFrame>
   );
 }

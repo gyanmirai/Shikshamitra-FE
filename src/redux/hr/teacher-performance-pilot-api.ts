@@ -108,7 +108,8 @@ export interface CpdWorksheet {
 export interface PilotPage { skipCount: number; maxResultCount: number }
 interface Page<T> { totalCount: number; items: T[] }
 interface CommandResult { id: string; appliedRevision: number; replayed: boolean }
-interface PilotWrite {
+interface PilotScope { owner: string }
+interface PilotWrite extends PilotScope {
   path: string;
   method: 'PUT' | 'POST';
   body: { requestId: string; expectedRevision: number } & Record<string, unknown>;
@@ -116,50 +117,56 @@ interface PilotWrite {
 
 const root = '/hr/professional-management/pilot';
 const tag = 'TeacherPerformancePilot';
+const pilotTag = (owner: string) => ({ type: tag, id: owner } as const);
 
 export const teacherPilotApi = api.enhanceEndpoints({ addTagTypes: [tag] }).injectEndpoints({
   endpoints: (builder) => ({
-    getTeacherPilotContext: builder.query<PilotContext, void>({
-      query: () => `${root}/context`,
-      providesTags: [tag],
+    getTeacherPilotContext: builder.query<PilotContext, string>({
+      query: (expectedSessionOwner) => ({ url: `${root}/context`, expectedSessionOwner }),
+      providesTags: (_result, _error, owner) => [pilotTag(owner)],
       keepUnusedDataFor: 0,
     }),
-    getTeacherPilotCohort: builder.query<PilotCohort | null, void>({
-      query: () => `${root}/cohort`,
-      providesTags: [tag],
+    getTeacherPilotCohort: builder.query<PilotCohort | null, string>({
+      query: (expectedSessionOwner) => ({ url: `${root}/cohort`, expectedSessionOwner }),
+      providesTags: (_result, _error, owner) => [pilotTag(owner)],
       keepUnusedDataFor: 0,
     }),
-    getTeacherPilotYears: builder.query<PilotYear[], void>({
-      query: () => `${root}/cohort/years`,
+    getTeacherPilotYears: builder.query<PilotYear[], string>({
+      query: (expectedSessionOwner) => ({ url: `${root}/cohort/years`, expectedSessionOwner }),
       keepUnusedDataFor: 0,
     }),
-    getTeacherPilotStaff: builder.query<Page<PilotEmployee>, { academicYearId: string; search: string }>({
-      query: (params) => ({ url: `${root}/cohort/employee-options`, params }),
+    getTeacherPilotStaff: builder.query<Page<PilotEmployee>, PilotScope & { academicYearId: string; search: string }>({
+      query: ({ owner, ...params }) => ({ url: `${root}/cohort/employee-options`, params, expectedSessionOwner: owner }),
       keepUnusedDataFor: 0,
     }),
-    getTeacherPilotMembers: builder.query<Page<PilotMember>, PilotPage>({
-      query: (params) => ({ url: `${root}/cohort/members`, params }),
-      providesTags: [tag],
+    getTeacherPilotMembers: builder.query<Page<PilotMember>, PilotScope & PilotPage>({
+      query: ({ owner, ...params }) => ({ url: `${root}/cohort/members`, params, expectedSessionOwner: owner }),
+      providesTags: (_result, _error, { owner }) => [pilotTag(owner)],
       keepUnusedDataFor: 0,
     }),
-    getTeacherGrowthPlans: builder.query<Page<GrowthPlan>, PilotPage>({
-      query: (params) => ({ url: `${root}/growth`, params }),
-      providesTags: [tag],
+    getTeacherGrowthPlans: builder.query<Page<GrowthPlan>, PilotScope & PilotPage>({
+      query: ({ owner, ...params }) => ({ url: `${root}/growth`, params, expectedSessionOwner: owner }),
+      providesTags: (_result, _error, { owner }) => [pilotTag(owner)],
       keepUnusedDataFor: 0,
     }),
-    getTeacherCpdClaims: builder.query<Page<CpdClaim>, PilotPage & { verify: boolean }>({
-      query: (params) => ({ url: `${root}/cpd/claims`, params }),
-      providesTags: [tag],
+    getTeacherCpdClaims: builder.query<Page<CpdClaim>, PilotScope & PilotPage & { verify: boolean }>({
+      query: ({ owner, ...params }) => ({ url: `${root}/cpd/claims`, params, expectedSessionOwner: owner }),
+      providesTags: (_result, _error, { owner }) => [pilotTag(owner)],
       keepUnusedDataFor: 0,
     }),
-    getTeacherCpdWorksheet: builder.query<CpdWorksheet, void>({
-      query: () => `${root}/cpd/worksheet`,
-      providesTags: [tag],
+    getTeacherCpdWorksheet: builder.query<CpdWorksheet, string>({
+      query: (expectedSessionOwner) => ({ url: `${root}/cpd/worksheet`, expectedSessionOwner }),
+      providesTags: (_result, _error, owner) => [pilotTag(owner)],
       keepUnusedDataFor: 0,
     }),
     writeTeacherPilot: builder.mutation<CommandResult, PilotWrite>({
-      query: ({ path, method, body }) => ({ url: `${root}${path}`, method, body }),
-      invalidatesTags: [tag],
+      query: ({ owner, path, method, body }) => ({ url: `${root}${path}`, method, body, expectedSessionOwner: owner }),
+      // Recheck revoked access and conflicts. A transient write failure must not
+      // also replace the open editor with a failed background read.
+      invalidatesTags: (_result, error, { owner }) =>
+        !error || error.status === 403 || error.status === 404 || error.status === 409
+          ? [pilotTag(owner)]
+          : [],
     }),
   }),
 });
