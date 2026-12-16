@@ -91,7 +91,7 @@ vi.mock('input-otp', () => ({
 }));
 vi.mock('src/redux/hr/work-shifts-api', () => ({
   useGetWorkShiftOptionsQuery: () => ({
-    data: { today: '2026-11-02', items: [{ id: 'shift', name: 'Day shift' }] },
+    data: { today: '2026-11-02', items: [{ id: 'shift', shiftName: 'Day shift' }] },
     isLoading: false,
   }),
 }));
