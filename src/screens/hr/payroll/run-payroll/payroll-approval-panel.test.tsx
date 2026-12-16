@@ -11,6 +11,9 @@ import { render, screen, within, fireEvent } from '@testing-library/react';
 import { PayrollApprovalPanel } from './payroll-approval-panel';
 
 const mocks = vi.hoisted(() => ({
+  detail: undefined as PayrollBatch | undefined,
+  refreshing: false,
+  resolving: false,
   batches: [] as PayrollBatch[],
   sectionSubmit: vi.fn(),
   submit: vi.fn(),
@@ -21,20 +24,28 @@ const mocks = vi.hoisted(() => ({
 vi.mock('src/redux/runPayroll/payroll-approval-api', () => ({
   usePayrollSubmissionsQuery: () => ({ currentData: mocks.batches }),
   usePayrollSubmissionQuery: (id: string) => {
-    const submission = mocks.batches.find((batch) => batch.id === id);
-    return { currentData: submission && { submission, items: [{
-        employeeId: 'staff-1',
-        employeeName: 'Test Staff',
-        employeeIdentifier: 'QA01',
-        payableDays: 22,
-        totalEarnings: 52_000,
-        totalDeduction: 2_000,
-        netPay: 50_000,
-      }] } };
+    const submission = mocks.detail ?? mocks.batches.find((batch) => batch.id === id);
+    return {
+      isFetching: mocks.refreshing,
+      currentData: submission && {
+        submission,
+        items: [
+          {
+            employeeId: 'staff-1',
+            employeeName: 'Test Staff',
+            employeeIdentifier: 'QA01',
+            payableDays: 22,
+            totalEarnings: 52_000,
+            totalDeduction: 2_000,
+            netPay: 50_000,
+          },
+        ],
+      },
+    };
   },
   useSubmitPayrollMutation: () => [mocks.submit, { isLoading: false }],
   useSubmitPayrollSectionReviewsMutation: () => [mocks.sectionSubmit, { isLoading: false }],
-  useResolvePayrollSubmissionMutation: () => [mocks.resolve, { isLoading: false }],
+  useResolvePayrollSubmissionMutation: () => [mocks.resolve, { isLoading: mocks.resolving }],
 }));
 
 vi.mock('src/components/customDialog', () => ({
@@ -68,7 +79,7 @@ const pending: PayrollBatch = {
 
 const theme = createTheme(defaultSettings);
 
-function panel(canSubmit = false, version = 7) {
+function panel(canSubmit = false, version = 7, netPay = 50_000) {
   return (
     <ThemeProvider theme={theme}>
       <PayrollApprovalPanel
@@ -79,7 +90,7 @@ function panel(canSubmit = false, version = 7) {
           approverId: null,
           allowSelfFinalization: false,
         }}
-        selection={{ previewRunId: 'run-1', employeeIds: ['staff-1'], netPay: 50_000 }}
+        selection={{ previewRunId: 'run-1', employeeIds: ['staff-1'], netPay }}
         canSubmit={canSubmit}
         canSelfFinalize={false}
         canExport={false}
@@ -96,6 +107,9 @@ function view(canSubmit = false) {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.batches = [pending];
+  mocks.detail = undefined;
+  mocks.refreshing = false;
+  mocks.resolving = false;
   mocks.sectionSubmit.mockReturnValue({ unwrap: () => Promise.resolve([pending]) });
   mocks.resolve.mockReturnValue({
     unwrap: () => Promise.resolve({ ...pending, state: 'Reviewed' }),
@@ -171,4 +185,104 @@ it('blocks an open handoff when the workflow settings change', async () => {
   expect(screen.getByText(/Approval settings changed/)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Confirm and send' })).toBeDisabled();
   expect(mocks.sectionSubmit).not.toHaveBeenCalled();
+});
+
+async function openReturn() {
+  const ui = view();
+  await userEvent.click(screen.getByRole('button', { name: /Section review batches/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Return to HR' }));
+  const dialog = within(screen.getByRole('dialog'));
+  return {
+    ...ui,
+    reason: dialog.getByLabelText(/Reason/),
+    action: dialog.getByRole('button', { name: 'Return to HR' }),
+  };
+}
+
+it('rechecks the current total and submit permission before sending a section review', async () => {
+  const ui = view(true);
+  await userEvent.click(screen.getByRole('button', { name: 'Send for section review' }));
+  const confirm = screen.getByRole('button', { name: 'Confirm and send' });
+  ui.rerender(panel(true, 7, 51_000));
+  expect(confirm).toBeDisabled();
+  ui.rerender(panel(false));
+  expect(confirm).toBeDisabled();
+  expect(mocks.sectionSubmit).not.toHaveBeenCalled();
+});
+
+it('preserves the draft while refreshing and stops a revoked action or a changed workflow', async () => {
+  const { rerender, reason, action } = await openReturn();
+  fireEvent.change(reason, { target: { value: 'Review hours' } });
+  mocks.refreshing = true;
+  rerender(panel());
+  expect(action).toBeDisabled();
+  mocks.refreshing = false;
+  rerender(panel());
+  expect(action).toBeEnabled();
+  expect(reason).toHaveValue('Review hours');
+  rerender(panel(false, 8));
+  expect(action).toBeDisabled();
+  mocks.detail = { ...pending, allowedActions: ['review'] };
+  rerender(panel());
+  expect(action).toBeDisabled();
+  expect(screen.getByText(/action is no longer available/)).toBeVisible();
+  fireEvent.click(action);
+  expect(mocks.resolve).not.toHaveBeenCalled();
+});
+
+it('rejects missing or stale list entries even if the cached detail still allows return', async () => {
+  const { rerender, reason, action } = await openReturn();
+  fireEvent.change(reason, { target: { value: 'Review hours' } });
+  mocks.detail = pending;
+  mocks.batches = [{ ...pending, isStale: true }];
+  rerender(panel());
+  expect(action).toBeDisabled();
+  mocks.batches = [];
+  rerender(panel());
+  expect(action).toBeDisabled();
+  expect(mocks.resolve).not.toHaveBeenCalled();
+});
+
+it('requires meaningful reasons and locks both the draft and confirmation during a decision', async () => {
+  const { rerender, reason, action } = await openReturn();
+  fireEvent.change(reason, { target: { value: '   ' } });
+  expect(action).toBeDisabled();
+  fireEvent.change(reason, { target: { value: 'Review days' } });
+  mocks.resolving = true;
+  rerender(panel());
+  expect(reason).toBeDisabled();
+  expect(action).toBeDisabled();
+  fireEvent.click(action);
+  expect(mocks.resolve).not.toHaveBeenCalled();
+});
+
+it('replays an exact retry but gives a corrected return reason a new command key', async () => {
+  mocks.resolve.mockReturnValue({ unwrap: () => Promise.reject(new Error('Connection lost')) });
+  const { reason, action } = await openReturn();
+  const attempt = async (value: string) => {
+    fireEvent.change(reason, { target: { value } });
+    await userEvent.click(action);
+  };
+  await attempt('Review days');
+  await attempt(' Review days ');
+  await attempt('Correct payable days');
+  const [first, retry, corrected] = mocks.resolve.mock.calls.map(([request]) => request);
+  expect(first.commandKey).toBeTruthy();
+  expect(retry).toEqual(first);
+  expect(corrected.commandKey).not.toEqual(first.commandKey);
+  expect(corrected.reason).toBe('Correct payable days');
+});
+
+it('resends the exact handoff key after a failed attempt', async () => {
+  mocks.sectionSubmit.mockReturnValueOnce({
+    unwrap: () => Promise.reject(new Error('Connection lost')),
+  });
+  view(true);
+  await userEvent.click(screen.getByRole('button', { name: 'Send for section review' }));
+  const confirm = screen.getByRole('button', { name: 'Confirm and send' });
+  await userEvent.click(confirm);
+  await userEvent.click(confirm);
+  expect(mocks.sectionSubmit.mock.calls[0][0].commandKey).toBeTruthy();
+  expect(mocks.sectionSubmit.mock.calls[1]).toEqual(mocks.sectionSubmit.mock.calls[0]);
+  expect(mocks.onSubmitted).toHaveBeenCalledOnce();
 });

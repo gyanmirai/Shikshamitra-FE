@@ -630,6 +630,7 @@
             "Confirm the reviewed rows, the payroll month and the approval mode your school uses.",
             "For payroll approval, use Send for approval. The designated approver opens Approval batches, reviews the exact staff and amounts, then uses the available confirmation or return action.",
             "For section review, use Send for section review and review Section review batches. The section reviewer can mark the batch reviewed or return it with a reason.",
+            "Wait for any batch refresh to finish. If the figures, approval settings or available actions change, close the confirmation and check the latest batch before deciding.",
             "Where HR locking applies, select eligible reviewed rows and use Lock Reviewed. Read each blocker before confirming. If you have authority to override an outstanding or returned section review, enter the required reason.",
             "Check the finalized staff count and investigate any rows still pending. Open Monthly Payslips to confirm the issued documents for successful rows."
           ],
@@ -637,6 +638,8 @@
           "sources": [
             "src/screens/hr/payroll/run-payroll/runPayroll.tsx",
             "src/screens/hr/payroll/run-payroll/payroll-approval-panel.tsx",
+            "src/screens/hr/payroll/run-payroll/payroll-approval-confirmations.tsx",
+            "src/screens/hr/payroll/run-payroll/payroll-approval-guards.ts",
             "src/screens/hr/payroll/setting/payroll-approval-workflow.tsx",
             "docs/hr/workflows.md"
           ],

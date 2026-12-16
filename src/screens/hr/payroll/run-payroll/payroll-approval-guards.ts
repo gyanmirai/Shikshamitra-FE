@@ -1,0 +1,122 @@
+import type {
+  PayrollBatch,
+  PayrollMonth,
+  PayrollBatchAction,
+  PayrollApprovalSettings,
+} from 'src/redux/runPayroll/payroll-approval-api';
+
+export const actionLabels: Record<PayrollBatchAction, string> = {
+  finalize: 'Finalize batch',
+  withdraw: 'Withdraw batch',
+  return: 'Return to HR',
+  'return-stale': 'Return for fresh review',
+  review: 'Mark section reviewed',
+};
+
+export type Selection = {
+  employeeIds: string[];
+  previewRunId: string;
+  netPay: number;
+};
+
+export type ApprovalContext = {
+  period: PayrollMonth;
+  settings: PayrollApprovalSettings;
+};
+
+export type Handoff = ApprovalContext & {
+  selection: Selection;
+  selfFinalize: boolean;
+};
+
+export type Decision = ApprovalContext & {
+  action: PayrollBatchAction;
+  batch: PayrollBatch;
+};
+
+export type SubmitAccess = {
+  canSubmit: boolean;
+  canSelfFinalize: boolean;
+};
+
+export function canHandoff(
+  settings: PayrollApprovalSettings,
+  access: SubmitAccess,
+  selfFinalize: boolean
+) {
+  if (!access.canSubmit) return false;
+  if (settings.mode === 'SectionReview') return !selfFinalize;
+  if (settings.mode !== 'Active') return false;
+  return selfFinalize
+    ? settings.allowSelfFinalization && access.canSelfFinalize
+    : Boolean(settings.approverId);
+}
+
+function contextChanged(snapshot: ApprovalContext, current: ApprovalContext) {
+  return (
+    snapshot.period.month !== current.period.month ||
+    snapshot.period.academicYearId !== current.period.academicYearId ||
+    snapshot.settings.mode !== current.settings.mode ||
+    snapshot.settings.version !== current.settings.version
+  );
+}
+
+export function handoffWarning(
+  send: Handoff,
+  current: ApprovalContext & SubmitAccess,
+  selection: Selection | null
+) {
+  if (contextChanged(send, current) || send.settings.approverId !== current.settings.approverId) {
+    return 'Approval settings changed. Close this confirmation and start the handoff again.';
+  }
+  if (!canHandoff(current.settings, current, send.selfFinalize)) {
+    return 'This handoff is no longer available. Close this confirmation and review payroll.';
+  }
+  const approved = send.selection;
+  if (
+    !selection ||
+    approved.previewRunId !== selection.previewRunId ||
+    approved.netPay !== selection.netPay ||
+    approved.employeeIds.length !== selection.employeeIds.length ||
+    approved.employeeIds.some((id, index) => id !== selection.employeeIds[index])
+  ) {
+    return 'The payroll selection changed. Close this confirmation and review the selected staff.';
+  }
+  return undefined;
+}
+
+export function matchesBatch(batch: PayrollBatch, other?: PayrollBatch) {
+  return (
+    batch.id === other?.id &&
+    batch.version === other.version &&
+    batch.state === other.state &&
+    batch.isStale === other.isStale &&
+    batch.staffCount === other.staffCount &&
+    batch.netPay === other.netPay
+  );
+}
+
+export function decisionWarning(
+  decision: Decision,
+  context: ApprovalContext,
+  refreshing: boolean,
+  detail?: PayrollBatch,
+  summary?: PayrollBatch
+) {
+  if (refreshing) return 'Refreshing batch details. Wait for the latest figures.';
+  if (contextChanged(decision, context)) {
+    return 'Approval settings changed. Close this confirmation and review the batch again.';
+  }
+  const { batch, action } = decision;
+  if (!matchesBatch(batch, detail) || !matchesBatch(batch, summary)) {
+    return 'Batch changed or is unavailable. Close this confirmation and review the latest batch.';
+  }
+  if (
+    batch.state !== 'Pending' ||
+    !detail?.allowedActions.includes(action) ||
+    !summary?.allowedActions.includes(action)
+  ) {
+    return 'This action is no longer available. Close this confirmation and review the batch.';
+  }
+  return undefined;
+}
