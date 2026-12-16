@@ -670,6 +670,72 @@ test('recovers the result of a committed lock after its response is lost', async
   expect(clicks).toBe(1);
 });
 
+test('keeps incomplete and mismatched lock results pending until the receipt accounts for the selection', async ({ page }) => {
+  let operationId = '';
+  let writes = 0;
+  let lookups = 0;
+  const previewStarts: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/api/payroll/run/previews'))
+      previewStarts.push(request.url());
+  });
+  await page.route('**/api/payroll/run', async (route) => {
+    writes += 1;
+    ({ operationId } = route.request().postDataJSON());
+    await route.fulfill({ json: { employeesProcessed: 1 } });
+  });
+  await page.route('**/api/payroll/run/locks/*', async (route) => {
+    expect(route.request().url()).toContain(operationId);
+    lookups += 1;
+    await route.fulfill({
+      json: {
+        employeesProcessed: lookups === 1 ? 2 : 1,
+        employeesFailed: 0,
+        message: 'Confirmed payroll receipt.',
+      },
+    });
+  });
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&previewRunId=run-1&actor=section-hr');
+  await page.getByRole('checkbox', { name: 'Select payroll for Asha Rao' }).check();
+  const lock = page.getByRole('button', { name: 'Lock Reviewed', exact: true });
+  await lock.click();
+  await page.getByRole('dialog', { name: 'Lock Reviewed Payroll Rows' })
+    .getByRole('button', { name: /Yes, lock reviewed|Lock reviewed payroll/ }).click();
+  const check = page.getByRole('button', { name: 'Check lock result' });
+  await expect(check).toBeEnabled();
+  await expect(lock).toBeDisabled();
+  await expect(page.getByText('Confirmed payroll receipt.')).toHaveCount(0);
+  await check.click();
+  await expect(page.getByText('Confirmed payroll receipt.')).toBeVisible();
+  await expect(check).toHaveCount(0);
+  expect(lookups).toBe(2);
+  expect(previewStarts).toHaveLength(0);
+  expect(writes).toBe(1);
+});
+
+test('checking an unresolved lock reads the register without generating a preview', async ({ page }) => {
+  let starts = 0;
+  let reads = 0;
+  await page.route('**/api/payroll/run', (route) => route.abort('failed'));
+  await page.route('**/api/payroll/run/locks/*', async (route) => {
+    reads += 1;
+    await route.fulfill({ status: 404 });
+  });
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/api/payroll/run/previews')) starts += 1;
+  });
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&previewRunId=run-1&actor=section-hr');
+  await page.getByRole('checkbox', { name: 'Select payroll for Asha Rao' }).check();
+  await page.getByRole('button', { name: 'Lock Reviewed', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Lock Reviewed Payroll Rows' })
+    .getByRole('button', { name: /Yes, lock reviewed|Lock reviewed payroll/ }).click();
+  const check = page.getByRole('button', { name: 'Check lock result' });
+  await check.click();
+  await expect.poll(() => reads).toBe(2);
+  await expect(check).toBeEnabled();
+  expect(starts).toBe(0);
+});
+
 test('retries the exact lock when no receipt exists after a connection failure', async ({ page }) => {
   const attempts: unknown[] = [];
   await page.route('**/api/payroll/run/locks/*', (route) => route.fulfill({ status: 404 }));
