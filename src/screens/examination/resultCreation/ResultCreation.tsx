@@ -320,6 +320,7 @@ function AnalyticsCards({
 const ResultCreation = (_props: TabComponentType) => {
   const { permissions } = useSelector((state: RootState) => state.auth);
   const resultPermission = academicPermissions.examination.resultCreation;
+  const canViewReportCard = hasGrantedPermission(permissions, `${resultPermission}.View`);
   const canGenerate = hasGrantedPermission(permissions, `${resultPermission}.Generate`);
   const canPublish = hasGrantedPermission(permissions, `${resultPermission}.Publish`);
   const canFreeze = hasGrantedPermission(permissions, `${resultPermission}.Freeze`);
@@ -650,6 +651,7 @@ const ResultCreation = (_props: TabComponentType) => {
         <Box
           display="flex"
           flexWrap="wrap"
+          alignItems="center"
           sx={{
             borderRadius: '8px',
             bgcolor: 'background.paper',
@@ -666,7 +668,7 @@ const ResultCreation = (_props: TabComponentType) => {
             onChange={(val) => setClass(val as string)}
             labelKey="name"
             valueKey="id"
-            formControlProps={{ sx: { maxWidth: '248px', width: '100%' } }}
+            formControlProps={{ sx: { width: { xs: '100%', sm: 176 } } }}
           />
           <CustomSelect
             options={allDivision}
@@ -675,7 +677,7 @@ const ResultCreation = (_props: TabComponentType) => {
             onChange={(val) => setDivision(val as string)}
             labelKey="name"
             valueKey="id"
-            formControlProps={{ sx: { maxWidth: '248px', width: '100%' } }}
+            formControlProps={{ sx: { width: { xs: '100%', sm: 112 } } }}
             disabled={!classes}
           />
           <CustomSelect
@@ -688,10 +690,11 @@ const ResultCreation = (_props: TabComponentType) => {
             }}
             labelKey="label"
             valueKey="value"
-            formControlProps={{ sx: { maxWidth: '248px', width: '100%' } }}
+            formControlProps={{ sx: { width: { xs: '100%', sm: 164 } } }}
             disabled={!division || monthOptions.length === 0}
           />
           <Autocomplete
+            sx={{ width: { xs: '100%', sm: 224 } }}
             disabled={!division || !selectedMonth}
             loading={isExamLoading || isExamFetching}
             options={examOptions}
@@ -701,15 +704,7 @@ const ResultCreation = (_props: TabComponentType) => {
             onChange={(_event, newValue: any) => {
               setExamId(newValue?.examId || '');
             }}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Exam"
-                size="small"
-                fullWidth
-                sx={{ minWidth: '248px', width: '100%' }}
-              />
-            )}
+            renderInput={(params) => <TextField {...params} label="Exam" size="small" fullWidth />}
           />
           <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ ml: 'auto' }}>
             <Button
