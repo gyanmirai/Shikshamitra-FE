@@ -29,6 +29,7 @@ export default function RoomCreateManagement() {
   const form = useBoolean();
   const deletion = useRoomDeletion();
   const [selectedRoom, setSelectedRoom] = useState<IRoom | null>(null);
+  const [arrangingRooms, setArrangingRooms] = useState(false);
   const handleClose = () => {
     form.onFalse();
     setSelectedRoom(null);
@@ -50,7 +51,7 @@ export default function RoomCreateManagement() {
     >
       <CustomBreadcrumbs
         heading="Rooms"
-        description="Create and manage rooms for effective facility management."
+        description="Floors appear in the order set in Buildings. Open a floor to manage its rooms."
         links={[
           { name: 'Institute Setup', href: instituteSetupPaths.academicSetup },
           { name: 'Rooms & Buildings', href: instituteSetupPaths.roomsManagement.building },
@@ -63,6 +64,7 @@ export default function RoomCreateManagement() {
               <Button
                 variant="contained"
                 onClick={form.onTrue}
+                disabled={arrangingRooms}
                 startIcon={<Add />}
                 size="small"
                 sx={{
@@ -79,6 +81,7 @@ export default function RoomCreateManagement() {
         <RoomForm open={form} onClose={handleClose} editData={selectedRoom} />
       )}
       <RoomTable
+        onArrangingChange={setArrangingRooms}
         onDelete={canDelete ? deletion.requestDelete : undefined}
         onEdit={canWrite ? editRoom : undefined}
       />

@@ -38,3 +38,21 @@ Draft exam actions use **Manage plans**. Published exam actions use **View seati
 The published viewer lets users switch plan groups and rooms, inspect every final student assignment, and does not expose edit, reset, regroup, or repeat-publish controls.
 Manual allocation uses Room studio: an unassigned-student tray with search and an All students view, alongside a physical bench preview. The preview preserves uneven columns and saved seat numbers, provides zoom controls and seat menus, and uses the existing drag sensors and draft actions for placement, moving, swapping, removal and Undo/Redo. Reserved, disabled and overlapping-plan seats remain protected. Published room seating uses the same physical bench design in read-only mode, including combined simultaneous-plan occupants and zoom controls. Automatic previews retain their existing canvas.
 Publishing currently approves the plan but does not claim that student or parent messages were delivered.
+
+## Check exam progress before generating results
+
+In **Result Creation**, select the class, division, month, and exam, then open **Exam Progress**. Review the required and entered marks, recorded absences, medical or exempt entries, missing marks, pending review, and workflow status by subject. The totals count entries across subjects.
+
+With Marks Entry access, select **Open** in the **Marks Entry** column to go to that subject and exam in the selected academic scope.
+
+## Configure a class report card template
+
+Open **Academics → Examination → Settings → Report Card Templates**. Choose a class if you want to work with a different class from the one selected automatically. Choose **Add group** or use **Edit** in a group row. In the dialog, name the group, select and order its subjects, then choose **Submit** to save it to the class draft. To remove a group, choose **Remove** in its row and confirm.
+
+The table’s **Status** column shows each group’s state. New groups show **Draft**, edited groups show **Changes pending**, and groups that match the published template show **Published**. When the saved draft is ready, choose **Publish template** in the table’s **Actions** column and confirm. This publishes the entire template for the selected class. Choose **Publish without groups** to show each subject individually. Previously published report cards retain their saved format.
+
+## Preview and publish a report card
+
+In **Result Creation**, select **Report card demo** to preview a synthetic Class 9 term result. The demo includes a composite Science row, grades, and remarks, and can be printed.
+
+For an existing student result, open the student's **View** action and select **Report card**. Add optional remarks and select **Refresh preview** to review the updated card. If someone activates a new template while you review, refresh again before publishing. Your remarks stay in the form. Staff with publishing access can select **Publish report card** once the underlying result and paper entries are ready. Later previews and mobile downloads use the saved card. [Report card API](../../../Shikshamitra-BE/docs/modules/examination/api.md#report-card-pilot)

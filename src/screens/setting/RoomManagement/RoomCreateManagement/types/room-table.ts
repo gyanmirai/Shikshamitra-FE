@@ -9,12 +9,15 @@ export interface RoomTableActions {
   onDelete?: (room: IRoom, params: RoomListParams) => void;
 }
 
+export interface RoomFloorOption {
+  id: string;
+  floorName?: string;
+  floorNo?: string | number;
+  roomCount?: number;
+}
+
 export interface RoomBuildingOption {
   id: string;
   buildingName: string;
-  floors?: Array<{
-    id: string;
-    floorName?: string;
-    floorNo?: string | number;
-  }>;
+  floors?: RoomFloorOption[];
 }

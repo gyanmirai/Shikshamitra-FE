@@ -6,7 +6,18 @@ in DESIGN.md now route here. Reuse this guide rather than adding another tab rul
 Use a [stepper](../../shikshamitra-fe-patterns/references/steppers.md) for a genuinely ordered
 workflow, and [table status filters](tables.md#filters-and-status-tabs) for exclusive record states.
 
-## Reference image
+## Visual references
+
+### Lesson Plan / Teacher Diary
+
+The supplied 15 December 2026 capture shows `/academic/lesson-plan` in dark theme with
+Lesson Log Heatmap selected. Use the tab strip as the reference for primary workspace tabs.
+The crop shows the full-width rounded surface, the left-aligned icon and label pairs, and the
+single filled selection. The original CSS viewport and scale are unknown.
+
+![Compact Lesson Plan workspace tab strip in dark theme with Lesson Log Heatmap selected](../assets/custom-tabs-lesson-plan.jpg)
+
+### Learning Tasks
 
 The user supplied this Learning Tasks image, inspected on 16 October 2026. It shows Academics /
 Homework & Assignment / Learning Tasks, light theme, Homework selected, and an empty table.
@@ -48,14 +59,16 @@ Selected content: shared table / relevant workspace
 
 ## Appearance, spacing, and buttons
 
-Use existing theme/component values (spacing unit currently 8 px), not screenshot pixel guesses.
+Use theme spacing and component values. Use [compact workspace tabs](#compact-workspace-tabs)
+for primary page navigation. The table below describes the shared composition and standard
+density values where a screen uses standard density.
 
 | Element | Standard / source-backed behavior |
 | --- | --- |
 | Tab/action surface | Full-width paper/theme surface; one spacing owner per group; quiet border/radius/shadow consistent with the module |
 | Tab inset | `CustomTabs` scroller owns `p: 1`; do not add another horizontal inset around it |
 | Tab items | Existing `px: 2`, `py: 1`, minimum height 44 px, minimum width from theme; retain usable touch targets and natural text growth |
-| Between tabs | Component default is zero group gap; the Learning Tasks compact composition uses `flexContainer` gap `1` (8 px). Choose once for the workspace family |
+| Between tabs | The shared component defaults to zero gap. The Learning Tasks and Lesson Plan workspace rows use `slotProps.flexContainer` with `gap: 1` |
 | Icons | Leading meaningful 20 px glyph with visible text; `iconPosition="start"`; use `Iconify` and `GlobalIcons`, not icon-only primary tabs |
 | Selected state | Shared filled indicator background, rounded shape, theme contrast, selected text weight; preserve component's dark-theme treatment |
 | Unselected state | Quiet paper surface, secondary text/icon treatment; do not make all tabs look selected |
@@ -74,23 +87,24 @@ On narrow screens allow contained horizontal tab scrolling with the shared scrol
 Keep text labels. Move/wrap the action group onto its own right-aligned row when needed, followed
 by filters and content; do not hide the primary action or introduce document-level overflow.
 
-### Compact settings variant
+### Compact workspace tabs
 
-Use `density="compact"` for short peer settings tabs, as in Statutory Schemes.
-The shared component owns the density instead of feature-level tab height overrides.
-Standard density remains the default for other workspaces.
+Set `density="compact"` for primary workspace tabs and short peer settings tabs. Let `CustomTabs`
+set the minimum height and vertical padding. The [Lesson Plan tab component](../../../../src/screens/academic/course-management/lessonPlan/components/LessonPlanNavigationTabs.tsx)
+shows how to apply the treatment to URL-backed tabs.
 
-| Element | Compact value |
+| Element | Rule |
 | --- | --- |
-| Tab target | 36 px minimum on fine-pointer devices; 44 px when any pointer is coarse |
-| Scroller inset | `px: 1`, `py: 0.5` |
-| Tab padding | `px: 1.5`, `py: 0.5` |
-| Filled indicator inset | `py: 0.5` horizontally; `px: 0.5` vertically |
+| Placement | Place one full-width, rounded, lightly outlined Paper immediately below the breadcrumbs and above panel controls and content. Keep the tabs left-aligned and vertically centered |
+| Minimum tab height | Use 36 px with a fine pointer and 44 px when any pointer is coarse. Allow the tab height to grow with larger text |
+| Spacing | The compact scroller uses `px: 1` and `py: 0.5`. Use `gap: 1` between workspace tabs. Compact tabs use `py: 0.5` and default to `px: 1.5`. Lesson Plan uses `slotProps.tab.px: 1` to fit its six tabs |
+| Labels and icons | Keep a meaningful leading 20 px icon and a visible label on one line. Let tab width follow its content |
+| Selected tab | Use one rounded neutral fill with the theme's `action.selected` and strong `text.primary` label and icon. When the tab itself supplies the fill through `slotProps.selected`, hide the separate MUI indicator |
+| Other tabs | Use the row's Paper surface and `text.secondary` for their labels and icons. Keep keyboard focus visible independently of selection |
+| Narrow screens | Keep one horizontal row. Use `variant="scrollable"` and `scrollButtons="auto"` so longer groups scroll inside the bar and the page width stays stable |
 
-Keep visible labels, leading icons, selected contrast, keyboard focus, panel relationships, and contained scrolling.
-Use minimum heights so enlarged text and long labels can grow naturally.
-The supplied ESIC screenshot identifies excessive spacing to correct, not a target to reproduce.
-The Learning Tasks image establishes the standard variant; compact screenshot matching remains unverified until browser review.
+Place view-specific controls below the tab strip. In Lesson Plan, the date, teacher search, status,
+and refresh controls belong to Daily Lesson Coverage.
 
 ## Definitions, selected state, and navigation
 
@@ -133,7 +147,7 @@ Block conflicting switches while a mutation cannot safely be interrupted.
 | --- | --- |
 | `value`, `onChange(event, value)`, children | Controlled selected state; the wrapper renders MUI Tabs, caller renders Tab children and panels |
 | `orientation` | Horizontal by default; vertical aligns items left using shared styles |
-| `density` | `standard` by default; `compact` reduces settings-row padding and fine-pointer tab height while preserving touch targets |
+| `density` | The component defaults to `standard`. Set `compact` for primary workspace tabs and short peer settings tabs |
 | `variant`, scroll props | Inherited MUI Tabs props; theme defaults scrollable with mobile scroll buttons allowed |
 | `slotProps` | This wrapper's named style objects: `scroller`, `indicator`, `tab`, `selected`, `scrollButtons`, `flexContainer`; inspect before assuming standard MUI slot component props |
 | `guardUnsavedChanges` | True by default; disable only under the complete owning-form guard described above |
@@ -161,6 +175,7 @@ function TaskPanels() {
   return (
     <>
       <CustomTabs value={tabs.value} onChange={tabs.onChange}
+        density="compact" variant="scrollable" scrollButtons="auto"
         aria-label="Learning task views" slotProps={{ flexContainer: { gap: 1 } }}>
         {TABS.map((tab) => (
           <Tab key={tab.value} value={tab.value} label={tab.label}

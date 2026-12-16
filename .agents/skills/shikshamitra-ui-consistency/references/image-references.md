@@ -28,6 +28,7 @@ Do not render reserved filenames as images until files are supplied and inspecte
 | --- | --- | --- |
 | Page header and breadcrumbs | [assets/local-subject-workspace.jpg](../assets/local-subject-workspace.jpg) | Attached and inspected; local Academic header; see capture table below |
 | CustomTabs peer workspace | [assets/custom-tabs-learning-tasks.png](../assets/custom-tabs-learning-tasks.png) | Attached and inspected; Learning Tasks, light theme, Homework selected, empty table |
+| CustomTabs compact workspace | [assets/custom-tabs-lesson-plan.jpg](../assets/custom-tabs-lesson-plan.jpg) | Attached and inspected on 15 December 2026. Cropped from `/academic/lesson-plan` in dark theme with Lesson Log Heatmap selected. CSS viewport unknown |
 | Shared stepper form | [assets/stepper-form-rubric-template.png](../assets/stepper-form-rubric-template.png) | Attached and inspected; Create Rubric Template, light theme, Basic Information with required errors |
 | Populated table workspace | [assets/table-workspace.png](../assets/table-workspace.png) | Attached and inspected; Subject Creation, light theme, 1172 x 648 image |
 | Table filters, status tabs, loading | [assets/table-filters-tabs.png](../assets/table-filters-tabs.png) | Attached and inspected; Charges, light theme, 1173 x 646 image |

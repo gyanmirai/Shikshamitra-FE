@@ -1,9 +1,38 @@
-import { academicType } from 'src/redux/tagTypes';
+import { academicType, dailyTimetableTags } from 'src/redux/tagTypes';
 
 import { academicApi } from '../academicApi';
 
+import type { DailyTimetablePage, DailyTimetableScope } from './dailyTimetableContracts';
+
 export const timetableManagementApi = academicApi.injectEndpoints({
   endpoints: (builder) => ({
+    getDailyTimetable: builder.infiniteQuery<DailyTimetablePage, DailyTimetableScope, number>({
+      infiniteQueryOptions: {
+        initialPageParam: 0,
+        getNextPageParam: (page, _, offset) => {
+          const nextOffset = offset + page.items.length;
+          return page.items.length && nextOffset < page.totalCount ? nextOffset : undefined;
+        },
+      },
+      query: ({
+        queryArg: { date, academicYearId, academicMediumId, standardId, sessionOwner },
+        pageParam,
+      }) => ({
+        url: 'academics/timetable/management/daily-grid',
+        params: {
+          date,
+          academicYearId,
+          academicMediumId,
+          standardId,
+          skipCount: pageParam,
+          maxResultCount: 20,
+        },
+        cache: 'no-store',
+        expectedSessionOwner: sessionOwner,
+      }),
+      providesTags: dailyTimetableTags,
+    }),
+
     getTimetableManagementByStandard: builder.query({
       query: (standardId: string) => ({
         url: `academics/timetable/management/by-standard/${standardId}`,
@@ -86,6 +115,7 @@ export const timetableManagementApi = academicApi.injectEndpoints({
 });
 
 export const {
+  useGetDailyTimetableInfiniteQuery,
   useGetTimetableManagementByStandardQuery,
   useGetTimetableByStandardDivisionQuery,
   useGetTimetableByEmployeeQuery,

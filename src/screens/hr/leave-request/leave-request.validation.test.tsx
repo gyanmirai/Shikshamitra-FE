@@ -217,6 +217,47 @@ afterEach(() => {
 
 describe('Leave request policy-aware validation', () => {
   it.each([
+    ['Morning', '1'],
+    ['Afternoon', '2'],
+  ])('requires a session and submits %s as half-day leave', async (session, value) => {
+    render(<AddLeaveRequest mode="self" />);
+    await fillRequest('2026-11-09');
+    fireEvent.click(screen.getByLabelText('Half day'));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(await screen.findByText('Select a half-day session.')).toBeVisible();
+    expect(mocks.create).not.toHaveBeenCalled();
+
+    const field = screen.getByLabelText('Half-day session');
+    expect(field).toHaveValue('');
+    expect(screen.getByRole('option', { name: session })).toHaveValue(value);
+    fireEvent.change(field, { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+    const { body }: { body: FormData } = mocks.create.mock.calls[0][0];
+    expect(body.get('halfDay')).toBe('true');
+    expect(body.get('halfDaySession')).toBe(value);
+    expect(body.get('endDate')).toBe('2026-11-09');
+  });
+
+  it('clears the session when changing a request to full-day leave', async () => {
+    render(<AddLeaveRequest mode="self" />);
+    await fillRequest('2026-11-09');
+    const halfDay = screen.getByLabelText('Half day');
+    fireEvent.click(halfDay);
+    fireEvent.change(screen.getByLabelText('Half-day session'), { target: { value: '1' } });
+    fireEvent.click(halfDay);
+    expect(screen.queryByLabelText('Half-day session')).not.toBeInTheDocument();
+    fireEvent.click(halfDay);
+    expect(screen.getByLabelText('Half-day session')).toHaveValue('');
+    fireEvent.click(halfDay);
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+    const { body }: { body: FormData } = mocks.create.mock.calls[0][0];
+    expect(body.get('halfDay')).toBe('false');
+    expect(body.has('halfDaySession')).toBe(false);
+  });
+
+  it.each([
     [0, '2026-11-08'],
     [1, '2026-11-09'],
     [5, '2026-11-13'],

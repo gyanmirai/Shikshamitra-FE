@@ -2,17 +2,47 @@ import { academicType } from 'src/redux/tagTypes';
 
 import { academicApi } from '../../academicApi';
 
+export type ResultSubjectProgress = {
+  subjectId: string;
+  subjectName: string;
+  requiredEntries: number;
+  marksEntered: number;
+  recordedAbsences: number;
+  otherAttendance: number;
+  missingEntries: number;
+  awaitingReview: number;
+  workflowStatus: number;
+};
+
+type ResultReadiness = {
+  examId: string;
+  divisionId: string;
+  isReady: boolean;
+  percentage: number;
+  requiredSubjects: number;
+  completedSubjects: number;
+  missingMarks: number;
+  blockerCount: number;
+  warningCount: number;
+  pendingSubjects: string[];
+  checks: { label: string; passed: boolean; hint?: string | null; severity: string; fixTarget?: string | null }[];
+  subjectProgress?: ResultSubjectProgress[] | null;
+};
+
+type ResultReadinessScope = { examId: string; divisionId: string; includeSubjectProgress?: boolean };
+
 export const examResultApi = academicApi.injectEndpoints({
   endpoints: (builder) => ({
     // ─── Readiness Check ────────────────────────────────────────────────────
-    getResultReadiness: builder.query({
-      query: ({ examId, divisionId }: { examId: string; divisionId: string }) => ({
+    getResultReadiness: builder.query<ResultReadiness, ResultReadinessScope>({
+      query: (params) => ({
         url: `/academics/results/readiness`,
         method: 'GET',
-        params: { examId, divisionId },
+        params,
       }),
       providesTags: (result, error, arg) => [
         { type: academicType.examResult, id: `readiness-${arg.examId}-${arg.divisionId}` },
+        ...(arg.includeSubjectProgress ? [academicType.recordMarks] : []),
       ],
     }),
 

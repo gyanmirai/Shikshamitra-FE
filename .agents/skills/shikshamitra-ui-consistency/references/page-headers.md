@@ -36,7 +36,7 @@ all legacy action labels, icon counts, and status styles in the rest of the scre
 
 ## Actions and navigation
 
-- Keep equivalent create/add actions in the same header position and gate them by permission.
+- Keep equivalent create/add actions in the same position in the page header area and gate them by permission.
   Use the established icon and label; add actions may use a plus icon.
 - Matching settings pages may use a plus icon with an object-only label, provided the accessible
   name includes the action, such as `Add Rubric Template`.
@@ -49,6 +49,33 @@ all legacy action labels, icon counts, and status styles in the rest of the scre
 - Tabbed workspaces may place contextual insights/create actions once at the right of the
   contained CustomTabs row, as in Learning Tasks. Tabs stay left, filters follow below, and
   actions match the active panel. Do not repeat those actions in the breadcrumb header.
+
+## Filter and action bar
+
+Use the Subject Allocation layout when page actions depend on the selected filters. The supplied
+Subject Allocation screenshot shows the title and breadcrumbs, then one card with **Class** and
+**Teacher** on the left and the contextual actions on the right. The table begins below that card.
+See the [SubjectActionBar implementation](../../../../src/screens/academic/curriculum-management/subjectAssignment/component/SubjectActionBar.tsx).
+
+```text
+Page title, help and breadcrumbs
+Filter card: [ Class ] [ Teacher ]          [ Copy subjects ] [ View class insights ] [ Allocate Subjects ]
+Table toolbar and records
+```
+
+- Use a single theme `Card` with `p: 1` and `gap: 1`. Let the parent stack or the card provide
+  the gap before the table once.
+- Align filters left with persistent field labels and the shared small outlined controls. Use
+  `CustomSelect` for class and similar bounded values. Group dependent fields in selection order.
+- Align actions right with `ml: 'auto'`. Vertically center the controls on wide screens, put
+  outlined secondary actions first, and place the contained primary action furthest right.
+  Render each action once in its owning surface.
+- At narrow widths, let the filter fields take the available width and wrap above a right-aligned
+  action group. Keep field order and keyboard focus order consistent.
+- Keep the bar mounted while records load. Disable actions whose prerequisites are missing and
+  show only actions the user is allowed to take for the selected context.
+- Keep search over the displayed records, column controls, and export in the table toolbar.
+  Feature-level filters, such as Teacher in Subject Allocation, stay in the filter card.
 
 ## Responsive and verification rules
 

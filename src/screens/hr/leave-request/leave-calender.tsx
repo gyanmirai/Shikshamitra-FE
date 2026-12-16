@@ -21,16 +21,6 @@ import {
   getLeaveStatusLabel,
 } from 'src/screens/hr/leave-request/leave-status.utils';
 import {
-  Box,
-  Chip,
-  Stack,
-  Button,
-  Divider,
-  MenuList,
-  MenuItem,
-  Typography,
-} from '@mui/material';
-import {
   useGetLeaveRequestByIdQuery,
   useLazyGetLeaveCalendarQuery,
   useGetMyLeaveRequestByIdQuery,
@@ -40,11 +30,17 @@ import {
   resolveLeaveRequestDetailLabels,
 } from 'src/screens/hr/leave-request/leave-calender.utils';
 import {
-  getLeaveAttachmentLabel,
-  buildLeaveAttachmentDownloadUrl,
-  parseApiDateWithoutTimezoneShift,
-  formatLeaveCalendarDateForDisplay,
-} from 'src/screens/hr/leave-request/leave-request.utils';
+  Box,
+  Chip,
+  Stack,
+  Button,
+  Divider,
+  TableRow,
+  MenuList,
+  MenuItem,
+  TableCell,
+  Typography,
+} from '@mui/material';
 import {
   CALENDAR_MAX_PAGES,
   CALENDAR_PAGE_SIZE,
@@ -52,6 +48,13 @@ import {
   shouldMarkCalendarCapReached,
   buildCalendarVisibleRangePayload,
 } from 'src/screens/hr/leave-request/leave-calendar.utils';
+import {
+  getLeaveAttachmentLabel,
+  getLeaveRequestSessionLabel,
+  buildLeaveAttachmentDownloadUrl,
+  parseApiDateWithoutTimezoneShift,
+  formatLeaveCalendarDateForDisplay,
+} from 'src/screens/hr/leave-request/leave-request.utils';
 
 const LeaveCalender = () => {
   const [currentDateClick, setCurrentDateClick] = useState<EventClickArg | null>(null);
@@ -595,7 +598,10 @@ export const LeaveRequestForm = ({
               )}
             </Stack>
           </Box>
-          <InfoRow label="Session" value={detail?.halfDay ? 'Half day' : 'Full day'} />
+          <InfoRow
+            label="Session"
+            value={getLeaveRequestSessionLabel(detail?.halfDay, detail?.halfDaySession)}
+          />
         </Stack>
       </Box>
 

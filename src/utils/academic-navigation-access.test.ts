@@ -106,6 +106,12 @@ const activeRoutes: RouteCase[] = [
     EXAMINATION,
     `${EXAMINATION}.Settings`
   ),
+  route(
+    'examinationSetting/reportCardTemplates',
+    'Academics.Examination.Settings.ReportCardTemplates.View',
+    EXAMINATION,
+    `${EXAMINATION}.Settings`
+  ),
   route('audits', 'Academics.Audits.View'),
   route('notification', 'Academics.Notification.View', `${ROOT}.Notification`),
   route('setup', 'Academics.CurriculumManagement.Settings.SubjectCreation.View'),

@@ -21,6 +21,12 @@ Administrator, leadership, coordinator, teacher, examination and timetable roles
 Student and parent dashboards use verified personal context and a linked-student selector when needed.
 The absence of a child selection never defaults to a school-wide view.
 
+**Needs attention** shows today's uncovered periods and missing lesson logs for the selected academic scope when you have access to those checks. Open an issue to review the same date in the daily timetable or the Lesson Log Heatmap. **Marks awaiting review** shows the scoped total of submitted marks and marks under verification, with a preview of up to five exam, subject, and division entries. Open an exam in the preview to review its marks in Grade Entry. If the counts fail to load, select **Retry** in the section.
+
+Under **Overdue lesson plans**, select a class to open its drafts and plans needing changes in **Lesson Plans**. The link keeps the dashboard's academic context and any selected division. Remove the **Overdue lesson plans** filter to return to the regular list.
+
+School administrators can select a class under **Weekly Planned vs Taught** and move between school weeks. **View lesson plans** opens that class and week in Lesson Plans. **View lesson logs** opens the same class in the Lesson Log Heatmap on its most recent day with a taught period in that week. Select a taught count to open the logs for that day.
+
 The section catalogue covers class assignments, Student Academic 360, calendar, syllabus, lesson plans and diary, timetable/rooms/substitutions, learning tasks, evaluation, examinations, reports, notifications, audits and the nine active settings.
 
 On the Substitution workspace, Send reminder is available while an open duty still requires acknowledgement. After the request, the workspace reports the returned delivery state, including queued work, provider acceptance, and an unconfirmed response.
@@ -169,6 +175,33 @@ When the student has no main contact configured, the dialog shows the Student Re
 Choose delivery channels and optionally choose a **Preferred template**. Review the recipient counts, channel exclusions and sample wording before confirming. The meeting request asks recipients to arrange a time with the school. Use **Delivery History** to check the queued operation.
 
 [Student Academic 360 notification contract](../../../Shikshamitra-BE/docs/modules/academic/api.md#staff-notification-configuration)
+
+## Review the daily timetable
+
+Open **Academics → Timetable → Timetable Management** and select **By Class** or **By Teacher**. Choose the date and, if needed, a class. The desktop grid keeps the time headings and first column visible while you scroll. On smaller screens, each class or teacher has a chronological list of periods.
+
+Open **Unpublished timetables** above the schedule to see which of the loaded divisions have no published timetable. Open **Calendar notices** when available for division-level calendar details. Use **Load more divisions** to check the rest of the selection when more pages are available.
+
+## Log a teaching period
+
+Open **Academics → Lesson Plan / Teacher Diary → Lesson Logs** and choose the date. Select **Log lesson** on a completed period, including any period you covered as a substitute. Choose whether the class was conducted, enter the topic covered or the reason the class was missed, and add notes if needed. Select **Submit**. The period shows **Logged** after the list refreshes.
+
+Use **Refresh** to check whether a period has ended. If another session already saved a log, the list refreshes and marks the period **Logged**. If the timetable changed, select the period again from the updated schedule. If you cannot load your periods, ask your school administrator to check your Lesson Plan access and active staff profile.
+
+The tab and date can be reopened with `/academic/lesson-plan?view=lessonLogs&logDate=YYYY-MM-DD`.
+
+## Review the lesson log heatmap
+
+School administrators and reporting managers with Lesson Plan View open **Academics → Lesson Plan / Teacher Diary → Lesson Log Heatmap** and choose a date. Administrators see all scheduled teachers in the selected academic year and medium. Reporting managers see scheduled teachers who report to them directly or through another manager within their academic scope and the selected medium. Links from a class dashboard apply the class filter when the linked year and medium match the current selection.
+
+Enter a full or partial name in **Search teacher** and narrow the grid with **Status**. Scroll within the grid to reach more teachers and periods. The period headings and teacher column stay pinned. Select a status cell to see the subject, class, time, and any leave or substitution reason. Assignments with the same period number each have their own button in that column.
+
+Follow up on **Missing** entries.
+**Excused** entries show the reason, such as **Approved morning leave**, **Approved afternoon leave**, or **Confirmed substitution**.
+A **Coverage unresolved** entry indicates that coverage needs review.
+If **Approved half-day leave** appears beside a teacher, the leave has no recorded session. Confirm which periods it covered before following up.
+
+The tab and date can be reopened with `/academic/lesson-plan?view=lessonLogHeatmap&logDate=YYYY-MM-DD`.
 
 ## Send a teacher diary follow-up
 

@@ -8,6 +8,20 @@ vi.mock('react-to-print', () => ({
   useReactToPrint: () => vi.fn(),
 }));
 
+vi.mock('./ReportCardDialog', () => ({
+  ReportCardDialog: ({
+    scope,
+    canPublish,
+  }: {
+    scope: Record<string, string>;
+    canPublish: boolean;
+  }) => (
+    <div role="dialog" aria-label="Student Report Card">
+      {scope.examId}/{scope.divisionId}/{scope.studentId}/{canPublish ? 'publish' : 'view'}
+    </div>
+  ),
+}));
+
 const query = vi.hoisted(() => ({ refetch: vi.fn(), state: 'loaded' }));
 
 vi.mock('src/redux/customQueryAndMutation', () => ({
@@ -98,5 +112,23 @@ describe('StudentDetailsDialog', () => {
     expect(screen.getByRole('button', { name: 'Close' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Print Result' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Save PDF' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Report card' })).not.toBeInTheDocument();
+  });
+
+  it('opens a report card with the exact student, exam, and division from the result', () => {
+    renderWithProviders(
+      <StudentDetailsDialog
+        open
+        onClose={vi.fn()}
+        row={{ StudentId: 'student-1' }}
+        examId="exam-1"
+        reportCardAccess={{ divisionId: 'division-1', canPublish: false }}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Report card' }));
+    expect(screen.getByRole('dialog', { name: 'Student Report Card' })).toHaveTextContent(
+      'exam-1/division-1/student-1/view'
+    );
   });
 });

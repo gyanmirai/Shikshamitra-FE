@@ -1,6 +1,7 @@
 export type GrantedPermission = {
   name: string;
   isGranted: boolean;
+  grantedByBuiltInAdmin?: true;
 };
 
 export type PermissionName = string | string[];
@@ -19,6 +20,13 @@ export const hasGrantedPermission = (
     false
   );
 };
+
+export const hasBuiltInAdminPermission = (
+  permissions: GrantedPermission[] | undefined,
+  permissionName: string
+) => permissions?.some((permission) =>
+  permission.name === permissionName && permission.isGranted && permission.grantedByBuiltInAdmin
+) ?? false;
 
 // Existing route metadata may name a catalogue parent rather than its View child.
 // This navigation-only convention must never be used to authorize a mutation.

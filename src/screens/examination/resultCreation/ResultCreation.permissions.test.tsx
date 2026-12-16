@@ -10,6 +10,7 @@ const fixture = vi.hoisted(() => ({
   permissions: [] as { name: string; isGranted: boolean }[],
   header: null as null | { id: string; statusCode: number; status: string },
   resetPreview: vi.fn(),
+  readinessParams: vi.fn(),
   mutation: vi.fn(() => Object.assign(Promise.resolve({}), { unwrap: async () => ({}) })),
   medium: {
     id: 'medium',
@@ -64,15 +65,19 @@ vi.mock('src/redux/academicAPI/ExaminationApi/ResultApi/resultApi', () => ({
   useGetStudentResultDetailsQuery: 'student',
 }));
 vi.mock('src/redux/customQueryAndMutation', () => ({
-  default: ({
+  default: function useQueryAndMutationMock({
     type,
     currentQueryAndMutation: key,
+    params,
+    options,
   }: {
     type: string;
     currentQueryAndMutation: string;
-  }) => {
+    params?: unknown;
+    options?: { skip?: boolean };
+  }) {
+    const [, setResetRevision] = useState(0);
     if (type === 'mutation') {
-      const [, setResetRevision] = useState(0);
       return [
         fixture.mutation,
         {
@@ -85,8 +90,11 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
       ];
     }
     if (key === 'header') return { data: fixture.header };
-    if (key === 'readiness') return { data: { isReady: true, checks: [] } };
-    if (key === 'exams') return { data: { items: [{ examId: 'exam', examName: 'Term Exam' }] } };
+    if (key === 'readiness') {
+      if (!options?.skip) fixture.readinessParams(params);
+      return { currentData: { isReady: true, checks: [] } };
+    }
+    if (key === 'exams') return { currentData: { items: [{ examId: 'exam', examName: 'Term Exam' }] } };
     return { data: null };
   },
 }));
@@ -102,9 +110,33 @@ beforeEach(() => {
   fixture.permissions = [];
   fixture.header = null;
   fixture.mutation.mockClear();
+  fixture.readinessParams.mockClear();
 });
 
 describe('result action permissions', () => {
+  it('offers the report card demo without exam context to result viewers', () => {
+    fixture.permissions = [{ name: 'Academics.Examination.ResultCreation.View', isGranted: true }];
+    render(<ResultCreation />);
+
+    expect(screen.getByRole('button', { name: 'Report card demo' })).toBeEnabled();
+    expect(fixture.readinessParams).not.toHaveBeenCalled();
+  });
+
+  it('hides the report card demo without result view permission', () => {
+    render(<ResultCreation />);
+
+    expect(screen.queryByRole('button', { name: 'Report card demo' })).not.toBeInTheDocument();
+  });
+
+  it('opts into exam progress on the existing readiness request only after the exam is selected', async () => {
+    render(<ResultCreation />);
+    expect(fixture.readinessParams).not.toHaveBeenCalled();
+    await chooseExam();
+    expect(fixture.readinessParams).toHaveBeenCalledWith({
+      examId: 'exam', divisionId: 'division', includeSubjectProgress: true,
+    });
+    expect(screen.getByRole('button', { name: 'Exam Progress' })).toBeEnabled();
+  });
   it('loads results once when the preview mutation reset callback changes', async () => {
     render(<ResultCreation />);
     await chooseExam();

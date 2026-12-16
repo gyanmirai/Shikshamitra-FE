@@ -12,6 +12,8 @@ describe('getLessonPlanTabQueryState', () => {
     ['dailyTimeline', { timeline: true, lessonPlans: false, teacherDiaries: false }],
     ['lessonList', { timeline: false, lessonPlans: true, teacherDiaries: false }],
     ['teacherDiary', { timeline: false, lessonPlans: true, teacherDiaries: true }],
+    ['lessonLogs', { timeline: false, lessonPlans: false, teacherDiaries: false }],
+    ['lessonLogHeatmap', { timeline: false, lessonPlans: false, teacherDiaries: false }],
     ['reviewQueue', { timeline: false, lessonPlans: true, teacherDiaries: false }],
     ['weeklyPlanner', { timeline: false, lessonPlans: true, teacherDiaries: false }],
   ] as const)('enables only the data required by the %s tab', (activeTab, expected) => {

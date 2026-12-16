@@ -82,7 +82,8 @@ Table card:
 
 For the supplied pattern, create actions belong in `CustomBreadcrumbs.action`. Do not repeat them
 inside the table toolbar or status row. Preserve module-family header conventions. If an established
-module uses a combined filter/action row, keep filters left and actions right there, once each.
+module uses a [Subject Allocation-style filter and action bar](page-headers.md#filter-and-action-bar),
+keep filters left and actions for the selected context right within the same card.
 For a [CustomTabs workspace](custom-tabs.md), peer tabs and their contextual actions may instead
 occupy one row before the panel's filters. This is distinct from the status-filter row below;
 render the page action only once and keep the selected panel's context synchronized.
@@ -104,7 +105,7 @@ from screenshots. Let text/zoom increase natural heights where necessary.
 | Filter surface | `p: 1`, controls `gap: 1`, `mb: 1` | Composition default: 8 px inset, gaps, separation |
 | Status surface | Total `px: 1`, `mb: 1` before table | One inset owner; never outer `px: 1` plus inner `px: 1` |
 | Status controls | Between items `gap: 2`; label/count `gap: 1`; minimum target 44 px | Compact underline status-filter pattern |
-| Peer-panel tabs | `CustomTabs`: scroller `p: 1`, tab `px: 2`, `py: 1`, minimum 44 px | Preserve shared defaults; no additional scroller inset |
+| Peer-panel workspace tabs | [Compact `CustomTabs`](custom-tabs.md#compact-workspace-tabs) | Let the shared component set the tab height and scroller inset |
 | When tabs are absent | Remove the row and its margin | No reserved blank tab space; filters still have their one `mb: 1` |
 | Page action group | `gap: 1`, `alignItems: 'center'`, `justifyContent: 'flex-end'` | Allow wrapping; no individual top/bottom margins |
 | Table card | Shared `borderRadius: 2`, border and paper surface | Current radius 16 px; do not add another card around it |

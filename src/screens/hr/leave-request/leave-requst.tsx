@@ -63,6 +63,8 @@ import {
   LEAVE_POLICY_NOT_FOUND,
   LEAVE_MAX_DAYS_EXCEEDED,
   isDateWithinAcademicYear,
+  type HalfDayLeaveSession,
+  HALF_DAY_SESSION_OPTIONS,
   isSelectedPaidTypeVisible,
   LEAVE_INSUFFICIENT_BALANCE,
   buildEmployeeSelectOptions,
@@ -106,6 +108,7 @@ interface FormValues {
   startDate: Dayjs | null;
   endDate: Dayjs | null;
   halfDay: boolean;
+  halfDaySession: HalfDayLeaveSession | null;
   reason: string;
   status?: string | number;
   rejectionReason: string;
@@ -154,7 +157,9 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
     initialValues,
     errors,
     touched,
+    setValues,
     setFieldValue,
+    setFieldTouched,
     values,
     handleSubmit,
     resetForm,
@@ -163,7 +168,7 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
     submitCount,
     setFieldError,
     validateField,
-  } = useFormik({
+  } = useFormik<FormValues>({
     enableReinitialize: true,
     initialValues: {
       employee: editData?.employeeId
@@ -176,6 +181,7 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
       startDate: editData?.startDate ? dayjs(editData?.startDate) : null,
       endDate: editData?.endDate ? dayjs(editData?.endDate) : null,
       halfDay: Boolean(editData?.halfDay),
+      halfDaySession: null,
       rejectionReason: editData?.rejectionReason || '',
       status: editData?.status,
       docs: editData?.attachmentUrl || '',
@@ -243,6 +249,15 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
           return dayjs(value as any).isSame(dayjs(startDate as any), 'day');
         }),
       halfDay: Yup.boolean(),
+      halfDaySession: Yup.number()
+        .nullable()
+        .when('halfDay', {
+          is: (halfDay: boolean) => halfDay && !editData,
+          then: (schema) =>
+            schema
+              .oneOf(HALF_DAY_SESSION_OPTIONS.map(({ id }) => id), 'Select a half-day session.')
+              .required('Select a half-day session.'),
+        }),
       paidType: Yup.string().required('Paid type is required'),
       reason: Yup.string()
         .min(5, 'Reason must be at least 5 characters')
@@ -345,6 +360,7 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
             startDate: formValues.startDate,
             endDate: formValues.endDate,
             halfDay: formValues.halfDay,
+            halfDaySession: formValues.halfDaySession,
             reason: formValues.reason,
             docs: formValues.docs,
           });
@@ -571,6 +587,7 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
       ? null
       : getLeaveRequestBalanceWarning(selectedLeaveBalanceData, values.paidType, requestedUnits);
   const isLeaveRequestSubmitting = isSubmitting || isLoading || isApproveLoading || isRejectLoading;
+  const halfDaySessionError = touched.halfDaySession ? errors.halfDaySession : undefined;
   useFormikErrorFocus({ errors, submitCount, isSubmitting, isValidating });
   const enforceLeaveNoticePeriod = shouldEnforceLeaveNoticePeriod(
     mode,
@@ -841,10 +858,14 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
                       disabled={!!editData}
                       onChange={(event) => {
                         const { checked } = event.target;
-                        setFieldValue('halfDay', checked);
-                        if (checked && values.startDate) {
-                          setFieldValue('endDate', values.startDate);
-                        }
+                        setValues((previous) => ({
+                          ...previous,
+                          halfDay: checked,
+                          halfDaySession: checked ? previous.halfDaySession : null,
+                          endDate:
+                            checked && previous.startDate ? previous.startDate : previous.endDate,
+                        }));
+                        if (!checked) setFieldTouched('halfDaySession', false, false);
                       }}
                     />
                   }
@@ -855,6 +876,34 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
                 </Typography>
               </Stack>
             </Grid>
+
+            {!editData && values.halfDay && (
+              <Grid size={{ xs: 12 }}>
+                <ShakingTextField error={Boolean(halfDaySessionError)}>
+                  <CustomSelect
+                    name="halfDaySession"
+                    label="Half-day session"
+                    value={values.halfDaySession ?? ''}
+                    options={HALF_DAY_SESSION_OPTIONS}
+                    valueKey="id"
+                    labelKey="name"
+                    required
+                    fullWidth
+                    size="small"
+                    disabled={isLeaveRequestSubmitting}
+                    error={Boolean(halfDaySessionError)}
+                    helperText={halfDaySessionError}
+                    onBlur={() => setFieldTouched('halfDaySession')}
+                    onChange={(value) => {
+                      const selected = HALF_DAY_SESSION_OPTIONS.find(
+                        ({ id }) => id === Number(value)
+                      );
+                      setFieldValue('halfDaySession', selected?.id ?? null);
+                    }}
+                  />
+                </ShakingTextField>
+              </Grid>
+            )}
 
             {leaveBalanceWarning ? (
               <Grid size={{ xs: 12 }}>
