@@ -429,7 +429,7 @@ The replacement PDF.js viewer renders the stored revision 4 in the authenticated
 The print action reached copied document pages, but browser commands subsequently timed out during printing; full print acceptance remains unverified.
 The incoming unrelated package-lock.json changes were captured before installation and restored byte-for-byte after the archive-only lock proved machine-specific.
 The archive installation added PDF.js locally and removed eight installed test peer packages, which were restored from the existing local installation for verification.
-The current manifest pins pdfjs-dist 5.6.205, which supports the deployment's Node 20 runtime, and bundles its worker through the application build.
+The original qualification used pdfjs-dist 5.6.205 on Node 20 with the worker bundled through the application build.
 Preserve unrelated incoming lockfile changes when reconciling the intentional PDF.js dependency before publication.
 
 The independent settings/history probes reproduced four failures before the fix, with dirty-draft preservation already passing.
@@ -665,8 +665,10 @@ The final build, full typecheck, current source hashes and remaining browser/leg
 
 `src/test/payslip-artifact-qualification.test.ts` reads exact stored PDFs exported by the authenticated, capture-only backend payroll matrix and document-facts correction workflows.
 Its eighteen cases cover fourteen calculated scenarios and four issued original/replacement identity documents.
-It uses the installed PDF.js 5.6.205 Node 20 module without a mocked renderer, replacement layout or inferred payroll calculations.
+It checks the installed PDF.js version against the exact application manifest pin and extracts text from the real documents.
+Use a Node version supported by that package (Node 22.13 or newer for PDF.js 6.5.438).
 Each case verifies A4 size, recorded identity and amounts, employee-only ESI presentation, the India-local issue date, accessible text and headings matching recorded payment/statutory facts.
+The default fixtures omit zero deductions, retain zero earnings and display decimals only for fractional rupee amounts.
 The off-bank case requires preserved bank details without statutory presentation, and the off case rejects empty payment/statutory panels.
 Previously issued PDFs remain immutable.
 
