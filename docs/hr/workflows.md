@@ -438,6 +438,11 @@ The Payroll step opens the dedicated salary setup screen in a separate `noopener
 Staff Directory activation reads the existing server activation-readiness endpoint before enabling Update. Loading, failed and missing readiness fail closed; all returned blocker codes receive readable guidance and permission-gated setup actions. After setup, the user explicitly rechecks readiness; the update endpoint remains the final authority. This does not introduce bank or registration requirements beyond the server's configured rules: salary saving owns PF membership decisions, and pending registration can remain nonblocking under the existing policy.
 Welcome-email links use `/login?organization=<school-code>`; the login form prefills that editable school code without submitting credentials or changing to host sign-in.
 Salary setup saves amounts and template provenance in the compensation revision, without copying partial salary metadata into the separate bank-details or one-time-component form.
+The salary editor initializes from the latest effective revision as of the opening month.
+When the operator changes the effective month, the save uses the latest effective revision number for that exact month or null when none exists.
+The history badge continues to reflect the server's current revision independently.
+Preview, save and onboarding share the salary inputs and readiness checks in `SalaryStructureBuilder.tsx` and `salary-editor-readiness.ts`.
+Onboarding sends the statutory profile separately during finalization.
 Full-month gross is agreed through salary setup; earned gross is calculated by payroll using payable days and the configured salary-day basis.
 After saving an employee as inactive, HR can open **ESIC details** directly from the Payroll onboarding step or salary setup before saving salary or activating the employee.
 The action reuses the enrollment drawer and requires Statutory Schemes View; its fields and Save action additionally require ManageEnrollment.

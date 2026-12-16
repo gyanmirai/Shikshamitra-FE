@@ -5,6 +5,7 @@ import { it, expect, describe } from 'vitest';
 import {
   getLocalMonthKey,
   isEffectiveForMonth,
+  selectSalaryRevisions,
   buildAppliedSalaryStructure,
 } from './salary-structure-builder-utils';
 
@@ -71,6 +72,39 @@ const calculation: SalaryTemplateCalculation = {
   professionalTaxProfile: 'IN-GJ',
   generatedAt: '2026-08-13T10:00:00Z',
 };
+
+describe('salary revision selection', () => {
+  const current = {
+    effectiveMonth: '2026-01-01',
+    revisionNumber: 7,
+    status: 'EFFECTIVE',
+    isCurrent: true,
+  } as const;
+  const source = { ...current, effectiveMonth: '2026-02-01', revisionNumber: 3, isCurrent: false };
+  const scheduled = { ...source, effectiveMonth: '2026-05-01', revisionNumber: 5 };
+  const history = Object.freeze([
+    scheduled,
+    { ...source, status: 'SUPERSEDED', revisionNumber: 10 },
+    source,
+    { ...scheduled, revisionNumber: 4 },
+    current,
+    { ...source, revisionNumber: 2 },
+    { ...scheduled, status: 'LEGACY_NON_EFFECTIVE', revisionNumber: 9 },
+  ] as const);
+
+  it('keeps the draft source, current salary and edited-month concurrency revision independent', () => {
+    const selected = selectSalaryRevisions(history, '2026-03', '2026-05');
+    expect(selected.sourceRevision).toBe(source);
+    expect(selected.currentRevision).toBe(current);
+    expect(selected.exactMonthRevision).toBe(scheduled);
+  });
+
+  it('does not infer a salary from a future revision or use a prior month as a concurrency check', () => {
+    const selected = selectSalaryRevisions(history, '2025-12', '2026-04');
+    expect(selected.sourceRevision).toBeUndefined();
+    expect(selected.exactMonthRevision).toBeUndefined();
+  });
+});
 
 describe('salary structure builder application', () => {
   it('uses the local calendar month instead of UTC', () => {
