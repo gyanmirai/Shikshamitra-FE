@@ -23,7 +23,7 @@ const formatDelta = (value: number | null, percent: number | null) => {
 
 export function buildPayrollRegisterColumns(
   selectableRows: PayrollRow[],
-  selectedEmployeeIds: string[],
+  selectedEmployeeIds: ReadonlySet<string>,
   setSelectedEmployeeIds: Dispatch<SetStateAction<string[]>>,
   setActiveRow: (row: PayrollRow) => void
 ): IColumn[] {
@@ -39,15 +39,15 @@ export function buildPayrollRegisterColumns(
       renderColumn() {
         const isAllSelected =
           selectableRows.length > 0 &&
-          selectableRows.every((row) => selectedEmployeeIds.includes(row.id));
+          selectableRows.every((row) => selectedEmployeeIds.has(row.id));
         return (
           <Checkbox
             inputProps={{ 'aria-label': 'Select all eligible payroll rows on this page' }}
             disabled={!selectableRows.length}
             checked={isAllSelected}
             indeterminate={
-              selectedEmployeeIds.length > 0 &&
-              selectableRows.some((row) => selectedEmployeeIds.includes(row.id)) &&
+              selectedEmployeeIds.size > 0 &&
+              selectableRows.some((row) => selectedEmployeeIds.has(row.id)) &&
               !isAllSelected
             }
             onChange={(event) =>
@@ -65,7 +65,7 @@ export function buildPayrollRegisterColumns(
           <Checkbox
             inputProps={{ 'aria-label': `Select payroll for ${row.employeeName}` }}
             disabled={disabled}
-            checked={selectedEmployeeIds.includes(row.id)}
+            checked={selectedEmployeeIds.has(row.id)}
             onChange={(event) =>
               setSelectedEmployeeIds((prev) =>
                 event.target.checked ? [...prev, row.id] : prev.filter((id) => id !== row.id)
