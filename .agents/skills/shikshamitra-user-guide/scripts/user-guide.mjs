@@ -101,8 +101,8 @@ function reportCheck(base, head, modules) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [, , command, argument, head] = process.argv;
-  if (!argument || !['build', 'check'].includes(command) || (command === 'build' && head)) {
-    throw new Error('Usage: user-guide.mjs build <output.html> | check <base> [head]');
+  if (!argument || !['build', 'web', 'check'].includes(command) || (command !== 'check' && head)) {
+    throw new Error('Usage: user-guide.mjs build <output.html> | web <output.html> | check <base> [head]');
   }
   const modules = loadModules();
   if (command === 'check') reportCheck(argument, head ?? 'HEAD', modules);
@@ -110,9 +110,15 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (!argument.endsWith('.html')) throw new Error('The guide output path must end in .html.');
     const template = readFileSync(new URL('../assets/documentation.html', import.meta.url), 'utf8');
     const palette = readJson(palettePath);
-    const { renderPrintGuide } = await import('./print-guide.mjs');
     const chapters = withGuideNavigation(modules, discoverGuideNavigation(repo));
-    const html = await renderPrintGuide((pageNumbers) => renderGuide(template, chapters, palette, pageNumbers));
+    const render = (pageNumbers) => renderGuide(template, chapters, palette, pageNumbers);
+    let html;
+    if (command === 'web') {
+      html = render();
+    } else {
+      const { renderPrintGuide } = await import('./print-guide.mjs');
+      html = await renderPrintGuide(render);
+    }
     mkdirSync(dirname(resolve(argument)), { recursive: true });
     writeFileSync(argument, html);
     console.log(`Built ${argument}`);
