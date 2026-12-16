@@ -689,7 +689,8 @@ test('keeps incomplete and mismatched lock results pending until the receipt acc
     lookups += 1;
     await route.fulfill({
       json: {
-        employeesProcessed: lookups === 1 ? 2 : 1,
+        employeesProcessed: lookups === 1 ? 2 : 0,
+        employeesSkipped: lookups === 1 ? 0 : 1,
         employeesFailed: 0,
         message: 'Confirmed payroll receipt.',
       },

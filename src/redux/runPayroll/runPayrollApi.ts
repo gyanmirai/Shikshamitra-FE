@@ -17,6 +17,7 @@ export type PayrollLockRequest = PayrollReviewRequest & {
 export type PayrollLockResponse = {
   message: string;
   employeesProcessed: number;
+  employeesSkipped?: number;
   employeesFailed: number;
 };
 

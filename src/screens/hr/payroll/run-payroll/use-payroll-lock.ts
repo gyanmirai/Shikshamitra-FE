@@ -36,15 +36,10 @@ export type PayrollLockOptions = {
 
 function completeResult(result: PayrollLockResponse | undefined, request: PayrollLockRequest) {
   if (!result) return undefined;
-  const { employeesProcessed: processed, employeesFailed: failed } = result;
-  if (
-    !Number.isSafeInteger(processed) ||
-    processed < 0 ||
-    !Number.isSafeInteger(failed) ||
-    failed < 0
-  )
+  const { employeesProcessed: processed, employeesFailed: failed, employeesSkipped: skipped = 0 } = result;
+  if (![processed, failed, skipped].every((count) => Number.isSafeInteger(count) && count >= 0))
     return undefined;
-  return processed + failed === request.employeeIds.length ? result : undefined;
+  return processed + failed + skipped === request.employeeIds.length ? result : undefined;
 }
 
 function uncertainResponse(error: unknown) {
