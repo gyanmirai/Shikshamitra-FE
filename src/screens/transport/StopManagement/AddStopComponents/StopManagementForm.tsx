@@ -28,7 +28,7 @@ const GoogleStopLocation = dynamic(
   () => import('./google-stop-location').then((module) => module.GoogleStopLocation),
   {
     ssr: false,
-    loading: () => <Skeleton variant="rounded" height={48} aria-label="Loading location search" />,
+    loading: () => <Skeleton variant="rounded" height={40} aria-label="Loading location search" />,
   }
 );
 
@@ -36,6 +36,7 @@ const stopZones = ['North', 'South', 'East', 'West', 'Central'].map((value) => (
   value,
   label: value,
 }));
+const stopInformationHelperSx = { minHeight: { xs: '1lh', sm: '2lh' } };
 
 export default function StopInformation({
   formik,
@@ -50,9 +51,9 @@ export default function StopInformation({
   };
 }) {
   const [mapOpen, setMapOpen] = useState(false);
+  const [mapExpanded, setMapExpanded] = useState(false);
   const [addressToggle, setAddressToggle] = useState<{ expanded: boolean; submitCount: number }>();
   const [fetchedPlace, setFetchedPlace] = useState<StopGooglePlace | null>(null);
-  const [editingGoogleField, setEditingGoogleField] = useState<string | null>(null);
   const mapId = useId();
   const zone = formik.values.zone ?? '';
   const zoneOptions =
@@ -70,7 +71,7 @@ export default function StopInformation({
   const addressOpen =
     addressToggle?.submitCount === formik.submitCount
       ? addressToggle.expanded
-      : addressHasError || Boolean(addressToggle?.expanded) || Boolean(googleLocation);
+      : addressHasError || Boolean(addressToggle?.expanded);
 
   const linkedPlace = fetchedPlace?.id === formik.values.googlePlaceId ? fetchedPlace : null;
   const latitude = formik.values.coordinates?.latitude;
@@ -82,9 +83,7 @@ export default function StopInformation({
   const effectiveCoordinates = position
     ? { latitude: position[0], longitude: position[1] }
     : linkedPlace && { latitude: linkedPlace.latitude, longitude: linkedPlace.longitude };
-  const googleValues: Record<string, string | number | null | undefined> = {
-    'coordinates.latitude': linkedPlace?.latitude,
-    'coordinates.longitude': linkedPlace?.longitude,
+  const googleValues: Record<string, string | null | undefined> = {
     landmark: linkedPlace?.landmark,
     addressLine1: linkedPlace?.addressLine1,
     addressLine2: linkedPlace?.addressLine2,
@@ -97,27 +96,21 @@ export default function StopInformation({
 
   const pickGooglePlace = (place: StopGooglePlace) => {
     setFetchedPlace(place);
-    setEditingGoogleField(null);
     formik.setValues((values) => selectStopGooglePlace(values, place.id));
   };
 
   const clearGooglePlace = () => {
     setFetchedPlace(null);
-    setEditingGoogleField(null);
     formik.setFieldValue('googlePlaceId', null);
   };
 
   const field = (name: string, label: string, options?: React.ComponentProps<typeof TextField>) => {
     const props = formik.getFieldProps(name);
     const error = fieldError(name);
-    const coordinateField = name.startsWith('coordinates.');
-    const googleValue = googleValues[name];
-    const manuallySet = props.value != null && props.value !== '';
-    const showingGoogleValue =
-      googleValue != null &&
-      !manuallySet &&
-      editingGoogleField !== name &&
-      !(coordinateField && (hasLatitude || hasLongitude));
+    const readOnly = Boolean(googleLocation) && (name in googleValues || name === 'description');
+    const reserveHelperSpace = Boolean(googleLocation) && !readOnly;
+    const showGoogleValue = props.value == null || props.value === '';
+    const googleValue = showGoogleValue ? googleValues[name] : null;
     return (
       <ShakingTextField error={Boolean(error)}>
         <TextField
@@ -125,28 +118,17 @@ export default function StopInformation({
           size="small"
           label={label}
           {...props}
-          value={showingGoogleValue ? googleValue : (props.value ?? '')}
-          onFocus={showingGoogleValue ? (event) => event.target.select() : undefined}
-          onChange={(event) => {
-            if (googleValue == null) {
-              props.onChange(event);
-              return;
-            }
-            setEditingGoogleField(name);
-            const { value } = event.target;
-            const matchesGoogle = coordinateField
-              ? value.trim() !== '' && Number(value) === googleValue
-              : value.trim() === String(googleValue).trim();
-            // A matching Google value remains a live preview instead of becoming a saved override.
-            formik.setFieldValue(name, matchesGoogle ? '' : value);
-          }}
-          onBlur={(event) => {
-            setEditingGoogleField(null);
-            props.onBlur(event);
-          }}
+          value={googleValue ?? props.value ?? ''}
+          onChange={readOnly ? undefined : props.onChange}
+          onBlur={readOnly ? undefined : props.onBlur}
           error={Boolean(error)}
-          helperText={error}
+          helperText={error ?? (reserveHelperSpace ? ' ' : undefined)}
           {...options}
+          slotProps={{
+            ...options?.slotProps,
+            ...(readOnly && { input: { readOnly: true, sx: { bgcolor: 'background.neutral' } } }),
+            ...(reserveHelperSpace && { formHelperText: { sx: stopInformationHelperSx } }),
+          }}
         />
       </ShakingTextField>
     );
@@ -184,21 +166,26 @@ export default function StopInformation({
         }}
         value={zone}
         error={Boolean(fieldError('zone'))}
-        helperText={fieldError('zone')}
+        helperText={fieldError('zone') ?? (googleLocation ? ' ' : undefined)}
+        helperTextProps={googleLocation ? { sx: stopInformationHelperSx } : undefined}
         formControlProps={{ fullWidth: true }}
       />
     </ShakingTextField>
   );
+  const pinField = field('pincode', 'PIN code', {
+    slotProps: { htmlInput: { inputMode: 'numeric', maxLength: 6 } },
+  });
   const addressFields = (
     <Grid container spacing={2}>
+      {googleLocation && (
+        <>
+          <Grid size={{ xs: 12, sm: 6 }}>{field('landmark', 'Landmark')}</Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>{pinField}</Grid>
+        </>
+      )}
       <Grid size={{ xs: 12, sm: 6 }}>{field('addressLine1', 'Address line 1')}</Grid>
       <Grid size={{ xs: 12, sm: 6 }}>{field('addressLine2', 'Address line 2')}</Grid>
-      <Grid size={{ xs: 12, sm: 6 }}>
-        {field('pincode', 'PIN code', {
-          slotProps: { htmlInput: { inputMode: 'numeric', maxLength: 6 } },
-        })}
-      </Grid>
-      {googleLocation && <Grid size={{ xs: 12, sm: 6 }}>{distanceField}</Grid>}
+      {!googleLocation && <Grid size={{ xs: 12, sm: 6 }}>{pinField}</Grid>}
       <Grid size={12}>
         {field('description', 'Stop instructions', { multiline: true, minRows: 2 })}
       </Grid>
@@ -253,6 +240,25 @@ export default function StopInformation({
       {previewLocation && manualMapPreview}
     </FormSectionCard>
   );
+  const addressSection = (
+    <FormSectionCard
+      title="Address and Instructions"
+      icon={GlobalIcons.transportStopAddress}
+      descriptionTooltip={
+        googleLocation
+          ? 'Review the saved details or select a place to fill the location fields from Google Maps.'
+          : 'Add address details or instructions for finding the pickup point.'
+      }
+      collapsible={previewLocation && !googleLocation}
+      expanded={addressOpen}
+      onExpandedChange={(expanded) =>
+        setAddressToggle({ expanded, submitCount: formik.submitCount })
+      }
+      sx={googleLocation ? { height: 1 } : undefined}
+    >
+      {addressFields}
+    </FormSectionCard>
+  );
 
   return (
     <Stack spacing={2}>
@@ -262,10 +268,15 @@ export default function StopInformation({
         descriptionTooltip="Use a name and landmark that staff and families can recognize."
       >
         <Grid container spacing={2}>
-          <Grid size={previewLocation || googleLocation ? 12 : { xs: 12, sm: 6 }}>
+          <Grid size={previewLocation && !googleLocation ? 12 : { xs: 12, sm: 6 }}>
             {field('stopName', 'Stop name', { required: true })}
           </Grid>
-          {!googleLocation && (
+          {googleLocation ? (
+            <>
+              <Grid size={{ xs: 12, sm: 3 }}>{zoneField}</Grid>
+              <Grid size={{ xs: 12, sm: 3 }}>{distanceField}</Grid>
+            </>
+          ) : (
             <>
               <Grid size={{ xs: 12, sm: 6 }}>
                 {field('landmark', 'Landmark', { required: true })}
@@ -278,53 +289,67 @@ export default function StopInformation({
       </FormSectionCard>
 
       {googleLocation ? (
-        <FormSectionCard
-          title="Stop Location"
-          icon={GlobalIcons.transportMap}
-          descriptionTooltip="Search for the pickup point or enter the school's verified location details."
-        >
-          <GoogleStopLocation
-            existingPlaceId={googleLocation.existingPlaceId}
-            coordinates={effectiveCoordinates}
-            disabled={formik.isSubmitting}
-            onSelect={pickGooglePlace}
-            onResolve={resolveGooglePlace}
-            onClear={clearGooglePlace}
-            onSelectionLoadingChange={googleLocation.onSelectionLoadingChange}
-          />
-          {linkedPlace && (
-            <Typography variant="body2" color="text.secondary" role="status">
-              Filled from <span translate="no">Google Maps</span>. Enter your own values to override
-              them.
-            </Typography>
-          )}
-          <Grid container spacing={2}>
-            {locationFields}
-            <Grid size={{ xs: 12, sm: 6 }}>
-              {field('landmark', 'Landmark', { required: !formik.values.googlePlaceId })}
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>{zoneField}</Grid>
+        <Grid container spacing={2}>
+          <Grid size={{ xs: 12, md: 7 }}>
+            <FormSectionCard
+              title="Stop Location"
+              icon={GlobalIcons.transportMap}
+              descriptionTooltip="Search for the pickup or drop point to fill the location details."
+              sx={{ height: 1, overflow: 'visible', position: 'relative', zIndex: 1 }}
+              action={
+                googleStopMapsConfigured && (
+                  <Button
+                    type="button"
+                    variant="outlined"
+                    size="small"
+                    startIcon={<Iconify icon={GlobalIcons.fullPreview} />}
+                    aria-expanded={mapExpanded && Boolean(effectiveCoordinates)}
+                    aria-controls={mapId}
+                    disabled={!effectiveCoordinates || formik.isSubmitting}
+                    onClick={() => setMapExpanded((expanded) => !expanded)}
+                  >
+                    {mapExpanded && effectiveCoordinates ? 'Reduce map' : 'Expand map'}
+                  </Button>
+                )
+              }
+            >
+              <GoogleStopLocation
+                existingPlaceId={googleLocation.existingPlaceId}
+                coordinates={effectiveCoordinates}
+                previewId={mapId}
+                expanded={mapExpanded}
+                error={fieldError('googlePlaceId')}
+                disabled={formik.isSubmitting}
+                onSelect={pickGooglePlace}
+                onResolve={resolveGooglePlace}
+                onClear={clearGooglePlace}
+                onSelectionLoadingChange={googleLocation.onSelectionLoadingChange}
+              />
+              <Box
+                role="status"
+                sx={{
+                  position: 'absolute',
+                  width: '1px',
+                  height: '1px',
+                  overflow: 'hidden',
+                  clipPath: 'inset(50%)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {linkedPlace && 'Location fields filled from Google Maps.'}
+              </Box>
+              {!googleStopMapsConfigured && position && manualMapPreview}
+            </FormSectionCard>
           </Grid>
-          {!googleStopMapsConfigured && position && manualMapPreview}
-        </FormSectionCard>
+          <Grid size={{ xs: 12, md: 5 }}>{addressSection}</Grid>
+        </Grid>
       ) : (
-        previewLocation && locationSection
+        <>
+          {previewLocation && locationSection}
+          {addressSection}
+          {!previewLocation && locationSection}
+        </>
       )}
-
-      <FormSectionCard
-        title="Address and Instructions"
-        icon={GlobalIcons.transportStopAddress}
-        descriptionTooltip="Add address details or instructions for finding the pickup point."
-        collapsible={previewLocation || Boolean(googleLocation)}
-        expanded={addressOpen}
-        onExpandedChange={(expanded) =>
-          setAddressToggle({ expanded, submitCount: formik.submitCount })
-        }
-      >
-        {addressFields}
-      </FormSectionCard>
-
-      {!previewLocation && !googleLocation && locationSection}
     </Stack>
   );
 }

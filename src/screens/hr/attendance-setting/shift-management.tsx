@@ -89,13 +89,6 @@ const ShiftManagement = () => {
     'HR.AttendanceAndLeave.Setting.ShiftManagement.Delete'
   );
   const [tablePage, setTablePage] = useState({ number: 1, size: 20 });
-  const [shiftSorts, setShiftSorts] = useState<
-    Array<{ column: string; direction: 'asc' | 'desc' }>
-  >([]);
-  const selectedSort = shiftSorts.at(-1);
-  const sorting = selectedSort
-    ? `${selectedSort.column} ${selectedSort.direction}, id asc`
-    : undefined;
   const exportTable = useHrTableExport('hr-shifts', {});
   const confirm = useBoolean();
   const shiftDialog = useBoolean();
@@ -124,7 +117,6 @@ const ShiftManagement = () => {
       params: {
         skipCount: (tablePage.number - 1) * tablePage.size,
         maxResultCount: tablePage.size,
-        sorting,
       },
     })
   );
@@ -208,21 +200,9 @@ const ShiftManagement = () => {
         error={tableError}
         onRetry={retryTable}
         serverSidePagination
-        serverSideSort
-        serverSideSortMode="single"
-        sorts={shiftSorts}
-        onServerSort={(_, sorts) => {
-          setShiftSorts(
-            sorts
-              .filter(({ column }) => ['shiftName', 'startTime', 'endTime'].includes(column))
-              .slice(-1)
-          );
-          setTablePage((current) => ({ ...current, number: 1 }));
-        }}
         exportContext={[
           'All shifts matching the table search and column filters, in the selected order.',
         ]}
-        isSearch={false}
         page={tablePage.number - 1}
         rowsPerPage={tablePage.size}
         totalCount={data?.totalCount || 0}
@@ -233,15 +213,17 @@ const ShiftManagement = () => {
         noDataText={
           <>
             No shifts configured.
-            <Button
-              size="small"
-              variant="outlined"
-              color="primary"
-              sx={{ display: 'flex', mx: 'auto', mt: 1 }}
-              onClick={shiftDialog.onTrue}
-            >
-              Create work shift
-            </Button>
+            {canAdd && (
+              <Button
+                size="small"
+                variant="outlined"
+                color="primary"
+                sx={{ display: 'flex', mx: 'auto', mt: 1 }}
+                onClick={shiftDialog.onTrue}
+              >
+                Create work shift
+              </Button>
+            )}
           </>
         }
         columns={[
@@ -249,9 +231,11 @@ const ShiftManagement = () => {
           {
             id: 'isActive',
             label: 'Status',
-            isFilter: false,
-            isSort: false,
-            excludeFromExport: true,
+            filterType: 'enum',
+            enumOptions: [
+              { label: 'Active', value: 'Active' },
+              { label: 'Inactive', value: 'Inactive' },
+            ],
             render: (active: boolean) => (
               <Label color={active ? 'success' : 'default'}>{active ? 'Active' : 'Inactive'}</Label>
             ),

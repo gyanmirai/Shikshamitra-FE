@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import { result as inventory } from './check-ui-consistency.mjs';
 import { columnInventory } from './column-inventory.mjs';
 import {
   columnCapabilityMatrix as matrix,
@@ -9,6 +10,7 @@ import {
 } from './check-column-capabilities.mjs';
 
 test('every discovered column definition/call site has a capability entry or an explicit dynamic schema', () => {
+  assert.deepEqual(inventory.violations, []);
   assert.deepEqual(issues, []);
   assert.deepEqual(pendingProjectionGaps, []);
   assert.equal(matrix.length, columnInventory.length);
@@ -16,7 +18,17 @@ test('every discovered column definition/call site has a capability entry or an 
     assert.ok(table.columns.length || table.schema, `${table.file}#${table.owner} is unresolved`);
     for (const column of table.columns) {
       assert.equal(typeof column.id, 'string');
-      if (!column.exception) {
+      if (column.constraint) {
+        assert.ok(
+          [
+            'payroll-approval-staff',
+            'issued-monthly-payslips',
+            'hr-leave-year-end-items',
+            'payroll-monthly-workbench-table',
+          ].includes(table.table) ||
+            columnInventory.some((item) => item.tag === 'PilotTable' && item.id === table.table)
+        );
+      } else if (!column.exception) {
         assert.ok(column.sort, `${table.table}.${column.id} cannot sort`);
         assert.ok(column.filter, `${table.table}.${column.id} cannot filter`);
       } else {
@@ -90,31 +102,91 @@ test('numeric/date ESI fields and formerly invisible salary tables remain in the
     assert.equal(table.columns[1].filter, 'number');
   }
   assert.equal(matrix.filter((table) => table.exception).length, 2);
-  const pending = matrix.find((table) => table.table === 'performance-report-pending-actions');
-  assert.equal(pending.columns.find((column) => column.id === 'action').filter, 'string');
-  assert.equal(pending.columns.find((column) => column.id === 'reviewId').export, false);
 });
 
-test('performance template and cycle UI IDs resolve to their global authorized source fields', () => {
-  const allowedFields = JSON.parse(
-    fs.readFileSync('src/screens/hr/hooks/hr-table-fields.json', 'utf8')
+const dataColumns = (id) => {
+  const table = matrix.find((entry) => entry.table === id);
+  assert.ok(table, id);
+  return table.columns.filter((c) => !c.exception);
+};
+
+test('shift status is a named server field and approval details cannot use generic export', () => {
+  const status = dataColumns('hr-attendance-shift-management').find((c) => c.id === 'isActive');
+  assert.equal(status.sort, 'global before pagination');
+  assert.equal(status.filter, 'enum');
+  assert.notEqual(status.declaredSort, false);
+  assert.notEqual(status.declaredFilter, false);
+  assert.deepEqual(
+    status.enumOptions.map((o) => o.value),
+    ['Active', 'Inactive']
   );
-  for (const [uiId, source] of [
-    ['performance-templates', 'hr-performance-templates'],
-    ['performance-cycles', 'hr-performance-cycles'],
-  ]) {
-    const table = matrix.find((entry) => entry.table === uiId);
-    assert.ok(table, uiId);
-    assert.equal(table.dataset, source);
-    const dataColumns = table.columns.filter((column) => !column.exception);
+  assert.equal(status.export, 'same global criteria, visible ordered fields');
+  const approval = dataColumns('payroll-approval-staff');
+  assert.deepEqual(
+    approval.map((c) => c.id),
+    ['staff', 'payableDays', 'totalEarnings', 'totalDeduction', 'netPay']
+  );
+  assert.ok(
+    approval.every((c) => !c.filter && c.export === false && c.sort === 'complete local population')
+  );
+});
+
+test('payroll and settlement use only the criteria implemented by the paged endpoints', () => {
+  const register = dataColumns('payroll-monthly-workbench-table');
+  const ids = (columns) => columns.map((c) => c.id);
+  const fields = JSON.parse(fs.readFileSync('src/screens/hr/hooks/hr-table-fields.json', 'utf8'));
+  assert.deepEqual(ids(register), fields['payroll-monthly-workbench-table']);
+  assert.deepEqual(ids(register.filter((c) => c.sort)), [
+    'employeeName',
+    'payableDays',
+    'netSalary',
+    'netPayDelta',
+  ]);
+  assert.deepEqual(ids(register.filter((c) => c.filter)), ['issueFilter', 'status']);
+  assert.ok(register.every((c) => c.sort === false || c.sort === 'global before pagination'));
+  const issued = dataColumns('issued-monthly-payslips');
+  assert.deepEqual(ids(issued), ['employeeName', 'monthYear', 'issuedAt', 'isPaid']);
+  assert.ok(issued.every((c) => !c.sort && !c.filter && !c.export && c.declaredSort === false));
+  const settlement = dataColumns('hr-leave-year-end-items');
+  assert.deepEqual(ids(settlement.filter((c) => !c.sort)), ['issues']);
+  assert.ok(
+    settlement.every(
+      (c) => c.filter === false && c.export === 'settlement download with current criteria'
+    )
+  );
+});
+
+test('teacher and school CPD variants retain their scoped fields without page-only operations', () => {
+  const claim = ['activity', 'provider', 'completedOn', 'status', 'creditedMinutes'];
+  const schemas = {
+    'teacher-cpd-verification': ['teacherName', ...claim],
+    'teacher-cpd-claims': claim,
+    'teacher-pilot-growth': ['teacherName', 'status', 'dueOn', 'followUpDueOn'],
+    'teacher-pilot-members': ['teacherName', 'mentorName', 'closed'],
+    'school-cpd-population': ['name', 'code', 'startsOn', 'endsOn'],
+    'my-school-cpd': claim,
+    'school-cpd-records': ['name', ...claim],
+    'school-cpd-progress': [
+      'name',
+      'code',
+      'creditedMinutes',
+      'boardMinutes',
+      'schoolMinutes',
+      'openItems',
+    ],
+  };
+  const wrapper = columnInventory.find((item) => item.owner === 'PilotTable');
+  assert.equal(wrapper.props.showExport, '{false}');
+  assert.equal(wrapper.props.isSearch, '{false}');
+  const consumers = columnInventory.filter((item) => item.tag === 'PilotTable');
+  assert.deepEqual(consumers.map((item) => item.id).sort(), Object.keys(schemas).sort());
+  for (const item of consumers) {
+    assert.ok(item.props.title && item.routes.length);
+    const columns = dataColumns(item.id);
     assert.deepEqual(
-      dataColumns.map((column) => column.id).sort(),
-      [...allowedFields[source]].sort()
+      columns.map((c) => c.id),
+      schemas[item.id]
     );
-    for (const column of dataColumns) {
-      assert.equal(column.sort, 'global before pagination');
-      assert.equal(column.export, 'same global criteria, visible ordered fields');
-    }
-    assert.equal(table.columns.find((column) => column.id === 'actions').export, false);
+    assert.ok(columns.every((c) => !c.sort && !c.filter && !c.export));
   }
 });

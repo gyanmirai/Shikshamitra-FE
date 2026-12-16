@@ -16,6 +16,7 @@ export function DetailSection({
   sx,
   collapsible,
   defaultExpanded,
+  onExpandedChange,
 }: {
   title: string;
   icon: string;
@@ -26,11 +27,13 @@ export function DetailSection({
   sx?: SxProps<Theme>;
   collapsible?: boolean;
   defaultExpanded?: boolean;
+  onExpandedChange?: (expanded: boolean) => void;
 }) {
   return (
     <FormSectionCard
       collapsible={collapsible}
       defaultExpanded={defaultExpanded}
+      onExpandedChange={onExpandedChange}
       title={title}
       icon={icon}
       iconSize={16}

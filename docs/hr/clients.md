@@ -140,7 +140,7 @@ Use these expectations when reviewing client behavior:
 | Payroll review, adjustment, or lock                    | Run payroll rows and salary slips                                                            |
 | Leave create, approve, reject, or cancel               | Leave lists, balances, HR dashboard, and payroll impact                                      |
 | Policy create, update, assignment, restore, or archive | Policy workspace, impact, audit, effective preview, and dependent payroll or attendance data |
-| Teacher performance pilot mutation | Refetch active pilot queries, with no persistent case cache |
+| Teacher performance pilot mutation | Refresh the active account's pilot queries on success, loss of access or revision conflict. Keep an unconfirmed draft open on a transient failure. |
 
 Pilot dialogs wait for their affected record or roster query to refresh after a successful save.
 Dependent write actions stay disabled during a refresh so the next dialog opens with the latest revision.
@@ -277,6 +277,8 @@ Staff choices use scoped server search and preserve selected labels.
 ## School CPD and staff self-service clients
 
 The personal routes use `src/redux/hr/staff-self-service-api.ts` for capability, attendance, and current issued payslip reads and download.
+Personal attendance and payslip screens hide data and PDF actions during refresh or after a failed read.
+Changing the signed-in tenant or staff account resets the selected date, payslip page and download status before the new queries run.
 The training workspace uses `src/redux/hr/school-cpd-api.ts` and its `SchoolCpd` invalidation tag for periods, population, records and progress.
 Both clients key query data by the authenticated session owner and discard unused cached results.
 Documents download directly through the authenticated transport, with no PDF or workbook binary cached in Redux.

@@ -3,19 +3,25 @@ import type {
   AdmissionFormSection,
   CreateUpdateAdmissionForm,
   AdmissionFormInheritanceSource,
+  AdmissionFormInheritancePreview,
   AdmissionFormSystemFieldMetadata,
 } from 'src/redux/student/admissions/admission-forms-api';
 
 import { isClassInterestQuestion } from '../admission-class-question';
-import { getInquiryFieldPlacementTarget } from './form-builder-field-move';
 import { mergeInquiryContextSections } from '../inquiry-context-presentation';
+import { parseRuntimeOptionsSource } from '../application-detail/application-runtime-options';
+import { getInquirySectionSourceId, getInquiryFieldPlacementTarget } from './form-builder-field-move';
 import {
   getSectionStepId,
   isRegistrationStepSection,
   getAdmissionFormStepGroups,
   registrationStepSectionCode,
 } from './form-step-groups';
-import { parseRuntimeOptionsSource } from '../application-detail/application-runtime-options';
+import {
+  applyInquiryArrangement,
+  getActiveInquiryLayoutSource,
+  removeEmptyRegistrationSectionFromInquiryLayout,
+} from './form-inheritance-arrangement';
 
 type FormSections = Pick<CreateUpdateAdmissionForm, 'sections'>;
 type ComposedForm = FormSections &
@@ -64,7 +70,16 @@ export function resetInheritedSourceOverrides(
       ...form.inheritance,
       sources: form.inheritance.sources.map((source) =>
         source.inquiryFormDefinitionId === sourceId
-          ? { ...source, requiredFieldIdentities: [], fieldMappings: [], layouts: [] }
+          ? {
+              ...source,
+              requiredFieldIdentities: [],
+              fieldMappings: [],
+              layouts: [],
+              sectionOrder: undefined,
+              fieldOrder: undefined,
+              removedEmptySectionCodes: undefined,
+              removedEmptyRegistrationSectionCodes: undefined,
+            }
           : source
       ),
     },
@@ -101,8 +116,7 @@ export function setInheritedStepName(
 }
 
 function inheritedSectionPolicy(form: CreateUpdateAdmissionForm, section: AdmissionFormSection) {
-  const id = section.fields.find((field) => field.inheritedFrom)?.inheritedFrom
-    ?.inquiryFormDefinitionId;
+  const id = getInquirySectionSourceId(section);
   return form.inheritance?.sources.find(
     ({ inquiryFormDefinitionId }) => inquiryFormDefinitionId === id
   );
@@ -131,7 +145,11 @@ function targetsRegistrationStep(source: AdmissionFormInheritanceSource, stepCod
   );
 }
 
-export function removeRegistrationFormSection(form: CreateUpdateAdmissionForm, sectionIndex: number) {
+export function removeRegistrationFormSection(
+  form: CreateUpdateAdmissionForm,
+  sectionIndex: number,
+  effectiveSections: AdmissionFormSection[] = []
+) {
   const removed = form.sections[sectionIndex];
   const remaining = form.sections.filter((_, index) => index !== sectionIndex);
   if (
@@ -149,7 +167,8 @@ export function removeRegistrationFormSection(form: CreateUpdateAdmissionForm, s
   if (
     !step ||
     step.sections.length !== 1 ||
-    !form.inheritance.sources.some((source) => targetsRegistrationStep(source, step.code))
+    !(form.inheritance.sources.some((source) => targetsRegistrationStep(source, step.code)) ||
+      effectiveSections.some((section) => section.sourceSectionCode && getSectionStepId(section) === step.id))
   )
     return remaining;
 
@@ -170,6 +189,22 @@ export function removeRegistrationFormSection(form: CreateUpdateAdmissionForm, s
         }
       : section
   );
+}
+
+/** Remove only the linked layout card if every saved question already appears elsewhere. */
+export function removeCoveredRegistrationSection(
+  form: CreateUpdateAdmissionForm,
+  authored: AdmissionFormSection,
+  effective: CreateUpdateAdmissionForm
+) {
+  const source = getActiveInquiryLayoutSource(form, effective.sections);
+  if (!source || !authored.fields.length) return undefined;
+  const otherFields = effective.sections.filter((section) => section.id !== authored.id)
+    .flatMap((section) => section.fields);
+  const covered = authored.fields.every((saved) => otherFields.some((shown) =>
+    shown.id === saved.id || (shown.inheritedFrom && matchesInheritedField(form, saved, shown))
+  ));
+  return covered ? removeEmptyRegistrationSectionFromInquiryLayout(form, source, authored.code) : undefined;
 }
 
 export function moveInheritedSection(
@@ -292,7 +327,7 @@ function placeQuestionsWithinRegistrationSteps(
     sections
       .filter(
         (section) =>
-          !baseById.has(section.id) && section.fields.some((field) => field.inheritedFrom)
+          !baseById.has(section.id) && (section.sourceSectionCode || getInquirySectionSourceId(section))
       )
       .map((section) => section.id)
   );
@@ -396,10 +431,10 @@ export function getInheritancePreviewValues(
     supportedLanguages: [
       ...new Set([...form.supportedLanguages, ...(effective.supportedLanguages ?? [])]),
     ],
-    sections: (useRegistrationSteps
+    sections: applyInquiryArrangement(form, useRegistrationSteps
       ? placeQuestionsWithinRegistrationSteps(form, sections)
-      : applyInheritedStepNames(form, sections)
-    ).map((section) => ({ ...section, fieldsPerRow: form.fieldsPerRow })),
+      : applyInheritedStepNames(form, sections))
+      .map((section) => ({ ...section, fieldsPerRow: form.fieldsPerRow })),
   };
 }
 
@@ -408,7 +443,8 @@ export function getInheritanceBuilderValues(
   form: CreateUpdateAdmissionForm,
   effective?: ComposedForm | null,
   previewBaseSectionIds: readonly string[] = form.sections.map((section) => section.id),
-  contextSections: CreateUpdateAdmissionForm['sections'] = []
+  contextSections: CreateUpdateAdmissionForm['sections'] = [],
+  draftPreview?: Pick<AdmissionFormInheritancePreview, 'inquiryFormDefinitionId' | 'emptyInquirySections'>
 ): CreateUpdateAdmissionForm {
   if (!effective || form.inheritance?.enabled === false)
     return form.sections.some(isRegistrationStepSection)
@@ -416,7 +452,10 @@ export function getInheritanceBuilderValues(
       : form;
   effective = {
     ...effective,
-    sections: mergeInquiryContextSections(effective.sections, contextSections).map((section) => ({
+    sections: mergeInquiryContextSections(
+      [...effective.sections, ...(draftPreview?.emptyInquirySections ?? [])],
+      contextSections
+    ).map((section) => ({
       ...section,
       fieldsPerRow: form.fieldsPerRow,
     })),
@@ -429,7 +468,11 @@ export function getInheritanceBuilderValues(
     .sort((left, right) => left.displayOrder - right.displayOrder)
     .map((section) =>
       section.sourceSectionCode
-        ? { ...section, fields: section.fields.filter((field) => field.inheritedFrom) }
+        ? {
+            ...section,
+            sourceInquiryFormDefinitionId: draftPreview?.inquiryFormDefinitionId ?? getInquirySectionSourceId(section),
+            fields: section.fields.filter((field) => field.inheritedFrom),
+          }
         : section
     );
   const placementTargets = new Map(
@@ -452,21 +495,7 @@ export function getInheritanceBuilderValues(
       const eligibleFields = base.fields.filter(
         (field) =>
           !suppressedAcademicParents.has(field.id) &&
-          !inherited.some(
-            (source) =>
-              source.id === field.id ||
-              sameIdentity(field, source) ||
-              form.inheritance?.sources.some(
-                (policy) =>
-                  policy.inquiryFormDefinitionId ===
-                    source.inheritedFrom?.inquiryFormDefinitionId &&
-                  policy.fieldMappings.some(
-                    (mapping) =>
-                      mapping.sourceFieldCode === source.inheritedFrom?.sourceFieldCode &&
-                      mapping.registrationFieldCode === field.code
-                  )
-              )
-          )
+          !inherited.some((source) => matchesInheritedField(form, field, source))
       );
       const editableFields = eligibleFields.filter((field) => {
         const target = Object.entries(field.inquirySectionPlacements ?? {})
@@ -665,6 +694,18 @@ function referencesField(json: string | null | undefined, code: string): boolean
   } catch {
     return false;
   }
+}
+
+function matchesInheritedField(
+  form: CreateUpdateAdmissionForm,
+  field: AdmissionFormField,
+  source: AdmissionFormField
+) {
+  return source.id === field.id || sameIdentity(field, source) || form.inheritance?.sources.some(
+    (policy) => policy.inquiryFormDefinitionId === source.inheritedFrom?.inquiryFormDefinitionId &&
+      policy.fieldMappings.some((mapping) => mapping.sourceFieldCode === source.inheritedFrom?.sourceFieldCode &&
+        mapping.registrationFieldCode === field.code)
+  );
 }
 
 function sameIdentity(field: AdmissionFormField, inherited: AdmissionFormField) {

@@ -252,7 +252,8 @@ export const attendanceApi = employeeApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: attendancePayrollInvalidationTags,
+      // A rejected save must not trigger a background read that discards an unsaved draft.
+      invalidatesTags: (_result, error) => (error ? [] : attendancePayrollInvalidationTags),
     }),
 
     // Lock/Unlock Attendance Day

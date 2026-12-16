@@ -1,301 +1,269 @@
 'use client';
 
-import type { RootState } from 'src/redux/store';
+import type { FormEvent } from 'react';
 
-import React from 'react';
 import { useFormik } from 'formik';
-import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { varAlpha, stylesMode } from 'src/theme/styles';
+import SubmitButton from 'src/components/submit-button';
+import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
+import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import ShakingTextField from 'src/components/shaking-text-field';
-import { DialogScrollContent } from 'src/components/customDialog';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
+import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import { Stack, Avatar, Button, Typography, DialogActions } from '@mui/material';
+import { parseApiProblemDetail, isGenericApiProblemMessage } from 'src/utils/api-problem-details';
 import { useGetVehicleOptionsQuery } from 'src/redux/transport/vehicle-management/vehicle-management-api';
 import { useAssignVehicleToRouteMutation } from 'src/redux/transport/vehicle-management/route-management-api';
 import {
   useGetStaffOptionsQuery,
   useGetAvailableRoutesQuery,
+  useGetTransportStaffEmployeeDocumentsQuery,
 } from 'src/redux/transport/vehicle-management/driver-conductor-api';
-import {
-  Box,
-  Grid,
-  Card,
-  Button,
-  Avatar,
-  MenuItem,
-  TextField,
-  Typography,
-  CardContent,
-  DialogActions,
-} from '@mui/material';
 
 import { assignRouteValidationSchema } from './DriverManagementValidation';
 import { getAssignRouteInitialValues } from './DriverManagementInitialValues';
 
-import type { IAssignRouteFormProps } from './type';
+import type { IDriverConductor, IAssignRouteFormProps } from './type';
 
-const AssignRouteForm: React.FC<IAssignRouteFormProps> = ({ onClose, driverData }) => {
-  const { currentMedium } = useSelector((state: RootState) => state.globalState);
-  const { data: availableRoutes } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetAvailableRoutesQuery,
-    params: { academicMediumId: currentMedium?.id },
-    options: { skip: !currentMedium?.id },
-  });
-  const { data: availableVehicles = [] } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetVehicleOptionsQuery,
-    params: { academicMediumId: currentMedium?.id, onlyAssignable: true },
-    options: { skip: !currentMedium?.id },
-  });
-  const { data: availableConductors = [] } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetStaffOptionsQuery,
-    params: { academicMediumId: currentMedium?.id, role: 1, onlyAssignable: true },
-    options: { skip: !currentMedium?.id },
-  });
-  const [assignVehicleToRoute, { isLoading: isAssigning }] = useAssignVehicleToRouteMutation();
+function useAssignmentWarning(
+  academicMediumId: string,
+  staffId: string,
+  name: string,
+  staff?: IDriverConductor
+) {
+  const query = useGetTransportStaffEmployeeDocumentsQuery(
+    { academicMediumId, staffId },
+    { skip: !staffId }
+  );
+  const announced = useRef(new Set<string>());
+  const { currentData, isError } = query;
+  const notify = useCallback(
+    (submitting: boolean) => {
+      if (!staffId || announced.current.has(staffId)) return;
 
-  const routesData = availableRoutes || [];
+      const missing =
+        currentData?.documents.filter(
+          (document) => document.isRequired && document.status === 'Missing'
+        ) ?? [];
+      const expired = (currentData?.licenceStatus ?? staff?.licenceStatus) === 'Expired';
+      const pending = !currentData && staff?.documentStatus === 'Pending';
+      const unavailable = !currentData && (isError || submitting);
+      if (!missing.length && !expired && !pending && !unavailable) return;
+      if (!currentData && !isError && !submitting) return;
 
-  const formik = useFormik({
+      const reasons = [
+        expired ? 'The driving licence has expired.' : '',
+        missing.length === 1 ? `Missing document: ${missing[0].name}.` : '',
+        missing.length > 1 ? `${missing.length} required documents are missing.` : '',
+        pending ? 'Required documents are pending.' : '',
+        unavailable && !pending ? 'Document status could not be confirmed.' : '',
+      ].filter(Boolean);
+
+      announced.current.add(staffId);
+      shikshaMitraToast.warning({
+        message: `${name}. ${reasons.join(' ')} You can still assign this route.`,
+      });
+    },
+    [currentData, isError, name, staff?.documentStatus, staff?.licenceStatus, staffId]
+  );
+
+  useEffect(() => notify(false), [notify]);
+  return notify;
+}
+
+export default function AssignRouteForm({
+  onClose,
+  driverData,
+  academicMediumId,
+}: IAssignRouteFormProps) {
+  const routes = useGetAvailableRoutesQuery({ academicMediumId });
+  const vehicles = useGetVehicleOptionsQuery({ academicMediumId, onlyAssignable: true });
+  const conductors = useGetStaffOptionsQuery({ academicMediumId, role: 1, onlyAssignable: true });
+  const [assignVehicleToRoute, { isLoading }] = useAssignVehicleToRouteMutation();
+  const closing = useRef(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const form = useFormik({
     initialValues: getAssignRouteInitialValues(driverData),
     validationSchema: assignRouteValidationSchema,
     onSubmit: async (values) => {
+      if (closing.current) return;
+      closing.current = true;
       try {
-        if (!driverData?.id) {
-          shikshaMitraToast.error({ message: 'Staff ID is missing' });
-          return;
-        }
-
+        warnDriver(true);
+        warnConductor(true);
         await assignVehicleToRoute({
           routeId: values.selectedRoute,
-          academicMediumId: currentMedium?.id,
+          academicMediumId,
           body: {
             vehicleId: values.selectedVehicle,
             driverStaffId: driverData.id,
             conductorStaffId: values.selectedConductor || null,
           },
         }).unwrap();
-
-        shikshaMitraToast.success({
-          message: `Route assigned to ${values.driverName} successfully`,
-        });
-        onClose(null, true);
-      } catch (error: any) {
+        shikshaMitraToast.success({ message: `Route assigned to ${driverData.name}.` });
+        onClose();
+      } catch (error) {
+        const { detail } = parseApiProblemDetail(error);
         shikshaMitraToast.error({
-          message: error?.data?.message || 'Failed to assign route',
+          message: isGenericApiProblemMessage(detail)
+            ? 'Unable to assign the route. Try again.'
+            : detail,
         });
+      } finally {
+        closing.current = false;
       }
     },
   });
 
-  return (
-    <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
-      <DialogScrollContent sx={{ p: 3 }}>
-        <Grid container spacing={3}>
-          {/* Driver Information */}
-          <Grid size={{ xs: 12 }}>
-            <Card
-              elevation={0}
-              sx={{
-                border: '1px solid',
-                borderColor: 'divider',
-                borderRadius: 2,
-                overflow: 'visible', // For potential creative overlaps if needed, but keeping clean for now
-              }}
-            >
-              <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
-                <Box display="flex" alignItems="center" gap={1}>
-                  <Avatar
-                    sx={{
-                      width: 56,
-                      height: 56,
-                      bgcolor: 'primary.lighter',
-                      color: 'primary.main',
-                      border: '1px solid',
-                      borderColor: 'primary.light',
-                    }}
-                  >
-                    <Iconify icon="mdi:account" width={32} />
-                  </Avatar>
-                  <Box flex={1}>
-                    <Typography variant="subtitle1" fontWeight={700} color="text.primary">
-                      {driverData?.name}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-                      ID: {driverData?.employeeId}
-                    </Typography>
-                    <Box
-                      component="span"
-                      sx={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        px: 1,
-                        py: 0.25,
-                        borderRadius: 1,
-                        bgcolor: (theme) =>
-                          driverData?.assignedRoute
-                            ? varAlpha(theme.vars.palette.info.mainChannel, 0.16)
-                            : varAlpha(theme.vars.palette.warning.mainChannel, 0.16),
-                        color: driverData?.assignedRoute ? 'info.darker' : 'warning.darker',
-                        [stylesMode.dark]: {
-                          color: driverData?.assignedRoute ? 'info.light' : 'warning.light',
-                        },
-                        typography: 'caption',
-                        fontWeight: 600,
-                      }}
-                    >
-                      {driverData?.assignedRoute
-                        ? `Current Route: ${driverData?.assignedRoute}`
-                        : 'No Active Route'}
-                    </Box>
-                  </Box>
-                </Box>
-              </CardContent>
-            </Card>
-          </Grid>
-
-          {/* Select Route */}
-          <Grid size={{ xs: 12 }}>
-            <Typography variant="subtitle2" sx={{ mb: 1.5, ml: 0.5 }}>
-              Assign New Route
-            </Typography>
-            <ShakingTextField
-              error={!!(formik.touched.selectedRoute && formik.errors.selectedRoute) || false}
-            >
-              <TextField
-                select
-                fullWidth
-                label="Select Route"
-                name="selectedRoute"
-                value={formik.values.selectedRoute}
-                onChange={formik.handleChange}
-                error={formik.touched.selectedRoute && Boolean(formik.errors.selectedRoute)}
-                helperText={formik.touched.selectedRoute && formik.errors.selectedRoute}
-                placeholder="Choose a route..."
-                InputLabelProps={{ shrink: true }}
-                sx={{
-                  '& .MuiOutlinedInput-root': {
-                    borderRadius: 1.5,
-                  },
-                }}
-              >
-                {routesData.length > 0 ? (
-                  routesData.map((route: any) => (
-                    <MenuItem key={route.value} value={route.value}>
-                      {route.label}
-                    </MenuItem>
-                  ))
-                ) : (
-                  <MenuItem disabled value="">
-                    No available routes
-                  </MenuItem>
-                )}
-              </TextField>
-            </ShakingTextField>
-          </Grid>
-
-          <Grid size={{ xs: 12 }}>
-            <Typography variant="subtitle2" sx={{ mb: 1.5, ml: 0.5 }}>
-              Vehicle
-            </Typography>
-            <ShakingTextField
-              error={!!(formik.touched.selectedVehicle && formik.errors.selectedVehicle) || false}
-            >
-              <TextField
-                select
-                fullWidth
-                label="Select Vehicle"
-                name="selectedVehicle"
-                value={formik.values.selectedVehicle}
-                onChange={formik.handleChange}
-                error={formik.touched.selectedVehicle && Boolean(formik.errors.selectedVehicle)}
-                helperText={formik.touched.selectedVehicle && formik.errors.selectedVehicle}
-                InputLabelProps={{ shrink: true }}
-                sx={{
-                  '& .MuiOutlinedInput-root': {
-                    borderRadius: 1.5,
-                  },
-                }}
-              >
-                {availableVehicles.length > 0 ? (
-                  availableVehicles.map((vehicle: any) => (
-                    <MenuItem key={vehicle.value} value={vehicle.value}>
-                      {vehicle.label}
-                    </MenuItem>
-                  ))
-                ) : (
-                  <MenuItem disabled value="">
-                    No available vehicles
-                  </MenuItem>
-                )}
-              </TextField>
-            </ShakingTextField>
-          </Grid>
-
-          <Grid size={{ xs: 12 }}>
-            <Typography variant="subtitle2" sx={{ mb: 1.5, ml: 0.5 }}>
-              Conductor
-            </Typography>
-            <TextField
-              select
-              fullWidth
-              label="Select Conductor"
-              name="selectedConductor"
-              value={formik.values.selectedConductor}
-              onChange={formik.handleChange}
-              InputLabelProps={{ shrink: true }}
-              sx={{
-                '& .MuiOutlinedInput-root': {
-                  borderRadius: 1.5,
-                },
-              }}
-            >
-              <MenuItem value="">No conductor</MenuItem>
-              {availableConductors.map((conductor: any) => (
-                <MenuItem key={conductor.value} value={conductor.value}>
-                  {conductor.label}
-                </MenuItem>
-              ))}
-            </TextField>
-          </Grid>
-        </Grid>
-      </DialogScrollContent>
-
-      <DialogActions sx={{ p: 2.5, px: 3, borderTop: '1px solid', borderColor: 'divider' }}>
-        <Button
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          variant="outlined"
-          color="inherit"
-          onClick={() => {
-            onClose(null, false);
-          }}
-          sx={{ borderRadius: 1 }}
-        >
-          Cancel
-        </Button>
-        <Button
-          startIcon={<Iconify icon={GlobalIcons.submit} width={20} height={20} />}
-          type="submit"
-          variant="contained"
-          onClick={(e: any) => formik.handleSubmit(e)}
-          disabled={isAssigning}
-          sx={{
-            borderRadius: 1,
-            px: 3,
-            boxShadow: 'none',
-            '&:hover': { boxShadow: 'none' },
-          }}
-        >
-          {isAssigning ? 'Assigning...' : 'Assign Route'}
-        </Button>
-      </DialogActions>
-    </BackPopUpChecked>
+  const selectedConductor = (conductors.currentData ?? []).find(
+    (option: { value: string }) => option.value === form.values.selectedConductor
   );
-};
+  const warnDriver = useAssignmentWarning(
+    academicMediumId,
+    driverData.id,
+    driverData.name,
+    driverData
+  );
+  const warnConductor = useAssignmentWarning(
+    academicMediumId,
+    form.values.selectedConductor,
+    selectedConductor?.name || selectedConductor?.label || 'Selected conductor'
+  );
+  const busy = form.isSubmitting || isLoading;
 
-export default AssignRouteForm;
+  const requestClose = useCallback(() => {
+    if (busy) return;
+    if (form.dirty) setConfirmDiscard(true);
+    else onClose();
+  }, [busy, form.dirty, onClose]);
+
+  function renderSelect(
+    field: 'selectedRoute' | 'selectedVehicle' | 'selectedConductor',
+    label: string,
+    options: { label: string; value: string }[],
+    query: { isFetching: boolean; isError: boolean; refetch: () => unknown },
+    required = true
+  ) {
+    const error = form.touched[field] ? form.errors[field] : undefined;
+    const helper = error || (query.isFetching && !options.length ? 'Loading options…' : undefined);
+    return (
+      <Stack spacing={0.5}>
+        <ShakingTextField error={Boolean(error)}>
+          <CustomSelect
+            name={field}
+            size="small"
+            label={label}
+            value={form.values[field]}
+            options={required ? options : [{ label: 'No conductor', value: '' }, ...options]}
+            helperText={helper}
+            formControlProps={{ fullWidth: true, required }}
+            error={Boolean(error)}
+            disabled={busy || (query.isFetching && !options.length)}
+            onChange={(value) => form.setFieldValue(field, value)}
+          />
+        </ShakingTextField>
+        {query.isError ? (
+          <Button
+            size="small"
+            onClick={() => query.refetch()}
+            disabled={busy}
+            sx={{ alignSelf: 'flex-start' }}
+          >
+            Retry loading {label.toLowerCase()} options
+          </Button>
+        ) : (
+          !query.isFetching &&
+          !options.length && (
+            <Typography variant="caption" color="text.secondary">
+              No {label.toLowerCase()} options available.
+            </Typography>
+          )
+        )}
+      </Stack>
+    );
+  }
+
+  return (
+    <>
+      <CustomDialog
+        open
+        title="Assign Route"
+        titleInfo="Select a route, a vehicle and an optional conductor for this driver."
+        maxWidth="xs"
+        disableClose={busy}
+        guardUnsavedChanges={false}
+        handleClose={requestClose}
+        formProps={{
+          noValidate: true,
+          onSubmit: (event: FormEvent) => {
+            event.preventDefault();
+            form.handleSubmit();
+          },
+        }}
+      >
+        <DialogScrollContent>
+          <Stack spacing={2}>
+            <Stack direction="row" alignItems="center" spacing={1.25}>
+              <Avatar alt="" src={driverData.avatarUrl}>
+                <Iconify icon={GlobalIcons.studentProfile} />
+              </Avatar>
+              <Stack>
+                <Typography variant="subtitle2">{driverData.name}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {driverData.employeeCode ?? driverData.employeeId} · Driver
+                </Typography>
+                {driverData.assignedRoute && (
+                  <Typography variant="caption" color="text.secondary">
+                    Current route · {driverData.assignedRoute}
+                  </Typography>
+                )}
+              </Stack>
+            </Stack>
+            {renderSelect('selectedRoute', 'Route', routes.currentData ?? [], routes)}
+            {renderSelect('selectedVehicle', 'Vehicle', vehicles.currentData ?? [], vehicles)}
+            {renderSelect(
+              'selectedConductor',
+              'Conductor',
+              conductors.currentData ?? [],
+              conductors,
+              false
+            )}
+          </Stack>
+        </DialogScrollContent>
+        <DialogActions>
+          <Button
+            type="button"
+            size="small"
+            variant="outlined"
+            color="inherit"
+            startIcon={<Iconify icon={GlobalIcons.cancel} />}
+            disabled={busy}
+            onClick={requestClose}
+          >
+            Cancel
+          </Button>
+          <SubmitButton
+            buttonText="Assign route"
+            loading={busy}
+            startIcon={<Iconify icon={GlobalIcons.assignedRoute} />}
+          />
+        </DialogActions>
+      </CustomDialog>
+      <ConfirmDialog
+        open={confirmDiscard}
+        title="Discard Unsaved Changes?"
+        content="Your route assignment selections will be lost."
+        onClose={() => setConfirmDiscard(false)}
+        cancelText="Keep editing"
+        action={
+          <Button size="small" variant="contained" color="error" onClick={onClose}>
+            Discard changes
+          </Button>
+        }
+      />
+    </>
+  );
+}

@@ -1,8 +1,7 @@
 import type { FormikProps } from 'formik';
 
-import { getIn, setIn } from 'formik';
-import { CSS } from '@dnd-kit/utilities';
-import { DndContext } from '@dnd-kit/core';
+import { getIn } from 'formik';
+import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
@@ -13,199 +12,33 @@ import { FormSectionCard } from 'src/components/form-section-card';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
 import { focusFirstFormikError } from 'src/components/custom-stepper/formik-validation';
 import {
-  arrayMove,
-  useSortable,
-  SortableContext,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import {
   Box,
   Grid,
   Stack,
   Button,
-  Tooltip,
-  Checkbox,
+  Divider,
   FormLabel,
-  TextField,
   Typography,
-  IconButton,
   FormControl,
+  ToggleButton,
   FormHelperText,
-  FormControlLabel,
 } from '@mui/material';
 
 import { withTripVehicle } from './route-planning-model';
-import { useRouteStopSorting } from './route-stop-sorting';
-import { setupTripKey, getSetupDirections } from './route-setup-model';
+import { StopTimetableDialog } from './stop-timetable-dialog';
+import { formatScheduleTimes, formatOperatingDays } from './route-summary';
+import { setupTripKey, getSetupDirections, setupOperatingDays } from './route-setup-model';
 import { TripTimeField, operatingDays, useTripVehicleOptions } from './scheduled-trip-drawer';
 
+import type { TripVehicleOption } from './route-planning-model';
 import type { SetupDirection, RouteSetupValues } from './route-setup-model';
-import type { TripStopValues, TripVehicleOption } from './route-planning-model';
 
 type SetupForm = FormikProps<RouteSetupValues>;
 type VehicleOptions = ReturnType<typeof useTripVehicleOptions>;
 
-const services = [
-  { label: 'Pickup only', value: 'Pickup' },
-  { label: 'Drop only', value: 'Drop' },
-  { label: 'Pickup and drop', value: 'Both' },
-];
-const weekDays = [1, 2, 3, 4, 5, 6, 0];
-const rowColumns = {
-  xs: 'repeat(2, minmax(0, 1fr))',
-  md: 'minmax(0, 1.2fr) repeat(2, minmax(0, 1fr))',
-};
-
 function fieldError(form: SetupForm, name: string) {
   const error = getIn(form.errors, name);
   return getIn(form.touched, name) && typeof error === 'string' ? error : undefined;
-}
-
-function ScheduleStopRow({
-  direction,
-  form,
-  index,
-  stop,
-}: {
-  direction: SetupDirection;
-  form: SetupForm;
-  index: number;
-  stop: TripStopValues;
-}) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: stop.stopId });
-  const path = `${setupTripKey(direction)}.stops[${index}]`;
-
-  return (
-    <Box
-      component="li"
-      ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
-      sx={{
-        display: 'grid',
-        gridTemplateColumns: rowColumns,
-        gap: 1,
-        alignItems: 'start',
-        py: 1,
-        px: 1,
-        opacity: isDragging ? 0.72 : 1,
-        position: 'relative',
-        zIndex: isDragging ? 1 : 'auto',
-        bgcolor: 'background.paper',
-        '&:not(:last-child)': { borderBottom: 1, borderColor: 'divider' },
-      }}
-    >
-      <Stack
-        direction="row"
-        alignItems="center"
-        sx={{ gridColumn: { xs: '1 / -1', md: 'auto' }, minWidth: 0 }}
-      >
-        <Tooltip title="Drag to reorder. With a keyboard, press Space and use the arrow keys.">
-          <IconButton
-            type="button"
-            ref={setActivatorNodeRef}
-            {...attributes}
-            {...listeners}
-            aria-label={`Reorder ${stop.stopName} in ${direction}`}
-            sx={{ width: 44, height: 44, cursor: 'grab', touchAction: 'none', flexShrink: 0 }}
-          >
-            <Iconify icon={GlobalIcons.dragHandle} />
-          </IconButton>
-        </Tooltip>
-        <FormControlLabel
-          sx={{ m: 0, minWidth: 0, overflowWrap: 'anywhere' }}
-          label={stop.stopName}
-          control={
-            <Checkbox
-              size="small"
-              name={`${setupTripKey(direction)}.stops`}
-              checked={stop.selected}
-              onChange={(_, checked) => form.setFieldValue(`${path}.selected`, checked)}
-            />
-          }
-        />
-      </Stack>
-      <Box role="group" aria-label={`Expected arrival at ${stop.stopName}`} sx={{ minWidth: 0 }}>
-        <TripTimeField
-          form={form}
-          name={`${path}.arrivalTime`}
-          label="Expected arrival"
-          disabled={!stop.selected}
-        />
-      </Box>
-      <Box role="group" aria-label={`Expected departure at ${stop.stopName}`} sx={{ minWidth: 0 }}>
-        <TripTimeField
-          form={form}
-          name={`${path}.departureTime`}
-          label="Expected departure"
-          disabled={!stop.selected}
-        />
-      </Box>
-    </Box>
-  );
-}
-
-function ScheduleStopTimetable({
-  form,
-  direction,
-}: {
-  form: SetupForm;
-  direction: SetupDirection;
-}) {
-  const tripKey = setupTripKey(direction);
-  const trip = form.values[tripKey];
-  const stopIds = trip.stops.map((stop) => stop.stopId);
-  const path = `${tripKey}.stops`;
-  const error = fieldError(form, path);
-  const sortContext = useRouteStopSorting(stopIds, (from, to) => {
-    const next = {
-      ...form.values,
-      [tripKey]: { ...trip, stops: arrayMove(trip.stops, from, to), customStopOrder: true },
-    };
-    const touchedStops = getIn(form.touched, path);
-    if (Array.isArray(touchedStops)) {
-      // Move field interaction state with its row and validate against the new sequence.
-      const rowTouches = trip.stops.map((_, index) => touchedStops[index]);
-      form.setTouched(setIn(form.touched, path, arrayMove(rowTouches, from, to)), false);
-    }
-    form.setValues(next, Boolean(touchedStops));
-  });
-
-  return (
-    <Stack spacing={1}>
-      <Typography variant="subtitle2">Stop Timetable</Typography>
-      <Typography variant="caption" color="text.secondary">
-        Select the stops served by this schedule. Arrival and departure times are optional.
-      </Typography>
-      {error && <FormHelperText error>{error}</FormHelperText>}
-      <DndContext {...sortContext}>
-        <SortableContext items={stopIds} strategy={verticalListSortingStrategy}>
-          <Box
-            component="ul"
-            sx={{
-              listStyle: 'none',
-              m: 0,
-              p: 0,
-              border: 1,
-              borderColor: 'divider',
-              borderRadius: 1,
-            }}
-          >
-            {trip.stops.map((stop, index) => (
-              <ScheduleStopRow key={stop.stopId} {...{ direction, form, index, stop }} />
-            ))}
-          </Box>
-        </SortableContext>
-      </DndContext>
-    </Stack>
-  );
 }
 
 function ScheduleFields({
@@ -222,7 +55,10 @@ function ScheduleFields({
   const tripKey = setupTripKey(direction);
   const trip = form.values[tripKey];
   const daysError = fieldError(form, `${tripKey}.operatingDays`);
-  const nameError = fieldError(form, `${tripKey}.name`);
+  const timetableError =
+    getIn(form.touched, `${tripKey}.stops`) && getIn(form.errors, `${tripKey}.stops`);
+  const count = trip.stops.filter((stop) => stop.selected).length;
+  const [timetableOpen, setTimetableOpen] = useState(false);
   const capacityError = fieldError(form, `${tripKey}.seatCapacity`);
   const vehicleCapacity = vehicles.find(
     (option) => option.value === trip.vehicleId
@@ -243,21 +79,8 @@ function ScheduleFields({
   return (
     <Stack spacing={2}>
       <Grid container spacing={2}>
-        <Grid size={{ xs: 12, sm: 6, md: vehicleQuery.canView ? 4 : 6 }}>
-          <ShakingTextField error={Boolean(nameError)}>
-            <TextField
-              {...form.getFieldProps(`${tripKey}.name`)}
-              label="Schedule name"
-              fullWidth
-              size="small"
-              required
-              error={Boolean(nameError)}
-              helperText={nameError}
-            />
-          </ShakingTextField>
-        </Grid>
         {vehicleQuery.canView && (
-          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+          <Grid size={{ xs: 12, sm: 6 }}>
             <Stack spacing={0.5}>
               <CustomSelect
                 name={`${tripKey}.vehicleId`}
@@ -288,7 +111,7 @@ function ScheduleFields({
             </Stack>
           </Grid>
         )}
-        <Grid size={{ xs: 12, sm: 6, md: vehicleQuery.canView ? 4 : 6 }}>
+        <Grid size={{ xs: 12, sm: vehicleQuery.canView ? 6 : 12 }}>
           <ShakingTextField error={Boolean(capacityError)}>
             <NumericFormatCustom
               name={`${tripKey}.seatCapacity`}
@@ -316,42 +139,105 @@ function ScheduleFields({
           </ShakingTextField>
         </Grid>
         <Grid size={{ xs: 12, sm: 6 }}>
-          <TripTimeField form={form} name={`${tripKey}.startTime`} label="Start time" required />
+          <TripTimeField
+            form={form}
+            name={`${tripKey}.startTime`}
+            label="Start time"
+            required
+            ampm
+          />
         </Grid>
         <Grid size={{ xs: 12, sm: 6 }}>
-          <TripTimeField form={form} name={`${tripKey}.endTime`} label="End time" required />
+          <TripTimeField form={form} name={`${tripKey}.endTime`} label="End time" required ampm />
         </Grid>
         <Grid size={12}>
           <FormControl component="fieldset" required error={Boolean(daysError)}>
             <FormLabel component="legend">Operating days</FormLabel>
-            <Stack direction="row" flexWrap="wrap" columnGap={1}>
-              {weekDays.map((day) => (
-                <FormControlLabel
-                  key={day}
-                  label={operatingDays[day]}
-                  control={
-                    <Checkbox
-                      name={`${tripKey}.operatingDays`}
-                      size="small"
-                      checked={trip.operatingDays.includes(day)}
-                      onChange={(_, checked) =>
-                        form.setFieldValue(
-                          `${tripKey}.operatingDays`,
-                          checked
-                            ? [...trip.operatingDays, day]
-                            : trip.operatingDays.filter((item) => item !== day)
-                        )
-                      }
-                    />
-                  }
-                />
-              ))}
+            <Stack direction="row" flexWrap="wrap" gap={1} sx={{ mt: 0.75 }}>
+              {setupOperatingDays.map((day) => {
+                const selected = trip.operatingDays.includes(day);
+                return (
+                  <ToggleButton
+                    key={day}
+                    value={day}
+                    selected={selected}
+                    aria-pressed={selected}
+                    onClick={() =>
+                      form.setFieldValue(
+                        `${tripKey}.operatingDays`,
+                        selected
+                          ? trip.operatingDays.filter((item) => item !== day)
+                          : [...trip.operatingDays, day]
+                      )
+                    }
+                    sx={(theme) => ({
+                      minHeight: 44,
+                      minWidth: 60,
+                      px: 1,
+                      gap: 0.5,
+                      textTransform: 'none',
+                      '&.Mui-selected, &.Mui-selected:hover': {
+                        borderColor: 'primary.main',
+                        bgcolor: 'primary.lighter',
+                        color: 'primary.darker',
+                        ...theme.applyStyles('dark', {
+                          bgcolor: varAlpha(theme.vars.palette.primary.mainChannel, 0.16),
+                          color: 'primary.light',
+                        }),
+                      },
+                    })}
+                  >
+                    {selected && <Iconify icon={GlobalIcons.approvedIcon} width={16} aria-hidden />}
+                    {operatingDays[day]}
+                  </ToggleButton>
+                );
+              })}
             </Stack>
             {daysError && <FormHelperText>{daysError}</FormHelperText>}
           </FormControl>
         </Grid>
       </Grid>
-      <ScheduleStopTimetable form={form} direction={direction} />
+      <Divider />
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        alignItems={{ xs: 'flex-start', sm: 'center' }}
+        justifyContent="space-between"
+        spacing={1}
+      >
+        <Box>
+          <Typography variant="subtitle2">Stop Timetable</Typography>
+          <Typography variant="body2" color="text.secondary">
+            {count} {count === 1 ? 'stop' : 'stops'} selected
+          </Typography>
+          {timetableError && (
+            <FormHelperText error>
+              {typeof timetableError === 'string'
+                ? timetableError
+                : 'Review the times in the stop timetable.'}
+            </FormHelperText>
+          )}
+        </Box>
+        <Button
+          name={`${tripKey}.stops`}
+          type="button"
+          size="small"
+          variant="outlined"
+          startIcon={<Iconify icon={GlobalIcons.edit} />}
+          onClick={() => setTimetableOpen(true)}
+        >
+          Edit stop timetable
+        </Button>
+      </Stack>
+      {timetableOpen && (
+        <StopTimetableDialog
+          trip={trip}
+          onClose={() => setTimetableOpen(false)}
+          onApply={(updated) => {
+            form.setFieldValue(tripKey, updated, true);
+            setTimetableOpen(false);
+          }}
+        />
+      )}
     </Stack>
   );
 }
@@ -370,7 +256,6 @@ export function RouteSetupSchedules({
   const previousTouched = useRef(form.touched);
   const vehicleQuery = useTripVehicleOptions(academicMediumId);
   const vehicles = vehicleQuery.options;
-  const directionError = fieldError(form, 'direction');
   const { errors, touched } = form;
 
   useEffect(() => {
@@ -395,50 +280,22 @@ export function RouteSetupSchedules({
 
   return (
     <Stack spacing={2}>
-      <FormSectionCard
-        title="Service Direction"
-        icon={GlobalIcons.transportServiceDirection}
-        descriptionTooltip="Choose which schedules this route provides."
-      >
-        <ShakingTextField error={Boolean(directionError)}>
-          <CustomSelect
-            name="direction"
-            size="small"
-            label="Service direction"
-            value={mode}
-            options={services}
-            onChange={(value) => {
-              if (value !== 'Pickup' && value !== 'Drop' && value !== 'Both') return;
-              form.setFieldValue('direction', value);
-              setExpanded((current) => (value === 'Both' ? (current ?? 'Pickup') : value));
-            }}
-            formControlProps={{ fullWidth: true, required: true }}
-            error={Boolean(directionError)}
-            helperText={directionError}
-          />
-        </ShakingTextField>
-      </FormSectionCard>
       {getSetupDirections(mode).map((direction) => {
         const key = setupTripKey(direction);
         const trip = form.values[key];
-        const vehicleLabel = trip.vehicleId
-          ? (vehicles.find((option) => option.value === trip.vehicleId)?.label ??
-            'Assigned vehicle')
-          : undefined;
+        const count = trip.stops.filter((stop) => stop.selected).length;
         const summary = [
-          vehicleLabel,
-          trip.startTime && trip.endTime ? `${trip.startTime}–${trip.endTime}` : undefined,
-          trip.seatCapacity ? `${trip.seatCapacity} seats` : undefined,
-        ]
-          .filter(Boolean)
-          .join(' · ');
+          formatScheduleTimes(trip, 'h:mm A'),
+          formatOperatingDays(trip.operatingDays),
+          `${count} ${count === 1 ? 'stop' : 'stops'} selected`,
+        ].join(' · ');
 
         return (
           <FormSectionCard
             key={direction}
             title={`${direction} Schedule`}
             icon={direction === 'Pickup' ? GlobalIcons.transportPickup : GlobalIcons.transportDrop}
-            description={expanded === direction ? undefined : summary || 'Schedule not configured'}
+            description={expanded === direction ? undefined : summary}
             descriptionTooltip={
               direction === 'Pickup'
                 ? 'Set the pickup time, operating days and stops served by this schedule.'

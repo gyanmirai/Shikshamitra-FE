@@ -159,3 +159,16 @@ describe('dashboard permissions', () => {
     ).toBe(true);
   });
 });
+
+it('keeps the payroll KPI but removes the link without both preview grants', () => {
+  const drilldownUrl = '/hr/payroll/dashboard';
+  const data = { ...dashboardData, kpiCards: [{ id: 'hr-payroll-readiness', title: 'Payroll', drilldownUrl }] };
+  const payroll = permissionGrant('HR.PayrollManagement.Dashboard.View');
+  const hr = permissionGrant('HR.Dashboard.View');
+  const access = { enforcePermissions: true };
+  expect(filterDashboardDataByPermissions(data, [hr], access).kpiCards).toHaveLength(0);
+  const restricted = filterDashboardDataByPermissions(data, [payroll], access).kpiCards;
+  expect(restricted).toHaveLength(1);
+  expect(restricted[0].drilldownUrl).toBeUndefined();
+  expect(filterDashboardDataByPermissions(data, [hr, payroll], access).kpiCards[0].drilldownUrl).toBe(drilldownUrl);
+});

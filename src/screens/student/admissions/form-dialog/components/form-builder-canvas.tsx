@@ -26,6 +26,7 @@ import { getFormBuilderMoveOrderError } from '../reorder-form-builder';
 import { EffectiveFormBuilderSection } from './inherited-form-sections';
 import { AdmissionFormStepNavigation } from '../../components/admission-form-step-navigation';
 import { moveBuilderSection, getSectionMoveDestinations } from '../form-builder-section-move';
+import { moveCombinedFields, getInheritedQuestionMoveError } from '../form-inheritance-arrangement';
 import {
   getBuilderAddressFieldGroup,
   getLinkedFieldDeletionReasons,
@@ -115,6 +116,15 @@ export function FormBuilderCanvas({
   const fieldForAction = (id: string) => {
     const base = baseFields.find((field) => field.id === id);
     const effective = effectiveFields.find((field) => field.id === id);
+    if (effective?.inheritedFrom) {
+      return {
+        fields: [effective],
+        address: false,
+        name: effective.label || 'Untitled field',
+        deleteReason: true,
+        blockedReason: undefined,
+      };
+    }
     if (!base || base.inheritedFrom || effective?.inheritedFrom) return undefined;
     const coreField = isLockedInquiryField(
       formik.values.purpose,
@@ -161,8 +171,16 @@ export function FormBuilderCanvas({
     setFieldAction({ id, type });
   };
   const action = fieldAction && fieldForAction(fieldAction.id);
+  const inheritedOrigin = action?.fields[0]?.inheritedFrom
+    ? effectiveForm.sections.find((section) => section.fields.some(({ id }) => id === fieldAction?.id))
+    : undefined;
   const destinations = action
-    ? getFieldMoveDestinations(formik.values, effectiveForm, action.fields)
+    ? getFieldMoveDestinations(formik.values, effectiveForm, action.fields).map((option) => {
+        const target = effectiveForm.sections.find(({ id }) => id === option.value);
+        return inheritedOrigin && target
+          ? { ...option, reason: getInheritedQuestionMoveError(inheritedOrigin, target, effectiveForm.sections) ?? option.reason }
+          : option;
+      })
     : [];
   const registrationSteps = formik.values.inheritance?.useRegistrationSteps
     ? authoredSteps
@@ -187,6 +205,7 @@ export function FormBuilderCanvas({
       linkedFieldLocks={linkedFieldLocks}
       sectionFieldLocks={sectionFieldLocks}
       onFieldAction={requestFieldAction}
+      projectForm={projectForm}
       onMoveSection={
         getMoveDestinations(effectiveForm.sections[sectionIndex]).length > 0
           ? () => setMoveSectionId(effectiveForm.sections[sectionIndex].id)
@@ -414,14 +433,18 @@ export function FormBuilderCanvas({
               return 'Choose an available destination section.';
             const target = effectiveForm.sections.find((section) => section.id === sectionId);
             if (!target) return 'Choose an available destination section.';
-            const sections = moveBuilderFields(formik.values, effectiveForm, action.fields, target);
+            const next = inheritedOrigin
+              ? moveCombinedFields(formik.values, effectiveForm, action.fields, target)
+              : { ...formik.values, sections: moveBuilderFields(formik.values, effectiveForm, action.fields, target) };
+            if (!next) return 'Choose an available destination section.';
             const orderError = getFormBuilderMoveOrderError(
               formik.values,
-              { ...formik.values, sections },
+              next,
               projectForm
             );
             if (orderError) return orderError;
-            formik.setFieldValue('sections', sections);
+            if (inheritedOrigin) formik.setFieldValue('inheritance', next.inheritance);
+            else formik.setFieldValue('sections', next.sections);
             setFieldAction(undefined);
             onMoveComplete(sectionId, fieldAction.id);
             return undefined;

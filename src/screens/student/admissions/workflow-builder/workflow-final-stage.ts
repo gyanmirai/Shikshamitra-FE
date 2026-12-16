@@ -7,7 +7,7 @@ export const FINAL_DECISION_REQUIRED =
   'End of Journey must be on for the last Admission decision stage only.';
 export const FINAL_DECISION_HAS_ROUTES = 'Remove the next steps from the final Admission decision.';
 export const FINAL_DECISION_REPLACEMENT =
-  'Insert another Admission decision directly before the final stage so it can take over.';
+  'Use Add stage to place another Admission decision before this one and connect them with a usual path.';
 
 function lastWorkflowStage(stages: AdmissionWorkflowStage[]) {
   return stages.reduce<AdmissionWorkflowStage | undefined>(

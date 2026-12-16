@@ -28,6 +28,8 @@ export interface AttendanceImportItem {
   createdCount: number;
   replacedCount: number;
   canOpen: boolean;
+  hasFullBatchScope: boolean;
+  canDownloadFile: boolean;
   runSource: AttendanceImportRunSource;
   externalCorrelationId: string;
   integrationProvider: string;

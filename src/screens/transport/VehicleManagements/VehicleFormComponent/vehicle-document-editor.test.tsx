@@ -1,26 +1,15 @@
 import type { VehicleDocument } from 'src/redux/transport/vehicle-management/vehicle-management-api';
 
 import { it, vi, expect } from 'vitest';
+import { ThemeProvider } from '@mui/material/styles';
+import { createTheme } from 'src/theme/create-theme';
 import { renderWithProviders } from 'src/test/test-utils';
-import { screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, screen, waitFor, fireEvent } from '@testing-library/react';
+import { defaultSettings } from 'src/components/settings/config-settings';
 
 import VehicleDocumentEditor from './vehicle-document-editor';
 
-vi.mock('src/components/custom-upload', () => ({
-  default: ({ onChange, error }: { onChange: (file: File) => void; error?: string }) => (
-    <>
-      <input
-        type="file"
-        aria-label="Document file"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) onChange(file);
-        }}
-      />
-      {error && <span role="alert">{error}</span>}
-    </>
-  ),
-}));
+const theme = createTheme(defaultSettings);
 
 const insurance: VehicleDocument = {
   id: 'document-1',
@@ -33,10 +22,12 @@ it('stages an ordinary replacement using the saved document ID', async () => {
   const onStage = vi.fn();
   const file = new File(['sample'], 'replacement.pdf', { type: 'application/pdf' });
   renderWithProviders(
-    <VehicleDocumentEditor document={insurance} onStage={onStage} onClose={vi.fn()} />
+    <ThemeProvider theme={theme}>
+      <VehicleDocumentEditor document={insurance} onStage={onStage} onClose={vi.fn()} />
+    </ThemeProvider>
   );
 
-  fireEvent.change(screen.getByLabelText('Document file'), { target: { files: [file] } });
+  fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
   await waitFor(() => expect(onStage).toHaveBeenCalledTimes(1));
@@ -47,14 +38,27 @@ it('stages an ordinary replacement using the saved document ID', async () => {
   });
 });
 
-it('requires a file to stage a document change', async () => {
+it('clears the missing-file error on valid selection and restores it on removal', async () => {
   const onStage = vi.fn();
   renderWithProviders(
-    <VehicleDocumentEditor document={insurance} onStage={onStage} onClose={vi.fn()} />
+    <ThemeProvider theme={theme}>
+      <VehicleDocumentEditor document={insurance} onStage={onStage} onClose={vi.fn()} />
+    </ThemeProvider>
   );
 
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
   expect(await screen.findByText('Select a file.')).toBeInTheDocument();
+  expect(onStage).not.toHaveBeenCalled();
+  const file = new File(['sample'], 'replacement.pdf', { type: 'application/pdf' });
+  const input = document.querySelector('input[type="file"]')!;
+  await act(async () => fireEvent.change(input, { target: { files: [file] } }));
+  expect(screen.getByText(file.name)).toBeVisible();
+  expect(input).not.toHaveAttribute('aria-invalid', 'true');
+  expect(screen.queryByText('Select a file.')).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: `Remove ${file.name}` }));
+  expect(await screen.findByText('Select a file.')).toBeInTheDocument();
+  expect(screen.queryByText(file.name)).not.toBeInTheDocument();
   expect(onStage).not.toHaveBeenCalled();
 });

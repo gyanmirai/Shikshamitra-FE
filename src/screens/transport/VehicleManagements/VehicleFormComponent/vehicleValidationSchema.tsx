@@ -6,8 +6,6 @@ import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 
 dayjs.extend(isSameOrAfter);
 
-// Example: Replace with your actual academic/session year dates
-
 export const vehicleValidationSchema = [
   // Step 0: Basic Information
   yup.object().shape({
@@ -25,22 +23,13 @@ export const vehicleValidationSchema = [
 
     vehicleType: yup.string().required('Vehicle Type is required'),
 
-    vehicleCompany: yup
-      .string()
-      .trim()
-      .required('Vehicle Company is required')
-      .max(50, 'Vehicle Company cannot exceed 50 characters'),
+    vehicleCompany: yup.string().trim().max(50, 'Vehicle Company cannot exceed 50 characters'),
 
-    model: yup
-      .string()
-      .trim()
-      .required('Model is required')
-      .max(50, 'Model cannot exceed 50 characters'),
+    model: yup.string().trim().max(50, 'Model cannot exceed 50 characters'),
 
     yearOfManufacture: yup
       .string()
-      .required('Year of Manufacture is required')
-      .matches(/^\d{4}$/, 'Year must be 4 digits'),
+      .matches(/^\d{4}$/, { message: 'Year must be 4 digits', excludeEmptyString: true }),
 
     seatingCapacity: yup
       .number()
@@ -50,11 +39,7 @@ export const vehicleValidationSchema = [
       .min(1, 'Seating Capacity must be at least 1')
       .max(100, 'Seating Capacity cannot exceed 100'),
 
-    vehicleColor: yup
-      .string()
-      .trim()
-      .required('Vehicle Color is required')
-      .max(30, 'Vehicle Color cannot exceed 30 characters'),
+    vehicleColor: yup.string().trim().max(30, 'Vehicle Color cannot exceed 30 characters'),
 
     schoolAssignedNo: yup
       .string()
@@ -64,8 +49,11 @@ export const vehicleValidationSchema = [
     owner: yup
       .string()
       .trim()
-      .required('Owner is required')
-      .max(50, 'Owner cannot exceed 50 characters'),
+      .max(50, 'Owner cannot exceed 50 characters')
+      .when('ownershipType', {
+        is: (value: unknown) => value == null,
+        then: (schema) => schema.required('Owner is required'),
+      }),
 
     fuelType: yup.string().required('Fuel Type is required'),
 
@@ -75,7 +63,7 @@ export const vehicleValidationSchema = [
     description: yup.string().nullable().max(500, 'Description cannot exceed 500 characters'),
   }),
 
-  // Step 2: Vehicle Maintenance (with robust date validation)
+  // Step 1: Documents
   yup.object().shape({}),
   // yup.object().shape({
   //   insuranceCompany: yup
@@ -199,6 +187,7 @@ export const vehicleValidationSchema = [
   //       (value) => value && dayjs(value as Dayjs).isValid()
   //     ),
   // }),
+  // Step 2: Compliance
   yup.object().shape({
     insuranceCompany: yup
       .string()

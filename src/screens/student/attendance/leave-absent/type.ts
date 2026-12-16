@@ -5,6 +5,9 @@ export type LeaveDecisionContext = {
   leaveTypeName?: string;
   leaveDate?: string;
   endDate?: string;
+  hasAttachment?: boolean;
+  attachmentFileName?: string | null;
+  attachmentSize?: number | null;
 };
 
 export interface IFormValues {
@@ -16,6 +19,7 @@ export interface IFormValues {
   rejectionReason: string;
   status: string | null;
   docs: File | null;
+  removeAttachment: boolean;
 }
 
 export interface ILeaveAbsent {

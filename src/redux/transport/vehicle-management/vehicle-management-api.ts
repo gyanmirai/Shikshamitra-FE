@@ -1,3 +1,6 @@
+import type { BaseQueryApi } from '@reduxjs/toolkit/query';
+import type { IVehicleData } from 'src/screens/transport/VehicleManagements/Components/type';
+
 import { transportType } from 'src/redux/tagTypes';
 
 import { transportApi } from '../transportApi';
@@ -26,6 +29,7 @@ export type VehicleDocument = {
   status: 'Pending' | 'Uploaded';
   fileName?: string | null;
   maxSizeMb?: number;
+  acceptedFormats?: number[];
   isRequired?: boolean;
 };
 
@@ -36,6 +40,20 @@ type VehicleOptionsQuery = {
   onlyAssignable?: boolean;
 };
 
+export type VehicleTransportProviderOption = { id: string; name: string };
+
+type VehicleTransportProviderQuery = {
+  academicMediumId: string;
+  search?: string;
+  pageNumber?: number;
+  pageSize?: number;
+};
+
+type VehicleTransportProviderPage = {
+  items: VehicleTransportProviderOption[];
+  totalCount: number;
+};
+
 const unwrapResult = (response: any) => response?.data ?? response;
 const vehicleDocumentTag = ({ vehicleId, academicMediumId }: VehicleScopedQuery) => ({
   type: transportType.vehicleDocuments,
@@ -44,6 +62,35 @@ const vehicleDocumentTag = ({ vehicleId, academicMediumId }: VehicleScopedQuery)
 
 const vehicleDocumentMutationTags = (error: unknown, args: VehicleScopedQuery) =>
   error ? [] : [transportType.vehicleManagement, vehicleDocumentTag(args)];
+
+async function syncSavedVehicleDocument(
+  { vehicleId, academicMediumId }: VehicleScopedQuery,
+  {
+    dispatch,
+    queryFulfilled,
+  }: Pick<BaseQueryApi, 'dispatch'> & {
+    queryFulfilled: Promise<{ data: VehicleDocument }>;
+  }
+) {
+  try {
+    const { data } = await queryFulfilled;
+    if (data.status !== 'Uploaded') return;
+    dispatch(
+      vehicleManagementApi.util.updateQueryData(
+        'getVehicleDocuments',
+        { vehicleId, academicMediumId },
+        (documents) => {
+          const index = documents.findIndex(
+            (item) => item.requiredDocumentId === data.requiredDocumentId
+          );
+          if (index !== -1) documents[index] = data;
+        }
+      )
+    );
+  } catch {
+    // The owning dialog keeps the selected file and displays the upload error.
+  }
+}
 
 export const buildVehicleListRequest = (params?: VehicleListQuery | void) => {
   const {
@@ -100,6 +147,18 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
       transformResponse: (response: any) => unwrapResult(response) ?? [],
       providesTags: [transportType.vehicleManagement, transportType.assignableVehicles],
     }),
+    getVehicleTransportProviders: builder.query<
+      VehicleTransportProviderPage,
+      VehicleTransportProviderQuery
+    >({
+      query: (params) => ({
+        url: '/transport/vehicles/transport-providers',
+        method: 'GET',
+        params,
+      }),
+      transformResponse: unwrapResult,
+      providesTags: [transportType.vehicleManagement],
+    }),
     addVehicle: builder.mutation({
       query: ({ body, academicMediumId }) => ({
         url: '/transport/vehicles',
@@ -122,6 +181,7 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
       }),
       transformResponse: unwrapResult,
       invalidatesTags: (_result, error, args) => vehicleDocumentMutationTags(error, args),
+      onQueryStarted: syncSavedVehicleDocument,
     }),
     vehicleMantenceDetails: builder.mutation({
       query: ({ vehicleId, body, academicMediumId }) => ({
@@ -158,6 +218,7 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
       }),
       transformResponse: unwrapResult,
       invalidatesTags: (_result, error, args) => vehicleDocumentMutationTags(error, args),
+      onQueryStarted: syncSavedVehicleDocument,
     }),
     updateVehicleMaintenance: builder.mutation({
       query: ({ vehicleId, body, academicMediumId }) => ({
@@ -167,7 +228,13 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
         body,
       }),
       transformResponse: unwrapResult,
-      invalidatesTags: [transportType.vehicleManagement],
+      invalidatesTags: (_result, error, { vehicleId }) =>
+        error
+          ? []
+          : [
+              { type: transportType.vehicleManagement, id: vehicleId },
+              transportType.vehicleManagement,
+            ],
     }),
     addMaintenanceRecord: builder.mutation({
       query: ({ vehicleId, body, academicMediumId }) => ({
@@ -253,7 +320,10 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
       transformResponse: normalizePagedItems,
       providesTags: [transportType.maintenanceHistory],
     }),
-    getVehicleDetails: builder.query({
+    getVehicleDetails: builder.query<
+      IVehicleData,
+      { vehicleId: string; academicMediumId?: string }
+    >({
       query: ({ vehicleId, academicMediumId }) => ({
         url: `/transport/vehicles/${vehicleId}`,
         method: 'GET',
@@ -271,6 +341,7 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
 export const {
   useGetVehicleManagementDataQuery,
   useGetVehicleOptionsQuery,
+  useLazyGetVehicleTransportProvidersQuery,
   useAddVehicleMutation,
   useUpdateVehicleMutation,
   useUploadVehicleDocumentMutation,

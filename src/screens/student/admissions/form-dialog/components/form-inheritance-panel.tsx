@@ -64,6 +64,10 @@ export function FormInheritancePanel({
     selectedPolicy &&
     (selectedPolicy.fieldMappings.length ||
       selectedPolicy.layouts.length ||
+      selectedPolicy.sectionOrder?.length ||
+      selectedPolicy.removedEmptySectionCodes?.length ||
+      selectedPolicy.removedEmptyRegistrationSectionCodes?.length ||
+      Object.keys(selectedPolicy.fieldOrder ?? {}).length ||
       selectedPolicy.requiredFieldIdentities.length)
   );
   const canCheck = Boolean(

@@ -1,29 +1,134 @@
-import React from 'react';
-import { Grid } from '@mui/material';
-import { Scrollbar } from 'src/components/scrollbar';
+import type { ReactNode } from 'react';
 
-import MaintenanceHistory from './MaintenanceHistory';
+import { useState } from 'react';
+import { GlobalIcons } from 'src/utils/icons';
+import { DetailSection } from 'src/components/detail-view';
+import { Alert, Stack, Button, Skeleton } from '@mui/material';
+import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import {
+  useGetVehicleDetailsQuery,
+  useGetVehicleDocumentsQuery,
+} from 'src/redux/transport/vehicle-management/vehicle-management-api';
+
 import VehicleInformationCard from './VehicleInformation';
+import VehicleDocumentsPanel from './vehicle-documents-panel';
+import { VehicleCompliancePanel } from './vehicle-compliance-panel';
+import { RouteHistory, DriverHistory, MaintenanceHistoryTable } from './MaintenanceHistory';
 
-import type { IVehicleData } from '../Components/type';
+type VehicleScope = { vehicleId: string; academicMediumId: string };
 
-interface VehicleViewDetailsProps {
-  vehicleData: IVehicleData | null;
+function VehicleDocuments(scope: VehicleScope) {
+  const documents = useGetVehicleDocumentsQuery(scope);
+
+  return <VehicleDocumentsPanel {...scope} documents={documents} canUpdateVehicle={false} />;
 }
 
-const VehicleViewDetails = ({ vehicleData }: VehicleViewDetailsProps) => (
-  <Scrollbar sx={{ p: 2, height: '100%' }}>
-    <Grid container spacing={2}>
-      {/* Left Column */}
-      <Grid size={{ xs: 12 }} sx={{ height: '100%' }}>
-        <VehicleInformationCard vehicleId={vehicleData?.id || ''} />
-      </Grid>
-      {/* Right Column */}
-      <Grid size={{ xs: 12 }} sx={{ height: '100%' }}>
-        <MaintenanceHistory vehicleId={vehicleData?.id || ''} />
-      </Grid>
-    </Grid>
-  </Scrollbar>
-);
+function VehicleRecordSection({
+  title,
+  icon,
+  helpText,
+  children,
+}: {
+  title: string;
+  icon: string;
+  helpText: string;
+  children: ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(false);
 
-export default VehicleViewDetails;
+  return (
+    <DetailSection
+      title={title}
+      icon={icon}
+      helpText={helpText}
+      collapsible
+      defaultExpanded={false}
+      onExpandedChange={setExpanded}
+    >
+      {expanded && children}
+    </DetailSection>
+  );
+}
+
+export default function VehicleViewDetails({
+  vehicleId,
+  academicMediumId,
+  onClose,
+}: VehicleScope & { onClose: () => void }) {
+  const details = useGetVehicleDetailsQuery({ vehicleId, academicMediumId });
+  const vehicle = details.currentData;
+
+  return (
+    <CustomDialog
+      open
+      fullWidth
+      maxWidth="md"
+      hasForm={false}
+      guardUnsavedChanges={false}
+      title="View Vehicle"
+      closeButtonLabel="Close Vehicle View"
+      titleInfo="Review the saved vehicle details and records."
+      titleInfoPlacement="right"
+      handleClose={onClose}
+    >
+      <DialogScrollContent>
+        {details.isError ? (
+          <Alert
+            severity="error"
+            action={
+              <Button size="small" color="inherit" onClick={() => details.refetch()}>
+                Retry
+              </Button>
+            }
+          >
+            Vehicle details could not be loaded.
+          </Alert>
+        ) : vehicle ? (
+          <Stack spacing={2}>
+            <VehicleInformationCard vehicle={vehicle} />
+            <VehicleRecordSection
+              title="Documents"
+              icon={GlobalIcons.documentIcon}
+              helpText="Review the document status and open or download saved files."
+            >
+              <VehicleDocuments vehicleId={vehicleId} academicMediumId={academicMediumId} />
+            </VehicleRecordSection>
+            <VehicleRecordSection
+              title="Compliance"
+              icon="mdi:shield-check-outline"
+              helpText="Review saved insurance, certificates, and road tax information."
+            >
+              <VehicleCompliancePanel compliance={vehicle.compliance} />
+            </VehicleRecordSection>
+            <VehicleRecordSection
+              title="Route History"
+              icon={GlobalIcons.transportRoute}
+              helpText="Review current and previous route assignments."
+            >
+              <RouteHistory vehicleId={vehicleId} />
+            </VehicleRecordSection>
+            <VehicleRecordSection
+              title="Driver and Attendant History"
+              icon={GlobalIcons.family}
+              helpText="Review current and previous driver and attendant assignments."
+            >
+              <DriverHistory vehicleId={vehicleId} />
+            </VehicleRecordSection>
+            <VehicleRecordSection
+              title="Maintenance Records"
+              icon={GlobalIcons.maintenanceIcon}
+              helpText="Review past vehicle servicing and upcoming service dates."
+            >
+              <MaintenanceHistoryTable vehicleId={vehicleId} />
+            </VehicleRecordSection>
+          </Stack>
+        ) : (
+          <Stack spacing={2} role="status" aria-label="Loading vehicle details" aria-busy>
+            <Skeleton variant="rounded" height={112} />
+            <Skeleton variant="rounded" height={112} />
+          </Stack>
+        )}
+      </DialogScrollContent>
+    </CustomDialog>
+  );
+}

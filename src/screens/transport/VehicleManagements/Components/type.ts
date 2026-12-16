@@ -27,18 +27,53 @@ export const VehicleStatusTypeColors: Record<VehicleStatusType, LabelColor> = {
   [VehicleStatusType.Maintenance]: 'warning',
 };
 
+export type VehicleOwnershipType = 'SchoolOwned' | 'ThirdParty';
+
+export interface VehicleCompliance {
+  insuranceCompany: string | null;
+  policyNo: string | null;
+  insuranceIssueDate: string | null;
+  insuranceExpiryDate: string | null;
+  coverageAmount: number | null;
+  pucCertificateNo: string | null;
+  pucIssueDate: string | null;
+  pucExpiryDate: string | null;
+  fitnessCertificateNo: string | null;
+  fitnessIssueDate: string | null;
+  fitnessExpiryDate: string | null;
+  roadTaxReceiptNo: string | null;
+  roadTaxIssueDate: string | null;
+}
+
 export interface IVehicleData {
   id: string;
   registrationNo: string;
+  vehicleName?: string | null;
+  vehicleNo?: string;
+  vehicleTypeId?: string;
   vehicleType: string;
+  vehicleCompany?: string;
   model: string;
   seatingCapacity: number;
   yearOfManufacture: string;
   vehicleColor: string;
+  schoolAssignedNo?: string | null;
+  schoolAssignedNumber?: string | null;
+  ownershipType?: VehicleOwnershipType | null;
+  transportProviderName?: string | null;
+  registeredOwnerName?: string | null;
+  owner?: string;
+  fuelTypeId?: string;
+  fuelType?: string;
+  isAc?: boolean;
+  isNonAc?: boolean;
+  description?: string | null;
   status: VehicleStatusType;
-  route?: string;
-  driver?: string;
-  insuranceExpiry?: string;
+  statusName?: string;
+  route?: string | null;
+  driver?: string | null;
+  insuranceExpiry?: string | null;
+  compliance?: VehicleCompliance | null;
 }
 
 export interface IVehicleMaintenance {
@@ -60,7 +95,7 @@ export interface IVehiclePayload {
   isNonAc: boolean;
   id?: string; // For edit mode
   registrationNo: string;
-  vehicleName?: string; // Vehicle name field
+  vehicleName?: string | null;
   vehicleNo: string;
   vehicleType: string;
   vehicleTypeId?: string;
@@ -70,6 +105,7 @@ export interface IVehiclePayload {
   seatingCapacity: number;
   vehicleColor: string;
   schoolAssignedNo?: string | null;
+  ownershipType?: VehicleOwnershipType | null;
   owner: string;
   fuelType: string;
   fuelTypeId?: string;
@@ -78,7 +114,7 @@ export interface IVehiclePayload {
 
   documents?: VehicleDocumentDraft[];
 
-  // Maintenance step - organized into objects matching API structure
+  // Legacy edit data can contain separate insurance, PUC and road tax values.
   insurance?: {
     insuranceCompany: string;
     policyNo: string;
@@ -98,7 +134,7 @@ export interface IVehiclePayload {
     issueDate: Dayjs | string | null;
   };
 
-  // Legacy fields (for backward compatibility - can be removed if not used)
+  // Values edited in the Compliance step.
   insuranceCompany?: string;
   policyNo?: string;
   insuranceIssueDate?: Dayjs | null;
@@ -113,6 +149,9 @@ export interface IVehiclePayload {
   roadTaxReceiptNo?: string;
   roadTaxIssueDate?: Dayjs | null;
 }
+
+export type VehicleEditData = Partial<IVehiclePayload> &
+  Pick<IVehicleData, 'compliance' | 'schoolAssignedNumber'>;
 
 // History interfaces
 export interface IMaintenanceHistoryRow {

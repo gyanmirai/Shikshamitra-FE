@@ -195,6 +195,9 @@ Check required/optional empty, zero, valid limits, excessive/negative/decimal co
 precision, clearing/retyping, paste, trailing decimal, blur/submit errors, conditional fields,
 server errors, busy locks, help keyboard access, and saved-value parity. Verify grouped display
 never leaks into the model and formatNumber never obscures required fractional precision.
+For JSON and multipart submissions, assert the value sent on the wire as well as the displayed
+value. A currency input can display `₹ 10,000.50` while a decimal form field receives `10000.50`.
+Check that an optional blank is omitted or null according to the API contract and that zero is sent.
 Documentation checks cover links/assets and whitespace. Runtime changes also need focused tests
 and the in-app browser smoke test in each affected shell, narrow layouts, and both themes.
 The supplied screenshot does not verify those states; this guide makes no runtime changes.

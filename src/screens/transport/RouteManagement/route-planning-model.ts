@@ -10,6 +10,7 @@ export const routeDetailsSchema = yup.object({
 export type RouteDetailsValues = yup.InferType<typeof routeDetailsSchema>;
 
 export type RoutePublicationStatus = 'Draft' | 'Published' | 'Legacy';
+export type RouteServiceDirection = 'Pickup' | 'Drop' | 'Both';
 
 export type RoutePlan = {
   publicationStatus: RoutePublicationStatus;

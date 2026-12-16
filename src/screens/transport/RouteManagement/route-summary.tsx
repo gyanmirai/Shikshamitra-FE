@@ -38,16 +38,19 @@ interface RouteSummaryProps {
   onEdit?: (section: RouteSummarySection) => void;
 }
 
-function formatScheduleTimes({ startTime, endTime }: RouteSummaryTrip) {
-  const start = parseWallClockTime(startTime)?.format('HH:mm');
-  const end = parseWallClockTime(endTime)?.format('HH:mm');
+export function formatScheduleTimes(
+  { startTime, endTime }: Pick<RouteSummaryTrip, 'startTime' | 'endTime'>,
+  format = 'HH:mm'
+) {
+  const start = parseWallClockTime(startTime)?.format(format);
+  const end = parseWallClockTime(endTime)?.format(format);
   if (start && end) return `${start}–${end}`;
   if (start) return `Starts ${start}`;
   if (end) return `Ends ${end}`;
   return 'Times pending';
 }
 
-function formatOperatingDays(days: RouteSummaryTrip['operatingDays']) {
+export function formatOperatingDays(days: RouteSummaryTrip['operatingDays']) {
   const selected = operatingDays.flatMap((_, index) => (days?.includes(index) ? [index] : []));
   if (!selected.length) return 'Days pending';
 

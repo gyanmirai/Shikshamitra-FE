@@ -11,8 +11,8 @@ import { Card, Alert, Stack, Typography, CardContent, LinearProgress } from '@mu
 import { PilotFacts, PilotPageFrame, PilotQueryError, freshPilotQuery } from './teacher-pilot-ui';
 import { domainNames, channelNames, deliveryNames, TeacherPilotClaims } from './teacher-pilot-cpd';
 
-function Worksheet() {
-  const query = useGetTeacherCpdWorksheetQuery(undefined, freshPilotQuery);
+function Worksheet({ owner }: { owner: string }) {
+  const query = useGetTeacherCpdWorksheetQuery(owner, freshPilotQuery);
   if (query.isError) return <PilotQueryError error={query.error} retry={query.refetch} />;
   if (!query.currentData) return <LinearProgress aria-label="Loading CPD worksheet" />;
   const worksheet = query.currentData;
@@ -44,10 +44,10 @@ export default function TeacherCpdVerification() {
   const worksheet = hasGrantedPermission(granted, hrPilotPermissions.cpdWorksheetView);
   return (
     <PilotPageFrame title="CPD Verification" description="Review submissions and reconcile credits with the school worksheet.">
-      {(context) => context.cpd ? (
+      {(context, owner) => context.cpd ? (
         <Stack spacing={3}>
-          {verify && <TeacherPilotClaims verify paused={context.paused} />}
-          {worksheet && context.cohortName && <Worksheet />}
+          {verify && <TeacherPilotClaims owner={owner} verify paused={context.paused} />}
+          {worksheet && context.cohortName && <Worksheet owner={owner} />}
         </Stack>
       ) : <Alert severity="info">CPD verification is unavailable for this pilot.</Alert>}
     </PilotPageFrame>
