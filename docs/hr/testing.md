@@ -3,7 +3,7 @@ module: hr
 domain: testing
 content_type: Reference
 status: canonical
-updated_on: 2026-12-15
+updated_on: 2026-12-16
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -136,6 +136,10 @@ The synthetic transport tests cover the Security endpoint, custom and legacy met
 They do not establish a tenant's deployed role metadata or authenticated browser acceptance. Backend tenant filtering and assignment authorization remain unchanged and require their existing backend security gates before release.
 
 ## Payroll overview workflow regression
+
+Use `salary-draft.test.ts` for template selection, statutory input handling, override signatures and policy-specific conflict recovery.
+The guided salary and onboarding Vite harnesses both substitute the queries in `use-salary-statutory.ts` to keep their browser journeys synthetic.
+Keep both harnesses aligned when moving a statutory query.
 
 Run the payroll overview, `use-payroll-month` and `use-payroll-preview-run` component suites alongside the affected monthly-payslip and salary-document suites.
 They cover month parsing and navigation, removal of obsolete preview/page context, read-only status refresh, failed reads, late refresh responses, safe blocker messages and existing document protections.
