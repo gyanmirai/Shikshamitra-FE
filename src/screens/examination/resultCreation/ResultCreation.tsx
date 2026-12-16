@@ -324,7 +324,6 @@ const ResultCreation = (_props: TabComponentType) => {
   const canGenerate = hasGrantedPermission(permissions, `${resultPermission}.Generate`);
   const canPublish = hasGrantedPermission(permissions, `${resultPermission}.Publish`);
   const canFreeze = hasGrantedPermission(permissions, `${resultPermission}.Freeze`);
-  const canViewReportCard = hasGrantedPermission(permissions, `${resultPermission}.View`);
   const canViewMarks = hasGrantedPermission(
     permissions,
     `${academicPermissions.examination.recordMarks}.View`
