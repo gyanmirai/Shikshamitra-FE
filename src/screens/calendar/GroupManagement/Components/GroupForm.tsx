@@ -1,5 +1,6 @@
 import type { RootState } from 'src/redux/store';
 import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { GroupAudienceInput, GroupAudiencePreview } from 'src/redux/calendar/GroupManagement/groupManagementApi';
 
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
@@ -23,16 +24,20 @@ import { useGetBoardsQuery } from 'src/redux/board/boardApi';
 import ShakingTextField from 'src/components/shaking-text-field';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
+import { financeNameSchema, sanitizeFinanceName } from 'src/utils/finance-name';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { CustomStepperWithFormik } from 'src/components/custom-stepper';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import { FormSectionCard, FormSectionHeader } from 'src/components/form-section-card';
-import React, { useId, useRef, useMemo, useState, useEffect, useCallback } from 'react';
+import React, { useId, useMemo, useState, useEffect } from 'react';
 import {
   useGetGroupByIdQuery,
   useCreateGroupMutation,
   useUpdateGroupMutation,
   useGetUsersForSelectionMutation,
+  useValidateGroupDetailsMutation,
+  usePreviewGroupSelectionMutation,
 } from 'src/redux/calendar/GroupManagement/groupManagementApi';
 import {
   Box,
@@ -58,59 +63,41 @@ import AcademicFilterDrawer from './AcademicFilterDrawer';
 import { transformApiToTree } from './TransformApiToTree';
 import { getGroupInitialValues } from './getGroupInitialValues';
 import AdditionalFilters, { isConfiguredFilter } from './AdditionalFilters';
-import { extractAllRuleIds, pruneTreeBySelectedIds } from './academicTreeUtils';
+import { flattenTree, pruneTreeBySelectedIds } from './academicTreeUtils';
 
 import type { FilterRow } from './AdditionalFilters';
-import type { IGroup, TreeNodeData, ISelectedMember } from './type';
+import type { IGroup, TreeNodeData, ISelectedMember, IAcademicSelection } from './type';
 // import HorizontalTreeView from './HorizonatalTreeView'; // legacy tree view not used in new flow
 import type { AcademicFilterDrawerProps } from './AcademicFilterDrawer';
 
-// Validation schema (reused)
-export const groupValidationSchema = Yup.object().shape({
-  name: Yup.string().trim().required('Group name is required'),
-  description: Yup.string().nullable(),
-  ruleBased: Yup.object().shape({
-    academicRules: Yup.mixed().nullable(),
-    roles: Yup.array(),
-    studentFilters: Yup.array(),
-    employeeFilters: Yup.array(),
-  }),
-  nameBased: Yup.object().shape({
-    selectedMembers: Yup.array(),
-  }),
-});
+const GROUP_NAME_MAX_LENGTH = 100;
+const GROUP_NAME_LENGTH_ERROR = `Group name must be between 3 and ${GROUP_NAME_MAX_LENGTH} characters`;
+const GROUP_NAME_REQUIRED_ERROR = 'Group name is required';
+const GROUP_NAME_DUPLICATE_ERROR = 'Group name already exists';
+const savedGroupNameSchema = Yup.string().required(GROUP_NAME_REQUIRED_ERROR);
+const groupNameSchema = financeNameSchema('Group name')
+  .trim()
+  .required(GROUP_NAME_REQUIRED_ERROR)
+  .min(3, GROUP_NAME_LENGTH_ERROR)
+  .max(GROUP_NAME_MAX_LENGTH, GROUP_NAME_LENGTH_ERROR);
 
-const isRuleBasedEmpty = (ruleBased: any) => {
-  if (!ruleBased) return true;
-  const r = ruleBased.academicRules;
-  const hasAcademic =
-    r &&
-    !Array.isArray(r) &&
-    ((r.boards?.length || 0) > 0 ||
-      (r.mediums?.length || 0) > 0 ||
-      (r.stages?.length || 0) > 0 ||
-      (r.classes?.length || 0) > 0 ||
-      (r.divisions?.length || 0) > 0);
-
-  // Fallback for array if it somehow still is one
-  const hasAcademicArray =
-    Array.isArray(r) &&
-    r.some(
-      (ar: any) =>
-        (ar.boards?.length || 0) > 0 ||
-        (ar.mediums?.length || 0) > 0 ||
-        (ar.stages?.length || 0) > 0 ||
-        (ar.classes?.length || 0) > 0 ||
-        (ar.divisions?.length || 0) > 0
-    );
-
-  const hasRoles = (ruleBased.roles?.length || 0) > 0;
-  const hasStudentFilters = (ruleBased.studentFilters?.length || 0) > 0;
-  const hasEmployeeFilters = (ruleBased.employeeFilters?.length || 0) > 0;
-  return (
-    !hasAcademic && !hasAcademicArray && !hasRoles && !hasStudentFilters && !hasEmployeeFilters
-  );
-};
+const getGroupValidationSchema = (savedName?: string) =>
+  Yup.object().shape({
+    // Keep existing names editable without forcing a rename for other group changes.
+    name: Yup.lazy((value) =>
+      savedName && value === savedName ? savedGroupNameSchema : groupNameSchema
+    ),
+    description: Yup.string().nullable(),
+    ruleBased: Yup.object().shape({
+      academicRules: Yup.mixed().nullable(),
+      roles: Yup.array(),
+      studentFilters: Yup.array(),
+      employeeFilters: Yup.array(),
+    }),
+    nameBased: Yup.object().shape({
+      selectedMembers: Yup.array(),
+    }),
+  });
 
 interface GroupFormProps {
   initialValues?: Partial<IGroup> | null;
@@ -129,7 +116,7 @@ const audienceMethods = [
   { value: 'nameBased', label: 'Direct selection' },
 ] as const;
 
-const extractUniqueIds = (rules: any): string[] => {
+const extractUniqueIds = (rules: IRuleBasedForm['academicRules']): string[] => {
   if (!rules) return [];
   if (Array.isArray(rules)) {
     return Array.from(new Set(rules.flatMap((rule) => rule.divisions || [])));
@@ -138,19 +125,14 @@ const extractUniqueIds = (rules: any): string[] => {
 };
 
 interface IRuleBasedForm {
-  academicRules: any; // Using any as the structure is complex and derived
+  academicRules: IAcademicSelection | IAcademicSelection[] | null;
   academicTree: TreeNodeData[];
   roles: string[];
   studentFilters: FilterRow[];
   employeeFilters: FilterRow[];
 }
 
-interface INameBasedForm {
-  academicRules: any;
-  academicTree: TreeNodeData[];
-  roles: string[];
-  studentFilters: FilterRow[];
-  employeeFilters: FilterRow[];
+interface INameBasedForm extends IRuleBasedForm {
   selectedMembers: ISelectedMember[];
 }
 
@@ -160,6 +142,47 @@ interface IGroupFormValues extends Omit<IGroup, 'ruleBased' | 'nameBased'> {
   searchQuery: string;
   searchTriggered: boolean;
   selection: string; // Dummy field for global selection error
+}
+
+function toRuleInputs(filters: FilterRow[]) {
+  return filters.filter(isConfiguredFilter).map(({ field, operator, value }) => ({
+    field,
+    operator,
+    value: value.trim(),
+  }));
+}
+
+function getAudienceInput(values: IGroupFormValues): GroupAudienceInput {
+  const getSelection = (selection: IRuleBasedForm) => ({
+    divisionIds: extractUniqueIds(selection.academicRules),
+    roleIds: selection.roles,
+    studentFilters: toRuleInputs(selection.studentFilters),
+    employeeFilters: toRuleInputs(selection.employeeFilters),
+  });
+
+  return {
+    ruleBased: getSelection(values.ruleBased),
+    nameBased: {
+      ...getSelection(values.nameBased),
+      selectedMembers: values.nameBased.selectedMembers.map(({ memberType, memberId, userId }) => ({
+        memberType,
+        memberId,
+        userId: userId ?? null,
+      })),
+    },
+  };
+}
+
+function getAcademicSelection(tree: TreeNodeData[]): IAcademicSelection {
+  const nodes = flattenTree(tree);
+  const idsFor = (type: string) => nodes.filter((node) => node.type === type).map(({ id }) => id);
+  return {
+    boards: idsFor('boards'),
+    mediums: idsFor('mediums'),
+    stages: idsFor('organizations'),
+    classes: idsFor('standards'),
+    divisions: idsFor('divisions'),
+  };
 }
 
 function countRoleAndAttributeFilters(values: IRuleBasedForm) {
@@ -189,10 +212,15 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
   const [isMemberSearchPending, setIsMemberSearchPending] = useState(false);
   const academicDrawer = useBoolean(false);
   const [activeStep, setActiveStep] = useState(0);
-  const formikRef = useRef<any>(null);
+  const [duplicateName, setDuplicateName] = useState<string>();
+  const [stepError, setStepError] = useState<{ step: number; message: string }>();
+  const [audiencePreview, setAudiencePreview] = useState<GroupAudiencePreview>();
+  const [validateGroupDetails, { isLoading: isValidatingDetails }] = useValidateGroupDetailsMutation();
+  const [previewGroupSelection, { isLoading: isPreviewing }] = usePreviewGroupSelectionMutation();
   const [createGroup, { isLoading: isCreatingGroup }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useCreateGroupMutation,
+    popupConfig: { error: false },
   });
 
   const { data: roleData, isLoading: isRoleDataLoading } = useQueryAndMutation({
@@ -220,9 +248,23 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
   const [updateGroup, { isLoading: isUpdatingGroup }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useUpdateGroupMutation,
+    popupConfig: { error: false },
   });
 
   const initialData = useMemo(() => getGroupInitialValues(groupData), [groupData]);
+  const savedName = isEdit ? initialData.name : undefined;
+  const validationSchema = useMemo(() => getGroupValidationSchema(savedName), [savedName]);
+  const groupDetails = ({ name, description }: IGroupFormValues) => ({
+    name: name === savedName ? name : name.trim(),
+    description,
+  });
+
+  const handleDuplicateName = (detail: string, name: string) => {
+    if (detail !== `A group with name '${name}' already exists.`) return false;
+    setDuplicateName(name.trim());
+    setActiveStep(0);
+    return true;
+  };
 
   const formik = useFormik<IGroupFormValues>({
     initialValues: {
@@ -232,9 +274,10 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
       selection: '',
     } as unknown as IGroupFormValues,
     enableReinitialize: true,
-    validationSchema: groupValidationSchema,
+    validationSchema,
     validate: (values) => {
       const errors: any = {};
+      if (duplicateName === values.name.trim()) errors.name = GROUP_NAME_DUPLICATE_ERROR;
       const incompleteMethod = audienceMethods.find(({ value }) =>
         [...values[value].studentFilters, ...values[value].employeeFilters].some(
           (filter) => !isConfiguredFilter(filter)
@@ -242,39 +285,18 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
       );
       if (incompleteMethod) {
         errors.selection = `Complete or remove unfinished rules in ${  incompleteMethod.label  }.`;
-      } else if (isRuleBasedEmpty(values.ruleBased) && values.nameBased.selectedMembers.length === 0) {
+      } else if (
+        extractUniqueIds(values.ruleBased.academicRules).length === 0 &&
+        countRoleAndAttributeFilters(values.ruleBased) === 0 &&
+        values.nameBased.selectedMembers.length === 0
+      ) {
         errors.selection =
           'At least one selection is required (either via Rules or Name Based Selection)';
       }
       return errors;
     },
     onSubmit: async (values) => {
-      const mapFilters = (filters: any[]) =>
-        (filters || []).map((f) => ({
-          field: f.field,
-          operator: f.operator,
-          value: f.value,
-        }));
-      const mapRules = (rules: any) => ({
-        divisionIds: extractUniqueIds(rules.academicRules),
-        roleIds: rules.roles || [],
-        studentFilters: mapFilters(rules.studentFilters),
-        employeeFilters: mapFilters(rules.employeeFilters),
-      });
-
-      const payload = {
-        name: values.name,
-        description: values.description,
-        ruleBased: mapRules(values.ruleBased),
-        nameBased: {
-          ...mapRules(values.nameBased),
-          selectedMembers: (values.nameBased.selectedMembers || []).map((m: any) => ({
-            memberType: m.memberType,
-            memberId: m.memberId,
-            userId: m.userId ?? null,
-          })),
-        },
-      };
+      const payload = { ...groupDetails(values), ...getAudienceInput(values) };
 
       try {
         if (!currentYear?.id) {
@@ -297,8 +319,10 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
         }
         onClose();
       } catch (error) {
+        const { detail } = parseApiProblemDetail(error);
+        if (handleDuplicateName(detail, payload.name)) return;
         shikshaMitraToast.error({
-          message: isEdit ? 'Failed to update group' : 'Failed to create group',
+          message: detail || (isEdit ? 'Failed to update group' : 'Failed to create group'),
         });
       }
     },
@@ -306,7 +330,8 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
 
   const isLoadingGroup = Boolean(isEdit && isGroupDataLoading);
   const isSavingGroup = formik.isSubmitting || isCreatingGroup || isUpdatingGroup;
-  const isBusy = isLoadingGroup || isSavingGroup;
+  const isAdvancing = isValidatingDetails || isPreviewing;
+  const isBusy = isLoadingGroup || isAdvancing || isSavingGroup;
   const hasUnsavedChanges =
     formik.dirty &&
     !isEqual(getEditableGroupValues(formik.values), getEditableGroupValues(formik.initialValues));
@@ -329,12 +354,16 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
   const fullAcademicTree = useMemo(() => transformApiToTree(allBoards), [allBoards]);
   const { academicRules: ruleAcademicRules, academicTree: ruleAcademicTree } =
     formik.values.ruleBased;
+  const academicDrawerSelection = useMemo(
+    () => getAcademicSelection(ruleAcademicTree),
+    [ruleAcademicTree]
+  );
   const { setFieldValue } = formik;
 
   useEffect(() => {
     if (!isEdit || fullAcademicTree.length === 0) return;
 
-    const selectedIds = extractAllRuleIds(ruleAcademicRules);
+    const selectedIds = new Set(extractUniqueIds(ruleAcademicRules));
     if (selectedIds.size > 0 && !ruleAcademicTree?.length) {
       const pruned = pruneTreeBySelectedIds(fullAcademicTree, selectedIds);
       setFieldValue('ruleBased.academicTree', pruned);
@@ -350,13 +379,6 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
   const { searchQuery } = formik.values;
   const searchPayload = useMemo(() => {
     if (searchQuery.trim().length < 2 || !currentYear?.id) return '';
-    const toSearchFilters = (filters: FilterRow[]) =>
-      filters.filter(isConfiguredFilter).map(({ field, operator, value }) => ({
-        field,
-        operator,
-        value,
-      }));
-
     return JSON.stringify({
       maxResultCount: 10,
       skipCount: 0,
@@ -364,13 +386,12 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
       searchTerm: searchQuery,
       divisionFilters: [],
       roleFilters: roles || [],
-      studentFilters: toSearchFilters(studentFilters || []),
-      employeeFilters: toSearchFilters(employeeFilters || []),
+      studentFilters: toRuleInputs(studentFilters),
+      employeeFilters: toRuleInputs(employeeFilters),
     });
   }, [currentYear?.id, employeeFilters, roles, searchQuery, studentFilters]);
 
   // attach formik to ref for table render access
-  formikRef.current = formik;
   // Keep computed total in sync (number of selected users)
   // useEffect(() => {
   //   const total = (formik.values.nameBased.selectedMembers || []).length;
@@ -523,6 +544,11 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
     setActiveStep((prev: number) => prev - 1);
   };
 
+  const nameError =
+    duplicateName === formik.values.name.trim()
+      ? GROUP_NAME_DUPLICATE_ERROR
+      : formik.touched.name && formik.errors.name;
+
   const renderGeneralInformation = () => (
     <FormSectionCard
       title="General Information"
@@ -530,7 +556,7 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
       descriptionTooltip="Give the group a unique name so it is easy to find when choosing an audience."
       titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
     >
-      <ShakingTextField error={Boolean(formik.touched.name && formik.errors.name)}>
+      <ShakingTextField error={Boolean(nameError)}>
         <TextField
           fullWidth
           required
@@ -538,11 +564,16 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
           name="name"
           data-testid="calendar-group-name-input"
           value={formik.values.name}
-          onChange={formik.handleChange}
+          onChange={(event) => {
+            const name = sanitizeFinanceName(event.target.value);
+            if (duplicateName && name.trim() !== duplicateName) setDuplicateName(undefined);
+            formik.setFieldValue('name', name);
+          }}
           onBlur={formik.handleBlur}
-          error={Boolean(formik.touched.name && formik.errors.name)}
-          helperText={formik.touched.name ? formik.errors.name : undefined}
+          error={Boolean(nameError)}
+          helperText={nameError || undefined}
           size="small"
+          inputProps={{ maxLength: GROUP_NAME_MAX_LENGTH }}
         />
       </ShakingTextField>
       <Stack spacing={0.75} sx={{ minWidth: 0 }}>
@@ -596,98 +627,31 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
     };
   }, [getUsersForSelection, searchPayload]);
 
-  const handleAcademicApply: AcademicFilterDrawerProps['onApply'] = useCallback(
-    (
-      _ids: string[],
-      _breakdown: any,
-      _nodes: any,
-      _breakdownNodes: any,
-      hierarchicalSelectedTree: TreeNodeData[] | undefined
-    ) => {
-      const extractOnlyIds = (nodes: TreeNodeData[], targetType: string): string[] => {
-        let ids: string[] = [];
-        nodes.forEach((node) => {
-          if (node.type === targetType) {
-            ids.push(node.id);
-          }
-          if (node.children && node.children.length > 0) {
-            ids = [...ids, ...extractOnlyIds(node.children, targetType)];
-          }
-        });
-        return Array.from(new Set(ids));
-      };
+  const applyAcademicDivisions = (divisionIds: string[]) => {
+    const academicTree = pruneTreeBySelectedIds(fullAcademicTree, new Set(divisionIds));
+    formik.setValues((values) => ({
+      ...values,
+      ruleBased: {
+        ...values.ruleBased,
+        academicRules: { ...getAcademicSelection(academicTree), divisions: divisionIds },
+        academicTree,
+      },
+    }));
+  };
 
-      const newRule = {
-        boards: extractOnlyIds(hierarchicalSelectedTree || [], 'boards'),
-        mediums: extractOnlyIds(hierarchicalSelectedTree || [], 'mediums'),
-        stages: extractOnlyIds(hierarchicalSelectedTree || [], 'organizations'),
-        classes: extractOnlyIds(hierarchicalSelectedTree || [], 'standards'),
-        divisions: extractOnlyIds(hierarchicalSelectedTree || [], 'divisions'),
-      };
+  const handleAcademicApply: AcademicFilterDrawerProps['onApply'] = (_ids, breakdown) => {
+    applyAcademicDivisions(breakdown?.divisions ?? []);
+  };
 
-      formik.setFieldValue('ruleBased.academicRules', newRule);
-      formik.setFieldValue('ruleBased.academicTree', hierarchicalSelectedTree || []);
-    },
-    [formik]
-  );
+  const handleRemoveAcademicRule = (nodes: TreeNodeData[]) => {
+    const removed = new Set(nodes.filter((node) => node.type === 'divisions').map(({ id }) => id));
+    applyAcademicDivisions(
+      extractUniqueIds(formik.values.ruleBased.academicRules).filter((id) => !removed.has(id))
+    );
+  };
 
-  const handleRemoveAcademicRule = useCallback(
-    (nodes: TreeNodeData[]) => {
-      const currentRules = formik.values.ruleBased.academicRules;
-      if (!currentRules || nodes.length === 0) return;
+  const selectedMembers = formik.values.nameBased.selectedMembers;
 
-      // The last node in the path is the one being removed (e.g., the specific division or class)
-      // We only want to remove THIS specific node from the rules, not its parents.
-      // Parents are shared. If we remove a parent ID, all other paths using it are gone.
-      const leafNode = nodes[nodes.length - 1];
-      const leafType = leafNode.type; // 'boards', 'mediums', 'organizations', 'standards', 'divisions'
-      const leafId = leafNode.id;
-
-      const newRules = { ...currentRules };
-
-      // Map the tree node type to the rule key
-      const typeToKeyMap: Record<string, keyof typeof newRules> = {
-        boards: 'boards',
-        mediums: 'mediums',
-        organizations: 'stages', // 'organizations' in tree -> 'stages' in rules
-        standards: 'classes', // 'standards' in tree -> 'classes' in rules
-        divisions: 'divisions',
-      };
-
-      const ruleKey = typeToKeyMap[leafType];
-
-      if (ruleKey && Array.isArray(newRules[ruleKey])) {
-        newRules[ruleKey] = newRules[ruleKey].filter((id: string) => id !== leafId);
-      } else {
-        // Fallback or error handling if type doesn't match
-        return;
-      }
-
-      // Re-prune the full tree with the new IDs to maintain consistency
-      const allSelectedIds = new Set([
-        ...(newRules.boards || []),
-        ...(newRules.mediums || []),
-        ...(newRules.stages || []),
-        ...(newRules.classes || []),
-        ...(newRules.divisions || []),
-      ]);
-
-      const newTree = pruneTreeBySelectedIds(fullAcademicTree, allSelectedIds);
-
-      formik.setFieldValue('ruleBased.academicRules', newRules);
-      formik.setFieldValue('ruleBased.academicTree', newTree);
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fullAcademicTree, formik.values.ruleBased.academicRules]
-  );
-
-  const selectedMembers = formik.values.nameBased.selectedMembers || [];
-  const selectedStudentCount = selectedMembers.filter(
-    (member: any) => member.memberType === 0
-  ).length;
-  const selectedEmployeeCount = selectedMembers.filter(
-    (member: any) => member.memberType === 1
-  ).length;
   const ruleCount =
     extractUniqueIds(formik.values.ruleBased.academicRules).length +
     countRoleAndAttributeFilters(formik.values.ruleBased);
@@ -953,55 +917,6 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
     );
   };
 
-  const renderAudienceStats = () => (
-    <Grid container spacing={1.5}>
-      {[
-        ['Direct members', selectedMembers.length, 'solar:users-group-rounded-bold-duotone'],
-        ['Students', selectedStudentCount, 'solar:square-academic-cap-bold-duotone'],
-        ['Employees', selectedEmployeeCount, 'solar:user-id-bold-duotone'],
-        ['Rules', ruleCount, 'solar:filter-bold-duotone'],
-      ].map(([label, value, icon]) => (
-        <Grid key={label} size={{ xs: 6, md: 3 }}>
-          <Paper
-            variant="outlined"
-            sx={{
-              p: 1.5,
-              borderRadius: 1,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1.25,
-              bgcolor: (theme) => alpha(theme.palette.grey[500], 0.04),
-            }}
-          >
-            <Box
-              sx={{
-                width: 32,
-                height: 32,
-                borderRadius: 1,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08),
-                color: 'primary.main',
-                flexShrink: 0,
-              }}
-            >
-              <Iconify icon={icon as string} width={18} />
-            </Box>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="subtitle1" sx={{ lineHeight: 1 }}>
-                {value}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                {label}
-              </Typography>
-            </Box>
-          </Paper>
-        </Grid>
-      ))}
-    </Grid>
-  );
-
   const renderCriteria = (method: 'ruleBased' | 'nameBased') => (
     <>
       {method === 'ruleBased' ? (
@@ -1166,41 +1081,100 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
   );
 
   const renderPreview = () => (
-    <FormSectionCard
-      title="Final Preview"
-      icon={GlobalIcons.admissionDetails}
-      descriptionTooltip="Review the group details, direct members, and membership rules before submitting."
-      titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
-    >
-      <Stack spacing={2}>
-        <Box>
-          <Typography variant="caption" color="text.secondary">
-            Group name
-          </Typography>
-          <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-            {formik.values.name}
-          </Typography>
-        </Box>
-        <Box>
-          <Typography variant="caption" color="text.secondary">
-            Description
-          </Typography>
-          {formik.values.description ? (
-            <Typography
-              component="div"
-              variant="body2"
-              dangerouslySetInnerHTML={{ __html: sanitizeHtml(formik.values.description) }}
-              sx={{ overflowWrap: 'anywhere', '& p': { m: 0 }, '& img': { maxWidth: '100%' } }}
-            />
-          ) : (
-            <Typography variant="body2" color="text.secondary">
-              No description provided.
+    <Stack spacing={2}>
+      <FormSectionCard title="Final Preview" icon={GlobalIcons.admissionDetails}>
+        <Stack spacing={1.5}>
+          <Box>
+            <Typography variant="caption" color="text.secondary">
+              Group name
             </Typography>
+            <Typography variant="subtitle1" sx={{ overflowWrap: 'anywhere' }}>
+              {groupDetails(formik.values).name}
+            </Typography>
+          </Box>
+          {formik.values.description && (
+            <Box>
+              <Typography variant="caption" color="text.secondary">
+                Description
+              </Typography>
+              <Typography
+                component="div"
+                variant="body2"
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(formik.values.description) }}
+                sx={{ overflowWrap: 'anywhere', '& p': { m: 0 }, '& img': { maxWidth: '100%' } }}
+              />
+            </Box>
           )}
-        </Box>
-        {renderAudienceStats()}
-      </Stack>
-    </FormSectionCard>
+        </Stack>
+      </FormSectionCard>
+
+      {audiencePreview && (
+        <FormSectionCard
+          title="Audience"
+          icon={GlobalIcons.family}
+          descriptionTooltip="Counts include people matched by rules and directly selected members. A person who matches both is counted once."
+        >
+          <Grid container spacing={1.5} aria-label="Audience counts">
+            {[
+              {
+                label: 'Total members',
+                value: audiencePreview.memberCount,
+                icon: GlobalIcons.family,
+                primary: true,
+              },
+              {
+                label: 'Students',
+                value: audiencePreview.studentCount,
+                icon: GlobalIcons.admissionStudent,
+              },
+              {
+                label: 'Employees',
+                value: audiencePreview.employeeCount,
+                icon: GlobalIcons.assigned,
+              },
+              {
+                label: 'Direct members',
+                value: audiencePreview.directMemberCount,
+                icon: GlobalIcons.studentProfile,
+              },
+            ].map(({ label, value, icon, primary }) => (
+              <Grid key={label} size={{ xs: 6, md: 3 }}>
+                <Stack
+                  role="group"
+                  aria-label={label}
+                  spacing={1}
+                  sx={{
+                    height: '100%',
+                    p: 2,
+                    borderRadius: 2,
+                    border: 1,
+                    borderColor: primary ? 'primary.main' : 'divider',
+                    bgcolor: primary
+                      ? (theme) => alpha(theme.palette.primary.main, 0.08)
+                      : 'background.neutral',
+                  }}
+                >
+                  <Iconify
+                    icon={icon}
+                    width={20}
+                    sx={{ color: primary ? 'primary.main' : 'text.secondary' }}
+                  />
+                  <Typography variant="h4">{value}</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {label}
+                  </Typography>
+                </Stack>
+              </Grid>
+            ))}
+          </Grid>
+          {audiencePreview.memberCount === 0 && (
+            <Alert severity="info">
+              No one matches the current rules. This group can gain members when records change.
+            </Alert>
+          )}
+        </FormSectionCard>
+      )}
+    </Stack>
   );
 
   const steps = [
@@ -1211,7 +1185,7 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
 
   const currentStep = steps[activeStep];
   const stepErrors = [
-    Boolean(formik.touched.name && formik.errors.name),
+    Boolean(nameError),
     Boolean(formik.touched.selection && formik.errors.selection),
     false,
   ];
@@ -1222,14 +1196,33 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
     _stepperFormik: any,
     setIsLoading: (val: boolean) => void
   ) => {
-    if (!isLastStep) {
-      setActiveStep(activeStep + 1);
-      return;
-    }
-
+    if (!currentYear?.id) return;
+    setStepError(undefined);
     setIsLoading(true);
     try {
-      await formik.submitForm();
+      if (isLastStep) {
+        await formik.submitForm();
+        return;
+      }
+
+      if (activeStep === 0) {
+        await validateGroupDetails({
+          academicYearId: currentYear.id,
+          groupId: isEdit ? initialValues?.id : undefined,
+          body: groupDetails(formik.values),
+        }).unwrap();
+      } else {
+        const preview = await previewGroupSelection({
+          academicYearId: currentYear.id,
+          body: getAudienceInput(formik.values),
+        }).unwrap();
+        setAudiencePreview(preview);
+      }
+      setActiveStep(activeStep + 1);
+    } catch (error) {
+      const { detail } = parseApiProblemDetail(error);
+      if (activeStep === 0 && handleDuplicateName(detail, groupDetails(formik.values).name)) return;
+      setStepError({ step: activeStep, message: detail });
     } finally {
       setIsLoading(false);
     }
@@ -1322,7 +1315,7 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
             initialValues={formik.initialValues}
             formikInstance={formik}
             steps={steps.map((step) => step.label)}
-            validationSchema={groupValidationSchema}
+            validationSchema={validationSchema}
             stepValidationFields={STEP_VALIDATION_FIELDS[activeStep]}
             handleNext={handleStepperNext}
             handleBack={gotoBack}
@@ -1338,9 +1331,12 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
             nextButtonLabel="Next"
             isStepClickable={(index) => index <= activeStep}
             onStepClick={(index) => setActiveStep(index)}
-            saveAndNextButtonProps={{ color: 'inherit', loading: Boolean(isSavingGroup) }}
+            saveAndNextButtonProps={{ color: 'inherit', loading: Boolean(isAdvancing || isSavingGroup) }}
             renderItem={() => (
               <Box sx={{ px: drawerPadding, pb: 2, width: '100%', minWidth: 0 }}>
+                {stepError?.step === activeStep && (
+                  <Alert severity="error" sx={{ mb: 2 }}>{stepError.message}</Alert>
+                )}
                 {currentStep.content}
               </Box>
             )}
@@ -1355,7 +1351,7 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
         onClose={academicDrawer.onFalse}
         onApply={handleAcademicApply}
         initialSelectedNodes={formik.values.ruleBased.academicTree}
-        academicRules={formik.values.ruleBased.academicRules}
+        academicRules={academicDrawerSelection}
         fullAcademicTree={fullAcademicTree}
       />
     </>

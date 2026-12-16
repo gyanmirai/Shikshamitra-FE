@@ -90,4 +90,15 @@ describe('Evaluation submission controls', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     cleanup();
   });
+
+  it('labels feedback for a reviewed rubric submission as a review action', async () => {
+    const reviewed = { ...row, status: 4, feedback: 'Saved feedback' };
+    const onEdit = vi.fn();
+    const optionsWithRubric = { ...options, hasRubric: true, onEdit };
+    render(<EvaluationFeedbackCell {...optionsWithRubric} row={reviewed} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Review feedback for Student One' }));
+    expect(onEdit).toHaveBeenCalledWith(reviewed);
+    cleanup();
+  });
 });

@@ -20,25 +20,30 @@ import {
 import VehicleGeneralStep from './VehicleGeneralStep';
 import VehicleDocumentsStep from './VehicleDocumentsStep';
 import VehicleMaintenanceStep from './VehicleMaintenanceStep';
+import { buildVehicleCompliance } from './vehicle-compliance';
 import { getInitialVehicleData } from './getInitialVehicleData';
 import { buildVehicleDocumentUpload } from './vehicle-documents';
 import { vehicleValidationSchema } from './vehicleValidationSchema';
 
-import type { IVehiclePayload } from '../Components/type';
 import type { VehicleDocumentStepStatus } from './VehicleDocumentsStep';
+import type { IVehiclePayload, VehicleEditData } from '../Components/type';
 
 const VehicleFormStepper = ({
   onClose,
   editData,
+  basicDetailsOnly = false,
 }: {
   onClose: (e: any, isSubmit: boolean) => void;
-  editData?: IVehiclePayload;
+  editData?: VehicleEditData;
+  basicDetailsOnly?: boolean;
 }) => {
   const [activeStep, setActiveStep] = useState(0);
   const [vehicleId, setVehicleId] = useState<string | null>(editData?.id || null);
   const { currentMedium } = useSelector((state: RootState) => state.globalState);
 
-  const steps = ['Basic Information', 'Documents', 'Vehicle Maintenance'];
+  const steps = basicDetailsOnly
+    ? ['Basic Information']
+    : ['Basic Information', 'Documents', 'Compliance'];
 
   const initialValues = useMemo(() => getInitialVehicleData(editData), [editData]);
 
@@ -48,13 +53,6 @@ const VehicleFormStepper = ({
   const [updateVehicleDocument] = useUpdateVehicleDocumentMutation();
   const [vehicleMantenceDetails] = useVehicleMantenceDetailsMutation();
   const [updateVehicleMaintenance] = useUpdateVehicleMaintenanceMutation();
-
-  const toIsoString = (value: any) => {
-    if (!value) return null;
-    if (typeof value === 'string') return value;
-    if (typeof value.toISOString === 'function') return value.toISOString();
-    return null;
-  };
 
   const handleSave = useCallback(
     async (
@@ -149,27 +147,13 @@ const VehicleFormStepper = ({
             shikshaMitraToast.success({ message: 'Vehicle documents saved.' });
           }
         }
-        // Step 3: Vehicle Maintenance
+        // Step 3: Compliance
         else if (activeStep === 2) {
           if (!vehicleId) {
             throw new Error('Vehicle ID not found. Please complete Step 1 first.');
           }
 
-          const complianceData = {
-            insuranceCompany: values.insuranceCompany || null,
-            policyNo: values.policyNo || null,
-            insuranceIssueDate: toIsoString(values.insuranceIssueDate),
-            insuranceExpiryDate: toIsoString(values.insuranceExpiryDate),
-            coverageAmount: values.coverageAmount === undefined ? null : values.coverageAmount,
-            pucCertificateNo: values.pucCertificateNo || null,
-            pucIssueDate: toIsoString(values.pucIssueDate),
-            pucExpiryDate: toIsoString(values.pucExpiryDate),
-            fitnessCertificateNo: values.fitnessCertificateNo || null,
-            fitnessIssueDate: toIsoString(values.fitnessIssueDate),
-            fitnessExpiryDate: toIsoString(values.fitnessExpiryDate),
-            roadTaxReceiptNo: values.roadTaxReceiptNo || null,
-            roadTaxIssueDate: toIsoString(values.roadTaxIssueDate),
-          };
+          const complianceData = buildVehicleCompliance(values);
 
           // Use update mutation if editing, otherwise create new
           if (editData?.id) {
@@ -188,8 +172,8 @@ const VehicleFormStepper = ({
 
           shikshaMitraToast.success({
             message: editData?.id
-              ? `Maintenance details for "${values.registrationNo}" updated successfully.`
-              : `Maintenance details for "${values.registrationNo}" saved successfully.`,
+              ? `Compliance details for "${values.registrationNo}" updated successfully.`
+              : `Compliance details for "${values.registrationNo}" saved successfully.`,
           });
         }
 

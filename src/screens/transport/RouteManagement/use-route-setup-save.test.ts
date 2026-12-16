@@ -40,6 +40,7 @@ const details = {
 it('recovers a draft from a scoped exact match when its create response times out', async () => {
   const stop = { stopId: 'stop-1', stopName: 'Circle', order: 1 };
   const values = buildRouteSetupValues({ ...details, stopData: [stop] });
+  values.direction = 'Both';
   requests.createDraft.mockReturnValue({
     unwrap: () =>
       Promise.reject(Object.assign(new Error('Request timed out'), { status: 'TIMEOUT_ERROR' })),
@@ -47,7 +48,9 @@ it('recovers a draft from a scoped exact match when its create response times ou
   requests.getRoutes.mockReturnValue({
     unwrap: () =>
       Promise.resolve({
-        data: [{ ...details, id: 'draft-id', publicationStatus: 'Draft' }],
+        data: [
+          { ...details, id: 'draft-id', publicationStatus: 'Draft', serviceDirection: 'Both' },
+        ],
         totalCount: 1,
       }),
   });
@@ -60,6 +63,10 @@ it('recovers a draft from a scoped exact match when its create response times ou
   });
 
   expect(requests.createDraft).toHaveBeenCalledOnce();
+  expect(requests.createDraft).toHaveBeenCalledWith({
+    academicMediumId: 'medium-1',
+    body: { ...details, serviceDirection: 'Both' },
+  });
   expect(requests.getRoutes).toHaveBeenCalledWith(
     expect.objectContaining({
       academicMediumId: 'medium-1',

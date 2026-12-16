@@ -10,12 +10,16 @@ type PayrollReviewRequest = {
   operationId: string;
 };
 
-type PayrollLockRequest = Omit<PayrollReviewRequest, 'operationId' | 'previewRunId'> & {
-  previewRunId?: string;
+export type PayrollLockRequest = PayrollReviewRequest & {
   sectionReviewOverrideReason?: string;
 };
 
-type PayrollLockResponse = { message: string; employeesProcessed: number; employeesFailed: number };
+export type PayrollLockResponse = {
+  message: string;
+  employeesProcessed: number;
+  employeesSkipped?: number;
+  employeesFailed: number;
+};
 
 type PayrollReviewResponse = { message: string; employeesProcessed: number };
 
@@ -28,6 +32,10 @@ export const runPayrollApi = employeeApi.injectEndpoints({
         body,
       }),
       invalidatesTags: [employeeType.runPayroll, employeeType.salarySlip],
+    }),
+    getPayrollLockResult: builder.query<PayrollLockResponse, string>({
+      query: (operationId) => `/payroll/run/locks/${operationId}`,
+      keepUnusedDataFor: 0,
     }),
 
     markPayrollReviewed: builder.mutation<PayrollReviewResponse, PayrollReviewRequest>({
@@ -120,6 +128,7 @@ export const runPayrollApi = employeeApi.injectEndpoints({
 
 export const {
   useGenerateAndLockPayrollMutation,
+  useLazyGetPayrollLockResultQuery,
   useMarkPayrollReviewedMutation,
   useUnmarkPayrollReviewedMutation,
   useCreatePayrollAdjustmentMutation,

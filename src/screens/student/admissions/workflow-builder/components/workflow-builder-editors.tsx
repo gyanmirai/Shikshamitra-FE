@@ -87,6 +87,7 @@ export function WorkflowBuilderEditors({
           onChangeInsertionSource ? (
             <WorkflowStagePosition
               stages={stages}
+              transitions={transitions}
               sourceId={insertionSourceId}
               locked={insertionSourceLocked}
               onChange={onChangeInsertionSource}

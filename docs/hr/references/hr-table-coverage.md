@@ -3,16 +3,19 @@ module: hr
 domain: reference
 content_type: Reference
 status: active
-updated_on: 2026-10-26
+updated_on: 2026-12-15
 owner: frontend-team
 audience: humans-and-agents
 ---
 
 # HR route and table coverage
 
-This route/import inventory is paired with the [per-column capability matrix](hr-column-capabilities.md). The earlier 61-route / 74-instance pass did not prove every column could sort/filter and missed visually tabular salary cards. Current source enumeration includes 61 HR entries and 80 table definitions/call sites, including nested tables, adapters, dialogs and conditional permission branches. Import closure is an upper bound, not proof every imported table renders in every route or role.
-
-Run `node scripts/hr/check-ui-consistency.mjs --json` for the reproducible route-to-source closure, props and exception inventory. Run `node scripts/hr/check-column-capabilities.mjs --json` for every resolved data column, schema-parametric wrapper, authorized source and control exception. Runtime checks and their limits are recorded in [HR testing](../testing.md).
+Use the [per-column capability matrix](hr-column-capabilities.md) with this route inventory.
+Import closure includes conditional panels and permission branches.
+The actual table count for an individual user can be lower.
+Run `node scripts/hr/check-ui-consistency.mjs --json` to reproduce route counts.
+Run `node scripts/hr/check-column-capabilities.mjs --json` for source fields, adapter constraints and declared column options.
+See [HR testing](../testing.md) for runtime checks.
 
 ## Route checklist
 
@@ -22,9 +25,10 @@ Run `node scripts/hr/check-ui-consistency.mjs --json` for the reproducible route
 | `/hr/attendance-notification` | 1 | page |
 | `/hr/attendance-setting/shiftManagement` | 1 | page |
 | `/hr/attendance-tracking` | 2 | page |
-| `/hr/biometric-attendance` | 2 | page |
-| `/hr/biometric-integration` | 1 | page |
+| `/hr/biometric-attendance` | 3 | page |
+| `/hr/biometric-integration` | 2 | page |
 | `/hr/manual-attendance` | 1 | page |
+| `/hr/employee/onboarding/[applicationId]/finalize` | 0 | page |
 | `/hr/employee/onboarding` | 1 | page |
 | `/hr/employee` | 15 | page |
 | `/hr/i-card` | 2 | page |
@@ -35,39 +39,47 @@ Run `node scripts/hr/check-ui-consistency.mjs --json` for the reproducible route
 | `/hr/leave-balance` | 0 | redirect |
 | `/hr/leave-center` | 2 | page |
 | `/hr/payroll/dashboard` | 0 | page |
-| `/hr/payroll` | 0 | page |
-| `/hr/payroll/payslip-generation` | 3 | page |
-| `/hr/payroll/run-payroll` | 7 | page |
+| `/hr/payroll/employee-statements` | 18 | page |
+| `/hr/payroll` | 14 | page |
+| `/hr/payroll/payslip-generation` | 18 | page |
+| `/hr/payroll/run-payroll` | 8 | page |
+| `/hr/payroll/school-payroll-register` | 18 | page |
+| `/hr/payroll/setting/approval-workflow` | 0 | page |
 | `/hr/payroll/setting/deduction-component` | 1 | page |
 | `/hr/payroll/setting/earning-component` | 1 | page |
-| `/hr/payroll/setting` | 0 | redirect |
+| `/hr/payroll/setting` | 0 | page |
 | `/hr/payroll/setting/payslip-statement-settings` | 0 | page |
 | `/hr/payroll/setting/pf` | 1 | page |
 | `/hr/payroll/setting/professional-tax` | 1 | page |
 | `/hr/payroll/setting/salary-templates/[templateId]` | 0 | page |
 | `/hr/payroll/setting/salary-templates/new` | 0 | page |
 | `/hr/payroll/setting/salary-templates` | 1 | page |
-| `/hr/payroll/setting/statutory-schemes` | 2 | page |
+| `/hr/payroll/setting/statutory-schemes` | 3 | page |
 | `/hr/payroll/setting/tds` | 0 | page |
 | `/hr/payroll/structure/[employeeId]/edit` | 0 | page |
 | `/hr/payroll/structure` | 0 | page |
-| `/hr/assignments` | 13 | page |
-| `/hr/attendance` | 13 | page |
-| `/hr/calendars` | 13 | page |
-| `/hr/holiday` | 13 | page |
-| `/hr/leave-policies` | 13 | page |
-| `/hr/payrollPolicies` | 13 | page |
-| `/hr/dashboard` | 0 | page |
+| `/hr/assignments` | 14 | page |
+| `/hr/attendance` | 14 | page |
+| `/hr/calendars` | 14 | page |
+| `/hr/holiday` | 14 | page |
+| `/hr/leave-policies` | 14 | page |
+| `/hr/payrollPolicies` | 14 | page |
+| `/hr/policies` | 0 | page |
+| `/hr/dashboard` | 11 | page |
 | `/hr/hr-notification` | 0 | page |
 | `/hr/performance` | 0 | page |
-| `/hr/professional-management/cycles` | 16 | page |
-| `/hr/professional-management/outcomes` | 16 | page |
-| `/hr/professional-management/overview` | 16 | page |
-| `/hr/professional-management` | 16 | page |
-| `/hr/professional-management/reports` | 16 | page |
-| `/hr/professional-management/reviews` | 16 | page |
-| `/hr/professional-management/settings` | 16 | page |
-| `/hr/professional-management/settings/setup` | 16 | page |
+| `/hr/professional-management/cpd-verification` | 16 | page |
+| `/hr/professional-management/cycles` | 0 | redirect |
+| `/hr/professional-management/my-work` | 17 | page |
+| `/hr/professional-management/outcomes` | 0 | redirect |
+| `/hr/professional-management/overview` | 0 | redirect |
+| `/hr/professional-management` | 0 | page |
+| `/hr/professional-management/pilot-setup` | 16 | page |
+| `/hr/professional-management/reports` | 0 | redirect |
+| `/hr/professional-management/reviews` | 0 | redirect |
+| `/hr/professional-management/school-cpd` | 4 | page |
+| `/hr/professional-management/settings` | 0 | redirect |
+| `/hr/professional-management/settings/setup` | 0 | redirect |
 | `/hr/professional-management/setup` | 0 | redirect |
 | `/hr/profile` | 14 | page |
 | `/hr/reports/generate/[templateId]` | 5 | page |
@@ -81,6 +93,16 @@ Run `node scripts/hr/check-ui-consistency.mjs --json` for the reproducible route
 | `/hr/training` | 0 | page |
 
 ## Data and editing rules
+
+- Staff shift status uses Active and Inactive on the full authorized result, including exports.
+- Approval details show the selected batch with no generic export.
+  The separate payroll review download retains its permission check.
+- Monthly payslips use server period and staff search.
+  The settlement list has a blocker selector and server sorting except on the computed blocker descriptions.
+  Payroll register sorting covers employee name, payable days, net salary and the previous month delta.
+  Register filters cover issues and status.
+- Teacher pilot and school CPD lists follow the order returned by the server.
+  Neither sorting a loaded page nor exporting teacher rows is supported here.
 
 - The shared record table is `src/components/customizabaleTable/index.tsx`; its established import spelling is retained. Primary tables fill their workspace, while embedded task/history/comparison tables retain a bounded region. Header sort icons are visible before selection and do not require hover.
 - Server-paged data uses full authorized criteria before pagination and matching counts/export. The original owning reader remains the unfiltered fast path. Actions, selection and navigation controls are excluded from sorting/filtering/export. Hidden sensitive fields cannot be selected through the query allowlist or added to exports.

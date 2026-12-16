@@ -1,17 +1,23 @@
 export enum AnnouncementStatus {
-  Upcoming,
-  Published,
+  Draft,
+  Delivered,
   Completed,
+  Scheduled,
+  Deleted,
 }
 
-export const AnnouncementStatusColor: Record<AnnouncementStatus, string> = {
-  [AnnouncementStatus.Upcoming]: 'warning',
-  [AnnouncementStatus.Published]: 'success',
+export const AnnouncementStatusColor = {
+  [AnnouncementStatus.Draft]: 'default',
+  [AnnouncementStatus.Scheduled]: 'warning',
+  [AnnouncementStatus.Delivered]: 'success',
   [AnnouncementStatus.Completed]: 'info',
-};
+  [AnnouncementStatus.Deleted]: 'error',
+} as const;
 
 export const AnnouncementStatusOptions = [
-  { label: 'Upcoming', value: AnnouncementStatus.Upcoming },
-  { label: 'Published', value: AnnouncementStatus.Published },
+  { label: 'Draft', value: AnnouncementStatus.Draft },
+  { label: 'Scheduled', value: AnnouncementStatus.Scheduled },
+  { label: 'Delivered', value: AnnouncementStatus.Delivered },
   { label: 'Completed', value: AnnouncementStatus.Completed },
+  { label: 'Deleted', value: AnnouncementStatus.Deleted },
 ];

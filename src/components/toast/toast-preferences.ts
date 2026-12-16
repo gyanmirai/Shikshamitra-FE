@@ -49,6 +49,44 @@ export const defaultToastPreferences: ToastPreferences = {
   displayTimeMs: 5000,
 };
 
+export function normalizeNotificationPreferences(response?: {
+  toast?: Partial<ToastPreferences> | null;
+  notifications?: NotificationRules | null;
+} | null): NotificationPreferences {
+  const toast = response?.toast;
+  const position = toastPositions.find((value) => value === toast?.position);
+  const buttonMode = toastButtonModes.find((value) => value === toast?.buttonMode);
+  const displayTimeMs = toastDisplayTimes.find((value) => value === toast?.displayTimeMs);
+  const preferences: NotificationPreferences = {
+    position: position ?? defaultToastPreferences.position,
+    buttonMode: buttonMode ?? defaultToastPreferences.buttonMode,
+    displayTimeMs: displayTimeMs === undefined ? defaultToastPreferences.displayTimeMs : displayTimeMs,
+  };
+
+  notificationSeverities.forEach((severity) => {
+    const rule = response?.notifications?.[severity];
+    if (!rule) return;
+
+    const overrides: Partial<NotificationRule> = {};
+    if (rule.presentation === 'toast' || rule.presentation === 'dialog') {
+      overrides.presentation = rule.presentation;
+    }
+    const toastPosition = toastPositions.find((value) => value === rule.toastPosition);
+    const toastButtonMode = toastButtonModes.find((value) => value === rule.toastButtonMode);
+    const toastDisplayTimeMs = toastDisplayTimes.find((value) => value === rule.toastDisplayTimeMs);
+    const dialogPosition = toastPositions.find((value) => value === rule.dialogPosition);
+    const dialogButtonMode = toastButtonModes.find((value) => value === rule.dialogButtonMode);
+    if (toastPosition) overrides.toastPosition = toastPosition;
+    if (toastButtonMode) overrides.toastButtonMode = toastButtonMode;
+    if (toastDisplayTimeMs !== undefined) overrides.toastDisplayTimeMs = toastDisplayTimeMs;
+    if (dialogPosition) overrides.dialogPosition = dialogPosition;
+    if (dialogButtonMode && dialogButtonMode !== 'none') overrides.dialogButtonMode = dialogButtonMode;
+    if (Object.keys(overrides).length) preferences[severity] = overrides;
+  });
+
+  return preferences;
+}
+
 export function resolveNotificationRule(
   preferences: NotificationPreferences,
   severity: NotificationSeverity

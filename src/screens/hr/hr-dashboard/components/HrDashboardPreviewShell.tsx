@@ -16,6 +16,7 @@ type Props = {
   ancestors?: BreadcrumbsLinkProps[];
   preview?: HRDashboardPreview;
   isFetching?: boolean;
+  requestError?: string;
   isRefreshing?: boolean;
   onRefresh: () => void;
   actions?: React.ReactNode;
@@ -34,13 +35,24 @@ export const HrDashboardPreviewShell = ({
   ancestors = [],
   preview,
   isFetching = false,
+  requestError,
   isRefreshing = false,
   onRefresh,
   actions,
   children,
 }: Props) => {
-  const refreshing = isRefreshRunning(preview?.status) || isRefreshing;
-  const hasError = Boolean(preview?.lastError);
+  const refreshing = !requestError && (isRefreshRunning(preview?.status) || isRefreshing);
+  const failed = Boolean(requestError) || preview?.status === 'Failed';
+  const hasSnapshot = Boolean(preview?.lastSuccessfulRefreshAt || preview?.lastRefreshedAt);
+  const freshness = failed
+    ? hasSnapshot
+      ? 'Refresh failed. Showing saved data'
+      : 'Snapshot unavailable'
+    : refreshing
+      ? 'Refresh in progress'
+      : hasSnapshot
+        ? 'Saved snapshot'
+        : 'No saved snapshot';
   const heading = title || 'HR Dashboard';
   const description =
     subtitle || 'Monitor workforce health, daily attendance, leave actions, and payroll readiness.';
@@ -95,12 +107,16 @@ export const HrDashboardPreviewShell = ({
               width: 7,
               height: 7,
               borderRadius: '50%',
-              bgcolor: refreshing ? 'info.main' : 'success.main',
+              bgcolor: failed
+                ? 'warning.main'
+                : refreshing || !hasSnapshot
+                  ? 'info.main'
+                  : 'success.main',
               flexShrink: 0,
             }}
           />
           <Typography variant="caption" color="text.secondary">
-            {refreshing ? 'Refresh in progress' : 'Saved snapshot'}
+            {freshness}
           </Typography>
         </Stack>
         <Typography variant="caption" color="text.secondary">
@@ -113,7 +129,12 @@ export const HrDashboardPreviewShell = ({
       </Stack>
 
       {refreshing ? <LinearProgress aria-label="Refreshing HR dashboard" /> : null}
-      {hasError ? <Alert severity="warning">{preview?.lastError}</Alert> : null}
+      {failed ? (
+        <Alert severity={hasSnapshot ? 'warning' : 'error'}>
+          {requestError || 'The last dashboard refresh failed.'}
+          {!requestError && preview?.lastError ? <div>{preview.lastError}</div> : null}
+        </Alert>
+      ) : null}
       {preview?.isStale && preview?.status === 'Ready' ? (
         <HrNotice severity="info">
           This snapshot is older than 24 hours. A fresh view is being prepared automatically. You
@@ -125,12 +146,6 @@ export const HrDashboardPreviewShell = ({
           The first saved HR dashboard snapshot is being prepared automatically. The next scheduled
           refresh is around {formatScheduleTime(preview.nextScheduledRefreshAt)}.
         </HrNotice>
-      ) : null}
-      {preview?.status === 'Failed' ? (
-        <Alert severity="error">
-          The last dashboard refresh failed. Try Refresh again. The page will continue to use only
-          saved snapshot data.
-        </Alert>
       ) : null}
 
       {children}

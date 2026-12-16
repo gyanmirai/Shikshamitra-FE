@@ -27,6 +27,7 @@ import { receiptSnapshotAmount, ReceiptSettlementSection } from './ReceiptSettle
 interface ReceiptPreviewDialogProps {
   receiptId: string;
   onClose: () => void;
+  onSelectReceipt?: (receiptId: string) => void;
 }
 
 type FeeReceiptKind = keyof typeof FEE_RECEIPT_KIND_COLORS;
@@ -48,13 +49,23 @@ const getReceiptKindMeta = (
   };
 };
 
-const ReceiptPreviewDialog: React.FC<ReceiptPreviewDialogProps> = ({ receiptId, onClose }) => {
+const ReceiptPreviewDialog: React.FC<ReceiptPreviewDialogProps> = ({
+  receiptId,
+  onClose,
+  onSelectReceipt,
+}) => {
   const { currentData: receipt, isFetching } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetFeeReceiptDetailQuery,
     params: { id: receiptId },
     options: { skip: !receiptId },
   });
+  const relatedReceipt = (number: string, id: string | null) =>
+    id && onSelectReceipt ? (
+      <Button size="small" variant="text" onClick={() => onSelectReceipt(id)}>
+        {number}
+      </Button>
+    ) : number;
   const [pdf, setPdf] = useState<{ receiptId: string; url: string | null } | null>(null);
   const [pdfAttempt, setPdfAttempt] = useState(0);
   const currentPdf = pdf?.receiptId === receiptId ? pdf : null;
@@ -248,12 +259,15 @@ const ReceiptPreviewDialog: React.FC<ReceiptPreviewDialogProps> = ({ receiptId, 
                     />
                   )}
                   {receipt.linkedFinalReceiptNumber && (
-                    <DetailField label="Receipt" value={receipt.linkedFinalReceiptNumber} />
+                    <DetailField
+                      label="Final receipt"
+                      value={relatedReceipt(receipt.linkedFinalReceiptNumber, receipt.linkedFinalReceiptId)}
+                    />
                   )}
                   {receipt.linkedProvisionalReceiptNumber && (
                     <DetailField
                       label="Provisional receipt"
-                      value={receipt.linkedProvisionalReceiptNumber}
+                      value={relatedReceipt(receipt.linkedProvisionalReceiptNumber, receipt.linkedProvisionalReceiptId)}
                     />
                   )}
                   {receipt.siblingReceiptNumber && (

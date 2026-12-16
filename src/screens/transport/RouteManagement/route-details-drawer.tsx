@@ -1,5 +1,7 @@
+import type { ReactNode } from 'react';
 import type { FormikProps } from 'formik';
 
+import { Fragment } from 'react';
 import { useFormik } from 'formik';
 import { GlobalIcons } from 'src/utils/icons';
 import { Grid, TextField } from '@mui/material';
@@ -22,7 +24,13 @@ const fields = [
   { name: 'description', label: 'Description', required: false, size: 12 },
 ] as const;
 
-export function RouteDetailsFields<T extends SetupDetails>({ form }: { form: FormikProps<T> }) {
+export function RouteDetailsFields<T extends SetupDetails>({
+  form,
+  serviceDirection,
+}: {
+  form: FormikProps<T>;
+  serviceDirection?: ReactNode;
+}) {
   return (
     <FormSectionCard
       title="Route Details"
@@ -36,21 +44,26 @@ export function RouteDetailsFields<T extends SetupDetails>({ form }: { form: For
               ? form.errors[name]
               : undefined;
           return (
-            <Grid key={name} size={{ xs: 12, sm: size }}>
-              <ShakingTextField error={Boolean(error)}>
-                <TextField
-                  {...form.getFieldProps(name)}
-                  label={label}
-                  size="small"
-                  fullWidth
-                  required={required}
-                  multiline={name === 'description'}
-                  minRows={name === 'description' ? 2 : undefined}
-                  error={Boolean(error)}
-                  helperText={error as string | undefined}
-                />
-              </ShakingTextField>
-            </Grid>
+            <Fragment key={name}>
+              {name === 'description' && serviceDirection && (
+                <Grid size={12}>{serviceDirection}</Grid>
+              )}
+              <Grid size={{ xs: 12, sm: size }}>
+                <ShakingTextField error={Boolean(error)}>
+                  <TextField
+                    {...form.getFieldProps(name)}
+                    label={label}
+                    size="small"
+                    fullWidth
+                    required={required}
+                    multiline={name === 'description'}
+                    minRows={name === 'description' ? 2 : undefined}
+                    error={Boolean(error)}
+                    helperText={error as string | undefined}
+                  />
+                </ShakingTextField>
+              </Grid>
+            </Fragment>
           );
         })}
       </Grid>

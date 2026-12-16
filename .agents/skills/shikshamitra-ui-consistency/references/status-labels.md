@@ -20,6 +20,9 @@ Do not create another badge primitive or add severity colors to every descriptiv
 
 - Derive status text from the real enum/domain mapping. Keep the same mapping in each owning module;
   do not impose a universal color for unrelated states merely because they share a word.
+- In related attachment tables, share the upload-status mapping and compare the action glyphs
+  with an existing document table. Vehicle Documents uses Pending while the file awaits save and
+  Uploaded after server confirmation. Show the requirement with the document name separately.
 - Use success for an established successful/ready state, warning for attention, error for a real
   failure/restriction, and neutral/info for non-error context as defined by the workflow.
   A score, status label, color, and icon must agree; zero or missing data is not proof of health.

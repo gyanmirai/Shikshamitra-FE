@@ -10,10 +10,10 @@ import { Iconify } from 'src/components/iconify';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import { formatHrAuditDateTime } from 'src/utils/hr-audit-format';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { Card, Stack, Button, MenuItem, MenuList } from '@mui/material';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import { useGetWorkCalendarPoliciesQuery } from 'src/redux/hr/hr-policy-api';
+import { Card, Alert, Stack, Button, MenuItem, MenuList } from '@mui/material';
 
 import { InfoTooltipIcon } from './HRPolicySharedUI';
 import { POLICY_PAGE_SIZE } from '../hr-policy-workspace.constants';
@@ -71,6 +71,7 @@ export function CalendarsTab({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
     deleteCalendarState,
     unarchiveCalendarState,
     openCalendarDrawer,
+    calendarLoadError,
     openPolicyAudit,
     openVersionHistory,
     previewPolicyRowImpact,
@@ -275,6 +276,7 @@ export function CalendarsTab({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
 
   return (
     <Stack spacing={1} sx={{ width: 1, minWidth: 0, minHeight: 0, flex: 1 }}>
+      {calendarLoadError && <Alert severity="error">{calendarLoadError}</Alert>}
       <Card sx={{ p: 1, flexShrink: 0 }}>
         <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={1.5}>
           <Stack spacing={1}>

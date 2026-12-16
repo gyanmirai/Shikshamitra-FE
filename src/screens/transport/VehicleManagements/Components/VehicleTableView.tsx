@@ -1,19 +1,20 @@
 import type { RootState } from 'src/redux/store';
 import type { LabelColor } from 'src/components/label';
 
+import { useState } from 'react';
 import { Box } from '@mui/system';
 import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
-import React, { useState, useCallback } from 'react';
+import { Avatar, Typography } from '@mui/material';
 import CustomDialog from 'src/components/customDialog';
 import { useDispatch, useSelector } from 'react-redux';
 import CustomTooltip from 'src/components/custom-tooltip';
-import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { Avatar, MenuItem, MenuList, Typography } from '@mui/material';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { useGetVehicleManagementDataQuery } from 'src/redux/transport/vehicle-management/vehicle-management-api';
 
 import AddMaintenanceForm from './AddMaintenanceForm';
@@ -23,7 +24,7 @@ import { VehicleStatusType, VehicleStatusOptions, VehicleStatusTypeColors } from
 import type { IVehicleData } from './type';
 
 interface VehicleTableViewProps {
-  onEdit: (row: IVehicleData) => void;
+  onEdit?: (row: IVehicleData) => void;
   onView: (row: IVehicleData) => void;
 }
 
@@ -55,40 +56,16 @@ const VehicleTableView = ({ onEdit, onView }: VehicleTableViewProps) => {
     }
   };
 
-  const actions = useCallback(
-    ({ popover: pop, row }: any) => (
-      <MenuList>
-        <MenuItem
-          onClick={() => {
-            pop.onClose();
-            setSelectedVehicle(row);
-            maintainDialog.onTrue();
-          }}
-        >
-          <Iconify icon="mdi:wrench" sx={{ height: '16px', width: '16px' }} />
-          Maintain
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            pop.onClose();
-            setSelectedVehicle(row);
-            changeStatusDialog.onTrue();
-          }}
-        >
-          <Iconify icon="solar:refresh-bold" sx={{ height: '16px', width: '16px' }} />
-          Change Status
-        </MenuItem>
-      </MenuList>
-    ),
-    [changeStatusDialog, maintainDialog]
-  );
-
   return (
     <>
       <CustomizableTable
         tableId="vehicle-management-table"
         noDataText="No Vehicle Records Found"
         isLoading={isLoading}
+        getRowAction={(row) => ({
+          label: `View vehicle ${row.regNo || row.registrationNo}`,
+          onClick: () => onView(row as IVehicleData),
+        })}
         columns={[
           {
             id: 'regNo',
@@ -96,6 +73,7 @@ const VehicleTableView = ({ onEdit, onView }: VehicleTableViewProps) => {
             align: 'left',
             minWidth: '170px',
             sticky: true,
+            rowHeader: true,
             render: (value, row) => (
               <Box display="flex" alignItems="center" gap={1}>
                 <Avatar
@@ -151,21 +129,48 @@ const VehicleTableView = ({ onEdit, onView }: VehicleTableViewProps) => {
             align: 'left',
             isSort: false,
             isFilter: false,
-            minWidth: 80,
+            minWidth: 168,
             sticky: true,
-            render(value, row) {
+            stickyPosition: 'right',
+            stickyOnMobile: false,
+            excludeFromExport: true,
+            render(_value, row) {
+              if (!onEdit) return null;
+              const vehicle = row as IVehicleData;
+              const registration = row.regNo || vehicle.registrationNo;
               return (
-                <ThreeDotsActions
-                  actions={(prop) => actions({ ...prop, row })}
-                  placement="right-top"
-                  showEditIcon
-                  handleEditClick={() => {
-                    onEdit(row as IVehicleData);
-                  }}
-                  showViewIcon
-                  handleViewClick={() => {
-                    onView(row as IVehicleData);
-                  }}
+                <AdaptiveThreeDotsActions
+                  sx={{ justifyContent: 'flex-end' }}
+                  moreLabel={`More actions for ${registration}`}
+                  actions={[
+                    {
+                      id: 'edit',
+                      label: 'Edit',
+                      ariaLabel: `Edit vehicle ${registration}`,
+                      icon: GlobalIcons.edit,
+                      onClick: () => onEdit(vehicle),
+                    },
+                    {
+                      id: 'maintenance',
+                      label: 'Add Maintenance Record',
+                      ariaLabel: `Add maintenance record for ${registration}`,
+                      icon: GlobalIcons.maintenanceIcon,
+                      onClick: () => {
+                        setSelectedVehicle(vehicle);
+                        maintainDialog.onTrue();
+                      },
+                    },
+                    {
+                      id: 'status',
+                      label: 'Change Status',
+                      ariaLabel: `Change status for ${registration}`,
+                      icon: GlobalIcons.refresh,
+                      onClick: () => {
+                        setSelectedVehicle(vehicle);
+                        changeStatusDialog.onTrue();
+                      },
+                    },
+                  ]}
                 />
               );
             },
@@ -215,7 +220,7 @@ const VehicleTableView = ({ onEdit, onView }: VehicleTableViewProps) => {
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}
-              title="This modal allows you to change the status of a particular route. It helps in managing route availability and maintaining accurate transport records."
+              title="Change the vehicle's availability in the fleet."
             >
               <Iconify icon="lucide:info" sx={{ cursor: 'pointer' }} color="info.main" />
             </CustomTooltip>

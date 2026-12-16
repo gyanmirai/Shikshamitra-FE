@@ -52,7 +52,7 @@ import { test, expect } from '@playwright/test';
         page.getByText('No staff match the current filters', { exact: true })
       ).toBeVisible();
       await region.getByRole('button', { name: 'Clear filters' }).click();
-      await expect(present).toBeVisible();
+      await expect(present).toBeEnabled();
       // Table criteria are cleared too, rather than silently leaving the screen filtered.
       await page.getByRole('button', { name: 'Filter Name', exact: true }).click();
       await page.getByRole('combobox', { name: 'Filter Type *' }).click();
@@ -116,4 +116,91 @@ test('revisiting a recently loaded page reuses its attendance data', async ({ pa
   await page.getByRole('button', { name: 'Go to previous page' }).click();
   await expect(firstRow).toBeVisible();
   expect(requests).toBe(2);
+});
+
+test('an acknowledged save with a failed reload stops locking and retries only the read', async ({
+  page,
+}) => {
+  let saves = 0;
+  let locks = 0;
+  let offline = false;
+  await page.route('**/take-attendance/day**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/save')) {
+      saves += 1;
+      offline = true;
+      return route.fulfill({ json: { upsertedCount: 1 } });
+    }
+    if (url.pathname.endsWith('/lock')) {
+      locks += 1;
+      return route.fulfill({ json: {} });
+    }
+    if (offline)
+      return route.fulfill({ status: 503, json: { error: { message: 'Synthetic read failure' } } });
+    return route.continue();
+  });
+  await page.goto('/?date=2026-10-24');
+  const absent = page.getByRole('button', { name: 'Mark SYN-1 Absent', exact: true });
+  await absent.click();
+  await page.getByRole('button', { name: 'Lock', exact: true }).click();
+  await page.getByRole('button', { name: 'Yes, Lock', exact: true }).click();
+  await expect(page.getByText(/Attendance was saved/)).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  offline = false;
+  await page.getByRole('button', { name: /Retry|Try again/ }).click();
+  await expect(absent).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  expect(saves).toBe(1);
+  expect(locks).toBe(0);
+});
+
+test('a rejected save keeps the draft without reading over it', async ({ page }) => {
+  let saves = 0;
+  let reads = 0;
+  await page.route('**/take-attendance/day**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/save')) {
+      saves += 1;
+      return route.fulfill({ status: 400, json: { error: { message: 'Invalid day' } } });
+    }
+    reads += 1;
+    if (saves)
+      return route.fulfill({ status: 503, json: { error: { message: 'Synthetic read failure' } } });
+    return route.continue();
+  });
+  await page.goto('/?date=2026-10-24');
+  await page.getByRole('button', { name: 'Mark SYN-1 Absent', exact: true }).click();
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await save.click();
+  await expect(page.getByText(/Attendance could not be confirmed/)).toBeVisible();
+  await expect(save).toBeEnabled();
+  expect(saves).toBe(1);
+  expect(reads).toBe(1);
+});
+
+test('saving before locking waits for a fresh day and applies the lock once', async ({ page }) => {
+  const events: string[] = [];
+  await page.route('**/take-attendance/day**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/save')) {
+      events.push('save');
+      return route.fulfill({ json: { upsertedCount: 1 } });
+    }
+    if (url.pathname.endsWith('/lock')) {
+      events.push('lock');
+      return route.fulfill({ json: {} });
+    }
+    events.push('read');
+    const response = await route.fetch();
+    const day = await response.json();
+    if (events.includes('save')) day.items[0].status = 2;
+    day.isDayLocked = events.includes('lock');
+    return route.fulfill({ json: day });
+  });
+  await page.goto('/?date=2026-10-24');
+  await page.getByRole('button', { name: 'Mark SYN-1 Absent', exact: true }).click();
+  await page.getByRole('button', { name: 'Lock', exact: true }).click();
+  await page.getByRole('button', { name: 'Yes, Lock', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Locked', exact: true })).toBeVisible();
+  expect(events).toEqual(['read', 'save', 'read', 'lock', 'read']);
 });

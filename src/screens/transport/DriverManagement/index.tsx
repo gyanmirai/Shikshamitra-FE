@@ -2,127 +2,91 @@
 
 import type { RootState } from 'src/redux/store';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
+import { useSelector } from 'react-redux';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { useBoolean } from 'src/hooks/use-boolean';
-import { useDispatch, useSelector } from 'react-redux';
-import CustomDialog from 'src/components/customDialog';
 import { Box, Button, Typography } from '@mui/material';
-import CustomTooltip from 'src/components/custom-tooltip';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
+import { transportPaths, transportPermissions } from 'src/constants/transport-menu';
 
 import DriverConductorForm from './Components/DriverConductorForm';
 import DriverConductorTable from './Components/DriverManagementTable';
 
 import type { IDriverConductor } from './Components/type';
 
-const DriverManagementScreen = () => {
-  // Dialog control states
-  const addDriverDialog = useBoolean(); // Controls add/edit driver/conductor dialog
-  const [open, setOpen] = useState(false); // Controls table dialog state
-
-  // Global state for tracking unsaved changes
-  const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
-
-  // State to store currently selected driver/conductor for edit/delete operations
-  const [selectedDriverConductor, setSelectedDriverConductor] = useState<IDriverConductor | null>(
-    null
-  );
-
-  const dispatch = useDispatch();
-
-  /**
-   * Handles closing of add/edit driver/conductor dialog
-   * @param _e - Event object
-   * @param isSubmit - Boolean indicating if form was submitted
-   */
-  const handleClose = (_e: any, isSubmit?: boolean) => {
-    // Helper function to reset state after dialog closes
-    const resetState = () => {
-      setTimeout(() => {
-        addDriverDialog.onFalse();
-
-        setSelectedDriverConductor(null);
-        dispatch(setIsChanges(false));
-      }, 200);
-    };
-
-    // If form was submitted or user confirms leaving with unsaved changes
-    if (isSubmit || (isChanges && window.confirm('Are you sure you want to leave this page?'))) {
-      resetState();
-    }
-    // If no unsaved changes, simply close dialog
-    else if (!isChanges) {
-      resetState();
-    }
-  };
+function StaffWorkspace({
+  academicMediumId,
+  canAssignRoute,
+}: {
+  academicMediumId: string;
+  canAssignRoute: boolean;
+}) {
+  const [editor, setEditor] = useState<IDriverConductor | 'new' | null>(null);
+  const openEditor = () => setEditor('new');
 
   return (
-    <Box height="100%" display="flex" flexDirection="column">
+    <>
       <CustomBreadcrumbs
-        heading="Transport Staff Management"
-        description="This screen displays a list of all registered drivers and conductors within the institution. It helps in managing driver information and ensuring smooth allocation for transportation services."
-        links={[
-          { name: 'Transport', href: '/transport/dashboard' },
-          { name: 'Transport Staff Management' },
-        ]}
-      />
-
-      <Box display="flex" justifyContent="flex-end" mb={2}>
-        <Button
-          variant="contained"
-          startIcon={<Iconify icon="mingcute:add-line" />}
-          onClick={addDriverDialog.onTrue}
-        >
-          Add Staff
-        </Button>
-      </Box>
-
-      <DriverConductorTable
-        open={open}
-        onAddDriverConductor={addDriverDialog}
-        setOpenDialog={setOpen}
-        setEditData={setSelectedDriverConductor}
-        editData={selectedDriverConductor}
-      />
-
-      <CustomDialog
-        open={addDriverDialog.value}
-        handleClose={() => {
-          addDriverDialog.onFalse();
-          setTimeout(() => {
-            setSelectedDriverConductor(null);
-          }, 200);
-        }}
-        title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
-            <Typography variant="h5">
-              {selectedDriverConductor ? 'Update Driver/Conductor' : 'Add Driver/Conductor'}
-            </Typography>
-            <CustomTooltip
-              arrow
-              placement="right"
-              sx={{ textAlign: 'justify' }}
-              title={
-                selectedDriverConductor
-                  ? 'Update existing driver or conductor information including personal details, license information, and route assignments.'
-                  : 'Add a new driver or conductor by entering their personal details, license information, and assigning routes.'
-              }
-            >
-              <Iconify icon="lucide:info" sx={{ cursor: 'pointer' }} color="info.main" />
-            </CustomTooltip>
-          </Box>
+        heading="Transport Staff"
+        description="Manage drivers, conductors and their transport documents."
+        links={[{ name: 'Transport', href: transportPaths.dashboard }, { name: 'Transport Staff' }]}
+        action={
+          <Button
+            variant="contained"
+            startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+            onClick={openEditor}
+          >
+            Add staff
+          </Button>
         }
-      >
+      />
+      <DriverConductorTable
+        academicMediumId={academicMediumId}
+        canAssignRoute={canAssignRoute}
+        onAdd={openEditor}
+        onEdit={setEditor}
+      />
+      {editor && (
         <DriverConductorForm
-          onClose={handleClose}
-          editData={selectedDriverConductor}
-          open={addDriverDialog.value}
+          editData={editor === 'new' ? null : editor}
+          onClose={() => setEditor(null)}
         />
-      </CustomDialog>
+      )}
+    </>
+  );
+}
+
+export default function DriverManagementScreen() {
+  const academicMediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
+  const canAssignRoute = useSelector(
+    (state: RootState) =>
+      hasGrantedPermission(state.auth.permissions, transportPermissions.routeManagement) &&
+      hasGrantedPermission(state.auth.permissions, transportPermissions.vehicleManagement)
+  );
+
+  return (
+    <Box
+      sx={{ height: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+    >
+      {academicMediumId ? (
+        <StaffWorkspace key={academicMediumId} {...{ academicMediumId, canAssignRoute }} />
+      ) : (
+        <>
+          <CustomBreadcrumbs
+            heading="Transport Staff"
+            description="Manage drivers, conductors and their transport documents."
+            links={[
+              { name: 'Transport', href: transportPaths.dashboard },
+              { name: 'Transport Staff' },
+            ]}
+          />
+          <Typography role="status" color="text.secondary" sx={{ p: 2 }}>
+            Select an academic medium to manage transport staff.
+          </Typography>
+        </>
+      )}
     </Box>
   );
-};
-
-export default DriverManagementScreen;
+}

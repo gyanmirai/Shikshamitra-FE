@@ -14,7 +14,11 @@ const file = {
   buffer: Buffer.from('Attendance Date,Staff Code\n2026-11-02,S01'),
 };
 
-async function mockImport(page: Page, failure?: 'stale' | 'transient') {
+async function mockImport(
+  page: Page,
+  failure?: 'stale' | 'transient',
+  mode: 'full' | 'partial' | 'read-only' = 'full'
+) {
   const requests = { previews: 0, confirmations: 0, batchDetails: 0 };
   const batch = {
     id: 'previous-upload',
@@ -22,6 +26,9 @@ async function mockImport(page: Page, failure?: 'stale' | 'transient') {
     payrollMonth: 'OCTOBER-2026',
     status: 2,
     canOpen: true,
+    hasFullBatchScope: mode !== 'partial',
+    canDownloadFile: mode !== 'partial',
+    invalidRows: 1,
     importedAt: '2026-10-08T09:00:00Z',
     importedByName: 'Import Reviewer',
     totalRows: 1,
@@ -71,7 +78,9 @@ async function mockImport(page: Page, failure?: 'stale' | 'transient') {
               'HR.AttendanceAndLeave.ImportAttendance',
               'HR.AttendanceAndLeave.ImportAttendance.View',
               'HR.AttendanceAndLeave.ImportAttendance.Add',
-            ].map((name) => ({ name, isGranted: true })),
+            ]
+              .filter((name) => mode !== 'read-only' || !name.endsWith('.Add'))
+              .map((name) => ({ name, isGranted: true })),
           },
         ],
       };
@@ -141,10 +150,36 @@ async function mockImport(page: Page, failure?: 'stale' | 'transient') {
   return requests;
 }
 
+test('mixed import retains scoped rows and hides whole-batch actions', async ({ page }) => {
+  await mockImport(page, undefined, 'partial');
+  await page.goto('/hr/biometric-attendance');
+  await page.getByRole('button', { name: 'More actions for staff.csv' }).click();
+  await expect(page.getByRole('menuitem', { name: 'View Details' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /Download/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Lock attendance import' })).toHaveCount(0);
+});
+
+test('view-only users retain downloads and cannot lock or submit attendance', async ({ page }) => {
+  await mockImport(page, undefined, 'read-only');
+  await page.goto('/hr/biometric-attendance');
+  await page.getByRole('button', { name: 'More actions for staff.csv' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Download File' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Download Error Report' })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'View Details' }).click();
+  await expect(page.getByText('Import Summary', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Submit' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Device Integration', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Lock attendance import' })).toHaveCount(0);
+});
+
 test('history loads an import detail only after opening its batch', async ({ page }) => {
   const requests = await mockImport(page);
   await page.goto('/hr/biometric-attendance');
-  const batchActions = page.getByRole('button', { name: 'More actions for staff.csv', exact: true });
+  const batchActions = page.getByRole('button', {
+    name: 'More actions for staff.csv',
+    exact: true,
+  });
   await expect(batchActions).toBeVisible();
   expect(requests.batchDetails).toBe(0);
 

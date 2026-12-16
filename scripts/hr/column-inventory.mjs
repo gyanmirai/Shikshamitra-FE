@@ -1,15 +1,25 @@
 import ts from 'typescript';
 import fs from 'node:fs';
-import { result as inv } from './check-ui-consistency.mjs';
+import { result as inv, hrSources } from './check-ui-consistency.mjs';
 
-const roots = [
-  ...new Set([
-    ...inv.reachable.map((t) => t.file),
-    'src/screens/hr/i-card/i-card-staff-columns.tsx',
-  ]),
-];
-const program = ts.createProgram(roots, { noResolve: true, noLib: true, jsx: ts.JsxEmit.Preserve });
+const roots = [...new Set(inv.reachable.map((t) => t.file))];
+// Resolve only the HR sources. Do not load the whole application or dependency types.
+const program = ts.createProgram(hrSources, {
+  noResolve: true,
+  noLib: true,
+  types: [],
+  jsx: ts.JsxEmit.Preserve,
+  moduleResolution: ts.ModuleResolutionKind.Node10,
+  baseUrl: '.',
+});
 const checker = program.getTypeChecker();
+function declarationOf(node) {
+  let symbol = ts.isShorthandPropertyAssignment(node.parent)
+    ? checker.getShorthandAssignmentValueSymbol(node.parent)
+    : checker.getSymbolAtLocation(node);
+  if (symbol?.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+  return symbol?.valueDeclaration ?? symbol?.declarations?.[0];
+}
 const unknown = (n) => ({ unknown: n?.getText().slice(0, 130) || '?' });
 function unwrap(n) {
   while (
@@ -51,13 +61,22 @@ function evaluate(n, env = new Map(), seen = new Set()) {
   if (ts.isNumericLiteral(n)) return Number(n.text);
   if (ts.isIdentifier(n)) {
     if (env.has(n.text)) return env.get(n.text);
-    const s = checker.getSymbolAtLocation(n);
-    const d = s?.valueDeclaration ?? s?.declarations?.[0];
+    const d = declarationOf(n);
     if (d?.initializer) return evaluate(d.initializer, env, seen);
     if (d && ts.isBindingElement(d) && d.parent?.parent?.initializer) {
       const call = d.parent.parent.initializer;
       if (ts.isCallExpression(call) && call.expression.getText() === 'serverColumnFilters')
         return evaluate(call.arguments[0], env, seen);
+      if (ts.isCallExpression(call)) {
+        const hook = declarationOf(call.expression);
+        const key = (d.propertyName ?? d.name).getText();
+        // Resolve the requested hook result only. Other properties can refer back to the hook.
+        const [result] = returns(hook?.body ?? hook?.initializer?.body);
+        if (result && ts.isObjectLiteralExpression(result)) {
+          const field = result.properties.find((p) => p.name?.getText() === key);
+          if (field) return evaluate(field.initializer ?? field.name, env, seen);
+        }
+      }
     }
     return unknown(n);
   }
@@ -100,6 +119,11 @@ function evaluate(n, env = new Map(), seen = new Set()) {
   }
   if (ts.isCallExpression(n)) {
     const name = n.expression.getText();
+    if (name === 'Object.hasOwn') {
+      const obj = evaluate(n.arguments[0], env, seen);
+      const key = evaluate(n.arguments[1], env, seen);
+      if (obj && !obj.unknown && typeof key === 'string') return Object.hasOwn(obj, key);
+    }
     if (name === 'withStaffDirectoryCapabilities') return evaluate(n.arguments[0], env, seen);
     if (name === 'serverColumnFilters') return { columns: evaluate(n.arguments[0], env, seen) };
     if (name.endsWith('useMemo'))
@@ -123,13 +147,8 @@ function evaluate(n, env = new Map(), seen = new Set()) {
           return returns(fn.body).flatMap((x) => list(evaluate(x, e, seen)));
         });
     }
-    const symbol = checker.getSymbolAtLocation(n.expression),
-      declaration = symbol?.valueDeclaration;
+    const declaration = declarationOf(n.expression);
     let fn = declaration?.initializer ?? declaration;
-    if (!fn && name === 'createICardStaffColumns')
-      fn = program
-        .getSourceFile('src/screens/hr/i-card/i-card-staff-columns.tsx')
-        .statements.find((x) => ts.isFunctionDeclaration(x) && x.name?.text === name);
     if (fn && ts.isCallExpression(fn) && fn.expression.getText().endsWith('useCallback'))
       fn = fn.arguments[0];
     if (
@@ -152,8 +171,15 @@ function evaluate(n, env = new Map(), seen = new Set()) {
     }
     return s;
   }
-  if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.BarBarToken)
-    return evaluate(n.left, env, seen) ?? evaluate(n.right, env, seen);
+  if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken) {
+    const left = evaluate(n.left, env, seen);
+    const right = evaluate(n.right, env, seen);
+    if (typeof left === 'string' && typeof right === 'string') return left === right;
+  }
+  if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
+    const left = evaluate(n.left, env, seen);
+    return left === false || left == null ? evaluate(n.right, env, seen) : left;
+  }
   return unknown(n);
 }
 const result = [];
@@ -170,50 +196,65 @@ for (const file of roots) {
             .filter(ts.isJsxAttribute)
             .map((p) => [p.name.text, p.initializer])
         );
-        let cols = list(evaluate(attrs.columns)).flat(Infinity);
-        if (!cols.length && ['SalaryDetailsTableCard', 'PayrollLineTable'].includes(tag))
-          cols = [
-            { id: 'name', label: 'Component', filterType: 'string' },
-            { id: 'amount', label: 'Amount', filterType: 'number' },
-          ];
-        cols = cols.filter((x, i, a) => !x?.id || a.findIndex((y) => y?.id === x.id) === i);
-        let parent = node.parent;
-        let owner;
-        while (parent) {
-          if (ts.isFunctionDeclaration(parent) && parent.name) {
-            owner = parent.name.text;
-            break;
+        const id = unwrap(tag === 'PilotTable' ? attrs.id : attrs.tableId);
+        const definitions = unwrap(attrs.columns);
+        const variants =
+          id &&
+          ts.isConditionalExpression(id) &&
+          definitions &&
+          ts.isConditionalExpression(definitions) &&
+          id.condition.getText() === definitions.condition.getText()
+            ? [
+                [id.whenTrue, definitions.whenTrue],
+                [id.whenFalse, definitions.whenFalse],
+              ]
+            : [[id, definitions]];
+        for (const [tableId, columnDefinition] of variants) {
+          let cols = list(evaluate(columnDefinition)).flat(Infinity);
+          if (!cols.length && ['SalaryDetailsTableCard', 'PayrollLineTable'].includes(tag))
+            cols = [
+              { id: 'name', label: 'Component', filterType: 'string' },
+              { id: 'amount', label: 'Amount', filterType: 'number' },
+            ];
+          cols = cols.filter((x, i, a) => !x?.id || a.findIndex((y) => y?.id === x.id) === i);
+          let parent = node.parent;
+          let owner;
+          while (parent) {
+            if (ts.isFunctionDeclaration(parent) && parent.name) {
+              owner = parent.name.text;
+              break;
+            }
+            if (ts.isVariableDeclaration(parent) && parent.name) {
+              owner = parent.name.getText();
+              break;
+            }
+            parent = parent.parent;
           }
-          if (ts.isVariableDeclaration(parent) && parent.name) {
-            owner = parent.name.getText();
-            break;
-          }
-          parent = parent.parent;
+          result.push({
+            file,
+            line,
+            tag,
+            owner,
+            props: table.props,
+            id: evaluate(tableId),
+            expression: table.props.columns?.replace(/\s+/g, ' ').slice(0, 120),
+            server: table.props.serverSidePagination,
+            sort: table.props.onServerSort,
+            filter: table.props.onServerFilter,
+            columns: cols.map((c, i) =>
+              typeof c === 'string'
+                ? {
+                    id: list(evaluate(attrs.columnIds))[i] || 'column' + i,
+                    label: c,
+                    ...list(evaluate(attrs.columnDefinitions))[i],
+                  }
+                : c
+            ),
+            routes: inv.routes
+              .filter((r) => r.tables.some((t) => t.file === file && t.line === line))
+              .map((r) => r.route),
+          });
         }
-        result.push({
-          file,
-          line,
-          tag,
-          owner,
-          props: table.props,
-          id: evaluate(attrs.tableId),
-          expression: table.props.columns?.replace(/\s+/g, ' ').slice(0, 120),
-          server: table.props.serverSidePagination,
-          sort: table.props.onServerSort,
-          filter: table.props.onServerFilter,
-          columns: cols.map((c, i) =>
-            typeof c === 'string'
-              ? {
-                  id: list(evaluate(attrs.columnIds))[i] || 'column' + i,
-                  label: c,
-                  ...list(evaluate(attrs.columnDefinitions))[i],
-                }
-              : c
-          ),
-          routes: inv.routes
-            .filter((r) => r.tables.some((t) => t.file === file && t.line === line))
-            .map((r) => r.route),
-        });
       }
     }
     ts.forEachChild(node, visit);

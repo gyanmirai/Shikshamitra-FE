@@ -1,3 +1,4 @@
+import { hrPermissions } from 'src/constants/hr-menus';
 import { hasGrantedPermission, type GrantedPermission } from 'src/utils/permissions';
 
 import { DASHBOARD_ZONE_KEYS } from './dashboard-types';
@@ -41,7 +42,20 @@ const filterWidgets = <T extends DashboardWidget>(
   permissions: GrantedPermission[] | undefined,
   options: FilterOptions,
   zone: DashboardZoneKey
-) => widgets.filter((widget) => canShowDashboardWidget(widget, permissions, options, zone));
+) => widgets
+  .filter((widget) => canShowDashboardWidget(widget, permissions, options, zone))
+  .map((widget) => {
+    // The KPI and its destination have different grants. Keep the permitted count visible.
+    if (
+      widget.id === 'hr-payroll-readiness' &&
+      options.enforcePermissions &&
+      (!hasGrantedPermission(permissions, hrPermissions.dashboardView) ||
+        !hasGrantedPermission(permissions, hrPermissions.payroll.dashboardView))
+    ) {
+      return { ...widget, drilldownUrl: undefined };
+    }
+    return widget;
+  });
 
 export const filterDashboardDataByPermissions = (
   data: DashboardDataContract,

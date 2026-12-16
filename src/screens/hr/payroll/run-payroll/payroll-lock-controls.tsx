@@ -1,0 +1,113 @@
+import { LoadingButton } from '@mui/lab';
+import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { HrNotice } from 'src/screens/hr/components/hr-notice';
+import { Box, Stack, Button, TextField, Typography } from '@mui/material';
+
+import type { usePayrollLock } from './use-payroll-lock';
+
+type Props = { lock: ReturnType<typeof usePayrollLock> };
+
+export function PayrollLockNotice({ lock }: Props) {
+  const {
+    pending,
+    canRetry,
+    checkLockResult,
+    retryPendingLock,
+    busy,
+    lockConfirmOpen,
+    lockFeedback,
+  } = lock;
+  return (
+    <>
+      {pending && (
+        <HrNotice severity="warning">
+          The lock result could not be confirmed. Check for a saved result or retry the same lock
+          request.
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 1 }}>
+            <Button size="small" disabled={busy} onClick={checkLockResult}>
+              Check lock result
+            </Button>
+            {canRetry && (
+              <Button size="small" disabled={busy} onClick={retryPendingLock}>
+                Retry same lock
+              </Button>
+            )}
+          </Box>
+        </HrNotice>
+      )}
+      {!lockConfirmOpen && lockFeedback && (
+        <HrNotice severity={lockFeedback.failed ? 'warning' : 'error'}>
+          {lockFeedback.message}
+        </HrNotice>
+      )}
+    </>
+  );
+}
+
+export function PayrollLockDialog({ lock, monthLabel }: Props & { monthLabel: string }) {
+  const {
+    lockConfirmOpen,
+    lockLoading,
+    setLockConfirmOpen,
+    count,
+    sectionReview,
+    sectionOverrideReason,
+    setSectionOverrideReason,
+    requiresSectionOverride,
+    lockFeedback,
+    canConfirm,
+    lockPayroll,
+  } = lock;
+  return (
+    <ConfirmDialog
+      open={lockConfirmOpen}
+      onClose={() => {
+        if (!lockLoading) setLockConfirmOpen(false);
+      }}
+      disableCancel={lockLoading}
+      disableBackdropClick={lockLoading}
+      disableEscapeKeyDown={lockLoading}
+      title="Lock Reviewed Payroll Rows"
+      icon="warning"
+      content={
+        <Stack spacing={2}>
+          <Typography variant="body2">
+            This will finalize salary slips for <strong>{count}</strong> reviewed row(s) in{' '}
+            <strong>{monthLabel}</strong>. Unreviewed rows will remain pending.
+          </Typography>
+          {sectionReview && (
+            <TextField
+              label="Section review override reason"
+              value={sectionOverrideReason}
+              onChange={(event) => setSectionOverrideReason(event.target.value)}
+              fullWidth
+              multiline
+              minRows={2}
+              required={requiresSectionOverride}
+              error={requiresSectionOverride && !sectionOverrideReason.trim()}
+              helperText={
+                requiresSectionOverride
+                  ? 'Enter a reason to lock payroll with an outstanding or returned section review.'
+                  : 'Required when overriding an outstanding or returned section review.'
+              }
+              slotProps={{ htmlInput: { maxLength: 500 } }}
+            />
+          )}
+          {lockFeedback && <HrNotice severity="error">{lockFeedback.message}</HrNotice>}
+        </Stack>
+      }
+      action={
+        <LoadingButton
+          size="small"
+          variant="contained"
+          color="error"
+          loading={lockLoading}
+          disabled={!canConfirm}
+          onClick={lockPayroll}
+        >
+          {sectionReview ? 'Lock reviewed payroll' : 'Yes, lock reviewed'}
+        </LoadingButton>
+      }
+    />
+  );
+}

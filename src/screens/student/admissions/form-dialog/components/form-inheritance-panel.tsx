@@ -9,7 +9,6 @@ import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import CustomSelect from 'src/components/custom-select';
-import CustomTooltip from 'src/components/custom-tooltip';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import { FormSectionCard, FormSectionHeader } from 'src/components/form-section-card';
@@ -65,6 +64,10 @@ export function FormInheritancePanel({
     selectedPolicy &&
     (selectedPolicy.fieldMappings.length ||
       selectedPolicy.layouts.length ||
+      selectedPolicy.sectionOrder?.length ||
+      selectedPolicy.removedEmptySectionCodes?.length ||
+      selectedPolicy.removedEmptyRegistrationSectionCodes?.length ||
+      Object.keys(selectedPolicy.fieldOrder ?? {}).length ||
       selectedPolicy.requiredFieldIdentities.length)
   );
   const canCheck = Boolean(
@@ -75,7 +78,7 @@ export function FormInheritancePanel({
   const checkedPreview =
     !inheritance.loading && !inheritance.failed ? inheritance.preview : undefined;
   const header = {
-    title: 'Reuse Inquiry Questions',
+    title: 'Inquiry Questions',
     icon: 'mdi:link-variant',
     iconSize: 16,
     iconContainerSize: 28,
@@ -86,7 +89,7 @@ export function FormInheritancePanel({
       <FormControlLabel
         sx={{ m: 0, gap: 0.5, flex: 1, justifyContent: 'space-between' }}
         labelPlacement="start"
-        label="Include in Registration"
+        label="Reuse in registration"
         control={
           <Switch
             size="small"
@@ -102,8 +105,8 @@ export function FormInheritancePanel({
         }
       />
       <InfoTooltipIcon
-        label="Reuse Inquiry Questions information"
-        title="Applicants see questions from their linked Inquiry form. The offering and workflow determine which form is linked."
+        label="Inquiry Questions information"
+        title="The picker only changes the preview. Each applicant sees questions from the Inquiry form linked by their offering and workflow."
       />
     </Stack>
   );
@@ -113,20 +116,18 @@ export function FormInheritancePanel({
     </Typography>
   );
   const moreOptions = (
-    <CustomTooltip title="More Options">
-      <IconButton
-        size="small"
-        aria-label="More Options"
-        aria-haspopup="menu"
-        aria-expanded={Boolean(menuAnchor)}
-        aria-controls={menuAnchor ? 'inquiry-question-options' : undefined}
-        disabled={formik.isSubmitting}
-        onClick={(event) => setMenuAnchor(event.currentTarget)}
-        sx={{ flexShrink: 0, ...(compact && { width: 44, height: 44 }) }}
-      >
-        <Iconify icon="mdi:dots-vertical" />
-      </IconButton>
-    </CustomTooltip>
+    <Button
+      size="small"
+      aria-label="More options"
+      aria-haspopup="menu"
+      aria-expanded={Boolean(menuAnchor)}
+      aria-controls={menuAnchor ? 'inquiry-question-options' : undefined}
+      disabled={formik.isSubmitting}
+      onClick={(event) => setMenuAnchor(event.currentTarget)}
+      sx={{ flexShrink: 0, ...(compact && { minHeight: 44 }) }}
+    >
+      More options
+    </Button>
   );
   const approval = inheritance.approved && checkedPreview?.isValid && (
     <Chip
@@ -134,7 +135,7 @@ export function FormInheritancePanel({
       variant="outlined"
       color="success"
       role="status"
-      label="Allowed for Registration"
+      label="Allowed for registration"
       sx={{ alignSelf: compact ? 'center' : 'flex-start' }}
     />
   );

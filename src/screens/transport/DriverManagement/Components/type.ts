@@ -21,26 +21,21 @@ export interface IDriverConductor {
   createdBy?: string;
   createdOn?: string;
   remarks?: string;
+  documentStatus?: 'OnFile' | 'Pending' | 'NotConfigured';
+  licenceStatus?: 'Expired' | 'ExpiringSoon' | 'Current' | 'NoExpiry';
 }
 
 export interface IDriverManagementTableProps {
-  onAddDriverConductor: any;
-  editData: IDriverConductor | null;
-  open: boolean;
-  setOpenDialog: (value: boolean) => void;
-  setEditData: (value: IDriverConductor | null) => void;
-}
-
-export interface IDriverConductorFormProps {
-  open: any;
-  onClose: (e: any, isSubmit?: boolean) => void;
-  editData: IDriverConductor | null;
+  academicMediumId: string;
+  canAssignRoute: boolean;
+  onAdd: () => void;
+  onEdit: (staff: IDriverConductor) => void;
 }
 
 export interface IAssignRouteFormProps {
-  onClose: (e: any, isSubmit?: boolean) => void;
-  editData?: IDriverConductor | null;
-  driverData: IDriverConductor | null;
+  onClose: () => void;
+  driverData: IDriverConductor;
+  academicMediumId: string;
 }
 
 export interface IAssignRouteValues {

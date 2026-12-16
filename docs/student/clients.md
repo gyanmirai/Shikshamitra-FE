@@ -433,6 +433,8 @@ lookup options and fallback wording for unavailable historical options.
 
 `src/redux/student/student-leave/student-leave-api.ts` sends the Leave Requests table's URL-backed `tableFilters` with search, status, sort, and paging. Date filters include local calendar-day UTC bounds; the server filters and counts the full scoped result before paging.
 
+Leave Requests shows approved-date conflicts next to the date fields on submit and inside the approval dialog. Edit, both decision dialogs, and View in all status tabs use the saved file metadata to show the supporting document. Preview and download fetch the file on demand through the scoped endpoint. Replacement and removal take effect when staff submit the edit.
+
 ### Student Onboarding
 
 `src/redux/student/onboarding/student-onboarding-api.ts` owns the durable post-admission worklist, detail, capacity, readiness, placement, identifiers, activation, accounts, documents and settings clients.
@@ -755,6 +757,10 @@ Inquiry-first composition retains the matching Registration field ID while placi
 Effective inherited sections carry optional fieldsPerRow from the source Inquiry. Builder, live preview, Review and Application runtime honor that section value with the form grid as fallback. Combined layoutType comes from server composition; supported languages are merged in derived previews. Current Registration fields, grid edits and newly added steps stay local while compatibility refreshes. Add step switches a single-page draft using one Formik values update. No common UI components or create/update payload contracts changed.
 
 Builder selection keeps inherited source version, section code and field code as a fallback when unsaved inheritance recomposition returns new derived IDs. Existing section/field IDs remain the primary selection. A fallback never transfers a selection to a different Inquiry version, and authored base IDs and source definitions are not rewritten.
+
+Drag and keyboard reorder use the effective Registration canvas. The draft saves mixed section and question order for the selected Inquiry version. Moving a Registration question into a reused section retains its authored field for other sources. Deleting a section with saved fields hidden by the Inquiry layout asks staff to choose an eligible existing Registration section, including one in another step. The builder moves the fields and removes the section in one draft update. When there is no eligible destination, the section stays in place and the dialog asks staff to add a destination.
+
+The draft preview returns `emptyInquirySections` for Inquiry sections emptied by question moves. Build form keeps them as drop targets through preview refreshes. Removing an empty target records its source code under `removedEmptySectionCodes` for the selected Inquiry version in the Registration draft. When every saved field in an empty-looking Registration section is already displayed elsewhere, staff can remove just the card for that Inquiry version. `removedEmptyRegistrationSectionCodes` records this choice while keeping the saved fields for direct registration and other sources. Review and applicant forms use the composed definition without these removed empty cards.
 
 ## Parent Registration clients
 

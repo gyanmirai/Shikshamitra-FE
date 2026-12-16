@@ -283,6 +283,7 @@ export interface FeeChargeDetail {
 
 export interface PaymentHistoryItem {
   paymentId: string;
+  collectionReference?: string | null;
   receiptNumber: string;
   date: string;
   amount: number;
@@ -296,6 +297,9 @@ export interface PaymentHistoryReceipt {
   receiptId: string;
   receiptNumber: string;
   scope: 'Fee' | 'Charge' | 'Combined';
+  isProvisional?: boolean;
+  linkedProvisionalReceiptId?: string | null;
+  linkedProvisionalReceiptNumber?: string | null;
   hasPdf: boolean;
 }
 
@@ -390,6 +394,7 @@ export interface CollectFeeOutput {
   chargeReceiptAmount?: number | null;
   id: string;
   receiptNumber: string;
+  collectionReference?: string | null;
   feeReceiptNumber?: string;
   feeReceiptPdfFileName?: string;
   chargeReceiptPdfFileName?: string;

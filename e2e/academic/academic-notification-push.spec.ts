@@ -35,6 +35,7 @@ test.describe('Website push on a registered device', { tag }, () => {
     await login(page);
     await page.goto('/academic/dashboard');
     await page.getByRole('button', { name: 'Open notifications' }).click();
+    await page.getByRole('button', { name: 'Notification preferences', exact: true }).click();
     const enable = page.getByRole('button', { name: 'Enable browser notifications' });
     await expect(enable).toBeEnabled();
     expect(await page.evaluate(() => localStorage.getItem('fixture:browser-push-subscription'))).toBeNull();
@@ -57,6 +58,7 @@ test.describe('Website push on a registered device', { tag }, () => {
     await page.setViewportSize({ width: 393, height: 852 });
     await login(page);
     await page.goto('/dashboard?openNotifications=1');
+    await page.getByRole('button', { name: 'Notification preferences', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Enable browser notifications' })).toBeEnabled();
     await expect(page).not.toHaveURL(/openNotifications/);
     await expectHealthy(page);
@@ -87,24 +89,37 @@ test.describe('Website push on a registered device', { tag }, () => {
     const close = page.getByRole('button', { name: 'Close notifications' });
     const enabled = page.getByRole('status').filter({ hasText: 'Browser notifications are on' });
     await open.click();
+    await page.getByRole('button', { name: 'Notification preferences', exact: true }).click();
     await page.getByRole('button', { name: 'Enable browser notifications', exact: true }).click();
     await expect(enabled).toBeVisible();
     const [registration] = (await snapshot(request)).pushActions;
 
+    await page.getByRole('dialog', { name: 'Notification Preferences' }).getByRole('button', { name: 'Cancel', exact: true }).click();
     await close.click();
     await open.click();
+    await page.getByRole('button', { name: 'Notification preferences', exact: true }).click();
     await expect(enabled).toBeVisible();
 
     status = 503;
+    await page.getByRole('dialog', { name: 'Notification Preferences' }).getByRole('button', { name: 'Cancel', exact: true }).click();
     await close.click();
     await open.click();
+    await page.getByRole('button', { name: 'Notification preferences', exact: true }).click();
     await expect(page.getByText('Notification settings could not be loaded.')).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem('fixture:browser-push-subscription'))).toBe('true');
 
     status = 200;
     isEnabled = false;
-    await page.getByRole('button', { name: 'Try again', exact: true }).click();
-    await expect(page.getByText('Browser notifications expired on this device.')).toBeVisible();
+    const expired = page.getByText('Browser notifications expired on this device.');
+    if (!(await expired.isVisible())) {
+      try {
+        await page.getByRole('button', { name: 'Try again', exact: true }).click({ timeout: 5000 });
+      } catch {
+        // Automatic revalidation can remove the retry button while the recovery is still pending.
+        await expect(expired).toBeVisible();
+      }
+    }
+    await expect(expired).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem('fixture:browser-push-subscription'))).toBeNull();
 
     await page.getByRole('button', { name: 'Enable browser notifications again', exact: true }).click();
@@ -127,6 +142,7 @@ test.describe('Website push on a registered device', { tag }, () => {
     await login(page);
     await page.goto('/academic/dashboard');
     await page.getByRole('button', { name: 'Open notifications' }).click();
+    await page.getByRole('button', { name: 'Notification preferences', exact: true }).click();
     const rejected = page.waitForResponse((response) =>
       response.url().endsWith('/push/subscriptions') && response.status() === 401
     );
@@ -153,6 +169,7 @@ test('an iPad browser tab explains how to enable notifications from the Home Scr
   await login(page);
   await page.goto('/academic/dashboard');
   await page.getByRole('button', { name: 'Open notifications' }).click();
+  await page.getByRole('button', { name: 'Notification preferences', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Add to Home Screen' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Enable browser notifications', exact: true })).toHaveCount(0);
   expect((await snapshot(request)).pushActions).toEqual([]);

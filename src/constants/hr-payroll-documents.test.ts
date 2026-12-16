@@ -8,7 +8,12 @@ it('exposes Payslip & statement settings in Settings while keeping existing pays
     (item) => item.title === 'Payroll Management'
   )!;
   const settings = payroll.children!.find((item) => item.title === 'Settings')!;
-  const payslips = payroll.children!.find((item) => item.title === 'Payslips')!;
+  const groups = payroll.children!.filter(
+    (item) => item.permissionName === hrPermissions.payroll.generateSalarySlip
+  );
+  expect(groups).toHaveLength(1);
+  const [payslips] = groups;
+  expect(payslips.title).toBe('Payslips & Reports');
   if (!('children' in settings)) {
     throw new Error('Expected payroll settings navigation children');
   }

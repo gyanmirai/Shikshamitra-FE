@@ -15,7 +15,10 @@ import CustomTooltip from 'src/components/custom-tooltip';
 import { usePopover, CustomPopover } from 'src/components/custom-popover';
 
 import { FormBuilderDeleteUnit } from './form-builder-delete-unit';
+import { FormBuilderMoveDialog } from './form-builder-move-dialog';
 import { FormBuilderUnitSettings } from './form-builder-unit-settings';
+
+import type { FormBuilderMoveDestination } from './form-builder-move-dialog';
 
 const sectionActionButtonSx = {
   p: 0,
@@ -41,8 +44,14 @@ type Props = {
   onDelete: () => void;
   onMove?: () => void;
   readOnly?: boolean;
+  canRemoveFromRegistration?: boolean;
+  removeCoveredCard?: boolean;
   deleteDisabled?: boolean;
   deleteBlockedReason?: string;
+  moveAndDelete?: {
+    getDestinations: () => FormBuilderMoveDestination[];
+    move: (destinationId: string) => string | undefined;
+  };
 };
 
 export function FormBuilderSectionHeader({
@@ -63,8 +72,11 @@ export function FormBuilderSectionHeader({
   onDelete,
   onMove,
   readOnly = false,
+  canRemoveFromRegistration = false,
+  removeCoveredCard = false,
   deleteDisabled = false,
   deleteBlockedReason,
+  moveAndDelete,
 }: Props) {
   const name = section.name || `Section ${sectionIndex + 1}`;
   const confirmDelete = useBoolean();
@@ -72,6 +84,7 @@ export function FormBuilderSectionHeader({
   const actionsId = `${contentId}-actions`;
   const actionsRef = useRef<HTMLButtonElement>(null);
   const managingSection = settingsOpen || confirmDelete.value;
+  const hasActions = !readOnly || canRemoveFromRegistration;
   const wasManagingSection = useRef(managingSection);
   useEffect(() => {
     if (wasManagingSection.current && !managingSection) actionsRef.current?.focus();
@@ -168,7 +181,7 @@ export function FormBuilderSectionHeader({
           </IconButton>
         </CustomTooltip>
       )}
-      {readOnly ? null : settingsOpen ? (
+      {!hasActions ? null : settingsOpen ? (
         <CustomTooltip title="Finish Editing Heading">
           <IconButton
             size="small"
@@ -202,7 +215,7 @@ export function FormBuilderSectionHeader({
         </CustomTooltip>
       )}
       <CustomPopover
-        open={actions.open && !readOnly && !settingsOpen}
+        open={actions.open && hasActions && !settingsOpen}
         onClose={actions.onClose}
         anchorEl={actions.anchorEl}
         slotProps={{
@@ -211,7 +224,7 @@ export function FormBuilderSectionHeader({
         }}
       >
         <Stack direction="row" spacing={0.5} sx={{ p: 0.5 }}>
-          <CustomTooltip title="Edit">
+          {!readOnly && <CustomTooltip title="Edit">
             <IconButton
               autoFocus
               size="small"
@@ -225,8 +238,8 @@ export function FormBuilderSectionHeader({
             >
               <Iconify icon={GlobalIcons.edit} width={16} />
             </IconButton>
-          </CustomTooltip>
-          {onMove && (
+          </CustomTooltip>}
+          {!readOnly && onMove && (
             <CustomTooltip title="Move section">
               <IconButton
                 size="small"
@@ -244,13 +257,14 @@ export function FormBuilderSectionHeader({
           <CustomTooltip
             title={
               deleteBlockedReason ||
-              (deleteDisabled ? 'This Section Contains Protected Core Fields.' : 'Delete')
+              (deleteDisabled ? 'This Section Contains Protected Core Fields.' :
+                canRemoveFromRegistration ? 'Remove from Registration' : 'Delete')
             }
           >
             <span>
               <IconButton
                 size="small"
-                aria-label={`Delete ${name} Section`}
+                aria-label={canRemoveFromRegistration ? `Remove ${name} from Registration` : `Delete ${name} Section`}
                 color={deleteBlockedReason ? 'default' : 'error'}
                 disabled={deleteDisabled && !deleteBlockedReason}
                 sx={sectionActionButtonSx}
@@ -270,16 +284,32 @@ export function FormBuilderSectionHeader({
           </CustomTooltip>
         </Stack>
       </CustomPopover>
-      <FormBuilderDeleteUnit
-        name={name}
-        unit="section"
-        onDelete={() => {
-          if (!deleteDisabled && !deleteBlockedReason) onDelete();
-        }}
-        open={confirmDelete.value}
-        onClose={confirmDelete.onFalse}
-        hideTrigger
-      />
+      {confirmDelete.value && (moveAndDelete ? (
+        <FormBuilderMoveDialog
+          unit="section fields"
+          description={`Move the saved fields in ${name} to another section before deleting this section.`}
+          destinations={moveAndDelete.getDestinations()}
+          onClose={confirmDelete.onFalse}
+          onMove={(id) => {
+            const error = moveAndDelete.move(id);
+            if (!error) confirmDelete.onFalse();
+            return error;
+          }}
+        />
+      ) : (
+        <FormBuilderDeleteUnit
+          name={name}
+          unit="section"
+          onDelete={() => {
+            if (!deleteDisabled && !deleteBlockedReason) onDelete();
+          }}
+          open
+          onClose={confirmDelete.onFalse}
+          hideTrigger
+          registrationOnly={canRemoveFromRegistration || removeCoveredCard}
+          keepPlacedFields={removeCoveredCard}
+        />
+      ))}
     </Stack>
   );
 }

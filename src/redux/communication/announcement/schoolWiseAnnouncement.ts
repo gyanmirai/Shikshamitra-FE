@@ -1,26 +1,58 @@
-import type { PriorityBadgeColor } from '../setting/catalogSettingsApi';
+import type {
+  AnnouncementAutoAudience,
+  AnnouncementAudienceMode,
+} from 'src/screens/communication/announcement/audienceSelection';
 
 import { communicationType } from 'src/redux/tagTypes';
 import { priorityBadgeColors } from 'src/utils/communication-priority-colors';
+import { AnnouncementStatus } from 'src/enums/communication_announcement_status_type';
 
 import { communicationApi } from '../communicationApi';
-import { CommunicationImportanceLevel } from '../communicationTypes';
-import { channelLabel, importanceValue } from '../communicationMappers';
+import { channelLabel, toChannelValue, importanceValue } from '../communicationMappers';
+import { CommunicationCampaignStatus, CommunicationImportanceLevel } from '../communicationTypes';
 
-const mapCampaignStatusToAnnouncementStatus = (status: number) => {
-  if (status >= 6) {
-    return 2;
-  }
+import type { PriorityBadgeColor } from '../setting/catalogSettingsApi';
+import type { AnnouncementChannelFormat } from 'src/screens/communication/announcement/type';
 
-  if (status >= 4) {
-    return 1;
-  }
-
-  return 0;
+const announcementStatusByName = {
+  Draft: AnnouncementStatus.Draft,
+  Scheduled: AnnouncementStatus.Scheduled,
+  Delivered: AnnouncementStatus.Delivered,
+  Completed: AnnouncementStatus.Completed,
+  Deleted: AnnouncementStatus.Deleted,
 };
 
+function mapCampaignStatusToAnnouncementStatus(
+  announcementStatus: keyof typeof announcementStatusByName | null | undefined,
+  campaignStatus: CommunicationCampaignStatus,
+  deliveredCount: number
+) {
+  if (announcementStatus && Object.hasOwn(announcementStatusByName, announcementStatus)) {
+    return announcementStatusByName[announcementStatus];
+  }
+
+  if (campaignStatus === CommunicationCampaignStatus.Cancelled) return AnnouncementStatus.Deleted;
+  if (deliveredCount > 0 || campaignStatus === CommunicationCampaignStatus.Sent)
+    return AnnouncementStatus.Delivered;
+
+  switch (campaignStatus) {
+    case CommunicationCampaignStatus.Scheduled:
+    case CommunicationCampaignStatus.Queued:
+    case CommunicationCampaignStatus.Sending:
+    case CommunicationCampaignStatus.PartiallyFailed:
+    case CommunicationCampaignStatus.Failed:
+      return AnnouncementStatus.Scheduled;
+    default:
+      return AnnouncementStatus.Draft;
+  }
+}
+
 const mapCampaignToAnnouncement = (campaign: any) => {
-  const status = mapCampaignStatusToAnnouncementStatus(campaign.status);
+  const status = mapCampaignStatusToAnnouncementStatus(
+    campaign.announcementStatus,
+    campaign.status,
+    campaign.deliveredCount
+  );
   const priorityName =
     campaign.priorityName ||
     CommunicationImportanceLevel[importanceValue(campaign.importanceLevel)];
@@ -30,6 +62,20 @@ const mapCampaignToAnnouncement = (campaign: any) => {
     id: campaign.id,
     title: campaign.title,
     description: campaign.body || campaign.description || '',
+    audienceMode:
+      campaign.audienceDefinition?.announcementAudienceMode ??
+      (campaign.audienceDefinition?.groupIds?.length &&
+      !campaign.audienceDefinition?.studentIds?.length
+        ? 'CustomGroup'
+        : null),
+    autoGroup: campaign.audienceDefinition?.autoGroup ?? null,
+    templateId: campaign.templateId ?? null,
+    channelFormats: (campaign.channelFormats ?? []).flatMap(
+      ({ channel, ...format }: AnnouncementChannelFormat) => {
+        const value = toChannelValue(channelLabel(channel));
+        return value === undefined ? [] : [{ ...format, channel: value }];
+      }
+    ),
     audience: [
       ...(campaign.audienceDefinition?.studentIds ?? []).map((id: string) => ({
         kind: 'student',
@@ -44,22 +90,27 @@ const mapCampaignToAnnouncement = (campaign: any) => {
         name: 'Group',
       })),
     ],
-    startDate: campaign.scheduledAt || campaign.creationTime,
-    endDate: campaign.scheduledAt || campaign.creationTime,
+    academicYearId: campaign.academicYearId,
+    startDate: campaign.scheduledAt ?? null,
+    endDate: campaign.dueAt ?? null,
     createdBy: 'Communication',
     createdOn: campaign.creationTime,
     status,
     active: status,
-    type: [
-      {
-        id: campaign.announcementTypeId,
-        announcementType: campaign.announcementTypeName || campaign.campaignType || 'Announcement',
-        color: '#1976d2',
-      },
-    ],
+    type: campaign.announcementTypeId
+      ? [
+          {
+            id: campaign.announcementTypeId,
+            announcementType:
+              campaign.announcementTypeName || campaign.campaignType || 'Announcement',
+            color: '#1976d2',
+          },
+        ]
+      : [],
     durationUnit: '',
     duration: campaign.scheduledAt ? 'Scheduled' : 'Immediate',
-    attachment: campaign.attachments || [],
+    attachments: campaign.attachments ?? [],
+    attachment: (campaign.attachments ?? []).map((file: { url: string }) => file.url),
     importance_level: {
       levelName: priorityName,
       description: priorityName,
@@ -74,8 +125,75 @@ const mapCampaignToAnnouncement = (campaign: any) => {
   };
 };
 
+export interface AnnouncementPreview {
+  totalRecipients: number;
+  unreachableRecipients: number;
+  channels: { label: string; reachable: number }[];
+  issues: string[];
+  canSchedule: boolean;
+}
+
+interface AnnouncementPreviewRequest {
+  academicYearId: string;
+  audienceMode: AnnouncementAudienceMode;
+  autoGroup?: AnnouncementAutoAudience;
+  groupIds: string[];
+  channels: number[];
+}
+
+export interface AnnouncementFormatPreview {
+  channel: number | string;
+  subject?: string | null;
+  body: string;
+  errors: string[];
+  smsUnits?: number;
+  smsSegments?: number;
+}
+
+interface AnnouncementFormatPreviewRequest {
+  academicYearId: string;
+  channels: number[];
+  channelFormats: AnnouncementChannelFormat[];
+  title: string;
+  message: string;
+  linkUrl?: string;
+  startDate: string | null;
+  endDate: string | null;
+}
+
 export const schoolWiseAnnouncementApi = communicationApi.injectEndpoints({
   endpoints: (builder) => ({
+    previewAnnouncement: builder.mutation<AnnouncementPreview, AnnouncementPreviewRequest>({
+      query: ({ academicYearId, ...body }) => ({
+        url: '/announcements/audience/preview',
+        method: 'POST',
+        params: { academicYearId },
+        body,
+      }),
+    }),
+    uploadAnnouncementAttachment: builder.mutation<string, File>({
+      query: (file) => {
+        const body = new FormData();
+        body.append('file', file);
+        return { url: '/files', method: 'POST', body };
+      },
+      transformResponse: (response: string | { data?: string }) => {
+        const name = typeof response === 'string' ? response : response.data;
+        if (!name) throw new Error('The upload did not return a file reference.');
+        return `/api/files/${encodeURIComponent(name)}`;
+      },
+    }),
+    previewAnnouncementFormats: builder.mutation<
+      AnnouncementFormatPreview[],
+      AnnouncementFormatPreviewRequest
+    >({
+      query: ({ academicYearId, ...body }) => ({
+        url: '/announcements/formats/preview',
+        method: 'POST',
+        params: { academicYearId },
+        body,
+      }),
+    }),
     getAnnouncements: builder.query({
       query: (params = {}) => ({
         url: '/announcements',
@@ -160,6 +278,9 @@ export const schoolWiseAnnouncementApi = communicationApi.injectEndpoints({
 });
 
 export const {
+  usePreviewAnnouncementMutation,
+  usePreviewAnnouncementFormatsMutation,
+  useUploadAnnouncementAttachmentMutation,
   useGetAnnouncementsQuery,
   useAddAnnouncementMutation,
   useUpdateAnnouncementMutation,

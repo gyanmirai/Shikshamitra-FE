@@ -45,6 +45,7 @@ export const useAnnouncementLogic = () => {
   const {
     currentData: announcementData,
     isFetching: isLoading,
+    error: announcementError,
     refetch,
   } = useGetAnnouncementsQuery({ academicYearId }, { skip: !academicYearId });
 
@@ -223,6 +224,7 @@ export const useAnnouncementLogic = () => {
       removeAnnouncement,
       publishingAnnouncement,
       announcementData,
+      announcementError,
       isLoading,
       isDeleteLoading,
       isPublishLoading,
@@ -246,6 +248,7 @@ export const useAnnouncementLogic = () => {
       handleViewBack,
       handleDeleteCommit,
       handlePublishCommit,
+      refetchAnnouncements: refetch,
       setOpen, // Expose setOpen for AnnouncementTable
     },
   };

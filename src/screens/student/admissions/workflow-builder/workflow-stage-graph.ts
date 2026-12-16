@@ -17,6 +17,7 @@ export type WorkflowGraph = {
   transitions: AdmissionWorkflowTransition[];
 };
 export type WorkflowGraphChange = WorkflowGraph & { error?: string };
+export const WORKFLOW_START_POSITION = 'journey-start';
 
 const orderedStages = (stages: AdmissionWorkflowStage[]) =>
   [...stages].sort((left, right) => left.displayOrder - right.displayOrder);
@@ -36,6 +37,18 @@ const routeTo = (
   priority,
   isDefault: true,
 });
+
+export function getWorkflowEntryForInsertion({ stages, transitions }: WorkflowGraph) {
+  const entries = stages.filter((stage) => stage.isEntryStage);
+  const entry = orderedStages(stages)[0];
+  return entries.length === 1 &&
+    entry?.isEntryStage &&
+    !entry.isTerminalStage &&
+    isApplicationStageType(entry.stageType) &&
+    !transitions.some((route) => route.toStageId === entry.id)
+    ? entry
+    : undefined;
+}
 
 function canReach(transitions: AdmissionWorkflowTransition[], from: string, to: string) {
   const pending = [from];
@@ -143,6 +156,17 @@ export function insertWorkflowStage(
       transitions,
     };
   const ordered = orderedStages(stages);
+  if (afterStageId === WORKFLOW_START_POSITION) {
+    const entry = getWorkflowEntryForInsertion(graph);
+    if (!entry) return reject(graph, 'The journey needs one first stage with no incoming paths.');
+    return {
+      stages: normalizeOrder([
+        { ...stage, isEntryStage: true, isTerminalStage: false },
+        ...ordered.map((item) => (item.id === entry.id ? { ...item, isEntryStage: false } : item)),
+      ]),
+      transitions: [...transitions, routeTo(stage.id, entry.id)],
+    };
+  }
   const source = ordered.find((item) => item.id === afterStageId);
   if (!source) return reject(graph, 'Choose where to insert this stage.');
   if (!isApplicationStageType(source.stageType))

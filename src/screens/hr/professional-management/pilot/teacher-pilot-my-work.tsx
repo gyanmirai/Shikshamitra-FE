@@ -21,7 +21,7 @@ export default function TeacherPilotMyWork() {
 
   return (
     <PilotPageFrame title="My Work" description="Manage coaching goals, classroom follow-up, and professional development claims.">
-      {(context) => {
+      {(context, owner) => {
         const showGrowth = growth && context.coaching;
         const showCpd = cpd && context.cpd;
         if (!showGrowth && !showCpd) return <Alert severity="info">The school has no enabled pilot activities for your role.</Alert>;
@@ -38,8 +38,8 @@ export default function TeacherPilotMyWork() {
                 <Tab label="CPD Claims" value="cpd" />
               </Tabs>
             )}
-            {active === 'growth' ? <TeacherPilotGrowth paused={context.paused} /> :
-              <TeacherPilotClaims paused={context.paused} verify={false} canCreate={context.ownEnrollmentActive} />}
+            {active === 'growth' ? <TeacherPilotGrowth owner={owner} paused={context.paused} /> :
+              <TeacherPilotClaims owner={owner} paused={context.paused} verify={false} canCreate={context.ownEnrollmentActive} />}
           </>
         );
       }}

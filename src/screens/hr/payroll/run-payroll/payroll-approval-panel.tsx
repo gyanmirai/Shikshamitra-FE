@@ -10,6 +10,7 @@ import { Iconify } from 'src/components/iconify';
 import { fDateTime } from 'src/utils/format-time';
 import { RouterLink } from 'src/routes/components';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import CustomizableTable from 'src/components/customizabaleTable';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
@@ -17,18 +18,12 @@ import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import {
   Alert,
   Stack,
-  Table,
   Button,
-  TableRow,
   MenuItem,
   TextField,
-  TableCell,
-  TableBody,
-  TableHead,
   Typography,
   DialogActions,
   LinearProgress,
-  TableContainer,
 } from '@mui/material';
 import {
   useSubmitPayrollMutation,
@@ -346,26 +341,31 @@ export function PayrollApprovalPanel({
                     {current.submission.resolutionReason}
                   </Alert>
                 )}
-                <TableContainer>
-                  <Table size="small" aria-label="Staff in payroll approval batch">
-                    <TableHead><TableRow>
-                      <TableCell>Staff</TableCell><TableCell align="right">Payable days</TableCell>
-                      <TableCell align="right">Earnings</TableCell><TableCell align="right">Deductions</TableCell>
-                      <TableCell align="right">Net pay</TableCell>
-                    </TableRow></TableHead>
-                    <TableBody>
-                      {current.items.map((row) => (
-                        <TableRow key={row.employeeId}>
-                          <TableCell>{row.employeeName} ({row.employeeIdentifier})</TableCell>
-                          <TableCell align="right">{row.payableDays}</TableCell>
-                          <TableCell align="right">{formatPayrollCurrency(row.totalEarnings)}</TableCell>
-                          <TableCell align="right">{formatPayrollCurrency(row.totalDeduction)}</TableCell>
-                          <TableCell align="right">{formatPayrollCurrency(row.netPay)}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
+                <CustomizableTable
+                  key={`${current.submission.id}:${current.submission.version}`}
+                  tableId="payroll-approval-staff"
+                  isFilter={false}
+                  tableTitle="Staff in payroll approval batch"
+                  variant="embedded"
+                  isPagination={false}
+                  isSearch={false}
+                  isShowedDense={false}
+                  showColumns={false}
+                  showExport={false}
+                  showFullScreen={false}
+                  data={current.items.map((row) => ({
+                    ...row,
+                    id: row.employeeId,
+                    staff: `${row.employeeName} (${row.employeeIdentifier})`,
+                  }))}
+                  columns={[
+                    { id: 'staff', isFilter: false, label: 'Staff', rowHeader: true },
+                    { id: 'payableDays', isFilter: false, label: 'Payable days', align: 'right', filterType: 'number' },
+                    { id: 'totalEarnings', isFilter: false, label: 'Earnings', align: 'right', filterType: 'number', render: formatPayrollCurrency },
+                    { id: 'totalDeduction', isFilter: false, label: 'Deductions', align: 'right', filterType: 'number', render: formatPayrollCurrency },
+                    { id: 'netPay', isFilter: false, label: 'Net pay', align: 'right', filterType: 'number', render: formatPayrollCurrency },
+                  ]}
+                />
                 {canExport && current.submission.state === 'Pending' && !current.submission.isStale && (
                   <PayrollReviewSheetButtons key={selectedId} disabled={!actionsAllowed} selection={{ submissionId: selectedId, version: current.submission.version }} />
                 )}

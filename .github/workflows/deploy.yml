@@ -6,7 +6,6 @@ on:
       - main
 
 env:
-  APPLICATION_PUBLISH_PROFILE: ${{ secrets.APP_PUBLISH_PROFILE }}
   WEBAPP_NAME: 'shikshamitra-dev-fe'
   HUSKY: 0 # ✅ disable husky in CI
 
@@ -34,6 +33,41 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Validate Azure staging publish profile
+        shell: pwsh
+        env:
+          AZURE_PUBLISH_PROFILE: ${{ secrets.APPLICATION_PUBLISH_PROFILE }}
+          AZURE_STAGING_SCM_HOST: shikshamitra-dev-fe-dmd7cwhybmekbdhm.scm.southindia-01.azurewebsites.net
+        run: |
+          $expected = $env:AZURE_STAGING_SCM_HOST
+          if ([string]::IsNullOrWhiteSpace($expected)) {
+            throw 'The staging SCM hostname is missing.'
+          }
+          if ([string]::IsNullOrWhiteSpace($env:AZURE_PUBLISH_PROFILE)) {
+            throw 'The Azure frontend publish profile is missing.'
+          }
+
+          try {
+            [xml]$document = $env:AZURE_PUBLISH_PROFILE
+          } catch {
+            throw 'The Azure frontend publish profile could not be parsed.'
+          }
+
+          # azure/webapps-deploy uses the first profile in the XML.
+          $profile = $document.SelectSingleNode('(//publishProfile)[1]')
+          if ($null -eq $profile) {
+            throw 'The XML contains no Azure publish profile.'
+          }
+          if ($profile.GetAttribute('publishUrl') -notin @($expected, "${expected}:443")) {
+            throw 'The publish profile must target the South India frontend serving app.gyanmirai.in.'
+          }
+          if ([string]::IsNullOrWhiteSpace($profile.GetAttribute('userName')) -or
+              [string]::IsNullOrWhiteSpace($profile.GetAttribute('userPWD'))) {
+            throw 'The Azure frontend publish profile is missing its deployment credentials.'
+          }
+
+          Write-Output 'The frontend publish profile matches the staging SCM host.'
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -71,6 +105,11 @@ jobs:
 
       - name: Verify build output
         run: ls -la build/standalone
+
+      - name: Verify staging leave settlement API contract
+        run: node scripts/hr/verify-leave-settlement-deploy-contract.mjs "$STAGING_API_ORIGIN"
+        env:
+          STAGING_API_ORIGIN: https://stage-api.gyanmirai.in
 
       - name: Deploy to Azure Web App
         uses: azure/webapps-deploy@v3

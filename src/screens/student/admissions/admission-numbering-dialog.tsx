@@ -48,10 +48,8 @@ import { AdmissionNumberingHistoryDialog } from './admission-numbering-history-d
 import { type NumberingPreset, AdmissionNumberingPresets } from './admission-numbering-presets';
 import {
   numberingSchema,
-  numberingCycles,
   defaultNumbering,
   numberingFormValues,
-  describeNumberingFormat,
   numberingDefinitionChanged,
 } from './admission-numbering-model';
 
@@ -93,8 +91,6 @@ export function AdmissionNumberingFormDrawer({
   const [review, setReview] = useState<{
     values: SaveAdmissionNumbering;
     preview: AdmissionNumberPreview;
-    current: NumberingFormValues;
-    isConfigured: boolean;
   } | null>(null);
   const initialized = useRef(false);
   const submitting = useRef(false);
@@ -125,12 +121,7 @@ export function AdmissionNumberingFormDrawer({
           beginNewSeries: numberingDefinitionChanged(values, formik.initialValues),
         };
         const next = await onPreview({ ...draft, academicYearId: academicYear?.id });
-        setReview({
-          values: draft,
-          preview: next,
-          current: { ...formik.initialValues },
-          isConfigured: settings.isConfigured,
-        });
+        setReview({ values: draft, preview: next });
       } catch (previewError) {
         setError(
           parseApiProblemDetail(previewError).detail ||
@@ -493,43 +484,16 @@ export function AdmissionNumberingFormDrawer({
           content={
             <Stack spacing={1}>
               <Typography variant="body2">
-                Existing application numbers stay the same. New applications use the selected
-                format.
-              </Typography>
-              {review.isConfigured ? (
-                <>
-                  <Typography variant="body2">
-                    Current cycle:{' '}
-                    {
-                      numberingCycles.find((item) => item.value === review.current.resetPolicy)
-                        ?.label
-                    }
-                  </Typography>
-                  <Typography variant="body2">
-                    Current format: {describeNumberingFormat(review.current)}
-                  </Typography>
-                </>
-              ) : (
-                <Typography variant="body2">Current numbering: Not configured</Typography>
-              )}
-              <Typography variant="body2">
-                New cycle:{' '}
-                {numberingCycles.find((item) => item.value === review.values.resetPolicy)?.label}
-              </Typography>
-              <Typography variant="body2">
-                New format: {describeNumberingFormat(review.values)}
-              </Typography>
-              <Typography variant="body2">
-                Starting number: {review.values.startingNumber}
-              </Typography>
-              <Typography variant="subtitle2">
-                Next available number now: {review.preview.nextNumber}
+                New applications will use this numbering. Existing numbers stay the same.
               </Typography>
               {review.values.beginNewSeries && review.preview.startingNumberUnavailable && (
                 <Typography variant="body2">
-                  The starting number is already in use. The next available number is shown above.
+                  Your starting number is already in use.
                 </Typography>
               )}
+              <Typography variant="subtitle2">
+                Next available number: {review.preview.nextNumber}
+              </Typography>
             </Stack>
           }
           action={

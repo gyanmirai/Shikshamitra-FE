@@ -1,6 +1,7 @@
 import 'src/components/scrollbar/styles.css';
 
 import React from 'react';
+import { Toaster } from 'sonner';
 import { Provider } from 'react-redux';
 import { api } from 'src/redux/service';
 import { createRoot } from 'react-dom/client';
@@ -32,6 +33,7 @@ createRoot(document.getElementById('root')!).render(
       }
     >
       <CssBaseline />
+      <Toaster />
       <LocalizationProvider dateAdapter={AdapterDayjs}>
         <Box sx={{ height: { xs: 'auto', md: '100dvh' }, minHeight: '100dvh', minWidth: 0, p: 1 }}>
           <ManualAttendance />

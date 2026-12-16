@@ -1,22 +1,20 @@
-import type { RefObject } from 'react';
 
 import { shikshaMitraToast } from 'src/components/toast';
 import { useRef, useState, useEffect, useCallback } from 'react';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import {
   useMarkPayrollReviewedMutation,
   useUnmarkPayrollReviewedMutation,
-  useGenerateAndLockPayrollMutation,
   useCreatePayrollAdjustmentMutation,
   useUpdatePayrollAdjustmentMutation,
   useDeletePayrollAdjustmentMutation,
 } from 'src/redux/runPayroll/runPayrollApi';
 
+import { usePayrollLock } from './use-payroll-lock';
 import { getPayrollMutationErrorMessage } from './run-payroll-error-utils';
 import { isSystemGeneratedPayrollAdjustment } from './run-payroll-adjustment-utils';
 
-import type { usePayrollPreviewRun } from './use-payroll-preview-run';
+import type { PayrollLockOptions } from './use-payroll-lock';
 import type { PayrollAdjustmentLike } from './run-payroll-adjustment-utils';
 
 export type PayrollAdjustment = PayrollAdjustmentLike & {
@@ -27,58 +25,27 @@ export type PayrollAdjustment = PayrollAdjustmentLike & {
   reason: string;
 };
 
-type Props = {
+type Props = PayrollLockOptions & {
   activeRow: { id: string; status: 'PENDING' | 'REVIEWED' | 'SUBMITTED' | 'LOCKED' } | null;
   activeRowIsCurrent: boolean;
-  academicYearId: string;
-  selectedMonthKey: string;
-  previewContextKey: string;
-  preview: Pick<
-    ReturnType<typeof usePayrollPreviewRun>,
-    'requestedRunId' | 'runId' | 'isCurrent' | 'loadPreview' | 'refreshStatus'
-  >;
-  previewContext: RefObject<{ key: string }>;
-  previewMounted: RefObject<boolean>;
-  mutationPending: RefObject<boolean>;
   canReviewPayroll: boolean;
-  canLockPayroll: boolean;
   canAdjustPayroll: boolean;
-  directLockAvailable: boolean;
-  approvalMode: string | undefined;
-  sectionReview: boolean;
-  lockableIds: string[];
-  hasPendingSectionReview: boolean;
-  clearSelection: () => void;
 };
 
-export function usePayrollCommands({
-  activeRow,
-  activeRowIsCurrent,
-  academicYearId,
-  selectedMonthKey,
-  previewContextKey,
-  preview,
-  previewContext,
-  previewMounted,
-  mutationPending,
-  canReviewPayroll,
-  canLockPayroll,
-  canAdjustPayroll,
-  directLockAvailable,
-  approvalMode,
-  sectionReview,
-  lockableIds,
-  hasPendingSectionReview,
-  clearSelection,
-}: Props) {
-  const [lockConfirmOpen, setLockConfirmOpen] = useState(false);
-  const [sectionOverrideReason, setSectionOverrideReason] = useState('');
-  const [sectionOverrideRequired, setSectionOverrideRequired] = useState(false);
-  const [lockFeedback, setLockFeedback] = useState<{
-    context: string;
-    message: string;
-    failed: boolean;
-  } | null>(null);
+export function usePayrollCommands(options: Props) {
+  const {
+    activeRow,
+    activeRowIsCurrent,
+    academicYearId,
+    selectedMonthKey,
+    previewContextKey,
+    preview,
+    previewContext,
+    previewMounted,
+    mutationPending,
+    canReviewPayroll,
+    canAdjustPayroll,
+  } = options;
   const [reviewProgress, setReviewProgress] = useState<{
     context: { key: string };
     action: string;
@@ -92,11 +59,7 @@ export function usePayrollCommands({
   });
   const [editingAdjustmentId, setEditingAdjustmentId] = useState<string | null>(null);
   useEffect(() => {
-    setLockConfirmOpen(false);
-  }, [approvalMode, previewContextKey]);
-  useEffect(() => {
     setReviewRefreshFailed(false);
-    setLockFeedback(null);
   }, [previewContextKey]);
 
   const { loadPreview } = preview;
@@ -108,15 +71,11 @@ export function usePayrollCommands({
   reviewPreviewRunId.current = preview.requestedRunId;
   const actionAccess = useRef({
     canReviewPayroll,
-    canLockPayroll,
     canAdjustPayroll,
-    directLockAvailable,
   });
   actionAccess.current = {
     canReviewPayroll,
-    canLockPayroll,
     canAdjustPayroll,
-    directLockAvailable,
   };
 
   const [markReviewed, { isLoading: markLoading }] = useQueryAndMutation({
@@ -128,12 +87,6 @@ export function usePayrollCommands({
   const [unmarkReviewed, { isLoading: unmarkLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useUnmarkPayrollReviewedMutation,
-    popupConfig: { error: false },
-  });
-
-  const [generateAndLockPayroll, { isLoading: lockLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useGenerateAndLockPayrollMutation,
     popupConfig: { error: false },
   });
 
@@ -155,16 +108,15 @@ export function usePayrollCommands({
     popupConfig: { error: false },
   });
 
-  const requiresSectionOverride =
-    sectionReview && (sectionOverrideRequired || hasPendingSectionReview);
-  const payrollActionBusy =
+  const otherActionBusy =
     Boolean(reviewAction) ||
     markLoading ||
     unmarkLoading ||
-    lockLoading ||
     createAdjustmentLoading ||
     updateAdjustmentLoading ||
     deleteAdjustmentLoading;
+  const lock = usePayrollLock({ ...options, otherActionBusy });
+  const payrollActionBusy = otherActionBusy || lock.lockLoading;
   const activeRowCanAdjust = Boolean(
     activeRowIsCurrent && activeRow?.status === 'REVIEWED' && canAdjustPayroll
   );
@@ -434,80 +386,6 @@ export function usePayrollCommands({
     setAdjustmentDraft({ name: '', amount: '', isEarning: 'true', reason: '' });
   }, []);
 
-  const openLockConfirmation = () => {
-    if (!preview.isCurrent) return;
-    setSectionOverrideRequired(false);
-    setSectionOverrideReason('');
-    setLockFeedback(null);
-    setLockConfirmOpen(true);
-  };
-
-  const lockPayroll = async () => {
-    if (
-      !previewMounted.current ||
-      previewContext.current !== renderedPreviewContext ||
-      !actionAccess.current.canLockPayroll ||
-      !actionAccess.current.directLockAvailable ||
-      !selectedMonthKey ||
-      payrollActionBusy ||
-      mutationPending.current ||
-      !academicYearId ||
-      !lockableIds.length ||
-      !canLockPayroll ||
-      (requiresSectionOverride && !sectionOverrideReason.trim()) ||
-      !preview.isCurrent
-    )
-      return;
-    mutationPending.current = true;
-    setLockFeedback(null);
-    const requestedContext = previewContext.current;
-    try {
-      const res = await generateAndLockPayroll({
-        month: selectedMonthKey,
-        academicYearId,
-        employeeIds: lockableIds,
-        previewRunId: preview.runId,
-        sectionReviewOverrideReason: sectionReview
-          ? sectionOverrideReason.trim() || undefined
-          : undefined,
-      }).unwrap();
-      if (!previewMounted.current || previewContext.current !== requestedContext) return;
-      const hasFailures = Number(res?.employeesFailed) > 0;
-      if (hasFailures) {
-        setLockFeedback({
-          context: previewContextKey,
-          failed: true,
-          message: `${Number(res?.employeesProcessed) || 0} staff payrolls locked; ${Number(res.employeesFailed)} could not be locked. Review the remaining rows and retry. Issued payslips are available for successfully locked staff.`,
-        });
-      } else {
-        setLockFeedback(null);
-        shikshaMitraToast.success({
-          message:
-            res?.message || 'Payroll locked successfully. Issued payslips are now available.',
-        });
-      }
-      setLockConfirmOpen(false);
-      if (!hasFailures) clearSelection();
-      await loadPreview();
-    } catch (error: unknown) {
-      if (!previewMounted.current || previewContext.current !== requestedContext) return;
-      if (
-        sectionReview &&
-        parseApiProblemDetail(error).errorCode === 'PAYROLL_SECTION_REVIEW_OVERRIDE_REQUIRED'
-      ) {
-        setSectionOverrideRequired(true);
-        return;
-      }
-      setLockFeedback({
-        context: previewContextKey,
-        failed: false,
-        message: getPayrollMutationErrorMessage(error),
-      });
-    } finally {
-      mutationPending.current = false;
-    }
-  };
-
   return {
     reviewAction,
     markLoading,
@@ -516,15 +394,7 @@ export function usePayrollCommands({
     reviewRefreshFailed,
     setReviewRefreshFailed,
     payrollActionBusy,
-    lockFeedback,
-    lockConfirmOpen,
-    setLockConfirmOpen,
-    openLockConfirmation,
-    requiresSectionOverride,
-    sectionOverrideReason,
-    setSectionOverrideReason,
-    lockLoading,
-    lockPayroll,
+    lock,
     adjustments: {
       activeRowCanAdjust,
       adjustmentDraft,

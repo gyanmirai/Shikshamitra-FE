@@ -336,7 +336,7 @@ export const dashboardMockDataByTemplate: Record<DashboardTemplate, DashboardDat
         subtitle: '3 employees blocked',
         status: 'info',
         drilldownUrl: hrPaths.payroll.dashboard,
-        requiredPermissions: hrPermissions.payroll.dashboard,
+        requiredPermissions: hrPermissions.payroll.dashboardView,
       },
       {
         id: 'hr-staff-attendance',

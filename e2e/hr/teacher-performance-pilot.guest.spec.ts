@@ -54,6 +54,8 @@ async function installPilotFixture(page: Page, actions: string[], session?: Fixt
       body = { groups: [{ name: 'Teacher pilot', permissions: grants.map((name) => ({ name, isGranted: true })) }] };
     } else if (path.endsWith('/user-scope-hierarchy')) {
       body = { userId: user, isAdmin: true, accessibleHierarchy: [] };
+    } else if (path.endsWith('/me/preferences')) {
+      body = { toast: { position: 'bottom-end', displayTimeMs: 5000, buttonMode: 'ok-and-cancel' } };
     } else if (path.endsWith('/pilot/context')) {
       body = { paused: false, coaching: true, cpd: true, cohortName: 'Synthetic pilot', ownEnrollmentActive: true };
     } else if (path.endsWith('/pilot/cohort')) {
@@ -104,6 +106,38 @@ test('teacher enters My Work from a retired route and proposes a growth goal', a
   await page.reload();
   await expect(page.getByText('This item is unavailable or your assigned access has changed.')).toBeVisible();
   await expect(page.getByText('Try exit tickets')).toHaveCount(0);
+});
+
+test('a repeated goal submission sends one command and retries the same draft safely', async ({ page }) => {
+  await installPilotFixture(page, ['GrowthSelf']);
+  const requestIds: string[] = [];
+  let unavailable = true;
+  await page.route('**/transition', async (route) => {
+    requestIds.push(route.request().postDataJSON().requestId);
+    if (unavailable) await route.fulfill({ status: 503, json: {} });
+    else await route.fallback();
+  });
+  await page.goto(`${root}/my-work`);
+  await page.getByRole('button', { name: 'Propose Growth Goal' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Propose Growth Goal' });
+  const goal = dialog.getByRole('textbox', { name: 'Goal', exact: true });
+  await goal.fill('Try a class survey');
+  await dialog.getByRole('textbox', { name: 'Practice to try' }).fill('Ask for feedback');
+  await dialog.getByLabel(/Goal due date/).fill('2026-12-01');
+  const save = dialog.getByRole('button', { name: 'Save', exact: true });
+  await save.evaluate((button) => {
+    const form = (button as HTMLButtonElement).form!;
+    form.requestSubmit();
+    form.requestSubmit();
+  });
+  await page.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(dialog.getByText(/request could not be confirmed/)).toBeVisible();
+  await expect(goal).toHaveValue('Try a class survey');
+  expect(requestIds).toHaveLength(1);
+  unavailable = false;
+  await save.click();
+  await expect(page.getByText('Try a class survey')).toBeVisible();
+  expect(requestIds).toEqual([requestIds[0], requestIds[0]]);
 });
 
 test('teacher records a prescribed CPD contribution without attendance minutes', async ({ page }) => {

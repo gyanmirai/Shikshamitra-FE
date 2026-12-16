@@ -6,12 +6,23 @@ import { shikshaMitraToast } from 'src/components/toast';
 
 import { getSectionStepId } from './form-step-groups';
 import { isLockedInquiryField } from './inquiry-default-fields';
-import { getCoreFieldDestinationError } from './form-builder-field-move';
 import { addressOrderMessage, getAddressOrderViolations } from './form-address-dependencies';
 import {
   academicGroupOrderMessage,
   getAcademicGroupOrderViolations,
 } from './academic-class-selector';
+import {
+  moveBuilderFields,
+  getFieldMoveDestinations,
+  getCoreFieldDestinationError,
+} from './form-builder-field-move';
+import {
+  moveCombinedFields,
+  moveCombinedSection,
+  hasInquirySectionOrder,
+  hasInquiryQuestionOrder,
+  getInheritedQuestionMoveError,
+} from './form-inheritance-arrangement';
 
 export function getFormBuilderMoveOrderError(
   current: CreateUpdateAdmissionForm,
@@ -71,27 +82,48 @@ export function getFormDependencyMoveError(
 
 export function reorderFormBuilder(
   { active, over }: { active: Pick<Active, 'id'>; over: Pick<Over, 'id'> | null },
-  formik: Pick<FormikProps<CreateUpdateAdmissionForm>, 'values' | 'setFieldValue'>,
+  formik: Pick<FormikProps<CreateUpdateAdmissionForm>, 'values' | 'setFieldValue'> &
+    Partial<Pick<FormikProps<CreateUpdateAdmissionForm>, 'setValues'>>,
   selectField: (sectionId: string, fieldId: string) => void,
   getEffectiveForm: (form: CreateUpdateAdmissionForm) => CreateUpdateAdmissionForm = (form) => form
 ) {
   if (!over || active.id === over.id) return;
   const activeId = String(active.id);
   const overId = String(over.id);
-  const saveMove = (sections: CreateUpdateAdmissionForm['sections']) => {
+  const saveMove = (next: CreateUpdateAdmissionForm) => {
     const violation = getFormBuilderMoveOrderError(
       formik.values,
-      { ...formik.values, sections },
+      next,
       getEffectiveForm
     );
     if (violation) {
       shikshaMitraToast.warning({ message: `Move canceled. ${violation}` });
       return false;
     }
-    formik.setFieldValue('sections', sections);
+    const sectionsChanged = next.sections !== formik.values.sections;
+    const layoutChanged = next.inheritance !== formik.values.inheritance;
+    if (sectionsChanged && layoutChanged && formik.setValues) {
+      formik.setValues(next);
+    } else {
+      if (sectionsChanged) formik.setFieldValue('sections', next.sections);
+      if (layoutChanged) formik.setFieldValue('inheritance', next.inheritance);
+    }
     return true;
   };
+  const effective = getEffectiveForm(formik.values);
   if (activeId.startsWith('section:') && overId.startsWith('section:')) {
+    const origin = effective.sections.find((section) => `section:${section.id}` === activeId);
+    const destination = effective.sections.find((section) => `section:${section.id}` === overId);
+    if (!origin || !destination) return;
+    const combined = hasInquirySectionOrder(effective) || (formik.values.inheritance?.enabled && effective.sections.some((section) =>
+      section.sourceSectionCode &&
+      (effective.layoutType !== 1 || getSectionStepId(section) === getSectionStepId(origin))
+    ));
+    if (combined) {
+      const next = moveCombinedSection(formik.values, effective, origin, destination);
+      if (next) saveMove(next);
+      return;
+    }
     const sections = [...formik.values.sections].sort((a, b) => a.displayOrder - b.displayOrder);
     const from = sections.findIndex((section) => `section:${section.id}` === activeId);
     const to = sections.findIndex((section) => `section:${section.id}` === overId);
@@ -107,7 +139,10 @@ export function reorderFormBuilder(
     );
     const [moved] = sections.splice(from, 1);
     sections.splice(to, 0, moved);
-    saveMove(sections.map((section, index) => ({ ...section, displayOrder: orderSlots[index] })));
+    saveMove({
+      ...formik.values,
+      sections: sections.map((section, index) => ({ ...section, displayOrder: orderSlots[index] })),
+    });
     return;
   }
   if (
@@ -117,6 +152,39 @@ export function reorderFormBuilder(
     return;
   const [, activeSectionId, activeFieldId] = activeId.split(':');
   const [, overSectionId, overFieldId] = overId.split(':');
+  const shownSource = effective.sections.find((section) => section.id === activeSectionId);
+  const shownTarget = effective.sections.find((section) => section.id === overSectionId);
+  const shownField = shownSource?.fields.find((field) => field.id === activeFieldId);
+  if (shownSource && shownTarget && shownField && (
+    shownSource.sourceSectionCode || shownTarget.sourceSectionCode || shownField.inheritedFrom ||
+    shownTarget.fields.some((field) => field.inheritedFrom) || hasInquiryQuestionOrder(effective, shownTarget)
+  )) {
+    const baseField = formik.values.sections.flatMap((section) => section.fields)
+      .find((field) => field.id === activeFieldId);
+    if (!shownField.inheritedFrom && !baseField) return;
+    const sameSection = shownSource.id === shownTarget.id;
+    const destination = baseField && !shownField.inheritedFrom && !sameSection
+      ? getFieldMoveDestinations(formik.values, effective, [baseField])
+        .find((option) => option.value === shownTarget.id)
+      : undefined;
+    if (!shownField.inheritedFrom && !sameSection && !destination) return;
+    const reason = shownField.inheritedFrom
+      ? getInheritedQuestionMoveError(shownSource, shownTarget, effective.sections)
+      : destination?.reason;
+    if (reason) {
+      shikshaMitraToast.warning({ message: reason });
+      return;
+    }
+    const form = shownField.inheritedFrom || sameSection
+      ? formik.values
+      : {
+          ...formik.values,
+          sections: moveBuilderFields(formik.values, effective, [baseField!], shownTarget),
+        };
+    const next = moveCombinedFields(form, effective, [shownField], shownTarget, overFieldId);
+    if (next && saveMove(next)) selectField(shownTarget.id, shownField.id);
+    return;
+  }
   const sourceIndex = formik.values.sections.findIndex((section) => section.id === activeSectionId);
   const targetIndex = formik.values.sections.findIndex((section) => section.id === overSectionId);
   if (sourceIndex < 0 || targetIndex < 0) return;
@@ -149,5 +217,5 @@ export function reorderFormBuilder(
       })),
     };
   });
-  if (saveMove(sections)) selectField(target.id, moved.id);
+  if (saveMove({ ...formik.values, sections })) selectField(target.id, moved.id);
 }

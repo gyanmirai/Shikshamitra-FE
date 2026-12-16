@@ -31,6 +31,45 @@ type ResultReadiness = {
 
 type ResultReadinessScope = { examId: string; divisionId: string; includeSubjectProgress?: boolean };
 
+export type StudentResultRow = {
+  studentId: string;
+  studentName: string;
+  rollNo: number | null;
+  obtainedMarks: number;
+  totalMarks: number;
+  percentage: number;
+  grade: string;
+  status: string;
+};
+
+export type StudentResultSubject = {
+  subjectName: string;
+  maxMarks: string;
+  marksObtained: string;
+  grade: string;
+  remarks: string;
+  isPassed: boolean | null;
+};
+
+export type StudentResultDetails = {
+  studentName: string;
+  examName: string;
+  grNo: string;
+  rollNo: string;
+  className: string;
+  divisionName: string;
+  dateOfBirth: string;
+  obtainedMarks: string;
+  totalMarks: string;
+  percentage: string;
+  attendancePercentage: string;
+  grade: string;
+  status: string;
+  rank: number | null;
+  totalStudentsInClass: number;
+  subjects: StudentResultSubject[];
+};
+
 export const examResultApi = academicApi.injectEndpoints({
   endpoints: (builder) => ({
     // ─── Readiness Check ────────────────────────────────────────────────────
@@ -87,7 +126,7 @@ export const examResultApi = academicApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: [academicType.examResult],
+      invalidatesTags: [academicType.examResult, academicType.academic360],
     }),
 
     // ─── Freeze ─────────────────────────────────────────────────────────────
@@ -97,15 +136,28 @@ export const examResultApi = academicApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: [academicType.examResult],
+      invalidatesTags: [academicType.examResult, academicType.academic360],
     }),
 
-    // ─── View Student Result Details ───────────────────────────────────────
-    getStudentResultDetails: builder.query({
-      query: ({ examId, studentId }: { examId: string; studentId: string }) => ({
+    getStudentResults: builder.query<StudentResultRow[], { examId: string; divisionId: string }>({
+      query: ({ examId, divisionId }) => ({
+        url: '/academics/results/students',
+        method: 'GET',
+        params: { examId, divisionId },
+      }),
+      providesTags: (result, error, arg) => [
+        { type: academicType.examResult, id: `students-${arg.examId}-${arg.divisionId}` },
+      ],
+    }),
+
+    getStudentResultDetails: builder.query<
+      StudentResultDetails,
+      { examId: string; studentId: string; divisionId?: string }
+    >({
+      query: ({ examId, studentId, divisionId }) => ({
         url: `/academics/results/student-details`,
         method: 'GET',
-        params: { examId, studentId },
+        params: { examId, studentId, divisionId },
       }),
       providesTags: (result, error, arg) => [
         { type: academicType.examResult, id: `details-${arg.examId}-${arg.studentId}` },
@@ -121,5 +173,6 @@ export const {
   useGenerateResultMutation,
   usePublishResultMutation,
   useFreezeResultMutation,
+  useGetStudentResultsQuery,
   useGetStudentResultDetailsQuery,
 } = examResultApi;

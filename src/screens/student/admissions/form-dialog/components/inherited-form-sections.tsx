@@ -21,6 +21,7 @@ type SectionProps = {
   sectionFieldLocks?: ReadonlyMap<string, string>;
   onFieldAction?: (fieldId: string, type: 'move' | 'delete') => void;
   onMoveSection?: () => void;
+  projectForm?: (form: CreateUpdateAdmissionForm) => CreateUpdateAdmissionForm;
 };
 
 /** Render the effective structure while every editable path still addresses the base draft. */
@@ -36,6 +37,7 @@ export function EffectiveFormBuilderSection({
   sectionFieldLocks,
   onFieldAction,
   onMoveSection,
+  projectForm,
 }: SectionProps) {
   const section = effectiveForm.sections[sectionIndex];
   const baseIndex = formik.values.sections.findIndex((base) => base.id === section.id);
@@ -51,6 +53,7 @@ export function EffectiveFormBuilderSection({
       sectionFieldLocks={sectionFieldLocks}
       onFieldAction={onFieldAction}
       onMoveSection={onMoveSection}
+      projectForm={projectForm}
       selectedSectionId={selectedSectionId}
       selectedFieldId={selectedFieldId}
       onSelectSection={(id) => onSelect(id, null)}

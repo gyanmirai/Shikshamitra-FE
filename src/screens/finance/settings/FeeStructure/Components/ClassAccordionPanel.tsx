@@ -197,7 +197,7 @@ export default function ClassAccordionPanel({
     })),
   ];
   const persistedStructures = cards.flatMap(({ card }) =>
-    card._id ? [{ id: card._id, name: card.name }] : []
+    card._id ? [{ id: card._id, name: card.name, revisionRootId: card.record?.revisionRootId }] : []
   );
   const activeKey = cards.some(({ key }) => key === selectedKey) ? selectedKey : cards[0]?.key;
   const loading = (isFetching && data == null) || isLoading || (!!activeKey && loadingEditorKey === activeKey);

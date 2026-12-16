@@ -836,6 +836,25 @@ const FeeCollectComponentForm = ({
     },
   });
 
+  const defaultBankId = bankAccountsData?.bankAccounts.find(
+    (account: { isDefault?: boolean }) => account.isDefault
+  )?.id;
+  const { setFieldValue: setCollectionFieldValue } = formik;
+  const paymentMethod = formik.values.payment.paymentMethod;
+  const receivingBank = formik.values.payment.details.bankAccount;
+  const receivingBankTouched = formik.touched.payment?.details?.bankAccount;
+  useEffect(() => {
+    if (
+      defaultBankId && paymentMethod && paymentMethod !== 'Cash' && !receivingBank &&
+      !receivingBankTouched && !bankAccountsFetching && !bankAccountsError && !adaptedOutcomeUnresolved
+    ) {
+      void setCollectionFieldValue('payment.details.bankAccount', defaultBankId, false);
+    }
+  }, [
+    defaultBankId, paymentMethod, receivingBank, receivingBankTouched, bankAccountsFetching,
+    bankAccountsError, adaptedOutcomeUnresolved, setCollectionFieldValue,
+  ]);
+
   const missingCollectionBank = isFinancePrerequisiteMissing({
     options: bankAccountsData?.bankAccounts,
     required: formik.values.payment.paymentMethod !== 'Cash' && !collectionOutcomeUncertain,
@@ -2112,9 +2131,10 @@ const FeeCollectComponentForm = ({
                               })
                             )}
                             isLoading={isBankAccountsBusy}
-                            onChange={(value) =>
-                              formik.setFieldValue('payment.details.bankAccount', value)
-                            }
+                            onChange={(value) => {
+                              void formik.setFieldTouched('payment.details.bankAccount', true, false);
+                              void formik.setFieldValue('payment.details.bankAccount', value);
+                            }}
                             error={Boolean(
                               formik.touched.payment?.details?.bankAccount &&
                               formik.errors.payment?.details?.bankAccount

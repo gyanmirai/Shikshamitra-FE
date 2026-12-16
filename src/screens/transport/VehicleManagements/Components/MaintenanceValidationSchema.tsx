@@ -24,6 +24,10 @@ export const maintenanceValidationSchema = yup.object().shape({
       'Selected service names are too long for one record. Record some services separately.',
       (services) => !services || services.join(', ').length <= 200
     ),
+  serviceCost: yup.string().matches(/^\d+(?:\.\d{1,2})?$|^\.\d{1,2}$/, {
+    message: 'Enter a non-negative service cost with up to two decimal places.',
+    excludeEmptyString: true,
+  }),
   nextServiceDate: yup
     .mixed()
     .nullable()

@@ -1,6 +1,7 @@
 /** Bank lookup labels use redacted identifiers; never fall back to a full account number. */
 export interface BankAccountOptionResponse {
   id: string;
+  isDefault?: boolean;
   label?: string | null;
   bankName?: string | null;
   maskedAccountNumber?: string | null;
