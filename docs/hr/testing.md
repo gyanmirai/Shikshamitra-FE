@@ -40,11 +40,18 @@ Run `npx vitest run src/screens/hr/attendance/manual-attendance/status-mapper.te
 
 Run the normal full typecheck, changed-file lint, production build and HR documentation validator in a complete checkout. Browser acceptance must verify disabled Pending/help text, approved-leave read-only rows, mixed-selection punch controls and a concurrent-lock skip without losing remarks. Finish with the Codex in-app browser; isolated utility and component tests are not browser acceptance.
 
-## Mark Attendance filters
+## Staff self-service recovery
+
+Run `src/screens/hr/staff-self-service/staff-self-service.test.tsx` for denied refresh, read retry, staff account changes and sign-out.
+Check that a failed refresh hides the calendar, payslip months and PDF actions, and switching tenants resets the date, pagination and PDF errors.
+
+## Mark Attendance filters and save recovery
 
 Run the manual-attendance screen/status-mapper tests, `use-hr-table-query.test.tsx`, shared-table `index.controlled-state.test.tsx`, and `attendanceApi.contract.test.ts` for filter parameters, reset behavior, dirty locks and explicit interactive-column opt-outs.
 Run `node node_modules/@playwright/test/cli.js test --config tests/browser/manual-attendance-6597.config.ts` for the real screen and RTK Query against loopback synthetic readers.
-The fixture covers group/department combinations, empty results, clearing column criteria, reset, aligned status controls, 390/768/1440 widths in both themes, and late date responses after a page reset. It refuses all persistence writes.
+The fixture covers group/department combinations, empty results, clearing column criteria, reset, aligned status controls, 390/768/1440 widths in both themes, and late date responses after a page reset.
+The fixture refuses persistence writes.
+Browser tests intercept synthetic save responses to verify that rejected saves retain edits, while a failed reload after a confirmed save stops the lock and offers a read-only retry.
 Finish with the Codex in-app browser. These checks do not establish authenticated tenant or deployed PostgreSQL behavior.
 
 ## ESIC archive review

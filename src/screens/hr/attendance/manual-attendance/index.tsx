@@ -30,7 +30,6 @@ import { Box, Stack, Button, TextField, Typography, IconButton } from '@mui/mate
 import {
   useGetDayAttendanceQuery,
   useLockDayAttendanceMutation,
-  useSaveDayAttendanceMutation,
   useUnlockDayAttendanceMutation,
 } from 'src/redux/hr/attendanceApi';
 import {
@@ -41,7 +40,6 @@ import {
   canMutateManualAttendanceDay,
   applyManualAttendanceRowStatus,
   applyManualAttendanceBulkStatus,
-  buildManualAttendanceSaveEntries,
   getTimeBasedAttendanceTimeIssues,
   normalizeManualAttendanceRowsForSave,
   isManualAttendanceBulkStatusDisabled,
@@ -50,6 +48,7 @@ import {
   getManualAttendanceStatusDisabledReason,
 } from 'src/screens/hr/attendance/manual-attendance/status-mapper';
 
+import { useAttendanceDaySave } from './use-attendance-day-save';
 import { useHrSubstitution } from './substitution/use-hr-substitution';
 import { HrSubstitutionAction } from './substitution/HrSubstitutionAction';
 import { HrSubstitutionDrawer } from './substitution/HrSubstitutionDrawer';
@@ -111,10 +110,7 @@ const ManualAttendanceScreen = () => {
 
   const { currentYear } = useSelector((state: RootState) => state.globalState);
 
-  const [saveDayAttendance, { isLoading: isUpdating }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useSaveDayAttendanceMutation,
-  });
+  const { saveDay, isUpdating } = useAttendanceDaySave();
 
   const [lockDayAttendance, { isLoading: isLocking }] = useQueryAndMutation({
     type: 'mutation',
@@ -197,7 +193,7 @@ const ManualAttendanceScreen = () => {
   const canMutateCurrentDay = canMutateManualAttendanceDay({
     hasDate: Boolean(date),
     hasCurrentData: dayAttendanceData !== undefined,
-    isLoading,
+    isLoading: isLoading || isUpdating || isLocking || isUnlocking,
     isFetching,
     isError,
   });
@@ -364,7 +360,7 @@ const ManualAttendanceScreen = () => {
   // Save handler
   // -------------------------------------------------------------------------
   const handleSave = async (): Promise<boolean> => {
-    if (!canMutateCurrentDay) {
+    if (!canMutateCurrentDay || !date) {
       shikshaMitraToast.warning({
         message: 'Wait for attendance to finish loading for the selected date.',
       });
@@ -392,44 +388,24 @@ const ManualAttendanceScreen = () => {
       return false;
     }
 
-    try {
-      if (timeIssuesByStaff.size > 0) {
-        const hasShiftIssue = Array.from(timeIssuesByStaff.values()).some(
-          (issue) => issue.missingShiftTime || issue.invalidShiftTime
-        );
-        shikshaMitraToast.error({
-          message: hasShiftIssue
-            ? 'Check the Errors column for staff with a missing or invalid shift on this date.'
-            : 'In-Time and Out-Time are required for Present or Half Day time-based attendance. Please enter both times.',
-        });
-        return false;
-      }
-
-      const entries = buildManualAttendanceSaveEntries(dirtyRows);
-      if (entries.length === 0) {
-        const refreshed = await refetchDayAttendance().unwrap();
-        syncRowsFromDayResponse(refreshed);
-        shikshaMitraToast.info({ message: 'No attendance changes to save.' });
-        return true;
-      }
-
-      const payload = {
-        attendanceDate: toAttendanceDateParam(date),
-        entries,
-      };
-
-      await saveDayAttendance(payload).unwrap();
-      const refreshed = await refetchDayAttendance().unwrap();
-      syncRowsFromDayResponse(refreshed);
-      shikshaMitraToast.success({
-        message: `Attendance updated successfully for ${date?.format('DD-MM-YYYY')}`,
+    if (timeIssuesByStaff.size > 0) {
+      const hasShiftIssue = Array.from(timeIssuesByStaff.values()).some(
+        (issue) => issue.missingShiftTime || issue.invalidShiftTime
+      );
+      shikshaMitraToast.error({
+        message: hasShiftIssue
+          ? 'Check the Errors column for staff with a missing or invalid shift on this date.'
+          : 'In-Time and Out-Time are required for Present or Half Day time-based attendance. Please enter both times.',
       });
-      return true;
-    } catch (error) {
-      console.error('Error updating attendance:', error);
-      shikshaMitraToast.error({ message: 'Failed to update attendance.' });
       return false;
     }
+
+    return saveDay({
+      date,
+      rows: dirtyRows,
+      reload: () => refetchDayAttendance().unwrap(),
+      apply: syncRowsFromDayResponse,
+    });
   };
 
   const handleLockToggle = async () => {
@@ -455,6 +431,7 @@ const ManualAttendanceScreen = () => {
         if (isDirty) {
           const saved = await handleSave();
           if (!saved) {
+            lockConfirmDialog.onFalse();
             return;
           }
         }
@@ -1529,7 +1506,7 @@ const ManualAttendanceScreen = () => {
           >
             <DatePicker
               label="Date"
-              disabled={isUpdating || substitution.opening}
+              disabled={isUpdating || isLocking || isUnlocking || substitution.opening}
               value={date}
               onChange={handleDateChange}
               format="DD-MM-YYYY"
