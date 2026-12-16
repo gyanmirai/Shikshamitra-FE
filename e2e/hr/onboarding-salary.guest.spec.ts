@@ -12,6 +12,17 @@ import { test, expect } from '@playwright/test';
     await confirmation.check();
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(confirmation).toBeHidden();
+    const aadhaar = page.getByLabel('Aadhaar number', { exact: true });
+    const pan = page.getByLabel('PAN number', { exact: true });
+    await expect(aadhaar).toHaveAttribute('maxlength', '12');
+    await expect(pan).toHaveAttribute('maxlength', '10');
+    await expect(pan).toHaveAttribute('inputmode', 'text');
+    const bounds = await Promise.all([aadhaar.boundingBox(), pan.boundingBox()]);
+    bounds.forEach((rect) => {
+      expect(rect).not.toBeNull();
+      expect(rect!.x).toBeGreaterThanOrEqual(0);
+      expect(rect!.x + rect!.width).toBeLessThanOrEqual(viewport.width);
+    });
     await page.getByRole('button', { name: 'Back', exact: true }).last().click();
     await expect(confirmation).toBeChecked();
     await expect(page.getByText('Synthetic organization', { exact: true })).toBeVisible();
