@@ -1,3 +1,4 @@
+import type { CompensationRevision } from 'src/redux/hr/compensation-revision-api';
 import type {
   CalculatedSalaryLine,
   SalaryTemplateCalculation,
@@ -10,8 +11,47 @@ export type EffectiveDateRange = {
   effectiveTo?: string | null;
 };
 
+export const contractLabel = (value: string) =>
+  value
+    .toLowerCase()
+    .replaceAll('_', ' ')
+    .replace(/(^|\s)\S/g, (letter) => letter.toUpperCase());
+
 export function getLocalMonthKey(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// The initial draft uses the latest effective revision as of the opening month.
+// The optimistic concurrency check follows the edited month, including future revisions.
+export function selectSalaryRevisions<
+  T extends Pick<CompensationRevision, 'status' | 'effectiveMonth' | 'revisionNumber' | 'isCurrent'>,
+>(revisions: readonly T[], sourceMonth: string, effectiveMonth: string) {
+  let currentRevision: T | undefined;
+  let sourceRevision: T | undefined;
+  let exactMonthRevision: T | undefined;
+
+  revisions.forEach((revision) => {
+    if (revision.isCurrent) currentRevision ??= revision;
+    if (revision.status !== 'EFFECTIVE') return;
+    const month = revision.effectiveMonth.slice(0, 7);
+    if (
+      month <= sourceMonth &&
+      (!sourceRevision ||
+        revision.effectiveMonth > sourceRevision.effectiveMonth ||
+        (revision.effectiveMonth === sourceRevision.effectiveMonth &&
+          revision.revisionNumber > sourceRevision.revisionNumber))
+    ) {
+      sourceRevision = revision;
+    }
+    if (
+      month === effectiveMonth &&
+      (!exactMonthRevision || revision.revisionNumber > exactMonthRevision.revisionNumber)
+    ) {
+      exactMonthRevision = revision;
+    }
+  });
+
+  return { currentRevision, sourceRevision, exactMonthRevision };
 }
 
 export function isEffectiveForMonth(

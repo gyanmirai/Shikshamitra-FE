@@ -19,6 +19,7 @@ const mockedImports = [
 ];
 export default defineConfig({
   root,
+  cacheDir: path.join(repo, '.artifacts', 'vite-cache', 'onboarding-salary'),
   resolve: { alias: { src: path.join(repo, 'src') } },
   define: { 'process.env': '{}' },
   esbuild: { jsx: 'automatic' },
