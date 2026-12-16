@@ -77,45 +77,31 @@ export function getSalaryReadiness(state: SalaryEditorState) {
     !calculation.targetResult.isExplainedByEnrollment
   );
   const amountTooHigh = monthlyAmount > 100000000;
-  const monthFormatted = /^\d{4}-\d{2}$/.test(effectiveMonth);
   const monthValid = /^\d{4}-(0[1-9]|1[0-2])$/.test(effectiveMonth);
   const templateReady = templateLookupReady && hasVersion && !templateChangeRequired;
-  const detailsEntered = templateReady && !amountInvalid;
-  const salaryDetailsReady = detailsEntered && !amountTooHigh && monthFormatted;
-  const statutoryIncomplete = pfChoiceMissing || pfConfigurationInvalid || esiInvalid;
+  const salaryDetailsReady = templateReady && !amountInvalid && !amountTooHigh && monthValid;
+  const statutoryIncomplete =
+    pfRuleMissing || pfChoiceMissing || pfConfigurationInvalid || esiInvalid;
   const reviewStatutory = statutoryIncomplete || statutoryBlocked;
-  const needsPreview = detailsEntered && !calculationCurrent && !reviewStatutory && !historyBlocked;
+  const needsPreview =
+    salaryDetailsReady && !calculationCurrent && !reviewStatutory && !historyBlocked;
   const editable = canManage && !busy;
-  const canPreview =
-    editable && detailsEntered && monthFormatted && !pfRuleMissing && !statutoryIncomplete;
+  const canPreview = editable && salaryDetailsReady && !statutoryIncomplete;
+  const previewReady =
+    salaryDetailsReady && calculationCurrent && !reviewStatutory && !targetBlocked;
   // A missing customization reason must remain actionable so save can focus the field.
-  const canSave =
-    editable &&
-    templateReady &&
-    calculationCurrent &&
-    !pfChoiceMissing &&
-    !statutoryBlocked &&
-    !targetBlocked &&
-    !saved &&
-    !historyBlocked;
+  const canSave = editable && previewReady && !saved && !historyBlocked;
   const canReviewSave =
     editable &&
     templateLookupReady &&
     !historyBlocked &&
     !(saved && calculationCurrent) &&
     (!calculationCurrent || reasonInvalid || reviewStatutory || targetBlocked);
-  const canFinalize =
-    editable &&
-    salaryDetailsReady &&
-    monthValid &&
-    calculationCurrent &&
-    !reasonInvalid &&
-    !reviewStatutory &&
-    !targetBlocked;
+  const canFinalize = editable && previewReady && !reasonInvalid;
   return {
     amountInvalid,
     amountTooHigh,
-    monthFormatted,
+    previewReady,
     monthValid,
     statutoryBlocked,
     targetBlocked,
@@ -286,8 +272,7 @@ export function getSalaryFooterStatus(
     reasonInvalid,
     hasPreview,
   } = state;
-  const { amountInvalid, amountTooHigh, monthFormatted, statutoryBlocked, targetBlocked } =
-    readiness;
+  const { amountInvalid, amountTooHigh, monthValid, statutoryBlocked, targetBlocked } = readiness;
   if (busy) {
     if (activating) return 'Activating staff…';
     if (operation === 'save') return 'Saving salary…';
@@ -299,7 +284,7 @@ export function getSalaryFooterStatus(
   if (templateChangeRequired) return 'Review the template version change';
   if (amountInvalid) return 'Enter an amount greater than zero';
   if (amountTooHigh) return 'Monthly amount must not exceed 100,000,000';
-  if (!monthFormatted) return 'Choose an effective month';
+  if (!monthValid) return 'Choose an effective month';
   if (pfManagementError) return 'School PF settings could not be loaded';
   if (pfManagementPending) return 'Waiting for school PF settings';
   if (pfRulesFailed) return 'PF rules could not be loaded';

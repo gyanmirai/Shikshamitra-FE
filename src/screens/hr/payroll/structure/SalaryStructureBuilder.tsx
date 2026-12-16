@@ -495,9 +495,11 @@ export function SalaryStructureBuilder({
       setHistoryRefreshing(false);
     }
   };
+  const pfRulesFailed = pfApplicable && (pfOptions.failed || pfOptions.selectedFailed);
   const pfConfigurationInvalid = Boolean(
     pfManagementUnavailable ||
     pfManagementFetching ||
+    pfRulesFailed ||
     (pfApplicable && (pfOptions.pending || !pfOptions.valid))
   );
   const esiConfigurationInvalid = Boolean(
@@ -563,7 +565,7 @@ export function SalaryStructureBuilder({
     pfChoiceUndeclared: statutoryDraft?.pfChoice === null,
     pfConfigurationInvalid,
     pfManagementPending: pfManagementUnavailable || pfManagementFetching,
-    pfRulesFailed: pfApplicable && pfOptions.failed,
+    pfRulesFailed,
     pfRuleMissing: pfApplicable && !pfRuleId,
     esiInvalid: esiInvalid || esiConfigurationInvalid,
     esiMode,
@@ -571,8 +573,9 @@ export function SalaryStructureBuilder({
   const salaryReadiness = getSalaryReadiness(editorState);
   const {
     amountInvalid,
+    amountTooHigh,
     statutoryBlocked,
-    targetBlocked,
+    previewReady,
     reviewStatutory,
     salaryDetailsReady,
     canPreview,
@@ -931,12 +934,15 @@ export function SalaryStructureBuilder({
             stepStates={[
               salaryDetailsReady ? 'completed' : 'pending',
               salaryDetailsReady && !reviewStatutory ? 'completed' : 'pending',
-              calculationCurrent && !statutoryBlocked && !targetBlocked ? 'completed' : 'pending',
+              previewReady ? 'completed' : 'pending',
             ]}
             onStepClick={(index) => {
               if (index > 0 && !salaryDetailsReady) {
                 setAmountTouched(true);
-                focusSection('salary', amountInvalid ? '[name="monthlyAmount"]' : undefined);
+                focusSection(
+                  'salary',
+                  amountInvalid || amountTooHigh ? '[name="monthlyAmount"]' : undefined
+                );
                 return;
               }
               if (index === 2 && reviewStatutory) {
@@ -966,7 +972,9 @@ export function SalaryStructureBuilder({
                   ? 'Choose an active template.'
                   : amountInvalid
                     ? 'Enter a monthly amount greater than zero.'
-                    : 'Template and amount selected.'}
+                    : amountTooHigh
+                      ? 'Enter a monthly amount up to 100,000,000.'
+                      : 'Template and amount selected.'}
               </Typography>,
               <Typography variant="caption" key="statutory" color="text.secondary">
                 {reviewStatutory
@@ -1162,9 +1170,13 @@ export function SalaryStructureBuilder({
                   setCalculation(null);
                 }}
                 onBlur={() => setAmountTouched(true)}
-                error={amountTouched && amountInvalid}
+                error={amountTouched && (amountInvalid || amountTooHigh)}
                 helperText={
-                  amountTouched && amountInvalid ? 'Enter an amount greater than zero.' : ''
+                  amountTouched && amountInvalid
+                    ? 'Enter an amount greater than zero.'
+                    : amountTouched && amountTooHigh
+                      ? 'Enter a monthly amount up to 100,000,000.'
+                      : ''
                 }
                 slotProps={{ htmlInput: { inputMode: 'decimal' } }}
               />

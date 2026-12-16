@@ -35,6 +35,7 @@ export function SalaryEditorActions({
     canReviewSave,
     needsPreview,
     amountInvalid,
+    amountTooHigh,
     reviewStatutory,
     salaryDetailsReady,
     canSave,
@@ -45,7 +46,7 @@ export function SalaryEditorActions({
     else
       onFocusSection(
         reviewStatutory ? 'statutory' : 'salary',
-        amountInvalid ? '[name="monthlyAmount"]' : undefined
+        amountInvalid || amountTooHigh ? '[name="monthlyAmount"]' : undefined
       );
   };
   return (
