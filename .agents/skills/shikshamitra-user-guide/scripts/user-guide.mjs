@@ -3,6 +3,7 @@ import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } f
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { discoverGuideNavigation, withGuideNavigation } from './navigation-guide.mjs';
 import { brandLogoPath, renderGuide as renderDocument } from './render-guide.mjs';
 
 const repo = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -22,6 +23,7 @@ function guidePaths(path) {
     || path === `${skill}scripts/user-guide.mjs`
     || path === `${skill}scripts/render-guide.mjs`
     || path === `${skill}scripts/print-guide.mjs`
+    || path === `${skill}scripts/navigation-guide.mjs`
     || path === palettePath;
 }
 
@@ -43,7 +45,10 @@ export function classifyChanges(paths, modules) {
     actions: actions.filter(({ sources }) => sources.some((source) =>
       source.endsWith('/') ? path.startsWith(source) : path === source)).map(({ title }) => title),
   }));
-  return { rebuild: files.some(guidePaths), review };
+  const navigationChanged = files.some((path) =>
+    /^(?:src\/constants\/(?:.*menus?|navigation|institute-setup|class-management)\.[jt]sx?|src\/routes\/paths\.ts)$/.test(path)
+    || /^src\/app\/\(auth-route\)\/.*\/page\.[jt]sx?$/.test(path));
+  return { rebuild: files.some(guidePaths) || navigationChanged, review };
 }
 
 export function renderGuide(template, modules, palette = readJson(palettePath), pageNumbers) {
@@ -106,7 +111,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const template = readFileSync(new URL('../assets/documentation.html', import.meta.url), 'utf8');
     const palette = readJson(palettePath);
     const { renderPrintGuide } = await import('./print-guide.mjs');
-    const html = await renderPrintGuide((pageNumbers) => renderGuide(template, modules, palette, pageNumbers));
+    const chapters = withGuideNavigation(modules, discoverGuideNavigation(repo));
+    const html = await renderPrintGuide((pageNumbers) => renderGuide(template, chapters, palette, pageNumbers));
     mkdirSync(dirname(resolve(argument)), { recursive: true });
     writeFileSync(argument, html);
     console.log(`Built ${argument}`);

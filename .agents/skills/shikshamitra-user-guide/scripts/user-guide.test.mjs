@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
+import { discoverGuideNavigation, withGuideNavigation } from './navigation-guide.mjs';
 import { classifyChanges, renderGuide } from './user-guide.mjs';
 
 const template = readFileSync(new URL('../assets/documentation.html', import.meta.url), 'utf8');
@@ -29,6 +31,24 @@ test('distinguishes test-only pushes, palette updates and workflow detection', (
   assert.deepEqual(classifyChanges(['src/theme/core/colors.json'], [student]), { rebuild: true, review: [] });
   assert.equal(classifyChanges(['docs/student/workflows.md'], [student]).review.length, 1);
   assert.equal(classifyChanges(['src/constants/student-menu.ts'], [student]).review.length, 1);
+});
+
+test('adds live navigation for modules without guide content and for existing chapters', () => {
+  const repo = fileURLToPath(new URL('../../../../', import.meta.url));
+  const navigation = discoverGuideNavigation(repo);
+  const models = withGuideNavigation([student, academic], navigation);
+  const transport = models.find(({ id }) => id === 'transport');
+  const screens = transport.submodules[0].navigation;
+  for (const title of ['Routes', 'Stops', 'Transport Staff', 'Vehicle Setup', 'Pricing Model', 'Zone/Area Configuration']) {
+    assert(screens.some((screen) => screen.title === title), title);
+  }
+  assert(!screens.some(({ title }) => title === 'Route Allocation'));
+  assert(!models.some(({ id }) => id === 'calendar'));
+  assert.equal(models.find(({ id }) => id === 'student').submodules.length, student.submodules.length + 1);
+  const html = renderGuide(template, models);
+  assert.match(html, /href="#transport--area-app-navigation"/);
+  assert.match(html, /data-search-path="Transport › Settings › Vehicle Setup"/);
+  assert.doesNotMatch(html, /data-search-path="Transport[^"]*Route Allocation"/);
 });
 
 test('keeps the same index destinations after title edits and escapes all imported text', () => {
