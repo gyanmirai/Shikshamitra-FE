@@ -78,17 +78,15 @@ export function ToastPreferencesProvider({ children }: { children: React.ReactNo
           if (!owner) throw new Error('No signed-in account.');
           const toast = { position, buttonMode, displayTimeMs };
           const legacyPatch = Object.values(toast).some((value) => value !== undefined) ? toast : undefined;
-          const response = await save({
+          return save({
             owner,
             toast: legacyPatch,
             notifications: Object.keys(notifications).length ? notifications : undefined,
           }).unwrap();
-          return { ...response.toast, ...response.notifications };
         },
         async () => {
           if (!owner) throw new Error('No signed-in account.');
-          const response = await reload(owner).unwrap();
-          return { ...response.toast, ...response.notifications };
+          return reload(owner).unwrap();
         }
       ),
     [owner, reload, save]
@@ -101,7 +99,7 @@ export function ToastPreferencesProvider({ children }: { children: React.ReactNo
   const previousOwner = useRef(owner);
 
   useLayoutEffect(() => {
-    if (currentData) store.hydrate({ ...currentData.toast, ...currentData.notifications });
+    if (currentData) store.hydrate(currentData);
   }, [currentData, store]);
 
   useLayoutEffect(() => {

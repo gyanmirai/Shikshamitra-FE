@@ -235,7 +235,7 @@ export function NotificationPreferenceForm({
       {discard && (
         <ConfirmDialog open title="Discard Changes" content="Your unsaved notification preferences will be lost."
           cancelText="Keep editing" onClose={() => setDiscard(null)}
-          action={<Button variant="contained" onClick={() => { setDiscard(null); discard(); }}>Discard changes</Button>} />
+          action={<Button variant="contained" color="error" onClick={() => { setDiscard(null); discard(); }}>Discard changes</Button>} />
       )}
     </>
   );

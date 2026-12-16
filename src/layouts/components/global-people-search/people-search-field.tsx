@@ -53,32 +53,49 @@ export function PeopleSearchField({
         },
         input: {
           startAdornment: (
-            <InputAdornment position="start">
-              <Iconify icon={GlobalIcons.search} width={17} />
+            <InputAdornment
+              position="start"
+              sx={{
+                justifyContent: 'center',
+                width: 28,
+                height: 28,
+                maxHeight: 'none',
+                flexShrink: 0,
+                mr: 1,
+                borderRadius: 1,
+                bgcolor: 'action.hover',
+                color: 'text.secondary',
+              }}
+            >
+              <Iconify icon={GlobalIcons.search} width={18} aria-hidden />
             </InputAdornment>
           ),
           endAdornment: (
-            <InputAdornment position="end" sx={{ gap: 0.5 }}>
-              {query && (
+            <InputAdornment position="end" sx={{ ml: 0.5 }}>
+              {query ? (
                 <IconButton
                   aria-label="Clear search"
                   onClick={onClear}
                   size="small"
-                  sx={{ minWidth: compact ? 44 : undefined, minHeight: compact ? 44 : undefined }}
+                  sx={{ width: compact ? 44 : 32, height: compact ? 44 : 32 }}
                 >
                   <Iconify icon={GlobalIcons.cancel} width={16} />
                 </IconButton>
-              )}
-              {!compact && !open && (
+              ) : !compact && !open && (
                 <Box
                   component="kbd"
                   aria-hidden
                   sx={{
+                    display: 'grid',
+                    placeItems: 'center',
+                    width: 24,
+                    height: 22,
                     typography: 'caption',
-                    px: 0.5,
-                    borderRadius: 0.5,
+                    fontWeight: 'fontWeightMedium',
+                    borderRadius: 0.75,
                     border: '1px solid',
                     borderColor: 'divider',
+                    bgcolor: 'background.paper',
                     color: 'text.secondary',
                   }}
                 >
@@ -90,9 +107,29 @@ export function PeopleSearchField({
         },
       }}
       sx={{
-        '& .MuiInputBase-root': { bgcolor: 'background.paper', minHeight: 44, borderRadius: 1.5 },
+        '& .MuiOutlinedInput-root': {
+          minHeight: 44,
+          px: 0.875,
+          borderRadius: 1.5,
+          bgcolor: 'action.hover',
+          '& .MuiOutlinedInput-notchedOutline': { borderColor: 'divider' },
+          '&:hover': {
+            bgcolor: 'action.focus',
+            '& .MuiOutlinedInput-notchedOutline': { borderColor: 'text.secondary' },
+          },
+          '&.Mui-focused': {
+            bgcolor: 'background.paper',
+            boxShadow: (theme) =>
+              `0 0 0 2px ${(theme.vars ?? theme).palette.action.focus}`,
+            '& .MuiOutlinedInput-notchedOutline': { borderColor: 'primary.main' },
+          },
+        },
+        '& .MuiOutlinedInput-input': {
+          py: 1,
+          fontSize: compact ? 16 : undefined,
+          '&::placeholder': { color: 'text.secondary', opacity: 1 },
+        },
         '& input::-webkit-search-cancel-button': { display: 'none' },
-        ...(compact && { '& input': { fontSize: 16 } }),
       }}
     />
   );

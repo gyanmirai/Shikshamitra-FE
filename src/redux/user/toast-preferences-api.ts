@@ -1,17 +1,18 @@
-import type { ToastPreferences, NotificationRules } from 'src/components/toast/toast-preferences';
+import type { ToastPreferences, NotificationRules, NotificationPreferences } from 'src/components/toast/toast-preferences';
 
 import { api } from 'src/redux/service';
+import { normalizeNotificationPreferences } from 'src/components/toast/toast-preferences';
 
-type Response = { toast: ToastPreferences; notifications?: NotificationRules };
 type Patch = { owner: string; toast?: Partial<ToastPreferences>; notifications?: NotificationRules };
 const url = '/me/preferences';
 
 const preferencesApi = api.injectEndpoints({
   endpoints: (builder) => ({
-    getToastPreferences: builder.query<Response, string>({
+    getToastPreferences: builder.query<NotificationPreferences, string>({
       query: (owner) => ({ url, expectedSessionOwner: owner, cache: 'no-store', timeout: 10000 }),
+      transformResponse: normalizeNotificationPreferences,
     }),
-    updateToastPreferences: builder.mutation<Response, Patch>({
+    updateToastPreferences: builder.mutation<NotificationPreferences, Patch>({
       query: ({ owner, ...body }) => ({
         url,
         method: 'PATCH',
@@ -19,6 +20,7 @@ const preferencesApi = api.injectEndpoints({
         timeout: 10000,
         body,
       }),
+      transformResponse: normalizeNotificationPreferences,
     }),
   }),
 });

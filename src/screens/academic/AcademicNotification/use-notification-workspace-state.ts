@@ -1,5 +1,6 @@
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { guardAcademicContextChange } from 'src/hooks/academic-context-change';
+import { notificationRecordId } from 'src/redux/academic-notifications/delivery-adapters';
 
 export const notificationCategories = [
   { value: 'all', label: 'All categories', families: [] },
@@ -36,7 +37,10 @@ export function useNotificationWorkspaceState() {
   const status = notificationRuleStatuses.find((entry) => entry.value === params.get('status'))?.value ?? 'all';
   const search = params.get('search') ?? '';
   const requestedView = params.get('view');
-  const view = requestedView === 'templates' || requestedView === 'history' ? requestedView : 'rules';
+  const operationId = notificationRecordId(params.get('operation'));
+  const view = requestedView === 'rules' || requestedView === 'templates' || requestedView === 'history'
+    ? requestedView
+    : operationId ? 'history' : 'rules';
 
   function filtersHref(updates: WorkspaceFilterUpdates) {
     const next = new URLSearchParams(params.toString());
@@ -45,6 +49,7 @@ export function useNotificationWorkspaceState() {
       if (value && !((key === 'category' || key === 'status') && value === 'all')) next.set(key, value);
       else next.delete(key);
     });
+    if (updates.view === '' && operationId) next.set('view', 'rules');
     const query = next.toString();
     return query ? `${pathname}?${query}` : pathname;
   }
