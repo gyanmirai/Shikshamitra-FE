@@ -127,13 +127,6 @@ vi.mock('@mui/x-date-pickers', () => ({
     </label>
   ),
 }));
-vi.mock('@mui/lab', () => ({
-  LoadingButton: ({ children, disabled, type, onClick }: any) => (
-    <button type={type === 'submit' ? 'submit' : 'button'} disabled={disabled} onClick={onClick}>
-      {children}
-    </button>
-  ),
-}));
 vi.mock('@mui/material', () => {
   const Container = ({ children }: any) => <div>{children}</div>;
   return {
@@ -146,8 +139,8 @@ vi.mock('@mui/material', () => {
     Alert: Container,
     Backdrop: () => null,
     CircularProgress: () => null,
-    Button: ({ children, onClick, disabled }: any) => (
-      <button type="button" disabled={disabled} onClick={onClick}>
+    Button: ({ children, onClick, disabled, type }: any) => (
+      <button type={type === 'submit' ? 'submit' : 'button'} disabled={disabled} onClick={onClick}>
         {children}
       </button>
     ),
