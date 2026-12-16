@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -9,6 +12,20 @@ import { classifyChanges, renderGuide } from './user-guide.mjs';
 const template = readFileSync(new URL('../assets/documentation.html', import.meta.url), 'utf8');
 const student = JSON.parse(readFileSync(new URL('../references/content/student.json', import.meta.url), 'utf8'));
 const academic = JSON.parse(readFileSync(new URL('../references/content/academic.json', import.meta.url), 'utf8'));
+
+test('web packaging renders navigable HTML without a browser or print page numbers', (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'guide-web-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const output = join(directory, 'documentation.html');
+  const script = fileURLToPath(new URL('./user-guide.mjs', import.meta.url));
+  execFileSync(process.execPath, [script, 'web', output], {
+    env: { ...process.env, USER_GUIDE_BROWSER_CHANNEL: 'no-browser' },
+  });
+  const html = readFileSync(output, 'utf8');
+  assert.match(html, /App navigation/);
+  assert.match(html, /class="directory-name">Admissions<\/span>/);
+  assert.doesNotMatch(html, /class="directory-page" aria-hidden="true">\d/);
+});
 
 test('rebuilds for guide edits while reporting unrelated workflow changes for review', () => {
   const result = classifyChanges([
