@@ -11,6 +11,7 @@ Keep ShikshaMitra user guidance in step with shipped behavior. Help school staff
 ## Where to make changes
 
 - For the combined HTML user guide, follow the [ShikshaMitra User Guide skill](../shikshamitra-user-guide/SKILL.md). Update the relevant module JSON in `references/content/` within that skill. Use `statusGuide` to explain exact status labels, when they appear, and what to do next. Rebuild the guide to refresh the contents page numbers for print.
+- Start the user guide review when implementing a module. Its navigation appears automatically after the frontend menu entry and page are connected. Write or update the relevant procedures in the same change as the verified user workflow.
 - For developer documentation used as evidence, follow the [ShikshaMitra Module Docs skill](../shikshamitra-module-docs/SKILL.md). Use the frontend for routes and screen behavior, and the owning backend source for business rules and permissions.
 - Use the [guide template](references/user-guide-template.md) as a coverage checklist within the existing format. Use the [quality gate](references/quality-gate.md) when validating the changes or reporting a documentation audit.
 

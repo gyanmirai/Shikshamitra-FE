@@ -114,6 +114,7 @@ When creating or updating Academic module automation:
 ## Documentation practice
 
 - For user-facing guide creation, updates, or documentation impact reviews, use the [ERP Documentation Guardian](.agents/skills/erp-documentation-guardian/SKILL.md).
+- When implementing a new module or user-facing workflow, review the user guide in the same change. The guide build picks up registered menu pages automatically. Add verified steps and statuses to the owning guide chapter.
 - Frontend docs own routes, screen folders, client wiring, cache behavior, browser workflows, and frontend validation.
 - Backend docs own product rules, endpoint contracts, permissions, domain invariants, errors, and data integrity.
 - Link backend docs instead of copying backend behavior.

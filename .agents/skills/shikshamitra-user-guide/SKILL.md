@@ -7,6 +7,8 @@ description: Use when reviewing a ShikshaMitra change for user-guide impact, upd
 
 Use `references/content/*.json` for verified user instructions and `assets/documentation.html` for the approved document layout. The frontend push check reports potentially affected actions and rebuilds the guide when its content, template, palette, or renderer changes.
 
+When starting a user-facing module or submodule, register its menu entry and corresponding authenticated App Router page. The guide build adds an **App navigation** section from these sources, including modules that do not yet have task guides. In the feature change, add or update the module JSON with verified tasks, fields, statuses and next steps as each workflow is implemented.
+
 ## Review a change
 
 1. Inspect the full base-to-head diff. Run `node .agents/skills/shikshamitra-user-guide/scripts/user-guide.mjs check <base> [head]` from the frontend root to find likely affected actions. Read the module's `routes.md` and `workflows.md`, then trace the changed screen, labels, and permission checks. Verify server-owned behavior against the backend module product docs or implementation when available.

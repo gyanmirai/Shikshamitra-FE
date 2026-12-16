@@ -1,0 +1,201 @@
+{
+  "id": "transport",
+  "title": "Transport",
+  "description": "Manage school transport routes, staff and setup.",
+  "areas": [
+    {
+      "id": "routes-stops",
+      "title": "Routes & Stops"
+    },
+    {
+      "id": "staff",
+      "title": "Transport Staff"
+    },
+    {
+      "id": "setup",
+      "title": "Settings"
+    }
+  ],
+  "submodules": [
+    {
+      "id": "routes",
+      "area": "routes-stops",
+      "title": "Routes",
+      "actions": [
+        {
+          "id": "create-and-publish",
+          "title": "Create a route draft and publish it",
+          "location": "Transport › Routes & Stops › Routes",
+          "access": "Select an academic medium. The route setup and publishing actions depend on your permissions and the validation for the selected route.",
+          "steps": [
+            "Select the academic medium and choose Create route. Enter the route details and choose Service direction.",
+            "Choose Save & Next to save each step. Add the ordered stops and review the schedules and map where available. Choose Draft if you need to finish later.",
+            "Review any incomplete setup or validation messages. When Publish route becomes available, choose it, check the confirmation and publish."
+          ],
+          "result": "Before publication, the list can show a Draft you can resume. After publication succeeds, the route summary opens.",
+          "sources": [
+            "src/screens/transport/RouteManagement/index.tsx",
+            "src/screens/transport/RouteManagement/Components/RouteTable.tsx",
+            "src/screens/transport/RouteManagement/route-setup-screen.tsx",
+            "src/screens/transport/RouteManagement/route-planning-model.ts"
+          ],
+          "statusGuide": {
+            "title": "Route publication status",
+            "entries": [
+              {
+                "label": "Draft",
+                "meaning": "The route has saved setup that still needs to be published.",
+                "next": "Resume setup, complete any missing information, and publish when the action is available."
+              },
+              {
+                "label": "Published",
+                "meaning": "The route has passed the publication workflow.",
+                "next": "Open the route summary and check its stops and schedules."
+              },
+              {
+                "label": "Existing route",
+                "meaning": "An existing route uses the earlier setup format.",
+                "next": "Open its route workspace and review the actions offered for the existing route before changing it."
+              }
+            ]
+          },
+          "fieldGuide": {
+            "title": "Service direction",
+            "entries": [
+              {
+                "label": "Service direction",
+                "purpose": "Defines whether the route covers school pickup, drop, or both directions.",
+                "requirement": "Choose the intended direction.",
+                "details": "The available choices are Pickup only, Drop only, and Pickup & Drop."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "transport-staff",
+      "area": "staff",
+      "title": "Transport Staff",
+      "actions": [
+        {
+          "id": "review-staff",
+          "title": "Review transport staff and assign a driver",
+          "location": "Transport › Transport Staff",
+          "access": "Use Transport Staff viewing access for the selected academic medium. Assign Route is offered for eligible active drivers when you have assignment permission.",
+          "steps": [
+            "Find the staff member in the list and open Staff Profile to review the record and its documents.",
+            "For an eligible driver, choose Assign Route. Review the available routes and the assignment details in the dialog before saving.",
+            "For a staff member whose availability changes, use Mark inactive or Mark active if offered and review the confirmation."
+          ],
+          "result": "The staff list shows the updated status after a successful change. Confirm any route assignment in the staff workflow.",
+          "sources": [
+            "src/screens/transport/DriverManagement/Components/DriverManagementTable.tsx",
+            "src/screens/transport/DriverManagement/Components/AssignRouteForm.tsx",
+            "src/screens/transport/DriverManagement/Components/transport-staff-model.ts"
+          ],
+          "statusGuide": {
+            "title": "Staff availability",
+            "entries": [
+              {
+                "label": "Active",
+                "meaning": "The staff record is active. An eligible driver can be assigned when you have access.",
+                "next": "Check the staff details and use Assign Route when it is available."
+              },
+              {
+                "label": "On Leave",
+                "meaning": "The staff record is marked as on leave.",
+                "next": "Check coverage before scheduling work for this staff member."
+              },
+              {
+                "label": "Inactive",
+                "meaning": "The staff record is marked inactive.",
+                "next": "If the staff member has returned, confirm the details and use Mark active where offered."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "vehicle-setup",
+      "area": "setup",
+      "title": "Vehicle Setup",
+      "actions": [
+        {
+          "id": "find-fleet-setup",
+          "title": "Find vehicle types, documents and servicing settings",
+          "location": "Transport › Settings › Vehicle Setup",
+          "access": "The available tabs and actions depend on your permissions for the selected academic medium.",
+          "steps": [
+            "Open Vehicle Setup and choose Vehicle Types, Vehicle Documents, or Servicing Types as available.",
+            "On Vehicle Types or Servicing Types, open the relevant entry or use the add control for that catalogue if you can edit it.",
+            "Review the saved setting before using it in a vehicle or maintenance record."
+          ],
+          "result": "The selected tab shows its own settings and the actions available for your access.",
+          "sources": [
+            "src/constants/transport-menu.ts",
+            "src/screens/transport/settings/vehicle-settings-workspace.tsx",
+            "src/screens/transport/settings/vehicle-settings-model.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pricing-model",
+      "area": "setup",
+      "title": "Pricing Model",
+      "actions": [
+        {
+          "id": "review-pricing",
+          "title": "Review the transport pricing setup",
+          "location": "Transport › Settings › Pricing Model",
+          "access": "Select the applicable academic scope. You need pricing View access to open the workspace and pricing write access for its configuration actions.",
+          "steps": [
+            "Open Pricing Model and check the selected scope. If Pricing Setup is shown, review the model, Fee Period, Effective From and the fare preview.",
+            "Read the stop-fare instructions if the selected model uses stop-based fares. Open Routes when offered to review the route setup.",
+            "If the configuration is Locked, review the saved pricing. Use Schedule Price Change if available to review a proposed price and its effective date."
+          ],
+          "result": "You can confirm the configured model and review the pricing options available for that scope.",
+          "sources": [
+            "src/screens/transport/settings/PricingModel/index.tsx",
+            "src/screens/transport/settings/PricingModel/pricing-model-fields.tsx"
+          ],
+          "statusGuide": {
+            "title": "Pricing configuration",
+            "entries": [
+              {
+                "label": "Locked",
+                "meaning": "This scope has a saved pricing model under Pricing Configuration.",
+                "next": "Review the current model and use Schedule Price Change when the action is available and a change has been approved."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "zone-area",
+      "area": "setup",
+      "title": "Zone/Area Configuration",
+      "actions": [
+        {
+          "id": "maintain-zone-area",
+          "title": "Add or update a zone or area",
+          "location": "Transport › Settings › Zone/Area Configuration",
+          "access": "You need permission to create or update the zone or area.",
+          "steps": [
+            "Choose Add Zone/Area, or edit the relevant row.",
+            "Enter Zone/Area name and add a Description if it helps staff identify the area.",
+            "Choose Submit for a new record or Update for an existing one. Return to the list and verify the saved name."
+          ],
+          "result": "The zone or area appears in the configuration list with the saved details.",
+          "sources": [
+            "src/screens/transport/settings/Zone/Area Manage/index.tsx",
+            "src/screens/transport/settings/Zone/Area Manage/Components/ZoneForm.tsx"
+          ]
+        }
+      ]
+    }
+  ]
+}
