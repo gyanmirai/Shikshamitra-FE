@@ -235,6 +235,7 @@ export function getOnboardingSalaryIssues(
 }
 
 type OperationStatus = {
+  savedMessage?: string;
   operation: 'calculate' | 'save' | null;
   activating: boolean;
   pfManagementError: boolean;
@@ -247,6 +248,7 @@ export function getSalaryFooterStatus(
   readiness: SalaryReadiness,
   {
     operation,
+    savedMessage,
     activating,
     pfManagementError,
     esiPoliciesError,
@@ -304,7 +306,7 @@ export function getSalaryFooterStatus(
       ? 'Resolve PF enrollment before saving'
       : 'Resolve ESIC details before saving';
   if (targetBlocked) return 'Resolve the salary amount difference before saving';
-  if (saved && calculationCurrent) return 'Saved';
+  if (saved && calculationCurrent) return savedMessage ?? 'Saved';
   if (calculationCurrent)
     return reasonInvalid ? 'Add a customization reason before saving' : 'Preview ready';
   return hasPreview ? 'Preview needs refresh' : 'Preview required';
