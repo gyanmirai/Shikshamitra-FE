@@ -153,7 +153,7 @@ function PilotSetupContent({ owner, paused, cpd }: { owner: string; paused: bool
       </Card>
       {members.isError && <PilotQueryError error={members.error} retry={members.refetch} />}
       {cohort && !members.isError && (
-        <PilotTable id="teacher-pilot-members" columns={memberColumns} rows={rows}
+        <PilotTable title="Pilot participants" id="teacher-pilot-members" columns={memberColumns} rows={rows}
           total={members.currentData?.totalCount ?? 0} page={page} setPage={setPage}
           loading={members.isFetching && !members.currentData} empty="No teachers have been enrolled."
           onRow={(row) => { setSelected(row.id); close(); }}

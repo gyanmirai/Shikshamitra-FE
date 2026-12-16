@@ -59,7 +59,7 @@ export function CpdRecords({
         </Button>
       )}
       {unassigned && <Alert severity="info">Assign each legacy record to an eligible period. Unassigned records stay outside inspection totals.</Alert>}
-      <PilotTable id={own ? 'my-school-cpd' : 'school-cpd-records'} columns={own ? columns : staffColumns}
+      <PilotTable title={own ? 'My school CPD' : 'School CPD records'} id={own ? 'my-school-cpd' : 'school-cpd-records'} columns={own ? columns : staffColumns}
         rows={rows.currentData?.items ?? []} total={rows.currentData?.totalCount ?? 0} page={page} setPage={setPage}
         loading={rows.isFetching && !rows.currentData}
         empty={own ? 'You have no training records.' : 'No training records match this period.'}

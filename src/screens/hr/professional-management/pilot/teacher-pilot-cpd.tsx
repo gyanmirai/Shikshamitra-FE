@@ -89,6 +89,7 @@ export function TeacherPilotClaims({ owner, paused, verify, canCreate = true }: 
         </Stack>
       )}
       <PilotTable
+        title={verify ? 'CPD verification' : 'My CPD claims'}
         id={verify ? 'teacher-cpd-verification' : 'teacher-cpd-claims'}
         columns={verify ? verifierColumns : claimColumns} rows={rows} total={query.currentData?.totalCount ?? 0}
         page={page} setPage={setPage} loading={query.isFetching && !query.currentData}

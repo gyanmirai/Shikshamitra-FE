@@ -28,7 +28,7 @@ export function CpdProgress({ owner, periodId, isCbse }: { owner: string; period
     <Stack spacing={2}>
       <Typography variant="h6" component="h2">Staff totals</Typography>
       {isCbse && <Alert severity="info">Amounts reflect school-reviewed credit. Use the workbook to reconcile CBSE categories.</Alert>}
-      <PilotTable id="school-cpd-progress" columns={columns}
+      <PilotTable title="School CPD progress" id="school-cpd-progress" columns={columns}
         rows={rows.slice(page.skipCount, page.skipCount + page.maxResultCount)} total={rows.length}
         page={page} setPage={setPage} loading={query.isFetching && !query.currentData}
         empty="There are no eligible staff for this period." />

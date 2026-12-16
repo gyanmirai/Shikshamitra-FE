@@ -34,6 +34,24 @@ const options = {
 };
 
 describe('authorized operational table query adapter', () => {
+  it('reads shift status criteria from the full catalogue and resets the current page', () => {
+    const query = { ...options, table: 'hr-shifts', query: {} };
+    const { result, rerender } = renderHook((page) => useHrTableQuery({ ...query, page }, base), {
+      initialProps: 3,
+    });
+    const sorts = [{ column: 'isActive', direction: 'asc' as const }];
+    const filter = { column: 'isActive', type: 'equals' as const, value: 'Inactive' };
+    act(() => {
+      result.current.tableProps.onServerFilter!([{ ...filter, valueType: 'enum', label: 'Status' }]);
+      result.current.tableProps.onServerSort!('isActive', sorts);
+    });
+    expect(resetPage).toHaveBeenCalledTimes(2);
+    rerender(0);
+    expect(rpc.read.mock.lastCall?.[0]).toMatchObject({
+      table: 'hr-shifts', criteria: { filters: [filter], sorts }, offset: 0, size: 10,
+    });
+    expect(result.current.currentData).toBe(rpc.page.currentData);
+  });
   it('clears all criteria together and returns to the owning reader without accepting stale criteria data', () => {
     const { result } = renderHook(() => useHrTableQuery({ ...options, genericSearch: true }, base));
     act(() => {

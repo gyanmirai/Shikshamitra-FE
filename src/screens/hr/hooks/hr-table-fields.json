@@ -69,7 +69,7 @@
     "status",
     "isBatchLocked"
   ],
-  "hr-shifts": ["shiftName", "startTime", "endTime"],
+  "hr-shifts": ["shiftName", "isActive", "startTime", "endTime"],
   "hr-document-settings": ["title", "documentSize", "documentTypesString"],
   "hr-employee-documents": ["title", "docType", "statusVal"],
   "hr-icard-templates": ["name", "organization", "orientation", "status"],
