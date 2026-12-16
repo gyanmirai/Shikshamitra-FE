@@ -17,9 +17,7 @@ import { TimePicker, renderTimeViewClock } from '@mui/x-date-pickers';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
-import {
-  AttendanceImportBatchStatus,
-} from 'src/enums/attendance-import-batch-statusType';
+import { AttendanceImportBatchStatus } from 'src/enums/attendance-import-batch-statusType';
 import { InfoItem } from 'src/screens/academic/homework-assignment-management/homeworkCreation/component/viewHomeworkDetails';
 import {
   Person,
@@ -259,10 +257,12 @@ const ImportDetailSkeleton = () => (
 );
 
 export const AttendanceImportDetail = ({
+  canEdit,
   importData,
   onClose,
   registerCloseHandler,
 }: {
+  canEdit: boolean;
   importData: AttendanceImportItem | null;
   onClose: () => void;
   registerCloseHandler?: (handler: (() => void) | null) => void;
@@ -277,8 +277,6 @@ export const AttendanceImportDetail = ({
     receiveRows,
   } = draft;
   const [discardTarget, setDiscardTarget] = useState<'stay' | 'close' | null>(null);
-  const isPayrollLocked = !!importData?.isBatchLocked;
-  const isReadOnly = isPayrollLocked || Number(importData?.status) === AttendanceImportBatchStatus.Preview;
   const [rowsPage, setRowsPage] = useState(1);
   const [rowsPageSize, setRowsPageSize] = useState(20);
   const exportRows = useHrTableExport('hr-attendance-import-rows', { importId: importData?.id });
@@ -312,6 +310,13 @@ export const AttendanceImportDetail = ({
     params: { id: importData?.id },
     options: { skip: !importData?.id },
   });
+
+  const status = Number(detail?.status ?? importData?.status);
+  const isPayrollLocked =
+    Boolean(detail?.isBatchLocked ?? importData?.isBatchLocked) ||
+    status === AttendanceImportBatchStatus['Payroll Locked'];
+  const isReadOnly =
+    !canEdit || isPayrollLocked || status !== AttendanceImportBatchStatus.Confirmed;
 
   // API call 3: fetch employee rows for this import
   const {
@@ -359,7 +364,7 @@ export const AttendanceImportDetail = ({
   }, [rowsData, receiveRows]);
 
   const handleSubmitAttendance = async () => {
-    if (draft.isSaving || rowsLoading || rowsFetching) return;
+    if (isReadOnly || draft.isSaving || rowsLoading || rowsFetching) return;
     const rowsForSubmit = draft.prepareRows();
 
     const nonPendingRows = rowsForSubmit.filter(
@@ -711,9 +716,7 @@ export const AttendanceImportDetail = ({
 
   const previewColumns = useMemo(
     () =>
-      isReadOnly
-        ? PREVIEW_COLUMNS_WITH_EDIT
-        : [...PREVIEW_COLUMNS_WITH_EDIT, attendanceColumn],
+      isReadOnly ? PREVIEW_COLUMNS_WITH_EDIT : [...PREVIEW_COLUMNS_WITH_EDIT, attendanceColumn],
     [attendanceColumn, isReadOnly, PREVIEW_COLUMNS_WITH_EDIT]
   );
 

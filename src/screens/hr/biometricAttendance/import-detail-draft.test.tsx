@@ -131,7 +131,8 @@ const originalRows = () => ({
 const mount = () =>
   render(
     <AttendanceImportDetail
-      importData={{ id: 'batch' } as any}
+      canEdit
+      importData={{ id: 'batch', status: 2 } as any}
       onClose={state.close}
       registerCloseHandler={(handler) => {
         state.closeHandler = handler;
@@ -190,7 +191,13 @@ it('locks all query changes and ignores a background result without losing the e
     totalCount: 1,
   };
   state.operational = { currentData: state.rows, isFetching: false };
-  view.rerender(<AttendanceImportDetail importData={{ id: 'batch' } as any} onClose={state.close} />);
+  view.rerender(
+    <AttendanceImportDetail
+      canEdit
+      importData={{ id: 'batch', status: 2 } as any}
+      onClose={state.close}
+    />
+  );
   expect(screen.getByTestId('row-1')).toHaveTextContent('Synthetic staff09:00Absent');
   expect(state.table.totalCount).toBe(45);
 });
@@ -201,7 +208,13 @@ it('locks an open time editor, keeps its value on refresh, and cancel releases o
   fireEvent.change(screen.getByLabelText('Edit import time'), { target: { value: '10:25' } });
   expect(state.table.paginationDisabled).toBe(true);
   state.rows = originalRows();
-  view.rerender(<AttendanceImportDetail importData={{ id: 'batch' } as any} onClose={state.close} />);
+  view.rerender(
+    <AttendanceImportDetail
+      canEdit
+      importData={{ id: 'batch', status: 2 } as any}
+      onClose={state.close}
+    />
+  );
   expect(screen.getByLabelText('Edit import time')).toHaveValue('10:25');
   fireEvent.click(screen.getByRole('button', { name: 'Cancel In Time edit' }));
   expect(screen.getByTestId('row-1')).toHaveTextContent('09:00Present');
