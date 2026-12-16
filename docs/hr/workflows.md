@@ -302,7 +302,9 @@ Failures retain a Retry action, and navigation or changing month/year clears pen
 ### Run Payroll approval
 
 The register opens saved working rows and issued payroll for the selected month.
-If the direct lock response is interrupted, Run Payroll checks whether the finalization committed.
+If the direct lock response is interrupted or its processed, skipped and failed counts do not account for the confirmed staff, Run Payroll checks the saved result.
+This check refreshes saved data without starting payroll generation.
+Changing the signed-in operator or tenant clears selections, open confirmations and unresolved requests from the workbench.
 While the result is still unknown, use Check lock result or Retry same lock to recover the exact confirmed submission.
 The register can be reopened to check finalized staff and issued payslips after leaving the workbench.
 Status and issue filters live in their table columns.

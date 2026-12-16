@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
       permissions: [] as { name: string; isGranted: boolean }[],
       loading: false,
       permissionsInitialized: true,
+      user: { sub: 'operator', tenantid: 'school' },
     },
     globalState: { currentYear: { id: 'year-1', name: '2026-27' } },
   },
@@ -32,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   mark: vi.fn(),
   unmark: vi.fn(),
   lock: vi.fn(),
+  lookup: vi.fn(),
   audit: vi.fn(),
   confirmLock: null as null | (() => Promise<void>),
   reviewHandler: null as null | (() => Promise<void>),
@@ -152,7 +154,7 @@ vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
   useMarkPayrollReviewedMutation: () => mocks.mark,
   useUnmarkPayrollReviewedMutation: () => mocks.unmark,
   useGenerateAndLockPayrollMutation: () => mocks.lock,
-  useLazyGetPayrollLockResultQuery: () => [vi.fn(), { isFetching: false }],
+  useLazyGetPayrollLockResultQuery: () => [mocks.lookup, { isFetching: false }],
   useCreatePayrollAdjustmentMutation: () => mocks.adjustment,
   useUpdatePayrollAdjustmentMutation: () => mocks.adjustment,
   useDeletePayrollAdjustmentMutation: () => mocks.adjustment,
@@ -175,6 +177,7 @@ beforeEach(() => {
   mocks.audit.mockReturnValue({ currentData: { items: [], totalCount: 0 } });
   mocks.query = 'month=2026-08';
   mocks.state.auth = {
+    user: { sub: 'operator', tenantid: 'school' },
     loading: false,
     permissionsInitialized: true,
     permissions: [
@@ -485,7 +488,7 @@ describe('Run Payroll preview feedback', () => {
       await userEvent.click(screen.getByRole('checkbox'));
     }
     await act(async () => {
-      complete({ employeesProcessed: 1 });
+      complete({ employeesProcessed: 1, employeesFailed: 0 });
     });
     if (change !== 'unmount') expect(screen.getByRole('checkbox')).toBeChecked();
     expect(mocks.load).not.toHaveBeenCalled();
@@ -553,6 +556,24 @@ describe('Run Payroll preview feedback', () => {
     ).not.toBeInTheDocument();
   });
 
+  it.each(['sub', 'tenantid'] as const)(
+    'discards the prior operator selection and unresolved lock when %s changes',
+    async (claim) => {
+      mocks.lock.mockReturnValueOnce({ unwrap: vi.fn().mockRejectedValue({ status: 'FETCH_ERROR' }) });
+      mocks.lookup.mockReturnValueOnce({ unwrap: vi.fn().mockRejectedValue({ status: 404 }) });
+      const ui = render(view());
+      await userEvent.click(screen.getByRole('checkbox'));
+      await userEvent.click(screen.getByRole('button', { name: 'Lock Reviewed' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Yes, lock reviewed' }));
+      expect(await screen.findByRole('button', { name: 'Retry same lock' })).toBeEnabled();
+      mocks.state.auth.user[claim] = 'other';
+      ui.rerender(view());
+      expect(screen.queryByRole('button', { name: 'Retry same lock' })).not.toBeInTheDocument();
+      expect(screen.getByRole('checkbox')).not.toBeChecked();
+      expect(mocks.lock).toHaveBeenCalledTimes(1);
+    }
+  );
+
   it('blocks repeated lock submission while awaiting the first result', async () => {
     let complete!: (result: object) => void;
     mocks.lock.mockReturnValue({
@@ -571,7 +592,7 @@ describe('Run Payroll preview feedback', () => {
     });
     expect(mocks.lock).toHaveBeenCalledTimes(1);
     await act(async () => {
-      complete({ employeesProcessed: 1 });
+      complete({ employeesProcessed: 1, employeesFailed: 0 });
       await first;
     });
     expect(mocks.load).toHaveBeenCalledTimes(1);
