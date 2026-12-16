@@ -1,0 +1,330 @@
+import type { IColumn } from 'src/components/customizabaleTable/types';
+
+import dayjs from 'dayjs';
+import { Label } from 'src/components/label';
+import { Iconify } from 'src/components/iconify';
+import CustomTooltip from 'src/components/custom-tooltip';
+import { Box, Stack, Button, Checkbox } from '@mui/material';
+import { durationHours } from 'src/screens/hr/utils/table-values';
+import CustomizableTable from 'src/components/customizabaleTable';
+import { isRegisterMissingPunch } from 'src/screens/hr/attendance-tracking/status-mapper';
+
+import {
+  labelize,
+  statusMeta,
+  toTimeValue,
+  getDayLockLabel,
+  normalizeStatus,
+  getDayIdentifier,
+  type AttendanceRegisterRow,
+  type GroupedAttendanceRegisterRow,
+} from './attendance-register-model';
+
+const REGISTER_DAY_TABLE_MIN_WIDTH = 1120;
+
+type Props = {
+  group: GroupedAttendanceRegisterRow;
+  canEditRows: boolean;
+  selectedIdSet: ReadonlySet<string>;
+  toggleDaySelection: (id: string, checked: boolean) => void;
+  openEdit: (row: AttendanceRegisterRow) => void;
+};
+
+export function AttendanceRegisterDays({
+  group,
+  canEditRows,
+  selectedIdSet,
+  toggleDaySelection,
+  openEdit,
+}: Props) {
+  const dayColumns: IColumn[] = [
+    {
+      id: 'select',
+      label: '',
+      width: 44,
+      minWidth: 44,
+      align: 'left',
+      isSort: false,
+      isFilter: false,
+      render: (_value, row) => (
+        <Checkbox
+          size="small"
+          disabled={!canEditRows || !row.canEdit}
+          checked={selectedIdSet.has(getDayIdentifier(row as AttendanceRegisterRow))}
+          onChange={(event) => {
+            toggleDaySelection(
+              getDayIdentifier(row as AttendanceRegisterRow),
+              event.target.checked
+            );
+          }}
+        />
+      ),
+    },
+    {
+      id: 'attendanceDate',
+      label: 'Date',
+      width: 120,
+      minWidth: 120,
+      align: 'left',
+      sticky: true,
+      filterType: 'date',
+      isSort: true,
+      isFilter: true,
+      render: (value) => dayjs(value).format('DD MMM YYYY'),
+    },
+    {
+      id: 'status',
+      label: 'Status',
+      filterType: 'enum',
+      enumOptions: ['NotMarked', 'Present', 'HalfDay', 'Absent'].map((value) => ({
+        value,
+        label: statusMeta(value).label,
+      })),
+      filterValue: (value) =>
+        normalizeStatus(typeof value === 'number' ? value : String(value ?? '')),
+      sortValue: (value) =>
+        statusMeta(typeof value === 'number' ? value : String(value ?? '')).label,
+      width: 130,
+      minWidth: 130,
+      sticky: true,
+      stickyPosition: 'right' as const,
+      align: 'left',
+      isSort: true,
+      isFilter: true,
+      render: (value, row) => {
+        const meta = statusMeta(value);
+        const missingPunch = isRegisterMissingPunch(row as AttendanceRegisterRow);
+        return (
+          <Stack direction="column" spacing={0.75} alignItems="center">
+            <Label color={meta.color as any}>{meta.label}</Label>
+            {row.isHoliday && <Label color="default">Holiday</Label>}
+            {missingPunch && <Label color="warning">Missing punch</Label>}
+          </Stack>
+        );
+      },
+    },
+    {
+      id: 'inTime',
+      label: 'In',
+      width: 85,
+      minWidth: 85,
+      align: 'left',
+      filterType: 'string',
+      isSort: true,
+      isFilter: true,
+      render: (value) => toTimeValue(value) || '-',
+    },
+    {
+      id: 'outTime',
+      label: 'Out',
+      width: 90,
+      minWidth: 90,
+      align: 'left',
+      filterType: 'string',
+      isSort: true,
+      isFilter: true,
+      render: (value) => toTimeValue(value) || '-',
+    },
+    {
+      id: 'hoursWorked',
+      label: 'Hours',
+      width: 100,
+      minWidth: 100,
+      align: 'left',
+      filterType: 'number',
+      filterValue: (value) => durationHours(value),
+      sortValue: (value) => durationHours(value),
+      isSort: true,
+      isFilter: true,
+      render: (value) => value || '-',
+    },
+    {
+      id: 'source',
+      label: 'Source',
+      width: 130,
+      minWidth: 130,
+      align: 'left',
+      filterType: 'string',
+      isSort: true,
+      isFilter: true,
+      render: (value, row) => {
+        const dayRow = row as AttendanceRegisterRow;
+        return (
+          <CustomTooltip title={`Mode: ${labelize(dayRow.captureMode)}`} arrow>
+            <span>
+              <Label color={dayRow.source === 'integration' ? 'info' : 'default'}>
+                {labelize(value as string)}
+              </Label>
+            </span>
+          </CustomTooltip>
+        );
+      },
+    },
+    {
+      id: 'remarks',
+      label: 'Remarks',
+      width: 150,
+      minWidth: 150,
+      align: 'left',
+      filterType: 'string',
+      isSort: true,
+      isFilter: true,
+      render: (value) => value || '-',
+    },
+    {
+      id: 'lockInfo',
+      label: 'Lock',
+      width: 110,
+      minWidth: 110,
+      align: 'left',
+      isSort: true,
+      isFilter: true,
+      filterType: 'enum',
+      enumOptions: ['Holiday', 'Not marked', 'Editable', 'Locked'].map((value) => ({
+        label: value,
+        value,
+      })),
+      filterValue: (_value, row) => getDayLockLabel(row as AttendanceRegisterRow),
+      sortValue: (_value, row) => getDayLockLabel(row as AttendanceRegisterRow),
+      exportValue: (_value, row) => getDayLockLabel(row as AttendanceRegisterRow),
+      render: (_value, row) => {
+        const dayRow = row as AttendanceRegisterRow;
+        const state = getDayLockLabel(dayRow);
+        return state === 'Holiday' ? (
+          <CustomTooltip title={dayRow.holidayReason || dayRow.lockReason || 'Holiday'} arrow>
+            <span>
+              <Label color="default">Holiday</Label>
+            </span>
+          </CustomTooltip>
+        ) : state === 'Not marked' ? (
+          <CustomTooltip
+            title={
+              dayRow.canEdit
+                ? 'Attendance has not been marked. Use Adjust to fill it.'
+                : 'Attendance has not been marked for this day.'
+            }
+            arrow
+          >
+            <span>
+              <Label color="default">Not marked</Label>
+            </span>
+          </CustomTooltip>
+        ) : state === 'Editable' ? (
+          <Label color="success">Editable</Label>
+        ) : (
+          <CustomTooltip title={dayRow.lockReason || 'Locked'} arrow>
+            <span>
+              <Label color="error">Locked</Label>
+            </span>
+          </CustomTooltip>
+        );
+      },
+    },
+    {
+      excludeFromExport: true,
+      id: 'actions',
+      label: 'Actions',
+      width: 120,
+      minWidth: 120,
+      align: 'left',
+      isSort: false,
+      isFilter: false,
+      render: (_value, row) => {
+        const dayRow = row as AttendanceRegisterRow;
+        return (
+          <CustomTooltip
+            title={
+              dayRow.canEdit
+                ? 'Adjust this day'
+                : normalizeStatus(dayRow.status) === 'NotMarked' || !dayRow.isMarked
+                  ? 'Attendance has not been marked for this day.'
+                  : dayRow.lockReason || 'Locked'
+            }
+            arrow
+          >
+            <span>
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={!canEditRows || !dayRow.canEdit}
+                startIcon={<Iconify icon="solar:pen-bold" width={16} />}
+                onClick={() => openEdit(dayRow)}
+              >
+                Adjust
+              </Button>
+            </span>
+          </CustomTooltip>
+        );
+      },
+    },
+  ];
+
+  return (
+    <Box
+      sx={{
+        height: { xs: 300, sm: 340, md: 380, lg: 420, xl: 460 },
+        minHeight: { xs: 300, sm: 340, md: 380, lg: 420, xl: 460 },
+        ml: 0,
+        width: '100%',
+        maxWidth: '100%',
+        bgcolor: 'background.paper',
+        overflow: 'hidden',
+      }}
+    >
+      <CustomizableTable
+        showColumns
+        showExport
+        showFullScreen
+        exportScope="all"
+        tableId={`hr-attendance-register-days-${group.employeeId || group.employeeCode}`}
+        tableTitle={`Attendance days for ${group.employeeName || group.employeeCode}`}
+        columns={dayColumns}
+        data={group.days || []}
+        rowProps={(row) => ({
+          sx: row.isHoliday
+            ? {
+                bgcolor: 'action.hover',
+                color: 'text.secondary',
+                '& td': { bgcolor: 'action.hover' },
+              }
+            : undefined,
+        })}
+        isLoading={false}
+        isSearch={false}
+        isFilter={false}
+        tableContainerProps={{
+          sx: {
+            height: { xs: 300, sm: 340, md: 380, lg: 420, xl: 460 },
+            maxHeight: { xs: 300, sm: 340, md: 380, lg: 420, xl: 460 },
+            overflowY: 'visible',
+            overflowX: 'auto',
+            '& .simplebar-content-wrapper': {
+              overflowX: 'auto !important',
+              overflowY: 'visible !important',
+            },
+            '& .simplebar-content': {
+              minWidth: '100%',
+            },
+            '& .MuiTable-root': {
+              minWidth: REGISTER_DAY_TABLE_MIN_WIDTH,
+              width: '100%',
+              tableLayout: 'auto',
+              borderSpacing: 0,
+            },
+            '& .MuiTableCell-root': {
+              whiteSpace: 'nowrap',
+              textAlign: 'left',
+            },
+          },
+        }}
+        wrapperProps={{
+          sx: {
+            pt: 0,
+            height: '100%',
+          },
+        }}
+        noDataText="No daily attendance found for this staff member."
+      />
+    </Box>
+  );
+}

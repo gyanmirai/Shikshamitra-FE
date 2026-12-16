@@ -7,7 +7,6 @@ import type { IColumn } from 'src/components/customizabaleTable/types';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
-import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useSearchParams } from 'next/navigation';
 import CustomSelect from 'src/components/custom-select';
@@ -15,20 +14,15 @@ import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
-import ShakingTextField from 'src/components/shaking-text-field';
-import { durationHours } from 'src/screens/hr/utils/table-values';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { useLazyGetEmployeeQuery } from 'src/redux/hr/employeeApi';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { TimePicker, renderTimeViewClock } from '@mui/x-date-pickers';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import { useHrTableCriteria } from 'src/screens/hr/hooks/use-hr-table-query';
 import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
-import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
-import { isRegisterMissingPunch } from 'src/screens/hr/attendance-tracking/status-mapper';
 import { useAcademicOrganizationOptions } from 'src/screens/hr/hooks/useAcademicOrganizationOptions';
 import {
   useAdjustAttendanceRegisterMutation,
@@ -49,91 +43,35 @@ import {
   InputLabel,
   Typography,
   FormControl,
-  DialogActions,
 } from '@mui/material';
 
 import { isRegisterQueryLocked } from './table-query-guard';
+import { AttendanceRegisterDays } from './AttendanceRegisterDays';
+import { AttendanceAdjustmentDialog } from './AttendanceAdjustmentDialog';
 import {
   validateAttendanceDraft,
   getAttendanceAdjustmentTimes,
-  usesAttendanceAdjustmentTimes,
   reconcileBulkAttendanceAdjustment,
   getSingleAttendanceAdjustmentFailure,
 } from './adjustment-state';
+import {
+  statusMeta,
+  toWireTime,
+  toTimeValue,
+  STATUS_OPTIONS,
+  getDayIdentifier,
+  toEditableStatus,
+  editableStatusMeta,
+  type RegisterStatus,
+  type AttendanceDraft,
+  type AttendanceRegisterRow,
+  type GroupedAttendanceRegisterRow,
+} from './attendance-register-model';
 
 import type { AttendanceDraftErrors } from './adjustment-state';
 
-type RegisterStatus =
-  'NotMarked' | 'Present' | 'HalfDay' | 'Absent' | 'HalfDayLeave' | 'FullDayLeave';
 type PayrollState = 'All' | 'Editable' | 'Locked';
 type ExceptionFilter = 'All' | 'NeedsAttention' | 'Absent' | 'HalfDay' | 'MissingPunch' | 'Locked';
-
-type AttendanceRegisterRow = {
-  attendanceId?: string | null;
-  employeeId: string;
-  employeeName: string;
-  employeeCode: string;
-  department?: string | null;
-  employeeGroup?: string | null;
-  educationMediumStageId?: string | null;
-  educationMediumStageName?: string | null;
-  attendanceDate: string;
-  payrollMonth: string;
-  inTime?: string | null;
-  outTime?: string | null;
-  hoursWorked?: string | null;
-  remarks?: string | null;
-  captureMode?: 'manual_status' | 'manual_with_time' | 'integrated';
-  source?: string | null;
-  status: RegisterStatus | number;
-  isMarked?: boolean;
-  isDayLocked: boolean;
-  isPayrollLocked: boolean;
-  isHoliday?: boolean;
-  holidayName?: string | null;
-  holidayReason?: string | null;
-  canEdit: boolean;
-  lockReason?: string | null;
-};
-
-type GroupedAttendanceRegisterRow = {
-  employeeId: string;
-  employeeName: string;
-  employeeCode: string;
-  department?: string | null;
-  employeeGroup?: string | null;
-  educationMediumStageId?: string | null;
-  educationMediumStageName?: string | null;
-  roleId?: string | null;
-  recordedDays: number;
-  present: number;
-  halfDay: number;
-  absent: number;
-  editable: number;
-  locked: number;
-  missingPunch: number;
-  holiday?: number;
-  hasExceptions: boolean;
-  days: AttendanceRegisterRow[];
-};
-
-const STATUS_OPTIONS = [
-  { label: 'Present', value: 'Present', wire: 'PRESENT', color: 'success' },
-  {
-    label: 'Half day',
-    value: 'HalfDayLeave',
-    wire: 'HALF_DAY',
-    color: 'warning',
-  },
-  { label: 'Absent', value: 'FullDayLeave', wire: 'ABSENT', color: 'error' },
-] as const;
-
-const REGISTER_STATUS_OPTIONS = [
-  { label: 'Not marked', value: 'NotMarked', color: 'default' },
-  { label: 'Present', value: 'Present', color: 'success' },
-  { label: 'Half day', value: 'HalfDay', color: 'warning' },
-  { label: 'Absent', value: 'Absent', color: 'error' },
-] as const;
 
 const PAYROLL_STATES: Array<{ label: string; value: PayrollState }> = [
   { label: 'All payroll states', value: 'All' },
@@ -151,19 +89,6 @@ const EXCEPTION_FILTERS: Array<{ label: string; value: ExceptionFilter }> = [
 ];
 
 const REGISTER_TABLE_MIN_WIDTH = 1080;
-const REGISTER_DAY_TABLE_MIN_WIDTH = 1120;
-
-const normalizeStatus = (
-  value: RegisterStatus | number | string | null | undefined
-): RegisterStatus => {
-  if (value === 1 || value === 'Present') return 'Present';
-  if (value === 2 || value === 'HalfDay' || value === 'HalfDayLeave') return 'HalfDay';
-  if (value === 3 || value === 'Absent' || value === 'FullDayLeave') return 'Absent';
-  return 'NotMarked';
-};
-
-const labelize = (value?: string | null) =>
-  value ? value.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase()) : '-';
 
 const getEmployeeCode = (option: any) =>
   option?.employeeCode || option?.employeeIdentifier || option?.code || '';
@@ -181,47 +106,6 @@ const getEmployeeOptionLabel = (option: any) => {
   const code = getEmployeeCode(option);
 
   return [name, code ? `(${code})` : ''].filter(Boolean).join(' ').trim();
-};
-
-const statusMeta = (value: RegisterStatus | number | string) =>
-  REGISTER_STATUS_OPTIONS.find((item) => item.value === normalizeStatus(value)) ||
-  REGISTER_STATUS_OPTIONS[0];
-
-const toEditableStatus = (value: RegisterStatus | number | string): RegisterStatus => {
-  const normalized = normalizeStatus(value);
-  if (normalized === 'HalfDay') return 'HalfDayLeave';
-  if (normalized === 'Absent') return 'FullDayLeave';
-  return normalized === 'Present' ? 'Present' : 'FullDayLeave';
-};
-
-const editableStatusMeta = (value: RegisterStatus) =>
-  STATUS_OPTIONS.find((item) => item.value === value) || STATUS_OPTIONS[2];
-
-const toTimeValue = (value?: string | null) => {
-  if (!value) return '';
-
-  // Keep API clock-time as-is (same behavior expected from exam-slot time handling).
-  const isoTimeMatch = value.match(/T(\d{2}:\d{2}:\d{2})/);
-  if (isoTimeMatch?.[1]) {
-    return dayjs(isoTimeMatch[1], 'HH:mm:ss', true).format('HH:mm');
-  }
-
-  const parsed = dayjs(
-    value,
-    ['HH:mm:ss', 'HH:mm', 'YYYY-MM-DDTHH:mm:ss', 'YYYY-MM-DDTHH:mm:ss[Z]'],
-    true
-  );
-  if (parsed.isValid()) return parsed.format('HH:mm');
-
-  const fallback = dayjs(value);
-  return fallback.isValid() ? fallback.format('HH:mm') : '';
-};
-
-const toWireTime = (time?: string) => {
-  if (!time) return null;
-
-  const parsed = dayjs(time, ['HH:mm', 'HH:mm:ss'], true);
-  return parsed.isValid() ? parsed.format('HH:mm:ss') : null;
 };
 
 const getDefaultFilters = () => ({
@@ -263,14 +147,6 @@ function getDashboardFilters(start: string | null, end: string | null, employeeI
         : '',
   };
 }
-
-type AttendanceDraft = {
-  status: RegisterStatus;
-  inTime: string;
-  outTime: string;
-  remarks: string;
-  reason: string;
-};
 
 const AttendanceTrackingScreen = () => {
   const dashboardParams = useSearchParams();
@@ -439,10 +315,6 @@ const AttendanceTrackingScreen = () => {
   }, [rows, filters.employeeId, selectedEmployeeOption?.id]);
   const allDayRows = useMemo(() => rows.flatMap((row) => row.days || []), [rows]);
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const getDayIdentifier = useCallback(
-    (day: AttendanceRegisterRow) => day.attendanceId || `${day.employeeId}_${day.attendanceDate}`,
-    []
-  );
 
   const selectableDayRows = useMemo(() => allDayRows.filter((row) => row.canEdit), [allDayRows]);
   const selectedRows = useMemo(
@@ -450,7 +322,7 @@ const AttendanceTrackingScreen = () => {
       selectedIdSet.size
         ? allDayRows.filter((row) => selectedIdSet.has(getDayIdentifier(row)))
         : [],
-    [allDayRows, selectedIdSet, getDayIdentifier]
+    [allDayRows, selectedIdSet]
   );
   // Retain target identities through mutation-triggered query refreshes, including unmarked days.
   const bulkTargetRows = bulkRows ?? selectedRows;
@@ -592,7 +464,7 @@ const AttendanceTrackingScreen = () => {
 
   const adjustmentRows = editRow ? [editRow] : bulkTargetRows;
   const savingAdjustment = isSavingAdjustment || isAdjusting || isBulkAdjusting;
-  const showAdjustmentTimes = usesAttendanceAdjustmentTimes(adjustmentRows);
+
   const adjustmentTimes = getAttendanceAdjustmentTimes(draft, adjustmentRows);
 
   const buildAdjustmentPayload = (row?: AttendanceRegisterRow) => ({
@@ -727,317 +599,6 @@ const AttendanceTrackingScreen = () => {
     setBulkOpen(true);
   };
 
-  const dayColumns: IColumn[] = [
-    {
-      id: 'select',
-      label: '',
-      width: 44,
-      minWidth: 44,
-      align: 'left',
-      isSort: false,
-      isFilter: false,
-      render: (_value, row) => (
-        <Checkbox
-          size="small"
-          disabled={!canEditRows || !row.canEdit}
-          checked={selectedIdSet.has(getDayIdentifier(row as AttendanceRegisterRow))}
-          onChange={(event) => {
-            toggleDaySelection(
-              getDayIdentifier(row as AttendanceRegisterRow),
-              event.target.checked
-            );
-          }}
-        />
-      ),
-    },
-    {
-      id: 'attendanceDate',
-      label: 'Date',
-      width: 120,
-      minWidth: 120,
-      align: 'left',
-      sticky: true,
-      filterType: 'date',
-      isSort: true,
-      isFilter: true,
-      render: (value) => dayjs(value).format('DD MMM YYYY'),
-    },
-    {
-      id: 'status',
-      label: 'Status',
-      filterType: 'enum',
-      enumOptions: ['NotMarked', 'Present', 'HalfDay', 'Absent'].map((value) => ({
-        value,
-        label: statusMeta(value).label,
-      })),
-      filterValue: (value) =>
-        normalizeStatus(typeof value === 'number' ? value : String(value ?? '')),
-      sortValue: (value) =>
-        statusMeta(typeof value === 'number' ? value : String(value ?? '')).label,
-      width: 130,
-      minWidth: 130,
-      sticky: true,
-      stickyPosition: 'right' as const,
-      align: 'left',
-      isSort: true,
-      isFilter: true,
-      render: (value, row) => {
-        const meta = statusMeta(value);
-        const missingPunch = isRegisterMissingPunch(row as AttendanceRegisterRow);
-        return (
-          <Stack direction="column" spacing={0.75} alignItems="center">
-            <Label color={meta.color as any}>{meta.label}</Label>
-            {row.isHoliday && <Label color="default">Holiday</Label>}
-            {missingPunch && <Label color="warning">Missing punch</Label>}
-          </Stack>
-        );
-      },
-    },
-    {
-      id: 'inTime',
-      label: 'In',
-      width: 85,
-      minWidth: 85,
-      align: 'left',
-      filterType: 'string',
-      isSort: true,
-      isFilter: true,
-      render: (value) => toTimeValue(value) || '-',
-    },
-    {
-      id: 'outTime',
-      label: 'Out',
-      width: 90,
-      minWidth: 90,
-      align: 'left',
-      filterType: 'string',
-      isSort: true,
-      isFilter: true,
-      render: (value) => toTimeValue(value) || '-',
-    },
-    {
-      id: 'hoursWorked',
-      label: 'Hours',
-      width: 100,
-      minWidth: 100,
-      align: 'left',
-      filterType: 'number',
-      filterValue: (value) => durationHours(value),
-      sortValue: (value) => durationHours(value),
-      isSort: true,
-      isFilter: true,
-      render: (value) => value || '-',
-    },
-    {
-      id: 'source',
-      label: 'Source',
-      width: 130,
-      minWidth: 130,
-      align: 'left',
-      filterType: 'string',
-      isSort: true,
-      isFilter: true,
-      render: (value, row) => {
-        const dayRow = row as AttendanceRegisterRow;
-        return (
-          <CustomTooltip title={`Mode: ${labelize(dayRow.captureMode)}`} arrow>
-            <span>
-              <Label color={dayRow.source === 'integration' ? 'info' : 'default'}>
-                {labelize(value as string)}
-              </Label>
-            </span>
-          </CustomTooltip>
-        );
-      },
-    },
-    {
-      id: 'remarks',
-      label: 'Remarks',
-      width: 150,
-      minWidth: 150,
-      align: 'left',
-      filterType: 'string',
-      isSort: true,
-      isFilter: true,
-      render: (value) => value || '-',
-    },
-    {
-      id: 'lockInfo',
-      label: 'Lock',
-      width: 110,
-      minWidth: 110,
-      align: 'left',
-      isSort: true,
-      isFilter: true,
-      filterType: 'enum',
-      enumOptions: ['Holiday', 'Not marked', 'Editable', 'Locked'].map((value) => ({
-        label: value,
-        value,
-      })),
-      filterValue: (_value, row) =>
-        row.isHoliday
-          ? 'Holiday'
-          : normalizeStatus(row.status) === 'NotMarked' || !row.isMarked
-            ? 'Not marked'
-            : row.canEdit
-              ? 'Editable'
-              : 'Locked',
-      sortValue: (_value, row) =>
-        row.isHoliday
-          ? 'Holiday'
-          : normalizeStatus(row.status) === 'NotMarked' || !row.isMarked
-            ? 'Not marked'
-            : row.canEdit
-              ? 'Editable'
-              : 'Locked',
-      exportValue: (_value, row) =>
-        row.isHoliday
-          ? 'Holiday'
-          : normalizeStatus(row.status) === 'NotMarked' || !row.isMarked
-            ? 'Not marked'
-            : row.canEdit
-              ? 'Editable'
-              : 'Locked',
-      render: (_value, row) => {
-        const dayRow = row as AttendanceRegisterRow;
-        return dayRow.isHoliday ? (
-          <CustomTooltip title={dayRow.holidayReason || dayRow.lockReason || 'Holiday'} arrow>
-            <span>
-              <Label color="default">Holiday</Label>
-            </span>
-          </CustomTooltip>
-        ) : normalizeStatus(dayRow.status) === 'NotMarked' || !dayRow.isMarked ? (
-          <CustomTooltip
-            title={
-              dayRow.canEdit
-                ? 'Attendance has not been marked. Use Adjust to fill it.'
-                : 'Attendance has not been marked for this day.'
-            }
-            arrow
-          >
-            <span>
-              <Label color="default">Not marked</Label>
-            </span>
-          </CustomTooltip>
-        ) : dayRow.canEdit ? (
-          <Label color="success">Editable</Label>
-        ) : (
-          <CustomTooltip title={dayRow.lockReason || 'Locked'} arrow>
-            <span>
-              <Label color="error">Locked</Label>
-            </span>
-          </CustomTooltip>
-        );
-      },
-    },
-    {
-      excludeFromExport: true,
-      id: 'actions',
-      label: 'Actions',
-      width: 120,
-      minWidth: 120,
-      align: 'left',
-      isSort: false,
-      isFilter: false,
-      render: (_value, row) => {
-        const dayRow = row as AttendanceRegisterRow;
-        return (
-          <CustomTooltip
-            title={
-              dayRow.canEdit
-                ? 'Adjust this day'
-                : normalizeStatus(dayRow.status) === 'NotMarked' || !dayRow.isMarked
-                  ? 'Attendance has not been marked for this day.'
-                  : dayRow.lockReason || 'Locked'
-            }
-            arrow
-          >
-            <span>
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!canEditRows || !dayRow.canEdit}
-                startIcon={<Iconify icon="solar:pen-bold" width={16} />}
-                onClick={() => openEdit(dayRow)}
-              >
-                Adjust
-              </Button>
-            </span>
-          </CustomTooltip>
-        );
-      },
-    },
-  ];
-
-  const renderDailyRows = (group: GroupedAttendanceRegisterRow) => (
-    <Box
-      sx={{
-        height: { xs: 300, sm: 340, md: 380, lg: 420, xl: 460 },
-        minHeight: { xs: 300, sm: 340, md: 380, lg: 420, xl: 460 },
-        ml: 0,
-        width: '100%',
-        maxWidth: '100%',
-        bgcolor: 'background.paper',
-        overflow: 'hidden',
-      }}
-    >
-      <CustomizableTable
-        showColumns
-        showExport
-        showFullScreen
-        exportScope="all"
-        tableId={`hr-attendance-register-days-${group.employeeId || group.employeeCode}`}
-        tableTitle={`Attendance days for ${group.employeeName || group.employeeCode}`}
-        columns={dayColumns}
-        data={group.days || []}
-        rowProps={(row) => ({
-          sx: row.isHoliday
-            ? {
-                bgcolor: 'action.hover',
-                color: 'text.secondary',
-                '& td': { bgcolor: 'action.hover' },
-              }
-            : undefined,
-        })}
-        isLoading={false}
-        isSearch={false}
-        isFilter={false}
-        tableContainerProps={{
-          sx: {
-            height: { xs: 300, sm: 340, md: 380, lg: 420, xl: 460 },
-            maxHeight: { xs: 300, sm: 340, md: 380, lg: 420, xl: 460 },
-            overflowY: 'visible',
-            overflowX: 'auto',
-            '& .simplebar-content-wrapper': {
-              overflowX: 'auto !important',
-              overflowY: 'visible !important',
-            },
-            '& .simplebar-content': {
-              minWidth: '100%',
-            },
-            '& .MuiTable-root': {
-              minWidth: REGISTER_DAY_TABLE_MIN_WIDTH,
-              width: '100%',
-              tableLayout: 'auto',
-              borderSpacing: 0,
-            },
-            '& .MuiTableCell-root': {
-              whiteSpace: 'nowrap',
-              textAlign: 'left',
-            },
-          },
-        }}
-        wrapperProps={{
-          sx: {
-            pt: 0,
-            height: '100%',
-          },
-        }}
-        noDataText="No daily attendance found for this staff member."
-      />
-    </Box>
-  );
-
   const columns: IColumn[] = [
     {
       id: 'select',
@@ -1110,7 +671,15 @@ const AttendanceTrackingScreen = () => {
           </Typography>
         </Stack>
       ),
-      children: (row: any) => renderDailyRows(row),
+      children: (row) => (
+        <AttendanceRegisterDays
+          group={row as GroupedAttendanceRegisterRow}
+          canEditRows={canEditRows}
+          selectedIdSet={selectedIdSet}
+          toggleDaySelection={toggleDaySelection}
+          openEdit={openEdit}
+        />
+      ),
     },
     {
       id: 'present',
@@ -1259,224 +828,24 @@ const AttendanceTrackingScreen = () => {
   ];
 
   const renderAdjustmentDialog = (isBulk: boolean) => (
-    <CustomDialog
+    <AttendanceAdjustmentDialog
       open={isBulk ? bulkOpen : Boolean(editRow)}
-      handleClose={() => {
+      isBulk={isBulk}
+      editableCount={editableSelectedIds.length + editableSelectedEmployeeDates.length}
+      blockedSelectedCount={blockedSelectedCount}
+      savingAdjustment={savingAdjustment}
+      bulkRetryBlocked={bulkRetryBlocked}
+      adjustmentRows={adjustmentRows}
+      adjustmentError={adjustmentError}
+      draft={draft}
+      draftErrors={draftErrors}
+      setDraft={setDraft}
+      setDraftErrors={setDraftErrors}
+      onClose={() => {
         if (!adjustmentInFlight.current) closeDialogs();
       }}
-      title={
-        <Box display="flex" flexDirection="row" gap={1} alignItems="center">
-          <Typography variant="h5">
-            {isBulk ? 'Bulk Adjust Attendance' : 'Adjust Attendance'}
-          </Typography>
-          <CustomTooltip
-            arrow
-            placement="right"
-            sx={{ textAlign: 'justify' }}
-            title={
-              isBulk
-                ? 'Update status, in/out time, remarks, and reason for all selected editable attendance days in one step. Locked rows are skipped automatically.'
-                : 'Update status, in/out time, remarks, and reason for this attendance day. Changes are applied only when the day is editable.'
-            }
-          >
-            <Iconify icon="lucide:info" sx={{ cursor: 'pointer' }} color="info.main" />
-          </CustomTooltip>
-        </Box>
-      }
-      maxWidth="sm"
-    >
-      <DialogScrollContent>
-        <Stack spacing={2} sx={{ pt: 1 }}>
-          <Typography variant="body2" color="text.secondary">
-            {isBulk
-              ? 'Apply one adjustment across selected editable days. Any locked day remains unchanged.'
-              : 'Use this form to correct attendance details for the selected day.'}
-          </Typography>
-          {isBulk && (
-            <Typography variant="body2" color="text.secondary">
-              {editableSelectedIds.length + editableSelectedEmployeeDates.length} editable selected,{' '}
-              {blockedSelectedCount} locked selected.
-            </Typography>
-          )}
-          <ShakingTextField error={false}>
-            <FormControl size="small" fullWidth>
-              <InputLabel>Status</InputLabel>
-              <Select
-                label="Status"
-                disabled={savingAdjustment}
-                value={draft.status}
-                onChange={(event) => {
-                  const nextStatus = event.target.value as RegisterStatus;
-                  setDraft((prev) => ({
-                    ...prev,
-                    status: nextStatus,
-                    ...(nextStatus === 'FullDayLeave' ? { inTime: '', outTime: '' } : {}),
-                  }));
-                  setDraftErrors((prev) => ({
-                    ...prev,
-                    inTime: '',
-                    outTime: '',
-                  }));
-                }}
-              >
-                {STATUS_OPTIONS.map((item) => (
-                  <MenuItem key={item.value} value={item.value}>
-                    {item.label}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          </ShakingTextField>
-          {!showAdjustmentTimes && (
-            <Typography variant="body2" color="text.secondary">
-              Status-only attendance does not record in or out times.
-            </Typography>
-          )}
-          {isBulk &&
-            showAdjustmentTimes &&
-            adjustmentRows.some((row) => row.canEdit && row.captureMode === 'manual_status') && (
-              <Typography variant="body2" color="text.secondary">
-                Times apply only to selected days with time-based attendance. Status-only days keep
-                no punch times.
-              </Typography>
-            )}
-          {showAdjustmentTimes && (
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-              <ShakingTextField error={Boolean(draftErrors.inTime)}>
-                <TimePicker
-                  label="In time"
-                  disabled={savingAdjustment}
-                  value={draft.inTime ? dayjs(`2000-01-01T${draft.inTime}`) : null}
-                  onChange={(newValue) => {
-                    setDraft((prev) => ({
-                      ...prev,
-                      inTime: newValue && newValue.isValid() ? newValue.format('HH:mm') : '',
-                    }));
-                    if (draftErrors.inTime) {
-                      setDraftErrors((prev) => ({ ...prev, inTime: '' }));
-                    }
-                  }}
-                  format="HH:mm"
-                  ampm={false}
-                  viewRenderers={{
-                    hours: renderTimeViewClock,
-                    minutes: renderTimeViewClock,
-                    seconds: renderTimeViewClock,
-                  }}
-                  slotProps={{
-                    textField: {
-                      size: 'small',
-                      fullWidth: true,
-                      error: Boolean(draftErrors.inTime),
-                      helperText: draftErrors.inTime,
-                    },
-                  }}
-                />
-              </ShakingTextField>
-              <ShakingTextField error={Boolean(draftErrors.outTime)}>
-                <TimePicker
-                  label="Out time"
-                  disabled={savingAdjustment}
-                  value={draft.outTime ? dayjs(`2000-01-01T${draft.outTime}`) : null}
-                  onChange={(newValue) => {
-                    setDraft((prev) => ({
-                      ...prev,
-                      outTime: newValue && newValue.isValid() ? newValue.format('HH:mm') : '',
-                    }));
-                    if (draftErrors.outTime) {
-                      setDraftErrors((prev) => ({ ...prev, outTime: '' }));
-                    }
-                  }}
-                  format="HH:mm"
-                  ampm={false}
-                  viewRenderers={{
-                    hours: renderTimeViewClock,
-                    minutes: renderTimeViewClock,
-                    seconds: renderTimeViewClock,
-                  }}
-                  slotProps={{
-                    textField: {
-                      size: 'small',
-                      fullWidth: true,
-                      error: Boolean(draftErrors.outTime),
-                      helperText: draftErrors.outTime,
-                    },
-                  }}
-                />
-              </ShakingTextField>
-            </Stack>
-          )}
-          <ShakingTextField error={Boolean(draftErrors.remarks)}>
-            <TextField
-              size="small"
-              label="Remarks"
-              disabled={savingAdjustment}
-              multiline
-              minRows={2}
-              value={draft.remarks}
-              onChange={(event) => {
-                setDraft((prev) => ({ ...prev, remarks: event.target.value }));
-                if (draftErrors.remarks) {
-                  setDraftErrors((prev) => ({ ...prev, remarks: '' }));
-                }
-              }}
-              fullWidth
-              error={Boolean(draftErrors.remarks)}
-              helperText={draftErrors.remarks}
-            />
-          </ShakingTextField>
-          <ShakingTextField error={Boolean(draftErrors.reason)}>
-            <TextField
-              size="small"
-              label="Reason"
-              disabled={savingAdjustment}
-              value={draft.reason}
-              fullWidth
-              onChange={(event) => {
-                setDraft((prev) => ({ ...prev, reason: event.target.value }));
-                if (draftErrors.reason) {
-                  setDraftErrors((prev) => ({ ...prev, reason: '' }));
-                }
-              }}
-              error={Boolean(draftErrors.reason)}
-              helperText={draftErrors.reason}
-            />
-          </ShakingTextField>
-          {adjustmentError && (
-            <Typography
-              role="alert"
-              variant="body2"
-              color="error.main"
-              sx={{ whiteSpace: 'pre-line' }}
-            >
-              {adjustmentError}
-            </Typography>
-          )}
-        </Stack>
-      </DialogScrollContent>
-      <DialogActions>
-        <Button
-          onClick={() => {
-            if (!adjustmentInFlight.current) closeDialogs();
-          }}
-          disabled={savingAdjustment}
-          size="small"
-          variant="outlined"
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-        >
-          Cancel
-        </Button>
-        <Button
-          variant="contained"
-          size="small"
-          startIcon={<Iconify icon={GlobalIcons.submit} />}
-          disabled={savingAdjustment || (isBulk && bulkRetryBlocked)}
-          onClick={isBulk ? saveBulk : saveInline}
-        >
-          Save
-        </Button>
-      </DialogActions>
-    </CustomDialog>
+      onSave={isBulk ? saveBulk : saveInline}
+    />
   );
 
   return (
