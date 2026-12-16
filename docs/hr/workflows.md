@@ -18,7 +18,7 @@ TL;DR: use this page to connect HR screens, clients, and browser tests.
 
 ## Attendance import history
 
-The [history screen](../../src/screens/hr/biometricAttendance/index.tsx) uses each result's `hasFullBatchScope` and `canDownloadFile` flags from the [import API](../../../Shikshamitra-BE/docs/modules/hr/api.md).
+The [history screen](../../src/screens/hr/biometricAttendance/index.tsx) uses each result's `hasFullBatchScope` and `canDownloadFile` flags from the [import API](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/api.md).
 View Details remains available on mixed batches and shows only the staff rows the server returns.
 The lock column shows a read-only status when a change is unavailable.
 View-only staff can download permitted files and reports.
