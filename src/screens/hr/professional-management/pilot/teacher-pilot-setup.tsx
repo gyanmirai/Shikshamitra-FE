@@ -29,6 +29,10 @@ function CohortForm({ owner, cohort, cpd, close }: {
 }) {
   const years = useGetTeacherPilotYearsQuery(owner, freshPilotQuery);
   const initialYear = cohort?.academicYearId;
+  const yearOptions = (years.currentData ?? []).map(({ id, name }) => ({ value: id, label: name }));
+  if (initialYear && !yearOptions.some((year) => year.value === initialYear)) {
+    yearOptions.unshift({ value: initialYear, label: 'Current cohort year' });
+  }
   const [search, setSearch] = useState('');
   const [write] = useWriteTeacherPilotMutation();
   const staff = useGetTeacherPilotStaffQuery(initialYear && cpd
@@ -39,8 +43,7 @@ function CohortForm({ owner, cohort, cpd, close }: {
   }
   const fields: PilotField[] = [
     { name: 'name', label: 'Cohort name', required: true, maxLength: 160 },
-    { name: 'academicYearId', label: 'Academic year', required: true,
-      options: (years.currentData ?? []).map(({ id, name }) => ({ value: id, label: name })) },
+    { name: 'academicYearId', label: 'Academic year', required: true, options: yearOptions },
     ...[
       ['startsOn', 'Coaching start date'], ['endsOn', 'Coaching end date'],
       ['cpdStartsOn', 'CPD reporting start date'], ['cpdEndsOn', 'CPD reporting end date'],

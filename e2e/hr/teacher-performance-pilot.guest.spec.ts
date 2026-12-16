@@ -188,6 +188,10 @@ test('school, teacher, and mentor complete the pilot against PostgreSQL', async 
     tenant: string; today: string; teacher: { user: string }; mentor: { user: string };
   };
   const teacher = await browser.newPage({ baseURL });
+  const yearWarnings: string[] = [];
+  mentor.on('console', (entry) => {
+    if (/out-of-range value.*academicYearId/.test(entry.text())) yearWarnings.push(entry.text());
+  });
   const gujaratiPrompt = 'એક ફેરફાર અજમાવો';
   const goal = 'Try one exit ticket';
   const observation = 'Students had time to reflect';
@@ -218,6 +222,8 @@ test('school, teacher, and mentor complete the pilot against PostgreSQL', async 
 
     await mentor.getByRole('button', { name: 'Edit cohort' }).click();
     const edit = mentor.getByRole('dialog', { name: 'Edit Pilot Cohort' });
+    await expect(edit.getByRole('combobox', { name: 'Academic year' })).toContainText('Pilot year');
+    expect(yearWarnings).toEqual([]);
     await pick(mentor, edit, 'Worksheet officer', /Mentor Fixture/);
     await edit.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(edit).toBeHidden();

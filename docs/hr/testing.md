@@ -145,6 +145,8 @@ Run the payroll overview, `use-payroll-month` and `use-payroll-preview-run` comp
 They cover month parsing and navigation, removal of obsolete preview/page context, read-only status refresh, failed reads, late refresh responses, safe blocker messages and existing document protections.
 
 Run `node node_modules/@playwright/test/cli.js test --config e2e/hr/payroll-overview.config.ts` for the synthetic local browser workflow.
+Verify one submission across a lost response and reload, isolation between operators and schools, and recovery when the register is current but no receipt exists.
+Run `payroll-lock-receipt.test.ts` for malformed, restricted and missing tab storage.
 The fixture mounts production overview, preview queries and monthly payslips with an isolated local API.
 It covers month-preserving links and breadcrumbs, reload/back navigation, no new calculation on status refresh, failed-read recovery, readable blockers, keyboard month changes and containment at 390, 768 and 1440 pixels in both themes.
 It does not establish authenticated tenant access, payroll locking, real payment or email delivery acceptance.

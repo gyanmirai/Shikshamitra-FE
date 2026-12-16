@@ -3,7 +3,7 @@ module: hr
 domain: routes
 content_type: Reference
 status: canonical
-updated_on: 2026-12-15
+updated_on: 2026-12-16
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -94,7 +94,7 @@ These routes require source verification before product claims:
 | Route                     | Status                                                             |
 | ------------------------- | ------------------------------------------------------------------ |
 | `/hr/events-holidays`     | Page exists, but HR menu visibility may be commented               |
-| `/hr/payroll/setting/tds` | Page exists, but menu activation is partial                        |
+| `/hr/payroll/setting/tds` | Inactive setup destination with no staff lookup or writes. The register link requires both payslip and report View. |
 | `/hr/training`            | Legacy or unconfirmed ownership                                    |
 | `/hr/performance`         | Prefer professional-management routes unless menu proves otherwise |
 

@@ -760,6 +760,80 @@ test('retries the exact lock when no receipt exists after a connection failure',
   expect(attempts[1]).toEqual(attempts[0]);
 });
 
+test('recovers a lock receipt after a reload without storing payroll details or repeating issuance', async ({ page }) => {
+  const base = '/hr/payroll/run-payroll?month=2026-09&previewRunId=run-1';
+  const attempts: string[] = [];
+  const reads: string[] = [];
+  await page.route('**/api/payroll/run', async (route) => {
+    attempts.push(route.request().postDataJSON().operationId);
+    await route.abort('failed');
+  });
+  await page.route('**/api/payroll/run/locks/*', async (route) => {
+    reads.push(route.request().url().split('/').pop()!);
+    if (reads.length === 1) await route.fulfill({ status: 404 });
+    else await route.fulfill({
+      json: { employeesProcessed: 1, employeesFailed: 0, message: 'Payroll locked.' },
+    });
+  });
+  await page.goto(`${base}&actor=section-hr`);
+  await page.getByRole('checkbox', { name: 'Select payroll for Asha Rao' }).check();
+  await page.getByRole('button', { name: 'Lock Reviewed', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Lock Reviewed Payroll Rows' })
+    .getByRole('button', { name: /Yes, lock reviewed|Lock reviewed payroll/ }).click();
+  const check = page.getByRole('button', { name: 'Check lock result' });
+  await expect(check).toBeEnabled();
+  await page.reload();
+  await expect(check).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Retry same lock' })).toHaveCount(0);
+  const stored = await page.evaluate(() => JSON.stringify(sessionStorage));
+  expect(stored).toContain(attempts[0]);
+  expect(stored).not.toMatch(/fixture-staff|Asha Rao|overrideReason|employeeIds|run-1/i);
+  const expectNoReceipt = async (query: string) => {
+    await page.goto(base + query);
+    await expect(page.getByRole('row', { name: /Asha Rao/ })).toBeVisible();
+    await expect(check).toHaveCount(0);
+  };
+  await expectNoReceipt('&actor=principal');
+  await expectNoReceipt('&actor=section-hr&school=other');
+  await page.goto(`${base}&actor=section-hr`);
+  await check.click();
+  await expect(check).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('row', { name: /Asha Rao/ })).toBeVisible();
+  await expect(check).toHaveCount(0);
+  expect(attempts).toHaveLength(1);
+  expect(reads).toEqual([attempts[0], attempts[0]]);
+});
+
+test('only clears a restored reminder after a missing receipt and fresh register check', async ({ page }) => {
+  let status = 503;
+  let posts = 0;
+  await page.route('**/api/payroll/run', async (route) => {
+    posts += 1;
+    await route.abort('failed');
+  });
+  await page.route('**/api/payroll/run/locks/*', (route) => route.fulfill({ status }));
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&previewRunId=run-1&actor=section-hr');
+  await page.getByRole('checkbox', { name: 'Select payroll for Asha Rao' }).check();
+  await page.getByRole('button', { name: 'Lock Reviewed', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Lock Reviewed Payroll Rows' })
+    .getByRole('button', { name: /Yes, lock reviewed|Lock reviewed payroll/ }).click();
+  const check = page.getByRole('button', { name: 'Check lock result' });
+  const dismiss = page.getByRole('button', { name: 'Clear local reminder' });
+  await expect(check).toBeEnabled();
+  await page.reload();
+  await expect(page.getByRole('row', { name: /Asha Rao/ })).toBeVisible();
+  await check.click();
+  await expect(check).toBeEnabled();
+  await expect(dismiss).toHaveCount(0);
+  status = 404;
+  await check.click();
+  await dismiss.click();
+  await expect(check).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'Select payroll for Asha Rao' })).not.toBeChecked();
+  expect(posts).toBe(1);
+});
+
 test('routes section payroll for review and requires an HR override after return', async ({ page }) => {
   const workbench = '/hr/payroll/run-payroll?month=2026-09&previewRunId=run-1';
   await page.goto('/hr/payroll/setting/approval-workflow?actor=manager');
