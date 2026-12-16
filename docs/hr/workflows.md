@@ -3,7 +3,7 @@ module: hr
 domain: workflows
 content_type: Reference
 status: canonical
-updated_on: 2026-12-13
+updated_on: 2026-12-15
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -15,6 +15,15 @@ Open Archive from an eligible ESIC policy. The confirmation loads a fresh depend
 # Trace HR frontend workflows
 
 TL;DR: use this page to connect HR screens, clients, and browser tests.
+
+## Attendance import history
+
+The [history screen](../../src/screens/hr/biometricAttendance/index.tsx) uses each result's `hasFullBatchScope` and `canDownloadFile` flags from the [import API](../../../Shikshamitra-BE/docs/modules/hr/api.md).
+View Details remains available on mixed batches and shows only the staff rows the server returns.
+The lock column shows a read-only status when a change is unavailable.
+View-only staff can download permitted files and reports.
+Upload and row edits require the Biometric Attendance Add grant, and only confirmed, unlocked batches accept row edits.
+The [browser suite](../../e2e/hr/hr-attendance-import.guest.spec.ts) covers mixed batches, view-only actions, preview and recovery.
 Backend workflow rules are canonical in `https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/workflows.md`.
 
 ## Core workflows
