@@ -4,9 +4,14 @@ import { login, prepare, snapshot, fixtureApi, expectHealthy } from './academic-
 
 const tag = ['@module-academic', '@submodule-notifications', '@regression', '@responsive', '@accessibility'];
 
-test('keeps the notification workspace usable without a passive queue warning', { tag }, async ({ page, request }) => {
+test('keeps the workspace usable with incomplete toast preferences and paused delivery', { tag }, async ({ page, request }) => {
   await request.post(`${fixtureApi}/fixture/reset`, { data: { visited: true, notificationRules: true } });
   await prepare(page, request);
+  let preferenceRequests = 0;
+  await page.route('**/api/me/preferences', async (route) => {
+    preferenceRequests += 1;
+    await route.fulfill({ json: { items: [], totalCount: 0 } });
+  });
   await login(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route('**/api/academic/notifications/catalogue', async (route) => {
@@ -19,6 +24,7 @@ test('keeps the notification workspace usable without a passive queue warning', 
   });
   await page.goto('/academic/notification?category=learning');
   const notice = page.getByText(/Notification processing is paused/);
+  await expect.poll(() => preferenceRequests).toBeGreaterThan(0);
   await expect(page.getByRole('button', { name: 'Configure Homework published' })).toBeEnabled();
   await expect(notice).toHaveCount(0);
   await expectHealthy(page);
@@ -401,6 +407,21 @@ test('shows scoped delivery evidence and filters unknown acceptance on a phone',
   await expect(table.getByText('Delivered', { exact: true })).toHaveCount(0);
   await expect(table.getByText('Smtp acceptance unknown', { exact: true })).toBeVisible();
   await expectHealthy(page);
+
+  const operation = new URL(page.url()).searchParams.get('operation');
+  expect(operation).toBeTruthy();
+  await page.goto(`/academic/notification?operation=${operation}`);
+  const historyTab = page.getByRole('tab', { name: 'Delivery History' });
+  await expect(historyTab).toHaveAttribute('aria-selected', 'true');
+  await expect(table.getByText('Acceptance unknown', { exact: true })).toBeVisible();
+
+  const rulesTab = page.getByRole('tab', { name: 'Rules', exact: true });
+  await rulesTab.click();
+  await expect(rulesTab).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('table', { name: 'Academic notification rules table' })).toBeVisible();
+  await historyTab.click();
+  await expect(table).toBeVisible();
+  await expectHealthy(page);
 });
 
 test('confirms a retry for the exact rejected email attempt and refreshes queued status', { tag }, async ({ page, request }) => {
@@ -502,6 +523,7 @@ test('reports a personal unread count and keeps read and acknowledge actions dis
   await open.click();
   const drawer = page.getByRole('dialog', { name: 'Notifications' });
   await expect(drawer.getByRole('heading', { name: 'Homework notice' })).toBeVisible();
+  await drawer.getByRole('button', { name: 'Homework notice', exact: true }).click();
   await expect(drawer.getByRole('link', { name: 'Open record' })).toHaveAttribute('href', '/academic/dashboard');
   await drawer.getByRole('button', { name: 'Mark as read' }).click();
   await expect(drawer.getByRole('button', { name: 'Mark as read' })).toHaveCount(0);

@@ -172,7 +172,7 @@ scenarios:
   - id: ACM-NOTIFICATION-DELIVERY-HISTORY-001
     module: Academic
     submodule: Notification
-    title: Staff can find an automatic notification in Delivery History, open its attempts and filter by acceptance status on a phone
+    title: Staff can open an operation from Delivery History or a direct operation link, then filter its attempts on a phone
     risk: high
     priority: P1
     type: [functional, regression, responsive, accessibility]
@@ -186,7 +186,7 @@ scenarios:
   - id: ACM-NOTIFICATION-INBOX-001
     module: Academic
     submodule: Notification
-    title: Signed-in users view their own unread count and independently read and acknowledge a notification
+    title: Signed-in users expand a notification and independently read and acknowledge it
     risk: high
     priority: P1
     type: [functional, regression, responsive, accessibility]
@@ -228,7 +228,7 @@ scenarios:
   - id: ACM-NOTIFICATIONS-QUEUE-STATUS-001
     module: Academic
     submodule: Notifications
-    title: Rules, Templates and Delivery History stay usable without a workspace banner while notification processing is paused
+    title: Rules, Templates and Delivery History stay usable with incomplete toast preferences and paused notification processing
     risk: medium
     priority: P1
     type: [functional, regression, responsive, accessibility]
@@ -242,7 +242,7 @@ scenarios:
   - id: ACM-NOTIFICATIONS-WEB-PUSH-001
     module: Academic
     submodule: Browser Notifications
-    title: Browser notifications require an explicit device opt-in and detach when turned off
+    title: Notification Preferences requires an explicit browser opt-in and detaches the device when turned off
     risk: high
     priority: P1
     type: [functional, regression, responsive, accessibility]
@@ -256,7 +256,7 @@ scenarios:
   - id: ACM-NOTIFICATIONS-WEB-PUSH-002
     module: Academic
     submodule: Browser Notifications
-    title: The bell checks enrollment and allows recovery after a subscription expires
+    title: Notification Preferences checks enrollment and allows recovery after a subscription expires
     risk: high
     priority: P1
     type: [functional, regression, responsive, accessibility]
