@@ -56,27 +56,66 @@ describe('create route setup', () => {
     ).toBeUndefined();
   });
 
-  it('requires both endpoints and accepts an omitted description', async () => {
+  it('requires the selected direction’s endpoints and accepts an omitted description', async () => {
     const values = buildRouteSetupValues();
     await expect(
       routeSetupSchema(0).validate({
         ...values,
         routeName: 'Adajan',
         routeCode: 'TR-1',
-        startPoint: ' ',
-        endPoint: 'School',
+        routeEndpoints: { pickupEnd: { source: 'School' } },
       })
-    ).rejects.toMatchObject({ path: 'startPoint' });
+    ).rejects.toMatchObject({ path: 'routeEndpoints.pickupStart' });
     await expect(
       routeSetupSchema(0).validate({
         ...values,
         routeName: 'Adajan',
         routeCode: 'TR-1',
-        startPoint: 'Circle',
-        endPoint: 'School',
+        direction: 'Drop',
+        routeEndpoints: {
+          dropStart: { source: 'School' },
+          dropEnd: { source: 'Map', placeId: 'place-1' },
+        },
         description: undefined,
       })
     ).resolves.toMatchObject({ description: '' });
+  });
+
+  it('restores independent endpoints and does not fill a missing endpoint from the opposite trip', async () => {
+    const values = buildRouteSetupValues({
+      routeName: 'Adajan',
+      routeCode: 'TR-1',
+      startPoint: 'Legacy circle',
+      endPoint: 'Legacy gate',
+      serviceDirection: 'Both',
+      routeEndpoints: {
+        pickupStart: { source: 'Stop', stopId: 'a', label: 'Circle' },
+        pickupEnd: { source: 'School', label: 'School bus gate' },
+        dropStart: { source: 'Stop', stopId: 'b', label: 'Library Gate' },
+      },
+    });
+    expect(values.routeEndpoints.dropStart).toMatchObject({ source: 'Stop', stopId: 'b' });
+    await expect(routeSetupSchema(0).validate(values)).rejects.toMatchObject({
+      path: 'routeEndpoints.dropEnd',
+    });
+  });
+
+  it('allows one school endpoint per direction and reports two school endpoints in the same direction', async () => {
+    const school = { source: 'School' } as const;
+    const stop = { source: 'Stop', stopId: 'stop-1' } as const;
+    const values = buildRouteSetupValues({
+      routeName: 'School Loop',
+      routeCode: 'TR-2',
+      serviceDirection: 'Both',
+      routeEndpoints: { pickupStart: school, pickupEnd: stop, dropStart: stop, dropEnd: school },
+    });
+    await expect(routeSetupSchema(0).validate(values)).resolves.toBeDefined();
+    await expect(
+      routeSetupSchema(0).validate({
+        ...values,
+        routeEndpoints: { ...values.routeEndpoints, dropStart: school },
+      })
+    ).rejects.toMatchObject({ path: 'routeEndpoints.dropEnd' });
   });
 
   it('defaults to pickup order in Pickup and reverse order in Drop', () => {

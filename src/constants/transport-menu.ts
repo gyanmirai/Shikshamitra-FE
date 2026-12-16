@@ -23,6 +23,7 @@ export const transportPaths = {
     fuelType: '/transport/settings/fuelType',
     feeConfiguration: '/transport/settings/feeConfiguration',
     zoneAreaConfiguration: '/transport/settings/zoneAreaConfiguration',
+    schoolLocation: '/transport/settings/school-location',
   },
 };
 
@@ -44,12 +45,18 @@ export const transportPermissions = {
     fuelType: `${defaultTransportPermissionName}Settings.FuelType`,
     feeConfiguration: `${defaultTransportPermissionName}Settings.FeeConfiguration`,
     zoneAreaConfiguration: `${defaultTransportPermissionName}Settings.ZoneAreaConfiguration`,
+    schoolLocation: `${defaultTransportPermissionName}Settings.SchoolLocation`,
   },
 };
 
 export const transportPricingModelPermissions = {
   view: `${transportPermissions.settings.feeConfiguration}.View`,
   write: `${transportPermissions.settings.feeConfiguration}.Add`,
+} as const;
+
+export const transportSchoolLocationPermissions = {
+  view: `${transportPermissions.settings.schoolLocation}.View`,
+  write: `${transportPermissions.settings.schoolLocation}.Add`,
 } as const;
 
 export const registerVehiclePermission = `${defaultTransportPermissionName}VehicleManagement.Add`;
@@ -106,6 +113,13 @@ export const transportOtherSettingsTasks = [
     shortcutKeyName: 'Alt+T+S+6',
     permissionName: transportPermissions.settings.zoneAreaConfiguration,
     icon: menuIconView('mdi:map-legend'),
+  },
+  {
+    title: 'School Location',
+    path: transportPaths.settings.schoolLocation,
+    _action: 'school-location',
+    permissionName: transportSchoolLocationPermissions.view,
+    icon: menuIconView('mdi:map-marker-outline'),
   },
 ];
 

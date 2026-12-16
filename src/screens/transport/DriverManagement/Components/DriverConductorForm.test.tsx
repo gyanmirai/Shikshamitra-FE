@@ -170,6 +170,39 @@ it('saves an existing conductor with missing documents and skips driver-only fie
   expect(requests.upload).not.toHaveBeenCalled();
 });
 
+it('clears the employee and documents when the role changes and searches within the new role', async () => {
+  renderWithProviders(<DriverConductorForm onClose={vi.fn()} />);
+
+  const role = screen.getByRole('combobox', { name: /role/i });
+  const chooseEmployee = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Arjun' }));
+  chooseEmployee();
+  await screen.findByText('On file');
+  expect(requests.search).toHaveBeenLastCalledWith(expect.objectContaining({ role: 0 }), true);
+  expect(requests.documentsScope).toHaveBeenLastCalledWith(
+    expect.objectContaining({ employeeId: employee.id, role: 0 })
+  );
+  fireEvent.change(screen.getByLabelText(/Licence number/), { target: { value: 'DL-128' } });
+
+  fireEvent.mouseDown(role);
+  fireEvent.click(await screen.findByRole('option', { name: 'Conductor' }));
+
+  await waitFor(() => expect(screen.queryByText('On file')).not.toBeInTheDocument());
+  expect(screen.queryByLabelText(/Licence number/)).not.toBeInTheDocument();
+  expect(requests.documentsScope).toHaveBeenLastCalledWith(expect.any(Symbol));
+  requests.search.mockReturnValue({
+    unwrap: async () => ({
+      data: [{ id: 'conductor-1', label: 'Conductor', value: 'conductor-1' }],
+    }),
+  });
+  chooseEmployee();
+  await screen.findByText('On file');
+  expect(requests.search).toHaveBeenLastCalledWith(expect.objectContaining({ role: 1 }), true);
+  expect(requests.documentsScope).toHaveBeenLastCalledWith(
+    expect.objectContaining({ employeeId: 'conductor-1', role: 1 })
+  );
+});
+
 it('blocks a manually entered expiry before the school date', async () => {
   renderWithProviders(<DriverConductorForm onClose={vi.fn()} />);
   fireEvent.click(screen.getByRole('button', { name: 'Choose Arjun' }));

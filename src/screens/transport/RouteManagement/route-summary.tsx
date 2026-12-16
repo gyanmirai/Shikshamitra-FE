@@ -7,6 +7,12 @@ import { Box, Stack, Button, Typography } from '@mui/material';
 import { FormSectionCard } from 'src/components/form-section-card';
 
 import { operatingDays } from './scheduled-trip-drawer';
+import { getSetupDirections } from './route-setup-model';
+import { routeEndpointPairs } from './route-endpoints-model';
+import { useRouteEndpointLabel } from './route-endpoint-label';
+
+import type { RouteServiceDirection } from './route-planning-model';
+import type { RouteEndpoint, RouteEndpoints } from './route-endpoints-model';
 
 export type RouteSummarySection = 'details' | 'stops' | 'schedules';
 
@@ -31,6 +37,8 @@ interface RouteSummaryProps {
     startPoint?: string | null;
     endPoint?: string | null;
     description?: string | null;
+    routeEndpoints?: RouteEndpoints | null;
+    serviceDirection?: RouteServiceDirection | null;
   };
   stops: readonly { id: string; name: string }[];
   trips: readonly RouteSummaryTrip[];
@@ -70,6 +78,65 @@ function formatVehicle({ vehicleName, vehicleNumber, vehicleAssigned }: RouteSum
   return name || number || (vehicleAssigned ? 'Vehicle assigned' : 'Vehicle unassigned');
 }
 
+function EndpointName({
+  endpoint,
+  fallback,
+}: {
+  endpoint?: RouteEndpoint | null;
+  fallback: string;
+}) {
+  const label = useRouteEndpointLabel(endpoint);
+  return (
+    <Typography variant="body2">
+      {label || fallback}
+      {endpoint?.source === 'Map' && label && label !== 'Google Maps location' && (
+        <Typography
+          component="span"
+          variant="caption"
+          color="text.secondary"
+          sx={{ ml: 0.75 }}
+          translate="no"
+        >
+          Google Maps
+        </Typography>
+      )}
+    </Typography>
+  );
+}
+
+function EndpointSummary({
+  start,
+  end,
+  direction,
+}: {
+  start?: RouteEndpoint | null;
+  end?: RouteEndpoint | null;
+  direction?: string;
+}) {
+  return (
+    <Stack
+      role={direction ? 'group' : undefined}
+      aria-label={direction ? `${direction} endpoints` : undefined}
+      direction="row"
+      spacing={0.75}
+      alignItems="center"
+      useFlexGap
+      flexWrap="wrap"
+    >
+      {direction && <Typography variant="subtitle2">{direction}</Typography>}
+      <EndpointName endpoint={start} fallback="Start point pending" />
+      <Iconify
+        icon={GlobalIcons.arrowRight}
+        role="img"
+        aria-label="to"
+        width={16}
+        sx={{ color: 'text.secondary' }}
+      />
+      <EndpointName endpoint={end} fallback="End point pending" />
+    </Stack>
+  );
+}
+
 export function RouteSummary({ details, stops, trips, farePending, onEdit }: RouteSummaryProps) {
   function editAction(section: RouteSummarySection, label: string) {
     return (
@@ -92,7 +159,7 @@ export function RouteSummary({ details, stops, trips, farePending, onEdit }: Rou
       <FormSectionCard
         title="Route Summary"
         icon={GlobalIcons.transportRoute}
-        descriptionTooltip="Review the route identity and the start and end points in the pickup direction."
+        descriptionTooltip="Review the route identity and the start and end points for its services."
         action={editAction('details', 'Edit details')}
         contentSpacing={1.5}
       >
@@ -106,21 +173,24 @@ export function RouteSummary({ details, stops, trips, farePending, onEdit }: Rou
             </Typography>
             {farePending && <Label color="warning">Fare pending</Label>}
           </Stack>
-          <Stack direction="row" spacing={0.75} alignItems="center" useFlexGap flexWrap="wrap">
-            <Typography variant="body2">
-              {details.startPoint?.trim() || 'Start point pending'}
-            </Typography>
-            <Iconify
-              icon={GlobalIcons.arrowRight}
-              role="img"
-              aria-label="to"
-              width={16}
-              sx={{ color: 'text.secondary' }}
+          {details.routeEndpoints && details.serviceDirection ? (
+            getSetupDirections(details.serviceDirection).map((direction) => {
+              const [start, end] = routeEndpointPairs[direction];
+              return (
+                <EndpointSummary
+                  key={direction}
+                  direction={direction}
+                  start={details.routeEndpoints?.[start]}
+                  end={details.routeEndpoints?.[end]}
+                />
+              );
+            })
+          ) : (
+            <EndpointSummary
+              start={{ source: 'Legacy', label: details.startPoint }}
+              end={{ source: 'Legacy', label: details.endPoint }}
             />
-            <Typography variant="body2">
-              {details.endPoint?.trim() || 'End point pending'}
-            </Typography>
-          </Stack>
+          )}
           {details.description?.trim() && (
             <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'pre-line' }}>
               {details.description.trim()}

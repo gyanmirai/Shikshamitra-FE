@@ -4,12 +4,18 @@ import dayjs from 'dayjs';
 import * as yup from 'yup';
 
 import {
+  routeEndpointsSchema,
+  restoreRouteEndpoints,
+  buildRouteEndpointPayload,
+} from './route-endpoints-model';
+import {
   buildTripPayload,
   createTripValues,
   routeDetailsSchema,
   scheduledTripSchema,
 } from './route-planning-model';
 
+import type { RouteEndpoints } from './route-endpoints-model';
 import type {
   RoutePlan,
   TripValues,
@@ -44,6 +50,7 @@ export const setupDetailsSchema = routeDetailsSchema.shape({
 export type SetupDetails = yup.InferType<typeof setupDetailsSchema>;
 export type SetupTrip = TripValues & { customStopOrder: boolean };
 export type RouteSetupValues = SetupDetails & {
+  routeEndpoints: RouteEndpoints;
   stops: PlanningStop[];
   direction: RouteServiceDirection;
   pickup: SetupTrip;
@@ -51,9 +58,18 @@ export type RouteSetupValues = SetupDetails & {
 };
 
 export type StoredSetupRoute = Partial<SetupDetails> & {
+  routeEndpoints?: RouteEndpoints | null;
   stopData?: PlanningStop[];
   serviceDirection?: RouteServiceDirection | null;
+  routeType?: string;
+  distance?: number;
+  duration?: string | null;
+  status?: number | string;
+  pickupSchedule?: LegacyRouteSchedule | null;
+  dropoffSchedule?: LegacyRouteSchedule | null;
 };
+
+type LegacyRouteSchedule = { startTime: string | null; endTime: string | null };
 
 export type RouteStopPricing = {
   feePeriod: PricingFeePeriod;
@@ -110,7 +126,15 @@ const serviceDirectionSchema = yup.object({
     .oneOf(['Pickup', 'Drop', 'Both'])
     .required('Select a service direction.'),
 });
-const setupStepDetailsSchema = setupDetailsSchema.concat(serviceDirectionSchema);
+const setupStepDetailsSchema = routeDetailsSchema.concat(serviceDirectionSchema).shape({
+  routeEndpoints: yup
+    .mixed<RouteEndpoints>()
+    .when('direction', ([direction], schema) =>
+      direction === 'Pickup' || direction === 'Drop' || direction === 'Both'
+        ? routeEndpointsSchema(direction)
+        : schema
+    ),
+});
 const scheduleSchema = serviceDirectionSchema.shape({
   pickup: yup.mixed().when('direction', {
     is: (direction: RouteSetupValues['direction']) =>
@@ -124,12 +148,36 @@ const scheduleSchema = serviceDirectionSchema.shape({
 });
 
 const reviewSchema = setupStepDetailsSchema.concat(assignStopsSchema).concat(scheduleSchema);
+const savedStopsSchema = yup.object({
+  stops: yup.array().max(100, 'Assign up to 100 stops.').required(),
+});
+const editReviewSchema = setupStepDetailsSchema.concat(savedStopsSchema);
+const legacyReviewSchema = setupDetailsSchema.concat(savedStopsSchema);
 
-export function routeSetupSchema(step: number) {
+export type ExistingRouteEditMode = 'edit' | 'legacy-edit';
+
+export function routeSetupSchema(step: number, editMode?: ExistingRouteEditMode) {
+  if (editMode) {
+    if (step === 0) return editMode === 'legacy-edit' ? setupDetailsSchema : setupStepDetailsSchema;
+    if (step === 1) return savedStopsSchema;
+    if (step === 2) return yup.object();
+    return editMode === 'legacy-edit' ? legacyReviewSchema : editReviewSchema;
+  }
   if (step === 0) return setupStepDetailsSchema;
   if (step === 1) return assignStopsSchema;
   if (step === 2) return scheduleSchema;
   return reviewSchema;
+}
+
+export function setupRouteDetailsPayload(values: RouteSetupValues) {
+  const { routeName, routeCode, description } = routeDetailsSchema.cast(values);
+  return {
+    routeName,
+    routeCode,
+    description,
+    serviceDirection: values.direction,
+    routeEndpoints: buildRouteEndpointPayload(values.direction, values.routeEndpoints),
+  };
 }
 
 export function setupTripKey(direction: SetupDirection): 'pickup' | 'drop' {
@@ -189,6 +237,21 @@ function initialTrip(direction: SetupDirection, stops: PlanningStop[], saved?: S
   };
 }
 
+function initialServiceDirection(
+  route: StoredSetupRoute | undefined,
+  pickup: ScheduledTrip | undefined,
+  drop: ScheduledTrip | undefined
+): RouteServiceDirection {
+  if (route?.serviceDirection) return route.serviceDirection;
+  if (pickup && drop) return 'Both';
+  if (pickup) return 'Pickup';
+  if (drop) return 'Drop';
+  const legacyType = route?.routeType?.toLowerCase();
+  if (legacyType === 'both') return 'Both';
+  if (legacyType === 'drop') return 'Drop';
+  return 'Pickup';
+}
+
 export function buildRouteSetupValues(
   route?: StoredSetupRoute,
   trips: ScheduledTrip[] = []
@@ -201,9 +264,10 @@ export function buildRouteSetupValues(
     routeCode: route?.routeCode ?? '',
     startPoint: route?.startPoint ?? '',
     endPoint: route?.endPoint ?? '',
+    routeEndpoints: restoreRouteEndpoints(route),
     description: route?.description ?? '',
     stops,
-    direction: route?.serviceDirection ?? (pickup && drop ? 'Both' : drop ? 'Drop' : 'Pickup'),
+    direction: initialServiceDirection(route, pickup, drop),
     pickup: initialTrip('Pickup', stops, pickup),
     drop: initialTrip('Drop', stops, drop),
   };

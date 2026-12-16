@@ -10,7 +10,7 @@ import { ThemeProvider } from 'src/theme/theme-provider';
 import { ProgressBar } from 'src/components/progress-bar';
 import { detectSettings } from 'src/components/settings/server';
 import KeyboardShortcut from 'src/components/keyboard-shortcut';
-import InitColorSchemeScript from '@mui/material/InitColorSchemeScript';
+import { ColorSchemeScript } from 'src/theme/color-scheme-script';
 import { NotificationDialogHost } from 'src/components/toast/notification-dialog';
 import { ToastPreferencesProvider } from 'src/components/toast/toast-preferences-provider';
 import { SettingsDrawer, defaultSettings, SettingsProvider } from 'src/components/settings';
@@ -43,11 +43,7 @@ export default async function RootLayout({ children }: Props) {
   return (
     <html lang="en" suppressHydrationWarning>
       <body>
-        <InitColorSchemeScript
-          attribute="data"
-          modeStorageKey="theme-mode"
-          defaultMode={defaultSettings.colorScheme}
-        />
+        <ColorSchemeScript />
         <NextAuthSessionProvider>
           <ReduxProvider>
             <KeyboardShortcut />

@@ -9,6 +9,7 @@ const requests = vi.hoisted(() => ({
   getPlan: vi.fn(),
   createDraft: vi.fn(),
   updateDraft: vi.fn(),
+  updateLegacy: vi.fn(),
   assignStops: vi.fn(),
   saveTrip: vi.fn(),
   removeTrip: vi.fn(),
@@ -17,6 +18,7 @@ const requests = vi.hoisted(() => ({
 vi.mock('src/redux/transport/vehicle-management/route-management-api', () => ({
   useLazyGetRoutesQuery: () => [requests.getRoutes],
   useAssignStopsToRouteMutation: () => [requests.assignStops],
+  useUpdateRouteMutation: () => [requests.updateLegacy],
 }));
 
 vi.mock('src/redux/transport/vehicle-management/route-planning-api', () => ({
@@ -37,10 +39,70 @@ const details = {
   description: '',
 };
 
+const savedEndpoints = {
+  pickupStart: { source: 'Stop', stopId: 'stop-1', label: 'Circle' },
+  pickupEnd: { source: 'School', label: 'School bus gate' },
+  dropStart: { source: 'Map', placeId: 'place-2', label: 'Google Maps location' },
+  dropEnd: { source: 'Stop', stopId: 'stop-1', label: 'Circle' },
+} as const;
+
+it('edits saved route details without rewriting or deleting existing trip schedules', async () => {
+  requests.updateDraft.mockReturnValue({ unwrap: () => Promise.resolve({ id: 'active-route' }) });
+  const route = { ...details, serviceDirection: 'Both' as const, routeEndpoints: savedEndpoints };
+  const values = { ...buildRouteSetupValues(route), routeName: 'Adajan updated' };
+  const { result } = renderHook(() =>
+    useRouteSetupSave('medium-1', 'active-route', undefined, { route, mode: 'edit' })
+  );
+
+  await expect(result.current.persistStep(0, values)).resolves.toBe('active-route');
+  await result.current.persistStep(2, values);
+  expect(requests.updateDraft).toHaveBeenCalledExactlyOnceWith({
+    routeId: 'active-route',
+    academicMediumId: 'medium-1',
+    body: { routeName: 'Adajan updated', routeCode: details.routeCode, description: '' },
+  });
+  expect(requests.saveTrip).not.toHaveBeenCalled();
+  expect(requests.removeTrip).not.toHaveBeenCalled();
+});
+
+it('preserves legacy timings and route settings when a legacy editor updates the name', async () => {
+  requests.updateLegacy.mockReturnValue({ unwrap: () => Promise.resolve({ id: 'legacy-route' }) });
+  const pickupSchedule = {
+    startTime: '2026-01-01T07:00:00+00:00',
+    endTime: '2026-01-01T08:00:00+00:00',
+  };
+  const route = {
+    ...details,
+    routeType: 'pickup',
+    distance: 13,
+    duration: '25 min',
+    pickupSchedule,
+  };
+  const values = { ...buildRouteSetupValues(route), routeName: 'Legacy updated' };
+  const { result } = renderHook(() =>
+    useRouteSetupSave('medium-1', 'legacy-route', undefined, { route, mode: 'legacy-edit' })
+  );
+
+  await result.current.persistStep(0, values);
+  expect(requests.updateLegacy).toHaveBeenCalledExactlyOnceWith({
+    routeId: 'legacy-route',
+    academicMediumId: 'medium-1',
+    body: { ...route, routeName: 'Legacy updated' },
+  });
+  expect(requests.updateDraft).not.toHaveBeenCalled();
+});
+
 it('recovers a draft from a scoped exact match when its create response times out', async () => {
   const stop = { stopId: 'stop-1', stopName: 'Circle', order: 1 };
-  const values = buildRouteSetupValues({ ...details, stopData: [stop] });
-  values.direction = 'Both';
+  const values = buildRouteSetupValues({
+    ...details,
+    serviceDirection: 'Both',
+    routeEndpoints: {
+      ...savedEndpoints,
+      dropStart: { ...savedEndpoints.dropStart, label: 'Bus Gate' },
+    },
+    stopData: [stop],
+  });
   requests.createDraft.mockReturnValue({
     unwrap: () =>
       Promise.reject(Object.assign(new Error('Request timed out'), { status: 'TIMEOUT_ERROR' })),
@@ -49,7 +111,15 @@ it('recovers a draft from a scoped exact match when its create response times ou
     unwrap: () =>
       Promise.resolve({
         data: [
-          { ...details, id: 'draft-id', publicationStatus: 'Draft', serviceDirection: 'Both' },
+          {
+            ...details,
+            startPoint: 'School Circle',
+            endPoint: 'School bus gate',
+            id: 'draft-id',
+            publicationStatus: 'Draft',
+            serviceDirection: 'Both',
+            routeEndpoints: savedEndpoints,
+          },
         ],
         totalCount: 1,
       }),
@@ -65,7 +135,18 @@ it('recovers a draft from a scoped exact match when its create response times ou
   expect(requests.createDraft).toHaveBeenCalledOnce();
   expect(requests.createDraft).toHaveBeenCalledWith({
     academicMediumId: 'medium-1',
-    body: { ...details, serviceDirection: 'Both' },
+    body: {
+      routeName: details.routeName,
+      routeCode: details.routeCode,
+      description: details.description,
+      serviceDirection: 'Both',
+      routeEndpoints: {
+        pickupStart: { source: 'Stop', stopId: 'stop-1' },
+        pickupEnd: { source: 'School' },
+        dropStart: { source: 'Map', placeId: 'place-2' },
+        dropEnd: { source: 'Stop', stopId: 'stop-1' },
+      },
+    },
   });
   expect(requests.getRoutes).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -77,6 +158,37 @@ it('recovers a draft from a scoped exact match when its create response times ou
   expect(requests.assignStops).toHaveBeenCalledWith(
     expect.objectContaining({ routeId: 'draft-id' })
   );
+});
+
+it('does not reattach a route with the same identity but a different drop start point', async () => {
+  const values = buildRouteSetupValues({
+    ...details,
+    serviceDirection: 'Both',
+    routeEndpoints: savedEndpoints,
+  });
+  requests.createDraft.mockReturnValue({
+    unwrap: () =>
+      Promise.reject(Object.assign(new Error('Request timed out'), { status: 'TIMEOUT_ERROR' })),
+  });
+  requests.getRoutes.mockReturnValue({
+    unwrap: () =>
+      Promise.resolve({
+        data: [
+          {
+            ...details,
+            id: 'draft-id',
+            publicationStatus: 'Draft',
+            serviceDirection: 'Both',
+            routeEndpoints: { ...savedEndpoints, dropStart: { source: 'School' } },
+          },
+        ],
+        totalCount: 1,
+      }),
+  });
+
+  const { result } = renderHook(() => useRouteSetupSave('medium-1'));
+  await expect(result.current.persistStep(0, values)).rejects.toThrow('could not be confirmed');
+  expect(result.current.routeId).toBeUndefined();
 });
 
 it('retries a partially saved pair without creating the acknowledged pickup again', async () => {

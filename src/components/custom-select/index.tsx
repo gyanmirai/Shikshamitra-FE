@@ -45,6 +45,7 @@ export type CustomSelectProps<T extends string, J extends boolean> = Omit<
   isLoading?: boolean;
   disabled?: boolean;
   noOptionsMessage?: React.ReactNode;
+  menuAction?: { label: string; onClick: () => void };
   sx?: SxProps;
   labelKey?: T;
   valueKey?: T;
@@ -78,6 +79,7 @@ const CustomSelect = <T extends string, J extends boolean>({
   isLoading = false,
   disabled = false,
   noOptionsMessage = 'No data available',
+  menuAction,
   sx = {},
   labelKey = 'label' as T,
   valueKey = 'value' as T,
@@ -145,6 +147,12 @@ const CustomSelect = <T extends string, J extends boolean>({
   );
 
   const handleChange = (event: any, child: React.ReactNode) => {
+    if (
+      React.isValidElement<{ 'data-menu-action'?: boolean }>(child) &&
+      child.props['data-menu-action']
+    ) {
+      return;
+    }
     if (
       multiple &&
       allowSelectAll &&
@@ -375,6 +383,15 @@ const CustomSelect = <T extends string, J extends boolean>({
                   </MenuItem>,
                 ];
               })
+            )}
+            {menuAction && (
+              <MenuItem
+                value={`${generatedId}-menu-action`}
+                data-menu-action
+                onClick={menuAction.onClick}
+              >
+                {menuAction.label}
+              </MenuItem>
             )}
           </Select>
           {helperText && (

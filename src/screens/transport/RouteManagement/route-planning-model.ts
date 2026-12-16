@@ -25,6 +25,7 @@ export type PlanningStop = {
   order: number;
   latitude?: number | null;
   longitude?: number | null;
+  googlePlaceId?: string | null;
   expectedArrivalTime?: string | null;
   expectedDepartureTime?: string | null;
   distanceFromPrevious?: number | null;

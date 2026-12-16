@@ -273,7 +273,18 @@ export default function DriverConductorForm({
       });
     }
     setFileErrors({});
-    form.setValues({ ...values, [key]: value, files: {} });
+    const nextValues = { ...values, [key]: value, files: {} };
+    if (key === 'role') {
+      setSelectedEmployee(null);
+      nextValues.employeeId = '';
+      nextValues.licenceNo = '';
+      nextValues.licenceExpiry = null;
+      form.setTouched(
+        { ...form.touched, employeeId: false, licenceNo: false, licenceExpiry: false },
+        false
+      );
+    }
+    form.setValues(nextValues);
   }
 
   const fileRejected = useCallback((document: StaffDocumentRequirement, message: string) => {
@@ -321,35 +332,9 @@ export default function DriverConductorForm({
       <FormSectionCard
         icon={GlobalIcons.studentProfile}
         title="Staff Details"
-        descriptionTooltip="Choose the HR employee and their transport role."
+        descriptionTooltip="Choose a transport role, then select an employee with that role."
       >
         <Grid container spacing={1}>
-          <Grid size={pairSize}>
-            <ShakingTextField error={Boolean(errorFor('employeeId'))}>
-              <PaginatedSearchSelect<StaffOption>
-                key={`${academicMediumId}:${values.role}`}
-                name="employeeId"
-                fullWidth
-                required
-                size="small"
-                label="Employee"
-                placeholder="Search by name or staff code"
-                disabled={!academicMediumId || Boolean(savedStaffId)}
-                value={selectedEmployee}
-                fetchOptions={fetchEmployees}
-                filterOptions={(options) => options}
-                isOptionEqualToValue={(option, value) => option.id === value.id}
-                searchOnValueReset={false}
-                error={Boolean(errorFor('employeeId'))}
-                helperText={errorFor('employeeId')}
-                onBlur={() => form.setFieldTouched('employeeId', true)}
-                onChange={(_, option) => {
-                  setSelectedEmployee(option);
-                  changeSelection('employeeId', option?.id ?? '');
-                }}
-              />
-            </ShakingTextField>
-          </Grid>
           <Grid size={pairSize}>
             <ShakingTextField error={Boolean(errorFor('role'))}>
               <CustomSelect
@@ -364,6 +349,33 @@ export default function DriverConductorForm({
                 helperText={errorFor('role')}
                 onChange={(value) => changeSelection('role', Number(value) === 1 ? 1 : 0)}
                 onBlur={() => form.setFieldTouched('role', true)}
+              />
+            </ShakingTextField>
+          </Grid>
+          <Grid size={pairSize}>
+            <ShakingTextField error={Boolean(errorFor('employeeId'))}>
+              <PaginatedSearchSelect<StaffOption>
+                key={`${academicMediumId}:${values.role}`}
+                name="employeeId"
+                fullWidth
+                required
+                size="small"
+                label="Employee"
+                placeholder="Search by name or staff code"
+                noOptionsText={showDriverLicence ? 'No drivers found.' : 'No conductors found.'}
+                disabled={!academicMediumId || Boolean(savedStaffId)}
+                value={selectedEmployee}
+                fetchOptions={fetchEmployees}
+                filterOptions={(options) => options}
+                isOptionEqualToValue={(option, value) => option.id === value.id}
+                searchOnValueReset={false}
+                error={Boolean(errorFor('employeeId'))}
+                helperText={errorFor('employeeId')}
+                onBlur={() => form.setFieldTouched('employeeId', true)}
+                onChange={(_, option) => {
+                  setSelectedEmployee(option);
+                  changeSelection('employeeId', option?.id ?? '');
+                }}
               />
             </ShakingTextField>
           </Grid>

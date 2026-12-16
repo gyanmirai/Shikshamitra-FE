@@ -20,7 +20,7 @@ interface AddStopIndexProps {
 }
 
 export default function AddStopIndex({ onClose, routeDetails, editData, stopName }: AddStopIndexProps) {
-  const { form, mediumId } = useStopEditor({
+  const { form, mediumId, zones } = useStopEditor({
     stop: editData,
     stopName,
     onSaved: () => onClose(null, true),
@@ -42,7 +42,7 @@ export default function AddStopIndex({ onClose, routeDetails, editData, stopName
           <FormBusyRegion busy={form.isSubmitting} showOverlay={false}>
             <Stack spacing={2}>
               {routeDetails && <RouteTopHeader routeDetails={routeDetails} />}
-              <StopInformation formik={form} />
+              <StopInformation formik={form} zones={zones} />
             </Stack>
           </FormBusyRegion>
         </Box>

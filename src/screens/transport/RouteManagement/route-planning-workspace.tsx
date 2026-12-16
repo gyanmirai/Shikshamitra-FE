@@ -4,17 +4,15 @@ import Link from 'next/link';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { useSearchParams } from 'next/navigation';
 import { useId, useState, useEffect } from 'react';
 import { CustomTabs } from 'src/components/custom-tabs';
 import SubmitButton from 'src/components/submit-button';
 import { Box, Tab, Stack, Button } from '@mui/material';
 import { shikshaMitraToast } from 'src/components/toast';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { transportPaths } from 'src/constants/transport-menu';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useGetRouteByIdQuery } from 'src/redux/transport/vehicle-management/route-management-api';
 import {
   useGetRoutePlanQuery,
@@ -23,18 +21,18 @@ import {
 
 import { RouteStopsDrawer } from './route-stops-drawer';
 import { getPlanningError } from './route-planning-model';
-import { RouteDetailsDrawer } from './route-details-drawer';
+import { routeWorkspaceHref } from './route-planning-paths';
 import { RouteMigrationPanel } from './route-migration-panel';
+import { TransportDrawer } from '../components/transport-form-drawer';
 import { RouteFareDistanceDrawer } from './route-fare-distance-drawer';
 import { operatingDays, ScheduledTripDrawer } from './scheduled-trip-drawer';
-import { routeListHref, routeSetupHref, routeWorkspaceHref } from './route-planning-paths';
 
 import type { RouteView } from './route-planning-paths';
 import type { RouteStopPricing } from './route-setup-model';
 import type { PlanningStop, ScheduledTrip } from './route-planning-model';
 
 type Editor =
-  | { kind: 'details' | 'stops' }
+  | { kind: 'stops' }
   | { kind: 'trip'; trip?: ScheduledTrip }
   | { kind: 'fareDistance'; stopId: string };
 
@@ -54,7 +52,7 @@ const activePanel = {
 const tableWrapper = { sx: { flex: 1, minHeight: 0 } };
 const tableContainer = { sx: { height: 1 } };
 
-export function RoutePlanningWorkspace({
+export function RouteOperationsDrawer({
   routeId,
   academicMediumId,
   academicYearId,
@@ -62,9 +60,9 @@ export function RoutePlanningWorkspace({
   canEdit,
   canEditFareDistance,
   stopPricing,
-  editDetails,
   canReviewMigration,
-  onEditLegacy,
+  onClose,
+  onPublished,
 }: {
   routeId: string;
   academicMediumId: string;
@@ -73,11 +71,10 @@ export function RoutePlanningWorkspace({
   canEdit: boolean;
   canEditFareDistance: boolean;
   stopPricing?: RouteStopPricing;
-  editDetails: boolean;
   canReviewMigration: boolean;
-  onEditLegacy: () => void;
+  onClose: () => void;
+  onPublished: () => void;
 }) {
-  const router = useRouter();
   const query = useSearchParams().toString();
   const prefix = useId();
   const scope = { routeId, academicMediumId };
@@ -86,10 +83,7 @@ export function RoutePlanningWorkspace({
   const [publish, publishState] = usePublishRouteMutation();
   const [editor, setEditor] = useState<Editor>();
   const [confirmPublish, setConfirmPublish] = useState(false);
-  const closeEditor = () => {
-    setEditor(undefined);
-    if (editDetails) router.replace(routeWorkspaceHref(routeId, view, query), { scroll: false });
-  };
+  const closeEditor = () => setEditor(undefined);
   const route = detail.currentData;
   const planning = plan.currentData;
   const routeStops: PlanningStop[] = route?.stopData ?? [];
@@ -106,12 +100,9 @@ export function RoutePlanningWorkspace({
   const isLegacy = planning?.publicationStatus === 'Legacy';
   const canPublish =
     planning?.canPublish && !(isLegacy && (route?.status === 1 || route?.status === 'Inactive'));
-  const canEditDetails = canEdit || isLegacy;
-  const visibleEditor =
-    editor ?? (editDetails && canEdit && !isLegacy ? { kind: 'details' as const } : undefined);
   const fareDistanceStop =
-    visibleEditor?.kind === 'fareDistance'
-      ? routeStops.find((stop) => stop.stopId === visibleEditor.stopId)
+    editor?.kind === 'fareDistance'
+      ? routeStops.find((stop) => stop.stopId === editor.stopId)
       : undefined;
   const fareDistanceActions: IColumn[] = canEditFareDistance
     ? [
@@ -151,6 +142,7 @@ export function RoutePlanningWorkspace({
       await publish(scope).unwrap();
       shikshaMitraToast.success({ message: 'Route published.' });
       setConfirmPublish(false);
+      onPublished();
     } catch (failure) {
       setConfirmPublish(false);
       shikshaMitraToast.error({
@@ -163,39 +155,31 @@ export function RoutePlanningWorkspace({
   }
 
   return (
-    <Box sx={{ ...activePanel, height: 1, overflow: 'hidden' }}>
-      <CustomBreadcrumbs
-        heading={route?.routeName ?? 'Route Details'}
-        description="Manage a route’s ordered stops and pickup or drop schedules."
-        isBack
-        onBack={() => router.push(routeListHref(query))}
-        links={[
-          { name: 'Transport', href: transportPaths.dashboard },
-          { name: 'Routes', href: routeListHref(query) },
-          { name: route?.routeName ?? 'Route Details' },
-        ]}
-        action={
-          route &&
-          planning && (
-            <Stack direction="row" gap={1} flexWrap="wrap">
-              {canEditDetails && (
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<Iconify icon={GlobalIcons.edit} />}
-                  onClick={isLegacy ? onEditLegacy : () => setEditor({ kind: 'details' })}
-                >
-                  Edit route details
-                </Button>
-              )}
-              {canEdit && planning.publicationStatus === 'Draft' && (
-                <Button
-                  size="small"
-                  variant="outlined"
-                  onClick={() => router.push(routeSetupHref(routeId, query))}
-                >
-                  Resume setup
-                </Button>
+    <>
+      <TransportDrawer
+        wide
+        title={route?.routeName ?? 'Manage Route'}
+        description="Manage route stops, scheduled trips and migration review."
+        busy={publishState.isLoading}
+        onClose={onClose}
+      >
+        <Box sx={{ ...activePanel, p: { xs: 2, sm: 3 }, overflow: 'hidden' }}>
+          {route && planning && (
+            <Stack
+              direction="row"
+              alignItems="center"
+              flexWrap="wrap"
+              gap={1}
+              sx={{ px: 1, pb: 1 }}
+            >
+              <Label color={planning.publicationStatus === 'Published' ? 'success' : 'default'}>
+                {isLegacy ? 'Existing route' : planning.publicationStatus}
+              </Label>
+              {planning.farePending && <Label color="warning">Fare pending</Label>}
+              {showPublish && !readyTrip && (
+                <Box component="span" sx={{ typography: 'body2', color: 'text.secondary' }}>
+                  Complete a scheduled trip to publish this route.
+                </Box>
               )}
               {showPublish && (
                 <Button
@@ -203,6 +187,7 @@ export function RoutePlanningWorkspace({
                   variant="contained"
                   disabled={!readyTrip}
                   onClick={() => setConfirmPublish(true)}
+                  sx={{ ml: 'auto' }}
                 >
                   {planning.publicationStatus === 'Published'
                     ? 'Publish ready trips'
@@ -210,178 +195,156 @@ export function RoutePlanningWorkspace({
                 </Button>
               )}
             </Stack>
-          )
-        }
-        sx={{ px: 1 }}
-      />
-      {route && planning && (
-        <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1} sx={{ px: 1, pb: 1 }}>
-          <Label color={planning.publicationStatus === 'Published' ? 'success' : 'default'}>
-            {isLegacy ? 'Existing route' : planning.publicationStatus}
-          </Label>
-          {planning.farePending && <Label color="warning">Fare pending</Label>}
-          {showPublish && !readyTrip && (
-            <Box component="span" sx={{ typography: 'body2', color: 'text.secondary' }}>
-              Complete a scheduled trip to publish this route.
-            </Box>
           )}
-        </Stack>
-      )}
-      <CustomTabs aria-label="Route workspace" density="compact" value={view}>
-        {views
-          .filter((item) => item.id !== 'migration' || canReviewMigration)
-          .map((item) => (
-            <Tab
-              key={item.id}
-              component={Link}
-              href={routeWorkspaceHref(routeId, item.id, query)}
-              id={`${prefix}-${item.id}-tab`}
-              aria-controls={`${prefix}-${item.id}-panel`}
-              value={item.id}
-              label={item.label}
-              icon={<Iconify icon={item.icon} width={18} />}
-              iconPosition="start"
-            />
-          ))}
-      </CustomTabs>
-      <Box
-        role="tabpanel"
-        id={`${prefix}-${view}-panel`}
-        aria-labelledby={`${prefix}-${view}-tab`}
-        sx={{ ...activePanel, pt: 1 }}
-      >
-        {view === 'migration' && canReviewMigration ? (
-          <RouteMigrationPanel {...scope} stops={routeStops} trips={trips} />
-        ) : view === 'stops' ? (
-          <CustomizableTable
-            tableId="transport-planning-route-stops"
-            tableTitle="Route stops"
-            columns={[
-              { id: 'order', label: 'Order', filterType: 'number', minWidth: 64 },
-              { id: 'stopName', label: 'Stop', rowHeader: true, minWidth: 200 },
-              ...fareDistanceActions,
-            ]}
-            data={routeStops}
-            getRowKey={(row) => row.stopId}
-            isPagination={false}
-            isLoading={isBusy}
-            error={error}
-            onRetry={() => {
-              detail.refetch();
-              plan.refetch();
-            }}
-            wrapperProps={tableWrapper}
-            tableContainerProps={tableContainer}
-            showExport={false}
-            noDataText="No stops have been added to this route."
-            toolbarFilters={
-              canEdit &&
-              route &&
-              !error && (
-                <Button
-                  size="small"
-                  variant="contained"
-                  startIcon={<Iconify icon={GlobalIcons.edit} />}
-                  onClick={() => setEditor({ kind: 'stops' })}
-                >
-                  Edit route stops
-                </Button>
-              )
-            }
-          />
-        ) : (
-          <CustomizableTable
-            tableId="transport-planning-trips"
-            tableTitle="Scheduled trips"
-            columns={[
-              { id: 'name', label: 'Trip', rowHeader: true, minWidth: 150 },
-              { id: 'direction', label: 'Direction', minWidth: 90 },
-              { id: 'time', label: 'Time', minWidth: 125 },
-              { id: 'days', label: 'Operating days', minWidth: 130 },
-              { id: 'seatCapacity', label: 'Capacity', filterType: 'number', minWidth: 90 },
-              { id: 'stopCount', label: 'Stops', filterType: 'number', minWidth: 75 },
-              {
-                id: 'tripStatus',
-                label: 'Status',
-                minWidth: 110,
-                render: (value) => (
-                  <Label color={value === 'Needs review' ? 'warning' : 'default'}>{value}</Label>
-                ),
-              },
-              {
-                id: 'actions',
-                label: 'Actions',
-                align: 'right',
-                isFilter: false,
-                isSort: false,
-                sticky: true,
-                stickyPosition: 'right',
-                excludeFromExport: true,
-                render: (_, row) =>
+          <CustomTabs aria-label="Route workspace" density="compact" value={view}>
+            {views
+              .filter((item) => item.id !== 'migration' || canReviewMigration)
+              .map((item) => (
+                <Tab
+                  key={item.id}
+                  component={Link}
+                  href={routeWorkspaceHref(routeId, item.id, query)}
+                  scroll={false}
+                  id={`${prefix}-${item.id}-tab`}
+                  aria-controls={`${prefix}-${item.id}-panel`}
+                  value={item.id}
+                  label={item.label}
+                  icon={<Iconify icon={item.icon} width={18} />}
+                  iconPosition="start"
+                />
+              ))}
+          </CustomTabs>
+          <Box
+            role="tabpanel"
+            id={`${prefix}-${view}-panel`}
+            aria-labelledby={`${prefix}-${view}-tab`}
+            sx={{ ...activePanel, pt: 1 }}
+          >
+            {view === 'migration' && canReviewMigration ? (
+              <RouteMigrationPanel {...scope} stops={routeStops} trips={trips} />
+            ) : view === 'stops' ? (
+              <CustomizableTable
+                tableId="transport-planning-route-stops"
+                tableTitle="Route stops"
+                columns={[
+                  { id: 'order', label: 'Order', filterType: 'number', minWidth: 64 },
+                  { id: 'stopName', label: 'Stop', rowHeader: true, minWidth: 200 },
+                  ...fareDistanceActions,
+                ]}
+                data={routeStops}
+                getRowKey={(row) => row.stopId}
+                isPagination={false}
+                isLoading={isBusy}
+                error={error}
+                onRetry={() => {
+                  detail.refetch();
+                  plan.refetch();
+                }}
+                wrapperProps={tableWrapper}
+                tableContainerProps={tableContainer}
+                showExport={false}
+                noDataText="No stops have been added to this route."
+                toolbarFilters={
                   canEdit &&
-                  (!row.publishedAt || planning?.canPublish) && (
-                    <ThreeDotsActions
-                      showEditIcon
-                      showDeleteIcon={false}
-                      showThreeDots={false}
-                      editLabel={`Edit ${row.name}`}
-                      handleEditClick={() =>
-                        setEditor({ kind: 'trip', trip: trips.find((trip) => trip.id === row.id) })
-                      }
-                    />
-                  ),
-              },
-            ]}
-            data={trips.map((trip) => ({
-              ...trip,
-              time:
-                [trip.startTime?.slice(0, 5), trip.endTime?.slice(0, 5)]
-                  .filter(Boolean)
-                  .join(' – ') || '—',
-              days:
-                trip.operatingDays
-                  .map((day) => operatingDays[day])
-                  .filter(Boolean)
-                  .join(', ') || '—',
-              tripStatus: trip.needsReview
-                ? 'Needs review'
-                : trip.publishedAt
-                  ? 'Published'
-                  : 'Draft',
-              stopCount: trip.stops.length,
-            }))}
-            isLoading={isBusy}
-            error={error}
-            onRetry={() => {
-              detail.refetch();
-              plan.refetch();
-            }}
-            wrapperProps={tableWrapper}
-            tableContainerProps={tableContainer}
-            showExport={false}
-            noDataText={
-              planning?.publicationStatus === 'Draft'
-                ? 'Set pickup and drop schedules in Route Setup.'
-                : 'No schedules for this route.'
-            }
-          />
-        )}
-      </Box>
-      {visibleEditor?.kind === 'details' && route && (
-        <RouteDetailsDrawer
-          {...scope}
-          details={{
-            routeName: route.routeName,
-            routeCode: route.routeCode,
-            startPoint: route.startPoint ?? '',
-            endPoint: route.endPoint ?? '',
-            description: route.description ?? '',
-          }}
-          onSaved={closeEditor}
-          onClose={closeEditor}
-        />
-      )}
-      {visibleEditor?.kind === 'stops' && (
+                  route &&
+                  !error && (
+                    <Button
+                      size="small"
+                      variant="contained"
+                      startIcon={<Iconify icon={GlobalIcons.edit} />}
+                      onClick={() => setEditor({ kind: 'stops' })}
+                    >
+                      Edit route stops
+                    </Button>
+                  )
+                }
+              />
+            ) : (
+              <CustomizableTable
+                tableId="transport-planning-trips"
+                tableTitle="Scheduled trips"
+                columns={[
+                  { id: 'name', label: 'Trip', rowHeader: true, minWidth: 150 },
+                  { id: 'direction', label: 'Direction', minWidth: 90 },
+                  { id: 'time', label: 'Time', minWidth: 125 },
+                  { id: 'days', label: 'Operating days', minWidth: 130 },
+                  { id: 'seatCapacity', label: 'Capacity', filterType: 'number', minWidth: 90 },
+                  { id: 'stopCount', label: 'Stops', filterType: 'number', minWidth: 75 },
+                  {
+                    id: 'tripStatus',
+                    label: 'Status',
+                    minWidth: 110,
+                    render: (value) => (
+                      <Label color={value === 'Needs review' ? 'warning' : 'default'}>
+                        {value}
+                      </Label>
+                    ),
+                  },
+                  {
+                    id: 'actions',
+                    label: 'Actions',
+                    align: 'right',
+                    isFilter: false,
+                    isSort: false,
+                    sticky: true,
+                    stickyPosition: 'right',
+                    excludeFromExport: true,
+                    render: (_, row) =>
+                      canEdit &&
+                      (!row.publishedAt || planning?.canPublish) && (
+                        <ThreeDotsActions
+                          showEditIcon
+                          showDeleteIcon={false}
+                          showThreeDots={false}
+                          editLabel={`Edit ${row.name}`}
+                          handleEditClick={() =>
+                            setEditor({
+                              kind: 'trip',
+                              trip: trips.find((trip) => trip.id === row.id),
+                            })
+                          }
+                        />
+                      ),
+                  },
+                ]}
+                data={trips.map((trip) => ({
+                  ...trip,
+                  time:
+                    [trip.startTime?.slice(0, 5), trip.endTime?.slice(0, 5)]
+                      .filter(Boolean)
+                      .join(' – ') || '—',
+                  days:
+                    trip.operatingDays
+                      .map((day) => operatingDays[day])
+                      .filter(Boolean)
+                      .join(', ') || '—',
+                  tripStatus: trip.needsReview
+                    ? 'Needs review'
+                    : trip.publishedAt
+                      ? 'Published'
+                      : 'Draft',
+                  stopCount: trip.stops.length,
+                }))}
+                isLoading={isBusy}
+                error={error}
+                onRetry={() => {
+                  detail.refetch();
+                  plan.refetch();
+                }}
+                wrapperProps={tableWrapper}
+                tableContainerProps={tableContainer}
+                showExport={false}
+                noDataText={
+                  planning?.publicationStatus === 'Draft'
+                    ? 'Set pickup and drop schedules in Route Setup.'
+                    : 'No schedules for this route.'
+                }
+              />
+            )}
+          </Box>
+        </Box>
+      </TransportDrawer>
+      {editor?.kind === 'stops' && (
         <RouteStopsDrawer
           {...scope}
           stops={routeStops}
@@ -400,11 +363,11 @@ export function RoutePlanningWorkspace({
           onClose={closeEditor}
         />
       )}
-      {visibleEditor?.kind === 'trip' && visibleEditor.trip && (
+      {editor?.kind === 'trip' && editor.trip && (
         <ScheduledTripDrawer
           {...scope}
           routeStops={routeStops}
-          trip={visibleEditor.trip}
+          trip={editor.trip}
           fixedDirection={Boolean(route?.serviceDirection)}
           onClose={closeEditor}
         />
@@ -427,6 +390,6 @@ export function RoutePlanningWorkspace({
           />
         }
       />
-    </Box>
+    </>
   );
 }
