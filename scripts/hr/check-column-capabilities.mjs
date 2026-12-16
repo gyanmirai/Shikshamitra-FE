@@ -17,8 +17,6 @@ const aliases = {
   'hr-work-calendars': 'hr-policy-calendar',
   'hr-leave-policies-workspace': 'hr-policy-leave',
   'hr-{type}-policies': 'hr-policy-payroll',
-  'performance-templates': 'hr-performance-templates',
-  'performance-cycles': 'hr-performance-cycles',
 };
 const actionIds = new Set([
   'action',
@@ -54,20 +52,24 @@ function typeFor(column) {
           : 'string')
   );
 }
-const review = columnInventory.find((item) => item.id === 'performance-reviews');
+const pilot = columnInventory.find(
+  (item) => item.owner === 'PilotTable' && item.tag === 'CustomizableTable'
+);
 const issues = [];
 // Display/query projection parity is covered by the paired backend regressions.
 export const pendingProjectionGaps = [];
+const enabled = (value) => value === 'true' || value === '{true}';
+const disabled = (value) => value === 'false' || value === '{false}';
 const matrix = columnInventory.map((item) => {
   const id = typeof item.id === 'string' ? item.id : `${item.owner} (adapter)`;
   const source = aliases[id] || (fields[id] ? id : undefined);
   let columns = item.columns;
   let schema;
   let exception;
-  if (item.tag === 'ReviewTable') {
-    columns = review.columns;
+  if (item === pilot) {
+    columns = [];
     schema =
-      'Same actual ReviewTable column definition as performance-reviews; includes overview/reviews/self/observation/calibration/outcomes.';
+      'Paged teacher and CPD records. Each consumer and conditional variant is audited separately.';
   } else if (item.owner === 'SectionTable') {
     columns = [];
     schema =
@@ -113,6 +115,45 @@ const matrix = columnInventory.map((item) => {
   }
   if (!columns.length && !schema && !exception)
     issues.push(`${item.file}#${item.owner}: unresolved column definition`);
+  // Paged endpoints must not invent local sort/filter controls over one loaded page.
+  const isPilot = item.tag === 'PilotTable';
+  const issued = id === 'issued-monthly-payslips';
+  const settlement = id === 'hr-leave-year-end-items';
+  const register = id === 'payroll-monthly-workbench-table';
+  const approval = id === 'payroll-approval-staff';
+  const limits = isPilot || issued || settlement || register;
+  const props = isPilot ? pilot?.props : item.props;
+  if (limits && (!enabled(props?.serverSidePagination) || !props.onServerPagination))
+    issues.push(`${id}: missing server pagination`);
+  if (
+    (isPilot || issued) &&
+    (props?.onServerSort ||
+      props?.onServerFilter ||
+      props?.onSortChange ||
+      props?.onFiltersChange ||
+      !disabled(props?.isFilter))
+  )
+    issues.push(`${id}: unexpected page criteria, review the source contract`);
+  if ((settlement || register) && (!enabled(props.serverSideSort) || !props.onServerSort))
+    issues.push(`${id}: missing server sort`);
+  if (register && !props.onServerFilter) issues.push(`${id}: missing server filter`);
+  if (isPilot && props?.showExport !== '{false}')
+    issues.push(`${id}: teacher export must remain disabled`);
+  if (
+    issued &&
+    (!enabled(props.serverSideSearch) ||
+      !props.onServerSearch ||
+      (props.showExport && !disabled(props.showExport)) ||
+      props.onExport)
+  )
+    issues.push(`${id}: expected staff search without generic export`);
+  if (settlement && (!props.onExport || props.isFilter !== '{false}'))
+    issues.push(`${id}: expected settlement download and dedicated blocker filter`);
+  if (
+    approval &&
+    !['isFilter', 'isPagination', 'isSearch', 'showExport'].every((key) => disabled(props[key]))
+  )
+    issues.push(`${id}: review must show the whole batch without generic export`);
   const rows = columns.map((rawColumn) => {
     const column =
       item.tag === 'SectionTable' &&
@@ -129,10 +170,7 @@ const matrix = columnInventory.map((item) => {
       issues.push(`${item.file}#${item.owner}: unresolved column ${JSON.stringify(column)}`);
       return { id: '?', unresolved: true };
     }
-    const action =
-      (actionIds.has(column.id) &&
-        !(id === 'performance-report-pending-actions' && column.id === 'action')) ||
-      column.label === 'Actions';
+    const action = actionIds.has(column.id) || column.label === 'Actions';
     if (exception || action)
       return {
         id: column.id,
@@ -142,11 +180,19 @@ const matrix = columnInventory.map((item) => {
         export: false,
         exception: exception || 'Action/selection/navigation control; not a record property.',
       };
+    if (approval && (column.isFilter !== false || column.isSort === false))
+      issues.push(`${id}.${column.id}: approval rows must be sortable without hiding any staff`);
     if (source && !fields[source].includes(column.id))
       issues.push(`${id}.${column.id}: missing authorized backend field`);
-    if (!source && column.isSort === false)
+    if (
+      ((!limits && !source && !approval) || id === 'hr-attendance-shift-management') &&
+      column.isSort === false
+    )
       issues.push(`${id}.${column.id}: sorting disabled without a data exception`);
-    if (!source && column.isFilter === false)
+    if (
+      ((!limits && !source && !approval) || id === 'hr-attendance-shift-management') &&
+      column.isFilter === false
+    )
       issues.push(`${id}.${column.id}: filtering disabled without a data exception`);
     return {
       semanticLimit: pendingProjectionGaps.find(
@@ -154,16 +200,44 @@ const matrix = columnInventory.map((item) => {
       )?.reason,
       id: column.id,
       label: typeof column.label === 'string' ? column.label : column.id,
-      sort: source ? 'global before pagination' : 'complete local population',
-      filter: typeFor(column),
+      // The source matrix describes supported fields. Raw declarations can be overridden by adapters.
+      declaredSort: typeof column.isSort === 'boolean' ? column.isSort : undefined,
+      declaredFilter: typeof column.isFilter === 'boolean' ? column.isFilter : undefined,
+      sort:
+        isPilot || issued || ((register || settlement) && column.isSort === false)
+          ? false
+          : source || settlement
+            ? 'global before pagination'
+            : 'complete local population',
+      filter:
+        approval || isPilot || issued || settlement || (register && column.isFilter === false)
+          ? false
+          : typeFor(column),
+      constraint: approval
+        ? 'Whole approval batch'
+        : isPilot
+          ? 'Server-ordered teacher records'
+          : issued
+            ? 'Server period and staff search'
+            : settlement
+              ? 'Server blocker selection and settlement sorts'
+              : register
+                ? 'Payroll register criteria'
+                : undefined,
       optionsSource: column.optionsSource,
       enumOptions: Array.isArray(column.enumOptions) ? column.enumOptions : undefined,
       export:
-        column.excludeFromExport || source === 'employee-icard-selection-table'
+        column.excludeFromExport ||
+        source === 'employee-icard-selection-table' ||
+        isPilot ||
+        issued ||
+        props?.showExport === '{false}'
           ? false
-          : source
-            ? 'same global criteria, visible ordered fields'
-            : 'filtered visible fields',
+          : settlement
+            ? 'settlement download with current criteria'
+            : source
+              ? 'same global criteria, visible ordered fields'
+              : 'filtered visible fields',
       computedAccessors: Boolean(
         column.filterValue || column.sortValue || column.searchValue || column.exportValue
       ),
@@ -174,7 +248,11 @@ const matrix = columnInventory.map((item) => {
     table: id,
     file: item.file,
     owner: item.owner,
-    dataset: source || 'complete local collection / configured adapter',
+    dataset:
+      source ||
+      (item.tag === 'PilotTable' || item.server
+        ? 'paged endpoint'
+        : 'complete local collection / configured adapter'),
     exportPolicy:
       source === 'employee-icard-selection-table'
         ? 'Selected-card/PDF workflow only; generic table export is prohibited.'

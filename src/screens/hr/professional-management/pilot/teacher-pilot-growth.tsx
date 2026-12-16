@@ -91,6 +91,7 @@ export function TeacherPilotGrowth({ paused, owner }: { paused: boolean; owner: 
   return (
     <Stack spacing={2}>
       <PilotTable
+        title="Teacher growth goals"
         id="teacher-pilot-growth" columns={columns} rows={rows} total={query.currentData?.totalCount ?? 0}
         page={page} setPage={setPage} loading={query.isFetching && !query.currentData}
         empty="No coaching assignments are available in your scope."

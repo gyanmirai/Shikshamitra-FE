@@ -29,6 +29,7 @@ const cache = new Map();
 const tableTags = new Set([
   'CustomizableTable',
   'SectionTable',
+  'PilotTable',
   'PerformanceDataTable',
   'HrReportPreviewTable',
   'ReportResultTable',
@@ -240,6 +241,7 @@ const capabilities = reachable.map(({ file, line, tag, props, forwarded }) => {
               : 'filtered loaded rows',
   };
 });
+export const hrSources = files.map(normalize).filter((file) => file.startsWith('src/screens/hr/'));
 export const result = { routes, reachable, capabilities, exceptions, unusedRaw, violations };
 const cli =
   process.argv[1] &&

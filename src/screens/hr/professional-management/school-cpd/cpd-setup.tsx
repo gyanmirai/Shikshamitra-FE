@@ -57,7 +57,7 @@ export function CpdSetup({ owner, period }: { owner: string; period?: CpdPeriod 
       {period && population.currentData && (
         <>
           <Typography color="text.secondary">{staff.length} eligible staff assignments in this period</Typography>
-          <PilotTable id="school-cpd-population" columns={populationColumns}
+          <PilotTable title="School CPD participants" id="school-cpd-population" columns={populationColumns}
             rows={staff.slice(page.skipCount, page.skipCount + page.maxResultCount)} total={staff.length}
             page={page} setPage={setPage} loading={population.isFetching && !population.currentData}
             empty="No staff are enrolled for this period."
