@@ -9,7 +9,11 @@ import type { RoomTableActions } from '../types/room-table';
 export function getRoomTableColumns({
   onEdit,
   onDelete,
-}: Omit<RoomTableActions, 'onDelete'> & { onDelete?: (room: IRoom) => void }): IColumn[] {
+  floorScoped = false,
+}: Omit<RoomTableActions, 'onDelete'> & {
+  onDelete?: (room: IRoom) => void;
+  floorScoped?: boolean;
+}): IColumn[] {
   const textCell = { typography: 'body2', whiteSpace: 'normal', overflowWrap: 'anywhere' } as const;
   const columns: IColumn[] = [
     {
@@ -36,8 +40,16 @@ export function getRoomTableColumns({
       minWidth: 200,
       maxWidth: 280,
       cellSx: textCell,
+      defaultHidden: floorScoped,
     },
-    { id: 'floorName', label: 'Floor', filterType: 'string', minWidth: 140, cellSx: textCell },
+    {
+      id: 'floorName',
+      label: 'Floor',
+      filterType: 'string',
+      minWidth: 140,
+      cellSx: textCell,
+      defaultHidden: floorScoped,
+    },
     {
       id: 'roomTypeName',
       label: 'Room Type',

@@ -55,6 +55,26 @@ describe('effective user overrides during sign-in', () => {
     expect(store.getState().auth.mainModuleVisibility.every((visible) => !visible)).toBe(true);
   });
 
+  it('identifies the live built-in admin grant independently of the token role', async () => {
+    const permission = { name: 'Academic.LessonPlan.View', isGranted: true };
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(response(context))
+      .mockResolvedValueOnce(response({ groups: [{ permissions: [
+        { ...permission, grantedProviders: [{ providerName: 'R', providerKey: 'admin' }] },
+      ] }] }))
+      .mockResolvedValueOnce(response(context))
+      .mockResolvedValueOnce(response({ groups: [{ permissions: [
+        { ...permission, grantedProviders: [{ providerName: 'R', providerKey: 'super-admin' }] },
+      ] }] })));
+    const store = configureStore({ reducer: { auth: authReducer } });
+
+    await store.dispatch(loadUser(session));
+    expect(store.getState().auth.permissions).toEqual([{ ...permission, grantedByBuiltInAdmin: true }]);
+
+    await store.dispatch(loadUser({ ...session, profile: { ...session.profile, role: 'admin' } }));
+    expect(store.getState().auth.permissions).toEqual([permission]);
+  });
+
   it('removes a denied module on a subsequent initialization without trusting token claims', async () => {
     const fetch = vi.fn()
       .mockResolvedValueOnce(response(context))

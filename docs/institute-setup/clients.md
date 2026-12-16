@@ -77,6 +77,8 @@ Capacity conflicts map to the affected floor by ID; refreshing room counts updat
 Building options include each floor's configured `totalRoom` and server `roomCount`. `useRoomForm.ts` uses these for the full-floor warning and recognizes the server capacity conflict if another room takes the remaining space. Room create/update/delete invalidate both Rooms and Buildings tags so counts refresh. `RoomBuildingEditor.tsx` reuses the existing building editor and refreshes options after a successful save without resetting the room form. Backend contracts and errors remain owned by the [backend API guide](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md#rooms-management-endpoint-families).
 
 `src/redux/InstituteSetup/RoomApi/RoomApi.ts` reads paged rooms under `/app/room` and submits multipart commands under `/institute-setup/rooms`.
+
+The floor accordion reads `floorNo` and `roomCount` from Buildings. It requests rooms only for the open floor. The arrange editor loads the complete floor through the same client, saves the requested and original ID sequences, and invalidates Rooms after success. See the [room ordering contract](../../../Shikshamitra-BE/docs/modules/institute-setup/api.md#room-order-within-a-floor).
 `useRoomTable.ts` sends search, building/floor filters, column filters, sorting and page criteria to the server; the shared table uses the returned total rather than filtering a downloaded batch.
 Room forms send JSON metadata in `input` and an optional binary `image`; saved photos use authenticated Blob responses at `/institute-setup/rooms/{id}/image/file` and release object URLs.
 Metadata retains ordered `columnRows` and the layout totals; the editor closes only after `.unwrap()` succeeds.

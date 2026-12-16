@@ -13,6 +13,8 @@ export type ExamMonthOption = {
   endDate: string;
 };
 
+export const ALL_EXAM_MONTHS = 'all-months';
+
 const parseAcademicYearName = (name?: string | null): [Dayjs, Dayjs] | null => {
   const years = name?.match(/\d{2,4}/g);
   if (!years?.length) return null;
@@ -45,7 +47,8 @@ const getAcademicYearBounds = (academicYear?: AcademicYearForMonthFilter | null)
 };
 
 export const buildExamMonthOptions = (
-  academicYear?: AcademicYearForMonthFilter | null
+  academicYear?: AcademicYearForMonthFilter | null,
+  includeAllMonths = false
 ): ExamMonthOption[] => {
   const bounds = getAcademicYearBounds(academicYear);
   if (!bounds) return [];
@@ -73,7 +76,13 @@ export const buildExamMonthOptions = (
     month = month.add(1, 'month');
   }
 
-  return options;
+  if (!includeAllMonths) return options;
+  return [{
+    value: ALL_EXAM_MONTHS,
+    label: 'All months',
+    startDate: options[0].startDate,
+    endDate: options[options.length - 1].endDate,
+  }, ...options];
 };
 
 export const getDefaultExamMonth = (options: ExamMonthOption[], today: Dayjs = dayjs()): string => {

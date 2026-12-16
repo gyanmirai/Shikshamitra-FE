@@ -14,7 +14,8 @@ const defaults = { page: 1, pageSize: 25, search: '', filters: [] as IParams['fi
 
 export function useLessonPlanWorkspace(scope: Scope, enabled: boolean) {
   const normalized = { ...scope, academicMediumId: scope.view === 'reviewQueue' ? undefined : scope.academicMediumId };
-  const scopeKey = JSON.stringify([normalized.academicYearId, normalized.academicMediumId, normalized.teacherId, normalized.view]);
+  const scopeKey = JSON.stringify([normalized.academicYearId, normalized.academicMediumId, normalized.teacherId,
+    normalized.boardId, normalized.standardId, normalized.divisionId, normalized.overdueOnly, normalized.weekOf, normalized.view]);
   const domainKey = JSON.stringify(normalized);
   const [state, setState] = useState({ scopeKey, domainKey, ...defaults });
   const criteria = state.scopeKey !== scopeKey ? { scopeKey, domainKey, ...defaults }

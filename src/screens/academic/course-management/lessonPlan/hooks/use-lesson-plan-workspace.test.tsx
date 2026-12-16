@@ -10,6 +10,7 @@ import { vi, it, expect, describe, beforeEach } from 'vitest';
 import { act, waitFor, renderHook } from '@testing-library/react';
 
 import { useLessonPlanWorkspace } from './use-lesson-plan-workspace';
+import { getWeeklyLessonPlansHref, getOverdueLessonPlansHref, readWeeklyLessonPlanScope, readOverdueLessonPlanScope } from '../lesson-plan-class-links';
 
 vi.hoisted(() => { process.env.NEXT_PUBLIC_API_URL = 'http://localhost:5000'; });
 
@@ -48,6 +49,45 @@ describe('lesson plan workspace paging', () => {
     const { result } = renderHook(() => useLessonPlanWorkspace(scope, false), { wrapper: createWrapper() });
     expect(result.current.isUninitialized).toBe(true);
     expect(requests).toEqual([]);
+  });
+
+  it('sends the class, division, and academic context from an overdue link to the workspace', async () => {
+    const classScope = {
+      academicYearId: 'year-from-dashboard', boardId: 'board-from-dashboard', academicMediumId: 'medium-from-dashboard',
+      standardId: 'class-from-dashboard', divisionId: 'division-from-dashboard',
+    };
+    const linkParams = new URL(getOverdueLessonPlansHref(classScope), 'http://localhost').searchParams;
+    expect(readOverdueLessonPlanScope(linkParams)).toEqual(classScope);
+    expect(readOverdueLessonPlanScope(new URLSearchParams('overdue=1&standardId=class-only'))).toBeUndefined();
+
+    const requests: URL[] = [];
+    mswServer.use(http.get('*/api/academic/curriculum/lesson-plans/workspace', ({ request }) => {
+      requests.push(new URL(request.url));
+      return HttpResponse.json({ totalCount: 1, items: [], diaries: [], summary: {} });
+    }));
+    renderHook(() => useLessonPlanWorkspace({
+      ...readOverdueLessonPlanScope(linkParams), view: 'lessonList', overdueOnly: true,
+    }, true), { wrapper: createWrapper() });
+    await waitFor(() => expect(requests).toHaveLength(1));
+    expect(Object.fromEntries(requests[0].searchParams)).toMatchObject({
+      ...classScope, view: 'lessonList', overdueOnly: 'true', skipCount: '0', maxResultCount: '25',
+    });
+    expect(requests[0].searchParams.has('teacherId')).toBe(false);
+  });
+
+  it('retains the school week and class from a weekly teaching link', async () => {
+    const classScope = { academicYearId: 'year-a', boardId: 'board-a', academicMediumId: 'medium-a', standardId: 'class-nine' };
+    const link = new URL(getWeeklyLessonPlansHref(classScope, '2026-12-07'), 'http://localhost');
+    const scopeFromLink = readWeeklyLessonPlanScope(link.searchParams);
+    expect(scopeFromLink).toMatchObject({ ...classScope, weekOf: '2026-12-07' });
+    const requests: URL[] = [];
+    mswServer.use(http.get('*/api/academic/curriculum/lesson-plans/workspace', ({ request }) => {
+      requests.push(new URL(request.url));
+      return HttpResponse.json({ totalCount: 1, items: [], diaries: [], summary: {} });
+    }));
+    renderHook(() => useLessonPlanWorkspace({ ...scopeFromLink, view: 'lessonList' }, true), { wrapper: createWrapper() });
+    await waitFor(() => expect(requests).toHaveLength(1));
+    expect(Object.fromEntries(requests[0].searchParams)).toMatchObject({ ...classScope, weekOf: '2026-12-07', view: 'lessonList' });
   });
 
   it('uses server cohort summaries and the diaries associated with the current page', async () => {

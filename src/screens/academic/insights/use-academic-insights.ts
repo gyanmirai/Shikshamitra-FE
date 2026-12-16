@@ -14,6 +14,9 @@ export function useAcademicInsights() {
   const academicYearId = currentYear?.id ?? '';
   const boardId = currentBoard?.id ?? '';
   const educationMediumId = currentMedium?.id ?? '';
+  const sessionOwner = sessionContext?.tenantId && user?.sub
+    ? `${sessionContext.tenantId}:${user.sub}`
+    : undefined;
   const contextKey = `${accessKey}:${academicYearId}:${boardId}:${educationMediumId}`;
   const [selection, setSelection] = useState({ contextKey, studentId: '' });
   const studentId = selection.contextKey === contextKey ? selection.studentId : '';
@@ -30,6 +33,7 @@ export function useAcademicInsights() {
   return {
     ...query, data: hasContext && authorized ? query.currentData : undefined,
     hasContext, authorized, permissionsInitialized, permissions, studentId,
+    attentionScope: { academicYearId, boardId, educationMediumId, accessKey, sessionOwner },
     selectStudent: (id: string) => setSelection({ contextKey, studentId: id }),
     contextLabel: [currentYear?.name, currentBoard?.name, currentMedium?.name].filter(Boolean).join(' / '),
   };

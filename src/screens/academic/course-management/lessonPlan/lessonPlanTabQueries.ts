@@ -1,5 +1,5 @@
 export type LessonPlanTabValue =
-  'dailyTimeline' | 'lessonList' | 'teacherDiary' | 'reviewQueue' | 'weeklyPlanner';
+  'dailyTimeline' | 'lessonList' | 'teacherDiary' | 'lessonLogs' | 'lessonLogHeatmap' | 'reviewQueue' | 'weeklyPlanner';
 
 export type LessonPlanTabQueryState = {
   timeline: boolean;
@@ -37,7 +37,7 @@ export const getLessonPlanTabQueryState = (
   activeTab: LessonPlanTabValue
 ): LessonPlanTabQueryState => ({
   timeline: activeTab === 'dailyTimeline',
-  lessonPlans: activeTab !== 'dailyTimeline',
+  lessonPlans: activeTab !== 'dailyTimeline' && activeTab !== 'lessonLogs' && activeTab !== 'lessonLogHeatmap',
   teacherDiaries: activeTab === 'teacherDiary',
 });
 
@@ -56,6 +56,8 @@ export const getLessonPlanTabLoadingState = ({
     dailyTimeline: timelineBusy || lessonPlansBusy,
     lessonList: lessonPlansBusy,
     teacherDiary: lessonPlansBusy || teacherDiariesBusy,
+    lessonLogs: false,
+    lessonLogHeatmap: false,
     reviewQueue: lessonPlansBusy || reviewQueueBusy,
     weeklyPlanner: lessonPlansBusy,
   };

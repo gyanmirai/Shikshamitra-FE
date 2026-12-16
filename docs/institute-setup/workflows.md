@@ -110,7 +110,10 @@ Template controls use the same upload/editor rules. Existing custom values have 
 
 ## Room configuration
 
-Room search and column filters apply to the full server dataset.
+Choose a Building on the Rooms screen. Floors follow the order configured in Buildings. Opening a floor closes the previous one and shows its Rooms table. Use **Columns** to show Building or Floor in this view. **All Buildings** shows the table across buildings with both columns visible by default. Room search and column filters apply across the selected scope, including rooms on other pages.
+
+To set a floor's default room order, open that floor and select **Arrange rooms**. Drag the rows or use the up and down buttons, then select **Save order**. **Cancel** discards the draft. If the floor's rooms change while arranging, reopen the editor to load the latest list. Arranging rooms requires the same permission as editing them.
+
 Changing criteria resets pagination; deletion updates the visible row immediately, offers Undo, and clamps a now-empty last page only after a confirmed server response.
 The room form warns when a floor has reached its configured room limit and retains the draft when a concurrent save takes its remaining place.
 Basic Information likewise retains editable values after failed saves and closes only after a successful response.

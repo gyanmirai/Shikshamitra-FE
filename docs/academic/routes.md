@@ -42,6 +42,10 @@ The first-visit gate is school-wide; manual reopening remains available after th
 | `grading-scales` | `/academic/examinationSetting/gradeScaling` | `examination/settings/gradeScaleManagement/gradeScaling.tsx` |
 | `exam-types` | `/academic/examinationSetting/examTypes` | `examination/settings/examAssessmentTypeSetting.tsx/examTypeSetting/examTypeSetting.tsx` |
 
+## Daily timetable
+
+`/academic/newTimetable` opens the weekly timetable by default. `?view=class` and `?view=teacher` open the corresponding Daily Timetable views. The views share the school date (`date=YYYY-MM-DD`) and optional class (`standardId`) query parameters under the existing Timetable Management permission guard.
+
 ## Permission and query behavior
 
 The guide filters available settings using their existing navigation and action grants.

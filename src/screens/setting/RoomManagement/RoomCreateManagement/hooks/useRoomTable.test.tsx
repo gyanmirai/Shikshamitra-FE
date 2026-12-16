@@ -8,7 +8,6 @@ import {
 } from 'src/components/timetable/room-defaults-test-fixture';
 
 import { useRoomTable } from './useRoomTable';
-import { ALL_ROOMS_FILTER } from '../types/room-table';
 import { removeRoomFromPage } from '../services/room-cache';
 
 vi.hoisted(() => {
@@ -46,6 +45,14 @@ it('retains current rows during a same-context refresh and replaces them after s
 });
 
 it('clears the dependent floor when changing buildings and never displays another context while loading', async () => {
+  mswServer.use(
+    http.get('*/api/institute-setup/buildings', () =>
+      HttpResponse.json([
+        { id: 'building-a', buildingName: 'A', floors: [{ id: 'floor-a', floorNo: 0 }] },
+        { id: 'building-b', buildingName: 'B', floors: [{ id: 'floor-b', floorNo: 0 }] },
+      ])
+    )
+  );
   const { result } = renderHook(useRoomTable, createRoomTestWrapper());
   await waitFor(() => expect(result.current.rooms[0]?.roomName).toBe('A101'));
   act(() => {
@@ -64,8 +71,8 @@ it('clears the dependent floor when changing buildings and never displays anothe
   );
   act(() => result.current.changeBuilding('building-b'));
   await waitFor(() => expect(requestUrl?.searchParams.get('buildingId')).toBe('building-b'));
-  expect(requestUrl?.searchParams.has('floorId')).toBe(false);
-  expect(result.current.floorId).toBe(ALL_ROOMS_FILTER);
+  expect(requestUrl?.searchParams.get('floorId')).toBe('floor-b');
+  expect(result.current.floorId).toBe('floor-b');
   expect(result.current.rooms).toEqual([]);
   await act(async () => {
     gate.release();

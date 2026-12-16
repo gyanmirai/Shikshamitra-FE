@@ -438,7 +438,7 @@ const DISPLAY_STATUS_FILTER_OPTIONS = Object.keys(DISPLAY_STATUS_COLORS).map((st
   label: status,
 }));
 
-const TimeTableGrid = () => {
+const TimeTableGrid = ({ workspaceTabs }: { workspaceTabs: React.ReactNode }) => {
   const router = useRouter();
   // Dialog state for creating time slots modal
   // const createSlotsDialog = useBoolean();
@@ -858,60 +858,68 @@ const TimeTableGrid = () => {
       />
       {!open && (
         <>
-          <Card sx={{ boxShadow: 'var(--shadows-4)', px: 1, py: 1, mb: 1 }}>
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 1,
-                flexWrap: 'wrap',
-              }}
-            >
-              <CustomSelect
-                label="Class"
-                name="class"
-                options={allClass}
-                valueKey="name"
-                labelKey="name"
-                formControlProps={{ sx: { maxWidth: '248px', width: '100%' } }}
-                value={classes}
-                onChange={(value) => {
-                  const name = value as string;
-                  setClasses(name);
-                  const found = allClass.find((c) => c.name === name);
-                  setSelectedStandardId(found?.id || '');
+          {workspaceTabs}
+          <Box
+            role="tabpanel"
+            id="timetable-panel"
+            aria-labelledby="timetable-tab-weekly"
+            sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
+          >
+            <Card sx={{ boxShadow: 'var(--shadows-4)', px: 1, py: 1, mb: 1 }}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 1,
+                  flexWrap: 'wrap',
                 }}
-              />
-              <TimetableSettingsSummaryCards cards={summaryCards} buttonSx={{ mb: 0 }} />
-            </Box>
-          </Card>
-          <CustomizableTable
-            tableTitle="Timetables"
-            tableId="timetable-table"
-            noDataText={
-              <>
-                No Time Table Data Found. <br />
-                <Box
-                  component="span"
-                  onClick={() => router.push('/academic/timetableSettings/lectureSlots')}
-                  color="primary.main"
-                  fontWeight={600}
-                  sx={{
-                    '&:hover': {
-                      cursor: 'pointer',
-                      textDecoration: 'underline',
-                    },
+              >
+                <CustomSelect
+                  label="Class"
+                  name="class"
+                  options={allClass}
+                  valueKey="name"
+                  labelKey="name"
+                  formControlProps={{ sx: { maxWidth: '248px', width: '100%' } }}
+                  value={classes}
+                  onChange={(value) => {
+                    const name = value as string;
+                    setClasses(name);
+                    const found = allClass.find((c) => c.name === name);
+                    setSelectedStandardId(found?.id || '');
                   }}
-                >
-                  Create Lecture Slots
-                </Box>
-              </>
-            }
-            columns={columns}
-            isLoading={isTimetableManagementLoading || isTimetableManagementFetching}
-            data={timetableRows}
-          />{' '}
+                />
+                <TimetableSettingsSummaryCards cards={summaryCards} buttonSx={{ mb: 0 }} />
+              </Box>
+            </Card>
+            <CustomizableTable
+              tableTitle="Timetables"
+              tableId="timetable-table"
+              noDataText={
+                <>
+                  No Time Table Data Found. <br />
+                  <Box
+                    component="span"
+                    onClick={() => router.push('/academic/timetableSettings/lectureSlots')}
+                    color="primary.main"
+                    fontWeight={600}
+                    sx={{
+                      '&:hover': {
+                        cursor: 'pointer',
+                        textDecoration: 'underline',
+                      },
+                    }}
+                  >
+                    Create Lecture Slots
+                  </Box>
+                </>
+              }
+              columns={columns}
+              isLoading={isTimetableManagementLoading || isTimetableManagementFetching}
+              data={timetableRows}
+            />
+          </Box>
         </>
       )}
     </Box>

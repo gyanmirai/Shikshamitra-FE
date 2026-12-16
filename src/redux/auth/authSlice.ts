@@ -1,3 +1,5 @@
+import type { GrantedPermission } from 'src/utils/permissions';
+
 import { hostTenantPermissions } from 'src/constants/host-tenant-menu';
 import { createSlice, PayloadAction, createAsyncThunk } from '@reduxjs/toolkit';
 
@@ -11,7 +13,7 @@ interface AuthState {
   loading: boolean;
   permissionsInitialized: boolean;
   employee: any;
-  permissions: { name: string; isGranted: boolean }[];
+  permissions: GrantedPermission[];
   mainModuleVisibility: boolean[];
   sessionContext: HostSessionContext | null;
   currentRequestId: string | null;
@@ -19,14 +21,18 @@ interface AuthState {
   initializationVersion: number;
   employeeRequestId: string | null;
 }
-export function extractGrantedPermissions(groups: any): { name: string; isGranted: boolean }[] {
+export function extractGrantedPermissions(groups: any): GrantedPermission[] {
   if (!Array.isArray(groups)) return [];
 
   return groups.flatMap((group: any) =>
-    group.permissions.map((permission: any) => ({
-      name: permission.name,
-      isGranted: permission.isGranted,
-    }))
+    group.permissions.map((permission: any): GrantedPermission => {
+      const grant = { name: permission.name, isGranted: permission.isGranted };
+      const adminSource = grant.isGranted && Array.isArray(permission.grantedProviders) &&
+        permission.grantedProviders.some((provider: { providerName?: string; providerKey?: string } | null) =>
+          provider?.providerName === 'R' && provider.providerKey === 'admin'
+        );
+      return adminSource ? { ...grant, grantedByBuiltInAdmin: true } : grant;
+    })
   );
 }
 
@@ -224,7 +230,7 @@ const authSlice = createSlice({
     setMainModuleVisibility: (state, action: PayloadAction<boolean[]>) => {
       state.mainModuleVisibility = action.payload;
     },
-    setPermissions: (state, action: PayloadAction<{ name: string; isGranted: boolean }[]>) => {
+    setPermissions: (state, action: PayloadAction<GrantedPermission[]>) => {
       state.permissions = action.payload;
       state.permissionsInitialized = true;
     },

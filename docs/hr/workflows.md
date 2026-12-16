@@ -101,6 +101,8 @@ My Balance uses compact leave-type cards with the shared section header, context
 Finite leave cards reveal accrued days through Balance details; unlimited types explain their unbounded tracking in the same disclosure.
 Apply Leave and the active panel actions share the contained tab row, with actions wrapping below the tabs on narrow screens.
 Apply Leave from My Balance opens the existing request dialog in My Requests.
+For half-day leave, turn on **Half day** and select **Morning** or **Afternoon** in **Half-day session**.
+The session appears in **View Leave Request** for staff and approvers.
 A missing allocation shows one scoped message, while loading, failed reads, and missing academic-year or employee context remain distinct states.
 My Requests owns the single searchable request/history table, including applied date, reason, status, existing request actions, and export.
 Submitted By, Organization, and Remarks remain available through Columns without crowding the default request view.
