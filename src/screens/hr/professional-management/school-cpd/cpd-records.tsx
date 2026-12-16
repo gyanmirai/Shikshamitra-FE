@@ -49,7 +49,6 @@ export function CpdRecords({
   const recordPeriod = periods.find((item) => item.id === record?.periodId);
   const claimPeriods = periods.filter((item) => item.allowOwnClaims);
   const close = () => setDialog(undefined);
-  const refresh = () => rows.refetch().unwrap();
   if (rows.isError) return <PilotQueryError error={rows.error} retry={rows.refetch} />;
 
   return (
@@ -60,7 +59,7 @@ export function CpdRecords({
         </Button>
       )}
       {unassigned && <Alert severity="info">Assign each legacy record to an eligible period. Unassigned records stay outside inspection totals.</Alert>}
-      <PilotTable id={own ? 'my-school-cpd' : 'school-cpd-records'} columns={own ? columns : staffColumns}
+      <PilotTable title={own ? 'My school CPD' : 'School CPD records'} id={own ? 'my-school-cpd' : 'school-cpd-records'} columns={own ? columns : staffColumns}
         rows={rows.currentData?.items ?? []} total={rows.currentData?.totalCount ?? 0} page={page} setPage={setPage}
         loading={rows.isFetching && !rows.currentData}
         empty={own ? 'You have no training records.' : 'No training records match this period.'}
@@ -114,7 +113,7 @@ export function CpdRecords({
           }}
           submit={(values, requestId) => save({ owner, path: record ? `records/my/${record.id}` : 'records/my',
             body: { ...activityBody(values), periodId: values.periodId, requestId, expectedRevision: record?.revision ?? 0 },
-          }).unwrap()} refreshAfterSave={refresh} close={close} />
+          }).unwrap()} close={close} />
       )}
       {dialog === 'review' && record && (
         <PilotFormDialog title="Review training credit"
@@ -154,7 +153,7 @@ export function CpdRecords({
               classificationReference: verified ? values.classificationReference : null,
               evidenceReference: verified ? values.evidenceReference : null,
             } }).unwrap();
-          }} refreshAfterSave={refresh} close={close} />
+          }} close={close} />
       )}
       {dialog === 'attribute' && record && (
         <PilotFormDialog title="Assign a legacy record"
@@ -162,7 +161,7 @@ export function CpdRecords({
           initial={{ periodId: '' }}
           submit={(values) => save({ owner, path: `records/${record.id}/attribute`,
             body: { periodId: values.periodId, expectedRevision: record.revision },
-          }).unwrap()} refreshAfterSave={refresh} close={close} />
+          }).unwrap()} close={close} />
       )}
       {dialog === 'correct' && record && (
         <PilotFormDialog title="Correct school-held evidence"
@@ -170,7 +169,7 @@ export function CpdRecords({
           initial={{ evidenceReference: '' }}
           submit={(values, requestId) => save({ owner, path: `records/${record.id}/correct-evidence`,
             body: { evidenceReference: values.evidenceReference, requestId, expectedRevision: record.revision },
-          }).unwrap()} refreshAfterSave={refresh} close={close} />
+          }).unwrap()} close={close} />
       )}
     </Stack>
   );

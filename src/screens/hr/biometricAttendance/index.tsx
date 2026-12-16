@@ -11,13 +11,14 @@ import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
 import { useTheme } from '@mui/material/styles';
-import { hrPaths } from 'src/constants/hr-menus';
 import { Iconify } from 'src/components/iconify';
 import { DatePicker } from '@mui/x-date-pickers';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
@@ -97,6 +98,15 @@ const DEVICE_INTEGRATION_MODES = [
 
 const AttendanceImportHistoryScreen = () => {
   const theme = useTheme();
+  const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const canAdd = hasGrantedPermission(
+    permissions,
+    `${hrPermissions.attendance.biometricAttendance}.Add`
+  );
+  const canDownloadTemplate = hasGrantedPermission(
+    permissions,
+    `${hrPermissions.attendance.biometricAttendance}.View`
+  );
 
   // Selected rows for bulk actions
   const [selectedRows, setSelectedRows] = useState<AttendanceImportItem[]>([]);
@@ -117,7 +127,7 @@ const AttendanceImportHistoryScreen = () => {
   });
 
   const handleConfirmToggleLock = useCallback(async () => {
-    if (!lockConfirmRow) return;
+    if (!canAdd || !lockConfirmRow?.hasFullBatchScope) return;
     try {
       if (lockConfirmRow.isBatchLocked) {
         await unlockAttendanceImportBatch({ batchId: lockConfirmRow.id }).unwrap();
@@ -137,7 +147,7 @@ const AttendanceImportHistoryScreen = () => {
           error?.data?.error?.message || error?.data?.message || 'Failed to update lock state.',
       });
     }
-  }, [lockAttendanceImportBatch, lockConfirmRow, unlockAttendanceImportBatch]);
+  }, [canAdd, lockAttendanceImportBatch, lockConfirmRow, unlockAttendanceImportBatch]);
 
   // Month picker — null means "no filter"
   const [selectedMonth, setSelectedMonth] = useState<Dayjs | null>(() =>
@@ -150,7 +160,6 @@ const AttendanceImportHistoryScreen = () => {
   const detailCloseHandler = React.useRef<(() => void) | null>(null);
   const { currentYear } = useSelector((state: RootState) => state.globalState);
 
-  const reprocessDialog = useBoolean();
   const isDownLoadingTemplate = useBoolean();
   const [downloadAttendanceTemplate] = useQueryAndMutation({
     type: 'mutation',
@@ -208,7 +217,7 @@ const AttendanceImportHistoryScreen = () => {
 
   const handleDownloadImportFile = useCallback(
     async (row: AttendanceImportItem) => {
-      if (downloadingRows[row.id]) return;
+      if (!row.canDownloadFile || downloadingRows[row.id]) return;
 
       setDownloadingRows((current) => ({ ...current, [row.id]: 'file' }));
       try {
@@ -235,7 +244,7 @@ const AttendanceImportHistoryScreen = () => {
 
   const handleDownloadErrorReport = useCallback(
     async (row: AttendanceImportItem) => {
-      if (downloadingRows[row.id]) return;
+      if (!row.hasFullBatchScope || downloadingRows[row.id]) return;
 
       setDownloadingRows((current) => ({ ...current, [row.id]: 'error' }));
       try {
@@ -277,32 +286,20 @@ const AttendanceImportHistoryScreen = () => {
             View Details
           </MenuItem>
 
-          <MenuItem
-            onClick={() => {
-              pop.onClose();
-              handleDownloadImportFile(row as AttendanceImportItem);
-            }}
-            disabled={!!downloadingRows[(row as AttendanceImportItem).id]}
-          >
-            <Iconify icon="mdi:download-outline" sx={{ height: '16px', width: '16px' }} />
-            Download File
-          </MenuItem>
-
-          {Number((row as AttendanceImportItem).status) === AttendanceImportBatchStatus.Preview && (
+          {row.canDownloadFile === true && (
             <MenuItem
               onClick={() => {
-                viewImportDialog.onTrue();
-                setViewImportData(row as AttendanceImportItem);
                 pop.onClose();
+                handleDownloadImportFile(row);
               }}
-              sx={{ color: 'info.main' }}
+              disabled={!!downloadingRows[row.id]}
             >
-              <Iconify icon="mdi:table-check" sx={{ height: '16px', width: '16px' }} />
-              Review & Confirm Import
+              <Iconify icon="mdi:download-outline" sx={{ height: '16px', width: '16px' }} />
+              Download File
             </MenuItem>
           )}
 
-          {(row as AttendanceImportItem).invalidRows > 0 && (
+          {row.hasFullBatchScope === true && row.invalidRows > 0 && (
             <MenuItem
               onClick={() => {
                 pop.onClose();
@@ -315,24 +312,11 @@ const AttendanceImportHistoryScreen = () => {
               Download Error Report
             </MenuItem>
           )}
-
-          {Number((row as AttendanceImportItem).status) === AttendanceImportBatchStatus.Preview && (
-            <MenuItem
-              onClick={() => {
-                reprocessDialog.onTrue();
-                pop.onClose();
-              }}
-              sx={{ color: 'warning.main' }}
-            >
-              <Iconify icon="mdi:refresh" sx={{ height: '16px', width: '16px' }} />
-              Reprocess File
-            </MenuItem>
-          )}
         </MenuList>
       </>
     ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [downloadingRows, handleDownloadErrorReport, handleDownloadImportFile, reprocessDialog.onTrue]
+    [downloadingRows, handleDownloadErrorReport, handleDownloadImportFile]
   );
 
   const handleDownloadTemplate = async () => {
@@ -500,6 +484,9 @@ const AttendanceImportHistoryScreen = () => {
         sticky: true,
         render: (_value: any, row: any) => {
           const isLocked = row.isBatchLocked;
+          if (!canAdd || row.hasFullBatchScope !== true) {
+            return <Typography variant="body2">{isLocked ? 'Locked' : 'Unlocked'}</Typography>;
+          }
           const color = isLocked ? theme.palette.grey[500] : theme.vars.palette.success.main;
           return (
             <CustomTooltip title={isLocked ? 'Unlock' : 'Lock'} arrow placement="left">
@@ -547,7 +534,7 @@ const AttendanceImportHistoryScreen = () => {
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [actions, handleToggleLock, selectedRows, tableData, theme]
+    [actions, canAdd, handleToggleLock, selectedRows, tableData, theme]
   );
 
   return (
@@ -642,21 +629,25 @@ const AttendanceImportHistoryScreen = () => {
             />
             {/* Buttons */}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              <LoadingButton
-                loading={isDownLoadingTemplate.value}
-                variant="outlined"
-                size="small"
-                startIcon={<Iconify icon="eva:download-fill" />}
-                onClick={handleDownloadTemplate}
-                sx={{ px: '32px' }}
-              >
-                Download Sample File
-              </LoadingButton>
+              {canDownloadTemplate && (
+                <LoadingButton
+                  loading={isDownLoadingTemplate.value}
+                  variant="outlined"
+                  size="small"
+                  startIcon={<Iconify icon="eva:download-fill" />}
+                  onClick={handleDownloadTemplate}
+                  sx={{ px: '32px' }}
+                >
+                  Download Sample File
+                </LoadingButton>
+              )}
 
-              <AttendanceImportUpload
-                disabled={isDownLoadingTemplate.value}
-                onImported={handleImported}
-              />
+              {canAdd && (
+                <AttendanceImportUpload
+                  disabled={isDownLoadingTemplate.value}
+                  onImported={handleImported}
+                />
+              )}
             </Box>
             {/* </Box> */}
           </Box>
@@ -694,6 +685,7 @@ const AttendanceImportHistoryScreen = () => {
         <Card sx={{ height: '100%', boxShadow: 'var(--shadows-4)' }}>
           <AttendanceImportDetail
             key={viewImportData?.id}
+            canEdit={canAdd}
             importData={viewImportData}
             registerCloseHandler={(handler) => {
               detailCloseHandler.current = handler;

@@ -73,7 +73,7 @@ import type { StructurePolicyFamily } from '../feeStructureModel';
 
 interface Props {
   initialData: IClassWiseFeeStructureCard;
-  persistedStructures?: { id: string; name: string }[];
+  persistedStructures?: { id: string; name: string; revisionRootId?: string }[];
   index: number;
   viewOnly?: boolean;
   isActive?: boolean;
@@ -354,7 +354,11 @@ export default function FeeStructureWorkspaceCard({
     canEdit &&
     draftRevision &&
     persistedStructures.some(
-      ({ id, name }) => id !== record?.id && name.trim().toUpperCase() === normalizedName
+      ({ id, name, revisionRootId }) =>
+        id !== record?.id &&
+        id !== record?.previousRevisionId &&
+        (!revisionRootId || revisionRootId !== record?.revisionRootId) &&
+        name.trim().toUpperCase() === normalizedName
     );
   const nameError = !candidate.name.trim()
     ? 'Enter a name for this Fee Structure.'

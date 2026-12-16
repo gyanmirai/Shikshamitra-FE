@@ -18,6 +18,8 @@ import {
   AnnouncementStatusOptions,
 } from 'src/enums/communication_announcement_status_type';
 
+import { formatAnnouncementDateTime } from '../announcementDateTime';
+
 import type { ISchoolWiseAnnouncement } from '../type';
 
 interface UseAnnouncementTableProps {
@@ -40,48 +42,16 @@ export const useAnnouncementTable = ({
   const tabs = useTabs('All');
   const announcements = useMemo(() => data || [], [data]);
 
-  // Memoization Justification: Expensive filtering operation on large dataset
-  const announcementCounts = useMemo(
-    () => ({
-      all: announcements.length,
-      draft:
-        announcements.filter((i: any) => i.status === AnnouncementStatus.Upcoming)?.length || 0,
-      published:
-        announcements.filter((i: any) => i.status === AnnouncementStatus.Published)?.length || 0,
-      completed:
-        announcements.filter((i: any) => i.status === AnnouncementStatus.Completed)?.length || 0,
-    }),
-    [announcements]
-  );
-
   const TABS = useMemo(
     () => [
-      {
-        label: 'All',
-        value: 'All',
-        count: announcementCounts.all,
-        color: 'default',
-      },
-      {
-        label: 'Upcoming',
-        value: AnnouncementStatus.Upcoming,
-        count: announcementCounts.draft,
-        color: 'warning',
-      },
-      {
-        label: 'Published',
-        value: AnnouncementStatus.Published,
-        count: announcementCounts.published,
-        color: 'success',
-      },
-      {
-        label: 'Completed',
-        value: AnnouncementStatus.Completed,
-        count: announcementCounts.completed,
-        color: 'info',
-      },
+      { label: 'All', value: 'All', count: announcements.length, color: 'default' },
+      ...AnnouncementStatusOptions.map((option) => ({
+        ...option,
+        count: announcements.filter((row) => row.status === option.value).length,
+        color: AnnouncementStatusColor[option.value],
+      })),
     ],
-    [announcementCounts]
+    [announcements]
   );
 
   // Memoization Justification: Prevent re-calculation of table data on every render
@@ -113,9 +83,6 @@ export const useAnnouncementTable = ({
   // Memoization Justification: Complex column definition object creation
   const getColumns = useCallback(
     (tabValue: string | number): IColumn[] => {
-      const isDraft = tabValue === AnnouncementStatus.Upcoming;
-      // const isPublished = tabValue === AnnouncementStatus.Published; // Currently unused but good for future extension or lint logic
-
       // Shared column definitions to avoid duplication
       const baseColumns: IColumn[] = [
         { id: 'title', label: 'Announcement', align: 'left', sticky: true },
@@ -155,25 +122,25 @@ export const useAnnouncementTable = ({
         },
         {
           id: 'startDate',
-          label: 'Start Date/Time',
+          label: 'Publish date and time',
           filterType: 'date',
           align: 'left',
           minWidth: 150,
           render: (value) => (
             <Typography variant="caption" fontSize="13px">
-              {dayjs(value).format('DD-MM-YYYY hh:mm')}
+              {formatAnnouncementDateTime(value ?? null)}
             </Typography>
           ),
         },
         {
           id: 'endDate',
-          label: 'End Date/Time',
+          label: 'Due date and time',
           filterType: 'date',
           align: 'left',
           minWidth: 150,
           render: (value) => (
             <Typography variant="caption" fontSize="13px">
-              {dayjs(value).format('DD-MM-YYYY hh:mm')}
+              {formatAnnouncementDateTime(value ?? null)}
             </Typography>
           ),
         },
@@ -202,7 +169,7 @@ export const useAnnouncementTable = ({
       ];
 
       // Add status specific columns
-      if (tabValue === 'All' || tabValue === AnnouncementStatus.Upcoming) {
+      if (tabValue === 'All' || tabValue === AnnouncementStatus.Draft) {
         baseColumns.push({
           id: 'active',
           label: 'Publish',
@@ -214,18 +181,22 @@ export const useAnnouncementTable = ({
           filterType: 'enum',
           enumOptions: AnnouncementStatusOptions,
           render(value, row) {
-            const isPublished = value === AnnouncementStatus.Published;
-            const isUpcoming = value === AnnouncementStatus.Upcoming;
-            const statusColor = isPublished
-              ? theme.palette.success.main
-              : theme.palette.text.secondary;
+            const isDraft = value === AnnouncementStatus.Draft;
+            const canPublish =
+              isDraft &&
+              (!row.startDate || !dayjs(row.startDate).isAfter(dayjs(), 'minute')) &&
+              (!row.endDate || dayjs(row.endDate).isAfter(dayjs()));
+            const statusColor =
+              value === AnnouncementStatus.Delivered
+                ? theme.palette.success.main
+                : theme.palette.text.secondary;
 
             return (
-              <CustomTooltip title={isUpcoming ? 'Upcoming' : 'Published'} arrow placement="left">
+              <CustomTooltip title="Publish now" arrow placement="left">
                 <span>
                   <IconButton
                     onClick={() => {
-                      if (isUpcoming) {
+                      if (canPublish) {
                         onPublish(row as ISchoolWiseAnnouncement);
                       }
                     }}
@@ -238,7 +209,8 @@ export const useAnnouncementTable = ({
                         backgroundColor: 'rgba(0,0,0,0.08)',
                       },
                     }}
-                    disabled={isPublished}
+                    aria-label="Publish now"
+                    disabled={!canPublish}
                   >
                     <Iconify
                       icon={GlobalIcons.tick}
@@ -284,10 +256,10 @@ export const useAnnouncementTable = ({
           <ThreeDotsActions
             placement="right-top"
             actions={(prop) => actions({ ...prop, row })}
-            showEditIcon
-            showDeleteIcon={row.status === 0 || isDraft}
+            showEditIcon={row.status === AnnouncementStatus.Draft}
+            showDeleteIcon={row.status === AnnouncementStatus.Draft}
             showViewIcon
-            showThreeDots={row.status === 1}
+            showThreeDots={row.status === AnnouncementStatus.Delivered}
             handleEditClick={() => onEdit(row as ISchoolWiseAnnouncement)}
             handleDeleteClick={() => onDelete(row as ISchoolWiseAnnouncement)}
             handleViewClick={() => onView(row as ISchoolWiseAnnouncement)}

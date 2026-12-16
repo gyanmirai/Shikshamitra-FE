@@ -10,12 +10,22 @@ import ProfileDashboardAttendance from '../employee/profileDashboardComponent/Pr
 
 export default function MyAttendance() {
   const owner = useStaffSessionOwner();
+  return owner ? (
+    <AttendanceContent key={owner} owner={owner} />
+  ) : (
+    <Alert severity="info">A staff session is required to view your attendance.</Alert>
+  );
+}
+
+function AttendanceContent({ owner }: { owner: string }) {
   const today = indiaToday();
   const [date, setDate] = useState(today);
   const { currentData, isFetching, isError, refetch } = useGetMyStaffAttendanceQuery(
-    { owner: owner ?? '', date },
-    { skip: !owner || !date, refetchOnMountOrArgChange: true }
+    { owner, date },
+    { skip: !date, refetchOnMountOrArgChange: true }
   );
+
+  const visible = date && !isFetching && !isError ? currentData : undefined;
 
   return (
     <Stack gap={2} sx={{ p: { xs: 2, md: 3 } }}>
@@ -36,8 +46,8 @@ export default function MyAttendance() {
           Your attendance could not be retrieved. Check that your staff account has access.
         </Alert>
       )}
-      {currentData?.dataNotice && <Alert severity="info">{currentData.dataNotice}</Alert>}
-      {currentData?.academicYearId && <ProfileDashboardAttendance data={currentData} />}
+      {visible?.dataNotice && <Alert severity="info">{visible.dataNotice}</Alert>}
+      {visible?.academicYearId && <ProfileDashboardAttendance data={visible} />}
     </Stack>
   );
 }

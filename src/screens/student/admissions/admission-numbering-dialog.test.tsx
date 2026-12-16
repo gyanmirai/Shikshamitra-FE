@@ -9,7 +9,7 @@ import { createTheme } from 'src/theme/create-theme';
 import { shikshaMitraToast } from 'src/components/toast';
 import confirmPopup from 'src/redux/confirmPopup/confirmPopupSlice';
 import { defaultSettings } from 'src/components/settings/config-settings';
-import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import { defaultNumbering } from './admission-numbering-model';
 import { AdmissionNumberingFormDrawer } from './admission-numbering-dialog';
@@ -144,11 +144,15 @@ describe('application numbering dialog', () => {
     expect(await screen.findByText('004')).toBeVisible();
     expect(screen.getByText(/starting number is already in use/i)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Review Change' }));
-    expect(await screen.findByText(/Next available number now: 004/)).toBeVisible();
+    const review = within(await screen.findByRole('dialog', { name: 'Review Numbering Change' }));
     expect(
-      screen.getByText(/Current format: Prefix: DDVS · Year: Academic year · Digits: 5/)
+      review.getByText('New applications will use this numbering. Existing numbers stay the same.')
     ).toBeVisible();
-    expect(screen.getByText(/New format: Prefix: None · Year: No year · Digits: 3/)).toBeVisible();
+    expect(review.getByText('Next available number: 004')).toBeVisible();
+    expect(review.getByText('Your starting number is already in use.')).toBeVisible();
+    expect(
+      review.queryByText(/^(Current cycle|Current format|New cycle|New format|Starting number):/)
+    ).not.toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Confirm Change' }));
     await waitFor(() =>

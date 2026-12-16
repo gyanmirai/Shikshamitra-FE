@@ -34,7 +34,7 @@ vi.mock('src/redux/hr/esi-policy-api', () => ({
         ]
       : [],
     isLoading: false,
-    isError: false,
+    isError: mocks.esiPoliciesError,
     refetch: () => mocks.refetchSetup(),
   }),
   effectiveEsiPolicyVersion: (policy: any) => policy?.versions[0],
@@ -51,6 +51,8 @@ const mocks = vi.hoisted(() => ({
   pfRuleAvailable: true,
   pfHandledExternally: false,
   esiPolicyAvailable: true,
+  esiPoliciesError: false,
+  pfRulesError: false,
   revisionsFetching: false,
   revisionsError: false,
   revisions: [] as any[],
@@ -121,12 +123,25 @@ vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 
 vi.mock('src/redux/PF/PFApi', () => ({
   useGetPFQuery: () => ({
-    data: {
-      items: mocks.pfRuleAvailable ? [{ id: 'pf-rule', name: 'School PF', isActive: true }] : [],
+    currentData: {
+      items: mocks.pfRuleAvailable
+        ? [
+            {
+              id: 'pf-rule',
+              name: 'School PF',
+              isActive: true,
+              effectiveFrom: '2000-01-01',
+              employeePercentage: 12,
+              employerPercentage: 12,
+            },
+          ]
+        : [],
+      totalCount: mocks.pfRuleAvailable ? 1 : 0,
     },
-    isError: false,
+    isError: mocks.pfRulesError,
     refetch: () => mocks.refetchSetup(),
   }),
+  useGetPFRuleQuery: () => ({ isUninitialized: true }),
 }));
 vi.mock('src/redux/hr/pf-coverage-api', () => ({
   useGetSchoolPfManagementQuery: () => ({
@@ -272,6 +287,8 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     mocks.pfRuleAvailable = true;
     mocks.pfHandledExternally = false;
     mocks.esiPolicyAvailable = true;
+    mocks.esiPoliciesError = false;
+    mocks.pfRulesError = false;
     mocks.revisions = [];
     mocks.revisionsFetching = false;
     mocks.revisionsError = false;
@@ -839,17 +856,11 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     expect(
       screen.getByRole('button', { name: /^(Preview salary|Refresh preview)$/ })
     ).toBeDisabled();
-    expect(screen.getByRole('combobox', { name: 'PF rule' })).toHaveAttribute(
-      'aria-disabled',
-      'true'
-    );
+    expect(screen.getByRole('combobox', { name: 'PF rule' })).toBeDisabled();
 
     await user.click(optIn);
     expect(optIn).toBeChecked();
-    expect(screen.getByRole('combobox', { name: 'PF rule' })).not.toHaveAttribute(
-      'aria-disabled',
-      'true'
-    );
+    expect(screen.getByRole('combobox', { name: 'PF rule' })).toBeEnabled();
     expect(optIn).toBeChecked();
     await user.click(optOut);
     expect(optOut).toBeChecked();
@@ -1275,6 +1286,51 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     expect(mocks.saveSalary.mock.calls[1][0].body).not.toHaveProperty('earningComponents');
     expect(mocks.saveSalary.mock.calls[1][0].body).not.toHaveProperty('deductionComponents');
   });
+
+  it.each(['pfRulesError', 'esiPoliciesError'] as const)(
+    'blocks an otherwise current salary preview while a catalogue refresh fails (%s)',
+    async (failure) => {
+      const user = userEvent.setup();
+      const editor = () => (
+        <ThemeProvider theme={theme}>
+          <SalaryStructureBuilder formik={formik} employeeId="employee-1" initialMonth="2026-11" />
+        </ThemeProvider>
+      );
+      const view = render(editor());
+      await user.type(screen.getByLabelText('Monthly cost to school (CTC)'), '10000');
+      await user.click(screen.getByRole('button', { name: 'Preview salary' }));
+      const save = screen.getByRole('button', { name: 'Save salary' });
+      expect(save).toBeEnabled();
+      mocks[failure] = true;
+      view.rerender(editor());
+      expect(save).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Refresh preview' })).toBeDisabled();
+      fireEvent.click(save);
+      expect(mocks.saveSalary).not.toHaveBeenCalled();
+      mocks[failure] = false;
+      view.rerender(editor());
+      expect(save).toBeEnabled();
+    }
+  );
+
+  it.each([
+    ['2026-13', '18000', 'Choose an effective month'],
+    ['2026-11', '100000001', 'Monthly amount must not exceed 100,000,000'],
+  ])(
+    'keeps invalid details out of preview and save (%s, %s)',
+    async (initialMonth, amount, message) => {
+      renderBuilder({ initialMonth });
+      fireEvent.change(screen.getByLabelText('Monthly cost to school (CTC)'), {
+        target: { value: amount },
+      });
+      const preview = screen.getByRole('button', { name: 'Preview salary' });
+      expect(preview).toBeDisabled();
+      expect(screen.getByText(message)).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Save salary' })).toBeDisabled();
+      fireEvent.click(preview);
+      expect(mocks.calculate).not.toHaveBeenCalled();
+    }
+  );
 
   it('invalidates the preview when the catalogue resolves a different ESIC version', async () => {
     const user = userEvent.setup();

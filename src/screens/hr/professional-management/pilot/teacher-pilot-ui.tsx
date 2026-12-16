@@ -5,9 +5,10 @@ import type { IData, IColumn } from 'src/components/customizabaleTable/types';
 import type { PilotPage, PilotContext } from 'src/redux/hr/teacher-performance-pilot-api';
 
 import * as Yup from 'yup';
-import { useState } from 'react';
 import { useFormik } from 'formik';
 import { hrPaths } from 'src/constants/hr-menus';
+import { useRef, Fragment, useState } from 'react';
+import { skipToken } from '@reduxjs/toolkit/query';
 import CustomDialog from 'src/components/customDialog';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -17,15 +18,18 @@ import {
   Box, Alert, Stack, Button, MenuItem, TextField, DialogActions, DialogContent, LinearProgress,
 } from '@mui/material';
 
+import { useStaffSessionOwner } from '../../staff-self-service/use-staff-session-owner';
+
 export const freshPilotQuery = { refetchOnMountOrArgChange: true, refetchOnFocus: true };
 export const firstPilotPage = { skipCount: 0, maxResultCount: 10 };
 
 export function PilotPageFrame({ title, description, children }: {
   title: string;
   description: string;
-  children: (context: PilotContext) => ReactNode;
+  children: (context: PilotContext, owner: string) => ReactNode;
 }) {
-  const query = useGetTeacherPilotContextQuery(undefined, freshPilotQuery);
+  const owner = useStaffSessionOwner();
+  const query = useGetTeacherPilotContextQuery(owner ?? skipToken, freshPilotQuery);
   return (
     <Stack spacing={2.5} sx={{ px: { xs: 1, sm: 0 } }}>
       <CustomBreadcrumbs
@@ -35,11 +39,11 @@ export function PilotPageFrame({ title, description, children }: {
       />
       {query.isError ? (
         <PilotQueryError error={query.error} retry={query.refetch} />
-      ) : query.currentData ? (
-        <>
+      ) : owner && query.currentData ? (
+        <Fragment key={owner}>
           {query.currentData.paused && <Alert severity="warning">The pilot is paused. You can view records you have access to.</Alert>}
-          {children(query.currentData)}
-        </>
+          {children(query.currentData, owner)}
+        </Fragment>
       ) : <LinearProgress aria-label="Loading Performance Management" />}
     </Stack>
   );
@@ -64,8 +68,9 @@ export function PilotQueryError({ error, retry }: { error: unknown; retry: () =>
   );
 }
 
-export function PilotTable<T extends IData>({ id, columns, rows, total, page, setPage, loading, empty, onRow }: {
+export function PilotTable<T extends IData>({ id, title, columns, rows, total, page, setPage, loading, empty, onRow }: {
   id: string;
+  title: string;
   columns: IColumn[];
   rows: T[];
   total: number;
@@ -78,6 +83,7 @@ export function PilotTable<T extends IData>({ id, columns, rows, total, page, se
   return (
     <CustomizableTable
       tableId={id}
+      tableTitle={title}
       columns={columns}
       data={rows}
       variant="embedded"
@@ -116,14 +122,14 @@ interface FormOptions {
   submitLabel?: string;
   children?: ReactNode;
   submit: (values: Record<string, string>, requestId: string) => Promise<unknown>;
-  refreshAfterSave: () => Promise<unknown>;
   close: () => void;
 }
 
-export function PilotFormDialog({ title, fields, initial, submitLabel = 'Save', submit, refreshAfterSave, close, children }: FormOptions) {
+export function PilotFormDialog({ title, fields, initial, submitLabel = 'Save', submit, close, children }: FormOptions) {
   const [failure, setFailure] = useState<unknown>();
   const [confirmClose, setConfirmClose] = useState(false);
-  const [attempt, setAttempt] = useState<{ snapshot: string; requestId: string }>();
+  const submissionPending = useRef(false);
+  const attempt = useRef<{ snapshot: string; requestId: string } | undefined>(undefined);
   const [submitSnapshot] = useState(() => submit);
   const form = useFormik({
     initialValues: initial,
@@ -145,12 +151,12 @@ export function PilotFormDialog({ title, fields, initial, submitLabel = 'Save', 
     },
     async onSubmit(values) {
       const snapshot = JSON.stringify(values);
-      const requestId = attempt?.snapshot === snapshot ? attempt.requestId : crypto.randomUUID();
-      setAttempt({ snapshot, requestId });
+      const requestId = attempt.current?.snapshot === snapshot ? attempt.current.requestId : crypto.randomUUID();
+      attempt.current = { snapshot, requestId };
       setFailure(undefined);
       try {
         await submitSnapshot(values, requestId);
-        await refreshAfterSave();
+        // RTK Query refreshes active lists. A failed read must never repeat a confirmed write.
         close();
       } catch (error) {
         setFailure(error);
@@ -158,7 +164,7 @@ export function PilotFormDialog({ title, fields, initial, submitLabel = 'Save', 
     },
   });
   const requestClose = () => {
-    if (form.isSubmitting) return;
+    if (submissionPending.current || form.isSubmitting) return;
     if (form.dirty) setConfirmClose(true);
     else close();
   };
@@ -175,7 +181,12 @@ export function PilotFormDialog({ title, fields, initial, submitLabel = 'Save', 
           noValidate: true,
           onSubmit: (event) => {
             event.preventDefault();
-            form.submitForm().catch(setFailure);
+            // React can receive a second submit before Formik publishes isSubmitting.
+            if (submissionPending.current || denied) return;
+            submissionPending.current = true;
+            form.submitForm().catch(setFailure).finally(() => {
+              submissionPending.current = false;
+            });
           },
         }}
       >

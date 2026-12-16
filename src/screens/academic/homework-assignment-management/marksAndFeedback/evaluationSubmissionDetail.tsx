@@ -2,9 +2,14 @@
 
 import type { ReactNode } from 'react';
 
-import { Box, Alert, Button, LinearProgress } from '@mui/material';
+import { Alert, Button } from '@mui/material';
+import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import { RubricEvaluationStatus } from 'src/redux/academicAPI/HomeworkAssignmentApi/AssessmentAndFeedbackApi/RubricAssessmentApi';
 import { useGetHomeworkSubmissionQuery } from 'src/redux/academicAPI/HomeworkAssignmentApi/AssessmentAndFeedbackApi/HomeworkAssessmentAndFeedbackApi';
 import { useGetAssignmentSubmissionQuery } from 'src/redux/academicAPI/HomeworkAssignmentApi/AssessmentAndFeedbackApi/AssignmentAssessmentAndFeedbackApi';
+
+import EvaluationSubmissionSkeleton from './evaluationSubmissionSkeleton';
+import { useRubricEvaluationQueries } from './useRubricEvaluationQueries';
 
 import type { TStudentGrade } from '../homeworkCreation/type';
 
@@ -17,11 +22,17 @@ type Props = {
   divisionId: string;
   subjectId: string;
   student?: TStudentGrade | null;
-  children: (student: TStudentGrade) => ReactNode;
+  hasRubric?: boolean;
+  editTitle?: string;
+  editTitleInfo?: string;
+  disableClose?: boolean;
+  onClose: () => void;
+  children: (student: TStudentGrade, isEditing: boolean) => ReactNode;
 };
 
 export default function EvaluationSubmissionDetail({
-  mode, open, academicMediumId, taskId, classId, divisionId, subjectId, student, children,
+  mode, open, academicMediumId, taskId, classId, divisionId, subjectId, student,
+  hasRubric = false, editTitle, editTitleInfo, disableClose, onClose, children,
 }: Props) {
   const params = {
     academicMediumId, ClassId: classId, DivisionId: divisionId, SubjectId: subjectId,
@@ -31,19 +42,49 @@ export default function EvaluationSubmissionDetail({
   const homework = useGetHomeworkSubmissionQuery(params, { skip: skip || mode !== 'homework' });
   const assignment = useGetAssignmentSubmissionQuery(params, { skip: skip || mode !== 'assignment' });
   const { currentData, error, refetch } = mode === 'homework' ? homework : assignment;
+  const detail = student && currentData ? { ...student, ...currentData } : undefined;
+  const checkApproval = Boolean(!skip && detail && hasRubric && editTitle);
+  const { currentEvaluation, isResolving, hasEvaluationError } = useRubricEvaluationQueries({
+    mode,
+    standardId: checkApproval ? classId : '',
+    subjectId,
+    taskId: checkApproval ? taskId ?? '' : '',
+    studentId: checkApproval ? detail?.studentId : undefined,
+    submissionId: detail?.id,
+  });
 
-  if (skip || !student) return null;
-  if (error) return (
-    <Box sx={{ p: 2 }}>
-      <Alert severity="error" action={<Button color="inherit" onClick={() => refetch()}>Retry</Button>}>
-        Unable to load this student&apos;s submission.
-      </Alert>
-    </Box>
+  const pendingApproval = Boolean(hasRubric && editTitle && (detail ? isResolving : !error));
+  const canEdit =
+    !pendingApproval &&
+    !(hasEvaluationError && currentEvaluation === undefined) &&
+    currentEvaluation?.status !== RubricEvaluationStatus.Approved;
+  const activeEditTitle = canEdit ? editTitle : undefined;
+  const taskName = mode === 'homework' ? 'Homework' : 'Assignment';
+  const previewTitle = `View ${taskName} Submission & Feedback`;
+  const previewInfo = 'Review the student’s submission, recorded scores, and feedback.';
+
+  return (
+    <CustomDialog
+      open={open}
+      handleClose={onClose}
+      disableClose={disableClose}
+      title={pendingApproval ? 'Evaluation & Feedback' : activeEditTitle ?? previewTitle}
+      titleInfo={activeEditTitle ? editTitleInfo : previewInfo}
+      hasForm={false}
+      maxWidth="md"
+      paperProps={{ sx: { maxHeight: '90vh' } }}
+    >
+      {!skip && (error && !detail ? (
+        <DialogScrollContent>
+          <Alert severity="error" action={<Button color="inherit" onClick={() => refetch()}>Retry</Button>}>
+            Unable to load this student&apos;s submission.
+          </Alert>
+        </DialogScrollContent>
+      ) : detail ? (
+        children(detail, Boolean(activeEditTitle))
+      ) : (
+        <EvaluationSubmissionSkeleton hasRubric={hasRubric} />
+      ))}
+    </CustomDialog>
   );
-  if (!currentData) return (
-    <Box sx={{ p: 2 }} role="status" aria-label="Loading student submission">
-      <LinearProgress />
-    </Box>
-  );
-  return children({ ...student, ...currentData });
 }

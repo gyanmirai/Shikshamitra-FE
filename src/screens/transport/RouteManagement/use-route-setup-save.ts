@@ -27,7 +27,7 @@ import type { SetupDetails, SetupDirection, RouteSetupValues } from './route-set
 type DetailsPayload = Pick<
   SetupDetails,
   'routeName' | 'routeCode' | 'startPoint' | 'endPoint' | 'description'
->;
+> & { serviceDirection: RouteSetupValues['direction'] };
 type TripPayload = ReturnType<typeof buildSetupTripPayload>;
 type DraftMatch = Partial<DetailsPayload> & { id: string; publicationStatus?: string };
 
@@ -74,7 +74,8 @@ export function useRouteSetupSave(
         match.routeName === body.routeName &&
         match.startPoint === body.startPoint &&
         match.endPoint === body.endPoint &&
-        (match.description ?? '') === body.description
+        (match.description ?? '') === body.description &&
+        match.serviceDirection === body.serviceDirection
       ) {
         recordRoute(match.id);
         return;
@@ -90,7 +91,14 @@ export function useRouteSetupSave(
   async function persistDetails(values: RouteSetupValues) {
     const { routeName, routeCode, startPoint, endPoint, description } =
       setupDetailsSchema.cast(values);
-    const body = { routeName, routeCode, startPoint, endPoint, description };
+    const body = {
+      routeName,
+      routeCode,
+      startPoint,
+      endPoint,
+      description,
+      serviceDirection: values.direction,
+    };
     if (pendingDetails.current) {
       await recoverDraft(pendingDetails.current);
       pendingDetails.current = undefined;

@@ -1,21 +1,27 @@
 import type { FormikProps } from 'formik';
 
-import { Box, Grid, TextField } from '@mui/material';
+import { Grid, Stack, TextField } from '@mui/material';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import ShakingTextField from 'src/components/shaking-text-field';
+import { FormSectionCard } from 'src/components/form-section-card';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
-import { SectionCard } from 'src/screens/hr/employee/employee-form-fields/InformationFields';
 
-import type { IVehiclePayload } from '../Components/type';
+import type { IVehiclePayload, VehicleCompliance } from '../Components/type';
 
 interface VehicleMaintenanceStepProps {
-  formik: FormikProps<IVehiclePayload>;
+  formik: Pick<
+    FormikProps<Pick<IVehiclePayload, keyof VehicleCompliance>>,
+    'values' | 'touched' | 'errors' | 'handleChange' | 'setFieldValue'
+  >;
 }
 
 const VehicleMaintenanceStep = ({ formik }: VehicleMaintenanceStepProps) => (
-  <Box>
-    {/* Insurance Information */}
-    <SectionCard title="Insurance Information">
+  <Stack spacing={1.5}>
+    <FormSectionCard
+      title="Insurance"
+      icon="mdi:umbrella-outline"
+      descriptionTooltip="Record the insurer, policy number, coverage amount, and dates."
+    >
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, md: 4 }} sx={{ mb: 1 }}>
           <ShakingTextField
@@ -24,7 +30,7 @@ const VehicleMaintenanceStep = ({ formik }: VehicleMaintenanceStepProps) => (
             <TextField
               fullWidth
               name="insuranceCompany"
-              label="Insurance Company"
+              label="Insurance company"
               value={formik.values.insuranceCompany}
               onChange={formik.handleChange}
               error={!!(formik.touched.insuranceCompany && formik.errors.insuranceCompany)}
@@ -38,13 +44,9 @@ const VehicleMaintenanceStep = ({ formik }: VehicleMaintenanceStepProps) => (
             <TextField
               fullWidth
               name="policyNo"
-              label="Policy No."
+              label="Policy number"
               value={formik.values.policyNo}
-              onChange={(e) => {
-                let value = e.target.value.replace(/[^a-zA-Z0-9\s]/g, '');
-                value = value.toUpperCase();
-                formik.setFieldValue('policyNo', value);
-              }}
+              onChange={formik.handleChange}
               error={!!(formik.touched.policyNo && formik.errors.policyNo)}
               helperText={formik.touched.policyNo && formik.errors.policyNo}
               size="small"
@@ -56,7 +58,7 @@ const VehicleMaintenanceStep = ({ formik }: VehicleMaintenanceStepProps) => (
             error={!!(formik.touched.insuranceIssueDate && formik.errors.insuranceIssueDate)}
           >
             <DatePicker
-              label="Issue Date"
+              label="Issue date"
               value={formik.values.insuranceIssueDate}
               format="DD/MM/YYYY"
               onChange={(date) => formik.setFieldValue('insuranceIssueDate', date)}
@@ -76,7 +78,7 @@ const VehicleMaintenanceStep = ({ formik }: VehicleMaintenanceStepProps) => (
             error={!!(formik.touched.insuranceExpiryDate && formik.errors.insuranceExpiryDate)}
           >
             <DatePicker
-              label="Expiry Date"
+              label="Expiry date"
               value={formik.values.insuranceExpiryDate}
               format="DD/MM/YYYY"
               onChange={(date) => formik.setFieldValue('insuranceExpiryDate', date)}
@@ -100,7 +102,7 @@ const VehicleMaintenanceStep = ({ formik }: VehicleMaintenanceStepProps) => (
           >
             <NumericFormatCustom
               size="small"
-              label="Coverage Amount"
+              label="Coverage amount"
               name="coverageAmount"
               value={formik.values.coverageAmount}
               onChange={formik.handleChange}
@@ -111,10 +113,13 @@ const VehicleMaintenanceStep = ({ formik }: VehicleMaintenanceStepProps) => (
           </ShakingTextField>
         </Grid>
       </Grid>
-    </SectionCard>
+    </FormSectionCard>
 
-    {/* PUC Information */}
-    <SectionCard title="PUC Information">
+    <FormSectionCard
+      title="PUC"
+      icon="mdi:leaf-outline"
+      descriptionTooltip="Record the PUC certificate number and dates."
+    >
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, md: 4 }}>
           <ShakingTextField
@@ -123,13 +128,9 @@ const VehicleMaintenanceStep = ({ formik }: VehicleMaintenanceStepProps) => (
             <TextField
               fullWidth
               name="pucCertificateNo"
-              label="Certificate No."
+              label="Certificate number"
               value={formik.values.pucCertificateNo}
-              onChange={(e) => {
-                let value = e.target.value.replace(/[^a-zA-Z0-9-\s]/g, '');
-                value = value.toUpperCase();
-                formik.setFieldValue('pucCertificateNo', value);
-              }}
+              onChange={formik.handleChange}
               error={!!(formik.touched.pucCertificateNo && formik.errors.pucCertificateNo)}
               helperText={formik.touched.pucCertificateNo && formik.errors.pucCertificateNo}
               size="small"
@@ -139,7 +140,7 @@ const VehicleMaintenanceStep = ({ formik }: VehicleMaintenanceStepProps) => (
         <Grid size={{ xs: 12, md: 4 }}>
           <ShakingTextField error={!!(formik.touched.pucIssueDate && formik.errors.pucIssueDate)}>
             <DatePicker
-              label="Issue Date"
+              label="Issue date"
               format="DD/MM/YYYY"
               value={formik.values.pucIssueDate}
               onChange={(date) => formik.setFieldValue('pucIssueDate', date)}
@@ -157,7 +158,7 @@ const VehicleMaintenanceStep = ({ formik }: VehicleMaintenanceStepProps) => (
         <Grid size={{ xs: 12, md: 4 }}>
           <ShakingTextField error={!!(formik.touched.pucExpiryDate && formik.errors.pucExpiryDate)}>
             <DatePicker
-              label="Expiry Date"
+              label="Expiry date"
               format="DD/MM/YYYY"
               value={formik.values.pucExpiryDate}
               onChange={(date) => formik.setFieldValue('pucExpiryDate', date)}
@@ -173,10 +174,13 @@ const VehicleMaintenanceStep = ({ formik }: VehicleMaintenanceStepProps) => (
           </ShakingTextField>
         </Grid>
       </Grid>
-    </SectionCard>
+    </FormSectionCard>
 
-    {/* Fitness Certificate */}
-    <SectionCard title="Fitness Certificate">
+    <FormSectionCard
+      title="Fitness Certificate"
+      icon="mdi:clipboard-check-outline"
+      descriptionTooltip="Record the fitness certificate number and dates."
+    >
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, md: 4 }}>
           <ShakingTextField
@@ -185,13 +189,9 @@ const VehicleMaintenanceStep = ({ formik }: VehicleMaintenanceStepProps) => (
             <TextField
               fullWidth
               name="fitnessCertificateNo"
-              label="Certificate No."
+              label="Certificate number"
               value={formik.values.fitnessCertificateNo}
-              onChange={(e) => {
-                let value = e.target.value.replace(/[^a-zA-Z0-9-\s]/g, '');
-                value = value.toUpperCase();
-                formik.setFieldValue('fitnessCertificateNo', value);
-              }}
+              onChange={formik.handleChange}
               error={!!(formik.touched.fitnessCertificateNo && formik.errors.fitnessCertificateNo)}
               helperText={formik.touched.fitnessCertificateNo && formik.errors.fitnessCertificateNo}
               size="small"
@@ -203,7 +203,7 @@ const VehicleMaintenanceStep = ({ formik }: VehicleMaintenanceStepProps) => (
             error={!!(formik.touched.fitnessIssueDate && formik.errors.fitnessIssueDate)}
           >
             <DatePicker
-              label="Issue Date"
+              label="Issue date"
               format="DD/MM/YYYY"
               value={formik.values.fitnessIssueDate}
               onChange={(date) => formik.setFieldValue('fitnessIssueDate', date)}
@@ -223,7 +223,7 @@ const VehicleMaintenanceStep = ({ formik }: VehicleMaintenanceStepProps) => (
             error={!!(formik.touched.fitnessExpiryDate && formik.errors.fitnessExpiryDate)}
           >
             <DatePicker
-              label="Expiry Date"
+              label="Expiry date"
               format="DD/MM/YYYY"
               value={formik.values.fitnessExpiryDate}
               onChange={(date) => formik.setFieldValue('fitnessExpiryDate', date)}
@@ -239,10 +239,13 @@ const VehicleMaintenanceStep = ({ formik }: VehicleMaintenanceStepProps) => (
           </ShakingTextField>
         </Grid>
       </Grid>
-    </SectionCard>
+    </FormSectionCard>
 
-    {/* Road Tax */}
-    <SectionCard title="Road Tax">
+    <FormSectionCard
+      title="Road Tax"
+      icon="mdi:receipt-text-outline"
+      descriptionTooltip="Record the road tax receipt number and issue date."
+    >
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, md: 6 }}>
           <ShakingTextField
@@ -251,13 +254,9 @@ const VehicleMaintenanceStep = ({ formik }: VehicleMaintenanceStepProps) => (
             <TextField
               fullWidth
               name="roadTaxReceiptNo"
-              label="Tax Receipt No."
+              label="Receipt number"
               value={formik.values.roadTaxReceiptNo}
-              onChange={(e) => {
-                let value = e.target.value.replace(/[^a-zA-Z0-9-\s]/g, '');
-                value = value.toUpperCase();
-                formik.setFieldValue('roadTaxReceiptNo', value);
-              }}
+              onChange={formik.handleChange}
               error={!!(formik.touched.roadTaxReceiptNo && formik.errors.roadTaxReceiptNo)}
               helperText={formik.touched.roadTaxReceiptNo && formik.errors.roadTaxReceiptNo}
               size="small"
@@ -269,7 +268,7 @@ const VehicleMaintenanceStep = ({ formik }: VehicleMaintenanceStepProps) => (
             error={!!(formik.touched.roadTaxIssueDate && formik.errors.roadTaxIssueDate)}
           >
             <DatePicker
-              label="Issue Date"
+              label="Issue date"
               format="DD/MM/YYYY"
               value={formik.values.roadTaxIssueDate}
               onChange={(date) => formik.setFieldValue('roadTaxIssueDate', date)}
@@ -285,8 +284,8 @@ const VehicleMaintenanceStep = ({ formik }: VehicleMaintenanceStepProps) => (
           </ShakingTextField>
         </Grid>
       </Grid>
-    </SectionCard>
-  </Box>
+    </FormSectionCard>
+  </Stack>
 );
 
 export default VehicleMaintenanceStep;

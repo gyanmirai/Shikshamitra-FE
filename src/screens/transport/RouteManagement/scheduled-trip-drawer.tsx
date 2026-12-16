@@ -60,12 +60,14 @@ export function TripTimeField<T>({
   label,
   required,
   disabled,
+  ampm = false,
 }: {
   form: FormikProps<T>;
   name: string;
   label: string;
   required?: boolean;
   disabled?: boolean;
+  ampm?: boolean;
 }) {
   const value = getIn(form.values, name) as string;
   const error = fieldError(form, name);
@@ -74,7 +76,7 @@ export function TripTimeField<T>({
       <TimePicker
         label={label}
         name={name}
-        ampm={false}
+        ampm={ampm}
         value={value ? dayjs(`2000-01-01T${value}`) : null}
         disabled={disabled}
         onChange={(date) => {
@@ -82,6 +84,7 @@ export function TripTimeField<T>({
           else form.setFieldValue(name, date.isValid() ? date.format('HH:mm') : 'invalid');
         }}
         slotProps={{
+          field: { clearable: !required },
           textField: {
             required,
             fullWidth: true,
@@ -198,12 +201,14 @@ export function ScheduledTripDrawer({
   academicMediumId,
   routeStops,
   trip,
+  fixedDirection = false,
   onClose,
 }: {
   routeId: string;
   academicMediumId: string;
   routeStops: PlanningStop[];
-  trip?: ScheduledTrip;
+  trip: ScheduledTrip;
+  fixedDirection?: boolean;
   onClose: () => void;
 }) {
   const [saveTrip] = useSaveScheduledTripMutation();
@@ -215,8 +220,8 @@ export function ScheduledTripDrawer({
         await saveTrip({
           routeId,
           academicMediumId,
-          tripId: trip?.id,
-          body: { ...buildTripPayload(values), concurrencyStamp: trip?.concurrencyStamp },
+          tripId: trip.id,
+          body: { ...buildTripPayload(values), concurrencyStamp: trip.concurrencyStamp },
         }).unwrap();
         onClose();
       } catch (error) {
@@ -233,14 +238,14 @@ export function ScheduledTripDrawer({
 
   return (
     <RoutePlanningDrawer
-      title={trip ? 'Edit Scheduled Trip' : 'Add Scheduled Trip'}
+      title="Edit Schedule"
       description="Set the operating days, capacity and stops for one pickup or drop trip."
       dirty={form.dirty}
       busy={form.isSubmitting}
       onClose={onClose}
       onSubmit={form.handleSubmit}
     >
-      {trip?.needsReview && (
+      {trip.needsReview && (
         <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
           <Label color="warning">Needs review</Label>
           <Typography variant="body2" color="text.secondary">
@@ -263,6 +268,7 @@ export function ScheduledTripDrawer({
         <Box sx={twoColumns}>
           <CustomSelect
             label="Direction"
+            disabled={fixedDirection}
             value={values.direction}
             options={[
               { label: 'Pickup', value: 'Pickup' },

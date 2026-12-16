@@ -1,6 +1,6 @@
 import { it, vi, expect, describe, beforeEach } from 'vitest';
-import { act, renderHook, screen, within } from '@testing-library/react';
 import { useLoginForm } from 'src/screens/login/hooks/use-login-form';
+import { act, screen, within, renderHook } from '@testing-library/react';
 
 import { shikshaMitraToast } from './index';
 import { defaultToastPreferences } from './toast-preferences';
@@ -35,7 +35,7 @@ function loadAccountPreferences(notifications: NotificationRules) {
   mocks.pathname.mockReturnValue('/dashboard');
   mocks.selector.mockReturnValue({ tenantid: 'school', sub: 'account' });
   mocks.preferences.mockReturnValue({
-    currentData: { toast: defaultToastPreferences, notifications },
+    currentData: { ...defaultToastPreferences, ...notifications },
     refetch: mocks.refetch,
   });
 

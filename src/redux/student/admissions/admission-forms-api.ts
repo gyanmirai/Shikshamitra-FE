@@ -31,6 +31,10 @@ export type AdmissionFormInheritanceSource = {
   stepNames?: Record<string, string>;
   /** Registration placements for whole sections of this Inquiry version, in move order. */
   sectionPlacements?: { sourceSectionCode: string; targetStepCode: string }[];
+  sectionOrder?: string[] | null;
+  fieldOrder?: Record<string, string[]> | null;
+  removedEmptySectionCodes?: string[] | null;
+  removedEmptyRegistrationSectionCodes?: string[] | null;
   fieldMappings: { sourceFieldCode: string; registrationFieldCode: string }[];
   layouts: {
     fieldIdentity: string;
@@ -78,6 +82,8 @@ export type AdmissionFormField = {
 export type AdmissionFormSection = {
   /** Original section code on an effective Inquiry section. */
   sourceSectionCode?: string | null;
+  /** Builder source identity retained even when this section has no questions. */
+  sourceInquiryFormDefinitionId?: string;
   /** Source-owned columns on an effective inherited section; absent on ordinary drafts. */
   fieldsPerRow?: 1 | 2 | 3 | 4 | null;
   id: string;
@@ -139,6 +145,7 @@ export type AdmissionFormInheritancePreview = {
   definition: AdmissionForm;
   inquiryFormDefinitionId?: string | null;
   inquiryContextSections: AdmissionFormSection[];
+  emptyInquirySections?: AdmissionFormSection[] | null;
   issues: { code: string; message: string; fieldIdentity?: string | null }[];
   isValid: boolean;
 };

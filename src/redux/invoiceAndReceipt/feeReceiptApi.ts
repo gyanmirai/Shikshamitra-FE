@@ -66,6 +66,7 @@ export interface FeeReceiptListItem {
   studentId: string;
   studentName: string;
   grNo: number | null;
+  grNumber?: string | null;
   rollNo: string | null;
   receiptDate: string;
   creationTime: string;

@@ -15,6 +15,7 @@ export function TransportDrawer({
   description,
   busy = false,
   wide = false,
+  desktopMaxWidth,
   onClose,
   children,
 }: {
@@ -22,6 +23,7 @@ export function TransportDrawer({
   description: string;
   busy?: boolean;
   wide?: boolean;
+  desktopMaxWidth?: number;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -40,7 +42,7 @@ export function TransportDrawer({
           'aria-labelledby': titleId,
           sx: {
             width: wide ? { xs: 1, md: 760, lg: 'min(68vw, 1040px)' } : { xs: 1, sm: 560 },
-            maxWidth: 1,
+            maxWidth: { xs: 1, md: desktopMaxWidth ?? 1 },
             overflow: 'hidden',
           },
         },
@@ -81,6 +83,8 @@ type TransportFormDrawerProps = {
   description: string;
   dirty: boolean;
   busy: boolean;
+  wide?: boolean;
+  desktopMaxWidth?: number;
   submitLabel?: string;
   submitDisabled?: boolean;
   onClose: () => void;
@@ -93,6 +97,8 @@ export function TransportFormDrawer({
   description,
   dirty,
   busy,
+  wide,
+  desktopMaxWidth,
   submitLabel,
   submitDisabled,
   onClose,
@@ -110,7 +116,14 @@ export function TransportFormDrawer({
 
   return (
     <>
-      <TransportDrawer title={title} description={description} busy={busy} onClose={requestClose}>
+      <TransportDrawer
+        title={title}
+        description={description}
+        busy={busy}
+        wide={wide}
+        desktopMaxWidth={desktopMaxWidth}
+        onClose={requestClose}
+      >
         <Box
           component="form"
           noValidate

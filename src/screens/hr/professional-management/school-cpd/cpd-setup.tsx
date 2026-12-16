@@ -57,7 +57,7 @@ export function CpdSetup({ owner, period }: { owner: string; period?: CpdPeriod 
       {period && population.currentData && (
         <>
           <Typography color="text.secondary">{staff.length} eligible staff assignments in this period</Typography>
-          <PilotTable id="school-cpd-population" columns={populationColumns}
+          <PilotTable title="School CPD participants" id="school-cpd-population" columns={populationColumns}
             rows={staff.slice(page.skipCount, page.skipCount + page.maxResultCount)} total={staff.length}
             page={page} setPage={setPage} loading={population.isFetching && !population.currentData}
             empty="No staff are enrolled for this period."
@@ -87,7 +87,6 @@ export function CpdSetup({ owner, period }: { owner: string; period?: CpdPeriod 
           submit={(values) => save({ owner, path: 'periods', body: {
             ...values, acceptSignedRoster: values.acceptSignedRoster === 'true', allowOwnClaims: values.allowOwnClaims === 'true',
           } }).unwrap()}
-          refreshAfterSave={async () => undefined}
           close={close}
         >
           {boards.isFetching && <LinearProgress aria-label="Loading school boards" />}
@@ -104,7 +103,6 @@ export function CpdSetup({ owner, period }: { owner: string; period?: CpdPeriod 
           ]}
           initial={{ startsOn: period.startsOn, endsOn: period.endsOn }}
           submit={(values) => save({ owner, path: `periods/${period.id}/participants`, body: values }).unwrap()}
-          refreshAfterSave={async () => undefined}
           close={close}
         >
           <TextField label="Find staff by name or code" value={search} onChange={(event) => setSearch(event.target.value)} />
@@ -127,7 +125,7 @@ export function CpdSetup({ owner, period }: { owner: string; period?: CpdPeriod 
             }).unwrap();
             setBulkResult(result as CpdPopulationOutcome[]);
           }}
-          refreshAfterSave={async () => undefined} close={close} />
+          close={close} />
       )}
       {panel === 'dates' && period && selected && (
         <PilotFormDialog title="Correct eligible staff dates"
@@ -136,7 +134,7 @@ export function CpdSetup({ owner, period }: { owner: string; period?: CpdPeriod 
           submit={(values) => save({ owner, path: `periods/${period.id}/participants/${selected.id}`,
             body: { ...values, expectedRevision: selected.revision },
           }).unwrap()}
-          refreshAfterSave={async () => undefined} close={close} />
+          close={close} />
       )}
     </Stack>
   );

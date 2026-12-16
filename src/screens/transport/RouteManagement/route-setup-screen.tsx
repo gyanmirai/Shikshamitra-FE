@@ -5,9 +5,11 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
 import SubmitButton from 'src/components/submit-button';
+import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { CustomStepperWithFormik } from 'src/components/custom-stepper';
@@ -41,7 +43,7 @@ import {
 
 import type { IStopData } from '../StopManagement/Components/type';
 import type { RoutePlan, PlanningStop } from './route-planning-model';
-import type { SetupDetails, RouteStopPricing, RouteSetupValues } from './route-setup-model';
+import type { StoredSetupRoute, RouteStopPricing, RouteSetupValues } from './route-setup-model';
 
 const RouteMap = dynamic(() => import('../components/transport-stop-map'), {
   ssr: false,
@@ -57,13 +59,21 @@ type RouteSetupProps = {
   onDraftCreated: (routeId: string) => void;
   onPublished: (routeId: string) => void;
 };
-type StoredRoute = Partial<SetupDetails> & { stopData?: PlanningStop[] };
+const serviceDirections = [
+  { label: 'Pickup only', value: 'Pickup' },
+  { label: 'Drop only', value: 'Drop' },
+  { label: 'Pickup & Drop', value: 'Both' },
+] as const;
 
 function initialStep(values: RouteSetupValues, plan?: RoutePlan) {
   if (!plan) return 0;
   const routeStopIds = new Set(values.stops.map((stop) => stop.stopId));
+  const directions = getSetupDirections(values.direction);
   const scheduleNeedsUpdate = plan.scheduledTrips.some(
-    (trip) => trip.needsReview || trip.stops.some((stop) => !routeStopIds.has(stop.stopId))
+    (trip) =>
+      !directions.includes(trip.direction) ||
+      trip.needsReview ||
+      trip.stops.some((stop) => !routeStopIds.has(stop.stopId))
   );
   if (!routeSetupSchema(0).isValidSync(values)) return 0;
   if (!routeSetupSchema(1).isValidSync(values)) return 1;
@@ -73,8 +83,8 @@ function initialStep(values: RouteSetupValues, plan?: RoutePlan) {
 
 function savedValues(previous: RouteSetupValues, current: RouteSetupValues, step: number) {
   if (step === 0) {
-    const { routeName, routeCode, startPoint, endPoint, description } = current;
-    return { ...previous, routeName, routeCode, startPoint, endPoint, description };
+    const { routeName, routeCode, startPoint, endPoint, description, direction } = current;
+    return { ...previous, routeName, routeCode, startPoint, endPoint, description, direction };
   }
   if (step === 1) {
     return {
@@ -101,7 +111,7 @@ function RouteSetupForm({
   onPublished,
   route,
   plan,
-}: RouteSetupProps & { route?: StoredRoute; plan?: RoutePlan }) {
+}: RouteSetupProps & { route?: StoredSetupRoute; plan?: RoutePlan }) {
   const router = useRouter();
   const [initial] = useState(() => buildRouteSetupValues(route, plan?.scheduledTrips));
   const [step, setStep] = useState(() => initialStep(initial, plan));
@@ -213,9 +223,12 @@ function RouteSetupForm({
       const nextSaved = savedValues(saved, acknowledgedValues, step);
       setSaved(nextSaved);
       const stopsChanged = step === 1 && !isEqual(saved.stops, values.stops);
-      setCompletedThrough((previous) =>
-        stopsChanged ? step : Math.max(previous, Math.min(step, routeSetupSteps.length - 2))
-      );
+      const directionChanged = step === 0 && saved.direction !== values.direction;
+      setCompletedThrough((previous) => {
+        if (stopsChanged) return step;
+        if (directionChanged) return Math.max(0, Math.min(previous, 1));
+        return Math.max(previous, Math.min(step, routeSetupSteps.length - 2));
+      });
       if (!exit && step === 0 && !existingId && id) onDraftCreated(id);
       if (exit) {
         if (isEqual(nextSaved, acknowledgedValues)) {
@@ -268,7 +281,40 @@ function RouteSetupForm({
   }
 
   function renderStep() {
-    if (step === 0) return <RouteDetailsFields form={form} />;
+    if (step === 0) {
+      const error = form.touched.direction ? form.errors.direction : undefined;
+      const excluded = form.values.direction === 'Pickup' ? 'Drop' : 'Pickup';
+      const excludedSchedule =
+        form.values.direction !== 'Both' &&
+        (plan?.scheduledTrips.some((trip) => trip.direction === excluded) ||
+          (saved.direction === 'Both' &&
+            (excluded === 'Pickup' ? saved.pickup : saved.drop).startTime));
+      return (
+        <RouteDetailsFields
+          form={form}
+          serviceDirection={
+            <ShakingTextField error={Boolean(error)}>
+              <CustomSelect
+                name="direction"
+                size="small"
+                label="Service direction"
+                value={form.values.direction}
+                options={[...serviceDirections]}
+                onChange={(value) => form.setFieldValue('direction', value)}
+                formControlProps={{ fullWidth: true, required: true }}
+                error={Boolean(error)}
+                helperText={
+                  error ||
+                  (excludedSchedule
+                    ? `Saving Step 3 will remove the draft ${excluded.toLowerCase()} schedule.`
+                    : undefined)
+                }
+              />
+            </ShakingTextField>
+          }
+        />
+      );
+    }
     if (step === 1) {
       const canPreview = form.values.stops.some(
         ({ latitude, longitude }) => latitude != null && longitude != null
@@ -382,7 +428,8 @@ function RouteSetupForm({
               startIcon: <Iconify icon={GlobalIcons.sectionSave} />,
             }}
             saveAndNextButtonProps={{
-              disabled: addingStop || saving || invalidPricing || (step === 3 && planQuery.isFetching),
+              disabled:
+                addingStop || saving || invalidPricing || (step === 3 && planQuery.isFetching),
             }}
             backButtonProps={{
               disabled: addingStop || saving,

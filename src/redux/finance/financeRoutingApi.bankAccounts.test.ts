@@ -25,7 +25,7 @@ describe('Finance bank routing lookup contract', () => {
         incomeCategories: [{ id: 'income', label: 'Fees' }],
         expenseCategories: [],
         bankAccounts: [
-          { id: 'sbi-1234', label: 'SBI • 1234' },
+          { id: 'sbi-1234', label: 'SBI • 1234', isDefault: true },
           { id: 'sbi-5678', label: 'SBI - null', maskedAccountNumber: 'XXXX5678' },
           { id: 'legacy', label: 'SBI - undefined' },
           { id: 'missing', label: null },
@@ -61,7 +61,7 @@ describe('Finance bank routing lookup contract', () => {
         params: { academicYearId: 'year', operation: 'collection' },
       });
       expect(data.bankAccounts).toEqual([
-        { id: 'sbi-1234', label: 'SBI • 1234' },
+        { id: 'sbi-1234', label: 'SBI • 1234', isDefault: true },
         { id: 'sbi-5678', label: 'SBI - XXXX5678' },
         { id: 'legacy', label: 'SBI' },
         { id: 'missing', label: 'Bank account (details unavailable)' },

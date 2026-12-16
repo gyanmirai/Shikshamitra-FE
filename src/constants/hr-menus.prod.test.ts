@@ -11,7 +11,7 @@ const flattenItems = (items: any[]): any[] =>
 describe('HR production menu', () => {
   it('exposes HR MVP routes with production permissions', async () => {
     process.env.BUILD_STATIC_EXPORT = process.env.BUILD_STATIC_EXPORT ?? 'false';
-    const { default: hrModule, hrPaths, hrPermissions, hrPilotPermissions, teacherPilotPermissions, teacherPilotWorkPermissions, teacherPilotCpdPermissions } = await import('./hr-menus');
+    const { default: hrModule, hrPaths, hrPermissions, hrPilotPermissions, schoolCpdPermissions, teacherPilotPermissions, teacherPilotWorkPermissions, teacherPilotCpdPermissions } = await import('./hr-menus');
     expect(hrPermissions.policyActions).toBe(hrPolicyActionPermissions);
     expect(hrPaths.policyActions).toBe(hrPolicyActionPermissions);
     expect(hrPermissions.policies.leavePolicies).toBe(hrLeavePolicyPermissions.root);
@@ -54,17 +54,21 @@ describe('HR production menu', () => {
       permissionName: teacherPilotPermissions,
     });
     expect(performanceManagement.children.map((item: any) => item.title)).toEqual([
-      'My Work', 'CPD Verification', 'Pilot Setup',
+      'School CPD', 'My Work', 'CPD Verification', 'Pilot Setup',
     ]);
     expect(performanceManagement.children[0]).toMatchObject({
+      path: hrPaths.professionalManagement.schoolCpd,
+      permissionName: schoolCpdPermissions,
+    });
+    expect(performanceManagement.children[1]).toMatchObject({
       path: hrPaths.professionalManagement.myWork,
       permissionName: teacherPilotWorkPermissions,
     });
-    expect(performanceManagement.children[1]).toMatchObject({
+    expect(performanceManagement.children[2]).toMatchObject({
       path: hrPaths.professionalManagement.cpdVerification,
       permissionName: teacherPilotCpdPermissions,
     });
-    expect(performanceManagement.children[2]).toMatchObject({
+    expect(performanceManagement.children[3]).toMatchObject({
       path: hrPaths.professionalManagement.pilotSetup,
       permissionName: hrPilotPermissions.manageCohort,
     });

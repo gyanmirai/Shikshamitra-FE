@@ -52,6 +52,8 @@ export const transportPricingModelPermissions = {
   write: `${transportPermissions.settings.feeConfiguration}.Add`,
 } as const;
 
+export const registerVehiclePermission = `${defaultTransportPermissionName}VehicleManagement.Add`;
+
 export const transportVehicleSetupTitle = 'Vehicle Setup';
 
 export const transportVehicleSettings = {
@@ -160,7 +162,7 @@ const transportModule = {
           icon: menuIconView('mdi:bus'),
         },
         {
-          title: 'Transport Staff Management',
+          title: 'Transport Staff',
           path: transportPaths.driverManagement,
           _action: 'driver-management',
           shortcutKey: 'Alt+T+3',

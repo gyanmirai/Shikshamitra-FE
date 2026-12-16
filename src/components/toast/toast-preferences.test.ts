@@ -4,9 +4,32 @@ import {
   getToastPresentation,
   resolveToastPosition,
   defaultToastPreferences,
+  normalizeNotificationPreferences,
 } from './toast-preferences';
 
 describe('shared toast preferences', () => {
+  it('uses the shared defaults when the server omits toast preferences', () => {
+    expect(normalizeNotificationPreferences(JSON.parse('{"items":[],"totalCount":0}')))
+      .toEqual(defaultToastPreferences);
+  });
+
+  it('keeps valid settings and falls back from invalid positions and button modes', () => {
+    const response = JSON.parse(`{
+      "toast": {"position": 123, "buttonMode": "cancel-only", "displayTimeMs": null},
+      "notifications": {
+        "error": {"presentation": "dialog", "dialogPosition": "top-start", "dialogButtonMode": "none"},
+        "info": {"toastPosition": null, "toastDisplayTimeMs": 10000}
+      }
+    }`);
+    expect(normalizeNotificationPreferences(response)).toEqual({
+      ...defaultToastPreferences,
+      buttonMode: 'cancel-only',
+      displayTimeMs: null,
+      error: { presentation: 'dialog', dialogPosition: 'top-start' },
+      info: { toastDisplayTimeMs: 10000 },
+    });
+  });
+
   it('preserves bottom-right placement by default, mirrors in RTL and centers on phones', () => {
     expect(resolveToastPosition(defaultToastPreferences.position, 'ltr')).toBe('bottom-right');
     expect(resolveToastPosition('bottom-end', 'rtl')).toBe('bottom-left');

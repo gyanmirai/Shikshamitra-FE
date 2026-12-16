@@ -65,7 +65,8 @@ function decisionFields(claim: CpdClaim): PilotField[] {
   ];
 }
 
-export function TeacherPilotClaims({ paused, verify, canCreate = true }: {
+export function TeacherPilotClaims({ owner, paused, verify, canCreate = true }: {
+  owner: string;
   paused: boolean;
   verify: boolean;
   canCreate?: boolean;
@@ -73,7 +74,7 @@ export function TeacherPilotClaims({ paused, verify, canCreate = true }: {
   const [page, setPage] = useState(firstPilotPage);
   const [selected, setSelected] = useState<string>();
   const [mode, setMode] = useState<'create' | 'edit' | 'submit' | 'decide'>();
-  const query = useGetTeacherCpdClaimsQuery({ ...page, verify }, freshPilotQuery);
+  const query = useGetTeacherCpdClaimsQuery({ owner, ...page, verify }, freshPilotQuery);
   const [write] = useWriteTeacherPilotMutation();
   if (query.isError) return <PilotQueryError error={query.error} retry={query.refetch} />;
   const rows = query.currentData?.items ?? [];
@@ -88,9 +89,10 @@ export function TeacherPilotClaims({ paused, verify, canCreate = true }: {
         </Stack>
       )}
       <PilotTable
+        title={verify ? 'CPD verification' : 'My CPD claims'}
         id={verify ? 'teacher-cpd-verification' : 'teacher-cpd-claims'}
         columns={verify ? verifierColumns : claimColumns} rows={rows} total={query.currentData?.totalCount ?? 0}
-        page={page} setPage={setPage} loading={query.isLoading}
+        page={page} setPage={setPage} loading={query.isFetching && !query.currentData}
         empty={verify ? 'No submitted claims are available in your scope.' : 'You have no CPD claims yet.'}
         onRow={(row) => { setSelected(row.id); setMode(undefined); }}
       />
@@ -128,8 +130,8 @@ export function TeacherPilotClaims({ paused, verify, canCreate = true }: {
           title={mode === 'create' ? 'Add CPD Claim' : 'Edit CPD Claim'} fields={claimFields}
           initial={getClaimValues(mode === 'edit' ? current : undefined)} submitLabel="Save draft"
           close={() => setMode(undefined)}
-          refreshAfterSave={query.refetch}
           submit={(values, requestId) => write({
+            owner,
             path: `/cpd/claims${mode === 'edit' ? `/${current?.id}` : ''}`, method: mode === 'edit' ? 'PUT' : 'POST',
             body: { requestId, expectedRevision: mode === 'edit' ? current?.revision ?? 0 : 0,
               activity: values.activity, provider: values.provider, sessionReference: values.sessionReference,
@@ -143,8 +145,7 @@ export function TeacherPilotClaims({ paused, verify, canCreate = true }: {
         <PilotFormDialog
           title="Submit CPD Claim" fields={[]} initial={{}} submitLabel="Submit claim"
           close={() => setMode(undefined)}
-          refreshAfterSave={query.refetch}
-          submit={(_values, requestId) => write({ path: `/cpd/claims/${current.id}/submit`,
+          submit={(_values, requestId) => write({ owner, path: `/cpd/claims/${current.id}/submit`,
             method: 'POST', body: { requestId, expectedRevision: current.revision } }).unwrap()}
         >
           <Alert severity="info">Your school verifier will review this claim and assign any eligible credit.</Alert>
@@ -157,8 +158,8 @@ export function TeacherPilotClaims({ paused, verify, canCreate = true }: {
             creditedMinutes: current.creditedMinutes?.toString() ?? '', channel: current.channel?.toString() ?? '',
             domain: current.domain?.toString() ?? '', note: '', evidenceReference: current.evidenceReference ?? '' }}
           close={() => setMode(undefined)}
-          refreshAfterSave={query.refetch}
           submit={(values, requestId) => write({
+            owner,
             path: `/cpd/claims/${current.id}/decision`, method: 'POST',
             body: { requestId, expectedRevision: current.revision, decision: Number(values.decision),
               verifiedAttendanceMinutes: verificationChoice(values) && current.kind === ClaimKind.Attendance ? intOrNull(values.verifiedAttendanceMinutes) : null,

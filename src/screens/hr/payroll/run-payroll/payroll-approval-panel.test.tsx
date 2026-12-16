@@ -22,7 +22,15 @@ vi.mock('src/redux/runPayroll/payroll-approval-api', () => ({
   usePayrollSubmissionsQuery: () => ({ currentData: mocks.batches }),
   usePayrollSubmissionQuery: (id: string) => {
     const submission = mocks.batches.find((batch) => batch.id === id);
-    return { currentData: submission && { submission, items: [] } };
+    return { currentData: submission && { submission, items: [{
+        employeeId: 'staff-1',
+        employeeName: 'Test Staff',
+        employeeIdentifier: 'QA01',
+        payableDays: 22,
+        totalEarnings: 52_000,
+        totalDeduction: 2_000,
+        netPay: 50_000,
+      }] } };
   },
   useSubmitPayrollMutation: () => [mocks.submit, { isLoading: false }],
   useSubmitPayrollSectionReviewsMutation: () => [mocks.sectionSubmit, { isLoading: false }],
@@ -115,6 +123,11 @@ it('allows a scoped reviewer to record a review without an issue-payroll action'
   expect(screen.queryByRole('button', { name: 'Send for section review' })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: /Section review batches/ }));
   expect(screen.getByText('Primary · Primary principal')).toBeVisible();
+  const batch = within(screen.getByRole('table', { name: /Staff in payroll approval batch/ }));
+  expect(batch.getByRole('rowheader', { name: 'Test Staff (QA01)' })).toBeVisible();
+  expect(batch.getByText('₹50,000')).toBeVisible();
+  expect(batch.queryByRole('button', { name: /^Filter/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Export/ })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Finalize batch' })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Mark section reviewed' }));
   const confirmation = within(screen.getByRole('dialog'));

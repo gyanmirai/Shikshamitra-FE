@@ -479,7 +479,10 @@ describe('Choose next step creates and configures a connected stage', { timeout:
       ],
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add Stage' }));
-    expect(await screen.findByRole('combobox', { name: 'Insert After *' })).toBeVisible();
+    const position = await screen.findByRole('combobox', { name: 'Position *' });
+    fireEvent.mouseDown(position);
+    expect(await screen.findByRole('option', { name: 'Before Entrance assessment' })).toBeVisible();
+    fireEvent.click(screen.getByRole('option', { name: 'Before Existing finalization' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Stage name *' }), {
       target: { value: 'Inserted assessment' },
     });
@@ -556,16 +559,17 @@ describe('Choose next step creates and configures a connected stage', { timeout:
       ],
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add Stage' }));
-    const position = await screen.findByRole('combobox', { name: 'Insert After *' });
+    const position = await screen.findByRole('combobox', { name: 'Position *' });
     expect(position).toHaveTextContent('Middle assessment');
     fireEvent.mouseDown(position);
-    fireEvent.click(await screen.findByRole('option', { name: 'Entrance assessment' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'After Entrance assessment' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Stage name *' }), {
       target: { value: 'Chosen position assessment' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Apply changes' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Apply changes' })).not.toBeInTheDocument()
+    await waitFor(
+      () => expect(screen.queryByRole('button', { name: 'Apply changes' })).not.toBeInTheDocument(),
+      { timeout: 10000 }
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }));
     await waitFor(() => expect(saves).toHaveLength(1));

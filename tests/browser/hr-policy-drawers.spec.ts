@@ -34,6 +34,76 @@ async function expectDrawer(page: Page, title: string) {
   return drawer;
 }
 
+async function clickPolicyEdit(page: Page, name: string) {
+  // Check that the sticky action and its tooltip are ready before the first click.
+  const edit = page.getByRole('button', { name, exact: true });
+  await edit.hover();
+  await expect(page.getByRole('tooltip', { name, exact: true })).toBeVisible();
+  await edit.click();
+}
+
+test('calendar editing waits for saved holidays and keeps them on retry', async ({ page }) => {
+  const holiday = {
+    academicYearId: 'synthetic-year',
+    date: '2026-09-14',
+    holidayName: 'Synthetic saved holiday',
+    isIncluded: true,
+    source: 'manual',
+  };
+  let unavailable = true;
+  await page.route('**/work-calendar-policies/calendar-1/holidays*', (route) =>
+    unavailable
+      ? route.fulfill({ status: 503, json: { error: { message: 'Unavailable' } } })
+      : route.fulfill({ json: [holiday] })
+  );
+  await page.goto('/?surface=calendars');
+  await clickPolicyEdit(page, 'Edit Main calendar');
+  const failure = page.getByText('Could not load saved holidays for Main calendar.', {
+    exact: false,
+  });
+  await expect(failure).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Edit Work Calendar' })).toHaveCount(0);
+  unavailable = false;
+  await clickPolicyEdit(page, 'Edit Main calendar');
+  const drawer = await expectDrawer(page, 'Edit Work Calendar');
+  await expect(failure).toHaveCount(0);
+  await expect(drawer.getByText(holiday.holidayName)).toBeVisible();
+  await drawer.getByRole('textbox', { name: 'Name *', exact: true }).fill('Updated calendar');
+  const preview = page.waitForRequest('**/policies/impact-preview');
+  await drawer.getByRole('button', { name: 'Submit', exact: true }).click();
+  expect((await preview).postDataJSON().workCalendarPolicy.holidays).toEqual([
+    expect.objectContaining(holiday),
+  ]);
+});
+
+test('a delayed holiday read cannot replace a newer calendar draft', async ({ page }) => {
+  const path = '**/work-calendar-policies/calendar-1/holidays*';
+  let resume!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route(path, async (route) => {
+    await pending;
+    await route.fulfill({ json: [] });
+  });
+  await page.goto('/?surface=calendars');
+  const requested = page.waitForRequest(path);
+  await clickPolicyEdit(page, 'Edit Main calendar');
+  await requested;
+  const response = page.waitForResponse(path);
+  try {
+    await clickPolicyEdit(page, 'Edit Other calendar');
+    const drawer = await expectDrawer(page, 'Edit Work Calendar');
+    await drawer.getByRole('textbox', { name: 'Name *', exact: true }).fill('Newer draft');
+  } finally {
+    resume();
+  }
+  await (await response).finished();
+  await expect(page.getByRole('textbox', { name: 'Name *', exact: true })).toHaveValue(
+    'Newer draft'
+  );
+});
+
 test('policy column help is keyboard reachable independently of sorting', async ({ page }) => {
   await page.goto('/?surface=calendars');
   const sort = page.getByRole('button', { name: /^Sort by Effective$/i });
@@ -126,7 +196,7 @@ for (const theme of ['light', 'dark']) {
     }, info) => {
       await page.setViewportSize(viewport);
       await page.goto(`/?surface=leave&theme=${theme}`);
-      await page.getByRole('button', { name: 'Edit Synthetic leave', exact: true }).click();
+      await clickPolicyEdit(page, 'Edit Synthetic leave');
       const drawer = await expectDrawer(page, 'Update Leave Policy');
       await expect(drawer.getByRole('button', { name: 'Submit', exact: true })).toBeInViewport();
       await drawer

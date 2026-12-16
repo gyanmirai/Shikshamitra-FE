@@ -144,7 +144,7 @@ export function PaginatedSearchSelect<
     <Autocomplete
       open={open}
       onOpen={() => {
-        if (clearSearchOnOpen) handleInputChange('');
+        if (clearSearchOnOpen) handleInputChange('', '');
         else if (searchError) retry();
         setOpen(true);
       }}

@@ -9,6 +9,7 @@ directly in feature screens or create feature-specific notification styles.
 | Situation | Presentation |
 | --- | --- |
 | Brief result after a completed action | Shared success/info toast; identify the outcome or record where useful |
+| Save, Submit, or Finish request rejected and the form stays open for retry | One shared error toast for the overall request. Keep the draft and the existing retry action. Use the field helper for a server error that maps to a field. |
 | Field validation | Associated field error and helper; retain entered values |
 | Blocking prerequisite, failed region, or persistent recovery task | MUI Alert inside the affected region, visible explanation and an actual recovery action |
 | One consequential decision before acting | [ConfirmDialog](confirmations.md), with the named outcome and safe alternative |
@@ -33,6 +34,9 @@ Use polite status announcements for refreshed summaries and retain alert announc
   successful save. Keep a durable inline error when an unresolved problem must remain visible.
 - Do not announce one failed request through repeated field, inline, and toast messages. Prefer
   the owning field/region for actionable detail and one concise overall result when needed.
+- For drawer and stepper saves, use the toast for an overall rejection even when the server calls it
+  a validation error. Reserve a step-level banner for a prerequisite or recovery state that needs
+  to remain visible. Check that a rejected save preserves the current step and values and can be retried.
 - Toast text, inline severity, and modal action must describe the same state. Do not use green
   for merely queued work or success language after an optimistic update that can still fail.
 - Keep close/retry/undo controls named and keyboard reachable. Important errors must remain

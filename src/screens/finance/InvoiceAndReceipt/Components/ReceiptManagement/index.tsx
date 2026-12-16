@@ -199,7 +199,10 @@ const ReceiptManagement = () => {
         maxWidth: 200,
         sticky: true,
         stickyOnMobile: false,
-        render: (value, row) => (row.grNo ? `${value} (${row.grNo})` : value),
+        render: (value, row) => {
+          const gr = row.grNumber ?? row.grNo;
+          return gr ? `${value} (${gr})` : value;
+        },
       },
       {
         id: 'receiptKind',
@@ -230,7 +233,7 @@ const ReceiptManagement = () => {
         label: 'Verification',
         minWidth: 140,
         render: (value, row) => row.linkedFinalReceiptNumber
-          ? `Receipt: ${row.linkedFinalReceiptNumber}`
+          ? `Final receipt: ${row.linkedFinalReceiptNumber}`
           : FEE_RECEIPT_VERIFICATION_LABELS[value as FeeReceiptVerificationStatus] || 'Not required',
       },
       {
@@ -410,6 +413,7 @@ const ReceiptManagement = () => {
         <ReceiptPreviewDialog
           receiptId={previewReceiptId}
           onClose={() => setPreviewReceiptId(null)}
+          onSelectReceipt={setPreviewReceiptId}
         />
       )}
     </Box>

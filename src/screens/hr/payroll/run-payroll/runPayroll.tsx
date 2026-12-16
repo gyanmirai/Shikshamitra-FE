@@ -7,7 +7,6 @@ import type { IColumn } from 'src/components/customizabaleTable/types';
 import dayjs from 'dayjs';
 import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
-import { Label } from 'src/components/label';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
@@ -15,106 +14,62 @@ import { useResponsive } from 'src/hooks/use-responsive';
 import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { formatHrAuditDateTime } from 'src/utils/hr-audit-format';
-import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { HrSetupLink } from 'src/screens/hr/recovery/hr-setup-controls';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
-import { DetailGrid, DetailField, DetailSection } from 'src/components/detail-view';
 import { PAYROLL_ISSUE_LABELS as ISSUE_LABELS } from 'src/constants/payroll-issues';
 import { usePayrollApprovalSettingsQuery } from 'src/redux/runPayroll/payroll-approval-api';
 import {
   Box,
-  Card,
   Chip,
-  Grid,
   Alert,
   Stack,
-  Drawer,
   Button,
-  Divider,
-  Skeleton,
-  TextField,
   Typography,
   LinearProgress,
 } from '@mui/material';
 
 import { PayrollActivity } from './payroll-activity';
+import { toPayrollRow } from './payroll-register-mapping';
 import { usePayrollCommands } from './use-payroll-commands';
+import { PayrollStaffDrawer } from './payroll-staff-drawer';
 import { PayrollApprovalPanel } from './payroll-approval-panel';
 import { usePayrollPreviewRun } from './use-payroll-preview-run';
-import { PayrollAdjustmentsCard } from './payroll-adjustments-card';
-import { SalaryDetailsTableCard } from './salary-details-table-card';
+import { isAttendanceReviewBlocked } from './payroll-register-row';
 import { buildPayrollRegisterColumns } from './payroll-register-columns';
-import { DrawerHeader } from '../../policies/components/HRPolicySharedUI';
-import { statusColor, isAttendanceReviewBlocked } from './payroll-register-row';
-import { PayrollRegistrationReadiness } from './payroll-registration-readiness';
+import { PayrollLockNotice, PayrollLockDialog } from './payroll-lock-controls';
+import { getPayrollChecks, PayrollChecksDrawer } from './payroll-checks-drawer';
 import {
   getPayrollRegisterQuery,
   getPayrollRegisterFilters,
   payrollRegisterSortFields,
 } from './register-table-criteria';
 
-import type { PayrollRow, PayrollStatutoryTrace } from './payroll-register-row';
+import type { PayrollRow } from './payroll-register-row';
 
 dayjs.extend(isSameOrAfter);
 dayjs.extend(isSameOrBefore);
 
-const parseStatutoryTrace = (value: unknown): PayrollStatutoryTrace | null => {
-  if (typeof value !== 'string') return null;
-  try {
-    const parsed = JSON.parse(value);
-    return parsed && typeof parsed === 'object' ? parsed : null;
-  } catch {
-    return null;
-  }
-};
-type PayrollReadiness = {
-  month: string;
-  canPreview: boolean;
-  canLock: boolean;
-  employeeCount: number;
-  snapshotCount: number;
-  reviewedCount: number;
-  lockedCount: number;
-  attendanceFoundCount: number;
-  missingAttendanceCount: number;
-  missingSalaryStructureCount: number;
-  policyConfigurationIssueCount: number;
-  blockingIssues: string[];
-  recommendedActions: string[];
-};
-
-type PayrollPreviewError = {
-  message: string;
-  errorCode?: string;
-  month?: string;
-};
-
 const EMPTY_PREVIEW_ITEMS: Record<string, unknown>[] = [];
 
-const getPayrollPreviewError = (error: any, fallbackMonth: string): PayrollPreviewError => ({
-  message: error?.data?.detail || error?.data?.message || 'Payroll preview could not be prepared.',
-  errorCode: error?.data?.errorCode,
-  month: error?.data?.data?.month || fallbackMonth,
-});
-
-const resolveIssueSeverity = (codes: string[]): PayrollRow['issueSeverity'] => {
-  if (!codes.length) return 'CLEAN';
-  if (codes.some((code) => (ISSUE_LABELS[code]?.severity ?? 'INFO') === 'CRITICAL'))
-    return 'CRITICAL';
-  if (codes.some((code) => (ISSUE_LABELS[code]?.severity ?? 'INFO') === 'WARNING'))
-    return 'WARNING';
-  return 'INFO';
+const RunPayroll = () => {
+  const scope = useSelector(({ auth }: RootState) => {
+    const profile = auth.user?.profile ?? auth.user;
+    return JSON.stringify([
+      profile?.sub || profile?.id,
+      profile?.tenantid,
+      auth.sessionContext?.tenantId,
+    ]);
+  });
+  // Confirmations, unresolved requests and staff details belong to one operator.
+  return <PayrollWorkbench key={scope} />;
 };
 
-const RunPayroll = () => {
+function PayrollWorkbench() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -184,10 +139,9 @@ const RunPayroll = () => {
     ...preview.registerCriteria,
   });
   const previewItems = preview.data?.items || EMPTY_PREVIEW_ITEMS;
-  const previewReadiness =
-    preview.data?.readiness?.month === selectedMonthKey ? preview.data.readiness : undefined;
+  const checks = getPayrollChecks(preview, selectedMonthKey);
+  const { previewReadiness, monthStatus } = checks;
   const previewError = preview.error;
-  const previewIsGenerated = preview.data?.isGenerated || false;
   const previewBusy = preview.isPreparing;
   const isDataForSelectedMonth = Boolean(
     preview.data?.previewRunId || preview.data?.totalCount || previewReadiness?.lockedCount
@@ -250,101 +204,9 @@ const RunPayroll = () => {
     setMonth(isMonthInAcademicYear(today) ? today : academicYearStart.startOf('month'));
   }, [academicYearEnd, academicYearId, academicYearStart, isMonthInAcademicYear, month, setMonth]);
 
-  const sourceRows = useMemo(
-    () => (isDataForSelectedMonth ? previewItems : []),
+  const tableData = useMemo(
+    () => (isDataForSelectedMonth ? previewItems.map(toPayrollRow) : []),
     [isDataForSelectedMonth, previewItems]
-  );
-
-  const tableData: PayrollRow[] = useMemo(
-    () =>
-      sourceRows.map((item: any) => {
-        const totalWorkingDays = Number(item.totalWorkingDays || 0);
-        const payableDays = Number(item.payableDays || 0);
-        const reviewStatus = item.isLocked ? 'LOCKED' : item.isSubmitted ? 'SUBMITTED' : item.reviewStatus || 'PENDING';
-
-        const issueCodes = item.issueCodes || [];
-        const issueSeverity = resolveIssueSeverity(issueCodes);
-        return {
-          statutoryTrace: parseStatutoryTrace(item.esiCalculationDetailsJson),
-          id: item.employeeId,
-          employeeName: item.employeeName,
-          employeeIdentifier: item.employeeIdentifier,
-          employeeGroup: item.isTeaching ? 'Teaching' : 'Non-Teaching',
-          totalWorkingDays,
-          payableDays,
-          presentDays: Number(item.presentDays || 0),
-          absentDays: Math.max(0, totalWorkingDays - payableDays),
-          fullGrossSalary: Number(item.fullGrossSalary || 0),
-          grossSalary: Number(item.grossSalary || 0),
-          additionalEarnings: Number(item.additionalEarnings || 0),
-          totalEarnings: Number(item.totalEarnings || 0),
-          totalDeduction: Number(item.totalDeduction || 0),
-          netSalary: Number(item.netPay || 0),
-          previousMonthNetPay:
-            item.previousMonthNetPay === null || item.previousMonthNetPay === undefined
-              ? null
-              : Number(item.previousMonthNetPay),
-          netPayDelta:
-            item.netPayDelta === null || item.netPayDelta === undefined
-              ? null
-              : Number(item.netPayDelta),
-          netPayDeltaPercent:
-            item.netPayDeltaPercent === null || item.netPayDeltaPercent === undefined
-              ? null
-              : Number(item.netPayDeltaPercent),
-          status: reviewStatus,
-          hasPendingSectionReview: Boolean(item.hasPendingSectionReview),
-          issuedWithoutRegisterDetails: Boolean(item.isIssuedWithoutRegisterDetails),
-          reviewedAt: item.reviewedAt,
-          issueCodes,
-          issueSeverity,
-          issueFilter:
-            issueCodes.length === 0
-              ? 'CLEAN'
-              : issueSeverity === 'CRITICAL'
-                ? 'CRITICAL'
-                : 'HAS_ISSUES',
-          earningComponents: item.earningComponents || [],
-          deductionComponents: item.deductionComponents || [],
-          employerContributions: item.employerContributions || [],
-          employerContributionTotal: Number(item.employerContributionTotal || 0),
-          employerCost: Number(item.employerCost || 0),
-          compensationRevisionId: item.compensationRevisionId,
-          compensationRevisionNumber: item.compensationRevisionNumber,
-          compensationSalaryBasis: item.compensationSalaryBasis,
-          compensationProtectionPolicy: item.compensationProtectionPolicy,
-          compensationQuotedAmount:
-            item.compensationQuotedAmount == null ? null : Number(item.compensationQuotedAmount),
-          compensationProtectedAmount:
-            item.compensationProtectedAmount == null
-              ? null
-              : Number(item.compensationProtectedAmount),
-          compensationNormalizedProtectedAmount:
-            item.compensationNormalizedProtectedAmount == null
-              ? null
-              : Number(item.compensationNormalizedProtectedAmount),
-          compensationTargetDifference:
-            item.compensationTargetDifference == null
-              ? null
-              : Number(item.compensationTargetDifference),
-          payrollAdjustments: item.payrollAdjustments || [],
-          prorationFactor: Number(item.prorationFactor || 0),
-          dayCalculationMode: item.dayCalculationMode || '-',
-          employeeStateInsuranceRuleId: item.employeeStateInsuranceRuleId,
-          employeeStateInsuranceRuleVersion: item.employeeStateInsuranceRuleVersion,
-          employeeStateInsuranceWages: Number(item.employeeStateInsuranceWages || 0),
-          employeeStateInsuranceCoverageDecision: item.employeeStateInsuranceCoverageDecision,
-          employeeStateInsuranceNumber: item.employeeStateInsuranceNumber,
-          employeeStateInsuranceContributionPeriodStart:
-            item.employeeStateInsuranceContributionPeriodStart,
-          employeeStateInsuranceContributionPeriodEnd:
-            item.employeeStateInsuranceContributionPeriodEnd,
-          employeeStateInsuranceGovernmentContribution: Number(
-            item.employeeStateInsuranceGovernmentContribution || 0
-          ),
-        };
-      }),
-    [sourceRows]
   );
 
   const selectableRows = useMemo(
@@ -355,9 +217,10 @@ const RunPayroll = () => {
       ),
     [tableData]
   );
+  const selectedIds = useMemo(() => new Set(selectedEmployeeIds), [selectedEmployeeIds]);
   const selectedRows = useMemo(
-    () => tableData.filter((row) => selectedEmployeeIds.includes(row.id)),
-    [selectedEmployeeIds, tableData]
+    () => tableData.filter((row) => selectedIds.has(row.id)),
+    [selectedIds, tableData]
   );
   const selectedPendingIds = useMemo(
     () =>
@@ -383,9 +246,7 @@ const RunPayroll = () => {
   );
   const {
     reviewAction, markLoading, unmarkLoading, runReviewMutation, reviewRefreshFailed, setReviewRefreshFailed,
-    payrollActionBusy, lockFeedback, lockConfirmOpen, setLockConfirmOpen, openLockConfirmation,
-    requiresSectionOverride, sectionOverrideReason, setSectionOverrideReason, lockLoading, lockPayroll,
-    adjustments,
+    payrollActionBusy, lock, adjustments,
   } = usePayrollCommands({
     activeRow, activeRowIsCurrent, academicYearId, selectedMonthKey, previewContextKey, preview, previewContext,
     previewMounted, mutationPending, canReviewPayroll, canLockPayroll, canAdjustPayroll, directLockAvailable,
@@ -485,8 +346,9 @@ const RunPayroll = () => {
     setActiveRow(null);
   }, [selectedMonthKey, academicYearId]);
   useEffect(() => {
+    const selectableIds = new Set(selectableRows.map((row) => row.id));
     setSelectedEmployeeIds((prev) => {
-      const next = prev.filter((id) => selectableRows.some((row) => row.id === id));
+      const next = prev.filter((id) => selectableIds.has(id));
       return next.length === prev.length ? prev : next;
     });
   }, [selectableRows]);
@@ -500,8 +362,8 @@ const RunPayroll = () => {
   }, [activeRow, tableData]);
 
   const columns = useMemo(
-    () => buildPayrollRegisterColumns(selectableRows, selectedEmployeeIds, setSelectedEmployeeIds, setActiveRow),
-    [selectableRows, selectedEmployeeIds]
+    () => buildPayrollRegisterColumns(selectableRows, selectedIds, setSelectedEmployeeIds, setActiveRow),
+    [selectableRows, selectedIds]
   );
 
   // Enable the criteria that the register endpoint can apply before pagination.
@@ -526,111 +388,6 @@ const RunPayroll = () => {
   const sortedColumn = Object.keys(payrollRegisterSortFields).find(
     (column) => payrollRegisterSortFields[column] === registerSort
   );
-  const blockingIssues = Array.isArray(previewReadiness?.blockingIssues)
-    ? [...new Set(previewReadiness.blockingIssues)]
-    : [];
-  const readinessChecks = [
-    {
-      label: 'Attendance',
-      count: previewReadiness?.missingAttendanceCount,
-      issueCodes: ['NO_ATTENDANCE'],
-      readyText: 'No attendance gaps reported.',
-      issueText: 'Attendance missing',
-    },
-    {
-      label: 'Salary setup',
-      count: previewReadiness?.missingSalaryStructureCount,
-      issueCodes: ['MISSING_SALARY_STRUCTURE'],
-      readyText: 'No missing salary structures.',
-      issueText: 'Salary setup missing',
-    },
-    {
-      label: 'Payroll policies',
-      count: previewReadiness?.policyConfigurationIssueCount,
-      issueCodes: ['PAYROLL_POLICY_CONFIGURATION', 'ATTENDANCE_SALARY_DEDUCTION_CONFIGURATION'],
-      readyText: 'No configuration issues reported.',
-      issueText: 'Policy issues',
-    },
-  ].map((check) => ({
-    ...check,
-    isAvailable:
-      typeof check.count === 'number' && Number.isFinite(check.count) && check.count >= 0,
-    needsAttention:
-      (check.count ?? 0) > 0 || check.issueCodes.some((code) => blockingIssues.includes(code)),
-  }));
-  const additionalBlockingIssues = blockingIssues.filter(
-    (code) => !readinessChecks.some((check) => check.issueCodes.includes(code))
-  );
-  const checksNeedingAttention = readinessChecks.filter((check) => check.needsAttention);
-  const readinessAvailable =
-    readinessChecks.every((check) => check.isAvailable) &&
-    Array.isArray(previewReadiness?.blockingIssues) &&
-    Number.isFinite(previewReadiness?.employeeCount) &&
-    typeof previewReadiness?.canPreview === 'boolean';
-  const monthStatus = (() => {
-    if (previewError) return { label: 'Cannot load preview', color: 'error' as const };
-    if (preview.isPreparing) return { label: 'Preparing preview', color: 'default' as const };
-    if (preview.isStale) return { label: 'Recalculation required', color: 'warning' as const };
-    if (
-      previewIsGenerated ||
-      (previewReadiness &&
-        previewReadiness.employeeCount > 0 &&
-        previewReadiness.lockedCount === previewReadiness.employeeCount)
-    )
-      return { label: 'Finalized', color: 'success' as const };
-    if (previewReadiness && previewReadiness.lockedCount > 0)
-      return { label: 'Partially finalized', color: 'info' as const };
-    if (!preview.data?.previewRunId)
-      return { label: 'Preview not generated', color: 'default' as const };
-    if (
-      checksNeedingAttention.length ||
-      additionalBlockingIssues.length ||
-      previewReadiness?.canPreview === false
-    ) {
-      const check = checksNeedingAttention[0];
-      return {
-        label:
-          readinessAvailable &&
-          checksNeedingAttention.length === 1 &&
-          !additionalBlockingIssues.length &&
-          check.count
-            ? `${check.issueText} · ${check.count}`
-            : 'Needs attention',
-        color: 'warning' as const,
-      };
-    }
-    if (!previewReadiness)
-      return {
-        label: preview.data ? 'Readiness unavailable' : 'Preview not generated',
-        color: 'default' as const,
-      };
-    if (!readinessAvailable) return { label: 'Readiness unavailable', color: 'default' as const };
-    if (!previewReadiness.employeeCount) return { label: 'No staff', color: 'default' as const };
-    return { label: 'Ready to review', color: 'success' as const };
-  })();
-  const summaryCount = (count: number | undefined) =>
-    typeof count === 'number' && Number.isFinite(count) && count >= 0
-      ? String(count)
-      : 'Unavailable';
-  const summaryProgress = (count: number | undefined) =>
-    summaryCount(count) !== 'Unavailable' &&
-    summaryCount(previewReadiness?.employeeCount) !== 'Unavailable'
-      ? `${count} / ${previewReadiness?.employeeCount}`
-      : 'Unavailable';
-  const readinessMetrics = [
-    { label: 'Staff', value: summaryCount(previewReadiness?.employeeCount) },
-    { label: 'Preview rows', value: summaryCount(previewReadiness?.snapshotCount) },
-    { label: 'Reviewed', value: summaryProgress(previewReadiness?.reviewedCount) },
-    { label: 'Locked', value: summaryProgress(previewReadiness?.lockedCount) },
-    {
-      label: 'Net preview',
-      value:
-        typeof previewReadiness?.netPayTotal === 'number' &&
-        Number.isFinite(previewReadiness.netPayTotal)
-          ? formatPayrollCurrency(previewReadiness.netPayTotal)
-          : 'Unavailable',
-    },
-  ];
   const previewButtonLabel = preview.isCalculating
     ? 'Generating payroll…'
     : preview.requestedRunId
@@ -965,15 +722,10 @@ const RunPayroll = () => {
                       size="small"
                       variant="contained"
                       color="success"
-                      disabled={
-                        payrollActionBusy ||
-                        !preview.isCurrent ||
-                        !canLockPayroll ||
-                        !lockableIds.length
-                      }
+                      disabled={!lock.canOpen}
                       aria-describedby={registerGuidance ? 'payroll-lock-explanation' : undefined}
                       startIcon={<Iconify icon="solar:lock-bold" />}
-                      onClick={openLockConfirmation}
+                      onClick={lock.openLockConfirmation}
                     >
                       Lock Reviewed
                     </LoadingButton>
@@ -1026,11 +778,7 @@ const RunPayroll = () => {
                 your access.
               </Typography>
             )}
-            {!lockConfirmOpen && lockFeedback?.context === previewContextKey && (
-              <HrNotice severity={lockFeedback.failed ? 'warning' : 'error'}>
-                {lockFeedback.message}
-              </HrNotice>
-            )}
+            <PayrollLockNotice lock={lock} />
             <Box sx={{ display: 'grid', alignItems: 'center', height: 16, flexShrink: 0, mx: 1 }}>
               {registerBusy && !registerBodyLoading ? (
                 <LinearProgress
@@ -1145,591 +893,31 @@ const RunPayroll = () => {
             />
           </Box>
 
-          <Drawer
-            anchor="right"
+          <PayrollChecksDrawer
+            key={previewContextKey}
             open={readinessOpen}
             onClose={() => setReadinessDrawerContext(null)}
-            PaperProps={{
-              id: 'payroll-readiness-drawer',
-              role: 'dialog',
-              'aria-label': 'Payroll Checks',
-              sx: { width: { xs: '100%', sm: 420 }, maxWidth: '100vw', overflow: 'hidden' },
-            }}
-          >
-            <Stack sx={{ height: '100%', minHeight: 0 }}>
-              <DrawerHeader
-                title="Payroll Checks"
-                subtitle={`${month.format('MMMM YYYY')} • ${currentYear?.name || 'Select year'}`}
-                onClose={() => setReadinessDrawerContext(null)}
-              />
-              <Divider />
-              <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: 2 }}>
-                <Stack spacing={2}>
-                  <Box>
-                    <Label
-                      color={monthStatus.color}
-                      role="status"
-                      aria-live="polite"
-                      aria-atomic="true"
-                    >
-                      {monthStatus.label}
-                    </Label>
-                    {previewReadiness &&
-                    (preview.isPreparing || preview.isStale || previewError) ? (
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{ display: 'block', mt: 1 }}
-                      >
-                        {preview.isPreparing
-                          ? 'Showing the last completed preview while preparing results.'
-                          : 'These checks are from the last completed preview.'}
-                      </Typography>
-                    ) : null}
-                  </Box>
-                  <Box component="section" aria-label="Readiness checks">
-                    <Typography variant="subtitle2">Checks</Typography>
-                    <Stack divider={<Divider />}>
-                      {readinessChecks.map((check) => (
-                        <Stack key={check.label} direction="row" spacing={1.25} sx={{ py: 1.5 }}>
-                          <Iconify
-                            icon={
-                              check.needsAttention
-                                ? 'mdi:alert-circle-outline'
-                                : check.isAvailable
-                                  ? 'mdi:check-circle-outline'
-                                  : 'mdi:minus-circle-outline'
-                            }
-                            width={20}
-                            sx={{
-                              mt: 0.25,
-                              flexShrink: 0,
-                              color: check.needsAttention
-                                ? 'warning.main'
-                                : check.isAvailable
-                                  ? 'success.main'
-                                  : 'text.secondary',
-                            }}
-                          />
-                          <Box sx={{ minWidth: 0 }}>
-                            <Typography variant="subtitle2">{check.label}</Typography>
-                            {preview.isPreparing && !previewReadiness ? (
-                              <Skeleton width={180} />
-                            ) : (
-                              <Typography variant="body2" color="text.secondary">
-                                {!check.isAvailable
-                                  ? 'Unavailable'
-                                  : check.needsAttention
-                                    ? check.count
-                                      ? `${check.count} staff need attention.`
-                                      : 'This check needs attention.'
-                                    : check.readyText}
-                              </Typography>
-                            )}
-                            {check.label === 'Attendance' ? (
-                              <HrSetupLink setup="attendance" />
-                            ) : null}
-                          </Box>
-                        </Stack>
-                      ))}
-                    </Stack>
-                  </Box>
-                  {additionalBlockingIssues.length || previewReadiness?.canPreview === false ? (
-                    <Box component="section" aria-label="Additional readiness checks">
-                      <Typography variant="subtitle2">Additional checks</Typography>
-                      <Stack component="ul" spacing={1} sx={{ pl: 2.5, mb: 0 }}>
-                        {additionalBlockingIssues.map((code) => (
-                          <Typography component="li" variant="body2" key={code}>
-                            {ISSUE_LABELS[code]?.label ||
-                              (code === 'NO_WORKING_DAYS'
-                                ? 'No working days configured'
-                                : 'Another payroll check needs attention')}
-                          </Typography>
-                        ))}
-                        {previewReadiness?.canPreview === false ? (
-                          <Typography component="li" variant="body2">
-                            Payroll preview is unavailable for this month.
-                          </Typography>
-                        ) : null}
-                      </Stack>
-                    </Box>
-                  ) : null}
-                  <PayrollRegistrationReadiness
-                    key={previewContextKey}
-                    month={academicYearId && month.isValid() ? selectedMonthKey : null}
-                  />
-                  <Box component="section" aria-label="Preview summary">
-                    <Typography variant="subtitle2" sx={{ mb: 1 }}>
-                      Preview summary
-                    </Typography>
-                    <Box component="dl" sx={{ m: 0 }}>
-                      {readinessMetrics.map(({ label, value }) => (
-                        <Stack
-                          key={label}
-                          direction="row"
-                          justifyContent="space-between"
-                          spacing={2}
-                          sx={{ py: 0.75 }}
-                        >
-                          <Typography component="dt" variant="body2" color="text.secondary">
-                            {label}
-                          </Typography>
-                          <Typography
-                            component="dd"
-                            variant="body2"
-                            fontWeight={600}
-                            sx={{
-                              m: 0,
-                              textAlign: 'right',
-                              fontVariantNumeric: 'tabular-nums',
-                              overflowWrap: 'anywhere',
-                            }}
-                          >
-                            {preview.isPreparing && !previewReadiness ? (
-                              <Skeleton width={56} />
-                            ) : (
-                              value
-                            )}
-                          </Typography>
-                        </Stack>
-                      ))}
-                    </Box>
-                  </Box>
-                </Stack>
-              </Box>
-            </Stack>
-          </Drawer>
-
-          <Drawer
-            anchor="right"
-            open={Boolean(activeRow)}
-            onClose={() => setActiveRow(null)}
-            PaperProps={{
-              'aria-label': 'Staff Payroll Details',
-              sx: {
-                width: { xs: '100%', sm: 'min(760px, 92vw)' },
-                maxWidth: '100vw',
-                height: '100dvh',
-                maxHeight: '100dvh',
-                overflow: 'hidden',
-              },
-            }}
-          >
-            {activeRow?.statutoryTrace?.CalculationSettings?.OverrideReason && (
-              <Alert severity="warning" sx={{ m: 2 }}>
-                ESIC administrator override: employee {activeRow.statutoryTrace.EmployeePercentage}
-                %, employer {activeRow.statutoryTrace.EmployerPercentage}%.{' '}
-                {activeRow.statutoryTrace.CalculationSettings.OverrideReason} Evidence:{' '}
-                {activeRow.statutoryTrace.CalculationSettings.EvidenceReference}.
-              </Alert>
-            )}
-            {activeRow ? (
-              <Stack sx={{ height: '100%', minHeight: 0 }}>
-                <DrawerHeader
-                  title={activeRow.employeeName || 'Staff payroll details'}
-                  subtitle={`${activeRow.employeeIdentifier} • ${activeRow.employeeGroup} • ${month.format('MMMM YYYY')}`}
-                  helpText="Review salary, attendance, deductions, and payroll adjustments."
-                  onClose={() => setActiveRow(null)}
-                />
-
-                <Divider />
-                <Box
-                  sx={{
-                    flex: 1,
-                    minHeight: 0,
-                    overflowY: 'auto',
-                    px: { xs: 1.5, sm: 2 },
-                    py: { xs: 1.25, sm: 2 },
-                  }}
-                >
-                  <Stack spacing={{ xs: 1.25, sm: 2 }}>
-                    <DetailSection
-                      title="Pay Summary"
-                      icon="solar:hand-money-linear"
-                      helpText="Compare the full-month salary with this month's calculated earnings and net pay."
-                      action={
-                        <Label variant="soft" color={statusColor[activeRow.status]}>
-                          {activeRow.status}
-                        </Label>
-                      }
-                    >
-                      <DetailGrid>
-                        <DetailField
-                          label="Full-month gross"
-                          value={formatPayrollCurrency(activeRow.fullGrossSalary)}
-                        />
-                        <DetailField
-                          label="Gross salary"
-                          value={formatPayrollCurrency(activeRow.grossSalary)}
-                        />
-                        <DetailField
-                          label="Additional earnings"
-                          value={formatPayrollCurrency(activeRow.additionalEarnings)}
-                        />
-                        <DetailField
-                          label="Total earnings"
-                          value={formatPayrollCurrency(activeRow.totalEarnings)}
-                        />
-                        <DetailField
-                          label="Deductions"
-                          value={formatPayrollCurrency(activeRow.totalDeduction)}
-                        />
-                        <DetailField
-                          label="Net pay"
-                          value={formatPayrollCurrency(activeRow.netSalary)}
-                        />
-                        {activeRow.reviewedAt && (
-                          <DetailField
-                            label="Reviewed at"
-                            value={formatHrAuditDateTime(activeRow.reviewedAt)}
-                          />
-                        )}
-                      </DetailGrid>
-                    </DetailSection>
-                    <DetailSection
-                      title="Payroll Issues"
-                      icon="solar:shield-warning-linear"
-                      helpText="Review acknowledges these issues. Any blocking issues must be resolved before locking."
-                    >
-                      {activeRow.issueCodes.length === 0 ? (
-                        <Typography variant="body2">No issues detected.</Typography>
-                      ) : (
-                        <Stack spacing={1.5} divider={<Divider />}>
-                          {(
-                            [
-                              { severity: 'CRITICAL', label: 'Blocks locking', color: 'error' },
-                              { severity: 'WARNING', label: 'Needs attention', color: 'warning' },
-                              { severity: 'INFO', label: 'For information', color: 'default' },
-                            ] as const
-                          ).map(({ severity, label, color }) => {
-                            const codes = activeRow.issueCodes.filter(
-                              (code) => (ISSUE_LABELS[code]?.severity ?? 'INFO') === severity
-                            );
-                            if (!codes.length) return null;
-                            return (
-                              <Stack key={severity} spacing={0.75} alignItems="flex-start">
-                                <Label variant="soft" color={color}>
-                                  {label}
-                                </Label>
-                                <Box component="ul" sx={{ pl: 2.5, my: 0, minWidth: 0 }}>
-                                  {codes.map((code) => (
-                                    <Typography
-                                      key={code}
-                                      component="li"
-                                      variant="body2"
-                                      sx={{ overflowWrap: 'anywhere' }}
-                                    >
-                                      <Box component="span">
-                                        {ISSUE_LABELS[code]?.label || code}
-                                      </Box>
-                                      {ISSUE_LABELS[code]?.guidance && (
-                                        <Typography
-                                          component="span"
-                                          variant="body2"
-                                          color="text.secondary"
-                                          sx={{ display: 'block' }}
-                                        >
-                                          {ISSUE_LABELS[code].guidance}
-                                        </Typography>
-                                      )}
-                                    </Typography>
-                                  ))}
-                                </Box>
-                              </Stack>
-                            );
-                          })}
-                          {activeRow.issueCodes.some((code) =>
-                            [
-                              'PF_APPLY_DISABLED',
-                              'PF_NUMBER_MISSING',
-                              'ESI_APPLY_DISABLED',
-                              'ESI_NUMBER_MISSING',
-                            ].includes(code)
-                          ) && <HrSetupLink setup="staffPayroll" employeeId={activeRow.id} />}
-                        </Stack>
-                      )}
-                    </DetailSection>
-                    <DetailSection
-                      title="Attendance and Calculation"
-                      icon="solar:calendar-date-linear"
-                      helpText="See the attendance and day-count inputs used to prorate this month's salary."
-                    >
-                      <DetailGrid>
-                        <DetailField
-                          label="Payable days"
-                          value={`${activeRow.payableDays} / ${activeRow.totalWorkingDays} days`}
-                        />
-                        <DetailField
-                          label="Proration factor"
-                          value={activeRow.prorationFactor.toFixed(4)}
-                        />
-                        <DetailField
-                          label="Day calculation rule"
-                          value={activeRow.dayCalculationMode}
-                        />
-                      </DetailGrid>
-                    </DetailSection>
-                    {activeRow.compensationRevisionId ? (
-                      <Card variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
-                        <Stack
-                          direction="row"
-                          justifyContent="space-between"
-                          alignItems="flex-start"
-                          gap={1}
-                        >
-                          <Box>
-                            <Typography variant="subtitle2" fontWeight={700}>
-                              Compensation Revision {activeRow.compensationRevisionNumber}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                              Effective recurring salary source
-                            </Typography>
-                          </Box>
-                          <Chip
-                            size="small"
-                            variant="outlined"
-                            label={
-                              activeRow.compensationProtectionPolicy
-                                ?.replaceAll('_', ' ')
-                                .toLowerCase() || 'Protected'
-                            }
-                            sx={{ textTransform: 'capitalize' }}
-                          />
-                        </Stack>
-                        <Grid container spacing={1.25} sx={{ mt: 0.75 }}>
-                          <Grid size={{ xs: 6, sm: 3 }}>
-                            <Typography variant="caption" color="text.secondary">
-                              Quote Basis
-                            </Typography>
-                            <Typography variant="body2" fontWeight={700}>
-                              {activeRow.compensationSalaryBasis
-                                ?.replaceAll('_', ' ')
-                                .toLowerCase() || '-'}
-                            </Typography>
-                          </Grid>
-                          <Grid size={{ xs: 6, sm: 3 }}>
-                            <Typography variant="caption" color="text.secondary">
-                              Quoted
-                            </Typography>
-                            <Typography variant="body2" fontWeight={700}>
-                              {formatPayrollCurrency(activeRow.compensationQuotedAmount || 0)}
-                            </Typography>
-                          </Grid>
-                          <Grid size={{ xs: 6, sm: 3 }}>
-                            <Typography variant="caption" color="text.secondary">
-                              Normalized Result
-                            </Typography>
-                            <Typography variant="body2" fontWeight={700}>
-                              {formatPayrollCurrency(
-                                activeRow.compensationNormalizedProtectedAmount || 0
-                              )}
-                            </Typography>
-                          </Grid>
-                          <Grid size={{ xs: 6, sm: 3 }}>
-                            <Typography variant="caption" color="text.secondary">
-                              Difference
-                            </Typography>
-                            <Typography variant="body2" fontWeight={700}>
-                              {formatPayrollCurrency(activeRow.compensationTargetDifference || 0)}
-                            </Typography>
-                          </Grid>
-                        </Grid>
-                      </Card>
-                    ) : null}
-                    {activeRow.employeeStateInsuranceRuleId ? (
-                      <Card variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
-                        <Stack
-                          direction="row"
-                          justifyContent="space-between"
-                          alignItems="flex-start"
-                          gap={1}
-                        >
-                          <Box>
-                            <Typography variant="subtitle2" fontWeight={700}>
-                              Employee State Insurance
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                              System-calculated statutory component
-                            </Typography>
-                          </Box>
-                          <Chip
-                            size="small"
-                            color={
-                              activeRow.employeeStateInsuranceCoverageDecision ===
-                              'ABOVE_WAGE_CEILING'
-                                ? 'default'
-                                : 'info'
-                            }
-                            label={
-                              activeRow.employeeStateInsuranceCoverageDecision
-                                ?.replaceAll('_', ' ')
-                                .toLowerCase() || 'Evaluated'
-                            }
-                            sx={{ textTransform: 'capitalize' }}
-                          />
-                        </Stack>
-                        <Grid container spacing={1.25} sx={{ mt: 0.75 }}>
-                          <Grid size={{ xs: 6 }}>
-                            <Typography variant="caption" color="text.secondary">
-                              Statutory Wages
-                            </Typography>
-                            <Typography
-                              variant="body2"
-                              fontWeight={700}
-                              sx={{ fontVariantNumeric: 'tabular-nums' }}
-                            >
-                              {formatPayrollCurrency(activeRow.employeeStateInsuranceWages)}
-                            </Typography>
-                          </Grid>
-                          {activeRow.employeeStateInsuranceGovernmentContribution > 0 ? (
-                            <Grid size={{ xs: 6 }}>
-                              <Typography variant="caption" color="text.secondary">
-                                Government Contribution
-                              </Typography>
-                              <Typography variant="body2" fontWeight={700}>
-                                {formatPayrollCurrency(
-                                  activeRow.employeeStateInsuranceGovernmentContribution
-                                )}
-                              </Typography>
-                            </Grid>
-                          ) : null}
-                          <Grid size={{ xs: 6 }}>
-                            <Typography variant="caption" color="text.secondary">
-                              Rule Version
-                            </Typography>
-                            <Typography variant="body2" fontWeight={700}>
-                              v{activeRow.employeeStateInsuranceRuleVersion}
-                            </Typography>
-                          </Grid>
-                          <Grid size={{ xs: 6 }}>
-                            <Typography variant="caption" color="text.secondary">
-                              Insurance Number
-                            </Typography>
-                            <Typography
-                              variant="body2"
-                              fontWeight={700}
-                              sx={{ overflowWrap: 'anywhere' }}
-                            >
-                              {activeRow.employeeStateInsuranceNumber || 'Registration pending'}
-                            </Typography>
-                          </Grid>
-                          <Grid size={{ xs: 6 }}>
-                            <Typography variant="caption" color="text.secondary">
-                              Contribution Period
-                            </Typography>
-                            <Typography variant="body2" fontWeight={700}>
-                              {activeRow.employeeStateInsuranceContributionPeriodStart &&
-                              activeRow.employeeStateInsuranceContributionPeriodEnd
-                                ? `${dayjs(activeRow.employeeStateInsuranceContributionPeriodStart).format('MMM YYYY')} - ${dayjs(activeRow.employeeStateInsuranceContributionPeriodEnd).format('MMM YYYY')}`
-                                : 'Not applicable'}
-                            </Typography>
-                          </Grid>
-                        </Grid>
-                      </Card>
-                    ) : null}
-                    <PayrollAdjustmentsCard
-                      activeRow={activeRow}
-                      activeRowIsCurrent={activeRowIsCurrent}
-                      canAdjustPayroll={canAdjustPayroll}
-                      adjustments={adjustments}
-                    />
-                    <SalaryDetailsTableCard
-                      title="Earnings"
-                      subheader="Payroll preview earnings"
-                      icon="solar:hand-money-linear"
-                      data={activeRow.earningComponents}
-                      tableId="payroll-workbench-earnings"
-                      nameColumnLabel="Earning"
-                      noDataText="No earnings found"
-                    />
-                    <SalaryDetailsTableCard
-                      title="Deductions"
-                      subheader="Payroll preview deductions"
-                      icon="solar:minus-circle-linear"
-                      data={activeRow.deductionComponents}
-                      tableId="payroll-workbench-deductions"
-                      nameColumnLabel="Deduction"
-                      noDataText="No deductions found"
-                    />
-                    {activeRow.employerContributions.length ? (
-                      <SalaryDetailsTableCard
-                        title="Employer Contributions"
-                        subheader={`Additional employer cost: ${formatPayrollCurrency(activeRow.employerContributionTotal)}`}
-                        icon="solar:buildings-2-linear"
-                        data={activeRow.employerContributions}
-                        tableId="payroll-workbench-employer-contributions"
-                        nameColumnLabel="Contribution"
-                        noDataText="No employer contributions found"
-                      />
-                    ) : null}
-                  </Stack>
-                </Box>
-              </Stack>
-            ) : null}
-          </Drawer>
-
-          <ConfirmDialog
-            open={lockConfirmOpen}
-            onClose={() => {
-              if (!lockLoading) setLockConfirmOpen(false);
-            }}
-            disableCancel={lockLoading}
-            disableBackdropClick={lockLoading}
-            disableEscapeKeyDown={lockLoading}
-            title="Lock Reviewed Payroll Rows"
-            icon="warning"
-            content={
-              <Stack spacing={2}>
-                <Typography variant="body2">
-                  This will finalize salary slips for <strong>{lockableIds.length}</strong> reviewed
-                  row(s) in <strong>{month?.format('MMMM YYYY')}</strong>. Unreviewed rows will remain
-                  pending.
-                </Typography>
-                {sectionReview && (
-                  <TextField
-                    label="Section review override reason"
-                    value={sectionOverrideReason}
-                    onChange={(event) => setSectionOverrideReason(event.target.value)}
-                    fullWidth
-                    multiline
-                    minRows={2}
-                    required={requiresSectionOverride}
-                    error={requiresSectionOverride && !sectionOverrideReason.trim()}
-                    helperText={requiresSectionOverride
-                      ? 'Enter a reason to lock payroll with an outstanding or returned section review.'
-                      : 'Required when overriding an outstanding or returned section review.'}
-                    slotProps={{ htmlInput: { maxLength: 500 } }}
-                  />
-                )}
-                {lockFeedback?.context === previewContextKey && (
-                  <HrNotice severity="error">{lockFeedback.message}</HrNotice>
-                )}
-              </Stack>
-            }
-            action={
-              <LoadingButton
-                size="small"
-                variant="contained"
-                color="error"
-                loading={lockLoading}
-                disabled={
-                  payrollActionBusy ||
-                  !directLockAvailable ||
-                  !lockableIds.length ||
-                  !canLockPayroll ||
-                  (requiresSectionOverride && !sectionOverrideReason.trim()) ||
-                  !preview.isCurrent
-                }
-                onClick={lockPayroll}
-              >
-                {sectionReview ? 'Lock reviewed payroll' : 'Yes, lock reviewed'}
-              </LoadingButton>
-            }
+            month={month}
+            yearName={currentYear?.name}
+            registrationMonth={academicYearId && month.isValid() ? selectedMonthKey : null}
+            checks={checks}
+            isPreparing={preview.isPreparing}
+            previousPreview={preview.isPreparing || preview.isStale || Boolean(previewError)}
           />
+          <PayrollStaffDrawer
+            activeRow={activeRow}
+            activeRowIsCurrent={activeRowIsCurrent}
+            onClose={() => setActiveRow(null)}
+            month={month}
+            canAdjustPayroll={canAdjustPayroll}
+            adjustments={adjustments}
+          />
+
+          <PayrollLockDialog lock={lock} monthLabel={month.format('MMMM YYYY')} />
         </Stack>
       </Box>
     </Box>
   );
-};
+}
 
 export default RunPayroll;

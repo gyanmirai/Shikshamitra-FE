@@ -44,6 +44,10 @@ export const useRubricEvaluationQueries = ({
     mode === 'assignment'
       ? assignmentQuery.currentData
       : homeworkQuery.currentData;
+  const evaluationQuery = mode === 'assignment' ? assignmentQuery : homeworkQuery;
+  const isResolving =
+    (rubricsQuery.isFetching && rubricsQuery.currentData === undefined) ||
+    (evaluationQuery.isFetching && currentEvaluation === undefined);
   const hasEvaluationError =
     rubricsQuery.isError ||
     (mode === 'assignment'
@@ -53,6 +57,7 @@ export const useRubricEvaluationQueries = ({
   return {
     activeRubric,
     currentEvaluation,
+    isResolving,
     hasEvaluationError,
     retryEvaluation: rubricsQuery.isError
       ? rubricsQuery.refetch

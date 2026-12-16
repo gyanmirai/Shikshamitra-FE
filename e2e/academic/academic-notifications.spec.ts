@@ -48,6 +48,9 @@ test('follows a dynamic template test from preview to delivery and the personal 
   await checkViewport(1440, 900);
   await page.getByRole('button', { name: 'Open notifications' }).click();
   const inbox = page.getByRole('dialog', { name: 'Notifications' });
-  await expect(inbox.getByRole('heading', { name: '[Test] Homework sample' })).toBeVisible();
-  await expect(inbox.getByText('Homework for Sample Student')).toBeVisible();
+  const notice = inbox.getByRole('heading', { name: '[Test] Homework sample' });
+  await expect(notice).toHaveCount(1);
+  await expect(notice).toBeVisible();
+  await expect(inbox.getByText('Homework for Sample Student', { exact: true }).filter({ visible: true }))
+    .toBeVisible();
 });

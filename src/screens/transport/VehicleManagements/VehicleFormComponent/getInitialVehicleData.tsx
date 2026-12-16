@@ -1,81 +1,48 @@
-import dayjs from 'dayjs';
+import { parseDateOnly } from 'src/utils/date-only';
 
-import type { IVehiclePayload } from '../Components/type';
+import type { IVehiclePayload, VehicleEditData } from '../Components/type';
 
-export const getInitialVehicleData = (editData?: IVehiclePayload): IVehiclePayload => ({
+export const getInitialVehicleComplianceData = (editData?: VehicleEditData) => {
+  const compliance = editData?.compliance ?? editData;
+  const insurance = editData?.insurance;
+  const puc = editData?.puc;
+  const roadTax = editData?.roadTax;
+
+  return {
+    insuranceCompany: compliance?.insuranceCompany ?? insurance?.insuranceCompany ?? '',
+    policyNo: compliance?.policyNo ?? insurance?.policyNo ?? '',
+    insuranceIssueDate: parseDateOnly(compliance?.insuranceIssueDate ?? insurance?.issueDate),
+    insuranceExpiryDate: parseDateOnly(compliance?.insuranceExpiryDate ?? insurance?.expiryDate),
+    coverageAmount: compliance?.coverageAmount ?? insurance?.coverageAmount ?? null,
+    pucCertificateNo: compliance?.pucCertificateNo ?? puc?.certificateNo ?? '',
+    pucIssueDate: parseDateOnly(compliance?.pucIssueDate ?? puc?.issueDate),
+    pucExpiryDate: parseDateOnly(compliance?.pucExpiryDate ?? puc?.expiryDate),
+    fitnessCertificateNo: compliance?.fitnessCertificateNo ?? '',
+    fitnessIssueDate: parseDateOnly(compliance?.fitnessIssueDate),
+    fitnessExpiryDate: parseDateOnly(compliance?.fitnessExpiryDate),
+    roadTaxReceiptNo: compliance?.roadTaxReceiptNo ?? roadTax?.receiptNo ?? '',
+    roadTaxIssueDate: parseDateOnly(compliance?.roadTaxIssueDate ?? roadTax?.issueDate),
+  };
+};
+
+export const getInitialVehicleData = (editData?: VehicleEditData): IVehiclePayload => ({
   id: editData?.id,
-  registrationNo: editData?.registrationNo || '',
-  vehicleName: editData?.vehicleName || '',
-  vehicleNo: editData?.vehicleNo || '',
-  vehicleType: editData?.vehicleTypeId || editData?.vehicleType || '',
-  vehicleCompany: editData?.vehicleCompany || '',
-  model: editData?.model || '',
-  yearOfManufacture: editData?.yearOfManufacture || '',
-  seatingCapacity: editData?.seatingCapacity || 0,
-  vehicleColor: editData?.vehicleColor || '',
-  schoolAssignedNo: editData?.schoolAssignedNo || '',
-  owner: editData?.owner || '',
-  fuelType: editData?.fuelTypeId || editData?.fuelType || '',
-  isAc: editData?.isAc || false,
-  description: editData?.description || '',
-
+  registrationNo: editData?.registrationNo ?? '',
+  vehicleName: editData?.vehicleName ?? '',
+  vehicleNo: editData?.vehicleNo ?? '',
+  vehicleType: editData?.vehicleTypeId ?? editData?.vehicleType ?? '',
+  vehicleCompany: editData?.vehicleCompany ?? '',
+  model: editData?.model ?? '',
+  yearOfManufacture: editData?.yearOfManufacture ?? '',
+  seatingCapacity: editData?.seatingCapacity ?? 0,
+  vehicleColor: editData?.vehicleColor ?? '',
+  schoolAssignedNo: editData?.schoolAssignedNo ?? editData?.schoolAssignedNumber ?? '',
+  ownershipType: editData?.ownershipType,
+  owner: editData?.owner ?? '',
+  fuelType: editData?.fuelTypeId ?? editData?.fuelType ?? '',
+  isAc: editData?.isAc ?? false,
+  isNonAc: editData?.isNonAc ?? false,
+  description: editData?.description ?? '',
   documents: [],
-
-  // Insurance object
-  insurance: editData?.insurance || {
-    insuranceCompany: '',
-    policyNo: '',
-    issueDate: null,
-    expiryDate: null,
-    coverageAmount: null,
-  },
-
-  // PUC object
-  puc: editData?.puc || {
-    certificateNo: '',
-    issueDate: null,
-    expiryDate: null,
-  },
-
-  // Road Tax object
-  roadTax: editData?.roadTax || {
-    receiptNo: '',
-    issueDate: null,
-  },
-
-  // Legacy fields for backward compatibility (optional)
-  insuranceCompany: editData?.insuranceCompany || editData?.insurance?.insuranceCompany || '',
-  policyNo: editData?.policyNo || editData?.insurance?.policyNo || '',
-  insuranceIssueDate: editData?.insuranceIssueDate
-    ? dayjs(editData.insuranceIssueDate)
-    : editData?.insurance?.issueDate
-      ? dayjs(editData.insurance.issueDate)
-      : null,
-  insuranceExpiryDate: editData?.insuranceExpiryDate
-    ? dayjs(editData.insuranceExpiryDate)
-    : editData?.insurance?.expiryDate
-      ? dayjs(editData.insurance.expiryDate)
-      : null,
-  coverageAmount: editData?.coverageAmount || editData?.insurance?.coverageAmount || null,
-  pucCertificateNo: editData?.pucCertificateNo || editData?.puc?.certificateNo || '',
-  pucIssueDate: editData?.pucIssueDate
-    ? dayjs(editData.pucIssueDate)
-    : editData?.puc?.issueDate
-      ? dayjs(editData.puc.issueDate)
-      : null,
-  pucExpiryDate: editData?.pucExpiryDate
-    ? dayjs(editData.pucExpiryDate)
-    : editData?.puc?.expiryDate
-      ? dayjs(editData.puc.expiryDate)
-      : null,
-  fitnessCertificateNo: editData?.fitnessCertificateNo || '',
-  fitnessIssueDate: editData?.fitnessIssueDate ? dayjs(editData.fitnessIssueDate) : null,
-  fitnessExpiryDate: editData?.fitnessExpiryDate ? dayjs(editData.fitnessExpiryDate) : null,
-  roadTaxReceiptNo: editData?.roadTaxReceiptNo || editData?.roadTax?.receiptNo || '',
-  roadTaxIssueDate: editData?.roadTaxIssueDate
-    ? dayjs(editData.roadTaxIssueDate)
-    : editData?.roadTax?.issueDate
-      ? dayjs(editData.roadTax.issueDate)
-      : null,
-  isNonAc: false,
+  ...getInitialVehicleComplianceData(editData),
 });

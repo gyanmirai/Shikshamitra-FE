@@ -158,7 +158,7 @@ const theme = createTheme(defaultSettings);
 const ui = (
   record?: any,
   isActive = true,
-  persistedStructures?: { id: string; name: string }[],
+  persistedStructures?: { id: string; name: string; revisionRootId?: string }[],
   onPublished?: (name: string) => void
 ) => (
   <ThemeProvider theme={theme}>
@@ -1089,30 +1089,28 @@ it.each([
   expect(await screen.findByRole('region', { name: 'Review & publish' })).toBeVisible();
 });
 
-it('shows an inherited duplicate revision name and blocks unchanged saves until it is renamed', async () => {
-  const revision = { ...savedRecord(), revisionNumber: 2, previousRevisionId: 'published' };
-  state.mutate.mockReturnValue({
-    unwrap: async () => ({ ...revision, name: 'Revised fees' }),
-  });
+it('allows saving a draft with the name shared by its revision history', async () => {
+  const revision = {
+    ...savedRecord(),
+    revisionRootId: 'root',
+    revisionNumber: 3,
+    previousRevisionId: 'published',
+  };
+  state.mutate.mockReturnValue({ unwrap: async () => revision });
   render(
     ui(revision, true, [
-      { id: 'published', name: 'SAVED FEES' },
-      { id: revision.id, name: revision.name },
+      { id: 'root', name: 'Saved fees', revisionRootId: 'root' },
+      { id: 'published', name: 'SAVED FEES', revisionRootId: 'root' },
+      { id: revision.id, name: revision.name, revisionRootId: 'root' },
     ])
   );
-  const name = screen.getByRole('textbox', { name: /Structure name/i });
-  expect(name).toHaveAccessibleDescription(/already exists in this class/i);
-  await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-  });
-  await waitFor(() => expect(name).toHaveFocus());
-  expect(state.mutate).not.toHaveBeenCalled();
-
-  fireEvent.change(name, { target: { value: 'Revised fees' } });
+  expect(screen.getByRole('textbox', { name: /Structure name/i })).not.toHaveAccessibleDescription(
+    /already exists in this class/i
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Draft' }));
   await waitFor(() =>
     expect(state.mutate).toHaveBeenCalledWith(
-      expect.objectContaining({ structureId: revision.id, changes: { name: 'Revised fees' } })
+      expect.objectContaining({ structureId: revision.id, changes: {} })
     )
   );
 });
