@@ -6,6 +6,7 @@ import { Snackbar } from 'src/components/snackbar';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { hrPermissions } from 'src/constants/hr-menus';
+import { setupListeners } from '@reduxjs/toolkit/query';
 import { Box, Alert, CssBaseline } from '@mui/material';
 import { LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
@@ -58,6 +59,7 @@ const store = configureStore({
   },
   middleware: (getDefault) => getDefault().concat(api.middleware),
 });
+setupListeners(store.dispatch);
 const dark = params.get('theme') === 'dark';
 createRoot(document.getElementById('root')!).render(
   <Provider store={store}>

@@ -332,6 +332,10 @@ Search, filters and sorting apply before pagination and carry through to the reg
 HR selects reviewed staff who are ready and uses Send for approval to hand the selection to the school's designated principal or admin.
 Approval batches shows incoming and outgoing batches, exact staff, earnings, deductions and net pay.
 An authorized approver confirms the whole batch from its details.
+Open confirmations wait while the list or selected batch refreshes.
+Changed figures, versions or permissions require the reviewer to close the confirmation and review the latest batch.
+Within one confirmation, a retry of the same request reuses its command key.
+Changing the trimmed reason or previous batch starts a new command.
 While blocked employees remain pending, the register header shows Partially finalized and the finalized staff count.
 If evidence changed, the full pending batch returns to HR for fresh review.
 A school-wide workflow manager can update the approver or activate, pause and resume approval in Payroll Settings → Approval Workflow.
