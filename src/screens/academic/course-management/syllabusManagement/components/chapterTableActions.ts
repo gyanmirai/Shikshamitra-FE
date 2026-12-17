@@ -10,8 +10,6 @@ type ChapterTableActionOptions = {
   canDelete: boolean;
   onViewDocuments: (chapter: IChapter) => void;
   onEdit: (chapter: IChapter) => void;
-  onCreateQuestion?: (chapter: IChapter) => void;
-  onViewQuestions?: (chapter: IChapter) => void;
   onDelete: (chapter: IChapter) => void;
 };
 
@@ -41,27 +39,11 @@ export function getChapterTableActions(
   if (options.canDelete) {
     actions.push({
       id: 'delete',
-      label: 'Delete chapter',
+      label: 'Delete',
+      ariaLabel: `Delete ${chapter.chapterName}`,
       icon: GlobalIcons.delete,
       color: 'error.main',
       onClick: () => options.onDelete(chapter),
-    });
-  }
-
-  if (options.onCreateQuestion) {
-    actions.push({
-      id: 'create-question',
-      label: 'Create question',
-      icon: 'mingcute:question-line',
-      onClick: () => options.onCreateQuestion?.(chapter),
-    });
-  }
-  if (options.onViewQuestions) {
-    actions.push({
-      id: 'view-questions',
-      label: 'View questions',
-      icon: 'mingcute:list-check-line',
-      onClick: () => options.onViewQuestions?.(chapter),
     });
   }
 

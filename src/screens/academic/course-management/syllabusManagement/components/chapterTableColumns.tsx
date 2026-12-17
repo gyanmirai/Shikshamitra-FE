@@ -12,8 +12,8 @@ import type { IChapter } from '../type';
 
 const statusCellSizing = { minWidth: { xs: 112, sm: 130 }, px: { xs: 1, sm: 2 } };
 const actionCellSizing = {
-  width: { xs: 56, sm: 150 },
-  minWidth: { xs: 56, sm: 150 },
+  width: { xs: 164, sm: 150 },
+  minWidth: { xs: 164, sm: 150 },
   px: { xs: 1, sm: 2 },
 };
 
@@ -134,7 +134,7 @@ export function getChapterTableColumns(
     {
       id: 'publishStatus',
       label: 'Chapter Status',
-      align: 'left',
+      align: 'center',
       minWidth: 130,
       sticky: true,
       stickyPosition: 'right',
@@ -162,11 +162,14 @@ export function getChapterTableColumns(
       cellSx: actionCellSizing,
       render: (_, row) => (
         <AdaptiveThreeDotsActions
-          directActionLimit={2}
-          mobileDirectActionLimit={0}
           actions={getRowActions(row as IChapter)}
-          placement="right-top"
           moreLabel="More chapter actions"
+          sx={{
+            '& .MuiIconButton-root': {
+              width: { xs: 44, sm: 30 },
+              height: { xs: 44, sm: 30 },
+            },
+          }}
         />
       ),
     },
