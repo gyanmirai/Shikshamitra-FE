@@ -69,7 +69,14 @@ export function getSalaryReadiness(state: SalaryEditorState) {
     pfRuleMissing,
   } = state;
   const statutoryBlocked = isStatutoryBlocked(calculation);
-  const amountInvalid = !Number.isFinite(monthlyAmount) || monthlyAmount <= 0;
+  const amountPrecisionError =
+    monthlyAmount > 0 &&
+    monthlyAmount <= 100000000 &&
+    Number(monthlyAmount.toFixed(2)) !== monthlyAmount
+      ? 'Use up to two decimal places for the monthly amount.'
+      : '';
+  const amountInvalid =
+    !Number.isFinite(monthlyAmount) || monthlyAmount <= 0 || Boolean(amountPrecisionError);
   // Match CompensationRevisionAppService.EnsureCalculationCanBeSaved.
   const targetBlocked = Boolean(
     calculation &&
@@ -99,6 +106,7 @@ export function getSalaryReadiness(state: SalaryEditorState) {
     (!calculationCurrent || reasonInvalid || reviewStatutory || targetBlocked);
   const canFinalize = editable && previewReady && !reasonInvalid;
   return {
+    amountPrecisionError,
     amountInvalid,
     amountTooHigh,
     previewReady,
@@ -168,7 +176,7 @@ export function getOnboardingSalaryIssues(
   if (amountInvalid)
     issue(
       'salary-amount',
-      'Enter a monthly salary amount greater than zero.',
+      readiness.amountPrecisionError || 'Enter a monthly salary amount greater than zero.',
       '[name="monthlyAmount"]'
     );
   else if (amountTooHigh)
@@ -284,7 +292,7 @@ export function getSalaryFooterStatus(
   if (historyBlocked) return 'Review salary history before saving';
   if (!hasVersion) return 'Choose a salary template';
   if (templateChangeRequired) return 'Review the template version change';
-  if (amountInvalid) return 'Enter an amount greater than zero';
+  if (amountInvalid) return readiness.amountPrecisionError || 'Enter an amount greater than zero';
   if (amountTooHigh) return 'Monthly amount must not exceed 100,000,000';
   if (!monthValid) return 'Choose an effective month';
   if (pfManagementError) return 'School PF settings could not be loaded';

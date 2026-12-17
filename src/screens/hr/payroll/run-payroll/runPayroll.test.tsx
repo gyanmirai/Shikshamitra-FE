@@ -758,7 +758,7 @@ describe('Run Payroll preview feedback', () => {
     link.addEventListener('click', (event) => event.preventDefault(), { once: true });
     fireEvent.click(link);
     expect(screen.getByLabelText('Name')).toHaveValue('Synthetic arrears');
-    expect(screen.getByLabelText('Amount')).toHaveValue(123.45);
+    expect(screen.getByLabelText('Amount')).toHaveValue('₹ 123.45');
     expect(screen.getByLabelText('Reason')).toHaveValue('Synthetic unsaved correction');
     expect(screen.getByRole('combobox', { name: 'Type' })).toHaveTextContent('Deduction');
     expect(screen.getByText(/1 selected/)).toBeInTheDocument();

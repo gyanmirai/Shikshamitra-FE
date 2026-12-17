@@ -79,7 +79,7 @@ export function SalaryAmountFields({
           error={amountTouched && (amountInvalid || amountTooHigh)}
           helperText={
             amountTouched && amountInvalid
-              ? 'Enter an amount greater than zero.'
+              ? readiness.amountPrecisionError || 'Enter an amount greater than zero.'
               : amountTouched && amountTooHigh
                 ? 'Enter a monthly amount up to 100,000,000.'
                 : ''

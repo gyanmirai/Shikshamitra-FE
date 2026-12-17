@@ -1369,6 +1369,14 @@ describe('SalaryTemplateEditor', () => {
     );
     expect(screen.getByRole('button', { name: 'Reload' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
+
+    mocks.refetch.mockResolvedValueOnce({ data: mocks.template, error: { status: 503 } });
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    await user.click(screen.getByRole('button', { name: 'Discard changes' }));
+    expect(mocks.refetch).toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'Template name' })).toHaveValue(
+      'Flexible Salary revised'
+    );
   });
 
   it('locks configuration and prevents a second save while the request is pending', async () => {

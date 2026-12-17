@@ -683,8 +683,8 @@
           "steps": [
             "Open the selected month and select the affected staff member in the Payroll Register.",
             "Open the staff details and review the earning, deduction and payable-day breakdown. Use the available adjustments action for this month if you have the required grant.",
-            "Check the selected staff member and month, enter the approved adjustment details, then save. Recalculate payroll and review the result when the change makes the preview stale.",
-            "Use Payroll activity, if available, to review recorded review, unreview and lock events for the period."
+            "Check the staff member and month. Choose earning or deduction, enter a positive amount with up to two decimal places, add the name and reason, then save. Recalculate payroll and review the result when the change makes the preview stale.",
+            "To unmark other reviews, first deselect staff with adjustments. Use Payroll activity, if available, to check review, unreview and lock events for the period."
           ],
           "result": "You can verify how the one-time adjustment affects the current calculation before approval or locking.",
           "sources": [
@@ -735,7 +735,7 @@
                 "label": "Monthly amount",
                 "purpose": "Records the amount of the approved salary or CTC.",
                 "requirement": "Required",
-                "details": "Enter the monthly value, including any approved paise."
+                "details": "Enter a positive monthly amount with up to two decimal places for paise."
               },
               {
                 "label": "Effective period",
@@ -809,7 +809,7 @@
           "steps": [
             "Select the staff member, month and current document. Confirm the payment status, revision and recorded recipient.",
             "For an actual payment, choose Record payment and verify the payment date and reference before submitting.",
-            "For email, use Send or Resend after verifying the recipient. If needed and authorized, open Change account email, enter the verified address and reason, then confirm.",
+            "For email, use Send or Resend after verifying the recipient. If the response is lost, check delivery history before confirming another resend. If needed and authorized, open Change account email, enter the verified address and reason, then confirm.",
             "Review delivery history after sending. If a request was interrupted, check the current status before starting a new attempt."
           ],
           "result": "Payment details are recorded separately from the PDF. Delivery history records the outcome of each requested attempt.",

@@ -1075,6 +1075,16 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     ).toBeDisabled();
     expect(mocks.calculate).not.toHaveBeenCalled();
     await user.clear(amount);
+    await user.type(amount, '10000.005');
+    await user.tab();
+    expect(amount).toHaveAccessibleDescription(
+      'Use up to two decimal places for the monthly amount.'
+    );
+    expect(
+      screen.getByRole('button', { name: /^(Preview salary|Refresh preview)$/ })
+    ).toBeDisabled();
+    expect(mocks.calculate).not.toHaveBeenCalled();
+    await user.clear(amount);
     await user.type(amount, '10000');
     expect(amount).toHaveAttribute('aria-invalid', 'false');
     expect(

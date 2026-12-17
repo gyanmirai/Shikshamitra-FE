@@ -76,7 +76,7 @@ const previewClockTime = new Date('2026-10-31T06:00:00Z');
       await expect(dialog).toHaveCount(0);
       await page
         .getByRole('region', { name: 'Notifications alt+T' })
-        .getByRole('button', { name: 'Close', exact: true })
+        .getByRole('button', { name: 'OK', exact: true })
         .click();
     };
     await page.getByRole('button', { name: 'Review ESIC treatment', exact: true }).click();

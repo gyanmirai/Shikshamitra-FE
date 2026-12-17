@@ -268,3 +268,38 @@ test('keeps controls available through PDF loading, failure and retry', async ({
   ).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Print', exact: true })).toBeEnabled();
 });
+
+test('requires fresh confirmation after a payslip resend loses its response', async ({ page }) => {
+  const attempts: { idempotencyKey: string; documentId: string }[] = [];
+  await page.route('**/payslip-deliveries*', async (route) => {
+    if (route.request().method() === 'POST') {
+      attempts.push(route.request().postDataJSON());
+      return route.abort();
+    }
+    return route.fulfill({
+      json: [...attempts, { documentId: 'employee-a-r2', idempotencyKey: 'original' }].map(
+        (attempt) => ({
+          ...attempt,
+          id: attempt.idempotencyKey,
+          revision: 2,
+          recipient: 'synthetic@example.test',
+          status: 'PROVIDER_ACCEPTED',
+          requestedAt: '2026-11-03T08:00:00Z',
+        })
+      ),
+    });
+  });
+  await page.goto('/');
+  await selectStaff(page);
+  const resend = page.getByRole('button', { name: 'Resend', exact: true });
+  await resend.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Resend', exact: true }).click();
+  await expect.poll(() => attempts.length).toBe(1);
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Delivery history' }).click();
+  await expect(page.getByText(/Accepted by email provider/)).toHaveCount(2);
+  await resend.click();
+  await expect(dialog).toBeVisible();
+  expect(attempts).toHaveLength(1);
+});

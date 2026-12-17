@@ -18,6 +18,7 @@ type Props = {
   canReviewPayroll: boolean;
   selectedPendingIds: string[];
   unmarkableIds: string[];
+  unmarkBlocked: boolean;
   directLockAvailable: boolean;
   registerGuidance: string | null;
 };
@@ -33,6 +34,7 @@ export function PayrollRegisterHeader({
   canReviewPayroll,
   selectedPendingIds,
   unmarkableIds,
+  unmarkBlocked,
   directLockAvailable,
   registerGuidance,
 }: Props) {
@@ -89,6 +91,11 @@ export function PayrollRegisterHeader({
             usesApproval ? 'Review selected payroll rows' : 'Review and lock selected payroll rows'
           }
         >
+          {unmarkBlocked && canReviewPayroll && (
+            <Typography id="payroll-unmark-explanation" variant="caption" color="text.secondary">
+              Deselect rows with payroll adjustments to unmark other reviews.
+            </Typography>
+          )}
           <Button
             size="small"
             variant="outlined"
@@ -104,6 +111,9 @@ export function PayrollRegisterHeader({
             size="small"
             variant="outlined"
             startIcon={<Iconify icon="mdi:undo" />}
+            aria-describedby={
+              unmarkBlocked && canReviewPayroll ? 'payroll-unmark-explanation' : undefined
+            }
             loading={unmarkLoading}
             disabled={reviewDisabled || !unmarkableIds.length}
             onClick={() => runReviewMutation('unmark', unmarkableIds)}
