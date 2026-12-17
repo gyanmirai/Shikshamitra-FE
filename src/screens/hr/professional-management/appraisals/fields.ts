@@ -1,8 +1,16 @@
-import type { Cycle } from 'src/redux/hr/appraisals-api';
+import type { Cycle, Relationship } from 'src/redux/hr/appraisals-api';
+
+export const relationships: Record<Relationship, string> = {
+  Peer: 'Peer',
+  DirectReport: 'Direct report',
+  Supervisor: 'Supervisor',
+  Colleague: 'Colleague',
+};
 
 export const statuses = [
   'AwaitingReflection',
   'AwaitingReview',
+  'AwaitingApproval',
   'AwaitingPublication',
   'Published',
   'Acknowledged',
@@ -13,7 +21,7 @@ export const statuses = [
 export const statusLabel = (status: string) =>
   status.replace(/^Awaiting([A-Z])/, (_, first) => `Awaiting ${first.toLowerCase()}`);
 
-export function cycleError({ criteria, assignments }: Pick<Cycle, 'criteria' | 'assignments'>) {
+export function criteriaError(criteria: Cycle['criteria']) {
   if (!criteria.length || criteria.length > 20) return 'Add between 1 and 20 criteria.';
   const names = new Set(criteria.map((item) => item.name.trim().toLowerCase()));
   if (names.has('') || names.size !== criteria.length)
@@ -23,10 +31,24 @@ export function cycleError({ criteria, assignments }: Pick<Cycle, 'criteria' | '
     criteria.reduce((total, item) => total + item.weight, 0) !== 100
   )
     return 'Use positive whole numbers for weights. The total must be 100%.';
+  return undefined;
+}
+export function cycleError({ criteria, assignments }: Pick<Cycle, 'criteria' | 'assignments'>) {
+  const error = criteriaError(criteria);
+  if (error) return error;
   if (!assignments.length || assignments.length > 100) return 'Add between 1 and 100 assignments.';
   if (assignments.some((item) => item.employeeId === item.reviewerId))
     return 'Select a different reviewer.';
   if (new Set(assignments.map((item) => item.employeeId)).size !== assignments.length)
     return 'Assign each staff member only once.';
+  if (
+    assignments.some(
+      ({ employeeId, reviewerId, contributors = [] }) =>
+        contributors.length > 8 ||
+        new Set([employeeId, reviewerId, ...contributors.map((item) => item.employeeId)]).size !==
+          contributors.length + 2
+    )
+  )
+    return 'Choose up to eight different contributors outside the review pair.';
   return undefined;
 }

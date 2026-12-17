@@ -11,11 +11,14 @@ import { Stack, Button, Divider, MenuItem, TextField, Typography } from '@mui/ma
 
 import { rubrics } from './rubrics';
 import { cycleError } from './fields';
+import { SchoolRubrics } from './school-rubrics';
 import { staffLabel, StaffPicker, ActionDialog } from './dialog';
+import { assignments, Contributors, BulkAssignments } from './assignments';
+
+import type { Pair } from './assignments';
 
 const empty = { name: '', weight: 100, guidance: '' };
 const nameRule = Yup.string().trim().required().max(160);
-type Pair = { employee: Staff; reviewer: Staff };
 
 export default function CycleDialog({
   owner,
@@ -26,12 +29,14 @@ export default function CycleDialog({
   year: Year;
   close: () => void;
 }) {
+  const [bulk, setBulk] = useState(false);
   const [launch] = useLaunchAppraisalsMutation();
   const [employee, setEmployee] = useState<Staff | null>(null);
   const [reviewer, setReviewer] = useState<Staff | null>(null);
   const form = useFormik({
     initialValues: {
       name: '',
+      approvalLevels: 1,
       startsOn: year.startsOn,
       endsOn: year.endsOn,
       criteria: [] as Criterion[],
@@ -43,10 +48,7 @@ export default function CycleDialog({
         body: {
           ...values,
           academicYearId: year.id,
-          assignments: pairs.map((pair) => ({
-            employeeId: pair.employee.id,
-            reviewerId: pair.reviewer.id,
-          })),
+          assignments: assignments(pairs),
         },
       }).unwrap(),
   });
@@ -70,10 +72,7 @@ export default function CycleDialog({
             ? 'Add or clear the pending staff assignment.'
             : cycleError({
                 criteria,
-                assignments: pairs.map((pair) => ({
-                  employeeId: pair.employee.id,
-                  reviewerId: pair.reviewer.id,
-                })),
+                assignments: assignments(pairs),
               });
 
   return (
@@ -119,11 +118,29 @@ export default function CycleDialog({
             />
           ))}
         </Stack>
+        <TextField
+          size="small"
+          select
+          label="Approval levels"
+          {...form.getFieldProps('approvalLevels')}
+          helperText="Each level needs a different manager outside the review pair. The final manager publishes the review."
+        >
+          {[1, 2, 3, 4].map((n) => (
+            <MenuItem key={n} value={n}>
+              {n === 1 ? 'Publish directly' : `${n  } levels including publication`}
+            </MenuItem>
+          ))}
+        </TextField>
       </FormSectionCard>
       <FormSectionCard
         title="Assessment Criteria"
         descriptionTooltip="Use an editable example or add school-defined criteria. The examples are not board requirements."
       >
+        <SchoolRubrics
+          owner={owner}
+          criteria={criteria}
+          apply={(items) => form.setFieldValue('criteria', items)}
+        />
         {!criteria.length && (
           <TextField
             select
@@ -216,13 +233,15 @@ export default function CycleDialog({
         descriptionTooltip="Staff need Self access. Reviewers need Review access and scope for the staff member. A separate manager publishes the review."
       >
         <Stack direction={{ xs: 'column', sm: 'row' }} gap={2}>
-          <StaffPicker
-            owner={owner}
-            academicYearId={year.id}
-            label="Staff member"
-            value={employee}
-            onChange={setEmployee}
-          />
+          {!bulk && (
+            <StaffPicker
+              owner={owner}
+              academicYearId={year.id}
+              label="Staff member"
+              value={employee}
+              onChange={setEmployee}
+            />
+          )}
           <StaffPicker
             owner={owner}
             academicYearId={year.id}
@@ -231,37 +250,70 @@ export default function CycleDialog({
             onChange={setReviewer}
           />
         </Stack>
-        <Button
-          size="small"
-          variant="outlined"
-          disabled={!employee || !reviewer || !!duplicate || !!self || pairs.length >= 100}
-          onClick={() => {
-            if (employee && reviewer) {
-              form.setFieldValue('pairs', [...pairs, { employee, reviewer }]);
-              setEmployee(null);
-            }
-          }}
-        >
-          Add assignment
+        <Button size="small" disabled={!!employee} onClick={() => setBulk(!bulk)}>
+          {bulk ? 'Assign one at a time' : 'Assign in bulk'}
         </Button>
-        {pairs.map((pair) => (
-          <Stack key={pair.employee.id} direction="row" alignItems="center" gap={1}>
-            <Typography variant="body2" sx={{ flex: 1 }}>
-              {staffLabel(pair.employee)} · Reviewed by {staffLabel(pair.reviewer)}
+        {bulk ? (
+          reviewer ? (
+            <BulkAssignments
+              owner={owner}
+              academicYearId={year.id}
+              reviewer={reviewer}
+              pairs={pairs}
+              update={(items) => form.setFieldValue('pairs', items)}
+            />
+          ) : (
+            <Typography variant="body2">
+              Choose a reviewer to start assigning staff in bulk.
             </Typography>
-            <Button
-              color="error"
-              size="small"
-              aria-label={`Remove ${pair.employee.name}`}
-              onClick={() =>
+          )
+        ) : (
+          <Button
+            size="small"
+            variant="outlined"
+            disabled={!employee || !reviewer || !!duplicate || !!self || pairs.length >= 100}
+            onClick={() => {
+              if (employee && reviewer) {
+                form.setFieldValue('pairs', [...pairs, { employee, reviewer }]);
+                setEmployee(null);
+              }
+            }}
+          >
+            Add assignment
+          </Button>
+        )}
+        {pairs.map((pair) => (
+          <Stack key={pair.employee.id} spacing={1}>
+            <Divider />
+            <Stack direction="row" alignItems="center" gap={1}>
+              <Typography variant="body2" sx={{ flex: 1 }}>
+                {staffLabel(pair.employee)} · Reviewed by {staffLabel(pair.reviewer)}
+              </Typography>
+              <Button
+                color="error"
+                size="small"
+                aria-label={`Remove ${pair.employee.name}`}
+                onClick={() =>
+                  form.setFieldValue(
+                    'pairs',
+                    pairs.filter((item) => item !== pair)
+                  )
+                }
+              >
+                Remove
+              </Button>
+            </Stack>
+            <Contributors
+              owner={owner}
+              academicYearId={year.id}
+              pair={pair}
+              update={(contributors) =>
                 form.setFieldValue(
                   'pairs',
-                  pairs.filter((item) => item !== pair)
+                  pairs.map((item) => (item === pair ? { ...pair, contributors } : item))
                 )
               }
-            >
-              Remove
-            </Button>
+            />
           </Stack>
         ))}
       </FormSectionCard>
