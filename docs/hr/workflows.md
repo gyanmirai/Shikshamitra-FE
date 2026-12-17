@@ -70,10 +70,23 @@ Use this map to find the first screen and client:
 | Leave request and approval | `/hr/apply-leave`, `/hr/leave-approvals`, `/hr/leave-center`                | `leaveApi.ts`                                |
 | Policy management          | `/hr/calendars`, `/hr/payrollPolicies`, `/hr/attendance`, `/hr/assignments` | `hr-policy-api.ts`                           |
 | Staff Appraisals | `/hr/professional-management/appraisals` | `appraisals-api.ts` |
-| Teacher performance pilot | `/hr/professional-management/**` | `teacher-performance-pilot-api.ts` |
+| Staff development | `/hr/professional-management/**` | `teacher-performance-pilot-api.ts` |
 | HR reports                 | `/hr/reports`                                                               | `hrReportingWorkspaceApi.ts`                 |
 
+## Staff development
+
+Open My Work with the applicable personal growth or CPD permission and one active linked employee record in scope.
+Select Start my plan to create the current academic year's record when the school has not assigned a mentor.
+Record a personal goal, follow up and close it, or defer it with a reason.
+For coached goals, the assigned mentor agrees the proposal, saves a private observation and explicitly shares it before follow-up.
+Development Setup lets authorized managers configure the current period, assign mentors and close records.
+A replacement mentor needs a shared handover to see the summary of the previous observation.
+Once the school has CPD reporting periods, follow My training for personal submissions and School CPD for review.
+Only the school's configured period participants and reporting rules apply there.
+
 ## Staff Appraisals
+
+See [approval, feedback and improvement workflows](references/appraisal-workflows.md).
 
 Choose an academic year, then search by cycle or staff and filter by status.
 Open a row to fetch its current review, next permitted action and history.

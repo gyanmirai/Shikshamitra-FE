@@ -1,5 +1,5 @@
 import type { RootState } from 'src/redux/store';
-import type { Year, Staff, Detail } from 'src/redux/hr/appraisals-api';
+import type { Year, Staff, Detail, ImprovementPlan } from 'src/redux/hr/appraisals-api';
 
 import dayjs from 'dayjs';
 import { useState } from 'react';
@@ -7,15 +7,27 @@ import { useSelector } from 'react-redux';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { hrAppraisalPermissions } from 'src/constants/hr-menus';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { MenuItem, Checkbox, TextField, LinearProgress, FormControlLabel } from '@mui/material';
 import { useAppraisalDetailQuery, useChangeAppraisalMutation } from 'src/redux/hr/appraisals-api';
+import {
+  MenuItem,
+  Checkbox,
+  TextField,
+  Typography,
+  LinearProgress,
+  FormControlLabel,
+} from '@mui/material';
 
 import { statusLabel } from './fields';
+import { PrintAppraisal } from './print-appraisal';
 import { StaffPicker, ActionDialog } from './dialog';
+import { PlanFields, ReviewProgress } from './review-progress';
 import { PilotFacts, PilotQueryError, freshPilotQuery } from '../pilot/teacher-pilot-ui';
 
 type Props = { owner: string; year: Year; close: () => void };
 const labels = {
+  approve: 'Approve level',
+  contribute: 'Submit feedback',
+  'follow-up': 'Record follow-up',
   reflect: 'Submit reflection',
   review: 'Submit review',
   publish: 'Publish',
@@ -31,59 +43,103 @@ function Review({ owner, year, close, record }: Props & { record: Detail }) {
   const [change] = useChangeAppraisalMutation();
   const [note, setNote] = useState('');
   const [plan, setPlan] = useState('');
+  const [improvement, setImprovement] = useState<ImprovementPlan>();
+  const [suggestions, setSuggestions] = useState('');
+  const [completed, setCompleted] = useState(false);
+  const [nextDate, setNextDate] = useState('');
+  const tomorrow = dayjs(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date())
+  )
+    .add(1, 'day')
+    .format('YYYY-MM-DD');
   const [dispute, setDispute] = useState(false);
   const [correct, setCorrect] = useState(false);
   const [reviewer, setReviewer] = useState<Staff | null>(null);
   const [ratings, setRatings] = useState(
     () => record.ratings ?? record.criteria.map(() => ({ score: 0, evidence: '' }))
   );
-  const action =
-    record.canReflect && has('self')
-      ? 'reflect'
-      : record.canReview && has('review')
-        ? 'review'
-        : record.canRespond && has('self')
-          ? 'respond'
-          : record.canPublish && has('manage')
-            ? 'publish'
-            : record.canResolve && has('resolve')
-              ? 'resolve'
-              : record.canReassign && has('manage')
-                ? 'reassign'
-                : undefined;
+  const getAction = () => {
+    if (record.canContribute && has('review')) return 'contribute';
+    if (record.canApprove && has('manage')) return 'approve';
+    if (record.canFollowUp && (has('manage') || has('review'))) return 'follow-up';
+    if (record.canReflect && has('self')) return 'reflect';
+    if (record.canReview && has('review')) return 'review';
+    if (record.canRespond && has('self')) return 'respond';
+    if (record.canPublish && has('manage')) return 'publish';
+    if (record.canResolve && has('resolve')) return 'resolve';
+    if (record.canReassign && has('manage')) return 'reassign';
+    return undefined;
+  };
+  const action = getAction();
   const rating = action === 'review' || (action === 'resolve' && correct);
   const noteLabel =
-    action === 'reflect'
-      ? 'Reflection'
-      : action === 'review'
-        ? 'Feedback'
-        : action === 'respond'
-          ? 'Response'
-          : action === 'resolve'
-            ? 'Resolution'
-            : 'Reason';
+    action && action !== 'publish'
+      ? {
+          contribute: 'Strengths',
+          approve: 'Approval note',
+          'follow-up': 'Progress note',
+          reflect: 'Reflection',
+          review: 'Feedback',
+          respond: 'Response',
+          resolve: 'Resolution',
+          reassign: 'Reason',
+        }[action]
+      : '';
   const needsNote = action && action !== 'publish' && (action !== 'respond' || dispute);
-  const validation =
-    action === 'reassign' &&
-    (!reviewer || [record.employeeId, record.reviewerId].includes(reviewer.id))
-      ? 'Choose a new reviewer who is not the staff member.'
-      : rating && ratings.some((item) => !item.score || !item.evidence.trim())
-        ? 'Rate every criterion and give evidence for each score.'
-        : needsNote && !note.trim()
-          ? `Enter a ${noteLabel.toLowerCase()}.`
-          : action === 'review' && !plan.trim()
-            ? 'Enter a development plan.'
-            : undefined;
+  const validate = () => {
+    if (action === 'contribute' && !suggestions.trim()) return 'Enter suggestions for development.';
+    if (
+      action === 'follow-up' &&
+      !completed &&
+      (!nextDate || nextDate < tomorrow || nextDate.length !== 10)
+    )
+      return 'Choose a future check-in date (India time).';
+    if (
+      improvement &&
+      (!improvement.objective.trim() ||
+        !improvement.successMeasure.trim() ||
+        !improvement.support.trim() ||
+        improvement.dueDate.length !== 10 ||
+        improvement.dueDate < record.startsOn)
+    )
+      return 'Complete all improvement plan fields and choose a target date on or after the cycle start.';
+    if (
+      action === 'reassign' &&
+      (!reviewer || [record.employeeId, record.reviewerId].includes(reviewer.id))
+    )
+      return 'Choose a new reviewer who is not the staff member.';
+    if (rating && ratings.some((item) => !item.score || !item.evidence.trim()))
+      return 'Rate every criterion and give evidence for each score.';
+    if (needsNote && !note.trim()) return `Enter ${noteLabel.toLowerCase()}.`;
+    if (action === 'review' && !plan.trim()) return 'Enter a development plan.';
+    return undefined;
+  };
+  const validation = validate();
   const submit = async () => {
     const base = { owner, id: record.id, expectedRevision: record.revision };
     switch (action) {
+      case 'contribute':
+        return change({ ...base, action, body: { strengths: note, suggestions } }).unwrap();
+      case 'approve':
+        return change({ ...base, action, body: { note } }).unwrap();
+      case 'follow-up':
+        return change({
+          ...base,
+          action,
+          body: { note, completed, nextDate: completed ? undefined : nextDate },
+        }).unwrap();
       case 'reflect':
         return change({ ...base, action, body: { reflection: note } }).unwrap();
       case 'review':
         return change({
           ...base,
           action,
-          body: { ratings, feedback: note, developmentPlan: plan },
+          body: { ratings, feedback: note, developmentPlan: plan, improvementPlan: improvement },
         }).unwrap();
       case 'publish':
         return change({ ...base, action, body: {} }).unwrap();
@@ -115,6 +171,10 @@ function Review({ owner, year, close, record }: Props & { record: Detail }) {
       info="Only information available for your role and the current review stage appears here."
       dirty={
         !!(
+          suggestions ||
+          improvement ||
+          nextDate ||
+          completed ||
           note ||
           plan ||
           reviewer ||
@@ -130,7 +190,13 @@ function Review({ owner, year, close, record }: Props & { record: Detail }) {
       confirmation={
         action === 'publish'
           ? 'The staff member will see the ratings, evidence, feedback and development plan.'
-          : `Confirm this decision for ${record.employeeName} in ${record.cycleName}. This action is recorded in the review history.`
+          : action === 'contribute'
+            ? 'Submit your feedback to the review team? You cannot edit it after submission.'
+            : action === 'follow-up' && completed
+              ? 'Close this improvement plan and record the final note?'
+              : action === 'review' && record.invitedCount > (record.contributions?.length ?? 0)
+                ? 'Submitting closes outstanding feedback invitations. Continue?'
+                : `Confirm this decision for ${record.employeeName} in ${record.cycleName}. This action is recorded in the review history.`
       }
     >
       <FormSectionCard
@@ -157,6 +223,15 @@ function Review({ owner, year, close, record }: Props & { record: Detail }) {
           ]}
         />
       </FormSectionCard>
+      {!record.isContributorOnly && (
+        <>
+          {record.ratings?.length &&
+          ['Published', 'Acknowledged', 'Disputed', 'Resolved'].includes(record.status) ? (
+            <PrintAppraisal review={record} />
+          ) : null}
+          <ReviewProgress record={record} />
+        </>
+      )}
       {action === 'resolve' && (
         <FormControlLabel
           label="Correct ratings"
@@ -218,6 +293,11 @@ function Review({ owner, year, close, record }: Props & { record: Detail }) {
           title={dispute ? 'Dispute Appraisal' : labels[action]}
           descriptionTooltip="Use factual examples without identifying students or copying private coaching notes."
         >
+          {action === 'contribute' && (
+            <Typography variant="body2">
+              Your comments go to the review team. Avoid names and identifying details.
+            </Typography>
+          )}
           {action === 'respond' && (
             <FormControlLabel
               label="Dispute this appraisal"
@@ -245,6 +325,42 @@ function Review({ owner, year, close, record }: Props & { record: Detail }) {
             slotProps={{ htmlInput: { maxLength: 2000 } }}
             onChange={(e) => setNote(e.target.value)}
           />
+          {action === 'contribute' && (
+            <TextField
+              size="small"
+              required
+              label="Suggestions"
+              multiline
+              minRows={3}
+              value={suggestions}
+              slotProps={{ htmlInput: { maxLength: 2000 } }}
+              onChange={(e) => setSuggestions(e.target.value)}
+            />
+          )}
+          {action === 'follow-up' && (
+            <>
+              <FormControlLabel
+                label="Mark improvement plan complete"
+                control={
+                  <Checkbox checked={completed} onChange={(_, checked) => setCompleted(checked)} />
+                }
+              />
+              {!completed && (
+                <TextField
+                  size="small"
+                  label="Next check-in"
+                  required
+                  type="date"
+                  value={nextDate}
+                  slotProps={{
+                    inputLabel: { shrink: true },
+                    htmlInput: { min: tomorrow, max: '9999-12-31' },
+                  }}
+                  onChange={(e) => setNextDate(e.target.value)}
+                />
+              )}
+            </>
+          )}
           {action === 'review' && (
             <TextField
               size="small"
@@ -257,19 +373,24 @@ function Review({ owner, year, close, record }: Props & { record: Detail }) {
               onChange={(e) => setPlan(e.target.value)}
             />
           )}
+          {action === 'review' && (
+            <PlanFields value={improvement} startsOn={record.startsOn} onChange={setImprovement} />
+          )}
         </FormSectionCard>
       )}
-      <FormSectionCard
-        title="Review History"
-        descriptionTooltip="Timestamps use your local time zone."
-      >
-        <PilotFacts
-          items={record.history.map((event, i) => ({
-            label: `${i + 1}. ${statusLabel(event.action)}`,
-            value: dayjs(event.at).format('DD MMM YYYY, h:mm A'),
-          }))}
-        />
-      </FormSectionCard>
+      {!record.isContributorOnly && (
+        <FormSectionCard
+          title="Review History"
+          descriptionTooltip="Timestamps use your local time zone."
+        >
+          <PilotFacts
+            items={record.history.map((event, i) => ({
+              label: `${i + 1}. ${statusLabel(event.action)}`,
+              value: dayjs(event.at).format('DD MMM YYYY, h:mm A'),
+            }))}
+          />
+        </FormSectionCard>
+      )}
     </ActionDialog>
   );
 }
