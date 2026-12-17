@@ -1,6 +1,7 @@
 import { LoadingButton } from '@mui/lab';
 import { Iconify } from 'src/components/iconify';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
+import NumericFormatCustom from 'src/components/custom-numeric-format';
 import {
   Box,
   Card,
@@ -39,6 +40,8 @@ export function PayrollAdjustmentsCard({
 }: Props) {
   const {
     activeRowCanAdjust,
+    amountError,
+    setAmountTouched,
     adjustmentDraft,
     setAdjustmentDraft,
     editingAdjustmentId,
@@ -206,18 +209,24 @@ export function PayrollAdjustmentsCard({
               </TextField>
             </Grid>
             <Grid size={{ xs: 6, sm: 4 }}>
-              <TextField
+              <NumericFormatCustom
                 fullWidth
                 size="small"
-                type="number"
+                name="amount"
                 label="Amount"
+                roundToWholeRupees={false}
+                allowNegative
+                valueIsNumericString
                 value={adjustmentDraft.amount}
-                onChange={(event) =>
-                  setAdjustmentDraft((prev) => ({
-                    ...prev,
-                    amount: event.target.value,
-                  }))
-                }
+                // Preserve excess digits for validation instead of silently truncating pasted amounts.
+                isAllowed={() => true}
+                onValueChange={({ value }, { source }) => {
+                  if (source === 'event')
+                    setAdjustmentDraft((prev) => ({ ...prev, amount: value }));
+                }}
+                onBlur={() => setAmountTouched(true)}
+                error={Boolean(amountError)}
+                helperText={amountError}
               />
             </Grid>
             <Grid size={12}>
