@@ -314,6 +314,8 @@ const HrSetting = () => {
 
 export default HrSetting;
 
+const documentSizeMessage = 'Enter a whole number from 1 to 20 MB';
+
 const DocumentForm = ({
   handleClose,
   editData,
@@ -335,7 +337,7 @@ const DocumentForm = ({
     currentQueryAndMutation: useUpdateDocumentConfigurationMutation,
   });
 
-  const { values, setFieldValue, handleSubmit, errors, touched, handleChange } = useFormik<{
+  const { values, setFieldValue, handleSubmit, errors, touched, handleChange, handleBlur } = useFormik<{
     title: string;
     documentType: { label: string; value: number }[];
     documentSize: number;
@@ -350,41 +352,39 @@ const DocumentForm = ({
     validateOnChange: true,
     validateOnBlur: true,
     validationSchema: Yup.object().shape({
-      title: Yup.string().required('Document name is required'),
+      title: Yup.string()
+        .trim()
+        .required('Document name is required')
+        .matches(/^[A-Za-z ]+$/, 'Use only letters A to Z and spaces'),
       documentType: Yup.array()
-        .min(1, 'At least one Document Type must be selected')
-        .required('Document Type is required'),
+        .min(1, 'Select at least one accepted format')
+        .required('Select at least one accepted format'),
       documentSize: Yup.number()
+        .typeError(documentSizeMessage)
         .required('Document size is required')
-        .min(1, 'Document size must be greater than 1 MB')
-        .max(20, 'Document size must be less than 20 MB')
-        .positive('Document size must be a positive number')
-        .integer('Document size must be an integer'),
+        .min(1, documentSizeMessage)
+        .max(20, documentSizeMessage)
+        .integer(documentSizeMessage),
     }),
     onSubmit: async (formikValues) => {
-      if (editData) {
-        await updateDocumentConfiguration({
-          id: editData.id,
-          body: {
-            title: formikValues.title,
-            documentTypes: formikValues.documentType.map((item: any) => item.value),
-            documentSize: formikValues.documentSize,
-          },
-        }).unwrap();
-
-        shikshaMitraToast.success({ message: 'Document updated successfully' });
-        handleClose?.();
+      const body = {
+        title: formikValues.title.trim(),
+        documentTypes: formikValues.documentType.map((item) => item.value),
+        documentSize: formikValues.documentSize,
+      };
+      try {
+        if (editData) {
+          await updateDocumentConfiguration({ id: editData.id, body }).unwrap();
+        } else {
+          await createDocumentConfiguration({ academicYearId: currentYear?.id, body }).unwrap();
+        }
+      } catch {
+        // The mutation hook and HR recovery dialog report the failure. Keep this draft open.
         return;
       }
-      await createDocumentConfiguration({
-        academicYearId: currentYear?.id,
-        body: {
-          title: formikValues.title,
-          documentTypes: formikValues.documentType.map((item: any) => item.value),
-          documentSize: formikValues.documentSize,
-        },
-      }).unwrap();
-      shikshaMitraToast.success({ message: 'Document added successfully' });
+      shikshaMitraToast.success({
+        message: editData ? 'Document updated successfully' : 'Document added successfully',
+      });
       handleClose?.();
     },
   });
@@ -398,12 +398,10 @@ const DocumentForm = ({
               fullWidth
               size="small"
               label="Document Name *"
-              name="document.title"
+              name="title"
               value={values.title}
-              onChange={(e) => {
-                const value = e.target.value.replace(/[^a-zA-Z\s]/g, '');
-                setFieldValue('title', value);
-              }}
+              onChange={handleChange}
+              onBlur={handleBlur}
               error={touched.title && Boolean(errors.title)}
               helperText={touched.title && errors.title}
             />
@@ -419,6 +417,7 @@ const DocumentForm = ({
               fullWidth
               inputProps={{ min: 1, max: 20 }}
               onChange={handleChange}
+              onBlur={handleBlur}
               helperText={touched.documentSize && errors.documentSize}
               error={touched.documentSize && Boolean(errors.documentSize)}
             />

@@ -10,6 +10,7 @@ import {
 } from 'src/redux/runPayroll/runPayrollApi';
 
 import { usePayrollLock } from './use-payroll-lock';
+import { normalizeHrFailure } from '../../recovery/hr-failure';
 import { getPayrollMutationErrorMessage } from './run-payroll-error-utils';
 import {
   getAdjustmentAmountError,
@@ -278,12 +279,10 @@ export function usePayrollCommands(options: Props) {
       setAdjustmentDraft({ name: '', amount: '', isEarning: 'true', reason: '' });
       setEditingAdjustmentId(null);
       await loadPreview(true);
-    } catch (error: any) {
+    } catch (error) {
       if (!stillCurrent()) return;
       shikshaMitraToast.error({
-        message:
-          error?.data?.message ||
-          (editingAdjustmentId ? 'Failed to update adjustment.' : 'Failed to add adjustment.'),
+        message: normalizeHrFailure(error).message,
       });
     } finally {
       mutationPending.current = false;
@@ -341,10 +340,10 @@ export function usePayrollCommands(options: Props) {
           setEditingAdjustmentId(null);
         }
         await loadPreview(true);
-      } catch (error: any) {
+      } catch (error) {
         if (!stillCurrent()) return;
         shikshaMitraToast.error({
-          message: error?.data?.message || 'Failed to remove adjustment.',
+          message: normalizeHrFailure(error).message,
         });
       } finally {
         mutationPending.current = false;

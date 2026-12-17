@@ -109,8 +109,11 @@ vi.mock('@mui/material', () => {
         {children}
       </select>
     ),
-    TextField: ({ label, value, onChange, disabled }: any) => (
-      <input disabled={disabled} aria-label={label} value={value} onChange={onChange} />
+    TextField: ({ label, value, onChange, disabled, helperText }: any) => (
+      <div>
+        {helperText}
+        <input disabled={disabled} aria-label={label} value={value} onChange={onChange} />
+      </div>
     ),
   };
 });
@@ -393,4 +396,34 @@ it('blocks repeated submission, field changes and dialog dismissal during the bu
     rows: [{ attendanceId: 'attendance-1', updated: true }],
   });
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+it.each(['single', 'bulk'])('checks both text limits for a %s status-only adjustment', (mode) => {
+  show([day('manual_status')]);
+  if (mode === 'single') openSingle();
+  else
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust attendance for Synthetic staff' }));
+  fireEvent.change(screen.getByLabelText('Remarks'), { target: { value: 'x'.repeat(501) } });
+  fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'y'.repeat(501) } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(screen.getByText('Keep remarks to 500 characters or fewer.')).toBeVisible();
+  expect(screen.getByText('Keep the reason to 500 characters or fewer.')).toBeVisible();
+  expect(state.adjust).not.toHaveBeenCalled();
+  expect(state.bulk).not.toHaveBeenCalled();
+  expect(state.error).not.toHaveBeenCalled();
+});
+
+it('replaces diagnostics in a skipped row with safe recovery guidance', async () => {
+  state.adjust.mockImplementationOnce(() => ({
+    unwrap: async () => ({
+      updatedCount: 0,
+      skippedCount: 1,
+      rows: [{ updated: false, reason: 'System.InvalidOperationException' }],
+    }),
+  }));
+  show([day('manual_status')]);
+  openSingle();
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Refresh the register');
+  expect(screen.queryByText(/Exception/)).toBeNull();
 });

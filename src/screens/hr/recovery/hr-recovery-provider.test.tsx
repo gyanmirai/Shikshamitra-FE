@@ -116,6 +116,25 @@ describe('HR recovery presentation and source form lifetime', () => {
     expect(screen.getByRole('listitem')).toHaveTextContent('Earning rules: Choose an earning basis.');
   });
 
+  it('shows a single labeled correction for duplicated validation entries', () => {
+    mount();
+    report(normalizeHrFailure({ status: 400, data: {
+      errors: { '$.BankName': ['Enter the bank name.', 'Enter the bank name.'] },
+    } }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Bank Name: Enter the bank name.');
+    expect(screen.getAllByText(/Enter the bank name/)).toHaveLength(1);
+  });
+
+  it.each([
+    [{ status: 400, data: { error: { code: 'HR:Payroll:030023' } } }, 'Enter an adjustment amount greater than zero.'],
+    [{ status: 400, data: { error: { data: { errors: 'Choose one staff member.' } } } }, 'Choose one staff member.'],
+    [{ response: { status: 403, data: { detail: 'secret' } } }, 'You do not have access'],
+  ])('explains the rejected request without showing diagnostics', (error, message) => {
+    mount();
+    report(normalizeHrFailure(error));
+    expect(screen.getByRole('dialog')).toHaveTextContent(message);
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('secret');
+  });
   it('preserves mounted values and clears feedback on Keep editing without leaking it to another record', () => {
     mount();
     report();

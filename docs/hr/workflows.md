@@ -3,7 +3,7 @@ module: hr
 domain: workflows
 content_type: Reference
 status: canonical
-updated_on: 2026-12-16
+updated_on: 2026-12-17
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -15,6 +15,13 @@ Open Archive from an eligible ESIC policy. The confirmation loads a fresh depend
 # Trace HR frontend workflows
 
 TL;DR: use this page to connect HR screens, clients, and browser tests.
+
+## Recover from HR validation errors
+
+Staff Directory and onboarding share [staff contact and date checks](../../src/screens/hr/employee/staff-personal-validation.ts).
+Keep correctable errors beside the relevant controls and preserve the draft when a save fails.
+The [HR recovery dialog](../../src/screens/hr/recovery/hr-recovery-provider.tsx) groups server validation by field and suppresses repeated field and message pairs.
+Use [HR failure handling](../../src/screens/hr/recovery/hr-failure.ts) for report failures and payroll adjustments to keep technical diagnostics out of user guidance.
 
 ## Attendance import history
 

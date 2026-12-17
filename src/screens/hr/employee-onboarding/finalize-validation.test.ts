@@ -49,6 +49,28 @@ const validValues = (): FinalizeFormState => ({
 });
 
 describe('staff application finalization validation', () => {
+  it('reports missing values separately from invalid formats', async () => {
+    const values = { ...validValues(), firstName: '   ', mobileNo: '', email: '' };
+    expect(await validateFinalizeEmployeeValues(values)).toMatchObject({
+      firstName: 'First name is required',
+      mobileNo: 'Primary mobile number is required',
+      email: 'Email is required',
+    });
+  });
+
+  it('checks calendar dates and age before salary setup', async () => {
+    const values = { ...validValues(), dob: dayjs('2004-02-29'), doj: '2022-02-27' };
+    expect((await validateFinalizeEmployeeValues(values)).doj).toContain('at least 18');
+    values.doj = '2022-02-28';
+    expect(await validateFinalizeEmployeeValues(values)).toEqual({});
+    values.doj = '2022-02-31';
+    expect((await validateFinalizeEmployeeValues(values)).doj).toBe('Enter a valid date of joining');
+    values.doj = dayjs().add(1, 'year').add(1, 'day').format('YYYY-MM-DD');
+    expect((await validateFinalizeEmployeeValues(values)).doj).toContain('1 year');
+    values.dob = dayjs('invalid');
+    expect((await validateFinalizeEmployeeValues(values)).dob).toBe('Enter a valid date of birth');
+  });
+
   it('accepts a complete staff record', () => {
     expect(finalizeEmployeeFieldsSchema.isValidSync(validValues(), { abortEarly: false })).toBe(
       true

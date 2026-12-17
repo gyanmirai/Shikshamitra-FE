@@ -325,7 +325,7 @@ export function buildCreateLeaveRequestFormData(
   if (values.halfDay && values.halfDaySession != null) {
     formData.append('halfDaySession', String(values.halfDaySession));
   }
-  formData.append('reason', values.reason);
+  formData.append('reason', values.reason.trim());
 
   const docs = values.docs as any;
   if (docs instanceof File) {

@@ -126,3 +126,16 @@ it('resets the selected date, page and PDF error before querying for another ten
   expect(screen.queryByText('January 2026')).toBeNull();
   expect(fixture.request).toHaveBeenCalledTimes(2);
 });
+it.each(['', '2999-01-01'])('explains invalid attendance date "%s" before requesting data', async (value) => {
+  mount();
+  await screen.findByText('Attendance calendar');
+  fixture.request.mockClear();
+  const input = screen.getByLabelText('As of date');
+  fireEvent.change(input, { target: { value } });
+  expect(input).toHaveAccessibleDescription('Choose today or an earlier date.');
+  expect(fixture.request).not.toHaveBeenCalled();
+  expect(screen.queryByText('Attendance calendar')).toBeNull();
+  fireEvent.change(input, { target: { value: '2025-04-15' } });
+  await screen.findByText('Attendance calendar');
+  expect(input).not.toHaveAttribute('aria-invalid', 'true');
+});

@@ -381,7 +381,10 @@ export const ShiftManagementForm = ({
       endTime: parseShiftTime(editData?.endTime) || dayjs('2024-01-01T17:00:00'),
     },
     validationSchema: Yup.object({
-      shiftName: Yup.string().trim().required('Shift name is required'),
+      shiftName: Yup.string()
+        .trim()
+        .required('Enter a shift name.')
+        .max(128, 'Keep the shift name to 128 characters or fewer.'),
       startTime: Yup.mixed<Dayjs>().required('Start time is required'),
       endTime: Yup.mixed<Dayjs>()
         .required('End time is required')

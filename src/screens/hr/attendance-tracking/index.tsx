@@ -489,9 +489,6 @@ const AttendanceTrackingScreen = () => {
     const errors = validateAttendanceDraft(draft, adjustmentRows);
     if (Object.keys(errors).length) {
       setDraftErrors(errors);
-      shikshaMitraToast.error({
-        message: 'Please fix the validation errors before saving.',
-      });
       return;
     }
 
@@ -525,9 +522,6 @@ const AttendanceTrackingScreen = () => {
     const errors = validateAttendanceDraft(draft, adjustmentRows);
     if (Object.keys(errors).length) {
       setDraftErrors(errors);
-      shikshaMitraToast.error({
-        message: 'Please fix the validation errors before saving.',
-      });
       return;
     }
 
