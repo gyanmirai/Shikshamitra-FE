@@ -13,6 +13,7 @@ export const transportPaths = {
   driverManagement: '/transport/driverManagement',
   applicationManagement: '/transport/application-management',
   reports: '/transport/reports-analytics',
+  attendance: '/transport/attendance',
   notification: '/transport/transport-notification',
   settings: {
     root: '/transport/settings',
@@ -36,6 +37,7 @@ export const transportPermissions = {
   driverManagement: `${defaultModulePermissionName}${defaultTransportPermissionName}TransportStaffManagement`,
   applicationManagement: `${defaultModulePermissionName}${defaultTransportPermissionName}ApplicationManagement`,
   reports: `${defaultModulePermissionName}${defaultTransportPermissionName}Reports`,
+  attendance: `${defaultModulePermissionName}${defaultTransportPermissionName}Attendance`,
   notification: `${defaultModulePermissionName}${defaultTransportPermissionName}Notification`,
   settings: {
     root: `${defaultModulePermissionName}${defaultTransportPermissionName}Settings`,
@@ -48,6 +50,11 @@ export const transportPermissions = {
     schoolLocation: `${defaultTransportPermissionName}Settings.SchoolLocation`,
   },
 };
+
+export const transportAttendancePermissions = {
+  view: `${transportPermissions.attendance}.View`,
+  write: `${transportPermissions.attendance}.Add`,
+} as const;
 
 export const transportPricingModelPermissions = {
   view: `${transportPermissions.settings.feeConfiguration}.View`,
@@ -199,6 +206,14 @@ const transportModule = {
           shortcutKeyName: 'Alt+T+5',
           permissionName: transportPermissions.applicationManagement,
           icon: menuIconView('mdi:file-document-edit-outline'),
+        },
+        {
+          title: 'Transport Attendance',
+          path: transportPaths.attendance,
+          _action: 'transport-attendance',
+          permissionName: transportPermissions.attendance,
+          requiredAllPermissions: [transportAttendancePermissions.view],
+          icon: menuIconView('mdi:clipboard-check-outline'),
         },
         {
           title: 'Reports',

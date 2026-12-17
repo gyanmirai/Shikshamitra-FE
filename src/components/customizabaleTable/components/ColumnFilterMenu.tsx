@@ -176,7 +176,9 @@ export const ColumnFilterMenu = ({ anchorEl, onClose, onApplyFilter }: ColumnFil
       value = (value as Dayjs).format('DD-MM-YYYY');
     }
     if (anchorEl.column.filterType === 'dateTime') {
-      value = (value as Dayjs).format('DD-MM-YYYY HH:mm');
+      value = anchorEl.column.dateTimeZone
+        ? (value as Dayjs).toISOString()
+        : (value as Dayjs).format('DD-MM-YYYY HH:mm');
     }
     if (anchorEl.column.filterType === 'enum') {
       filterTypeValue = 'equals';
@@ -197,7 +199,9 @@ export const ColumnFilterMenu = ({ anchorEl, onClose, onApplyFilter }: ColumnFil
       anchorEl.column.filterType === 'enum'
         ? anchorEl.column.enumOptions?.find((option) => String(option.value) === String(value))
             ?.label
-        : undefined
+        : anchorEl.column.filterType === 'dateTime' && anchorEl.column.dateTimeZone
+          ? (formik.values.filterValue as Dayjs).format('DD/MM/YYYY HH:mm')
+          : undefined
     );
     formik.setFieldValue('filterValue', null);
     formik.setFieldValue('filterType', '');
@@ -298,16 +302,17 @@ export const ColumnFilterMenu = ({ anchorEl, onClose, onApplyFilter }: ColumnFil
             <DateTimePicker
               value={formik.values.filterValue as null | Dayjs}
               onChange={(newValue) => formik.setFieldValue('filterValue', newValue)}
+                timezone={anchorEl?.column.dateTimeZone}
               slotProps={{
                 textField: {
                   size: 'small',
                   fullWidth: true,
                   label: `${anchorEl?.column.label} *`,
                   error: Boolean(formik.touched.filterValue && formik.errors.filterValue),
-                  helperText: (formik.touched.filterValue && formik.errors.filterValue) as string,
+                  helperText: (formik.touched.filterValue && formik.errors.filterValue) || anchorEl?.column.dateTimeZone,
                 },
               }}
-              format="DD-MM-YYYY HH:mm"
+              format={anchorEl?.column.dateTimeZone ? 'DD/MM/YYYY HH:mm' : 'DD-MM-YYYY HH:mm'}
             />
           ) : formik.values.filterType === 'between' ? (
             <>

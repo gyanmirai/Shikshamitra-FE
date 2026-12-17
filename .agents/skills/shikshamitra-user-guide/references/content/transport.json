@@ -8,6 +8,10 @@
       "title": "Routes & Stops"
     },
     {
+      "id": "attendance",
+      "title": "Transport Attendance"
+    },
+    {
       "id": "staff",
       "title": "Transport Staff"
     },
@@ -68,6 +72,41 @@
                 "requirement": "Choose the intended direction.",
                 "details": "The available choices are Pickup only, Drop only, and Pickup & Drop."
               }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "attendance",
+      "area": "attendance",
+      "title": "Transport Attendance",
+      "actions": [
+        {
+          "id": "record-riders",
+          "title": "Record Boarding and Drop-Off",
+          "location": "Transport › Transport Attendance",
+          "access": "Select an academic year and medium. Your role needs transport attendance access and scope covering the selected medium for that year. Recording requires the Record transport attendance permission.",
+          "steps": [
+            "Open Live attendance, choose Pickup or Drop, and select a published trip. Choose Start trip to save the rider list for that trip.",
+            "Select a stop and use Board or Drop off as each student gets on or off the bus.",
+            "Open the actions menu by a student and record Did not ride or Flag for review. Enter a reason and choose Submit. Use Clear flag after resolving an issue.",
+            "To correct a mark while the trip is open, use the actions menu at the relevant stop. Choose Undo boarding, Undo drop-off, or Undo did not ride and enter the reason.",
+            "Choose Review trip, resolve any unmarked riders, missing drop-offs, or open flags, and confirm that everyone has left the bus. Choose Close trip.",
+            "Open Trip history and select a date and trip to review saved attendance."
+          ],
+          "result": "Attendance is saved for the selected trip and date. A completed trip opens as a read-only summary.",
+          "sources": [
+            "src/screens/transport/Attendance/index.tsx",
+            "src/screens/transport/Attendance/attendance-roster.tsx",
+            "src/screens/transport/Attendance/attendance-dialogs.tsx"
+          ],
+          "statusGuide": {
+            "title": "Trip Status",
+            "entries": [
+              { "label": "Scheduled", "meaning": "The trip is published for today.", "next": "Choose Start trip to begin marking." },
+              { "label": "In progress", "meaning": "The trip is open for attendance.", "next": "Record each student's trip outcome and review any flags." },
+              { "label": "Completed", "meaning": "The trip passed the closing checks.", "next": "Choose View summary to review it." }
             ]
           }
         }
