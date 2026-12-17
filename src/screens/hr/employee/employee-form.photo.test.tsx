@@ -108,8 +108,13 @@ it.each([
   [
     'photo',
     `data:image/png;base64,${'a'.repeat(4 * 1024 * 1024 + 8)}`,
-    'Photo size must be less than 3MB',
+    'Choose a photo of 3 MB or less',
   ],
+  ['firstName', '   ', 'First name is required'],
+  ['lastName', 'A'.repeat(257), 'Last name must be 256 characters or fewer'],
+  ['mobileNo', '12345', 'Enter a 10-digit mobile number starting with 6, 7, 8 or 9'],
+  ['dob', 'Invalid Date', 'Enter a valid date of birth'],
+  ['dateOfJoining', 'Invalid Date', 'Enter a valid date of joining'],
   ['adharNo', '', 'Aadhaar number is required'],
   ['panNo', '', 'PAN number is required'],
 ])('still rejects invalid %s during directory creation', async (field, value, message) => {

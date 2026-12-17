@@ -184,7 +184,7 @@ export function FinalizeWorkflow({
   const formik = useFormik({
     enableReinitialize: true,
     initialValues: initialValues || ({} as FinalizeFormState),
-    validationSchema: Yup.object({}),
+    validationSchema: step === 1 ? finalizeEmployeeFieldsSchema : undefined,
     validateOnChange: true,
     validateOnBlur: true,
     onSubmit: () => {},

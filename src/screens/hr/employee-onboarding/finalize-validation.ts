@@ -4,6 +4,8 @@ import type { FormikErrors, FormikTouched } from 'formik';
 
 import * as Yup from 'yup';
 
+import { birthDate, joiningDate, staffContactFields } from '../employee/staff-personal-validation';
+
 export type FinalizeFormState = {
   firstName: string;
   middleName: string;
@@ -43,44 +45,19 @@ export type FinalizeFormState = {
   attachResumeAsDocument: boolean;
 };
 
-const validateIndianMobile = (value?: string | null) => {
-  if (!value) return false;
-  const stripped = value.replace(/\s/g, '');
-  const normalized = stripped.includes('+') ? stripped : `+91${stripped}`;
-  return /^\+91[6-9][0-9]{9}$/.test(normalized);
-};
-
 export const finalizeEmployeeFieldsSchema = Yup.object({
-  firstName: Yup.string().required('First Name is required'),
-  lastName: Yup.string().required('Last Name is required'),
+  ...staffContactFields,
   middleName: Yup.string().nullable(),
-  dob: Yup.mixed().nullable(),
+  dob: birthDate,
   gender: Yup.string().nullable(),
   religion: Yup.mixed().required('Religion is required'),
   casteType: Yup.string().required('Category is required'),
-  familyCaste: Yup.string().trim().required('Family Caste is required'),
+  familyCaste: Yup.string()
+    .trim()
+    .required('Family Caste is required')
+    .max(128, 'Family caste must be 128 characters or fewer'),
   maritalStatus: Yup.string().nullable(),
   bloodGroup: Yup.string().nullable(),
-  email: Yup.string()
-    .matches(/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/, 'Please enter a valid email')
-    .required('Email is required'),
-  mobileNo: Yup.string()
-    .test('valid-indian-mobile', 'Primary Contact No. is not valid', (value) =>
-      validateIndianMobile(value)
-    )
-    .required('Primary Contact No. is required'),
-  secondaryMobileNo: Yup.string()
-    .nullable()
-    .test('valid-indian-mobile', 'Secondary Contact No. is not valid', (value) => {
-      if (!value) return true;
-      return validateIndianMobile(value);
-    })
-    .test('unique', 'Secondary Contact No. cannot be same as primary', function unique(value) {
-      const { mobileNo } = this.parent;
-      if (!value || !mobileNo) return true;
-      const strip = (mobile: string) => mobile.replace(/\s/g, '').replace(/^\+91/, '');
-      return strip(value) !== strip(mobileNo);
-    }),
   adharNo: Yup.string()
     .required('Aadhaar number is required')
     .matches(/^\d{12}$/, 'Aadhaar number must be exactly 12 digits'),
@@ -91,7 +68,7 @@ export const finalizeEmployeeFieldsSchema = Yup.object({
       'PAN must be in format: AAAAA9999A (5 letters, 4 digits, 1 letter)',
       (value) => !!value && /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(value)
     ),
-  doj: Yup.string().required('Date of Joining is required'),
+  doj: joiningDate,
   isTeaching: Yup.boolean(),
   department: Yup.string().nullable(),
   designation: Yup.string().nullable(),
