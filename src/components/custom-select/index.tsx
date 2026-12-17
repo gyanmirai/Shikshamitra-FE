@@ -13,11 +13,14 @@ import {
   InputLabel,
   Typography,
   FormControl,
+  ListItemIcon,
   ListItemText,
   ListSubheader,
   InputAdornment,
   FormHelperText,
 } from '@mui/material';
+
+import { SubjectColorIndicator } from 'src/components/subject-color/SubejctColor';
 
 import { SearchHeader } from './search-header';
 import { useSearchMenu } from './use-search-menu';
@@ -60,8 +63,12 @@ export type CustomSelectProps<T extends string, J extends boolean> = Omit<
   disabledReasonKey?: T;
   /** Optional guidance for menu options and the selected value. */
   optionDescriptionKey?: T;
+  /** Text label for an option displayed as a symbol. */
+  optionAccessibleLabelKey?: T;
   /** Compact metadata aligned to the right of the option label. */
   optionEndLabelKey?: T;
+  /** Color token for a decorative bar beside the option label. */
+  optionColorKey?: T;
   /** Group contiguous options under non-selectable headings (for example, class → structure). */
   groupKey?: T;
 };
@@ -92,7 +99,9 @@ const CustomSelect = <T extends string, J extends boolean>({
   disabledLabel = 'Already configured',
   disabledReasonKey,
   optionDescriptionKey,
+  optionAccessibleLabelKey,
   optionEndLabelKey,
+  optionColorKey,
   groupKey,
   inputProps,
   ...props
@@ -253,7 +262,7 @@ const CustomSelect = <T extends string, J extends boolean>({
                       ))}
                     </div>
                   )
-                : optionDescriptionKey
+                : optionDescriptionKey || optionColorKey
                   ? () => selectedOption?.[labelKey] ?? ''
                   : undefined
             }
@@ -324,6 +333,10 @@ const CustomSelect = <T extends string, J extends boolean>({
             ) : (
               filteredOptions.flatMap((option, index) => {
                 const isDisabled = disabledValues.includes(option[valueKey] as string | number);
+                const accessibleLabel = optionAccessibleLabelKey
+                  ? String(option[optionAccessibleLabelKey])
+                  : undefined;
+                const optionColor = optionColorKey && option[optionColorKey];
                 const heading =
                   groupKey &&
                   (index === 0 || filteredOptions[index - 1][groupKey] !== option[groupKey]) ? (
@@ -337,7 +350,8 @@ const CustomSelect = <T extends string, J extends boolean>({
                     key={option[valueKey]}
                     value={option[valueKey]}
                     disabled={isDisabled}
-                    aria-label={optionDescriptionKey ? String(option[labelKey]) : undefined}
+                    aria-label={accessibleLabel ?? (optionDescriptionKey ? String(option[labelKey]) : undefined)}
+                    title={accessibleLabel}
                   >
                     {multiple && (
                       <Checkbox
@@ -346,6 +360,11 @@ const CustomSelect = <T extends string, J extends boolean>({
                         checked={(value as string[])?.indexOf(option[valueKey] as string) > -1}
                         disabled={isDisabled}
                       />
+                    )}
+                    {typeof optionColor === 'string' && optionColor && (
+                      <ListItemIcon aria-hidden="true" sx={{ minWidth: 0, mr: 1 }}>
+                        <SubjectColorIndicator color={optionColor} />
+                      </ListItemIcon>
                     )}
                     <ListItemText
                       sx={

@@ -4,14 +4,12 @@ import type { RootState } from 'src/redux/store';
 
 import React, { useState } from 'react';
 import { Add } from '@mui/icons-material';
-import { Iconify } from 'src/components/iconify';
+import { GlobalIcons } from 'src/utils/icons';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useDispatch, useSelector } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
-import { Box, Button, Typography } from '@mui/material';
+import { Box, Button } from '@mui/material';
 import { shikshaMitraToast } from 'src/components/toast';
-import CustomTooltip from 'src/components/custom-tooltip';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
@@ -21,6 +19,8 @@ import {
   useGetProviderSettingsQuery,
   useDeleteProviderSettingMutation,
 } from 'src/redux/communication/setting/deliveryChannelApi';
+
+import { CommunicationSettingsDialog } from '../CommunicationSettingsDialog';
 
 import DeliveryChannelTable from './Components/DelieveryChannelTypeTable';
 import DeliveryChannelTypeForm from './Components/DeliveryChannelTypeForm';
@@ -127,24 +127,11 @@ const DeliveryChannelTypeCreation = () => {
       <CustomDialog
         open={addDialog.value}
         handleClose={() => handleClose(null, false)}
-        title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
-            <Typography variant="h5">
-              {selectedProviderSetting ? 'Update Provider Setting' : 'Add Provider Setting'}
-            </Typography>
-            <CustomTooltip
-              arrow
-              placement="right"
-              sx={{ textAlign: 'justify' }}
-              title={
-                selectedProviderSetting
-                  ? 'Update provider configuration and compliance controls.'
-                  : 'Create a provider setting for WhatsApp, SMS, email, or in-app delivery.'
-              }
-            >
-              <Iconify icon="lucide:info" sx={{ cursor: 'pointer' }} color="info.main" />
-            </CustomTooltip>
-          </Box>
+        title={selectedProviderSetting ? 'Update Provider Setting' : 'Add Provider Setting'}
+        titleInfo={
+          selectedProviderSetting
+            ? 'Update provider configuration and compliance controls.'
+            : 'Create a provider setting for WhatsApp, SMS, email, or in-app delivery.'
         }
       >
         <DeliveryChannelTypeForm
@@ -154,35 +141,26 @@ const DeliveryChannelTypeCreation = () => {
         />
       </CustomDialog>
 
-      <ConfirmDialog
+      <CommunicationSettingsDialog
         open={deleteDialog.value}
         onClose={() => {
           setSelectedProviderSetting(null);
           deleteDialog.onFalse();
         }}
-        title="Delete"
-        content={
-          <>
-            Are you sure you want to delete{' '}
-            <strong>
-              {selectedProviderSetting?.providerName} (
-              {channelLabel(selectedProviderSetting?.channel)})
-            </strong>
-            ?
-          </>
-        }
-        action={
-          <Button
-            variant="contained"
-            color="error"
-            size="small"
-            disabled={isDeleteLoading}
-            onClick={handleDelete}
-          >
-            Yes
-          </Button>
-        }
-      />
+        title="Delete Provider Setting?"
+        titleInfo="Deleting removes this provider’s saved delivery configuration."
+        severity="error"
+        actionLabel="Delete"
+        actionIcon={GlobalIcons.delete}
+        busy={isDeleteLoading}
+        onConfirm={handleDelete}
+      >
+        Delete{' '}
+        <strong>
+          {selectedProviderSetting?.providerName} ({channelLabel(selectedProviderSetting?.channel)})
+        </strong>
+        ?
+      </CommunicationSettingsDialog>
     </Box>
   );
 };

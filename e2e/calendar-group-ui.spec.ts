@@ -76,7 +76,7 @@ const getActiveEmployee = async (page: Page) => {
     'employee list for UI group selection'
   );
   const employee = employees.items.find(
-    (item) => item.status === 0 && (item.employeeIdentifier || item.employeeCode)
+    (item) => item.status === 0 && item.firstName && (item.employeeIdentifier || item.employeeCode)
   );
 
   if (!employee) {
@@ -100,21 +100,22 @@ async function addPendingFeesRule(page: Page, drawer: Locator, operator: string)
   const rules = drawer.getByRole('region', { name: 'Student Rules' });
   await rules.getByRole('button', { name: 'Add student rule' }).click();
   await rules.getByRole('combobox', { name: 'Field' }).last().click();
+  await rules.getByRole('combobox', { name: 'Field' }).last().fill('Pending');
   await page.getByRole('option', { name: 'Pending Fees', exact: true }).click();
   await rules.getByRole('combobox', { name: 'Operator' }).last().click();
   await page.getByRole('option', { name: operator, exact: true }).click();
-  await rules.getByRole('spinbutton', { name: 'Value' }).last().fill('0');
+  await rules.getByRole('combobox', { name: 'Value' }).last().fill('0');
+  await page.getByRole('option', { name: 'Use 0', exact: true }).click();
 }
 
 test.describe('Calendar group management UI', () => {
   test.setTimeout(420_000);
 
-  test('creates and reopens a direct HR employee group through the UI', async ({ page }) => {
+  test('creates and reopens a group from an employee rule through the UI', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 90_000 });
 
     const academicYear = await getAcademicYear(page);
     const employee = await getActiveEmployee(page);
-    const employeeSearch = employee.employeeIdentifier || employee.employeeCode || '';
     const employeeName = getEmployeeDisplayName(employee);
     const groupName = titleCase(`Calendar Ui Group ${randomLetters()}`);
     let createdGroupId: string | undefined;
@@ -136,20 +137,27 @@ test.describe('Calendar group management UI', () => {
 
       await page.getByTestId('calendar-group-name-input').locator('input').fill(groupName);
       await createDrawer.getByRole('button', { name: 'Next', exact: true }).click();
-      await expect(page.getByRole('heading', { name: 'Audience Builder' })).toBeVisible({
+      await expect(createDrawer.getByRole('region', { name: 'Academic Filters' })).toBeVisible({
         timeout: 30_000,
       });
+      await expect(createDrawer.getByLabel('Step 2: Audience Builder')).toBeVisible();
+      await expect(createDrawer.getByRole('heading', { name: 'Audience Builder' })).toHaveCount(0);
+      await expect(createDrawer.getByText(/Rule-based membership updates/)).toHaveCount(0);
 
-      await createDrawer.getByRole('tab', { name: 'Direct selection' }).click();
-      await page.getByTestId('calendar-group-member-search').locator('input').fill(employeeSearch);
-      const employeeRow = page.locator('tr').filter({ hasText: employeeSearch }).first();
-      await expect(employeeRow).toBeVisible({ timeout: 60_000 });
-      await employeeRow.getByRole('checkbox').check();
-
-      await expect(page.getByText(/Selected direct members \(1\)/i)).toBeVisible({
-        timeout: 30_000,
-      });
-      await expect(page.getByText(employeeSearch).last()).toBeVisible();
+      await expect(createDrawer.getByRole('tab', { name: /rule-based selection|direct selection/i })).toHaveCount(0);
+      await expect(createDrawer.getByRole('heading', { name: 'Add Members Directly' })).toHaveCount(0);
+      await createDrawer.getByRole('tab', { name: 'Employees' }).click();
+      const employeeRules = createDrawer.getByRole('region', { name: 'Employee Rules' });
+      await employeeRules.getByRole('button', { name: 'Add employee rule' }).click();
+      await employeeRules.getByRole('combobox', { name: 'Field' }).click();
+      await employeeRules.getByRole('combobox', { name: 'Field' }).fill('Name');
+      await page.getByRole('option', { name: 'Name', exact: true }).click();
+      await employeeRules.getByRole('combobox', { name: 'Operator' }).click();
+      await page.getByRole('option', { name: 'Equals', exact: true }).click();
+      await employeeRules.getByRole('combobox', { name: 'Value' }).fill(employee.firstName!);
+      await page.getByRole('option', { name: employee.firstName, exact: true }).click();
+      const roster = createDrawer.getByRole('table', { name: 'Matching members' });
+      await expect(roster.getByText(employeeName, { exact: true }).first()).toBeVisible({ timeout: 60_000 });
 
       await createDrawer.getByRole('button', { name: 'Next', exact: true }).click();
       const submit = createDrawer.getByRole('button', { name: 'Submit', exact: true });
@@ -157,8 +165,8 @@ test.describe('Calendar group management UI', () => {
         timeout: 30_000,
       });
       await expect(page.getByText(groupName)).toBeVisible();
-      await expect(createDrawer.getByRole('group', { name: 'Employees' })).toContainText('1');
-      await expect(createDrawer.getByRole('group', { name: 'Direct members' })).toContainText('1');
+      await expect(createDrawer.getByRole('group', { name: 'Employees' })).toBeVisible();
+      await expect(createDrawer.getByRole('region', { name: 'Applied Audience Rules' })).toContainText(employee.firstName!);
 
       await submit.click();
 
@@ -187,7 +195,6 @@ test.describe('Calendar group management UI', () => {
       await searchGroupTable(page, groupName);
 
       const createdRow = page.getByTestId('calendar-group-row').filter({ hasText: groupName });
-      await expect(createdRow).toContainText('1');
       await createdRow.getByTestId('table-action-edit').click();
 
       const updateDrawer = page.getByRole('dialog', { name: 'Update Group' });
@@ -195,14 +202,9 @@ test.describe('Calendar group management UI', () => {
         timeout: 30_000,
       });
       await updateDrawer.getByRole('button', { name: 'Next', exact: true }).click();
-      await updateDrawer.getByRole('tab', { name: 'Direct selection' }).click();
-      await expect(page.getByText(/Selected direct members \(1\)/i)).toBeVisible({
-        timeout: 30_000,
+      await expect(updateDrawer.getByRole('table', { name: 'Matching members' }).getByText(employeeName, { exact: true }).first()).toBeVisible({
+        timeout: 60_000,
       });
-      await expect(page.getByText(employeeSearch).last()).toBeVisible();
-      if (employeeName) {
-        await expect(page.getByText(employeeName)).toBeVisible();
-      }
     } finally {
       if (createdGroupId) {
         await employeeApiRequest(page, `/groups/${createdGroupId}`, { method: 'DELETE' });
@@ -221,20 +223,26 @@ test.describe('Calendar group management UI', () => {
     await next.click();
     expect((await detailsChecked).status()).toBe(204);
 
-    await addPendingFeesRule(page, drawer, 'Greater Than');
-    const firstPreview = page.waitForResponse((response) => response.url().includes('/groups/preview-audience'));
+    await addPendingFeesRule(page, drawer, 'Greater than');
+    const matchingRoster = drawer.getByRole('table', { name: 'Matching members' });
+    await expect(matchingRoster.getByRole('row').nth(1)).toBeVisible({ timeout: 60_000 });
+    const firstPreview = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/groups/preview-audience'));
     await next.click();
     const response = await firstPreview;
     expect(response.ok()).toBe(true);
     const { studentCount } = await response.json();
     expect(studentCount, 'The local academic year must include a student with pending fees').toBeGreaterThan(0);
     await expect(drawer.getByRole('group', { name: 'Students' })).toContainText(String(studentCount));
-    await expect(drawer.getByRole('group', { name: 'Direct members' })).toContainText('0');
+    const rules = drawer.getByRole('region', { name: 'Applied Audience Rules' });
+    await expect(rules.getByText('Pending Fees')).toBeVisible();
+    await expect(rules.getByText('>', { exact: true })).toBeVisible();
 
     await drawer.getByRole('button', { name: 'Back', exact: true }).click();
-    await addPendingFeesRule(page, drawer, 'Less Than');
+    await addPendingFeesRule(page, drawer, 'Less than');
+    await expect(matchingRoster.getByText('No members match the current filters.')).toBeVisible({ timeout: 60_000 });
     await next.click();
     await expect(drawer.getByRole('group', { name: 'Students' })).toContainText('0');
     await expect(drawer.getByText(/No one matches the current rules/)).toBeVisible();
+    await expect(rules.getByText('<', { exact: true })).toBeVisible();
   });
 });

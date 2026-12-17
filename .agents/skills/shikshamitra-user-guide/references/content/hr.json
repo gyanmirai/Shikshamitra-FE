@@ -1724,7 +1724,11 @@
             "Select the Academic year and choose New cycle. Enter the Cycle name and adjust the Start date and End date within that academic year.",
             "Use Add criterion to start from scratch, or choose a Starter rubric for CBSE teachers, GSEB teachers, non-teaching staff or school leaders. The English and Gujarati examples are editable. Your school decides the weights.",
             "Adapt the criteria and guidance to the role. Use Add criterion for another area of work. Check that the weights total 100%.",
+            "To reuse criteria, open School rubric library before adding criteria, pick a Saved rubric and choose Use rubric. To share the current criteria with managers, enter a New rubric name and choose Save rubric. Archive removes a saved rubric from the library without changing existing cycles.",
+            "Choose Approval levels. Arrange a different manager for each level, including the final publisher. Keep these managers outside the review pair and contributors.",
             "Select the Staff member and a different Reviewer who can access that person. Choose Add assignment for each person. Assign up to 100 people once each.",
+            "For a group, select a reviewer and choose Assign in bulk. Review the names on each page before adding staff. You can remove individual assignments before launch.",
+            "For optional feedback, expand 360° feedback on an assignment, choose a Relationship and select Add contributor. Invite up to eight colleagues with review access, excluding the staff member and reviewer.",
             "Check every assignment, date and weight. Choose Launch cycle and confirm. The dates, criteria and weights are fixed for this cycle."
           ],
           "result": "Each assigned staff member has a separate appraisal and can start a reflection.",
@@ -1757,6 +1761,8 @@
             "src/constants/hr-menus.ts",
             "src/screens/hr/professional-management/appraisals/workspace.tsx",
             "src/screens/hr/professional-management/appraisals/cycle-dialog.tsx",
+            "src/screens/hr/professional-management/appraisals/assignments.tsx",
+            "src/screens/hr/professional-management/appraisals/school-rubrics.tsx",
             "src/redux/hr/appraisals-api.ts"
           ]
         },
@@ -1769,8 +1775,11 @@
             "If the reviewer changes before the review is submitted, a manager can select New reviewer, enter the Reason and confirm Reassign reviewer.",
             "As the staff member, describe work you did, what changed and where you need support. Choose Submit reflection.",
             "As the reviewer, read the reflection. Score every criterion from 1 to 5 and give evidence for each. Leave out student names and private coaching notes.",
-            "Enter feedback and a development plan. Check the evidence and choose Submit review.",
-            "As the publisher, check the submitted assessment before choosing Publish. This makes the outcome visible to the staff member."
+            "If invited as a contributor, enter Strengths and Suggestions before the reviewer submits. Choose Submit feedback. You will lose access to this review after sending your comments.",
+            "Enter feedback and a development plan. To arrange follow-ups, select Track an improvement plan and record the objective, success measure, school support and target date. Check the evidence and choose Submit review. Outstanding feedback invitations will close.",
+            "When an intermediate approval is due, check the assessment, enter an Approval note and choose Approve level.",
+            "As the publisher, check the submitted assessment before choosing Publish. This makes the outcome visible to the staff member.",
+            "For a published improvement plan, the reviewer or eligible manager can enter a Progress note and future Next check-in date or mark the plan complete. Choose Record follow-up. Resolve any open dispute first."
           ],
           "result": "The staff member can review the published outcome and respond.",
           "help": "If the record has changed, reopen it and check the latest stage before trying again.",
@@ -1849,13 +1858,13 @@
       "actions": [
         {
           "id": "use-teacher-pilot",
-          "title": "Open coaching goals and pilot CPD claims",
+          "title": "Manage growth goals, coaching and CPD claims",
           "location": "HR › Performance Management › My Work",
-          "access": "The school must enable the pilot and give you access to the relevant actions. Cohort and mentor assignments determine visible records.",
+          "access": "You need the relevant permission, active linked staff account and access to your school records. A mentor is optional.",
           "steps": [
-            "Open My Work. In Growth and Coaching, choose the relevant record to review goals, classroom follow-up and available actions.",
+            "Open My Work. Choose Start my plan if you have no record yet. In Growth and Coaching, set your growth goal and record a follow-up before completing it. If a mentor is assigned, propose a goal for agreement and review shared observations.",
             "Use the available action for your role. Enter the requested context, evidence or response for the selected record and save.",
-            "Use CPD Claims when your school still uses the pilot claim workflow. If School CPD owns new training for your school, use the applicable School CPD or My training workflow."
+            "Open CPD Claims. Submit a claim directly or follow My training when your school uses reporting periods."
           ],
           "result": "Your record page shows the saved coaching action or training claim and its current stage.",
           "sources": [
@@ -1875,9 +1884,9 @@
       "actions": [
         {
           "id": "verify-pilot-claims",
-          "title": "Review pilot CPD claims and the school worksheet",
+          "title": "Review CPD claims and the school worksheet",
           "location": "HR › Performance Management › CPD Verification",
-          "access": "You need the pilot verification or worksheet action that applies to the records in your scope.",
+          "access": "You need the verification or worksheet action that applies to the records in your scope.",
           "steps": [
             "Open CPD Verification and review eligible submitted claims.",
             "Open the record, check the activity and supporting minutes, then use the authorized decision action and provide the required reason.",
@@ -1895,21 +1904,21 @@
     },
     {
       "id": "pilot-setup",
-      "title": "Pilot Setup",
+      "title": "Development Setup",
       "area": "performance",
       "actions": [
         {
           "id": "configure-pilot-cohort",
-          "title": "Set up a pilot cohort and enroll a teacher",
-          "location": "HR › Performance Management › Pilot Setup",
-          "access": "You need pilot cohort management access. Worksheet actions depend on the school’s pilot configuration.",
+          "title": "Set up a development period and assign a mentor",
+          "location": "HR › Performance Management › Development Setup",
+          "access": "You need development setup access. Only the named worksheet officer with worksheet access can view worksheet totals.",
           "steps": [
-            "Open Pilot Setup and choose the cohort setup or edit action.",
-            "Enter Cohort name, Academic year, the coaching dates and CPD reporting dates. Enter the Approved worksheet reference where required.",
-            "Save the cohort, then choose Enroll Teacher. Find the eligible Teacher and Mentor and choose Enroll teacher.",
-            "Review enrollment status. Use Reassign Mentor when necessary and enter the required reason."
+            "Open Development Setup and choose Set up period or Edit period.",
+            "Enter Period name, Academic year, the coaching dates and CPD reporting dates. Enter the Approved worksheet reference where required.",
+            "Save the period, then choose Assign mentor. Find the eligible Teacher and Mentor and choose Assign mentor. For an existing personal record, select its row and choose Reassign mentor.",
+            "Review record status. Use Reassign Mentor when necessary and enter the required reason."
           ],
-          "result": "The enrolled teacher and assigned mentor appear in the pilot cohort.",
+          "result": "The staff member and mentor appear under Development records.",
           "sources": [
             "src/constants/hr-menus.ts",
             "src/screens/hr/professional-management/pilot/teacher-pilot-setup.tsx",

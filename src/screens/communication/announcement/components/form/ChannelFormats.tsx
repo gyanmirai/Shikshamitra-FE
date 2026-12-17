@@ -1,302 +1,426 @@
-import { useRef, useState } from 'react';
 import { useFormikContext } from 'formik';
+import { varAlpha } from 'src/theme/styles';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
+import { useId, useRef, useMemo, useState } from 'react';
+import CustomSelect from 'src/components/custom-select';
 import { CustomTabs } from 'src/components/custom-tabs';
-import { channelLabel, toChannelValue } from 'src/redux/communication/communicationMappers';
-import { usePreviewAnnouncementFormatsMutation } from 'src/redux/communication/announcement/schoolWiseAnnouncement';
-import {
-  Alert,
-  Box,
-  Button,
-  Chip,
-  Divider,
-  Grid,
-  Stack,
-  Tab,
-  TextField,
-  Typography,
-} from '@mui/material';
+import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
+import { FormSectionHeader } from 'src/components/form-section-card';
+import { toChannelValue } from 'src/redux/communication/communicationMappers';
+import { Tab, Box, Card, Chip, Alert, Stack, Button, Divider, Typography } from '@mui/material';
 
+import { ChannelFormatEditor } from './ChannelFormatEditor';
 import { announcementInstant } from '../../announcementDateTime';
+import {
+  fields,
+  fieldNames,
+  fieldPattern,
+  defaultSubject,
+  defaultFormatBody,
+  previewActionLink,
+  previewFormatTime,
+  renderSampleFormat,
+  defaultPreviewRecipient,
+  plainAnnouncementMessage,
+} from './announcementFormatTemplate';
 
-import type { AnnouncementChannelFormat, ISchoolWiseAnnouncement } from '../../type';
-import type { AnnouncementFormatPreview } from 'src/redux/communication/announcement/schoolWiseAnnouncement';
+import type { FormatField } from './announcementFormatTemplate';
+import type { ChannelFormatEditorHandle } from './ChannelFormatEditor';
+import type { ISchoolWiseAnnouncement, AnnouncementChannelFormat } from '../../type';
 
-const fields = [
-  ['Title', 'title'],
-  ['Message', 'message'],
-  ['Recipient name', 'recipient_name'],
-  ['Publish time', 'publish_at'],
-  ['Due time', 'due_at'],
-  ['Action link', 'action_link'],
-] as const;
+const sampleRecipients = [
+  { label: defaultPreviewRecipient, value: defaultPreviewRecipient },
+  { label: 'Diya Patel', value: 'Diya Patel' },
+  { label: 'Recipient without a name', value: 'there' },
+];
 
-function defaultBody(label: string) {
-  if (label === 'Email') return 'Hello {{recipient_name}},\n\n{{message}}\n\n{{action_link}}';
-  if (label === 'SMS') return '{{title}}\n{{message}}\n{{action_link}}';
-  return '{{message}}\n{{action_link}}';
+const channelIcons: Record<string, string> = {
+  'In-App': GlobalIcons.bell,
+  Email: GlobalIcons.email,
+  SMS: 'mdi:message-text-outline',
+  WhatsApp: 'mdi:whatsapp',
+};
+
+function PreviewBody({ body, actionLink }: { body: string; actionLink: string }) {
+  const linkIndex = actionLink ? body.indexOf(actionLink) : -1;
+  if (linkIndex === -1) return <>{body}</>;
+
+  return (
+    <>
+      {body.slice(0, linkIndex)}
+      <Box
+        component="span"
+        sx={(theme) => ({
+          color: 'primary.dark',
+          textDecoration: 'underline',
+          textUnderlineOffset: '0.15em',
+          ...theme.applyStyles('dark', { color: 'primary.light' }),
+        })}
+      >
+        {actionLink}
+      </Box>
+      {body.slice(linkIndex + actionLink.length)}
+    </>
+  );
 }
 
-export default function ChannelFormats({ academicYearId }: { academicYearId?: string }) {
-  const { values, setFieldValue, status, setStatus } = useFormikContext<ISchoolWiseAnnouncement>();
+export default function ChannelFormats() {
+  const { values, setFormikState, status, isSubmitting } =
+    useFormikContext<ISchoolWiseAnnouncement>();
+  return (
+    <ChannelFormatPanel
+      channels={values.notification_preferences}
+      formats={values.channelFormats ?? []}
+      title={values.title}
+      description={values.description}
+      link={values.link}
+      startDate={announcementInstant(values.startDate)}
+      endDate={announcementInstant(values.endDate)}
+      disabled={isSubmitting}
+      status={status}
+      onFormatChange={(channel, changes) => {
+        setFormikState((previous) => {
+          const currentFormats = previous.values.channelFormats ?? [];
+          const current = currentFormats.find((format) => format.channel === channel);
+          const channelFormats = currentFormats.filter((format) => format.channel !== channel);
+          if (changes) channelFormats.push({ ...current, ...changes, channel });
+
+          const errorKey = `channelFormats.${channel}`;
+          const nextStatus = previous.status?.[errorKey] ? { ...previous.status } : previous.status;
+          if (nextStatus?.[errorKey]) delete nextStatus[errorKey];
+          return { ...previous, status: nextStatus, values: { ...previous.values, channelFormats } };
+        });
+      }}
+    />
+  );
+}
+
+type ChannelFormatPanelProps = {
+  channels: string[];
+  formats: AnnouncementChannelFormat[];
+  title: string;
+  description: string;
+  link: string;
+  startDate: string | null;
+  endDate: string | null;
+  disabled?: boolean;
+  status?: Record<string, string[]>;
+  schedule?: boolean;
+  onFormatChange: (channel: number, changes?: Partial<AnnouncementChannelFormat>) => void;
+};
+
+const scheduleFields: Record<FormatField, string> = {
+  ...fields,
+  title: 'Schedule title',
+  message: 'Schedule message',
+  publish_at: 'Start time',
+  due_at: 'End time',
+};
+
+export function ChannelFormatPanel({
+  channels,
+  formats,
+  title,
+  description,
+  link,
+  startDate,
+  endDate,
+  disabled: isSubmitting,
+  status,
+  schedule,
+  onFormatChange,
+}: ChannelFormatPanelProps) {
+  const id = useId();
+  const fieldLabels = schedule ? scheduleFields : fields;
   const [tab, setTab] = useState('');
-  const [editing, setEditing] = useState(false);
-  const [preview, setPreview] = useState<{
-    key: string;
-    results?: AnnouncementFormatPreview[];
-    error?: string;
-  }>();
-  const [loadPreview, { isLoading }] = usePreviewAnnouncementFormatsMutation();
-  const subjectInput = useRef<HTMLInputElement>(null);
-  const bodyInput = useRef<HTMLTextAreaElement>(null);
-  const insertTarget = useRef<'subject' | 'body'>('body');
-  const channels = values.notification_preferences;
+  const [recipient, setRecipient] = useState(defaultPreviewRecipient);
+  const [target, setTarget] = useState<{ channel: string; field: 'subject' | 'body' }>();
+  const subjectInput = useRef<ChannelFormatEditorHandle>(null);
+  const bodyInput = useRef<ChannelFormatEditorHandle>(null);
   const label = channels.includes(tab) ? tab : channels[0];
   const channel = toChannelValue(label);
-  const formats = values.channelFormats ?? [];
   const selected = formats.find((format) => format.channel === channel);
-  const canSetSubject = label === 'Email' || label === 'In-App';
+  const isInApp = label === 'In-App';
+  const canSetSubject = label === 'Email' || isInApp;
   const usesProviderTemplate = label === 'WhatsApp';
-  const subject = selected?.subject ?? '{{title}}';
-  const body = selected?.body ?? defaultBody(label);
-  const channelIds = channels.flatMap((item) => {
-    const id = toChannelValue(item);
-    return id === undefined ? [] : [id];
+  const subject = canSetSubject ? (selected?.subject ?? defaultSubject) : undefined;
+  const body = (usesProviderTemplate ? undefined : selected?.body) ?? defaultFormatBody(label);
+  const insertTarget = canSetSubject && target?.channel === label ? target.field : 'body';
+  const titleLabel = label === 'Email' ? 'Email subject' : 'Notification title';
+  const showsDocumentLink =
+    isInApp && Array.from(body.matchAll(fieldPattern)).some(([, field]) => field === 'document_link');
+  const actionLink = previewActionLink(link);
+  const message = useMemo(() => plainAnnouncementMessage(description), [description]);
+  const result = renderSampleFormat(subject, body, {
+    title: title.trim(),
+    message,
+    recipient_name: recipient,
+    publish_at: schedule && startDate ? startDate : previewFormatTime(startDate),
+    due_at: schedule && endDate ? endDate : previewFormatTime(endDate),
+    action_link: actionLink,
+    document_link: isInApp ? '' : undefined,
   });
-  const request = {
-    academicYearId: academicYearId ?? '',
-    channels: channelIds,
-    channelFormats: formats.filter((format) => channelIds.includes(format.channel)),
-    title: values.title,
-    message: values.description,
-    linkUrl: values.link || undefined,
-    startDate: announcementInstant(values.startDate),
-    endDate: announcementInstant(values.endDate),
-  };
-  const key = JSON.stringify(request);
-  const currentPreview = preview?.key === key ? preview : undefined;
-  const result = currentPreview?.results?.find((item) => channelLabel(item.channel) === label);
+  const formatErrors = Array.from(
+    new Set<string>([...(status?.[`channelFormats.${channel}`] ?? []), ...result.errors])
+  );
 
   if (channel === undefined) return null;
 
-  const update = (changes: Partial<AnnouncementChannelFormat>) => {
-    setStatus(undefined);
-    setFieldValue('channelFormats', [
-      ...formats.filter((format) => format.channel !== channel),
-      { ...selected, ...changes, channel },
-    ]);
-  };
+  const changeFormat = (changes?: Partial<AnnouncementChannelFormat>) => onFormatChange(channel, changes);
 
-  const insert = (token: string) => {
-    const target = canSetSubject ? insertTarget.current : 'body';
-    const input = target === 'subject' ? subjectInput.current : bodyInput.current;
-    const text = target === 'subject' ? subject : body;
-    const start = input?.selectionStart ?? text.length;
-    const end = input?.selectionEnd ?? start;
-    const field = `{{${token}}}`;
-    update({ [target]: text.slice(0, start) + field + text.slice(end) });
-    requestAnimationFrame(() => {
-      input?.focus();
-      input?.setSelectionRange(start + field.length, start + field.length);
-    });
-  };
-
-  const showPreview = async () => {
-    if (!academicYearId) return;
-    try {
-      setPreview({ key, results: await loadPreview(request).unwrap() });
-    } catch {
-      setPreview({ key, error: 'Could not preview these formats. Try again.' });
-    }
-  };
+  const hasChannelTabs = channels.length > 1;
+  const channelIcon = channelIcons[label] ?? GlobalIcons.bell;
+  const currentChannelLabel = formatErrors.length ? `${label} (check format)` : label;
 
   return (
-    <Stack id="announcement-channel-format" tabIndex={-1} spacing={2}>
-      <Divider />
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        alignItems={{ sm: 'center' }}
-        justifyContent="space-between"
-        gap={1}
-      >
-        <Typography component="h3" variant="subtitle2">
-          Channel format
-        </Typography>
-        <Button
-          type="button"
-          size="small"
-          variant="outlined"
-          loading={isLoading}
-          disabled={!academicYearId}
-          onClick={showPreview}
-        >
-          Preview formats
-        </Button>
-      </Stack>
-      <CustomTabs
-        value={label}
-        onChange={(_, next) => {
-          setTab(next);
-          insertTarget.current = 'body';
-        }}
-        aria-label="Channel formats"
-        guardUnsavedChanges={false}
-        density="compact"
-        variant="scrollable"
-      >
-        {channels.map((item) => (
-          <Tab
-            key={item}
-            id={`announcement-format-tab-${toChannelValue(item)}`}
-            aria-controls="announcement-format-panel"
-            value={item}
-            label={
-              status?.[`channelFormats.${toChannelValue(item)}`]?.length ||
-              currentPreview?.results?.some(
-                (entry) => channelLabel(entry.channel) === item && entry.errors.length
-              )
-                ? `${item} (check format)`
-                : item
-            }
-          />
-        ))}
-      </CustomTabs>
-      {currentPreview?.error && <Alert severity="error">{currentPreview.error}</Alert>}
-      <Grid
-        container
-        spacing={2}
-        role="tabpanel"
-        id="announcement-format-panel"
-        aria-labelledby={`announcement-format-tab-${channel}`}
-      >
-        <Grid size={{ xs: 12, md: 6 }}>
-          <Stack spacing={1.5}>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
-              <Typography variant="body2">
-                {selected ? 'Custom format' : 'Default format'}
-              </Typography>
-              {!usesProviderTemplate && (
-                <Button size="small" onClick={() => setEditing(!editing)}>
-                  {editing ? 'Close editor' : 'Edit format'}
-                </Button>
-              )}
-            </Stack>
-            {usesProviderTemplate && (
-              <Alert severity="info">
-                WhatsApp delivery requires an approved provider layout. The preview shows sample
-                announcement content.
-              </Alert>
-            )}
-            {((status?.[`channelFormats.${channel}`] ?? []) as string[]).map((error) => (
-              <Alert key={error} severity="error">
-                {error}
-              </Alert>
-            ))}
-            {editing && !usesProviderTemplate && (
-              <>
-                {canSetSubject && (
-                  <TextField
-                    size="small"
-                    fullWidth
-                    label={label === 'Email' ? 'Subject format' : 'Title format'}
-                    value={subject}
-                    inputRef={subjectInput}
-                    onFocus={() => {
-                      insertTarget.current = 'subject';
-                    }}
-                    onChange={(event) => update({ subject: event.target.value })}
-                    slotProps={{ htmlInput: { maxLength: 256 } }}
-                  />
-                )}
-                <TextField
-                  size="small"
-                  fullWidth
-                  multiline
-                  minRows={4}
-                  label="Body format"
-                  value={body}
-                  inputRef={bodyInput}
-                  onFocus={() => {
-                    insertTarget.current = 'body';
-                  }}
-                  onChange={(event) => update({ body: event.target.value })}
-                  slotProps={{ htmlInput: { maxLength: 12000 } }}
-                />
-                <Typography variant="caption" color="text.secondary">
-                  Insert field
-                </Typography>
-                <Stack direction="row" flexWrap="wrap" gap={0.75}>
-                  {fields.map(([name, token]) => (
-                    <Chip
-                      key={token}
-                      size="small"
-                      variant="outlined"
-                      label={name}
-                      onClick={() => insert(token)}
-                    />
-                  ))}
-                </Stack>
-                {selected && (
-                  <Box>
-                    <Button
-                      size="small"
-                      onClick={() => {
-                        setStatus(undefined);
-                        setFieldValue(
-                          'channelFormats',
-                          formats.filter((item) => item.channel !== channel)
-                        );
-                      }}
-                    >
-                      Reset to default
-                    </Button>
-                  </Box>
-                )}
-              </>
-            )}
-          </Stack>
-        </Grid>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <Stack
-            role="region"
-            aria-label="Sample channel preview"
-            aria-live="polite"
-            spacing={1}
-            sx={{ p: 2, borderRadius: 1, bgcolor: 'background.neutral', minWidth: 0 }}
+    <Card
+      variant="outlined"
+      component="section"
+      aria-labelledby={`${id}-heading`}
+      id={schedule ? "schedule-channel-format" : "announcement-channel-format"}
+      tabIndex={-1}
+      sx={{ borderRadius: 2, boxShadow: 'none', containerType: 'inline-size' }}
+    >
+      <Stack spacing={1} sx={{ p: 2 }}>
+        <FormSectionHeader
+          icon={GlobalIcons.edit}
+          title="Channel Format"
+          titleTypographyProps={{ id: `${id}-heading`, component: 'h3' }}
+          descriptionTooltip="Use placeholders to customize the notification title and message. The recipient preview shows how the message will look."
+          action={
+            !hasChannelTabs && (
+              <Chip
+                size="small"
+                variant="outlined"
+                icon={<Iconify icon={channelIcon} width={14} />}
+                label={currentChannelLabel}
+              />
+            )
+          }
+        />
+        {hasChannelTabs && (
+          <CustomTabs
+            value={label}
+            onChange={(_, next) => {
+              setTab(next);
+              setTarget(undefined);
+            }}
+            aria-label="Channel formats"
+            guardUnsavedChanges={false}
+            density="compact"
+            variant="scrollable"
           >
-            <Typography variant="subtitle2">Sample preview</Typography>
-            {result ? (
-              <>
-                {result.subject && (
-                  <Typography variant="body2" fontWeight={600}>
-                    {result.subject}
-                  </Typography>
+            {channels.map((item) => {
+              const itemChannel = toChannelValue(item);
+              const hasError =
+                status?.[`channelFormats.${itemChannel}`]?.length ||
+                (item === label && result.errors.length);
+              return (
+                <Tab
+                  key={item}
+                  id={`${id}-channel-${itemChannel}`}
+                  aria-controls={`${id}-panel`}
+                  value={item}
+                  label={hasError ? `${item} (check format)` : item}
+                />
+              );
+            })}
+          </CustomTabs>
+        )}
+      </Stack>
+      <Divider />
+      <Box
+        id={`${id}-panel`}
+        role={hasChannelTabs ? 'tabpanel' : undefined}
+        aria-labelledby={hasChannelTabs ? `${id}-channel-${channel}` : undefined}
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0, 1fr)',
+          '@container (min-width: 640px)': {
+            gridTemplateColumns: 'minmax(0, 1.12fr) minmax(0, 1fr)',
+          },
+        }}
+      >
+        <Stack spacing={2} sx={{ p: 2, minWidth: 0 }}>
+          {usesProviderTemplate ? (
+            <Alert severity="info">
+              WhatsApp delivery requires an approved provider layout. The preview shows sample
+              announcement content.
+            </Alert>
+          ) : (
+            <>
+              {subject !== undefined && (
+                <ChannelFormatEditor
+                  key={`${channel}-subject`}
+                  ref={subjectInput}
+                  labels={fieldLabels}
+                  label={titleLabel}
+                  value={subject}
+                  onChange={(value) => changeFormat({ subject: value })}
+                  onFocus={() => setTarget({ channel: label, field: 'subject' })}
+                  disabled={isSubmitting}
+                />
+              )}
+              <ChannelFormatEditor
+                key={`${channel}-body`}
+                ref={bodyInput}
+                labels={fieldLabels}
+                label="Message body"
+                value={body}
+                onChange={(value) => changeFormat({ body: value })}
+                onFocus={() => setTarget({ channel: label, field: 'body' })}
+                multiline
+                disabled={isSubmitting}
+              />
+              <Stack spacing={1}>
+                <Typography variant="subtitle2" aria-live="polite">
+                  Insert into{' '}
+                  {insertTarget === 'subject' ? titleLabel.toLowerCase() : 'message body'}
+                </Typography>
+                <Stack direction="row" useFlexGap flexWrap="wrap" gap={0.75}>
+                  {fieldNames
+                    .filter((field) => field !== 'action_link' || link.trim())
+                    .filter(
+                      (field) => field !== 'document_link' || (isInApp && insertTarget === 'body')
+                    )
+                    .map((field) => (
+                      <Button
+                        key={field}
+                        type="button"
+                        size="small"
+                        variant="outlined"
+                        color="inherit"
+                        startIcon={<Iconify icon={GlobalIcons.addIcon} width={18} />}
+                        disabled={isSubmitting}
+                        onClick={() =>
+                          (insertTarget === 'subject'
+                            ? subjectInput
+                            : bodyInput
+                          ).current?.insertField(field)
+                        }
+                      >
+                        {fieldLabels[field]}
+                      </Button>
+                    ))}
+                </Stack>
+              </Stack>
+              {selected && (
+                <Box>
+                  <Button
+                    type="button"
+                    size="small"
+                    color="inherit"
+                    disabled={isSubmitting}
+                    onClick={() => changeFormat()}
+                  >
+                    Reset to default
+                  </Button>
+                </Box>
+              )}
+            </>
+          )}
+          {formatErrors.map((error) => (
+            <Alert key={error} severity="error">
+              {error}
+            </Alert>
+          ))}
+        </Stack>
+        <Stack
+          role="region"
+          aria-label="Recipient preview"
+          spacing={2}
+          sx={(theme) => ({
+            minWidth: 0,
+            p: 2,
+            borderTop: 1,
+            borderColor: 'divider',
+            bgcolor: varAlpha(theme.vars.palette.primary.mainChannel, 0.06),
+            '@container (min-width: 640px)': {
+              borderTop: 0,
+              borderInlineStart: '1px solid',
+              borderColor: 'divider',
+            },
+          })}
+        >
+          <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+            <Typography component="h4" variant="subtitle2">
+              Recipient Preview
+            </Typography>
+            {!usesProviderTemplate && <Chip size="small" variant="outlined" label="Live" />}
+          </Stack>
+          {!usesProviderTemplate && (
+            <CustomSelect
+              label="Sample recipient"
+              size="small"
+              fullWidth
+              value={recipient}
+              options={sampleRecipients}
+              disabled={isSubmitting}
+              onChange={(next) => setRecipient(String(next))}
+            />
+          )}
+          <Card variant="outlined" sx={{ p: 1.5, borderRadius: 1.5, boxShadow: 'none' }}>
+            <Stack spacing={1.25}>
+              <Stack direction="row" spacing={1} alignItems="center">
+                <Box
+                  sx={{
+                    p: 0.75,
+                    display: 'grid',
+                    placeItems: 'center',
+                    borderRadius: 0.75,
+                    bgcolor: 'background.neutral',
+                    color: 'text.secondary',
+                  }}
+                >
+                  {label === 'In-App' ? (
+                    <CampaignOutlinedIcon sx={{ fontSize: 16 }} />
+                  ) : (
+                    <Iconify icon={channelIcon} width={16} />
+                  )}
+                </Box>
+                <Typography variant="subtitle2">
+                  {label === 'In-App' ? (schedule ? 'Meetings and events' : 'School announcements') : label}
+                </Typography>
+              </Stack>
+              <Divider />
+              {canSetSubject && (
+                <Typography component="h5" variant="subtitle1" sx={{ overflowWrap: 'anywhere' }}>
+                  {result.subject || 'Notification title'}
+                </Typography>
+              )}
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+              >
+                {result.body ? (
+                  <PreviewBody body={result.body} actionLink={actionLink} />
+                ) : message ? (
+                  'This format produces an empty message.'
+                ) : schedule ? (
+                  'Add a message to preview the notification.'
+                ) : (
+                  'Add announcement text to preview the message.'
                 )}
+              </Typography>
+              {showsDocumentLink && (
                 <Typography
                   variant="body2"
-                  sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+                  sx={(theme) => ({
+                    color: 'primary.dark',
+                    textDecoration: 'underline',
+                    textUnderlineOffset: '0.15em',
+                    ...theme.applyStyles('dark', { color: 'primary.light' }),
+                  })}
                 >
-                  {result.body || 'The rendered body is empty.'}
+                  View documents
                 </Typography>
-                {result.smsSegments != null && (
-                  <Typography variant="caption" color="text.secondary">
-                    {result.smsUnits} units · {result.smsSegments} SMS{' '}
-                    {result.smsSegments === 1 ? 'segment' : 'segments'}
-                  </Typography>
-                )}
-                {result.errors.map((error) => (
-                  <Alert key={error} severity="error">
-                    {error}
-                  </Alert>
-                ))}
-              </>
-            ) : (
-              <Typography variant="body2" color="text.secondary">
-                Preview the current format with a sample recipient.
-              </Typography>
-            )}
-          </Stack>
-        </Grid>
-      </Grid>
-    </Stack>
+              )}
+            </Stack>
+          </Card>
+        </Stack>
+      </Box>
+    </Card>
   );
 }

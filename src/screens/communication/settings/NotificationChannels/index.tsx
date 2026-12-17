@@ -2,41 +2,72 @@
 
 import type { RootState } from 'src/redux/store';
 
+import * as Yup from 'yup';
 import { useFormik } from 'formik';
-import { LoadingButton } from '@mui/lab';
+import { useId, useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
-import { shikshaMitraToast } from 'src/components/toast';
-import { hasGrantedPermission } from 'src/utils/permissions';
-import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { channelLabel } from 'src/redux/communication/communicationMappers';
-import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
-import { CommunicationChannelType } from 'src/redux/communication/communicationTypes';
-import { communicationPaths, communicationPermissions } from 'src/constants/comminication-menu';
+
 import {
   Box,
-  Card,
   Alert,
   Stack,
   Button,
-  Checkbox,
+  Switch,
+  Divider,
   Skeleton,
+  Typography,
+  FormHelperText,
   FormControlLabel,
 } from '@mui/material';
+
+import { GlobalIcons } from 'src/utils/icons';
+import { hasGrantedPermission } from 'src/utils/permissions';
+
+import { Iconify } from 'src/components/iconify';
+import { shikshaMitraToast } from 'src/components/toast';
+import { LoadingButton } from 'src/components/loading-button';
+import { FormSectionCard } from 'src/components/form-section-card';
+import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
+import { CompactHeaderHelpContext } from 'src/components/custom-tooltip/header-help-spacing';
+
+import { channelLabel } from 'src/redux/communication/communicationMappers';
+import { CommunicationChannelType } from 'src/redux/communication/communicationTypes';
+import { communicationPaths, communicationPermissions } from 'src/constants/comminication-menu';
 import {
   useGetNotificationChannelSettingsQuery,
   useUpdateNotificationChannelSettingsMutation,
 } from 'src/redux/communication/setting/notificationChannelSettingsApi';
 
 const channels = [
-  { id: CommunicationChannelType.Sms, icon: 'mdi:message-text-outline' },
-  { id: CommunicationChannelType.InApp, icon: 'mdi:bell-outline' },
-  { id: CommunicationChannelType.WhatsApp, icon: 'mdi:whatsapp' },
-  { id: CommunicationChannelType.Email, icon: 'mdi:email-outline' },
+  {
+    id: CommunicationChannelType.Sms,
+    icon: 'mdi:message-text-outline',
+    description: 'Text messages to mobile numbers.',
+  },
+  {
+    id: CommunicationChannelType.InApp,
+    icon: 'mdi:bell-outline',
+    description: 'Notifications inside ShikshaMitra.',
+  },
+  {
+    id: CommunicationChannelType.WhatsApp,
+    icon: 'mdi:whatsapp',
+    description: 'Messages delivered through WhatsApp.',
+  },
+  {
+    id: CommunicationChannelType.Email,
+    icon: 'mdi:email-outline',
+    description: 'Messages sent to email inboxes.',
+  },
 ] as const;
 
+const validationSchema = Yup.object({
+  channels: Yup.array().min(1, 'Select at least one notification channel.'),
+});
+
 export default function NotificationChannelsSettings() {
+  const fieldId = useId();
   const canSave = useSelector((state: RootState) =>
     hasGrantedPermission(
       state.auth.permissions,
@@ -45,8 +76,11 @@ export default function NotificationChannelsSettings() {
   );
   const { currentData, isLoading, isError, refetch } = useGetNotificationChannelSettingsQuery();
   const [updateChannels] = useUpdateNotificationChannelSettingsMutation();
+  // Keep the last successful save as the reset baseline while the query refetches.
+  const initialValues = useMemo(() => ({ channels: currentData ?? [] }), [currentData]);
   const formik = useFormik({
-    initialValues: { channels: currentData ?? [] },
+    initialValues,
+    validationSchema,
     enableReinitialize: true,
     onSubmit: async (values, { resetForm }) => {
       if (!currentData || !canSave) return;
@@ -60,107 +94,209 @@ export default function NotificationChannelsSettings() {
     },
   });
 
+  const readOnly = !canSave || formik.isSubmitting;
+  const channelError =
+    canSave &&
+    (formik.touched.channels || formik.submitCount > 0) &&
+    typeof formik.errors.channels === 'string'
+      ? formik.errors.channels
+      : undefined;
+  const errorId = `${fieldId}-error`;
+
   return (
-    <>
-      <CustomBreadcrumbs
-        heading="Notification Channels"
-        description="Choose which notification channels are available for announcements, meetings, and events."
-        links={[
-          { name: 'Communication', href: communicationPaths.dashboard },
-          { name: 'Settings' },
-          { name: 'Notification Channels' },
-        ]}
-        sx={{ px: 1 }}
-      />
-      {isError && !currentData && (
-        <Alert severity="error" action={<Button onClick={() => refetch()}>Retry</Button>}>
-          Could not load notification channels.
-        </Alert>
-      )}
-      {!canSave && currentData && (
-        <Alert severity="info" sx={{ mx: 1, mb: 2 }}>
-          You have view-only access to notification channel settings.
-        </Alert>
-      )}
-      <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
-        <Stack component="form" onSubmit={formik.handleSubmit} spacing={2} sx={{ px: 1 }}>
-          <Box
-            component="fieldset"
-            aria-label="Available notification channels"
-            aria-busy={isLoading}
-            disabled={!canSave || formik.isSubmitting}
-            sx={{
-              border: 0,
-              m: 0,
-              p: 0,
-              minWidth: 0,
-              display: 'grid',
-              gridTemplateColumns: {
-                xs: '1fr',
-                sm: 'repeat(2, minmax(0, 1fr))',
-                lg: 'repeat(4, minmax(0, 1fr))',
-              },
-              gap: 2,
-            }}
-          >
-            {isLoading &&
-              channels.map(({ id }) => <Skeleton key={id} variant="rounded" height={80} />)}
-            {currentData &&
-              channels.map(({ id, icon }) => {
-                const checked = formik.values.channels.includes(id);
-                return (
-                  <Card
-                    key={id}
-                    variant="outlined"
-                    sx={{ borderColor: checked ? 'primary.main' : 'divider' }}
-                  >
-                    <FormControlLabel
-                      name="channels"
-                      sx={{ m: 0, p: 2, minHeight: 80, width: 1, justifyContent: 'space-between' }}
-                      labelPlacement="start"
-                      label={
-                        <Stack component="span" direction="row" alignItems="center" spacing={1}>
-                          <Iconify icon={icon} aria-hidden />
-                          <Box component="span" sx={{ typography: 'subtitle2' }}>
-                            {channelLabel(id)}
-                          </Box>
-                        </Stack>
-                      }
-                      control={
-                        <Checkbox
-                          checked={checked}
-                          disabled={!canSave || formik.isSubmitting}
-                          onChange={(_, nextChecked) => {
-                            const selected = channels
-                              .map((channel) => channel.id)
-                              .filter((channel) =>
-                                channel === id
-                                  ? nextChecked
-                                  : formik.values.channels.includes(channel)
-                              );
-                            formik.setFieldValue('channels', selected);
-                          }}
-                        />
-                      }
-                    />
-                  </Card>
-                );
-              })}
-          </Box>
-          {canSave && currentData && (
-            <LoadingButton
-              type="submit"
-              variant="contained"
-              size="small"
-              loading={formik.isSubmitting}
-              startIcon={<Iconify icon={GlobalIcons.submit} />}
-              sx={{ alignSelf: 'flex-end' }}
+    <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
+      <Stack component="form" onSubmit={formik.handleSubmit} spacing={0.5}>
+        <CustomBreadcrumbs
+          heading="Notification Channels"
+          description="Choose which notification channels are available for announcements, meetings, and events."
+          links={[
+            { name: 'Communication', href: communicationPaths.dashboard },
+            { name: 'Settings' },
+            { name: 'Notification Channels' },
+          ]}
+          slotProps={{ action: { alignSelf: { xs: 'flex-end', md: 'center' } } }}
+          action={
+            canSave &&
+            currentData && (
+              <Stack direction="row" spacing={1}>
+                <Button
+                  type="button"
+                  variant="outlined"
+                  size="small"
+                  color="inherit"
+                  disabled={!formik.dirty || formik.isSubmitting}
+                  startIcon={<Iconify icon={GlobalIcons.resetIcon} width={18} />}
+                  onClick={() => formik.resetForm()}
+                >
+                  Reset
+                </Button>
+                <LoadingButton
+                  type="submit"
+                  variant="contained"
+                  size="small"
+                  color="inherit"
+                  loading={formik.isSubmitting}
+                  startIcon={<Iconify icon={GlobalIcons.submit} width={18} />}
+                >
+                  Save
+                </LoadingButton>
+              </Stack>
+            )
+          }
+        />
+        <Box sx={{ px: 1 }}>
+          {isError && !currentData && (
+            <Alert
+              severity="error"
+              action={
+                <Button size="small" color="inherit" onClick={() => refetch()}>
+                  Retry
+                </Button>
+              }
             >
-              Save
-            </LoadingButton>
+              Could not load notification channels.
+            </Alert>
           )}
-        </Stack>
-      </BackPopUpChecked>
-    </>
+          {!canSave && currentData && (
+            <Alert severity="info" sx={{ mb: 1.5 }}>
+              You have view-only access to notification channel settings.
+            </Alert>
+          )}
+          {(isLoading || currentData) && (
+            <CompactHeaderHelpContext.Provider value>
+              <FormSectionCard
+                title="Available channels"
+                descriptionTooltip="Enabled channels appear as options when staff send supported notifications."
+                sx={{ boxShadow: 'none' }}
+              >
+                <Box
+                  component="fieldset"
+                  aria-label="Available notification channels"
+                  aria-busy={isLoading || formik.isSubmitting}
+                  aria-invalid={channelError ? true : undefined}
+                  aria-describedby={channelError ? errorId : undefined}
+                  disabled={readOnly}
+                  sx={{ border: 0, m: 0, p: 0, minWidth: 0 }}
+                >
+                  <Stack divider={<Divider />}>
+                    {isLoading &&
+                      channels.map(({ id }) => (
+                        <Stack
+                          key={id}
+                          direction="row"
+                          alignItems="center"
+                          spacing={1.25}
+                          sx={{ minHeight: 65, px: 1 }}
+                        >
+                          <Skeleton variant="rounded" width={38} height={38} />
+                          <Skeleton width="42%" />
+                          <Box sx={{ flex: 1 }} />
+                          <Skeleton variant="rounded" width={26} height={16} />
+                        </Stack>
+                      ))}
+                    {currentData &&
+                      channels.map(({ id, icon, description }) => {
+                        const checked = formik.values.channels.includes(id);
+                        const labelId = `${fieldId}-${id}`;
+                        const descriptionId = `${labelId}-description`;
+                        return (
+                          <FormControlLabel
+                            key={id}
+                            sx={{
+                              m: 0,
+                              px: 1,
+                              py: 0.75,
+                              gap: 1,
+                              minHeight: 65,
+                              width: 1,
+                              justifyContent: 'space-between',
+                              borderRadius: 1,
+                              '&:hover:not(.Mui-disabled)': { bgcolor: 'action.hover' },
+                              '&:has(input:focus-visible)': {
+                                outline: '2px solid',
+                                outlineColor: 'primary.main',
+                                outlineOffset: -2,
+                              },
+                            }}
+                            labelPlacement="start"
+                            label={
+                              <Stack
+                                component="span"
+                                direction="row"
+                                alignItems="center"
+                                spacing={1.25}
+                              >
+                                <Box
+                                  component="span"
+                                  sx={{
+                                    display: 'inline-grid',
+                                    placeItems: 'center',
+                                    width: 38,
+                                    height: 38,
+                                    flexShrink: 0,
+                                    borderRadius: 1.25,
+                                    bgcolor: checked ? 'primary.lighter' : 'background.neutral',
+                                    color: checked ? 'primary.darker' : 'text.secondary',
+                                  }}
+                                >
+                                  <Iconify icon={icon} aria-hidden />
+                                </Box>
+                                <Stack component="span" spacing={0.25}>
+                                  <Typography component="span" id={labelId} variant="subtitle2">
+                                    {channelLabel(id)}
+                                  </Typography>
+                                  <Typography
+                                    component="span"
+                                    id={descriptionId}
+                                    variant="body2"
+                                    color="text.secondary"
+                                  >
+                                    {description}
+                                  </Typography>
+                                </Stack>
+                              </Stack>
+                            }
+                            control={
+                              <Switch
+                                name="channels"
+                                size="small"
+                                checked={checked}
+                                disabled={readOnly}
+                                slotProps={{
+                                  input: {
+                                    'aria-labelledby': labelId,
+                                    'aria-describedby': descriptionId,
+                                    role: 'switch',
+                                  },
+                                }}
+                                onChange={(_, nextChecked) => {
+                                  const selected = channels
+                                    .map((channel) => channel.id)
+                                    .filter((channel) =>
+                                      channel === id
+                                        ? nextChecked
+                                        : formik.values.channels.includes(channel)
+                                    );
+                                  formik.setFieldTouched('channels', true, false);
+                                  formik.setFieldValue('channels', selected);
+                                }}
+                              />
+                            }
+                          />
+                        );
+                      })}
+                  </Stack>
+                  {channelError && (
+                    <FormHelperText id={errorId} role="alert" error sx={{ mx: 1, mt: 1 }}>
+                      {channelError}
+                    </FormHelperText>
+                  )}
+                </Box>
+              </FormSectionCard>
+            </CompactHeaderHelpContext.Provider>
+          )}
+        </Box>
+      </Stack>
+    </BackPopUpChecked>
   );
 }

@@ -13,10 +13,6 @@ const fieldErrors = {
     field: 'description',
     message: 'Use 500 characters or fewer.',
   },
-  'CommunicationSettings:InvalidBadgeColor': {
-    field: 'badgeColor',
-    message: 'Select a supported badge color.',
-  },
 } as const;
 
 const lifecycleMessages: Record<string, string> = {

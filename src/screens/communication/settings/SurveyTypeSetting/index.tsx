@@ -4,16 +4,16 @@ import type { RootState } from 'src/redux/store';
 
 import React, { useState } from 'react';
 import { Add } from '@mui/icons-material';
-import { Iconify } from 'src/components/iconify';
+import { GlobalIcons } from 'src/utils/icons';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useDispatch, useSelector } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
-import { Box, Button, Typography } from '@mui/material';
+import { Box, Button } from '@mui/material';
 import { shikshaMitraToast } from 'src/components/toast';
-import CustomTooltip from 'src/components/custom-tooltip';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
+
+import { CommunicationSettingsDialog } from '../CommunicationSettingsDialog';
 
 import SurveyTypeForm from './Components/SurveyTypeForm';
 import SurveyTypeTable from './Components/SurveyTypeTable';
@@ -93,25 +93,8 @@ const SurveyTypeCreation = () => {
             setSelectedSurveyType(null);
           }, 200);
         }}
-        title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
-            <Typography variant="h5">
-              {selectedSurveyType ? 'Update Survey Type' : 'Add Survey Type'}
-            </Typography>
-            <CustomTooltip
-              arrow
-              placement="right"
-              sx={{ textAlign: 'justify' }}
-              title={
-                selectedSurveyType
-                  ? 'Update the survey type details including name and description.'
-                  : 'Create a new survey type by entering its name and description.'
-              }
-            >
-              <Iconify icon="lucide:info" sx={{ cursor: 'pointer' }} color="info.main" />
-            </CustomTooltip>
-          </Box>
-        }
+        title={selectedSurveyType ? 'Update Survey Type' : 'Add Survey Type'}
+        titleInfo="Use a name that helps people recognise the type when organising surveys."
       >
         <SurveyTypeForm
           open={addSurveyTypeDialog}
@@ -120,37 +103,28 @@ const SurveyTypeCreation = () => {
         />
       </CustomDialog>
 
-      <ConfirmDialog
+      <CommunicationSettingsDialog
         open={deleteSurveyTypeDialog.value}
         onClose={() => {
           setSelectedSurveyType(null);
           deleteSurveyTypeDialog.onFalse();
         }}
-        title="Delete"
-        content={
-          <>
-            Are you sure you want to delete survey type{' '}
-            <strong>{selectedSurveyType?.surveyType}</strong>?
-          </>
-        }
-        action={
-          <Button
-            variant="contained"
-            color="error"
-            size="small"
-            onClick={() => {
-              deleteSurveyTypeDialog.onFalse();
-              setSelectedSurveyType(null);
-              shikshaMitraToast.success({
-                message: `Survey Type ${selectedSurveyType?.surveyType} deleted successfully`,
-              });
-              // handle delete API call here
-            }}
-          >
-            Yes
-          </Button>
-        }
-      />
+        title="Delete Survey Type?"
+        titleInfo="Deleting removes the selected survey type from the settings list."
+        severity="error"
+        actionLabel="Delete"
+        actionIcon={GlobalIcons.delete}
+        onConfirm={() => {
+          deleteSurveyTypeDialog.onFalse();
+          setSelectedSurveyType(null);
+          shikshaMitraToast.success({
+            message: `Survey Type ${selectedSurveyType?.surveyType} deleted successfully`,
+          });
+          // handle delete API call here
+        }}
+      >
+        Delete survey type <strong>{selectedSurveyType?.surveyType}</strong>?
+      </CommunicationSettingsDialog>
     </Box>
   );
 };

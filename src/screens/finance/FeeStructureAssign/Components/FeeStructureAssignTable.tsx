@@ -531,9 +531,9 @@ export default function FeeStructureAssignTable({
                             ? 'Pending finance'
                             : 'Unassigned'}
                   </Label>
-                  {Boolean(value) && row.assignmentSource === 'Admission' && (
+                  {Boolean(value) && row.assignmentSource && (
                     <Typography variant="caption" color="text.secondary">
-                      From admission
+                      {row.assignmentSource === 'Admission' ? 'From admission' : 'From Finance'}
                     </Typography>
                   )}
                 </Stack>

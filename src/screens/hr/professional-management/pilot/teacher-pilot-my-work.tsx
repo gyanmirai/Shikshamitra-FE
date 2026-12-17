@@ -2,18 +2,23 @@
 
 import type { RootState } from 'src/redux/store';
 
+import { useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Tab, Tabs, Alert } from '@mui/material';
+import { Tab, Tabs, Alert, Button } from '@mui/material';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { hrPaths, hrPilotPermissions } from 'src/constants/hr-menus';
+import { staffSelfServicePaths } from 'src/constants/staff-self-service';
+import { useWriteTeacherPilotMutation } from 'src/redux/hr/teacher-performance-pilot-api';
 
-import { PilotPageFrame } from './teacher-pilot-ui';
 import { TeacherPilotClaims } from './teacher-pilot-cpd';
 import { TeacherPilotGrowth } from './teacher-pilot-growth';
+import { PilotPageFrame, PilotFormDialog } from './teacher-pilot-ui';
 
 export default function TeacherPilotMyWork() {
   const granted = useSelector((state: RootState) => state.auth.permissions);
+  const [start, setStart] = useState(false);
+  const [write] = useWriteTeacherPilotMutation();
   const params = useSearchParams();
   const router = useRouter();
   const growth = hasGrantedPermission(granted, [hrPilotPermissions.growthSelf, hrPilotPermissions.growthMentor]);
@@ -24,7 +29,7 @@ export default function TeacherPilotMyWork() {
       {(context, owner) => {
         const showGrowth = growth && context.coaching;
         const showCpd = cpd && context.cpd;
-        if (!showGrowth && !showCpd) return <Alert severity="info">The school has no enabled pilot activities for your role.</Alert>;
+        if (!showGrowth && !showCpd) return <Alert severity="info">There are no development activities available for this role.</Alert>;
         const active = showCpd && (!showGrowth || params.get('view') === 'cpd') ? 'cpd' : 'growth';
         return (
           <>
@@ -38,8 +43,32 @@ export default function TeacherPilotMyWork() {
                 <Tab label="CPD Claims" value="cpd" />
               </Tabs>
             )}
+            {context.canStart && (active === 'growth' ? hasGrantedPermission(granted, hrPilotPermissions.growthSelf) : !context.schoolCpd) && (
+              <Alert severity="info" action={<Button color="inherit" onClick={() => setStart(true)}>Start my plan</Button>}>
+                Start your development record for {context.startsOn} to {context.endsOn}. A mentor is optional.
+              </Alert>
+            )}
+            {context.canStart && start && (
+              <PilotFormDialog title="Start my plan" fields={[]} initial={{}} submitLabel="Start plan"
+                close={() => setStart(false)}
+                submit={(_values, requestId) => write({ owner, method: 'POST', path: '/start',
+                  body: { requestId, expectedRevision: 0 } }).unwrap()}>
+                <Alert severity="info">Your school can assign a mentor who will see your growth goal and practice notes.</Alert>
+              </PilotFormDialog>
+            )}
+            {context.startsOn === null && !(active === 'cpd' && context.schoolCpd) && (
+              <Alert severity="info">Ask your school to configure the current academic year.</Alert>
+            )}
             {active === 'growth' ? <TeacherPilotGrowth owner={owner} paused={context.paused} /> :
-              <TeacherPilotClaims owner={owner} paused={context.paused} verify={false} canCreate={context.ownEnrollmentActive} />}
+              <>
+                {context.schoolCpd && (
+                  <Alert severity="info" action={<Button color="inherit" href={staffSelfServicePaths.training}>My training</Button>}>
+                    Open My training for reporting periods. Earlier claims below are read-only. Private drafts stay visible only to you.
+                  </Alert>
+                )}
+                <TeacherPilotClaims owner={owner} paused={context.paused || context.schoolCpd}
+                  verify={false} canCreate={context.ownEnrollmentActive && !context.schoolCpd} />
+              </>}
           </>
         );
       }}

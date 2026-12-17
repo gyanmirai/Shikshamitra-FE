@@ -1,6 +1,5 @@
-import { Button } from '@mui/material';
-import { Add } from '@mui/icons-material';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { communicationPaths } from 'src/constants/comminication-menu';
 
 import type { ISchoolWiseAnnouncement } from '../type';
 
@@ -8,21 +7,15 @@ import type { ISchoolWiseAnnouncement } from '../type';
 
 interface Props {
   open: boolean;
-  viewDialogValue: boolean;
   editingAnnouncement: ISchoolWiseAnnouncement | null;
   onBackToDashboard: () => void;
-  onViewBack: () => void;
-  onAddAnnouncement: () => void;
   onCloseDialog: (_e: any, isSubmit?: boolean) => void;
 }
 
 export default function AnnouncementBreadcrumbs({
   open,
-  viewDialogValue,
   editingAnnouncement,
   onBackToDashboard,
-  onViewBack,
-  onAddAnnouncement,
   onCloseDialog,
 }: Props) {
   if (open) {
@@ -35,7 +28,7 @@ export default function AnnouncementBreadcrumbs({
             : 'Create or update school-wide announcements with important messages, event details, or notifications. Share information efficiently with students, teachers, and staff.'
         }
         links={[
-          { name: 'Communication', href: '/communication/dashboard' },
+          { name: 'Communication', href: communicationPaths.dashboard },
           {
             name: 'Announcements',
             onClick: onBackToDashboard,
@@ -48,40 +41,15 @@ export default function AnnouncementBreadcrumbs({
     );
   }
 
-  if (viewDialogValue) {
-    return (
-      <CustomBreadcrumbs
-        heading="View Announcement"
-        description="View and manage all school-wide announcements, including message content, target audience, and publication status."
-        links={[
-          { name: 'Communication', href: '/communication/dashboard' },
-          { name: 'Announcements' },
-          { name: 'View Announcement' },
-        ]}
-        isBack
-        onBack={onViewBack}
-      />
-    );
-  }
-
   return (
     <CustomBreadcrumbs
       heading="Announcements"
-      description="View and manage all school-wide announcements, including message content, target audience, and publication status."
+      description="Review school announcements and manage their publication."
       links={[
-        { name: 'Communication', href: '/communication/dashboard' },
+        { name: 'Communication', href: communicationPaths.dashboard },
         { name: 'Announcements' },
       ]}
-      action={
-        <Button
-          size="small"
-          startIcon={<Add />}
-          variant="contained"
-          onClick={onAddAnnouncement}
-        >
-          Add announcement
-        </Button>
-      }
+      sx={{ px: 1, flexShrink: 0 }}
     />
   );
 }

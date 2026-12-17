@@ -1,17 +1,13 @@
 import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions/types';
 
 import dayjs from 'dayjs';
-import { useTabs } from 'src/hooks/use-tabs';
-import { useMemo, useCallback } from 'react';
+import { useCallback } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
-import { useTheme } from '@mui/material/styles';
-import { Iconify } from 'src/components/iconify';
-import { RemoveCircle } from '@mui/icons-material';
-import CustomTooltip from 'src/components/custom-tooltip';
-import ThreeDotsActions from 'src/components/three-dots-actions';
-import { Box, MenuList, MenuItem, Typography, IconButton } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { SubjectColorIndicator } from 'src/components/subject-color/SubejctColor';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import {
   AnnouncementStatus,
   AnnouncementStatusColor,
@@ -23,71 +19,39 @@ import { formatAnnouncementDateTime } from '../announcementDateTime';
 import type { ISchoolWiseAnnouncement } from '../type';
 
 interface UseAnnouncementTableProps {
+  canDelete: boolean;
   onRemove: (row: ISchoolWiseAnnouncement) => void;
   onEdit: (row: ISchoolWiseAnnouncement) => void;
   onDelete: (row: ISchoolWiseAnnouncement) => void;
-  onView: (row: ISchoolWiseAnnouncement) => void;
   onPublish: (row: ISchoolWiseAnnouncement) => void;
 }
 
 export const useAnnouncementTable = ({
-  data,
+  canDelete,
   onRemove,
   onEdit,
   onDelete,
-  onView,
   onPublish,
-}: UseAnnouncementTableProps & { data?: ISchoolWiseAnnouncement[] }) => {
-  const theme = useTheme();
-  const tabs = useTabs('All');
-  const announcements = useMemo(() => data || [], [data]);
-
-  const TABS = useMemo(
-    () => [
-      { label: 'All', value: 'All', count: announcements.length, color: 'default' },
-      ...AnnouncementStatusOptions.map((option) => ({
-        ...option,
-        count: announcements.filter((row) => row.status === option.value).length,
-        color: AnnouncementStatusColor[option.value],
-      })),
-    ],
-    [announcements]
-  );
-
-  // Memoization Justification: Prevent re-calculation of table data on every render
-  const tableData = useMemo(
-    () =>
-      tabs.value === 'All'
-        ? announcements
-        : announcements.filter((i: any) => i.status === tabs.value),
-    [announcements, tabs.value]
-  );
-
-  // Memoization Justification: Function passed as prop to memoized child components
-  const actions = useCallback(
-    ({ popover: pop, row }: any) => (
-      <MenuList>
-        <MenuItem
-          onClick={() => {
-            onRemove(row as ISchoolWiseAnnouncement);
-            pop.onClose();
-          }}
-        >
-          <RemoveCircle sx={{ width: '20px', height: '20px', color: 'error.main' }} /> Remove
-        </MenuItem>
-      </MenuList>
-    ),
-    [onRemove]
-  );
-
+}: UseAnnouncementTableProps) => {
   // Memoization Justification: Complex column definition object creation
   const getColumns = useCallback(
-    (tabValue: string | number): IColumn[] => {
+    (): IColumn[] => {
       // Shared column definitions to avoid duplication
       const baseColumns: IColumn[] = [
-        { id: 'title', label: 'Announcement', align: 'left', sticky: true },
+        {
+          id: 'title',
+          label: 'Announcement',
+          align: 'left',
+          sticky: true,
+          stickyOnMobile: false,
+          rowHeader: true,
+          isFilter: true,
+          filterType: 'string',
+        },
         {
           id: 'type',
+          isFilter: true,
+          filterType: 'string',
           label: 'Type',
           align: 'left',
           render: (value, row) => (
@@ -105,9 +69,11 @@ export const useAnnouncementTable = ({
         },
         {
           id: 'audience',
+          isFilter: true,
+          filterType: 'string',
           label: 'Audience',
           align: 'left',
-          render: (value, row) => (
+          render: (_, row) => row.autoGroup ? 'Auto group' : row.audience?.length ? (
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
               {row.audience?.map((aud: any) => (
                 <Box key={aud.value} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
@@ -118,12 +84,13 @@ export const useAnnouncementTable = ({
                 </Box>
               ))}
             </Box>
-          ),
+          ) : '—',
         },
         {
           id: 'startDate',
           label: 'Publish date and time',
-          filterType: 'date',
+          filterType: 'dateTime',
+          isFilter: true,
           align: 'left',
           minWidth: 150,
           render: (value) => (
@@ -135,7 +102,8 @@ export const useAnnouncementTable = ({
         {
           id: 'endDate',
           label: 'Due date and time',
-          filterType: 'date',
+          filterType: 'dateTime',
+          isFilter: true,
           align: 'left',
           minWidth: 150,
           render: (value) => (
@@ -145,104 +113,45 @@ export const useAnnouncementTable = ({
           ),
         },
         {
-          id: 'duration',
-          label: 'Duration',
-          render: (value, row) => {
-            const displayValue =
-              typeof value === 'string' && value.toLowerCase().includes('day')
-                ? value
-                : `${value} ${row.durationUnit || ''}`;
-            return <Typography fontSize="13px">{displayValue.trim()}</Typography>;
-          },
+          id: 'createdBy',
+          label: 'Created By',
+          isFilter: true,
+          filterType: 'string',
+          align: 'left',
+          minWidth: 120,
         },
-        { id: 'createdBy', label: 'Created By', align: 'left', minWidth: 120 },
         {
           id: 'createdOn',
           label: 'Created On',
-          filterType: 'date',
+          filterType: 'dateTime',
+          isFilter: true,
           align: 'left',
           minWidth: 120,
           render: (value) => (
-            <Typography fontSize="13px">{dayjs(value).format('DD-MM-YYYY hh:mm')}</Typography>
+            <Typography fontSize="13px">{formatAnnouncementDateTime(value ?? null)}</Typography>
           ),
         },
       ];
 
-      // Add status specific columns
-      if (tabValue === 'All' || tabValue === AnnouncementStatus.Draft) {
-        baseColumns.push({
-          id: 'active',
-          label: 'Publish',
-          align: 'left',
-          minWidth: 80,
-          isFilter: false,
-          sticky: true,
-          isSort: false,
-          filterType: 'enum',
-          enumOptions: AnnouncementStatusOptions,
-          render(value, row) {
-            const isDraft = value === AnnouncementStatus.Draft;
-            const canPublish =
-              isDraft &&
-              (!row.startDate || !dayjs(row.startDate).isAfter(dayjs(), 'minute')) &&
-              (!row.endDate || dayjs(row.endDate).isAfter(dayjs()));
-            const statusColor =
-              value === AnnouncementStatus.Delivered
-                ? theme.palette.success.main
-                : theme.palette.text.secondary;
-
-            return (
-              <CustomTooltip title="Publish now" arrow placement="left">
-                <span>
-                  <IconButton
-                    onClick={() => {
-                      if (canPublish) {
-                        onPublish(row as ISchoolWiseAnnouncement);
-                      }
-                    }}
-                    sx={{
-                      p: 0.6,
-                      borderRadius: '50%',
-                      backgroundColor: 'rgba(0,0,0,0.06)',
-                      '&:hover': {
-                        transform: 'scale(1.1)',
-                        backgroundColor: 'rgba(0,0,0,0.08)',
-                      },
-                    }}
-                    aria-label="Publish now"
-                    disabled={!canPublish}
-                  >
-                    <Iconify
-                      icon={GlobalIcons.tick}
-                      sx={{ width: 20, height: 20, color: statusColor }}
-                    />
-                  </IconButton>
-                </span>
-              </CustomTooltip>
-            );
-          },
-        });
-      }
-
-      if (tabValue === 'All') {
-        baseColumns.push({
-          id: 'status',
-          label: 'Status',
-          align: 'left',
-          filterType: 'enum',
-          minWidth: 100,
-          enumOptions: AnnouncementStatusOptions,
-          sticky: true,
-          render: (value, row) => (
-            <Label
-              variant="soft"
-              color={(AnnouncementStatusColor[value as AnnouncementStatus] || 'default') as any}
-            >
-              {AnnouncementStatus[value as AnnouncementStatus] || 'Unknown'}
-            </Label>
-          ),
-        });
-      }
+      baseColumns.push({
+        id: 'status',
+        label: 'Status',
+        align: 'left',
+        isFilter: true,
+        filterType: 'enum',
+        minWidth: 100,
+        enumOptions: AnnouncementStatusOptions,
+        sticky: true,
+        stickyPosition: 'right',
+        render: (value) => (
+          <Label
+            variant="soft"
+            color={AnnouncementStatusColor[value as AnnouncementStatus] ?? 'default'}
+          >
+            {AnnouncementStatus[value as AnnouncementStatus] ?? 'Unknown'}
+          </Label>
+        ),
+      });
 
       // Add Actions
       baseColumns.push({
@@ -250,40 +159,76 @@ export const useAnnouncementTable = ({
         label: 'Actions',
         isSort: false,
         isFilter: false,
-        minWidth: '50px',
+        align: 'left',
+        minWidth: 112,
+        disableRowAction: true,
+        excludeFromExport: true,
         sticky: true,
-        render: (_, row) => (
-          <ThreeDotsActions
-            placement="right-top"
-            actions={(prop) => actions({ ...prop, row })}
-            showEditIcon={row.status === AnnouncementStatus.Draft}
-            showDeleteIcon={row.status === AnnouncementStatus.Draft}
-            showViewIcon
-            showThreeDots={row.status === AnnouncementStatus.Delivered}
-            handleEditClick={() => onEdit(row as ISchoolWiseAnnouncement)}
-            handleDeleteClick={() => onDelete(row as ISchoolWiseAnnouncement)}
-            handleViewClick={() => onView(row as ISchoolWiseAnnouncement)}
-          />
-        ),
+        stickyPosition: 'right',
+        render: (_, row) => {
+          const announcement = row as ISchoolWiseAnnouncement;
+          const rowActions: AdaptiveThreeDotsAction[] = [];
+          const isDraft = announcement.status === AnnouncementStatus.Draft;
+          if (announcement.canEdit ?? isDraft) {
+            rowActions.push({
+              id: 'edit',
+              label: 'Edit',
+              ariaLabel: `Edit ${announcement.title}`,
+              icon: GlobalIcons.edit,
+              onClick: () => onEdit(announcement),
+            });
+          }
+          if (isDraft) {
+            rowActions.push({
+              id: 'publish',
+              label: 'Publish now',
+              ariaLabel: `Publish ${announcement.title} now`,
+              icon: GlobalIcons.tick,
+              disabled: Boolean(announcement.endDate && !dayjs(announcement.endDate).isAfter(dayjs())),
+              onClick: () => onPublish(announcement),
+            });
+            if (canDelete) {
+              rowActions.push({
+                id: 'delete',
+                label: 'Delete',
+                ariaLabel: `Delete ${announcement.title}`,
+                icon: GlobalIcons.delete,
+                color: 'error.main',
+                onClick: () => onDelete(announcement),
+              });
+            }
+          }
+          if (
+            canDelete &&
+            (announcement.status === AnnouncementStatus.Scheduled ||
+              announcement.status === AnnouncementStatus.Delivered ||
+              announcement.status === AnnouncementStatus.Completed)
+          ) {
+            rowActions.push({
+              id: 'remove',
+              label: 'Remove',
+              ariaLabel: `Remove ${announcement.title}`,
+              icon: GlobalIcons.delete,
+              color: 'error.main',
+              onClick: () => onRemove(announcement),
+            });
+          }
+          return (
+            <AdaptiveThreeDotsActions
+              actions={rowActions}
+              moreLabel={`More actions for ${announcement.title}`}
+              sx={{ justifyContent: 'flex-end' }}
+            />
+          );
+        },
       });
 
       return baseColumns;
     },
-    [
-      actions,
-      onEdit,
-      onDelete,
-      onView,
-      onPublish,
-      theme.palette.success.main,
-      theme.palette.text.secondary,
-    ]
+    [canDelete, onRemove, onEdit, onDelete, onPublish]
   );
 
   return {
-    tabs,
-    TABS,
-    tableData,
     getColumns,
   };
 };

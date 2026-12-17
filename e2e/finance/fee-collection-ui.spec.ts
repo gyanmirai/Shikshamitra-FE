@@ -539,6 +539,50 @@ for (const [method, methodId] of [
   });
 }
 
+for (const [method, methodId] of [['Cash', 0], ['UPI', 6]] as const) {
+  test(`${method}: one selected installment and one charge share a combined payment`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-10-18T10:00:00+05:30'));
+    await page.goto('/?allocationBasis=Installment&mixedInstallments');
+    await page.getByRole('button', { name: 'Combined receipt grouping', exact: true }).click();
+    const open = page.getByRole('button', { name: 'Collect fee for Diya Sweta Badgujar (10092)' });
+    await open.click();
+    await ledger(page)
+      .getByRole('checkbox', { name: 'Select Class 3 Tuition Fee, September 2026', exact: true })
+      .check();
+    await ledger(page).getByRole('checkbox', { name: 'Select Additional Charges', exact: true }).check();
+    await expectTotal(page, 4500);
+    await fillMethod(page, method);
+    await collectAction(page).click();
+
+    const review = page.getByRole('dialog', { name: 'Review Payment', exact: true });
+    const installment = review.getByRole('row').filter({ hasText: 'Apr 2026 – Sep 2026' });
+    const charge = review.getByRole('row').filter({ hasText: 'Annual Day Participation' });
+    await expect(installment).toContainText(/₹\s*4,000/);
+    await expect(charge).toContainText(/₹\s*500/);
+    await expect(review).not.toContainText('Oct 2026 – Mar 2027');
+    await review.getByRole('button', {
+      name: method === 'Cash' ? /^Collect\s*₹\s*4,500$/ : 'Record & issue provisional receipt',
+    }).click();
+    await expect(page.getByText(
+      method === 'Cash' ? 'Receipt generated.' : 'Provisional receipt generated.',
+      { exact: true }
+    )).toBeVisible();
+    await expect(review).toHaveCount(0);
+
+    const sent = (await requests(page)).filter(
+      (entry) => entry.url === '/fee-collections' && entry.method === 'POST'
+    );
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body).toMatchObject({
+      automaticAllocation: { dueFeeIds: ['tuition-0'], chargeIds: ['annual-day'] },
+      dueFeePayments: [{ dueFeeId: 'tuition-0', feeHeadId: 'tuition', amount: 4000 }],
+      chargePayments: [{ chargeId: 'annual-day', amount: 500 }],
+      lateFeePayments: [],
+      payments: [{ paymentMethod: methodId, amount: 4500 }],
+    });
+  });
+}
+
 async function bounds(locator: Locator) {
   const box = await locator.boundingBox();
   expect(box).not.toBeNull();

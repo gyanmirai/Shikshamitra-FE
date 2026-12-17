@@ -4,6 +4,7 @@ import type {
   ScheduleInput,
   ScheduleScope,
   ScheduleSlot,
+  ScheduleAttachment,
 } from '../../src/redux/communication/schoolScheduleApi';
 
 import { expect, test } from '@playwright/test';
@@ -21,9 +22,18 @@ const categoryId = '00000000-0000-0000-0000-000000000001';
 const groupId = '00000000-0000-0000-0000-000000000002';
 const studentId = '00000000-0000-0000-0000-000000000003';
 const staffId = '00000000-0000-0000-0000-000000000004';
+const boardId = '00000000-0000-0000-0000-000000000005';
+const mediumId = '00000000-0000-0000-0000-000000000006';
+const classId = '00000000-0000-0000-0000-000000000007';
+const divisionId = '00000000-0000-0000-0000-000000000008';
 const fixture = '/e2e/fixtures/school-schedule/index.html';
+const testPhoto = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+kvFkAAAAASUVORK5CYII=',
+  'base64'
+);
 
-test.beforeEach(({ page }) => {
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-16T07:00:30Z'));
   page.on('pageerror', (error) => console.error(error.message));
 });
 
@@ -48,15 +58,17 @@ function slots(form: ScheduleInput) {
   });
 }
 
-async function workspace(page: Page) {
+async function workspace(page: Page, waitForRequest?: (path: string, url: URL) => Promise<void>) {
   const rows = new Map<string, ScheduleDetail>();
   const saved: SaveRequest[] = [];
   const responses: Array<{ response: string; guests?: number; entireSeries?: boolean }> = [];
   const cancellations: Array<{ scope: string }> = [];
   const pageQueries: URL[] = [];
+  const uploaded: string[] = [];
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
+    await waitForRequest?.(path, url);
     const fulfill = (json: unknown, status = 200) => route.fulfill({ json, status });
     if (path.endsWith('/manage-access')) return fulfill({ canManage: true });
     if (path.endsWith('/categories')) return fulfill([{ id: categoryId, name: 'School activity' }]);
@@ -65,19 +77,50 @@ async function workspace(page: Page) {
       return fulfill({ items: [{ id: groupId, name: 'Staff invitees' }], totalCount: 1 });
     if (path.endsWith('/audience/students'))
       return fulfill({ items: [{ id: studentId, name: 'Sample Student' }], totalCount: 1 });
-    if (path.includes('hierarchy')) return fulfill({ items: [] });
+    if (path.includes('hierarchy'))
+      return fulfill({
+        items: [
+          {
+            id: boardId,
+            name: 'CBSE',
+            educationMediums: [
+              {
+                id: mediumId,
+                name: 'English',
+                educationMediumStages: [
+                  {
+                    id: 'primary',
+                    standards: [
+                      {
+                        id: classId,
+                        name: 'Class 1',
+                        divisions: [{ id: divisionId, name: 'A' }],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      });
     if (path.includes('channels')) return fulfill([{ id: '3', name: 'InApp', label: 'In-App' }]);
     if (path.endsWith('/rooms'))
       return fulfill([{ id: roomId, name: 'Seminar Hall', status: 'available' }]);
-    if (path.endsWith('/suggest'))
-      return fulfill([
-        {
-          startLocal: '2027-01-04T11:30:00',
-          endLocal: '2027-01-04T12:00:00',
-          conflicts: 0,
-          unknown: 0,
-        },
-      ]);
+    if (path.endsWith('/files')) {
+      const body = route.request().postDataBuffer()?.toString() ?? '';
+      uploaded.push(body);
+      return fulfill({
+        id: crypto.randomUUID(),
+        name: /filename="([^"]+)"/.exec(body)?.[1] ?? 'meeting-notes.pdf',
+        size: 14,
+        contentType: /Content-Type: ([^\r\n]+)/i.exec(body)?.[1] ?? 'application/pdf',
+        token: 'file-grant',
+      });
+    }
+    if (/\/schedules\/[^/]+\/files\/[^/]+$/.test(path)) {
+      return route.fulfill({ body: testPhoto, contentType: 'image/png' });
+    }
     if (path.endsWith('/preview')) {
       const form = route.request().postDataJSON() as ScheduleInput;
       if (!form.audienceMode && !form.people.length)
@@ -121,7 +164,21 @@ async function workspace(page: Page) {
       pageQueries.push(url);
       const status = url.searchParams.get('status') || 'All';
       const search = url.searchParams.get('search')?.toLowerCase() || '';
-      const all = [...rows.values()];
+      const division = url.searchParams.get('divisionId');
+      const criteria = JSON.parse(url.searchParams.get('columnFilters') ?? '[]') as Array<{
+        column: string;
+        type: string;
+        value: string;
+      }>;
+      const all = division
+        ? []
+        : [...rows.values()].filter((item) =>
+            criteria.every(
+              (filter) =>
+                filter.column !== 'title' ||
+                item.form.title.toLowerCase().includes(filter.value.toLowerCase())
+            )
+          );
       const counts: Record<string, number> = { All: all.length };
       all.forEach((item) => {
         counts[item.state] = (counts[item.state] ?? 0) + 1;
@@ -139,9 +196,10 @@ async function workspace(page: Page) {
           state: item.state,
           date: item.occurrence,
           recurring: Boolean(item.form.repeat),
-          canManage: true,
+          canManage: item.canManage,
           version: item.form.version,
           invitees: item.invitees,
+          groupNames: item.form.groupIds.includes(groupId) ? ['Staff invitees'] : [],
           location: item.form.venue,
           timeZone: item.form.timeZone,
           allDay: item.form.allDay,
@@ -164,7 +222,16 @@ async function workspace(page: Page) {
         return fulfill({});
       }
       if (match[2] === 'resources') {
-        entry.resources = route.request().postDataJSON().text;
+        const input = route.request().postDataJSON() as {
+          text: string;
+          files: ScheduleAttachment[];
+          occurrenceKey: string;
+        };
+        if (entry.occurrence?.key !== input.occurrenceKey) {
+          return fulfill({ error: { message: 'Choose the completed occurrence.' } }, 400);
+        }
+        entry.resources = input.text;
+        entry.resourceFiles = input.files;
         return fulfill({});
       }
       const occurrence =
@@ -175,23 +242,43 @@ async function workspace(page: Page) {
     return fulfill({ items: [] });
   });
   await page.goto(fixture, { waitUntil: 'commit' });
-  await expect(page.getByRole('button', { name: 'Meeting or event', exact: true })).toBeVisible({
+  await expect(
+    page.getByRole('banner').getByRole('button', { name: 'Add meeting/event', exact: true })
+  ).toBeVisible({
     timeout: 90_000,
   });
-  return { saved, responses, cancellations, pageQueries, rows };
+  return { saved, responses, cancellations, pageQueries, rows, uploaded };
 }
 
 async function pick(page: Page, label: string | RegExp, option: string | RegExp) {
-  const name = typeof label === 'string' ? new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s|$)`) : label;
+  const name =
+    typeof label === 'string'
+      ? new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s|$)`)
+      : label;
   await page.getByRole('combobox', { name }).click();
   await page.getByRole('option', { name: option, exact: typeof option === 'string' }).click();
 }
 
+async function openRepeat(page: Page, frequency: string) {
+  await pick(page, /^Repeat$/, 'Repeat');
+  await pick(page, 'Repeat frequency', frequency);
+  await expect(page.getByRole('dialog', { name: 'Repeat Settings' })).toBeVisible();
+}
+
+async function saveRepeat(page: Page) {
+  const dialog = page.getByRole('dialog', { name: 'Repeat Settings' });
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
 async function openForm(page: Page, kind: 'Meeting' | 'Event', title: string) {
-  await page.getByRole('button', { name: 'Meeting or event', exact: true }).click();
-  await expect(page.getByLabel('Title', { exact: true })).toHaveCount(0);
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: 'Add meeting/event', exact: true })
+    .click();
+  await expect(page.getByRole('textbox', { name: /^Title/ })).toHaveCount(0);
   await pick(page, /^Type/, new RegExp(`^${kind}$`));
-  await page.getByLabel('Title', { exact: true }).fill(title);
+  await page.getByRole('textbox', { name: /^Title/ }).fill(title);
   await pick(page, new RegExp(`^${kind} type`), 'School activity');
 }
 
@@ -202,52 +289,172 @@ async function group(page: Page) {
   await page.keyboard.press('Escape');
 }
 
+async function pickerDate(page: Page, label: string, localDate: string) {
+  const [date, time] =
+    localDate.includes(':') && !localDate.includes('T') ? ['', localDate] : localDate.split('T');
+  const [year, month, day] = date.split('-');
+  const field = page.getByRole('group', { name: new RegExp(`^${label}`) });
+  const sections = date
+    ? [
+        ['Day', day],
+        ['Month', month],
+        ['Year', year],
+      ]
+    : [];
+  if (time) {
+    const [hours, minutes] = time.split(':');
+    sections.push(['Hours', hours], ['Minutes', minutes]);
+  }
+  for (const [name, value] of sections) {
+    const section = field.getByRole('spinbutton', { name, exact: true });
+    await section.click();
+    await page.keyboard.type(value);
+    await expect(section).toHaveText(value);
+  }
+}
+
 async function times(page: Page, start = '2027-01-04T10:00', end = '2027-01-04T10:30') {
-  await page.getByLabel('Start', { exact: true }).fill(start);
-  await page.getByLabel('End', { exact: true }).fill(end);
+  if (await page.getByRole('group', { name: /^Meeting date/ }).count()) {
+    await pickerDate(page, 'Meeting date', start.slice(0, 10));
+    await pickerDate(page, 'Start time', start.slice(11));
+    await pickerDate(page, 'End time', end.slice(11));
+  } else {
+    await pickerDate(page, 'Start date and time', start);
+    await pickerDate(page, 'End date and time', end);
+  }
 }
 
 async function venue(page: Page) {
-  await page.getByLabel('Venue', { exact: true }).fill('School hall');
+  await pick(page, /^Venue$/, 'Other venue');
+  await page.getByRole('textbox', { name: /^Venue name/ }).fill('School hall');
 }
 
-async function schedule(page: Page) {
-  await page.getByRole('button', { name: 'Review & schedule' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Review schedule' });
+async function schedule(page: Page, edit = false) {
+  await page.getByRole('checkbox', { name: 'In-App' }).check();
+  await page.getByRole('button', { name: edit ? 'Review changes' : 'Review & schedule' }).click();
+  const dialog = page.getByRole('dialog', { name: edit ? 'Confirm Changes' : 'Review Schedule' });
   await expect(dialog.getByText(/unique invitees/)).toBeVisible();
-  await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('table', { name: 'Occurrence dates and times' })).toBeVisible();
+  await dialog
+    .getByRole('button', { name: edit ? 'Save changes' : 'Schedule', exact: true })
+    .click();
+  await expect(page.getByRole('tab', { name: /^Scheduled/ })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
+  await expect(page.getByRole('button', { name: 'Close schedule details' })).toHaveCount(0);
 }
 
 async function backToTable(page: Page, status: RegExp) {
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Close schedule details' })).toHaveCount(0);
   await page.getByRole('tab', { name: status }).click();
 }
 
 test('01 staff briefing appears in the Announcements-style Scheduled tab', async ({ page }) => {
   const flow = await workspace(page);
   await expect(page.getByRole('tab', { name: /^Draft/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /^All\b/ })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: /^Draft/ })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('button', { name: /^(List|Calendar)$/ })).toHaveCount(0);
   await openForm(page, 'Meeting', 'Staff briefing');
+  await expect(page.getByRole('heading', { name: 'Add Event & Meeting' })).toBeVisible();
+  await page.getByRole('button', { name: 'Review & schedule' }).click();
+  await expect(page.getByText('Choose an audience mode.')).toHaveCSS('clip-path', 'inset(50%)');
+  await expect(page.getByText('Select at least one delivery channel.')).toBeVisible();
   await page.getByRole('radio', { name: 'Auto Group' }).check();
   await page.getByRole('combobox', { name: 'Recipients' }).click();
   await page.getByRole('option', { name: 'Staff', exact: true }).click();
   await page.keyboard.press('Escape');
   await pick(page, 'Staff type', 'Teaching staff');
   await times(page);
-  await venue(page);
+  await page.getByRole('button', { name: /Choose time.*10:00/ }).click();
+  await expect(
+    page.getByRole('listbox', { name: /Select hours/i }).getByRole('option', { name: '10 hours' })
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await pick(page, /^Venue$/, 'Seminar Hall');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'meeting-notes.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4\n%%EOF'),
+  });
+  await expect(page.getByText('meeting-notes.pdf', { exact: true })).toBeVisible();
   await schedule(page);
+  expect(flow.uploaded[0]).toContain('%PDF-1.4');
+  expect(flow.saved[0].form).toMatchObject({
+    roomId,
+    venue: 'Seminar Hall',
+    attachments: [{ name: 'meeting-notes.pdf', token: 'file-grant' }],
+  });
   expect(flow.saved[0].form.autoGroup).toMatchObject({ roles: ['Staff'], staffType: 'Teaching' });
-  await backToTable(page, /^Scheduled/);
+  const row = page.getByRole('row', { name: 'View Staff briefing' });
+  await expect(row.getByRole('button', { name: 'View Staff briefing' })).toHaveCount(0);
+  await row.press('Enter');
+  const details = page.getByRole('dialog', { name: 'Staff briefing' });
+  await expect(details.getByText('Scheduled', { exact: true })).toBeVisible();
+  await expect(details.getByRole('heading', { name: 'Date and Time' })).toBeVisible();
+  const basic = details.locator('section').filter({
+    has: page.getByRole('heading', { name: 'Basic Information', exact: true }),
+  });
+  await expect(basic.getByText('Invitees')).toBeVisible();
+  await expect(basic.getByText('Seminar Hall')).toBeVisible();
+  await expect(basic.getByText('Delivery channels')).toBeVisible();
+  await expect(details.getByText('Time zone', { exact: true })).toHaveCount(0);
+  for (const action of ['Print', 'Edit', 'Cancel schedule']) {
+    await expect(details.getByRole('button', { name: action, exact: true })).toHaveCount(0);
+  }
+  await expect(
+    details.getByRole('heading', { name: 'Responses and Calendar Options' })
+  ).toHaveCount(0);
+  await details.getByRole('button', { name: 'Close schedule details' }).click();
+  await expect(row).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Filter Actions' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Filter Meeting or event', exact: true }).click();
+  const filter = page.getByRole('dialog', { name: 'Filter Meeting or event' });
+  await filter.getByRole('combobox', { name: /Filter Type/ }).click();
+  await page.getByRole('option', { name: 'Contains', exact: true }).click();
+  await filter.getByRole('textbox', { name: /^Meeting or event/ }).fill('Missing briefing');
+  await filter.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(row).toHaveCount(0);
+  const request = flow.pageQueries.at(-1)!.searchParams;
+  expect(request.get('skipCount')).toBe('0');
+  expect(JSON.parse(request.get('columnFilters')!)).toEqual([
+    { column: 'title', type: 'contains', value: 'Missing briefing' },
+  ]);
+  await page.getByRole('button', { name: 'Clear (1)', exact: true }).click();
+  await expect(row).toBeVisible();
+  await pick(page, 'Board', 'CBSE');
+  await pick(page, 'Medium', 'English');
+  await pick(page, 'Class', 'Class 1');
+  await pick(page, 'Division', 'A');
+  await expect(page.getByText('Staff briefing', { exact: true })).toHaveCount(0);
+  await expect.poll(() => flow.pageQueries.at(-1)?.searchParams.get('divisionId')).toBe(divisionId);
+  expect(Object.fromEntries(flow.pageQueries.at(-1)!.searchParams)).toMatchObject({
+    boardId,
+    mediumId,
+    classId,
+    divisionId,
+    skipCount: '0',
+  });
+  await pick(page, 'Board', 'All boards');
   await expect(page.getByText('Staff briefing', { exact: true })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Board' })).toHaveText('All boards');
+  await expect(page.getByRole('combobox', { name: 'Division' })).toBeDisabled();
 });
 
-test('02 online parent meeting validates join link and persists a draft', async ({ page }) => {
-  const flow = await workspace(page);
+test('02 online parent meeting validates, saves a draft, and deletes with a silent refresh', async ({
+  page,
+}) => {
+  const refresh = Promise.withResolvers<void>();
+  let delayRefresh = false;
+  const flow = await workspace(page, async (path) => {
+    if (delayRefresh && path === '/api/communication/schedules') await refresh.promise;
+  });
   await openForm(page, 'Meeting', 'Parent–teacher appointment');
-  await pick(page, 'Invite as', 'Parent or guardian');
-  await page.getByRole('combobox', { name: 'Find people' }).fill('Sample');
-  await page.getByRole('option', { name: 'Sample Student' }).click();
+  await page.getByRole('radio', { name: 'Auto Group' }).check();
+  await page.getByRole('combobox', { name: 'Recipients' }).click();
+  await page.getByRole('option', { name: /Parents/ }).click();
+  await page.keyboard.press('Escape');
   await times(page);
   await pick(page, 'Location mode', 'Online');
   await page.getByRole('button', { name: 'Review & schedule' }).click();
@@ -257,159 +464,408 @@ test('02 online parent meeting validates join link and persists a draft', async 
   await expect(page.getByText('Parent–teacher appointment', { exact: true })).toBeVisible();
   expect(flow.saved[0]).toMatchObject({
     schedule: false,
-    form: { locationMode: 'Online', people: [{ id: studentId, kind: 'Parents' }] },
+    form: { locationMode: 'Online', audienceMode: 'AutoGroup', autoGroup: { roles: ['Parents'] } },
   });
+
+  await page.getByRole('button', { name: 'Delete draft Parent–teacher appointment' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete Draft?' });
+  const table = page.getByRole('table', { name: 'Meetings and events table' });
+  delayRefresh = true;
+  try {
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(table).toHaveAttribute('aria-busy', 'true');
+    await expect(table.getByText('Parent–teacher appointment', { exact: true })).toBeVisible();
+  } finally {
+    refresh.resolve();
+  }
+  await expect(table.getByText('Parent–teacher appointment', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Draft 0' })).toBeVisible();
 });
 
-test('03 weekly hybrid meeting previews a finite series and edits one occurrence', async ({
+test('03 a saved weekly meeting opens review and saves edits to the series', async ({
   page,
 }) => {
   const flow = await workspace(page);
-  await openForm(page, 'Meeting', 'Weekly hybrid training');
+  await openForm(page, 'Meeting', 'Weekly training');
   await group(page);
   await times(page);
   await venue(page);
-  await pick(page, 'Location mode', 'Hybrid');
-  await page.getByLabel('Online join link').fill('https://meet.example.test/training');
-  await pick(page, 'Repeat', 'Weekly');
+  await openRepeat(page, 'Weekly');
   await pick(page, 'Repeat ends', 'After a number of occurrences');
-  await page.getByLabel('Occurrences', { exact: true }).fill('3');
+  await page.getByLabel(/^Occurrences/).fill('3');
+  await saveRepeat(page);
   await schedule(page);
   expect(flow.saved[0].form.repeat).toMatchObject({ frequency: 'Weekly', days: [1], count: 3 });
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('combobox', { name: /^Repeat(?:\s|$)/ })).toHaveCount(0);
-  await times(page, '2027-01-04T11:00', '2027-01-04T11:30');
-  await page.getByRole('button', { name: 'Review changes' }).click();
-  await page.getByRole('button', { name: 'Save changes' }).click();
+  const stored = flow.rows.get(flow.saved[0].form.id)!;
+  // The API returns null for the unused online link on in-person meetings.
+  Object.assign(stored.form, { joinLink: null });
+  await backToTable(page, /^Scheduled/);
+  await page.getByRole('button', { name: 'Edit Weekly training', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Edit Meeting' })).toBeVisible();
+  const title = page.getByRole('textbox', { name: /^Title/ });
+  await expect(title).toHaveValue('Weekly training');
+  await expect(page.getByRole('button', { name: 'Edit scope' })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: /^Repeat frequency/ })).toHaveText('Weekly');
+  await expect(page.getByLabel('Channel Format information')).toBeVisible();
+  const formatPanel = page.locator('#schedule-channel-format');
+  await expect(formatPanel.getByRole('group', { name: 'Attachments' })).toHaveCount(0);
+  await formatPanel.getByRole('button', { name: 'Document' }).click();
+  await expect(formatPanel.getByRole('region', { name: 'Recipient preview' })).toContainText(
+    'View documents'
+  );
+  await expect(
+    page.getByText('Personalize the title and message for each delivery channel.', { exact: true })
+  ).toHaveCount(0);
+
+  const review = page.getByRole('button', { name: 'Review changes' });
+  await title.clear();
+  await review.click();
+  await expect(page.getByText('Check the highlighted fields and try again.')).toBeInViewport();
+  await expect(title).toBeFocused();
+  await title.fill('Updated weekly training');
+
+  await page.route(
+    '**/schedules/preview',
+    (route) =>
+      route.fulfill({ status: 400, json: { detail: 'The audience could not be reviewed.' } }),
+    { times: 1 }
+  );
+  await review.click();
+  await expect(page.getByText('The audience could not be reviewed.')).toBeInViewport();
+
+  const finishPreview = Promise.withResolvers<void>();
+  await page.route(
+    '**/schedules/preview',
+    async (route) => {
+      await finishPreview.promise;
+      await route.fallback();
+    },
+    { times: 1 }
+  );
+  const formCancel = page.getByRole('button', { name: 'Cancel', exact: true });
+  try {
+    await review.click();
+    await expect(review).toBeDisabled();
+    await expect(review.getByRole('progressbar')).toBeVisible();
+    await expect(formCancel).toBeDisabled();
+    const buttonGap = await review.evaluate((button) => {
+      const cancelBounds = button.previousElementSibling!.getBoundingClientRect();
+      return button.getBoundingClientRect().left - cancelBounds.right;
+    });
+    expect(buttonGap).toBeCloseTo(12);
+  } finally {
+    finishPreview.resolve();
+  }
+
+  const dialog = page.getByRole('dialog', { name: 'Confirm Changes' });
+  const finishSave = Promise.withResolvers<void>();
+  await page.route(
+    '**/schedules/save',
+    async (route) => {
+      await finishSave.promise;
+      await route.fallback();
+    },
+    { times: 1 }
+  );
+  try {
+    await dialog.getByRole('button', { name: 'Save changes' }).click();
+    const saving = dialog.getByRole('button', { name: /Saving changes/ });
+    await expect(saving).toBeDisabled();
+    await expect(saving.getByRole('progressbar')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  } finally {
+    finishSave.resolve();
+  }
   await expect.poll(() => flow.saved.length).toBe(2);
   expect(flow.saved[1]).toMatchObject({
-    scope: 'Occurrence',
-    occurrenceKey: '2027-01-04',
-    form: { repeat: null },
+    scope: 'Series',
+    form: {
+      title: 'Updated weekly training',
+      repeat: { frequency: 'Weekly', days: [1], count: 3 },
+    },
   });
+  expect(flow.saved[1].occurrenceKey).toBeUndefined();
 });
 
-test('04 a fortnightly meeting keeps custom weekdays and optional audience', async ({ page }) => {
+test('04 a fortnightly meeting keeps multiple weekdays and the selected audience', async ({
+  page,
+}) => {
   const flow = await workspace(page);
   await openForm(page, 'Meeting', 'Fortnightly curriculum review');
   await group(page);
-  await page.getByRole('checkbox', { name: 'Group attendance is optional' }).check();
   await times(page);
   await venue(page);
-  await pick(page, 'Repeat', 'Custom');
+  await openRepeat(page, 'Weekly');
   await page.getByLabel('Repeat every').fill('2');
-  await page.getByRole('checkbox', { name: 'Wednesday' }).check();
-  await pick(page, 'Repeat ends', 'No end date');
+  await page.getByRole('button', { name: 'Wednesday' }).click();
+  await pick(page, 'Repeat ends', 'End of academic year');
+  await saveRepeat(page);
   await schedule(page);
   expect(flow.saved[0].form).toMatchObject({
-    optionalGroup: true,
     groupIds: [groupId],
-    repeat: { interval: 2, days: [1, 3], endMode: 'Never' },
+    repeat: { interval: 2, days: [1, 3], endMode: 'AcademicYear' },
   });
 });
 
-test('05 one-to-one staff meeting applies a scheduler suggestion and records RSVP', async ({
+test('05 repeat settings can be saved, edited, and removed without the scheduler', async ({
   page,
 }) => {
   const flow = await workspace(page);
   await openForm(page, 'Meeting', 'Admission interview');
-  await pick(page, 'Invite as', 'Staff');
-  await page.getByRole('combobox', { name: 'Find people' }).fill('Anita');
-  await page.getByRole('option', { name: 'Anita Teacher' }).click();
+  await group(page);
   await times(page);
   await venue(page);
-  await page.getByRole('button', { name: 'Open Scheduler' }).click();
-  await page.getByRole('button', { name: 'Use time' }).click();
-  await pick(page, 'Response', 'RSVP');
+  await expect(page.getByRole('button', { name: 'Open Scheduler' })).toHaveCount(0);
+  await openRepeat(page, 'Daily');
+  await pick(page, 'Repeat ends', 'After a number of occurrences');
+  const dialog = page.getByRole('dialog', { name: 'Repeat Settings' });
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog.getByText('Enter the number of occurrences.')).toBeVisible();
+  await dialog.getByLabel(/^Occurrences/).fill('3');
+  await saveRepeat(page);
+  await expect(page.getByText('Daily · 3 occurrences')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit repeat' }).click();
+  await expect(dialog.getByLabel(/^Occurrences/)).toHaveValue('3');
+  await dialog.getByLabel(/^Occurrences/).fill('4');
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Discard changes' }).click();
+  await expect(page.getByText('Daily · 3 occurrences')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit repeat' }).click();
+  await dialog.getByLabel(/^Occurrences/).fill('5');
+  await saveRepeat(page);
+  await expect(page.getByText('Daily · 5 occurrences')).toBeVisible();
+  await pick(page, /^Repeat$/, 'Does not repeat');
+  await expect(page.getByRole('combobox', { name: /^Repeat frequency/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Edit repeat' })).toHaveCount(0);
   await schedule(page);
   expect(flow.saved[0].form).toMatchObject({
-    startLocal: '2027-01-04T11:30',
-    people: [{ id: staffId, kind: 'Staff' }],
-    responseMode: 'Rsvp',
+    startLocal: '2027-01-04T10:00',
+    groupIds: [groupId],
+    repeat: null,
   });
-  await page.getByRole('button', { name: 'Accept', exact: true }).click();
-  await expect.poll(() => flow.responses[0]?.response).toBe('Accepted');
 });
 
-test('06 Annual Day registration submits one occurrence with guests', async ({ page }) => {
+test('06 Annual Day saves one event with its rich message and In-App channel', async ({ page }) => {
   const flow = await workspace(page);
   await openForm(page, 'Event', 'Annual Day');
   await group(page);
-  await times(page);
+  await times(page, '2027-01-19T10:00', '2027-01-19T10:30');
   await venue(page);
-  await pick(page, 'Response', 'Registration');
-  await page.getByLabel('Capacity per occurrence').fill('200');
-  await page.getByLabel('Registration closes this many minutes before start').fill('1440');
-  await page.getByRole('checkbox', { name: 'Collect guest count' }).check();
-  await page.getByLabel('Maximum guests per invitee').fill('2');
+  await expect(page.getByRole('combobox', { name: /^Repeat/ })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: /^Meeting date/ })).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Description and programme' }).fill('Arrive early.');
+  await page.getByRole('checkbox', { name: 'In-App' }).check();
+  await page.getByRole('button', { name: 'Document' }).click();
+  await expect(page.getByRole('region', { name: 'Recipient preview' })).toContainText(
+    'View documents'
+  );
+  await page.getByRole('textbox', { name: 'Notification title' }).fill('Annual Day invitation');
+  await expect(page.getByRole('region', { name: 'Recipient preview' })).toContainText(
+    'Annual Day invitation'
+  );
   await schedule(page);
-  await page.getByLabel('Guests', { exact: true }).fill('2');
-  await page.getByRole('button', { name: 'Register', exact: true }).click();
   expect(flow.saved[0].form).toMatchObject({
-    responseMode: 'Registration',
-    capacity: 200,
-    maximumGuests: 2,
-    registrationClosesMinutesBefore: 1440,
+    inboxFormat: {
+      channel: 3,
+      subject: 'Annual Day invitation',
+      body: expect.stringContaining('{{document_link}}'),
+    },
+    repeat: null,
+    description: '<p>Arrive early.</p>',
+    channels: [3],
+    responseMode: 'CalendarOnly',
   });
-  await expect.poll(() => flow.responses[0]).toMatchObject({ response: 'Registered', guests: 2 });
+  const row = page.getByRole('row', { name: 'View Annual Day' });
+  await expect(row.getByRole('cell', { name: 'Staff invitees' })).toBeVisible();
+  await row.getByRole('button', { name: 'Edit Annual Day' }).click();
+  await expect(page.getByRole('region', { name: 'Recipient preview' })).toContainText(
+    'View documents'
+  );
+  const notificationTitle = page.getByRole('textbox', { name: 'Notification title' });
+  await expect(notificationTitle).toHaveText('Annual Day invitation');
+  await notificationTitle.press('ControlOrMeta+a');
+  await page.keyboard.insertText('Updated Annual Day invitation');
+  await expect(notificationTitle).toHaveText('Updated Annual Day invitation');
+  await schedule(page, true);
+  expect(flow.saved[1].form).toMatchObject({
+    id: flow.saved[0].form.id,
+    inboxFormat: { channel: 3, subject: 'Updated Annual Day invitation' },
+  });
+  await row.click();
+  await expect(page.getByRole('dialog', { name: 'Annual Day' })).toContainText('Arrive early.');
 });
 
-test('07 a multi-day sports event publishes date-only entries', async ({ page }) => {
+test('07 a sports event saves attachments and shows photos uploaded after completion', async ({
+  page,
+}) => {
   const flow = await workspace(page);
   await openForm(page, 'Event', 'Sports festival');
   await group(page);
-  await page.getByRole('checkbox', { name: 'All day' }).check();
-  await times(page, '2027-01-04', '2027-01-06');
+  await times(page, '2027-01-04T09:00', '2027-01-06T17:00');
   await venue(page);
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'programme.png',
+    mimeType: 'image/png',
+    buffer: testPhoto,
+  });
+  await page.getByRole('button', { name: 'Preview programme.png' }).click();
+  await expect(page.getByRole('img', { name: 'programme.png' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close file preview' }).click();
   await schedule(page);
   expect(flow.saved[0].form).toMatchObject({
-    allDay: true,
-    startLocal: '2027-01-04T00:00:00',
-    endLocal: '2027-01-06T00:00:00',
+    allDay: false,
+    startLocal: '2027-01-04T09:00',
+    endLocal: '2027-01-06T17:00',
+    attachments: [{ name: 'programme.png' }],
   });
   await backToTable(page, /^Scheduled/);
-  await expect(page.getByText('Sports festival', { exact: true })).toBeVisible();
+  const row = page.getByRole('row', { name: 'View Sports festival' });
+  await expect(row).toBeVisible();
+  await expect(row.getByRole('button', { name: /Upload event photos/ })).toHaveCount(0);
+
+  const event = flow.rows.get(flow.saved[0].form.id)!;
+  event.state = 'Completed';
+  event.resources = 'Existing private notes';
+  event.resourceFiles = [{
+    id: crypto.randomUUID(),
+    name: 'existing recap.pdf',
+    size: 14,
+    contentType: 'application/pdf',
+    token: 'file-grant',
+  }];
+  const meetingId = crypto.randomUUID();
+  flow.rows.set(meetingId, {
+    ...event,
+    form: { ...event.form, id: meetingId, kind: 'Meeting', title: 'Completed staff meeting' },
+    resourceFiles: [],
+  });
+  await backToTable(page, /^Completed/);
+  await expect(page.getByRole('row', { name: 'View Completed staff meeting' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Upload event photos Completed staff meeting' })).toHaveCount(0);
+  await row.getByRole('button', { name: 'Upload event photos Sports festival' }).click();
+  const photos = page.getByRole('dialog', { name: 'Upload Event Photos' });
+  const input = photos.locator('input[type="file"]');
+  await input.setInputFiles({
+    name: 'not-a-photo.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4'),
+  });
+  await expect(photos.getByRole('alert')).toContainText('Choose PNG or JPG.');
+  await input.setInputFiles([
+    { name: 'team.png', mimeType: 'image/png', buffer: testPhoto },
+    { name: 'awards.png', mimeType: 'image/png', buffer: testPhoto },
+  ]);
+  await expect(photos.getByRole('button', { name: 'Preview awards.png' })).toBeVisible();
+  await photos.getByRole('button', { name: 'Save photos' }).click();
+  await expect(photos).toBeHidden();
+  expect(event.resources).toBe('Existing private notes');
+  expect(event.resourceFiles.map((file) => file.name)).toEqual(['existing recap.pdf', 'team.png', 'awards.png']);
+
+  await row.click();
+  const details = page.getByRole('dialog', { name: 'Sports festival' });
+  await expect(details.getByRole('heading', { name: 'Attachments', exact: true })).toBeVisible();
+  await expect(details.getByRole('button', { name: 'Preview programme.png' })).toBeVisible();
+  await expect(details.getByRole('button', { name: 'Preview existing recap.pdf' })).toBeVisible();
+  await expect(details.getByRole('heading', { name: 'Event Photos', exact: true })).toBeVisible();
+  await expect(details.getByText('Existing private notes')).toHaveCount(0);
+  await expect(details.getByRole('heading', { name: /Follow-up/ })).toHaveCount(0);
+  await expect(details.getByRole('button', { name: 'Remove team.png' })).toHaveCount(0);
+  const downloaded = page.waitForEvent('download');
+  await details.getByRole('button', { name: 'Download team.png' }).click();
+  expect((await downloaded).suggestedFilename()).toBe('team.png');
+  await details.getByRole('button', { name: 'Preview awards.png' }).click();
+  await expect(page.getByRole('img', { name: 'awards.png' })).toHaveAttribute('src', /^blob:/);
 });
 
 test('08 a monthly workshop supports last-day recurrence and a date cutoff', async ({ page }) => {
   const flow = await workspace(page);
-  await openForm(page, 'Event', 'Monthly club workshop');
+  await openForm(page, 'Meeting', 'Monthly club workshop');
   await group(page);
   await times(page, '2027-01-31T10:00', '2027-01-31T10:30');
   await pick(page, 'Location mode', 'Online');
   await page.getByLabel('Online join link').fill('https://meet.example.test/workshop');
-  await pick(page, 'Repeat', 'Custom');
+  await openRepeat(page, 'Custom');
   await pick(page, 'Frequency', 'Monthly');
   await pick(page, 'Repeat on', 'Last day of the month');
-  await page.getByLabel('Last date').fill('2027-04-30');
+  await pick(page, 'Repeat ends', 'On a date');
+  await pickerDate(page, 'Last date', '2027-03-31');
+  await saveRepeat(page);
   await schedule(page);
   expect(flow.saved[0].form.repeat).toMatchObject({
     monthPattern: 'LastDay',
     frequency: 'Monthly',
     endMode: 'OnDate',
-    until: '2027-04-30T00:00:00',
+    until: '2027-03-31T00:00:00',
   });
 });
 
-test('09 switching a draft to Event keeps the audience and clears the agenda', async ({ page }) => {
+test('schedule review keeps the actions reachable for a long series with a conflict', async ({
+  page,
+}) => {
+  const flow = await workspace(page);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.route('**/schedules/preview', (route) =>
+    route.fulfill({
+      json: {
+        recipients: 27,
+        required: 27,
+        optional: 0,
+        audienceVersion: 'roster-reviewed',
+        dates: Array.from({ length: 40 }, (_, index) => {
+          const date = new Date(Date.UTC(2027, 0, 4 + index)).toISOString().slice(0, 10);
+          return { key: date, start: `${date}T10:00:00+05:30`, end: `${date}T10:30:00+05:30` };
+        }),
+        occurrenceCount: 87,
+        warnings: [],
+        conflicts: ['School hall is already booked.'],
+      },
+    })
+  );
+  await openForm(page, 'Meeting', 'Daily staff check-in');
+  await group(page);
+  await times(page);
+  await venue(page);
+  await openRepeat(page, 'Daily');
+  await saveRepeat(page);
+  await page.getByRole('checkbox', { name: 'In-App' }).check();
+  await page.getByRole('button', { name: 'Review & schedule' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Review Schedule' });
+  await expect(dialog.getByText('School hall is already booked.')).toBeVisible();
+  await expect(dialog.getByText('Showing the first 40 of 87 occurrences.')).toBeVisible();
+  const confirm = dialog.getByRole('button', { name: 'Schedule', exact: true });
+  await expect(confirm).toBeDisabled();
+  await expect(confirm).toBeInViewport();
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: /^Title/ })).toHaveValue('Daily staff check-in');
+  expect(flow.saved).toHaveLength(0);
+});
+
+test('09 switching a draft to Event keeps its audience and message', async ({ page }) => {
   const flow = await workspace(page);
   await openForm(page, 'Meeting', 'Teacher development day');
   await group(page);
   await times(page);
   await venue(page);
-  await page.getByLabel('Agenda').fill('Review teaching plans');
+  await page.getByRole('textbox', { name: 'Description and agenda' }).fill('Review teaching plans');
   await pick(page, /^Type/, /^Event$/);
   await page.getByRole('button', { name: 'Change type', exact: true }).click();
-  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Teacher development day');
-  await expect(page.getByLabel('Agenda')).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: /^Title/ })).toHaveValue(
+    'Teacher development day'
+  );
+  await expect(page.getByRole('textbox', { name: 'Description and programme' })).toHaveText(
+    'Review teaching plans'
+  );
   await pick(page, /^Event type/, 'School activity');
-  await page.getByLabel('Programme and arrival information').fill('Arrive at 9 AM.');
   await schedule(page);
   expect(flow.saved[0].form).toMatchObject({
     kind: 'Event',
     agenda: '',
-    programme: 'Arrive at 9 AM.',
+    description: '<p>Review teaching plans</p>',
+    programme: '',
     groupIds: [groupId],
   });
 });
@@ -417,22 +873,202 @@ test('09 switching a draft to Event keeps the audience and clears the agenda', a
 test('10 a recurring school fair can be cancelled from the shared table workflow', async ({
   page,
 }) => {
-  const flow = await workspace(page);
-  await openForm(page, 'Event', 'School fair');
+  const deletion = Promise.withResolvers<void>();
+  const flow = await workspace(page, async (path) => {
+    if (path.endsWith('/cancel')) await deletion.promise;
+  });
+  await openForm(page, 'Meeting', 'School fair planning');
   await group(page);
   await times(page);
   await venue(page);
-  await pick(page, 'Repeat', 'Weekly');
+  await openRepeat(page, 'Weekly');
   await pick(page, 'Repeat ends', 'After a number of occurrences');
-  await page.getByLabel('Occurrences', { exact: true }).fill('4');
+  await page.getByLabel(/^Occurrences/).fill('4');
+  await saveRepeat(page);
   await schedule(page);
-  await page.getByRole('button', { name: 'Cancel schedule' }).click();
-  await pick(page, 'Apply to', 'This and following');
-  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
-  await page.getByRole('tab', { name: /^Cancelled/ }).click();
+  await backToTable(page, /^Scheduled/);
+  await page
+    .getByRole('button', { name: 'Cancel schedule School fair planning', exact: true })
+    .click();
+  await pick(page, 'Apply to', 'Entire series');
+  const dialog = page.getByRole('dialog', { name: 'Cancel Schedule?' });
+  try {
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(dialog.getByRole('button', { name: 'Deleting…' })).toBeDisabled();
+    await expect(dialog.getByRole('progressbar')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: 'Close delete dialog' })).toBeDisabled();
+  } finally {
+    deletion.resolve();
+  }
+  await expect(page.getByRole('tab', { name: /^Cancelled/ })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
   await expect(page.getByRole('row').filter({ hasText: 'School fair' })).toBeVisible();
-  expect(flow.cancellations[0]).toMatchObject({ scope: 'Following' });
+  await expect(page.getByRole('columnheader', { name: 'Actions', exact: true })).toHaveCount(0);
+  expect(flow.cancellations[0]).toMatchObject({ scope: 'Series' });
   expect(flow.pageQueries.some((query) => query.searchParams.get('status') === 'Cancelled')).toBe(
     true
   );
+});
+
+test('status tabs keep the newest counts when returning to a cached tab', async ({ page }) => {
+  const refresh = Promise.withResolvers<void>();
+  let delayScheduled = false;
+  const flow = await workspace(page, async (path, url) => {
+    if (
+      delayScheduled &&
+      path === '/api/communication/schedules' &&
+      url.searchParams.get('status') === 'Scheduled'
+    ) {
+      await refresh.promise;
+    }
+  });
+  await openForm(page, 'Meeting', 'Status timeline');
+  await group(page);
+  await times(page);
+  await venue(page);
+  await schedule(page);
+  const saved = flow.rows.get(flow.saved[0].form.id)!;
+  await expect(page.getByRole('tab', { name: 'Scheduled 1' })).toBeVisible();
+
+  await page.clock.setFixedTime(new Date('2026-12-16T07:01:30Z'));
+  saved.state = 'Ongoing';
+  await page.getByRole('tab', { name: /^Ongoing/ }).click();
+  await expect(page.getByRole('row', { name: 'View Status timeline' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Ongoing 1' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Actions' })).toHaveCount(0);
+
+  delayScheduled = true;
+  await page.getByRole('tab', { name: /^Scheduled/ }).click();
+  await expect(page.getByRole('tab', { name: 'Ongoing 1' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Scheduled 0' })).toBeVisible();
+  refresh.resolve();
+  await expect(page.getByRole('row', { name: 'View Status timeline' })).toHaveCount(0);
+
+  saved.state = 'Completed';
+  await page.getByRole('tab', { name: /^Completed/ }).click();
+  await expect(page.getByRole('tab', { name: 'Completed 1' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Ongoing 0' })).toBeVisible();
+});
+
+test('start, end and repeat date are bounded by the global academic year', async ({ page }) => {
+  const flow = await workspace(page);
+  await openForm(page, 'Meeting', 'Academic year date limits');
+  await times(page, '2026-12-17T10:00', '2026-12-17T10:30');
+  await openRepeat(page, 'Monthly');
+  await pick(page, 'Repeat ends', 'On a date');
+  await pickerDate(page, 'Last date', '2027-03-31');
+  await saveRepeat(page);
+
+  for (const field of ['Meeting date', 'Last date']) {
+    if (field === 'Last date') await page.getByRole('button', { name: 'Edit repeat' }).click();
+    const input = page.getByRole('group', { name: new RegExp(`^${field}\\b`) });
+    await input
+      .locator('..')
+      .getByRole('button', { name: /choose date/i })
+      .click();
+    await page.getByRole('button', { name: /switch to year view/i }).click();
+    await expect(page.getByRole('radio', { name: '2026', exact: true })).toBeVisible();
+    await expect(page.getByRole('radio', { name: '2027', exact: true })).toBeVisible();
+    await expect(page.getByRole('radio', { name: '2025', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: '2028', exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+  }
+
+  await page.getByRole('button', { name: 'Close repeat settings' }).click();
+  await pickerDate(page, 'Meeting date', '2026-03-31');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText(/within the academic year/).first()).toBeVisible();
+  expect(flow.saved).toHaveLength(0);
+});
+
+test('past meeting dates and same-day start times cannot be saved', async ({ page }) => {
+  const flow = await workspace(page);
+  await openForm(page, 'Meeting', 'Future timing only');
+  await expect(page.getByRole('group', { name: /^End date/ })).toHaveCount(0);
+  await openRepeat(page, 'Monthly');
+  await pick(page, 'Repeat ends', 'On a date');
+  await pickerDate(page, 'Last date', '2026-12-15');
+  await expect(page.getByText('Choose an available future date or time.')).toBeVisible();
+  await pickerDate(page, 'Last date', '2027-03-01');
+  await saveRepeat(page);
+  await times(page, '2026-12-16T12:30', '2026-12-16T13:00');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Choose a start time in the future.', { exact: true })).toBeVisible();
+  expect(flow.saved).toHaveLength(0);
+
+  await pickerDate(page, 'Meeting date', '2026-12-15');
+  await expect(page.getByRole('group', { name: 'Meeting date' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Choose a meeting date in the future.')).toBeVisible();
+  expect(flow.saved).toHaveLength(0);
+});
+
+test('loading shows skeletons and keeps form actions in view at supported widths', async ({
+  page,
+}) => {
+  const list = Promise.withResolvers<void>();
+  const categories = Promise.withResolvers<void>();
+  const detail = Promise.withResolvers<void>();
+  await workspace(page, async (path) => {
+    if (path === '/api/communication/schedules') await list.promise;
+    if (path.endsWith('/categories')) await categories.promise;
+    if (/\/schedules\/[0-9a-f-]{36}$/i.test(path)) await detail.promise;
+  });
+  const table = page.getByRole('table', { name: 'Meetings and events table' });
+  await expect(table).toHaveAttribute('aria-busy', 'true');
+  await expect(table.locator('tbody .MuiSkeleton-root').first()).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveCount(0);
+  list.resolve();
+
+  await page.getByRole('banner').getByRole('button', { name: 'Add meeting/event' }).click();
+  await pick(page, /^Type/, 'Meeting');
+  await expect(page.getByRole('status', { name: 'Loading meeting types' })).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveCount(0);
+  categories.resolve();
+  await pick(page, /^Meeting type/, 'School activity');
+  await page.getByRole('textbox', { name: /^Title/ }).fill('Layout check');
+
+  for (const [width, height] of [
+    [390, 844],
+    [768, 1024],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(page.getByRole('button', { name: 'Review & schedule' })).toBeInViewport();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByRole('button', { name: 'Close schedule details' })).toHaveCount(0);
+  await page.getByRole('row', { name: 'View Layout check' }).click();
+  await expect(page.getByRole('status', { name: 'Loading schedule details' })).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveCount(0);
+  detail.resolve();
+  await expect(page.getByRole('heading', { name: 'Layout check' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Close schedule details' }).click();
+  const exportPage = Promise.withResolvers<void>();
+  await page.route(
+    (url) =>
+      url.pathname === '/api/communication/schedules' &&
+      url.searchParams.get('maxResultCount') === '100',
+    async (route) => {
+      await exportPage.promise;
+      await route.fallback();
+    }
+  );
+  try {
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Excel', exact: true }).click();
+    const exporting = page.getByRole('button', { name: 'Preparing export' });
+    await expect(exporting).toBeVisible();
+    await expect(table.locator('tbody .MuiSkeleton-root')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Cancel export' }).click();
+    await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeEnabled();
+  } finally {
+    exportPage.resolve();
+  }
 });

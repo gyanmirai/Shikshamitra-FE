@@ -1,86 +1,138 @@
-import type { LabelColor } from 'src/components/label';
+import type {
+  AnnouncementWorklist,
+  AnnouncementWorklistQuery,
+} from 'src/redux/communication/announcement/schoolWiseAnnouncement';
 
-import React from 'react';
-import { Label } from 'src/components/label';
-import { Tab, Box, Stack, Button } from '@mui/material';
-import { CustomTabs } from 'src/components/custom-tabs';
+import { Box } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
+import {
+  AnnouncementStatusColor,
+  AnnouncementStatusOptions,
+} from 'src/enums/communication_announcement_status_type';
+
+import {
+  CommunicationAcademicFilters,
+  CommunicationCreateButton,
+  CommunicationListFilters,
+  CommunicationStatusTabs,
+} from '../../components/CommunicationListControls';
+import type { ISchoolWiseAnnouncement } from '../type';
 
 import { useAnnouncementTable } from '../hooks/useAnnouncementTable';
 
-import type { ISchoolWiseAnnouncementTableProps } from '../type';
+type Criteria = Omit<AnnouncementWorklistQuery, 'academicYearId'>;
+type Props = Parameters<typeof useAnnouncementTable>[0] & {
+  onView: (row: ISchoolWiseAnnouncement) => void;
+  academicYearId?: string;
+  data?: AnnouncementWorklist;
+  paginationTotal?: number;
+  criteria: Criteria;
+  onCriteriaChange: (changes: Partial<Criteria>) => void;
+  isLoading: boolean;
+  error?: unknown;
+  onRetry?: () => void;
+  onCreate?: () => void;
+};
 
-const AnnouncementTable: React.FC<ISchoolWiseAnnouncementTableProps> = ({
+const AnnouncementTable = ({
+  academicYearId,
   data,
+  paginationTotal,
+  criteria,
+  onCriteriaChange,
   isLoading,
   error,
   onRetry,
-  setOpen,
-  onEdit,
-  onDelete,
-  onRemove,
+  onCreate,
   onView,
-  onPublish,
-}) => {
-  const { tabs, TABS, tableData, getColumns } = useAnnouncementTable({
-    data,
-    onRemove,
-    onEdit,
-    onDelete,
-    onView,
-    onPublish,
-  });
+  ...actions
+}: Props) => {
+  const { getColumns } = useAnnouncementTable(actions);
+
+  const statusOptions = AnnouncementStatusOptions.map((option) => ({
+    value: option.label,
+    label: option.label,
+    color: AnnouncementStatusColor[option.value],
+  }));
+  const createAction = onCreate && (
+    <CommunicationCreateButton label="Announcement" onClick={onCreate} />
+  );
+  const page = Math.floor(criteria.skipCount / criteria.maxResultCount);
+  const lastPage = Math.max(0, Math.ceil((data?.totalCount ?? 0) / criteria.maxResultCount) - 1);
 
   return (
-    <Stack spacing={1.5} sx={{ flex: 1, minHeight: 0 }}>
-      <CustomTabs
-        aria-label="Announcement status"
-        variant="scrollable"
-        density="compact"
-        guardUnsavedChanges={false}
-        value={tabs.value}
-        onChange={tabs.onChange}
-        sx={{
-          borderRadius: 1.5,
-          border: 1,
-          borderColor: 'divider',
-        }}
-      >
-        {TABS.map((tab) => (
-          <Tab
-            key={tab.value}
-            label={
-              <Box display="flex" justifyContent="center" gap={1} alignItems="center">
-                {tab.label}
-                <Label color={(tab?.color as LabelColor) || 'default'}>{tab.count}</Label>
-              </Box>
-            }
-            value={tab.value}
-          />
-        ))}
-      </CustomTabs>
+    <Box
+      sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0, gap: 1 }}
+    >
+      <CommunicationListFilters label="Announcement filters" action={createAction}>
+        <CommunicationAcademicFilters
+          academicYearId={academicYearId}
+          scope={criteria.scope}
+          onChange={(scope) => onCriteriaChange({ scope, skipCount: 0 })}
+        />
+      </CommunicationListFilters>
+      <CommunicationStatusTabs
+        label="Announcement status"
+        loadingCounts={isLoading && !data}
+        value={criteria.status}
+        options={statusOptions.map((option) => ({
+          ...option,
+          count: data ? (data.counts[option.value] ?? 0) : undefined,
+        }))}
+        onChange={(status) => onCriteriaChange({ status, skipCount: 0 })}
+      />
 
       <CustomizableTable
-        tableId={`school-wise-announcement-table-${tabs.value}`}
-        isLoading={isLoading}
-        error={error}
+        tableId="school-wise-announcement-table"
+        tableTitle="Announcements"
+        wrapperProps={{ sx: { flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' } }}
+        tableContainerProps={{ sx: { height: 1 } }}
+        searchFieldProps={{
+          placeholder: 'Search',
+          inputProps: { 'aria-label': 'Search announcements' },
+        }}
+        isLoading={isLoading && !data}
+        isRefreshing={isLoading && Boolean(data)}
+        error={isLoading ? undefined : error}
         onRetry={onRetry}
         noDataText={
-          tabs.value === 'All'
-            ? 'No announcements for this academic year'
-            : 'No announcements with this status'
+          onCreate ? `No ${criteria.status.toLowerCase()} announcements` : 'Select an academic year'
         }
-        emptyAction={
-          tabs.value === 'All' && (
-            <Button size="small" onClick={() => setOpen(true)}>
-              Add announcement
-            </Button>
-          )
+        emptyAction={createAction}
+        externalFiltersActive={Boolean(criteria.scope.boardId)}
+        onClearCriteria={() =>
+          onCriteriaChange({
+            scope: {},
+            search: undefined,
+            skipCount: 0,
+          })
         }
-        columns={getColumns(tabs.value)}
-        data={tableData || []}
+        columns={getColumns()}
+        data={data?.items ?? []}
+        getRowKey={(row) => row.id}
+        getRowAction={(row) => ({
+          label: `View ${row.title}`,
+          onClick: () => onView(row as ISchoolWiseAnnouncement),
+        })}
+        serverSidePagination
+        serverSideFilter
+        filters={criteria.columnFilters ?? []}
+        onServerFilter={(columnFilters) => onCriteriaChange({ columnFilters, skipCount: 0 })}
+        serverSideSearch
+        totalCount={data?.totalCount ?? paginationTotal ?? 0}
+        page={data ? Math.min(page, lastPage) : page}
+        rowsPerPage={criteria.maxResultCount}
+        rowsPerPageOptions={[10, 25, 50, 100]}
+        defaultSearchTerm={criteria.search}
+        onServerPagination={(nextPage, pageSize) =>
+          onCriteriaChange({ maxResultCount: pageSize, skipCount: (nextPage - 1) * pageSize })
+        }
+        onServerSearch={(value) => {
+          const search = value.trim() || undefined;
+          if (search !== criteria.search) onCriteriaChange({ search, skipCount: 0 });
+        }}
       />
-    </Stack>
+    </Box>
   );
 };
 

@@ -5,7 +5,7 @@ import type {
   DashboardSectionState,
 } from 'src/redux/hr/hrOperationalDashboardApi';
 
-import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
+import { hrPaths, hrPermissions, hrAppraisalPermissions } from 'src/constants/hr-menus';
 
 export const dashboardPermissions = {
   view: hrPermissions.dashboardView,
@@ -18,8 +18,7 @@ export const dashboardPermissions = {
   payroll: `${hrPermissions.payroll.dashboard}.View`,
   openPayroll: `${hrPermissions.payroll.runPayroll}.View`,
   onboarding: `${hrPermissions.employee.onboarding}.View`,
-  appraisals: 'HR.PerformanceManagement.View',
-  legacyAppraisals: hrPermissions.professionalManagement,
+  appraisals: hrAppraisalPermissions.manage,
   addEmployees: `${hrPermissions.employee.list}.Add`,
   reports: hrPermissions.reportActions.view,
 } as const;

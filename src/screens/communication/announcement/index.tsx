@@ -2,9 +2,13 @@
 
 import type { RootState } from 'src/redux/store';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
+import type { AnnouncementWorklistQuery } from 'src/redux/communication/announcement/schoolWiseAnnouncement';
 
+import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Box, Card } from '@mui/material';
+import { hasGrantedPermission } from 'src/utils/permissions';
+import { AnnouncementStatusOptions } from 'src/enums/communication_announcement_status_type';
 
 import AnnouncementForm from './components/AnnouncementForm';
 import AnnouncementTable from './components/announcementTable';
@@ -13,18 +17,37 @@ import AnnouncementBreadcrumbs from './components/AnnouncementBreadcrumbs';
 import AnnouncementActionDialogs from './components/AnnouncementActionDialogs';
 import SchoolManagementViewDetails from './components/SchoolWiseDetails/SchoolManagementViewDetails';
 
-const AnnouncementWorkspace = () => {
-  const { state, dialogs, handlers } = useAnnouncementLogic();
+const AnnouncementWorkspace = ({
+  academicYearId,
+  academicYearName,
+}: {
+  academicYearId?: string;
+  academicYearName?: string;
+}) => {
+  const canDelete = useSelector((state: RootState) =>
+    hasGrantedPermission(state.auth.permissions, 'Communication.Announcements.Delete')
+  );
+  const [criteria, setCriteria] = useState<Omit<AnnouncementWorklistQuery, 'academicYearId'>>({
+    status: 'Draft',
+    scope: {},
+    skipCount: 0,
+    maxResultCount: 10,
+  });
+  const { state, dialogs, handlers } = useAnnouncementLogic(criteria);
+  const totalCount = state.announcementData?.totalCount;
+  const { skipCount, maxResultCount } = criteria;
+  useEffect(() => {
+    if (totalCount === undefined || skipCount === 0 || skipCount < totalCount) return;
+    const lastPage = Math.max(0, Math.ceil(totalCount / maxResultCount) - 1);
+    setCriteria((current) => ({ ...current, skipCount: lastPage * maxResultCount }));
+  }, [totalCount, skipCount, maxResultCount]);
 
   return (
-    <Box height="100%" display="flex" flexDirection="column">
+    <Box sx={{ height: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
       <AnnouncementBreadcrumbs
         open={state.open}
-        viewDialogValue={dialogs.viewDialog.value}
         editingAnnouncement={state.editingAnnouncement}
         onBackToDashboard={handlers.handleBackToDashboard}
-        onViewBack={handlers.handleViewBack}
-        onAddAnnouncement={handlers.handleCreate}
         onCloseDialog={handlers.handleCloseDialog}
       />
 
@@ -33,22 +56,35 @@ const AnnouncementWorkspace = () => {
           <AnnouncementForm
             initialValues={state.editingAnnouncement}
             isEdit={!!state.editingAnnouncement}
-            onClose={handlers.handleCloseDialog}
+            onClose={(result, saved) => {
+              if (
+                saved &&
+                result &&
+                AnnouncementStatusOptions.some(({ label }) => label === result.announcementStatus)
+              ) {
+                setCriteria((current) => ({
+                  ...current,
+                  status: result.announcementStatus,
+                  skipCount: 0,
+                }));
+              }
+              handlers.handleCloseDialog(null, saved);
+            }}
           />
-        </Card>
-      ) : dialogs.viewDialog.value ? (
-        <Card sx={{ flex: 1, minHeight: 0 }}>
-          <SchoolManagementViewDetails announcement={state.viewAnnouncement} />
         </Card>
       ) : (
         <AnnouncementTable
-          data={state.announcementData?.data}
+          academicYearId={academicYearId}
+          data={state.announcementData}
+          paginationTotal={state.previousAnnouncementData?.totalCount}
+          criteria={criteria}
+          onCriteriaChange={(changes) => setCriteria((current) => ({ ...current, ...changes }))}
           isLoading={state.isLoading}
           error={state.announcementError}
           onRetry={handlers.refetchAnnouncements}
-          setOpen={handlers.setOpen}
+          onCreate={academicYearId ? handlers.handleCreate : undefined}
           onEdit={handlers.handleEdit}
-          handleSwitchChange={handlers.handleSwitchChange}
+          canDelete={canDelete}
           onDelete={handlers.handleDeleteClick}
           onRemove={handlers.handleRemoveClick}
           onView={handlers.handleViewClick}
@@ -56,6 +92,12 @@ const AnnouncementWorkspace = () => {
         />
       )}
 
+      <SchoolManagementViewDetails
+        open={dialogs.viewDialog.value}
+        announcement={state.viewAnnouncement}
+        academicYearName={academicYearName}
+        onClose={handlers.handleViewBack}
+      />
       <AnnouncementActionDialogs
         deleteDialog={dialogs.deleteDialog}
         publishModal={dialogs.publishModal}
@@ -66,6 +108,7 @@ const AnnouncementWorkspace = () => {
         isDeleteLoading={state.isDeleteLoading}
         isPublishLoading={state.isPublishLoading}
         onDeleteCommit={handlers.handleDeleteCommit}
+        onRemoveCommit={handlers.handleRemoveCommit}
         onPublishCommit={handlers.handlePublishCommit}
         onCloseDeleteDialog={handlers.handleCloseDialog}
         onClosePublishDialog={handlers.handleCloseDialog}
@@ -77,8 +120,10 @@ const AnnouncementWorkspace = () => {
 };
 
 const Announcement = (_props: TabComponentType) => {
-  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
-  return <AnnouncementWorkspace key={academicYearId} />;
+  const year = useSelector((state: RootState) => state.globalState.currentYear);
+  return (
+    <AnnouncementWorkspace key={year?.id} academicYearId={year?.id} academicYearName={year?.name} />
+  );
 };
 
 export default Announcement;

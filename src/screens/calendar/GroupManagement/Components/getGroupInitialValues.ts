@@ -8,7 +8,8 @@ const toSelectedStudent = (student: any) => ({
     [student.firstName, student.middleName, student.lastName].filter(Boolean).join(' '),
   standardName: student.standardName,
   divisionName: student.divisionName,
-  identifier: student.rollNo?.toString() || student.grNo?.toString(),
+  identifier: student.grNumber || student.grNo?.toString(),
+  rollNumber: student.rollNo?.toString(),
   status: student.status,
 });
 
@@ -58,6 +59,8 @@ export const getGroupInitialValues = (initialValues: any): any => ({
   id: initialValues?.id || '',
   name: initialValues?.name || initialValues?.groupName || '',
   description: initialValues?.description || '',
+  excludedStudentIds: initialValues?.excludedStudentIds ?? [],
+  excludedEmployeeIds: initialValues?.excludedEmployeeIds ?? [],
   ruleBased: {
     academicRules:
       initialValues?.ruleBased?.academicRules || initialValues?.ruleBased?.academicSelection || [],

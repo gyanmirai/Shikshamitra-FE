@@ -16,11 +16,12 @@ import { NotificationFinanceRecordAction } from './notification-finance-record-a
 
 const academicReportDownload = /^\/api\/academic-reports\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/download$/i;
 
-export function NotificationInboxRow({ item, owner, attention, onOpen }: {
+export function NotificationInboxRow({ item, owner, attention, onOpen, onOpenDocuments }: {
   item: NotificationInboxItem;
   owner: string;
   attention?: boolean;
   onOpen: () => void;
+  onOpenDocuments?: (id: string) => void;
 }) {
   const contentId = useId();
   const titleButton = useRef<HTMLButtonElement>(null);
@@ -34,6 +35,7 @@ export function NotificationInboxRow({ item, owner, attention, onOpen }: {
   const mustAcknowledge = item.requiresAcknowledgement && !acknowledgedAt;
   const { title, message, isLessonPlan, link } = presentNotification(item);
   const studentAction = studentNotificationAction(item, link);
+  const documentsLink = item.hasAnnouncementDocuments ? link : null;
   const isReportDownload = !studentAction && link !== null && academicReportDownload.test(link);
   const hasSummaryActions = item.requiresReview || mustAcknowledge || isReportDownload || acknowledgedAt;
 
@@ -107,6 +109,16 @@ export function NotificationInboxRow({ item, owner, attention, onOpen }: {
             {acknowledgedAt && <Label color="success" sx={{ alignSelf: 'center' }}>Acknowledged</Label>}
           </Stack>
         )}
+        {documentsLink && (
+          <Button size="small" color="primary" component="a" href={documentsLink} sx={{ mt: 0.5, px: 0 }}
+            onClick={(event) => {
+              if (!onOpenDocuments || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              onOpenDocuments(item.id);
+            }}>
+            View documents
+          </Button>
+        )}
         {studentAction?.kind === 'record' && (
           <NotificationStudentRecordAction key={owner} owner={owner} id={item.id} label={studentAction.label} />
         )}
@@ -122,7 +134,7 @@ export function NotificationInboxRow({ item, owner, attention, onOpen }: {
         <Box id={contentId} hidden={!expanded} sx={expanded ? { pb: 0.25 } : undefined}>
           {message && <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message}</Typography>}
           <Stack direction="row" flexWrap="wrap" gap={0.75} sx={{ mt: 0.5 }}>
-            {link && !isReportDownload && !studentAction && (
+            {link && !documentsLink && !isReportDownload && !studentAction && (
               <Button size="small" LinkComponent={Link} href={link} onClick={onOpen}>Open record</Button>
             )}
             {!readAt && <Button size="small" disabled={mutation.isLoading} onClick={() => changeItem('read')}>Mark as read</Button>}

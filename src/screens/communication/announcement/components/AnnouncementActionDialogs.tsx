@@ -1,12 +1,17 @@
 import dayjs from 'dayjs';
-import { LoadingButton } from '@mui/lab';
-import { Box, Typography } from '@mui/material';
+import { useEffect, useMemo } from 'react';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import CustomDialog from 'src/components/customDialog';
+import { Alert, Box, Button, Typography } from '@mui/material';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { CommunicationChannelType } from 'src/redux/communication/communicationTypes';
+import { usePreviewAnnouncementMutation } from 'src/redux/communication/announcement/schoolWiseAnnouncement';
 
+import EmailAudienceNotice from '../../components/EmailAudienceNotice';
 import AnnouncementRemoveReasonForm from '../removePublishForm';
+import { announcementPreviewRequest } from '../announcementPreviewRequest';
 
 import type { ISchoolWiseAnnouncement } from '../type';
 
@@ -31,6 +36,7 @@ interface Props {
   isDeleteLoading: boolean;
   isPublishLoading: boolean;
   onDeleteCommit: () => void;
+  onRemoveCommit: (reason: string) => Promise<void>;
   onPublishCommit: () => void;
   onCloseRemoveDialog: () => void; // Specific handler for remove dialog close
   onCloseDeleteDialog: () => void; // Specific handler for delete dialog close
@@ -44,22 +50,39 @@ export default function AnnouncementActionDialogs({
   confirmDialog,
   editingAnnouncement,
   publishingAnnouncement,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   removeAnnouncement,
   isDeleteLoading,
   isPublishLoading,
   onDeleteCommit,
+  onRemoveCommit,
   onPublishCommit,
   onCloseRemoveDialog,
   onCloseDeleteDialog,
   onClosePublishDialog,
   onCloseGlobal,
 }: Props) {
+  const [preview, { data, isError, isLoading, originalArgs }] = usePreviewAnnouncementMutation();
+  const emailRequest = useMemo(() => {
+    if (!publishModal.value || !publishingAnnouncement) return null;
+    const request = announcementPreviewRequest(
+      publishingAnnouncement,
+      publishingAnnouncement.academicYearId
+    );
+    return request?.channels.includes(CommunicationChannelType.Email) ? request : null;
+  }, [publishModal.value, publishingAnnouncement]);
+  const currentPreview = originalArgs === emailRequest ? data : undefined;
+  useEffect(() => {
+    if (!emailRequest) return undefined;
+    const check = preview(emailRequest);
+    return () => check.abort();
+  }, [emailRequest, preview]);
+
   return (
     <>
       <ConfirmDialog
         open={deleteDialog.value}
         onClose={onCloseDeleteDialog}
+        disableCancel={isDeleteLoading}
         title="Delete"
         content={
           <>
@@ -68,15 +91,15 @@ export default function AnnouncementActionDialogs({
           </>
         }
         action={
-          <LoadingButton
-            loading={isDeleteLoading}
+          <Button
             variant="contained"
             color="error"
             size="small"
+            loading={isDeleteLoading}
             onClick={onDeleteCommit}
           >
-            Yes
-          </LoadingButton>
+            Delete
+          </Button>
         }
       />
 
@@ -84,6 +107,7 @@ export default function AnnouncementActionDialogs({
         icon="success"
         open={publishModal.value}
         onClose={onClosePublishDialog}
+        disableCancel={isPublishLoading}
         title="Publish"
         content={
           <>
@@ -106,18 +130,46 @@ export default function AnnouncementActionDialogs({
                 </Typography>
               </>
             )}
+            {emailRequest && (
+              <Box sx={{ mt: 1 }}>
+                {currentPreview?.email && <EmailAudienceNotice {...currentPreview.email} />}
+                {currentPreview && !currentPreview.canSchedule && (
+                  <Alert severity="error">
+                    {currentPreview.issues.join(' ') ||
+                      'Review the audience and delivery channels before publishing.'}
+                  </Alert>
+                )}
+                {isError && originalArgs === emailRequest && (
+                  <Alert
+                    severity="error"
+                    action={
+                      <Button size="small" onClick={() => preview(emailRequest)}>
+                        Retry
+                      </Button>
+                    }
+                  >
+                    Could not check email recipients.
+                  </Alert>
+                )}
+                {isLoading && <Typography role="status">Checking email recipients…</Typography>}
+              </Box>
+            )}
           </>
         }
         action={
-          <LoadingButton
-            loading={isPublishLoading}
+          <Button
+            type="button"
             variant="contained"
-            color="error"
+            color="inherit"
             size="small"
+            startIcon={<Iconify icon={GlobalIcons.publish} width={18} />}
+            disabled={Boolean(emailRequest && !currentPreview?.canSchedule)}
+            loading={isPublishLoading}
+            loadingPosition="start"
             onClick={onPublishCommit}
           >
-            Yes
-          </LoadingButton>
+            Publish
+          </Button>
         }
       />
 
@@ -125,12 +177,12 @@ export default function AnnouncementActionDialogs({
         open={confirmDialog.value}
         title={
           <Box display="flex" flexDirection="row" gap={1} alignItems="center">
-            <Typography variant="h5">Remove Annnouncement</Typography>
+            <Typography variant="h5">Remove announcement</Typography>
             <CustomTooltip
               arrow
               placement="right"
               sx={{ textAlign: 'justify' }}
-              title="Remove announcement from the system. This action will permanently delete the announcement and it will no longer be visible to users."
+              title="The announcement moves to Deleted and is removed from recipient inboxes."
             >
               <Iconify icon="lucide:info" sx={{ cursor: 'pointer' }} color="info.main" />
             </CustomTooltip>
@@ -139,7 +191,14 @@ export default function AnnouncementActionDialogs({
         handleClose={onCloseRemoveDialog}
         maxWidth="xs"
       >
-        <AnnouncementRemoveReasonForm onClose={onCloseGlobal} />
+        {removeAnnouncement && (
+          <AnnouncementRemoveReasonForm
+            key={removeAnnouncement.id}
+            title={removeAnnouncement.title}
+            onClose={onCloseGlobal}
+            onRemove={onRemoveCommit}
+          />
+        )}
       </CustomDialog>
     </>
   );

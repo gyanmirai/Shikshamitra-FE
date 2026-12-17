@@ -101,6 +101,25 @@ export function resetFixture(scenario?: 'statuses' | 'selection' | 'settled' | '
     ledger = [{ ...ledger[0], items: [principal], totalDue: 20000 }];
     charges = [{ ...charges[0], amount: 60600, pendingAmount: 60600 }];
   }
+  if (scenario === 'receipt-combined' && new URLSearchParams(window.location.search).has('mixedInstallments')) {
+    const first = {
+      ...ledger[0].items[0], installmentLabel: 'Apr 2026 – Sep 2026',
+      dueDate: '2026-09-05', total: 6000, paid: 2000, due: 4000, status: 4,
+    };
+    const second = {
+      ...first, dueFeeId: 'tuition-1', installmentLabel: 'Oct 2026 – Mar 2027',
+      dueDate: '2027-03-05', paid: 0, due: 6000, status: 0,
+    };
+    ledger = [
+      { month: 8, year: 2026, items: [first], totalDue: first.due },
+      { month: 2, year: 2027, items: [second], totalDue: second.due },
+    ];
+    charges = [{
+      chargeId: 'annual-day', sourceId: 'annual-day', sourceType: 'Charge',
+      name: 'Annual Day Participation', isSystemGenerated: false, dueDate: '2026-10-12',
+      amount: 500, paidAmount: 0, pendingAmount: 500, waivedAmount: 0, canWaive: true, status: 0,
+    }];
+  }
   if (scenario === 'waiver-full' || scenario === 'waiver-partial' || scenario === 'waiver-mixed') {
     const fullyWaived: ChargeDetail = {
       ...charges[0], chargeId: 'waived-manual-charge', sourceId: 'waived-manual-charge',

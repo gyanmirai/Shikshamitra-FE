@@ -1,7 +1,7 @@
 import type { BoxProps } from '@mui/material';
 import type { ReactNode, DragEvent, ChangeEvent } from 'react';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Close } from '@mui/icons-material';
 import { GlobalIcons } from 'src/utils/icons';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -25,6 +25,7 @@ import { Iconify } from '../iconify';
 import { shikshaMitraToast } from '../toast';
 import CustomTooltip from '../custom-tooltip';
 import { FileThumbnail } from '../file-thumbnail';
+import { fetchProtectedPreview } from '../preview-document/fetch-protected-preview';
 
 const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'application/pdf'];
 
@@ -44,6 +45,8 @@ interface FileUploaderProps<T extends boolean = true> {
     ? (files: (File | FileData)[]) => void
     : (files: File | FileData) => void;
   onPreview?: (file: File | FileData) => void;
+  loadFile?: (file: FileData, signal?: AbortSignal) => Promise<Blob>;
+  validateFile?: (file: File) => string | undefined;
   onReject?: (message: string) => void;
   showRejectionToast?: boolean;
   formatFileSize?: (bytes: number) => string;
@@ -58,6 +61,7 @@ interface FileUploaderProps<T extends boolean = true> {
   loading?: boolean;
   disabled?: boolean;
   hideDropzone?: boolean;
+  readOnly?: boolean;
   accept?: string;
   maxFileSizeMb?: number;
   showPreview?: boolean;
@@ -75,7 +79,7 @@ const getAbsoluteFileUrl = (url: string) => {
     return url;
   }
 
-  const apiRoot = process.env.NEXT_PUBLIC_API_URL || '';
+  const apiRoot = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/$/, '');
 
   // If the url is already prefixed with /api/files/ or api/files/
   if (url.includes('/api/files/')) {
@@ -112,6 +116,17 @@ const getFileType = (fileUrl: string): string => {
     return `image/${extension === 'jpg' ? 'jpeg' : extension}`;
   }
   return '';
+};
+
+const isStoredApiFile = (url: string) => {
+  try {
+    const origin = window.location.origin;
+    const apiOrigin = new URL(process.env.NEXT_PUBLIC_API_URL || origin, origin).origin;
+    const fileUrl = new URL(url, origin);
+    return fileUrl.origin === apiOrigin && fileUrl.pathname.startsWith('/api/files/');
+  } catch {
+    return false;
+  }
 };
 
 const getAuthenticatedDownloadOptions = async (url: string): Promise<RequestInit> => {
@@ -163,6 +178,8 @@ const FileUploader = <T extends boolean = true>({
   secondaryText = '',
   onChange,
   onPreview,
+  loadFile,
+  validateFile,
   onReject,
   showRejectionToast = true,
   formatFileSize = (bytes) => `${(bytes / (1024 * 1024)).toFixed(2)} MB`,
@@ -177,6 +194,7 @@ const FileUploader = <T extends boolean = true>({
   loading = false,
   disabled = false,
   hideDropzone = false,
+  readOnly = false,
   accept,
   maxFileSizeMb = 5,
   showPreview = true,
@@ -189,9 +207,48 @@ const FileUploader = <T extends boolean = true>({
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const viewDialog = useBoolean();
   const [previewFile, setPreviewFile] = useState<File | FileData | null>(null);
+  const [preview, setPreview] = useState<{ url: string; type: string } | null>(null);
+  const [previewError, setPreviewError] = useState(false);
   const [showAllDialog, setShowAllDialog] = useState<boolean>(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const errorId = React.useId();
+
+  useEffect(() => {
+    if (!previewFile) return undefined;
+
+    const controller = new AbortController();
+    let objectUrl: string | undefined;
+    const load = async () => {
+      try {
+        const source =
+          previewFile instanceof File
+            ? ''
+            : previewFile.base64 || previewFile.url || previewFile.filePath;
+        let content: Blob | null = null;
+        if (previewFile instanceof File) {
+          content = previewFile;
+        } else if (loadFile) {
+          content = await loadFile(previewFile, controller.signal);
+        } else if (!source) {
+          throw new Error('Missing file URL');
+        } else if (isStoredApiFile(source)) {
+          content = await fetchProtectedPreview(source, controller.signal);
+        }
+        if (controller.signal.aborted) return;
+        if (content) objectUrl = URL.createObjectURL(content);
+        const url = objectUrl || source || '';
+        const type = content?.type || previewFile.type || getFileType(previewFile.name);
+        setPreview({ url, type });
+      } catch {
+        if (!controller.signal.aborted) setPreviewError(true);
+      }
+    };
+    load();
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [previewFile, loadFile]);
 
   /**
    * Memoization Justification:
@@ -210,6 +267,8 @@ const FileUploader = <T extends boolean = true>({
     if (onPreview) {
       onPreview(file);
     } else {
+      setPreview(null);
+      setPreviewError(false);
       setPreviewFile(file);
     }
   };
@@ -229,18 +288,22 @@ const FileUploader = <T extends boolean = true>({
       const existingFiles = (value || []) as (File | FileData)[];
       const newFiles = Array.isArray(newFile) ? newFile : [newFile];
       let oversized = false;
-      let invalidType = false;
+      let validationError: string | undefined;
       const filteredFiles = newFiles.filter((file: File | FileData) => {
         const size = file instanceof File ? file.size : (file?.size ?? 0);
         if (size > maxSizeInBytes) {
           oversized = true;
           return false;
         }
-        if (file instanceof File && !allowedTypes.includes(file.type)) {
-          invalidType = true;
-          return false;
+        if (file instanceof File) {
+          const message = validateFile
+            ? validateFile(file)
+            : allowedTypes.includes(file.type)
+              ? undefined
+              : 'Select a PDF, JPG, JPEG or PNG file.';
+          validationError ??= message;
+          return !message;
         }
-        if (file instanceof File) return true;
         if (file.type) return allowedTypes.includes(file.type);
         if (file.base64) {
           const mimeType = file.base64.split(';')[0].split(':')[1];
@@ -253,8 +316,8 @@ const FileUploader = <T extends boolean = true>({
       if (oversized) {
         if (showRejectionToast) shikshaMitraToast.error({ message: sizeError });
         onReject?.(sizeError);
-      } else if (invalidType) {
-        onReject?.('Select a PDF, JPG, JPEG or PNG file.');
+      } else if (validationError) {
+        onReject?.(validationError);
       }
     } else {
       let size = 0;
@@ -271,6 +334,11 @@ const FileUploader = <T extends boolean = true>({
         onReject?.(sizeError);
         return;
       }
+      const validationError = newFile instanceof File ? validateFile?.(newFile) : undefined;
+      if (validationError) {
+        onReject?.(validationError);
+        return;
+      }
       onChange(newFile as any);
     }
   };
@@ -285,20 +353,24 @@ const FileUploader = <T extends boolean = true>({
   };
 
   const downloadFile = async (file: File | FileData) => {
+    const resolve = !(file instanceof File) && loadFile ? () => loadFile(file) : undefined;
     let url: string;
     if (file instanceof File) {
       url = URL.createObjectURL(file);
     } else if (file.base64) {
       url = file.base64;
-    } else if (file.url) {
-      ({ url } = file);
+    } else if (file.url || file.filePath) {
+      url = file.url || file.filePath || '';
+    } else if (resolve) {
+      url = '';
     } else {
       console.error('Invalid file format for download');
       return;
     }
 
+    const protectedFile = isStoredApiFile(url);
     try {
-      if (url.startsWith('blob:') || url.startsWith('data:')) {
+      if (!resolve && (url.startsWith('blob:') || url.startsWith('data:'))) {
         const a = document.createElement('a');
         a.href = url;
         a.download = file.name;
@@ -306,9 +378,16 @@ const FileUploader = <T extends boolean = true>({
         a.click();
         document.body.removeChild(a);
       } else {
-        const response = await fetch(url, await getAuthenticatedDownloadOptions(url));
-        if (!response.ok) throw new Error('Network response was not ok');
-        const blob = await response.blob();
+        let blob: Blob;
+        if (resolve) {
+          blob = await resolve();
+        } else if (protectedFile) {
+          blob = await fetchProtectedPreview(url, new AbortController().signal);
+        } else {
+          const response = await fetch(url, await getAuthenticatedDownloadOptions(url));
+          if (!response.ok) throw new Error('Network response was not ok');
+          blob = await response.blob();
+        }
         const blobUrl = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = blobUrl;
@@ -316,11 +395,15 @@ const FileUploader = <T extends boolean = true>({
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        URL.revokeObjectURL(blobUrl);
+        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
       }
     } catch (err) {
-      console.warn('Failed to download file via fetch, opening in new tab as fallback:', err);
-      window.open(url, '_blank');
+      if (resolve || protectedFile) {
+        shikshaMitraToast.error({ message: 'The file could not be downloaded.' });
+      } else {
+        console.warn('Failed to download file via fetch, opening in new tab as fallback:', err);
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
     } finally {
       if (file instanceof File) window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
@@ -366,7 +449,7 @@ const FileUploader = <T extends boolean = true>({
 
       <Box sx={{ display: 'flex', alignItems: 'center' }}>
         <FileThumbnail
-          file={file instanceof File ? file : file?.url || file?.filePath || ''}
+          file={file instanceof File ? file : file?.url || file?.filePath || file?.name || ''}
           sx={{ height: 25, width: 25 }}
         />
         <Box sx={{ ml: 1.5, flex: 1, minWidth: 0 }}>
@@ -411,17 +494,19 @@ const FileUploader = <T extends boolean = true>({
               <Iconify icon={GlobalIcons.download} sx={{ width: 16, height: 16 }} />
             </IconButton>
           </CustomTooltip>
-          <CustomTooltip title="Remove">
-            <IconButton
-              size="small"
-              aria-label={`Remove ${file.name}`}
-              onClick={() => removeFile(i)}
-              disabled={isDisabled}
-              sx={{ color: 'error.main' }}
-            >
-              <Iconify icon={GlobalIcons.delete} sx={{ width: 16, height: 16 }} />
-            </IconButton>
-          </CustomTooltip>
+          {!readOnly && (
+            <CustomTooltip title="Remove">
+              <IconButton
+                size="small"
+                aria-label={`Remove ${file.name}`}
+                onClick={() => removeFile(i)}
+                disabled={isDisabled}
+                sx={{ color: 'error.main' }}
+              >
+                <Iconify icon={GlobalIcons.delete} sx={{ width: 16, height: 16 }} />
+              </IconButton>
+            </CustomTooltip>
+          )}
         </Box>
       </Box>
       {renderFileDetails?.(file)}
@@ -433,7 +518,7 @@ const FileUploader = <T extends boolean = true>({
 
   return (
     <Box sx={{ height: '100%', ...parentSx }} {...remainingProps}>
-      {!hideDropzone && (
+      {!hideDropzone && !readOnly && (
         <Box
           onDrop={handleDrop}
           onDragOver={(e) => e.preventDefault()}
@@ -568,43 +653,31 @@ const FileUploader = <T extends boolean = true>({
           {previewFile?.name}
           <IconButton
             onClick={() => setPreviewFile(null)}
+            aria-label="Close file preview"
             sx={{ position: 'absolute', right: 8, top: 8 }}
           >
             <Close />
           </IconButton>
         </DialogTitle>
         <DialogContent dividers>
-          {(() => {
-            let previewUrl = '';
-            if (previewFile instanceof File) {
-              previewUrl = URL.createObjectURL(previewFile);
-            } else if (previewFile?.base64) {
-              previewUrl = previewFile.base64;
-            } else if (previewFile?.url) {
-              previewUrl = previewFile.url;
-            }
-
-            const fileType = previewFile instanceof File ? previewFile.type : previewFile?.type;
-
-            if (fileType?.startsWith('image/')) {
-              return (
-                <img
-                  src={previewUrl}
-                  alt={previewFile?.name}
-                  style={{ width: '100%', objectFit: 'cover' }}
-                  onLoad={() => {
-                    if (previewFile instanceof File) {
-                      URL.revokeObjectURL(previewUrl);
-                    }
-                  }}
-                />
-              );
-            }
-            if (fileType === 'application/pdf') {
-              return <embed src={previewUrl} type="application/pdf" width="100%" height="600px" />;
-            }
-            return <Typography>Unsupported file type</Typography>;
-          })()}
+          {previewError ? (
+            <Typography role="alert" color="error">
+              Unable to load the file preview.
+            </Typography>
+          ) : !preview ? (
+            <CircularProgress size={24} aria-label="Loading file preview" />
+          ) : preview.type.startsWith('image/') ? (
+            <img
+              src={preview.url}
+              alt={previewFile?.name}
+              style={{ width: '100%', objectFit: 'cover' }}
+              onError={() => setPreviewError(true)}
+            />
+          ) : preview.type === 'application/pdf' ? (
+            <embed src={preview.url} type="application/pdf" width="100%" height="600px" />
+          ) : (
+            <Typography>Use Download to open this file.</Typography>
+          )}
         </DialogContent>
       </Dialog>
 

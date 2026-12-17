@@ -258,10 +258,10 @@ it('removes retired receipt fields and validates monetary bounds', () => {
   expect(structureCandidate({ receiptBookId: 'legacy' } as any)).not.toHaveProperty(
     'receiptBookId'
   );
-  [NaN, Infinity, -1, 1.234, 10000000000].forEach((amount) =>
+  [NaN, Infinity, 0, -1, 1.234, 10000000000].forEach((amount) =>
     expect(amountError(amount)).not.toBe('')
   );
-  [0, 1.23, 9999999999.99].forEach((amount) => expect(amountError(amount)).toBe(''));
+  [0.01, 1.23, 9999999999.99].forEach((amount) => expect(amountError(amount)).toBe(''));
 });
 
 it('explains duplicate names without exposing an internal error code', () => {
@@ -273,7 +273,7 @@ it('explains duplicate names without exposing an internal error code', () => {
 it('requires an entered amount without converting a blank into a free fee', () => {
   expect(amountError('')).toContain('Enter the total fee');
   expect(amountError('  ')).toContain('Enter the total fee');
-  expect(amountError('0')).toBe('');
+  expect(amountError('0')).toContain('greater than zero');
   expect(amountError('90.25')).toBe('');
   expect(amountError('invalid')).not.toBe('');
 });

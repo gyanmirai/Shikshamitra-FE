@@ -623,7 +623,7 @@ const StudentConcessionTable: React.FC<StudentConcessionTableProps> = ({
               aria-label="Add concession request"
               onClick={onAddConcession}
             >
-              Request
+              Add Concession Request
             </Button>
           ) : undefined
         }

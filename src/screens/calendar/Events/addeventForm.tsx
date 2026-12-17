@@ -112,7 +112,10 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
     }
   };
   const typeOptions: EventTypeOption[] = eventTypeData?.items ?? [];
-  const defaultType = isEdit ? undefined : typeOptions.find((option) => option.isDefault);
+  const defaultType = isEdit
+    ? undefined
+    : typeOptions.find((option) => option.isDefault && !option.isMeeting) ??
+      typeOptions.find((option) => option.isDefault);
   const savedType = isEdit ? eventData?.eventType : undefined;
   const selectableTypes =
     savedType?.id && !typeOptions.some((option) => option.id === savedType.id)

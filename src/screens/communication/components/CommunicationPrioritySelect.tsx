@@ -16,6 +16,7 @@ interface Props {
   loading: boolean;
   error?: boolean;
   helperText?: string;
+  required?: boolean;
   testId?: string;
 }
 
@@ -27,6 +28,7 @@ export default function CommunicationPrioritySelect({
   loading,
   error,
   helperText,
+  required,
   testId,
 }: Props) {
   const activeOption = value && options.find((option) => option.id === value.id);
@@ -67,6 +69,7 @@ export default function CommunicationPrioritySelect({
         <TextField
           {...params}
           label="Priority"
+          required={required}
           size="small"
           error={error}
           helperText={helperText}

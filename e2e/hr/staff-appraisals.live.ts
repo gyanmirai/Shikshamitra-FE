@@ -30,6 +30,8 @@ async function login(page: Page, username: string) {
       return response.ok() && Boolean((await response.json())?.accessToken);
     })
     .toBe(true);
+  // Wait for the sign-in redirect before opening a protected workspace.
+  await page.waitForURL((url) => url.pathname === '/dashboard');
 }
 
 async function openReview(page: Page, cycle: string) {
@@ -62,7 +64,7 @@ async function score(page: Page, value: number, evidence: string) {
   await page.getByRole('textbox', { name: 'Evidence' }).fill(evidence);
 }
 
-async function launch(manager: Page, cycle: string) {
+async function launch(manager: Page, cycle: string, peer?: string) {
   const api = localOrigin('E2E_API_URL');
   const staffName = setting('E2E_APPRAISAL_STAFF');
   const reviewerName = setting('E2E_APPRAISAL_REVIEWER');
@@ -79,6 +81,23 @@ async function launch(manager: Page, cycle: string) {
   await manager.getByRole('combobox', { name: 'Reviewer' }).fill(reviewerName);
   await manager.getByRole('option', { name: reviewerName }).click();
   await manager.getByRole('button', { name: 'Add assignment' }).click();
+  if (peer) {
+    await manager.getByRole('combobox', { name: 'Approval levels' }).click();
+    await manager.getByRole('option', { name: /2 levels/ }).click();
+    await manager.getByRole('button', { name: /Feedback contributors for/ }).click();
+    await manager.getByRole('combobox', { name: 'Add contributor' }).fill(peer);
+    await manager.getByRole('option', { name: peer }).click();
+    await manager.getByRole('button', { name: 'School rubric library' }).click();
+    await manager.getByLabel('New rubric name').fill(cycle);
+    const saved = manager.waitForResponse(
+      (r) => r.request().method() === 'POST' && r.url().endsWith('/rubrics')
+    );
+    await manager.getByRole('button', { name: 'Save rubric' }).click();
+    expect((await saved).status()).toBe(200);
+    await manager
+      .getByLabel('End date')
+      .fill(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date()));
+  }
   await submit(manager, 'Launch cycle', 'cycles');
 }
 
@@ -201,5 +220,72 @@ test('reassignment invalidates a stale reflection and the replacement review can
     await expect(staff.getByRole('button', { name: 'Acknowledge', exact: true })).toHaveCount(0);
   } finally {
     await Promise.all([manager, staff, reviewer, replacement].map((page) => page.close()));
+  }
+});
+
+test('peer input, two decisions, improvement plan and final reporting', async ({
+  browser,
+  baseURL,
+}) => {
+  expect(baseURL).toBe(localOrigin('E2E_BASE_URL'));
+  const cycle = `Development ${randomUUID()}`;
+  const peer = setting('E2E_APPRAISAL_ALTERNATE');
+  const [manager, staff, reviewer, contributor, approver] = await Promise.all(
+    [1440, 390, 768, 1280, 1280].map((width) =>
+      browser.newPage({ baseURL, viewport: { width, height: 900 } })
+    )
+  );
+  try {
+    await launch(manager, cycle, peer);
+    await login(contributor, peer);
+    await contributor.goto(workspace);
+    await contributor.getByRole('textbox', { name: 'Search staff or cycle' }).fill(cycle);
+    await contributor.getByText(cycle, { exact: true }).click();
+    await contributor.getByRole('textbox', { name: 'Strengths' }).fill('Peer observation');
+    await contributor.getByRole('textbox', { name: 'Suggestions' }).fill('Try a second example');
+    await expect(contributor.getByText('Review History')).toHaveCount(0);
+    await submit(contributor, 'Submit feedback', 'contribute');
+    await login(staff, setting('E2E_APPRAISAL_STAFF'));
+    await staff.goto(workspace);
+    await staff.getByRole('button', { name: 'Open notifications' }).click();
+    await expect(staff.getByText(/Appraisal actions for/)).toBeVisible();
+    await openReview(staff, cycle);
+    await staff.getByRole('textbox', { name: 'Reflection' }).fill('Taught two examples');
+    await submit(staff, 'Submit reflection', 'reflect');
+    await login(reviewer, setting('E2E_APPRAISAL_REVIEWER'));
+    await openReview(reviewer, cycle);
+    await expect(reviewer.getByText(/Peer observation/).first()).toBeVisible();
+    await score(reviewer, 4, 'Lesson evidence');
+    await reviewer.getByRole('textbox', { name: 'Feedback' }).fill('Clear examples');
+    await reviewer.getByRole('textbox', { name: 'Development plan' }).fill('Coaching');
+    await reviewer.getByRole('checkbox', { name: 'Track an improvement plan' }).check();
+    await reviewer.getByLabel('Objective').fill('Pair tasks');
+    await reviewer.getByLabel('Success measure').fill('Two tasks per week');
+    await reviewer.getByLabel('School support').fill('Mentor');
+    await reviewer.getByLabel('Target date').fill('2099-01-02');
+    await submit(reviewer, 'Submit review', 'review');
+    await login(approver, setting('E2E_APPRAISAL_RESOLVER'));
+    await openReview(approver, cycle);
+    await approver.getByLabel('Approval note').fill('Evidence checked');
+    await submit(approver, 'Approve level', 'approve');
+    await openReview(manager, cycle);
+    await submit(manager, 'Publish', 'publish');
+    await openReview(staff, cycle);
+    await expect(staff.getByRole('button', { name: 'Print evaluation' })).toBeVisible();
+    await submit(staff, 'Acknowledge', 'respond');
+    await openReview(reviewer, cycle);
+    await reviewer.getByLabel('Progress note').fill('Plan delivered');
+    await reviewer.getByRole('checkbox', { name: 'Mark improvement plan complete' }).check();
+    await submit(reviewer, 'Record follow-up', 'follow-up');
+    await manager.goto(workspace);
+    await manager.getByRole('button', { name: 'Reports', exact: true }).click();
+    await expect(manager.getByRole('table', { name: 'Cycle' }).getByText(cycle)).toBeVisible();
+    const download = manager.waitForEvent('download');
+    await manager.getByRole('button', { name: 'Download CSV' }).click();
+    expect((await download).suggestedFilename()).toBe('appraisal-report.csv');
+  } finally {
+    await Promise.all(
+      [manager, staff, reviewer, contributor, approver].map((page) => page.close())
+    );
   }
 });

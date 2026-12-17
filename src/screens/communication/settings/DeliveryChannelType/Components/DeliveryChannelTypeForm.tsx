@@ -143,7 +143,7 @@ const DeliveryChannelForm: React.FC<IProviderSettingFormProps> = ({ onClose, edi
     },
   });
 
-  const isSubmitting = isCreating || isUpdating;
+  const isSubmitting = formik.isSubmitting || isCreating || isUpdating;
   const metaWhatsApp = isMetaWhatsAppProvider(formik.values);
   const metaCredentialsRequired = metaWhatsApp && enabledProvider(formik.values);
   const secretReferenceError = formik.touched.secretReference && formik.errors.secretReference;
@@ -360,6 +360,7 @@ const DeliveryChannelForm: React.FC<IProviderSettingFormProps> = ({ onClose, edi
           onClick={() => onClose(null, false)}
           variant="outlined"
           size="small"
+          disabled={isSubmitting}
         >
           Cancel
         </Button>
@@ -374,7 +375,8 @@ const DeliveryChannelForm: React.FC<IProviderSettingFormProps> = ({ onClose, edi
           type="submit"
           variant="contained"
           size="small"
-          disabled={isSubmitting}
+          loading={isSubmitting}
+          loadingPosition="start"
           onClick={(e: any) => formik.handleSubmit(e)}
         >
           {editData ? 'Update' : 'Submit'}

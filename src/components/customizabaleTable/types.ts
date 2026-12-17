@@ -106,6 +106,7 @@ export interface ICustomizableTableProps {
   onExport?: (request: TableExportRequest) => Promise<void>;
   exportFormats?: TableExportFormat[];
   exportBusy?: boolean;
+  exportBusyIndicator?: 'spinner' | 'skeleton';
   exportDisabled?: boolean;
   showColumns?: boolean;
   columnsControl?: ReactNode;

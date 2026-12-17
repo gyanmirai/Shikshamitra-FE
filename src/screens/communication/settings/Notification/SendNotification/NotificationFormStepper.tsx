@@ -60,6 +60,7 @@ const NotificationFormStepper = ({ onBack }: NotificationFormStepperProps) => {
             initialValues={getInitialNotificationData()}
             steps={STEPS}
             activeStep={activeStep}
+            groupFooterActions
             validateOnChange
             handleBack={handleBack}
             validationSchema={
