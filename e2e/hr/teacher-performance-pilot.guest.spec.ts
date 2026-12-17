@@ -87,6 +87,31 @@ async function installPilotFixture(page: Page, actions: string[], session?: Fixt
   return { denyGrowth: () => { denied = true; } };
 }
 
+test('staff start a personal plan without setup and continue CPD by period', async ({ page }) => {
+  await installPilotFixture(page, ['GrowthSelf', 'CpdSelf']);
+  let started = false;
+  await page.route('**/pilot/context*', (route) => route.fulfill({ json: {
+    coaching: true, cpd: true, schoolCpd: true, paused: false, startsOn: '2026-04-01', endsOn: '2027-03-31',
+    canStart: !started, ownEnrollmentActive: started,
+  } }));
+  await page.route('**/pilot/start', (route) => {
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().postDataJSON()).toEqual({ requestId: expect.any(String), expectedRevision: 0 });
+    started = true;
+    return route.fulfill({ json: { id: memberId, appliedRevision: 1, replayed: false } });
+  });
+  await page.route('**/pilot/growth*', (route) => route.fulfill({ json: started
+    ? { totalCount: 1, items: [{ ...initialGoal, selfDirected: true }] }
+    : { totalCount: 0, items: [] } }));
+  await page.goto(`${root}/my-work`);
+  await page.getByRole('button', { name: 'Start my plan' }).click();
+  await page.getByRole('button', { name: 'Start plan', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Set growth goal' })).toBeVisible();
+  await page.getByRole('tab', { name: 'CPD Claims' }).click();
+  await expect(page.getByRole('link', { name: 'My training', exact: true })).toHaveAttribute('href', '/dashboard/my-training');
+  await expect(page.getByRole('button', { name: 'Add claim' })).toHaveCount(0);
+});
+
 test('teacher enters My Work from a retired route and proposes a growth goal', async ({ page }) => {
   const fixture = await installPilotFixture(page, ['GrowthSelf', 'CpdSelf']);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -159,12 +184,12 @@ test('teacher records a prescribed CPD contribution without attendance minutes',
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });
 
-test('only the school setup action opens Pilot Setup', async ({ page }) => {
+test('only the school setup action opens Development Setup', async ({ page }) => {
   await installPilotFixture(page, ['ManageCohort']);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(root);
   await expect(page).toHaveURL(new RegExp(`${root}/pilot-setup`));
-  await expect(page.getByRole('button', { name: 'Set up cohort' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Set up period' })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'CPD Claims' })).toHaveCount(0);
 });
 
@@ -206,9 +231,9 @@ test('school, teacher, and mentor complete the pilot against PostgreSQL', async 
     });
 
     await mentor.goto(`${root}/pilot-setup`);
-    await mentor.getByRole('button', { name: 'Set up cohort' }).click();
-    const setup = mentor.getByRole('dialog', { name: 'Set Up Pilot Cohort' });
-    await setup.getByRole('textbox', { name: 'Cohort name' }).fill('Pilot Qualification Cohort');
+    await mentor.getByRole('button', { name: 'Set up period' }).click();
+    const setup = mentor.getByRole('dialog', { name: 'Set Up Development Period' });
+    await setup.getByRole('textbox', { name: 'Period name' }).fill('Pilot Qualification Cohort');
     await pick(mentor, setup, 'Academic year', 'Pilot year');
     await setup.getByLabel(/Coaching start date/).fill(pilotDate(fixture.today, -5));
     await setup.getByLabel(/Coaching end date/).fill(pilotDate(fixture.today, 5));
@@ -220,21 +245,21 @@ test('school, teacher, and mentor complete the pilot against PostgreSQL', async 
     await setup.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(setup).toBeHidden();
 
-    await mentor.getByRole('button', { name: 'Edit cohort' }).click();
-    const edit = mentor.getByRole('dialog', { name: 'Edit Pilot Cohort' });
+    await mentor.getByRole('button', { name: 'Edit period' }).click();
+    const edit = mentor.getByRole('dialog', { name: 'Edit Development Period' });
     await expect(edit.getByRole('combobox', { name: 'Academic year' })).toContainText('Pilot year');
     expect(yearWarnings).toEqual([]);
     await pick(mentor, edit, 'Worksheet officer', /Mentor Fixture/);
     await edit.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(edit).toBeHidden();
 
-    await mentor.getByRole('button', { name: 'Enroll teacher', exact: true }).click();
-    const enroll = mentor.getByRole('dialog', { name: 'Enroll Teacher' });
+    await mentor.getByRole('button', { name: 'Assign mentor', exact: true }).click();
+    const enroll = mentor.getByRole('dialog', { name: 'Assign Mentor' });
     await pick(mentor, enroll, 'Teacher', /Teacher Fixture/);
     await pick(mentor, enroll, 'Mentor', /Mentor Fixture/);
     const [enrolled] = await Promise.all([
       mentor.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/pilot/cohort/members')),
-      enroll.getByRole('button', { name: 'Enroll teacher', exact: true }).click(),
+      enroll.getByRole('button', { name: 'Assign mentor', exact: true }).click(),
     ]);
     expect(enrolled.status()).toBe(200);
     await expect(enroll).toBeHidden();

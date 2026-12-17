@@ -14,6 +14,10 @@ export interface PilotContext {
   cpd: boolean;
   cohortName: string | null;
   ownEnrollmentActive: boolean;
+  canStart: boolean;
+  schoolCpd: boolean;
+  startsOn: string | null;
+  endsOn: string | null;
 }
 
 export interface PilotCohort {
@@ -38,7 +42,7 @@ export interface PilotMember {
   revision: number;
   teacherEmployeeId: string;
   teacherName: string;
-  mentorEmployeeId: string;
+  mentorEmployeeId: string | null;
   mentorName: string;
   closed: boolean;
 }
@@ -49,6 +53,7 @@ export interface GrowthPlan {
   revision: number;
   mentorRevision: number;
   isTeacher: boolean;
+  selfDirected: boolean;
   closed: boolean;
   status: GoalStatus | null;
   goalPrompt: string;

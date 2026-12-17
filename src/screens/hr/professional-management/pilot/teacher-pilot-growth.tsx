@@ -56,7 +56,11 @@ function availableActions(record: GrowthPlan): GrowthOperation[] {
   if (record.closed || record.status === GoalStatus.Completed || record.status === GoalStatus.Deferred) return [];
   if (record.isTeacher) {
     if (record.status === null || record.status === GoalStatus.Proposed) return [GrowthOperation.Propose];
-    if (!record.observationShared) return [GrowthOperation.Defer];
+    if (record.selfDirected) return [
+      record.followedUpOn ? GrowthOperation.Complete : GrowthOperation.FollowUp, GrowthOperation.Defer,
+    ];
+    if (!record.observationShared) return record.followedUpOn
+      ? [GrowthOperation.Complete, GrowthOperation.Defer] : [GrowthOperation.Defer];
     return [GrowthOperation.TeacherContext, ...(record.needsHandover ? [GrowthOperation.Handover] : []),
       record.followedUpOn ? GrowthOperation.Complete : GrowthOperation.FollowUp, GrowthOperation.Defer];
   }
@@ -102,6 +106,7 @@ export function TeacherPilotGrowth({ paused, owner }: { paused: boolean; owner: 
           <CardContent>
             <Stack spacing={2}>
               <Typography variant="h6">{active.isTeacher ? 'My Growth Goal' : active.teacherName}</Typography>
+              {active.selfDirected && <Alert severity="info">Self-directed goal. Record your follow-up before completing the goal.</Alert>}
               {active.needsHandover && !active.isTeacher && <Alert severity="info">The teacher can share a handover before you record follow-up.</Alert>}
               <PilotFacts items={[
                 { label: 'School prompt', value: active.goalPrompt }, { label: 'શાળાનું માર્ગદર્શન', value: active.gujaratiPrompt },
@@ -116,7 +121,7 @@ export function TeacherPilotGrowth({ paused, owner }: { paused: boolean; owner: 
                 <Stack direction="row" gap={1} useFlexGap flexWrap="wrap">
                   {availableActions(active).map((item) => (
                     <Button key={item} variant="outlined" disabled={query.isFetching} onClick={() => setOperation(item)}>
-                      {workflows[item].action ?? workflows[item].title}
+                      {active.selfDirected && item === GrowthOperation.Propose ? 'Set growth goal' : workflows[item].action ?? workflows[item].title}
                     </Button>
                   ))}
                 </Stack>
@@ -128,7 +133,7 @@ export function TeacherPilotGrowth({ paused, owner }: { paused: boolean; owner: 
       {!paused && active && flow && operation != null && (
         <PilotFormDialog
           key={`${active.memberId}:${operation}`}
-          title={flow.title} fields={flow.fields} initial={editValues(operation, active)} submitLabel={flow.action}
+          title={active.selfDirected && operation === GrowthOperation.Propose ? 'Set growth goal' : flow.title} fields={flow.fields} initial={editValues(operation, active)} submitLabel={flow.action}
           close={() => setOperation(undefined)}
           submit={(values, requestId) => write({
             owner,
