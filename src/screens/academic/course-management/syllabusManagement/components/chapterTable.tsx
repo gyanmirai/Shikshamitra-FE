@@ -16,8 +16,6 @@ const ChapterTable = ({
   actions,
   handleEyeClick,
   onViewDocuments,
-  onCreateQuestion,
-  onViewQuestions,
   subjectId,
   standardId,
   canAdd = true,
@@ -47,21 +45,9 @@ const ChapterTable = ({
           setEditData(row);
           addChapterDialog.onTrue();
         },
-        onCreateQuestion,
-        onViewQuestions,
         onDelete,
       }),
-    [
-      addChapterDialog,
-      canAdd,
-      canDelete,
-      canView,
-      onCreateQuestion,
-      onDelete,
-      onViewDocuments,
-      onViewQuestions,
-      setEditData,
-    ]
+    [addChapterDialog, canAdd, canDelete, canView, onDelete, onViewDocuments, setEditData]
   );
 
   /**

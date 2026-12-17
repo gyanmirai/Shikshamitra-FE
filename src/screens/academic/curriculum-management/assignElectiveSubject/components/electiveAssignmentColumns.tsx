@@ -120,7 +120,7 @@ export function getElectiveAssignmentColumns({
     },
   ];
 
-  if (onCorrectLocked) dataColumns.push({
+  if (onCorrectLocked && students.some((student) => student.isLocked)) dataColumns.push({
     id: 'lockedCorrection', label: 'Actions', isFilter: false, isSort: false,
     minWidth: '80px', headerSx: compactHeader, cellSx: compactCell,
     render: (_, data) => {

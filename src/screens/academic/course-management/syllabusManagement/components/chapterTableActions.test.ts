@@ -10,7 +10,7 @@ const chapter = {
 } as IChapter;
 
 describe('getChapterTableActions', () => {
-  it('does not expose question actions when the caller lacks their permissions', () => {
+  it('shows only the chapter actions the caller is permitted to use', () => {
     const actions = getChapterTableActions(chapter, {
       canAdd: false,
       canView: true,
@@ -23,25 +23,21 @@ describe('getChapterTableActions', () => {
     expect(actions.map((action) => action.id)).toEqual(['view-documents']);
   });
 
-  it('keeps the first three chapter actions direct and later actions in order', () => {
+  it('returns documents, edit, and delete in row action order', () => {
+    const onDelete = vi.fn();
     const actions = getChapterTableActions(chapter, {
       canAdd: true,
       canView: true,
       canDelete: true,
       onViewDocuments: vi.fn(),
       onEdit: vi.fn(),
-      onCreateQuestion: vi.fn(),
-      onViewQuestions: vi.fn(),
-      onDelete: vi.fn(),
+      onDelete,
     });
 
-    expect(actions.map((action) => action.id)).toEqual([
-      'view-documents',
-      'edit',
-      'delete',
-      'create-question',
-      'view-questions',
-    ]);
+    expect(actions.map((action) => action.id)).toEqual(['view-documents', 'edit', 'delete']);
     expect(actions[0].icon).toBe('solar:document-text-linear');
+    expect(actions[2]).toMatchObject({ label: 'Delete', ariaLabel: 'Delete Fractions' });
+    actions[2].onClick?.();
+    expect(onDelete).toHaveBeenCalledWith(chapter);
   });
 });

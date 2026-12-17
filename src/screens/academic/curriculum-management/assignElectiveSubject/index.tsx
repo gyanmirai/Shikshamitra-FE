@@ -6,10 +6,12 @@ import type { Division, Standards, Organization } from 'src/types/school';
 import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { useRouter } from 'next/navigation';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
-import { Box, Alert, Button } from '@mui/material';
+import { Box, Card, Alert, Button } from '@mui/material';
 import { shikshaMitraToast } from 'src/components/toast';
+import { EmptyContent } from 'src/components/empty-content';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { academicPermissions } from 'src/constants/academic-menu';
@@ -81,12 +83,16 @@ const AssignElectiveSubject = () => {
     currentData: subjectAssignmentsData,
     isLoading,
     isFetching,
+    isError: electiveGroupsError,
+    refetch: refetchElectiveGroups,
   } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetSubjectAssignmentsQuery,
     params: { standardId: classes },
     options: { skip: !canView || !classes },
+    popupConfig: { error: Boolean(electiveGroupId) },
   });
+  const isLoadingElectiveGroups = isLoading || isFetching;
 
   const electiveGroups = useMemo(() => {
     const seen = new Set<string>();
@@ -138,7 +144,7 @@ const AssignElectiveSubject = () => {
     divisionId: division,
     groups: electiveGroups,
     selectedGroupId: electiveGroupId,
-    isLoading: isLoading || isFetching,
+    isLoading: isLoadingElectiveGroups,
     onSelect: setElectiveGroupId,
   });
 
@@ -307,6 +313,10 @@ const AssignElectiveSubject = () => {
   };
 
   const availableSubjects = students[0]?.selectableSubjects ?? [];
+  const noElectiveGroups =
+    Boolean(classes && division) &&
+    Array.isArray(subjectAssignmentsData?.data?.items) &&
+    electiveGroups.length === 0;
 
   // --------------------------------------------
   // UI
@@ -335,7 +345,7 @@ const AssignElectiveSubject = () => {
         electiveGroups={electiveGroups}
         electiveGroupId={electiveGroupId}
         onElectiveGroupChange={(v) => guardedContextChange(() => setElectiveGroupId(v))}
-        isLoading={isLoading || isFetching}
+        isLoading={isLoadingElectiveGroups}
         actions={
           electiveGroupId ? (
             <ElectiveAssignmentActions
@@ -399,9 +409,40 @@ const AssignElectiveSubject = () => {
       )}
 
       {!electiveGroupId && (
-        <Alert severity="info" icon={<Iconify icon="solar:info-circle-bold-duotone" />}>
-          Select a class, division, and elective group to begin.
-        </Alert>
+        <Card
+          variant="outlined"
+          aria-busy={isLoadingElectiveGroups}
+          sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflowY: 'auto' }}
+        >
+          {isLoadingElectiveGroups ? null : electiveGroupsError ? (
+            <Alert
+              severity="error"
+              sx={{ m: 2 }}
+              action={
+                <Button
+                  size="small"
+                  color="inherit"
+                  startIcon={<Iconify icon={GlobalIcons.refresh} width={18} />}
+                  onClick={() => refetchElectiveGroups()}
+                >
+                  Retry
+                </Button>
+              }
+            >
+              Elective groups could not be loaded.
+            </Alert>
+          ) : (
+            <EmptyContent
+              title={noElectiveGroups ? 'No elective groups available' : 'Select an elective group'}
+              description={
+                noElectiveGroups
+                  ? 'Choose a class with an allocated elective group.'
+                  : 'Select a class, division, and elective group to view students.'
+              }
+              sx={{ height: 'auto', py: 3 }}
+            />
+          )}
+        </Card>
       )}
 
       {/* RESET / DISCARD DIALOG */}
