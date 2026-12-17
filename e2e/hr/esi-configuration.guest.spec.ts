@@ -35,23 +35,24 @@ test('ESIC configuration supports responsive review, keyboard use, loading, and 
   await expect(page.getByRole('heading', { name: 'Statutory Schemes', exact: true })).toBeVisible();
   await expect(page.getByLabel('Loading ESIC settings')).toBeVisible();
   releaseLoading();
-  await expect(page.getByRole('switch', { name: 'Enable ESIC for payroll' })).toBeEnabled();
+  await expect(page.getByRole('radio', { name: 'Calculate in ShikshaMitra' })).toBeEnabled();
   await page.unroute(endpoint);
 
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
-    await expect(page.getByText('Applies to current and future unlocked payroll.')).toBeVisible();
-    await expect(page.getByLabel('Apply from')).toHaveCount(0);
+    await expect(page.getByText(/Locked payroll and issued payslips stay unchanged/)).toBeVisible();
+    await expect(page.getByLabel('Changes effective from')).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
     ).toBe(true);
     await page.screenshot({ path: `test-results/esic-${width}.png`, fullPage: true });
   }
 
-  const toggle = page.getByRole('switch', { name: 'Enable ESIC for payroll' });
-  await toggle.focus();
-  await page.keyboard.press('Space');
-  await expect(toggle).not.toBeChecked();
+  const automatic = page.getByRole('radio', { name: 'Calculate in ShikshaMitra' });
+  await automatic.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'Handle externally' })).toBeChecked();
+  await expect(automatic).not.toBeChecked();
   await expect(page.getByLabel('ESIC registration number')).toHaveCount(0);
 
   await page.route(endpoint, (request) =>
@@ -61,14 +62,14 @@ test('ESIC configuration supports responsive review, keyboard use, loading, and 
   );
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText(/Your changes are preserved/)).toBeVisible();
-  await expect(toggle).not.toBeChecked();
+  await expect(automatic).not.toBeChecked();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.unroute(endpoint);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
-  await expect(toggle).not.toBeChecked();
-  await toggle.check();
+  await expect(automatic).not.toBeChecked();
+  await automatic.check();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
-  await expect(toggle).toBeChecked();
+  await expect(automatic).toBeChecked();
 });

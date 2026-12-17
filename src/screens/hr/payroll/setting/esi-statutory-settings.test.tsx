@@ -110,7 +110,12 @@ describe('Compact ESIC settings', () => {
   it('saves June setup and preserves the selected month and registration after a protected-period rejection', async () => {
     mocks.save.mockReturnValue({
       unwrap: () =>
-        Promise.reject(Object.assign(new Error('Protected payroll'), { status: 409, data: { errorCode: 'HR:Payroll:EsiConfigurationLocked' } })),
+        Promise.reject(
+          Object.assign(new Error('Protected payroll'), {
+            status: 409,
+            data: { errorCode: 'HR:Payroll:EsiConfigurationLocked' },
+          })
+        ),
     });
     render(<EsiStatutorySettings />);
     fireEvent.change(screen.getByLabelText('Changes effective from'), {
@@ -131,33 +136,31 @@ describe('Compact ESIC settings', () => {
     await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(2));
     expect(mocks.save.mock.calls[1][0]).toEqual(attempted);
   });
-  it('shows automatic settings with registration details available on demand', () => {
+  it('shows registration details only for payroll calculation', () => {
     render(<EsiStatutorySettings />);
     expect(screen.queryByRole('tab')).toBeNull();
     expect(screen.queryByLabelText('Apply from')).toBeNull();
     expect(screen.getByLabelText('ESIC registration number')).toHaveValue('');
-    expect(
-      screen.getByText(
-        'Applies from the selected month. Locked payroll and issued payslips stay unchanged.'
-      )
-    ).toBeVisible();
+    expect(screen.getByText(/Locked payroll and issued payslips stay unchanged/)).toBeVisible();
     expect(screen.queryByRole('button', { name: /preview|schedule/i })).toBeNull();
     expect(screen.queryByText(/Employees needing attention/)).toBeNull();
-    expect(screen.getByText('Enabled', { exact: true })).toBeVisible();
+    expect(screen.getByRole('radio', { name: 'Calculate in ShikshaMitra' })).toBeChecked();
     expect(screen.queryByLabelText('ESIC eligibility basis')).toBeNull();
     expect(screen.queryByText('Use administrator rate override')).toBeNull();
     expect(screen.queryByText('Earning classifications')).toBeNull();
-    expect(screen.queryByLabelText('Coverage start date')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Registration details' }));
     expect(screen.getByLabelText('Coverage start date')).toBeVisible();
-    fireEvent.click(screen.getByRole('switch', { name: 'Calculate ESIC in ShikshaMitra' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Handle externally' }));
+    expect(screen.getByRole('radio', { name: 'Handle externally' })).toBeChecked();
+    expect(screen.queryByLabelText('Coverage start date')).toBeNull();
     expect(screen.getByText('Unsaved changes', { exact: true })).toBeVisible();
     expect(screen.queryByLabelText('ESIC registration number')).toBeNull();
   });
   it('explains calculation through keyboard-accessible section information', async () => {
     render(<EsiStatutorySettings />);
     expect(screen.queryByText(/Eligibility uses full-month/)).toBeNull();
-    await act(async () => screen.getByRole('button', { name: 'ESIC information' }).focus());
+    await act(async () =>
+      screen.getByRole('button', { name: 'Contributions information' }).focus()
+    );
     expect(await screen.findByRole('tooltip')).toHaveTextContent(/Eligibility uses full-month/);
   });
   it('opens the staff list with attention filtering and can collapse it', () => {
@@ -264,12 +267,12 @@ describe('Compact ESIC settings', () => {
     mocks.error = true;
     view.rerender(<EsiStatutorySettings />);
     expect(screen.getByText('ESIC settings could not be loaded.')).toBeVisible();
-    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
   });
   it('keeps school-scoped configuration read only for restricted HR users', () => {
     mocks.settings.hasSchoolWideScope = false;
     render(<EsiStatutorySettings />);
-    expect(screen.getByRole('switch', { name: 'Calculate ESIC in ShikshaMitra' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Calculate in ShikshaMitra' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 });

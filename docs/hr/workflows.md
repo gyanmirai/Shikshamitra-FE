@@ -803,11 +803,11 @@ The PF rule workspace uses the shared table, status labels, and permission-filte
 Create and edit share Rule Details, Contribution Rules, and Effective Dates sections with numeric controls that preserve decimal drafts and zero rates.
 Saving locks fields and close controls; failed saves retain the draft and show an inline error.
 
-ESIC school settings use automatic statutory calculation, an effective payroll month, and an optional registration number.
+In ESIC Setup, choose Calculate in ShikshaMitra or Handle externally and select the effective payroll month.
+Automatic calculation shows the employee and school shares, optional registration number and coverage start date.
 The settings panel owns one scrollable content region and a separate bottom action footer.
 Save and Cancel remain compact, content-width and right-aligned at every breakpoint.
 The footer reserves safe-area space and does not cover form fields or expanded details.
-Coverage start date is available under Registration details.
 The page displays server-provided rates as one read-only summary, with calculation help and history available on demand.
 School administrators cannot enter contribution-rate overrides or choose wage bases in this form.
 Earning Component row actions open ESIC treatment for one earning, with an effective month and explicit statutory classification.

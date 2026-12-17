@@ -33,10 +33,11 @@ import {
   Chip,
   Stack,
   Alert,
+  Radio,
   Button,
-  Switch,
   Skeleton,
   TextField,
+  RadioGroup,
   Typography,
 } from '@mui/material';
 
@@ -52,6 +53,19 @@ import {
   configurationPayload,
   validateConfiguration,
 } from './esi-configuration-form';
+
+const calculationModes = [
+  {
+    value: 'payroll',
+    label: 'Calculate in ShikshaMitra',
+    description: 'Automatically calculate contributions for eligible staff.',
+  },
+  {
+    value: 'external',
+    label: 'Handle externally',
+    description: 'Exclude ESIC contributions from payroll and payslips.',
+  },
+];
 
 // One contained workspace owns the scroll body and its stable action footer.
 const settingsWorkspaceSx = {
@@ -126,8 +140,8 @@ export default function EsiStatutorySettings() {
     <Box aria-busy="true" aria-label="Loading ESIC settings" sx={settingsWorkspaceSx}>
       <Stack spacing={2} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: { xs: 1.5, sm: 2 } }}>
         <FormSectionCard
-          icon={GlobalIcons.lockIcon}
-          title="ESIC"
+          icon="mdi:hand-coin-outline"
+          title="Contributions"
           descriptionTooltip="School ESIC payroll settings."
         >
           <Grid container spacing={2}>
@@ -178,7 +192,6 @@ function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings })
   const [save, saveState] = useSaveEsiConfigurationMutation();
   const [error, setError] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [registrationOpen, setRegistrationOpen] = useState(false);
   const [employee, setEmployee] = useState<EsiEmployeeImpact | null>(null);
   const [overrideOpen, setOverrideOpen] = useState(false);
   const [employees, setEmployees] = useState<'all' | 'needsAttention' | null>(null);
@@ -292,8 +305,8 @@ function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings })
             <Stack spacing={2}>
               {error && <Alert severity="error">{error}</Alert>}
               <FormSectionCard
-                icon={GlobalIcons.lockIcon}
-                title="ESIC"
+                icon="mdi:hand-coin-outline"
+                title="Contributions"
                 sx={{ minWidth: 0, flexShrink: 0 }}
                 titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
                 descriptionTooltip={esiCalculationHelp(rules.data)}
@@ -304,81 +317,95 @@ function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings })
                       size="small"
                       variant="outlined"
                       startIcon={<Iconify icon={GlobalIcons.history} width={18} />}
+                      aria-label={historyOpen ? 'Hide History' : 'Change History'}
                       aria-expanded={historyOpen}
                       aria-controls="esi-change-history"
                       disabled={busy}
                       onClick={() => setHistoryOpen(!historyOpen)}
                     >
-                      {historyOpen ? 'Hide History' : 'Change History'}
+                      {historyOpen ? 'Hide History' : 'History'}
                     </Button>
                   )
                 }
               >
-                <Grid container spacing={2}>
-                  <Grid size={{ xs: 12, md: 8 }}>
-                    <Stack
-                      direction="row"
-                      alignItems="center"
-                      justifyContent="space-between"
-                      spacing={1}
-                      sx={{
-                        px: 1.5,
-                        py: 1,
-                        border: 1,
-                        borderColor: 'divider',
-                        borderRadius: 1,
-                        bgcolor: 'background.neutral',
-                      }}
-                    >
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography id="esic-payroll-enable-label" variant="subtitle2">
-                          Calculate ESIC in ShikshaMitra
-                        </Typography>
-                        <Typography
-                          id="esic-payroll-enable-description"
-                          variant="caption"
-                          color="text.secondary"
-                        >
-                          Automatically calculate contributions for eligible staff.
-                        </Typography>
-                      </Box>
+                <RadioGroup
+                  aria-label="How does your school handle ESIC contributions?"
+                  name="enabled"
+                  value={form.values.enabled ? 'payroll' : 'external'}
+                  onChange={(_, value) => form.setFieldValue('enabled', value === 'payroll')}
+                  sx={{
+                    display: 'grid',
+                    gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+                    gap: 1.5,
+                  }}
+                >
+                  {calculationModes.map(({ value, label, description }) => {
+                    const selected = form.values.enabled === (value === 'payroll');
+                    return (
                       <Stack
+                        key={value}
+                        component="label"
                         direction="row"
-                        useFlexGap
-                        spacing={0.5}
-                        alignItems="center"
-                        sx={{ flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '45%' }}
+                        alignItems="flex-start"
+                        spacing={1}
+                        sx={{
+                          p: 1.5,
+                          border: 1,
+                          borderRadius: 1.5,
+                          borderColor: selected ? 'primary.main' : 'divider',
+                          bgcolor: selected ? 'action.selected' : 'background.paper',
+                          cursor: canEdit && !busy ? 'pointer' : 'default',
+                          '&:has(:focus-visible)': {
+                            outline: '2px solid',
+                            outlineColor: 'text.primary',
+                            outlineOffset: 2,
+                          },
+                        }}
                       >
-                        <Switch
-                          name="enabled"
-                          checked={form.values.enabled}
-                          onChange={form.handleChange}
+                        <Radio
+                          size="small"
+                          value={value}
                           disabled={!canEdit || busy}
+                          sx={{ p: 0, mt: 0.25 }}
                           slotProps={{
                             input: {
-                              'aria-labelledby': 'esic-payroll-enable-label',
-                              'aria-describedby': 'esic-payroll-enable-description',
+                              'aria-labelledby': `esi-label-${value}`,
+                              'aria-describedby': `esi-description-${value}`,
                             },
                           }}
                         />
-                        <Chip
-                          size="small"
-                          label={
-                            form.dirty
-                              ? 'Unsaved changes'
-                              : form.values.enabled
-                                ? 'Enabled'
-                                : 'Handled externally'
-                          }
-                          color={form.values.enabled ? 'success' : 'default'}
-                          variant="soft"
-                          aria-live="polite"
-                          sx={{ height: 22 }}
-                        />
+                        <Box component="span">
+                          <Typography
+                            component="span"
+                            display="block"
+                            variant="subtitle2"
+                            id={`esi-label-${value}`}
+                          >
+                            {label}
+                          </Typography>
+                          <Typography
+                            component="span"
+                            display="block"
+                            variant="body2"
+                            color="text.secondary"
+                            id={`esi-description-${value}`}
+                          >
+                            {description}
+                          </Typography>
+                        </Box>
                       </Stack>
-                    </Stack>
-                  </Grid>
-                  <Grid size={{ xs: 12, md: 4 }} sx={{ display: 'flex', alignItems: 'center' }}>
+                    );
+                  })}
+                </RadioGroup>
+                {form.values.enabled && <EsiAutomaticCalculation rules={rules} />}
+              </FormSectionCard>
+              <FormSectionCard
+                icon="mdi:clipboard-list-outline"
+                title="Payroll details"
+                descriptionTooltip="The effective month sets when payroll changes begin. The coverage start date records when the school first came under ESIC."
+              >
+                <Grid container columnSpacing={2} rowSpacing={3} sx={{ pt: 0.5 }}>
+                  <Grid size={{ xs: 12, sm: form.values.enabled ? 4 : 6, md: 4 }}>
                     <TextField
                       label="Changes effective from"
                       type="month"
@@ -404,66 +431,34 @@ function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings })
                     />
                   </Grid>
                   {form.values.enabled && (
-                    <Grid size={12}>
-                      <EsiAutomaticCalculation rules={rules} />
-                    </Grid>
-                  )}
-                  {form.values.enabled && (
                     <>
-                      <Grid size={12}>
+                      <Grid size={{ xs: 12, sm: 4 }}>
                         <TextField
                           label="ESIC registration number"
                           {...field('registrationNumber')}
+                          slotProps={{ inputLabel: { shrink: true } }}
+                          placeholder="Optional"
                         />
                       </Grid>
-                      <Grid size={12}>
-                        <Button
-                          type="button"
-                          size="small"
-                          disabled={busy}
-                          aria-expanded={registrationOpen}
-                          aria-controls="esi-coverage-details"
-                          startIcon={
-                            <Iconify
-                              icon={GlobalIcons.expandMore}
-                              width={18}
-                              sx={{ transform: registrationOpen ? 'rotate(180deg)' : undefined }}
-                            />
-                          }
-                          onClick={() => setRegistrationOpen(!registrationOpen)}
-                        >
-                          {registrationOpen ? 'Hide registration details' : 'Registration details'}
-                        </Button>
-                        {registrationOpen && (
-                          <Box id="esi-coverage-details" sx={{ mt: 1 }}>
-                            <TextField
-                              label="Coverage start date"
-                              type="date"
-                              slotProps={{ inputLabel: { shrink: true } }}
-                              {...field('coveredSince')}
-                            />
-                          </Box>
-                        )}
+                      <Grid size={{ xs: 12, sm: 4 }}>
+                        <TextField
+                          label="Coverage start date"
+                          type="date"
+                          slotProps={{ inputLabel: { shrink: true } }}
+                          {...field('coveredSince')}
+                        />
                       </Grid>
                     </>
                   )}
-                  <Grid size={12}>
-                    <Typography variant="body2" color="text.secondary">
-                      Applies from the selected month. Locked payroll and issued payslips stay
-                      unchanged.
-                    </Typography>
-                  </Grid>
-                  {!form.values.enabled && (
-                    <Grid size={12}>
-                      <Typography variant="caption" color="text.secondary">
-                        ESIC is handled outside ShikshaMitra. Contributions are omitted from payroll
-                        and payslips.
-                      </Typography>
-                    </Grid>
-                  )}
                 </Grid>
+                <Typography variant="body2" color="text.secondary">
+                  Locked payroll and issued payslips stay unchanged.
+                  {form.values.enabled &&
+                    ' Registration number and coverage start date are optional.'}
+                </Typography>
               </FormSectionCard>
-              {form.dirty &&
+              {form.values.enabled &&
+                form.dirty &&
                 previewDraft &&
                 attention.data &&
                 typeof attention.data.summary.employeeContributionTotal === 'number' && (
@@ -504,28 +499,29 @@ function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings })
                   </Stack>
                 </FormSectionCard>
               )}
-              {attention.data?.summary.blockingIssues?.some(
-                (issue) => issue.resolutionTarget === 'earningClassifications'
-              ) && (
-                <Alert
-                  severity="warning"
-                  variant="outlined"
-                  sx={settingsStatusSx}
-                  action={
-                    <Button
-                      component={Link}
-                      href={hrPaths.payroll.settings.earningComponents}
-                      size="small"
-                      color="inherit"
-                    >
-                      Review earnings
-                    </Button>
-                  }
-                >
-                  Review ESIC treatment for salary components before running payroll.
-                </Alert>
-              )}
-              {settings.current?.enabled && (
+              {form.values.enabled &&
+                attention.data?.summary.blockingIssues?.some(
+                  (issue) => issue.resolutionTarget === 'earningClassifications'
+                ) && (
+                  <Alert
+                    severity="warning"
+                    variant="outlined"
+                    sx={settingsStatusSx}
+                    action={
+                      <Button
+                        component={Link}
+                        href={hrPaths.payroll.settings.earningComponents}
+                        size="small"
+                        color="inherit"
+                      >
+                        Review earnings
+                      </Button>
+                    }
+                  >
+                    Review ESIC treatment for salary components before running payroll.
+                  </Alert>
+                )}
+              {form.values.enabled && settings.current?.enabled && (
                 <Box>
                   <Alert
                     role="status"
@@ -601,6 +597,16 @@ function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings })
         </Stack>
         {canEdit && (
           <Box component="footer" role="group" aria-label="ESIC form actions" sx={settingsFooterSx}>
+            {form.dirty && (
+              <Chip
+                size="small"
+                color="warning"
+                variant="soft"
+                role="status"
+                label="Unsaved changes"
+                sx={{ mr: 'auto' }}
+              />
+            )}
             <Button
               type="button"
               size="small"

@@ -458,8 +458,8 @@ test.describe('Payroll interface consistency', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await mockPayroll(page, { esiEnabled: true, denyCalculation: true });
     await page.goto(statutorySettings);
-    const school = page.getByRole('tabpanel', { name: 'School settings' });
-    await expect(school.getByRole('switch', { name: 'Calculate ESIC in ShikshaMitra' })).toBeDisabled();
+    const school = page.getByRole('tabpanel', { name: 'ESIC Setup' });
+    await expect(school.getByRole('radio', { name: 'Calculate in ShikshaMitra' })).toBeDisabled();
     await expect(school.getByLabel('Changes effective from')).toBeDisabled();
     await expect(school.getByLabel('ESIC registration number')).toBeDisabled();
     await expect(school.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
@@ -477,16 +477,16 @@ test.describe('Payroll interface consistency', () => {
       await page.setViewportSize({ width, height: 900 });
       await mockPayroll(page, { esiEnabled: true });
       await page.goto(statutorySettings);
-      const enabled = page.getByRole('switch', { name: 'Calculate ESIC in ShikshaMitra' });
+      const enabled = page.getByRole('radio', { name: 'Calculate in ShikshaMitra' });
       await expect(enabled).toHaveAccessibleDescription(
         'Automatically calculate contributions for eligible staff.'
       );
       await expect(enabled).toBeChecked();
-      await expect(
-        page.getByText(/Calculated automatically.*Employee 0\.75%.*School\s+3\.25%/)
-      ).toBeVisible();
+      await expect(page.getByText('Employee share 0.75%')).toBeVisible();
+      await expect(page.getByText('School share 3.25%')).toBeVisible();
       await expect(page.getByLabel('ESIC registration number')).toBeVisible();
-      await enabled.uncheck();
+      const external = page.getByRole('radio', { name: 'Handle externally' });
+      await external.check();
       await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible();
       await expect(page.getByLabel('ESIC registration number')).toHaveCount(0);
       const saved = page.waitForRequest(
@@ -502,10 +502,10 @@ test.describe('Payroll interface consistency', () => {
         eligibilityBasis: 'CLASSIFIED_EARNINGS',
         calculationBasis: 'CLASSIFIED_EARNINGS',
       });
-      await expect(page.getByText('Handled externally', { exact: true })).toBeVisible();
+      await expect(page.getByText('Unsaved changes', { exact: true })).toHaveCount(0);
       await page.reload();
       await expect(enabled).not.toBeChecked();
-      await expect(page.getByText('Handled externally', { exact: true })).toBeVisible();
+      await expect(external).toBeChecked();
       await expectCompactActions(page);
     });
   }
