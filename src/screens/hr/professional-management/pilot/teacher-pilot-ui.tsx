@@ -41,7 +41,7 @@ export function PilotPageFrame({ title, description, children }: {
         <PilotQueryError error={query.error} retry={query.refetch} />
       ) : owner && query.currentData ? (
         <Fragment key={owner}>
-          {query.currentData.paused && <Alert severity="warning">The pilot is paused. You can view records you have access to.</Alert>}
+          {query.currentData.paused && <Alert severity="warning">Development updates are paused. You can view records you have access to.</Alert>}
           {children(query.currentData, owner)}
         </Fragment>
       ) : <LinearProgress aria-label="Loading Performance Management" />}

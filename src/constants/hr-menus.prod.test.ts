@@ -64,7 +64,7 @@ describe('HR production menu', () => {
         .toEqual([`HR.PerformanceManagement.Appraisal.${  action}`]);
     });
     expect(performanceManagement.children.map((item: any) => item.title)).toEqual([
-      'Staff Appraisals', 'School CPD', 'My Work', 'CPD Verification', 'Pilot Setup',
+      'Staff Appraisals', 'School CPD', 'My Work', 'CPD Verification', 'Development Setup',
     ]);
     expect(performanceManagement.children[0]).toMatchObject({
       path: hrPaths.professionalManagement.appraisals,

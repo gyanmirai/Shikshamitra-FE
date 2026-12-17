@@ -240,7 +240,7 @@ describe('HR breadcrumb route contract', () => {
     expect(readFileSync(page, 'utf8')).toContain('redirect(hrPaths.professionalManagement.root)');
   });
 
-  it.each(['My Work', 'CPD Verification', 'Pilot Setup'])(
+  it.each(['My Work', 'CPD Verification', 'Development Setup'])(
     'keeps Performance Management as the ancestor for %s',
     (title) => {
       const links = trails(`${screenRoot}professional-management/pilot/teacher-pilot-ui.tsx`, {
