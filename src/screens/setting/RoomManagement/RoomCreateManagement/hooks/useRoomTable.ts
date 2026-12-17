@@ -38,7 +38,9 @@ export function useRoomTable() {
   const buildingId = building?.id ?? ALL_ROOMS_FILTER;
   const floors = building?.floors
     ? [...building.floors].sort(
-        (first, second) => Number(first.floorNo ?? 0) - Number(second.floorNo ?? 0)
+        (first, second) =>
+          Number(first.floorNo ?? 0) - Number(second.floorNo ?? 0) ||
+          first.id.localeCompare(second.id)
       )
     : EMPTY_FLOORS;
   const floorId =

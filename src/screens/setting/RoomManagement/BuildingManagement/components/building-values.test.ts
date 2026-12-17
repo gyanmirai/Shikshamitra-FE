@@ -77,3 +77,30 @@ it('leaves an occupied floor number intact when removing a preceding unused floo
     ],
   });
 });
+
+it('orders tied unused floors between occupied floors without changing their saved numbers', () => {
+  const building = {
+    id: 7,
+    buildingName: 'North',
+    description: '',
+    totalFloors: 4,
+    floors: [
+      { id: 'a', floorNo: 0, floorName: 'Ground', totalRoom: 5, roomCount: 1 },
+      { id: 'b', floorNo: 2, floorName: 'Top', totalRoom: 5 },
+      { id: 'c', floorNo: 2, floorName: 'Second', totalRoom: 5 },
+      { id: 'aa', floorNo: 3, floorName: 'Annex', totalRoom: 5, roomCount: 1 },
+    ],
+  };
+  const values = getBuildingInitialValues(building);
+  const [ground, top, second, annex] = values.floors;
+  values.floors = [ground, second, top, annex];
+
+  expect(buildingPayload(values, building)).toMatchObject({
+    floorsToUpdate: [
+      { id: 'a', floorNo: 0 },
+      { id: 'c', floorNo: 1 },
+      { id: 'b', floorNo: 2 },
+      { id: 'aa', floorNo: 3 },
+    ],
+  });
+});

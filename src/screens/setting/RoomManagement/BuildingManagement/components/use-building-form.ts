@@ -39,7 +39,7 @@ export function useBuildingForm({ editData, onClose, onBusyChange }: IBuildingFo
       onBusyChange?.(true);
       helpers.setStatus(undefined);
       try {
-        const payload = buildingPayload(values, editData);
+        const payload = buildingPayload(values, editData, floors);
         if (editData) await updateBuilding({ id: editData.id, body: payload }).unwrap();
         else await addBuilding(payload).unwrap();
         helpers.resetForm({ values });
