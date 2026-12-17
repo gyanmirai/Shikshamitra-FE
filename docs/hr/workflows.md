@@ -315,6 +315,9 @@ Search and pagination show table progress without labelling payroll outdated.
 Server-confirmed stale or superseded results show a bottom-right warning toast that instructs the operator to recalculate payroll before continuing.
 The toast clears when the state resolves or the operator leaves the month or academic year.
 Review, adjustment mutations, and locking require a current loaded preview.
+Enter a positive adjustment amount with up to two decimal places and choose earning or deduction separately.
+Unmark stays disabled when a selected review eligible for removal has adjustments.
+Deselect those staff to unmark the other reviews.
 An explicit generate, refresh, or retry shows one completion toast after the requested run and its rows are ready, including empty results.
 Failures retain a Retry action, and navigation or changing month/year clears pending notifications.
 
@@ -369,6 +372,7 @@ The salary-template editor keeps failed-preview guidance beside the sample contr
 Known target/allocation failures highlight the monthly amount and offer correction actions for the amount and earning rules; reviewing earning rules expands the first earning's controls before focusing them.
 PF rule failures direct the operator to the selected rule or preview month. The shared salary-error mapper handles exact known codes in both ProblemDetails and ABP responses, including older generic responses; it never renders arbitrary diagnostic data.
 Changing rules or sample inputs invalidates any previous preview, and saving still requires a fresh successful signed preview.
+After a save conflict, a failed Reload keeps the edited template even if the last successful query returned cached data.
 The backend owns the rejection rules and safe error metadata; see its [salary template contract](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/api.md).
 
 ## Policy, dashboard, and report behavior
@@ -679,6 +683,8 @@ Recording payment keeps the PDF unchanged and stores a payment reference separat
 Replacing document details requires a reason and uses current employee/school facts while retaining frozen monetary and attendance evidence.
 Payment and replacement forms preserve drafts and idempotency keys after failed writes.
 Deliberate resend uses the shared confirmation and shows the employee recipient.
+Each attempt closes the confirmation even when the response is lost.
+Check delivery history before confirming another resend.
 Provider acceptance is not labelled as inbox delivery.
 Failed document-history loading blocks a draft fallback; HR retries the failed request.
 Pending or failed document-status refreshes do not establish current revision, payment or recipient facts and disable payment, replacement, correction and send actions.
@@ -747,6 +753,7 @@ Staff Salaries and Staff Directory share the Set Up Staff Salary page.
 The staff payroll salary link and return link use client-side navigation to preserve the application shell.
 Hovering or focusing the salary link preloads the editor's independent reads through RTK Query, reusing data fetched within the last 30 seconds.
 Salary deep links start reads from the employee ID immediately; employee details still gate form initialization, and failed staff reads offer a retry.
+Monthly salary and CTC entries with fractions of a paise block preview and save until corrected.
 The standalone editor guides Salary Details, Statutory Setup, and Review & Save while keeping salary and statutory drafts mounted across stage changes.
 Forward navigation validates the preceding requirements; correction links reveal the owning stage before focusing it.
 Preview salary belongs to the review stage, and the persistent footer offers stage navigation and Save salary.

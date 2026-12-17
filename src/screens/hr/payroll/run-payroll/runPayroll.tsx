@@ -203,9 +203,11 @@ function PayrollWorkbench() {
     (row) => row.status === 'REVIEWED' && row.issueSeverity !== 'CRITICAL'
   );
   const lockableIds = lockableRows.map((row) => row.id);
-  const unmarkableIds = selectedRows
-    .filter((row) => row.status === 'REVIEWED' && !row.hasPendingSectionReview)
-    .map((row) => row.id);
+  const reviewRemovalRows = selectedRows.filter(
+    (row) => row.status === 'REVIEWED' && !row.hasPendingSectionReview
+  );
+  // The server rejects the complete review removal if any staff member has adjustments.
+  const unmarkBlocked = reviewRemovalRows.some((row) => row.payrollAdjustments.length > 0);
   const sendableRows = lockableRows.filter((row) => !row.hasPendingSectionReview);
   const activeRowIsCurrent = Boolean(
     activeRow && tableData.includes(activeRow) && preview.isCurrent
@@ -591,7 +593,8 @@ function PayrollWorkbench() {
               hasSelection={selectedRows.length > 0}
               canReviewPayroll={canReviewPayroll}
               selectedPendingIds={selectedPendingIds}
-              unmarkableIds={unmarkableIds}
+              unmarkableIds={unmarkBlocked ? [] : reviewRemovalRows.map((row) => row.id)}
+              unmarkBlocked={unmarkBlocked}
               directLockAvailable={directLockAvailable}
               registerGuidance={registerGuidance}
             />

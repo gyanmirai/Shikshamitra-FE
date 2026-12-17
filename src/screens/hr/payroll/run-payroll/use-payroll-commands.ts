@@ -1,4 +1,3 @@
-
 import { shikshaMitraToast } from 'src/components/toast';
 import { useRef, useState, useEffect, useCallback } from 'react';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
@@ -12,7 +11,10 @@ import {
 
 import { usePayrollLock } from './use-payroll-lock';
 import { getPayrollMutationErrorMessage } from './run-payroll-error-utils';
-import { isSystemGeneratedPayrollAdjustment } from './run-payroll-adjustment-utils';
+import {
+  getAdjustmentAmountError,
+  isSystemGeneratedPayrollAdjustment,
+} from './run-payroll-adjustment-utils';
 
 import type { PayrollLockOptions } from './use-payroll-lock';
 import type { PayrollAdjustmentLike } from './run-payroll-adjustment-utils';
@@ -57,6 +59,8 @@ export function usePayrollCommands(options: Props) {
     isEarning: 'true',
     reason: '',
   });
+  const [amountTouched, setAmountTouched] = useState(false);
+  const amountError = getAdjustmentAmountError(adjustmentDraft.amount);
   const [editingAdjustmentId, setEditingAdjustmentId] = useState<string | null>(null);
   useEffect(() => {
     setReviewRefreshFailed(false);
@@ -122,6 +126,7 @@ export function usePayrollCommands(options: Props) {
   );
 
   useEffect(() => {
+    setAmountTouched(false);
     setAdjustmentDraft({ name: '', amount: '', isEarning: 'true', reason: '' });
     setEditingAdjustmentId(null);
   }, [activeRow?.id]);
@@ -236,13 +241,9 @@ export function usePayrollCommands(options: Props) {
       });
       return;
     }
-    const amount = Number(adjustmentDraft.amount);
-    if (
-      !adjustmentDraft.name.trim() ||
-      !adjustmentDraft.reason.trim() ||
-      !Number.isFinite(amount) ||
-      amount <= 0
-    ) {
+    setAmountTouched(true);
+    if (amountError) return;
+    if (!adjustmentDraft.name.trim() || !adjustmentDraft.reason.trim()) {
       shikshaMitraToast.error({ message: 'Enter adjustment name, amount, and reason.' });
       return;
     }
@@ -260,7 +261,7 @@ export function usePayrollCommands(options: Props) {
         academicYearId,
         employeeId: activeRow.id,
         name: adjustmentDraft.name.trim(),
-        amount,
+        amount: Number(adjustmentDraft.amount),
         isEarning: adjustmentDraft.isEarning === 'true',
         reason: adjustmentDraft.reason.trim(),
       };
@@ -273,6 +274,7 @@ export function usePayrollCommands(options: Props) {
       shikshaMitraToast.success({
         message: editingAdjustmentId ? 'Payroll adjustment updated.' : 'Payroll adjustment added.',
       });
+      setAmountTouched(false);
       setAdjustmentDraft({ name: '', amount: '', isEarning: 'true', reason: '' });
       setEditingAdjustmentId(null);
       await loadPreview(true);
@@ -290,6 +292,7 @@ export function usePayrollCommands(options: Props) {
     activeRow,
     activeRowIsCurrent,
     adjustmentDraft,
+    amountError,
     academicYearId,
     canAdjustPayroll,
     createAdjustment,
@@ -333,6 +336,7 @@ export function usePayrollCommands(options: Props) {
         if (!stillCurrent()) return;
         shikshaMitraToast.success({ message: 'Payroll adjustment removed.' });
         if (editingAdjustmentId === id) {
+          setAmountTouched(false);
           setAdjustmentDraft({ name: '', amount: '', isEarning: 'true', reason: '' });
           setEditingAdjustmentId(null);
         }
@@ -383,6 +387,7 @@ export function usePayrollCommands(options: Props) {
 
   const cancelEditingAdjustment = useCallback(() => {
     setEditingAdjustmentId(null);
+    setAmountTouched(false);
     setAdjustmentDraft({ name: '', amount: '', isEarning: 'true', reason: '' });
   }, []);
 
@@ -398,6 +403,8 @@ export function usePayrollCommands(options: Props) {
     adjustments: {
       activeRowCanAdjust,
       adjustmentDraft,
+      amountError: amountTouched ? amountError : '',
+      setAmountTouched,
       setAdjustmentDraft,
       editingAdjustmentId,
       createAdjustmentLoading,

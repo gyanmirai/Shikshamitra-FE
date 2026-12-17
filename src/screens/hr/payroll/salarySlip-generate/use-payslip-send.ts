@@ -59,7 +59,7 @@ export function usePayslipSend({ currentDocument, canMutateCurrent, deliveries }
       }
       if (unconfirmedSendKeys.current.get(currentDocument.id) === key)
         unconfirmedSendKeys.current.delete(currentDocument.id);
-      setResendConfirmation(null);
+
       if (result.status === 'PROVIDER_ACCEPTED') {
         shikshaMitraToast.success({
           message: 'This payslip request was already accepted by the email provider.',
@@ -79,6 +79,9 @@ export function usePayslipSend({ currentDocument, canMutateCurrent, deliveries }
       shikshaMitraToast.error({
         message: payslipActionError(error, 'Payslip could not be queued.'),
       });
+    } finally {
+      // History can acknowledge a lost response. A new attempt requires a new confirmation.
+      setResendConfirmation(null);
     }
   };
   return {
