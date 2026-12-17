@@ -1,6 +1,5 @@
-import React from 'react';
-import MeetingTypeCreation from 'src/screens/communication/settings/MeetingTypeSetting';
+import CommunicationSettingPage from 'src/screens/communication/settings/CommunicationSetting';
 
-const page = () => <MeetingTypeCreation />;
-
-export default page;
+export default function Page() {
+  return <CommunicationSettingPage kind="meeting-types" />;
+}

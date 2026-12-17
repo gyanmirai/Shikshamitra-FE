@@ -426,12 +426,11 @@ export default function ClassAccordionPanel({
             variant="contained"
             color="inherit"
             fullWidth
-            aria-label="Structure"
             startIcon={<Iconify icon={GlobalIcons.addIcon} />}
             onClick={addNew}
             disabled={actionsDisabled}
           >
-            Structure
+            Add Structure
           </Button>
         </Stack>
       )}
@@ -453,6 +452,11 @@ export default function ClassAccordionPanel({
             const isDefault = published && card._id === defaultId;
             const statusId = `fee-structure-status-${classId}-${key}`;
             const defaultLabelId = `${statusId}-default`;
+            const revision = card.record?.revisionNumber;
+            const revisionLabelId = `${statusId}-revision`;
+            const rowDescription = [isDefault && defaultLabelId, statusId, revision && revisionLabelId]
+              .filter(Boolean)
+              .join(' ');
             return (
               <Box
                 component="li"
@@ -481,7 +485,7 @@ export default function ClassAccordionPanel({
                   selected={selected}
                   disabled={navigationDisabled}
                   aria-label={name}
-                  aria-describedby={isDefault ? `${defaultLabelId} ${statusId}` : statusId}
+                  aria-describedby={rowDescription}
                   aria-current={selected ? 'true' : undefined}
                   onClick={() => selectStructure(key)}
                   sx={{
@@ -552,6 +556,11 @@ export default function ClassAccordionPanel({
                     >
                       {status}
                     </Label>
+                    {revision ? (
+                      <Typography id={revisionLabelId} variant="caption" color="text.secondary">
+                        v{revision}
+                      </Typography>
+                    ) : null}
                   </Stack>
                 </ListItemButton>
                 <Box
@@ -644,7 +653,7 @@ export default function ClassAccordionPanel({
                 disabled={actionsDisabled}
                 onClick={addNew}
               >
-                Structure
+                Add Structure
               </Button>
             </Stack>
           )}

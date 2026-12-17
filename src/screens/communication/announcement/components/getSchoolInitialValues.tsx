@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { importanceValue } from 'src/redux/communication/communicationMappers';
 
 import { clearDisabledAutoAudienceScope } from '../audienceSelection';
 
@@ -26,8 +27,10 @@ export const getSchoolWiseAnnouncementInitialValues = (
   durationUnit: initialValues?.durationUnit ?? '',
   duration: initialValues?.duration ?? 0,
   type: initialValues?.type || [],
-  attachment: initialValues?.attachment || (null as unknown as File),
+  attachment:
+    initialValues?.attachment ?? initialValues?.attachments?.map(({ url }) => url) ?? null,
   importance_level: initialValues?.importance_level,
+  priority: initialValues?.priority ?? importanceValue(initialValues?.importance_level),
   priorityId: initialValues?.priorityId ?? null,
   priorityBadgeColor: initialValues?.priorityBadgeColor ?? null,
   link: initialValues?.link || '',

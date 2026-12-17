@@ -6,14 +6,13 @@ import React from 'react';
 import { Box } from '@mui/material';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 
-import AnnouncementImportant from './announcementImportant/announcementImportant';
 import AnnouncementCategory from './announcementCategory/announcementCategoryForm';
 
 const SettingAnnouncement = (props: TabComponentType) => (
   <Box>
     <CustomBreadcrumbs
       heading="Setting Announcement"
-      description="Manage your announcement settings, including categories and important announcements."
+      description="Manage announcement categories."
       links={[
         { name: 'Communication', href: '/communication/dashboard' },
         { name: 'Settings' },
@@ -22,8 +21,6 @@ const SettingAnnouncement = (props: TabComponentType) => (
     />
     {/* Component for managing announcement categories */}
     <AnnouncementCategory />
-    {/* Component for managing important announcements */}
-    <AnnouncementImportant />
   </Box>
 );
 

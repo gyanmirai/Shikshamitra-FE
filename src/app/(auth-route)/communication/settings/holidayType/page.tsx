@@ -1,5 +1,7 @@
-import CommunicationSettingPage from 'src/screens/communication/settings/CommunicationSetting';
+import { redirect } from 'next/navigation';
+
+import { communicationPaths } from 'src/constants/comminication-menu';
 
 export default function Page() {
-  return <CommunicationSettingPage kind="holiday-types" />;
+  redirect(communicationPaths.settings.meetingType);
 }

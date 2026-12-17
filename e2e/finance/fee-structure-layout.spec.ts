@@ -20,6 +20,10 @@ test('reuses the original publication to create separate draft revisions', async
     const name = workspace.getByRole('textbox', { name: 'Structure name' });
     await expect(name).toBeEditable();
     await expect(name).toHaveValue('Class 5 Annual Fees');
+    await expect(name).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(
+      navigation.locator('[aria-current="true"]').getByText(`v${count + 2}`, { exact: true })
+    ).toBeVisible();
   }
   await expect(navigation.getByText('Published', { exact: true })).toHaveCount(2);
 });
@@ -34,7 +38,7 @@ test('keeps the fee structure workspace read-only while browsing saved drafts', 
   await expect(heads.getByRole('textbox', { name: 'Structure name' })).toHaveCount(0);
   await expect(workspace.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
   await expect(workspace.getByRole('button', { name: 'Fee Head', exact: true })).toHaveCount(0);
-  await expect(workspace.getByRole('button', { name: 'Structure', exact: true })).toHaveCount(0);
+  await expect(workspace.getByRole('button', { name: 'Add Structure', exact: true })).toHaveCount(0);
   await expect(workspace.getByRole('button', { name: 'Copy Structure' })).toHaveCount(0);
   await expect(workspace.getByRole('button', { name: 'Delete Draft' })).toHaveCount(0);
   await workspace.getByRole('button', { name: 'Step 2: Policies' }).click();
@@ -109,7 +113,7 @@ test('centers the empty fee heads and stretches the workspace divider', async ({
     'border-top-width',
     '0px'
   );
-  await workspace.getByRole('button', { name: 'Structure', exact: true }).click();
+  await workspace.getByRole('button', { name: 'Add Structure', exact: true }).click();
 
   const stepper = workspace.locator('.MuiStepper-vertical:visible');
   const divider = await stepper.evaluate((element) => ({
@@ -283,7 +287,7 @@ test('centers the empty fee heads and stretches the workspace divider', async ({
       await selected.hover();
       await expect(page.getByRole('tooltip').filter({ hasText: name })).toHaveCount(0);
       await expect(list.getByRole('img', { name: 'Unsaved changes' })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Structure', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Add Structure', exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Copy Structure', exact: true })).toBeVisible();
       if (viewport.width < 1200)
         await page.getByRole('button', { name: 'Close Structures', exact: true }).click();

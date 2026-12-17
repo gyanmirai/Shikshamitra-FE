@@ -223,6 +223,7 @@ function mount(
         },
         auth: {
           permissions: [
+            { name: 'Finance.Fees.FeeCollections.View', isGranted: true },
             ...[
               'View',
               ...(canAssign ? ['Add'] : []),
@@ -797,6 +798,27 @@ it('preserves each student’s verified admission dates in a bulk preview', asyn
     sourceReferenceId: 'application-two',
     startDate: '2026-09-10T00:00:00Z',
   });
+});
+
+vi.mock('./AssignmentJoiningDate', () => ({
+  default: ({ onSaved }: { onSaved: () => void }) => (
+    <button type="button" onClick={onSaved}>Save joining date</button>
+  ),
+}));
+
+it('lets staff recover from a required joining date and refreshes the assignment context', () => {
+  const refetch = vi.fn();
+  mocks.contextState = {
+    data: [{
+      studentId: 'one', academicYearId: 'year', status: 'NeedsAttention', source: 'Admission',
+      applicationId: 'application-one', errorCode: 'Finance:Proration:JoiningDateRequired',
+    }],
+    refetch,
+  };
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Save joining date' }));
+  expect(refetch).toHaveBeenCalledOnce();
+  expect(mocks.commit).not.toHaveBeenCalled();
 });
 
 it('completes prepared fees through preview and commit without opening a new assignment wizard', async () => {

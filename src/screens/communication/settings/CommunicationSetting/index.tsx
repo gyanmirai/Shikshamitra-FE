@@ -15,18 +15,17 @@ import { View403 } from 'src/sections/error';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { Box, Stack, Button } from '@mui/material';
+import { Box, Stack, Button, Switch } from '@mui/material';
 import { useState, useEffect, useCallback } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { SplashScreen } from 'src/components/loading-screen';
+import CustomTooltip from 'src/components/custom-tooltip';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { priorityBadgeColors } from 'src/utils/communication-priority-colors';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { DefaultIndicator } from 'src/screens/finance/components/DefaultIndicator';
 import { TableOverflowText } from 'src/components/customizabaleTable/components/TableOverflowText';
-import { TableNameColorIndicator } from 'src/components/customizabaleTable/components/TableNameColorIndicator';
 import {
   communicationPaths,
   communicationPermissions,
@@ -54,15 +53,10 @@ const settings = {
     description: 'Classify events using your school’s event types.',
     permission: communicationPermissions.settings.eventType,
   },
-  'holiday-types': {
-    title: 'Holiday Type',
-    description: 'Classify holidays using your school’s holiday types.',
-    permission: communicationPermissions.settings.holidayType,
-  },
-  priorities: {
-    title: 'Priority',
-    description: 'Manage the priorities available when creating announcements.',
-    permission: communicationPermissions.settings.priority,
+  'meeting-types': {
+    title: 'Meeting Type',
+    description: 'Manage the meeting types available when scheduling a meeting.',
+    permission: communicationPermissions.settings.meetingType,
   },
 };
 
@@ -133,7 +127,6 @@ function CommunicationSettingWorkspace({
   const [create] = useCreateCommunicationSettingMutation();
   const [update] = useUpdateCommunicationSettingMutation();
   const { refetch } = list;
-  const isPriority = kind === 'priorities';
   const statusOption = statusOptions.find((option) => option.value === criteria.status);
   const filters: IParams['filters'] = statusOption
     ? [
@@ -179,9 +172,6 @@ function CommunicationSettingWorkspace({
         const row = rawRow as CommunicationSetting;
         return (
           <Stack direction="row" spacing={1} alignItems="center">
-            {isPriority && (
-              <TableNameColorIndicator color={priorityBadgeColors[row.badgeColor ?? 'neutral']} />
-            )}
             <TableOverflowText>{name}</TableOverflowText>
             {row.isActive && row.isDefault && (
               <DefaultIndicator label={`Default ${title.toLowerCase()}`} />
@@ -201,17 +191,35 @@ function CommunicationSettingWorkspace({
   columns.push({
     id: 'isActive',
     label: 'Status',
-    width: 120,
+    width: 155,
     sticky: true,
     stickyPosition: 'right',
     isFilter: true,
     filterType: 'enum',
     enumOptions: statusOptions,
-    render: (isActive) => (
-      <Label variant="soft" color={isActive ? 'success' : 'warning'}>
-        {isActive ? 'Active' : 'Archived'}
-      </Label>
-    ),
+    render: (_value, rawRow) => {
+      const row = rawRow as CommunicationSetting;
+      const action = row.isActive ? 'archive' : 'restore';
+
+      return (
+        <Stack direction="row" spacing={1} alignItems="center">
+          <Label variant="soft" color={row.isActive ? 'success' : 'default'}>
+            {row.isActive ? 'Active' : 'Archived'}
+          </Label>
+          <CustomTooltip title={actionLabels[action]} arrow>
+            <Box component="span" sx={{ display: 'inline-flex' }}>
+              <Switch
+                size="small"
+                checked={row.isActive}
+                disabled={!canAdd}
+                slotProps={{ input: { 'aria-label': `${actionLabels[action]} ${row.name}` } }}
+                onChange={() => setDecision({ action, row })}
+              />
+            </Box>
+          </CustomTooltip>
+        </Stack>
+      );
+    },
   });
 
   if (canAdd || canDelete)
@@ -228,22 +236,13 @@ function CommunicationSettingWorkspace({
         const row = rawRow as CommunicationSetting;
         const actions: AdaptiveThreeDotsAction[] = [];
         if (canAdd) {
-          actions.push(
-            {
-              id: 'edit',
-              label: 'Edit',
-              ariaLabel: `Edit ${row.name}`,
-              icon: GlobalIcons.edit,
-              onClick: () => setEditor(row),
-            },
-            {
-              id: 'status',
-              label: row.isActive ? 'Archive' : 'Restore',
-              ariaLabel: `${row.isActive ? 'Archive' : 'Restore'} ${row.name}`,
-              icon: row.isActive ? GlobalIcons.archive : GlobalIcons.restore,
-              onClick: () => setDecision({ action: row.isActive ? 'archive' : 'restore', row }),
-            }
-          );
+          actions.push({
+            id: 'edit',
+            label: 'Edit',
+            ariaLabel: `Edit ${row.name}`,
+            icon: GlobalIcons.edit,
+            onClick: () => setEditor(row),
+          });
         }
         if (canDelete)
           actions.push({
@@ -258,20 +257,29 @@ function CommunicationSettingWorkspace({
               : row.deleteBlockedReason || 'This entry has been used and can only be archived.',
             onClick: () => setDecision({ action: 'delete', row }),
           });
-        return (
-          <AdaptiveThreeDotsActions
-            actions={actions}
-            directActionLimit={3}
-            moreLabel={`Actions for ${row.name}`}
-          />
-        );
+        if (canAdd) {
+          actions.push({
+            id: 'set-default',
+            label: actionLabels.default,
+            ariaLabel: `Set ${row.name} as default`,
+            icon: 'mdi:star-outline',
+            disabled: !row.isActive || row.isDefault,
+            tooltip: row.isDefault
+              ? 'This is the current default.'
+              : !row.isActive
+                ? 'Restore this type before setting it as the default.'
+                : undefined,
+            onClick: () => setDecision({ action: 'default', row }),
+          });
+        }
+        return <AdaptiveThreeDotsActions actions={actions} moreLabel={`Actions for ${row.name}`} />;
       },
     });
 
   const save = useCallback(
-    async (data: CommunicationSettingInput, isActive: boolean) => {
+    async (data: CommunicationSettingInput) => {
       if (!editor || !canAdd) return;
-      if (editor === 'new') await create({ kind, data: { ...data, isActive } }).unwrap();
+      if (editor === 'new') await create({ kind, data }).unwrap();
       else await update({ kind, id: editor.id, data }).unwrap();
       shikshaMitraToast.success({ message: `${title} saved successfully.` });
       setEditor(null);
@@ -332,11 +340,7 @@ function CommunicationSettingWorkspace({
           key={editor === 'new' ? 'new' : editor.id}
           title={title}
           row={editor === 'new' ? undefined : editor}
-          isPriority={isPriority}
           onClose={() => setEditor(null)}
-          onChangeActive={(row) =>
-            setDecision({ action: row.isActive ? 'archive' : 'restore', row })
-          }
           onSave={save}
         />
       )}

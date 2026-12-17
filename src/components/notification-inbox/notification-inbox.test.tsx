@@ -31,11 +31,11 @@ function createStore() {
   });
 }
 
-function inbox(store: ReturnType<typeof createStore>, owner: string) {
+function inbox(store: ReturnType<typeof createStore>, owner: string, onOpenDocuments?: (id: string) => void) {
   return (
     <Provider store={store}>
       <ThemeProvider theme={createTheme(defaultSettings)}>
-        <NotificationInbox owner={owner} unreadOnly={false} onOpen={vi.fn()} />
+        <NotificationInbox owner={owner} unreadOnly={false} onOpen={vi.fn()} onOpenDocuments={onOpenDocuments} />
       </ThemeProvider>
     </Provider>
   );
@@ -99,6 +99,21 @@ describe('signed-in notification inbox', () => {
     expect(screen.getByRole('button', { name: 'Hide feedback' })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.queryByText(/https:\/\/app.example.test/)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Open record' })).not.toBeInTheDocument();
+  });
+
+  it('opens the announcement documents from the notification link', async () => {
+    const link = '/dashboard?openNotifications=1&announcementDocuments=item-a';
+    mswServer.use(http.get('*/api/communication/notifications/me/inbox', () => HttpResponse.json({
+      totalCount: 1,
+      items: [{ ...notice, relativeLink: link, hasAnnouncementDocuments: true }],
+    })));
+    const openDocuments = vi.fn();
+    const user = userEvent.setup();
+    render(inbox(createStore(), originalOwner, openDocuments));
+    const action = await screen.findByRole('link', { name: 'View documents' });
+    expect(action).toHaveAttribute('href', link);
+    await user.click(action);
+    expect(openDocuments).toHaveBeenCalledWith(notice.id);
   });
 
   it('appends older pages when loading more', async () => {

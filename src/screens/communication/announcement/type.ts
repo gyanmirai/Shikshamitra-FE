@@ -1,6 +1,8 @@
+import type { AnnouncementStatus } from 'src/enums/communication_announcement_status_type';
 import type { Dayjs } from 'dayjs';
 import type { ReactNode } from 'react';
 import type { PriorityBadgeColor } from 'src/redux/communication/setting/catalogSettingsApi';
+import type { CommunicationImportanceLevel } from 'src/redux/communication/communicationTypes';
 
 import type { IImportanceLevel } from '../settings/ImportanceLevel/type';
 import type { IAnnouncementType } from '../settings/AnnouncementType/Components/type';
@@ -42,12 +44,14 @@ export interface ISchoolWiseAnnouncement {
   endDate: Dayjs | string | null;
   createdBy: string;
   createdOn: Dayjs | string | null;
-  status: number;
+  status: AnnouncementStatus;
+  canEdit?: boolean;
   type: IAnnouncementType[];
   durationUnit?: string;
   duration: string | number;
-  attachment: File | null | string[];
+  attachment: File | null | (File | string)[];
   importance_level?: IImportanceLevel;
+  priority?: CommunicationImportanceLevel;
   priorityId?: string | null;
   priorityBadgeColor?: PriorityBadgeColor | null;
   link: string;
@@ -85,19 +89,5 @@ export interface ISchoolWiseAnnouncementFormValues {
 export interface ISchoolWiseAnnouncementFormProps {
   initialValues: ISchoolWiseAnnouncement | null;
   isEdit?: boolean;
-  onClose: (data: any, isSubmit: boolean) => void;
-}
-
-export interface ISchoolWiseAnnouncementTableProps {
-  data: ISchoolWiseAnnouncement[];
-  isLoading: boolean;
-  error?: unknown;
-  onRetry?: () => void;
-  setOpen: (value: boolean) => void;
-  onEdit: (row: ISchoolWiseAnnouncement) => void;
-  handleSwitchChange: (row: ISchoolWiseAnnouncement) => void;
-  onRemove: (row: ISchoolWiseAnnouncement) => void;
-  onDelete: (row: ISchoolWiseAnnouncement) => void;
-  onView: (row: ISchoolWiseAnnouncement) => void;
-  onPublish: (row: ISchoolWiseAnnouncement) => void;
+  onClose: (result: { announcementStatus: string } | null, isSubmit: boolean) => void;
 }

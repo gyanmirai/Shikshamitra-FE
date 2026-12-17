@@ -1,77 +1,144 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
-import type { ScheduleScope, ScheduleDetail } from 'src/redux/communication/schoolScheduleApi';
+import type { ComponentProps } from 'react';
+import type { CommunicationAcademicScope } from 'src/redux/communication/communicationTypes';
+import type {
+  ScheduleScope,
+  ScheduleDetail,
+  ScheduleState,
+} from 'src/redux/communication/schoolScheduleApi';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { skipToken } from '@reduxjs/toolkit/query';
+import { useGetYearByIdQuery } from 'src/redux/year/yearApi';
 import { shikshaMitraToast } from 'src/components/toast';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
+import { Scrollbar } from 'src/components/scrollbar';
+import { GlobalIcons } from 'src/utils/icons';
+import CustomSelect from 'src/components/custom-select';
+import {
+  DetailField as SharedDetailField,
+  DetailGrid,
+  DetailSection,
+} from 'src/components/detail-view';
+import { channelLabel } from 'src/redux/communication/communicationMappers';
+import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { communicationPaths } from 'src/constants/comminication-menu';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { CompactHeaderHelpContext } from 'src/components/custom-tooltip/header-help-spacing';
+import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import {
   useGetSchoolScheduleQuery,
+  useLazyGetSchoolScheduleQuery,
   useCancelSchoolScheduleMutation,
-  useSaveScheduleResourcesMutation,
   useGetScheduleManageAccessQuery,
   useRespondToSchoolScheduleMutation,
 } from 'src/redux/communication/schoolScheduleApi';
 import {
   Box,
-  Card,
-  Chip,
+  Paper,
   Link,
   Alert,
   Stack,
+  Drawer,
   Button,
+  DialogActions,
+  IconButton,
   Checkbox,
-  MenuItem,
   TextField,
   Typography,
-  LinearProgress,
+  Skeleton,
   FormControlLabel,
 } from '@mui/material';
 
+import { getAnnouncementAcademicYearBounds } from '../announcement/announcementDateTime';
+import { CommunicationCreateButton } from '../components/CommunicationListControls';
 import SchoolScheduleForm, { scheduleError, formatScheduleDate } from './SchoolScheduleForm';
-import ScheduleAttachments from './ScheduleAttachments';
+import EventPhotosDialog from './EventPhotosDialog';
+import ScheduleAttachments, { isSchedulePhoto } from './ScheduleAttachments';
+import { scheduleMessageHtml } from './scheduleMessage';
 import SchoolScheduleTable from './SchoolScheduleTable';
+import {
+  displayLocationMode,
+  scheduleSections,
+  scheduleStatusColors,
+} from './schedulePresentation';
+
+import type { ScheduleRowAction } from './SchoolScheduleTable';
 
 type Selection = { id: string; occurrenceKey?: string };
-type FormView = {
-  existing?: ScheduleDetail;
-  scope?: ScheduleScope;
-  occurrenceKey?: string;
-};
+type FormView = { existing?: ScheduleDetail };
+
+function isRecurringSchedule(detail: ScheduleDetail) {
+  return Boolean(detail.form.repeat || detail.seriesForm?.repeat || detail.dates.length > 1);
+}
+
+function DetailField(props: ComponentProps<typeof SharedDetailField>) {
+  return <SharedDetailField {...props} labelAppearance="standard" />;
+}
+
+function displayOccurrenceDate(date: string, timeZone: string, allDay: boolean, end = false) {
+  if (!allDay) return formatScheduleDate(date, timeZone);
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone }).format(
+    new Date(Date.parse(date) - (end ? 1 : 0))
+  );
+}
+
+function ScheduleDetailsSkeleton() {
+  return (
+    <Stack
+      role="status"
+      aria-label="Loading schedule details"
+      spacing={2}
+      sx={{ p: { xs: 1.5, sm: 2 } }}
+    >
+      <Skeleton variant="text" width="40%" height={32} />
+      {[3, 4, 3, 2].map((fields, index) => (
+        <Paper key={index} variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
+          <Stack spacing={2}>
+            <Skeleton variant="rounded" width={145} height={28} />
+            <DetailGrid>
+              {Array.from({ length: fields }, (_, i) => (
+                <Stack spacing={0.5} key={i}>
+                  <Skeleton width="45%" />
+                  <Skeleton width="70%" height={24} />
+                </Stack>
+              ))}
+            </DetailGrid>
+          </Stack>
+        </Paper>
+      ))}
+    </Stack>
+  );
+}
 
 function ScheduleDetails({
   detail,
   select,
-  edit,
-  close,
+  academicYear,
 }: {
   detail: ScheduleDetail;
-  select: (value: Selection) => void;
-  edit: (value: FormView) => void;
-  close: () => void;
+  select?: (value: Selection) => void;
+  academicYear?: string;
 }) {
   const { form, occurrence } = detail;
-  const [scope, setScope] = useState<ScheduleScope>('Occurrence');
-  const [pending, setPending] = useState<'edit' | 'cancel'>();
   const [error, setError] = useState('');
   const [entireSeries, setEntireSeries] = useState(false);
   const [guests, setGuests] = useState(0);
-  const [resources, setResources] = useState(detail.resources ?? '');
-  const [resourceFiles, setResourceFiles] = useState(detail.resourceFiles ?? []);
-  const [cancel, cancelState] = useCancelSchoolScheduleMutation();
   const [respond, respondState] = useRespondToSchoolScheduleMutation();
-  const [saveResources, resourceState] = useSaveScheduleResourcesMutation();
-  const recurring = Boolean(form.repeat || detail.seriesForm?.repeat || detail.dates.length > 1);
-  const canEdit = detail.canManage && (detail.state === 'Draft' || detail.state === 'Scheduled');
-  const canCancel = detail.canManage && (detail.state === 'Draft' || detail.state === 'Scheduled');
+  const pendingResponse = respondState.isLoading ? respondState.originalArgs?.response : undefined;
+  const resourceFiles = detail.resourceFiles ?? [];
+  const eventPhotos = form.kind === 'Event' ? resourceFiles.filter(isSchedulePhoto) : [];
+  const attachments = [
+    ...(form.attachments ?? []),
+    ...(form.kind === 'Event' ? resourceFiles.filter((file) => !isSchedulePhoto(file)) : resourceFiles),
+  ];
+  const recurring = isRecurringSchedule(detail);
   const updateResponse = async (response: string) => {
-    if (!occurrence) return;
+    if (!occurrence || respondState.isLoading) return;
     setError('');
     try {
       await respond({
@@ -86,306 +153,368 @@ function ScheduleDetails({
       setError(scheduleError(failure));
     }
   };
-  const confirmAction = async () => {
-    const actionScope = recurring ? scope : 'Series';
-    if (pending === 'edit') {
-      edit({ existing: detail, scope: actionScope, occurrenceKey: occurrence?.key });
-      return;
-    }
-    if (!form.version) return;
+  return (
+    <Scrollbar sx={{ flex: 1, minHeight: 0 }}>
+      <Stack spacing={2} sx={{ p: { xs: 1.5, sm: 2 } }}>
+        {error && <Alert severity="error">{error}</Alert>}
+        <DetailSection {...scheduleSections.basic} title="Basic Information">
+          <DetailGrid>
+            <DetailField label="Type" value={form.kind} />
+            {academicYear && <DetailField label="Academic year" value={academicYear} />}
+            {detail.canManage && detail.state !== 'Draft' && (
+              <>
+                <DetailField label="Invitees" value={detail.invitees} />
+                {form.responseMode === 'Rsvp' && (
+                  <>
+                    <DetailField label="Accepted" value={detail.accepted} />
+                    <DetailField label="Tentative" value={detail.tentative} />
+                    <DetailField label="Declined" value={detail.declined} />
+                  </>
+                )}
+                {form.responseMode === 'Registration' && (
+                  <DetailField label="Registered attendees and guests" value={detail.registered} />
+                )}
+              </>
+            )}
+            <DetailField label="Location mode" value={displayLocationMode[form.locationMode]} />
+            {form.venue && <DetailField label="Venue" value={form.venue} />}
+            {form.joinLink &&
+              detail.state !== 'Cancelled' &&
+              /^https:\/\//i.test(form.joinLink) && (
+                <DetailField
+                  label="Online join link"
+                  value={
+                    <Link href={form.joinLink} target="_blank" rel="noopener noreferrer">
+                      Join online
+                    </Link>
+                  }
+                />
+              )}
+            {detail.canManage && (
+              <DetailField
+                label="Delivery channels"
+                value={
+                  form.channels.length
+                    ? form.channels.map(channelLabel).join(', ')
+                    : 'Calendar entry only'
+                }
+              />
+            )}
+          </DetailGrid>
+        </DetailSection>
+        {(form.description || form.agenda || form.programme) && (
+          <DetailSection {...scheduleSections.details} title="Message">
+            <DetailGrid>
+              <DetailField
+                label={
+                  form.kind === 'Meeting' ? 'Description and agenda' : 'Description and programme'
+                }
+                value={
+                  <Box
+                    sx={{ overflowWrap: 'anywhere', '& p': { my: 0.5 } }}
+                    dangerouslySetInnerHTML={{ __html: scheduleMessageHtml(form) }}
+                  />
+                }
+                fullWidth
+              />
+            </DetailGrid>
+          </DetailSection>
+        )}
+        {attachments.length > 0 && (
+          <DetailSection {...scheduleSections.attachments}>
+            <ScheduleAttachments
+              id={form.id}
+              academicYearId={form.academicYearId}
+              occurrenceKey={occurrence?.key}
+              attachments={attachments}
+            />
+          </DetailSection>
+        )}
+        {(occurrence || form.startLocal) && (
+          <DetailSection {...scheduleSections.time}>
+            {select && detail.dates.length > 1 && (
+              <CustomSelect
+                label="Occurrence"
+                size="small"
+                fullWidth
+                sx={{ maxWidth: { sm: 360 } }}
+                options={detail.dates.map((date) => ({
+                  value: date.key,
+                  label: displayOccurrenceDate(date.start, form.timeZone, form.allDay),
+                }))}
+                value={
+                  detail.dates.some((date) => date.key === occurrence?.key)
+                    ? (occurrence?.key ?? '')
+                    : ''
+                }
+                onChange={(value) => select({ id: form.id, occurrenceKey: String(value) })}
+              />
+            )}
+            <DetailGrid desktopColumns={2} desktopMinWidth={680}>
+              <DetailField
+                label="Start"
+                value={
+                  occurrence
+                    ? displayOccurrenceDate(occurrence.start, form.timeZone, form.allDay)
+                    : form.startLocal?.replace('T', ' ')
+                }
+              />
+              <DetailField
+                label="End"
+                value={
+                  occurrence
+                    ? displayOccurrenceDate(occurrence.end, form.timeZone, form.allDay, true)
+                    : form.endLocal?.replace('T', ' ')
+                }
+              />
+              <DetailField
+                label="Schedule"
+                value={form.allDay ? 'All day' : recurring ? 'Repeating' : 'One time'}
+              />
+            </DetailGrid>
+          </DetailSection>
+        )}
+        {detail.canRespond && (
+          <DetailSection title="Respond" icon={GlobalIcons.calendar}>
+            <Stack spacing={1} alignItems="flex-start">
+              {detail.myResponse && (
+                <Typography variant="body2">
+                  Your response is {detail.myResponse.toLowerCase()}.
+                </Typography>
+              )}
+              {form.responseMode === 'Rsvp' ? (
+                <>
+                  {recurring && (
+                    <FormControlLabel
+                      label="Respond to the entire series"
+                      control={
+                        <Checkbox
+                          checked={entireSeries}
+                          disabled={respondState.isLoading}
+                          onChange={(_, checked) => setEntireSeries(checked)}
+                        />
+                      }
+                    />
+                  )}
+                  <Stack direction="row" gap={1.5} flexWrap="wrap">
+                    {['Accepted', 'Tentative', 'Declined'].map((answer, index) => (
+                      <Button
+                        key={answer}
+                        variant="outlined"
+                        color="inherit"
+                        size="small"
+                        disabled={respondState.isLoading}
+                        loading={pendingResponse === answer}
+                        onClick={() => updateResponse(answer)}
+                      >
+                        {['Accept', 'Tentative', 'Decline'][index]}
+                      </Button>
+                    ))}
+                  </Stack>
+                </>
+              ) : (
+                <>
+                  {form.collectGuests && (
+                    <TextField
+                      label="Guests"
+                      type="number"
+                      size="small"
+                      value={guests}
+                      disabled={respondState.isLoading}
+                      onChange={(event) => setGuests(Number(event.target.value))}
+                      slotProps={{ htmlInput: { min: 0, max: form.maximumGuests } }}
+                    />
+                  )}
+                  <Stack direction="row" gap={1.5} flexWrap="wrap">
+                    <Button
+                      variant="contained"
+                      color="inherit"
+                      size="small"
+                      disabled={respondState.isLoading}
+                      loading={pendingResponse === 'Registered'}
+                      onClick={() => updateResponse('Registered')}
+                    >
+                      Register
+                    </Button>
+                    {detail.myResponse === 'Registered' && (
+                      <Button
+                        variant="outlined"
+                        color="inherit"
+                        size="small"
+                        disabled={respondState.isLoading}
+                        loading={pendingResponse === 'Withdrawn'}
+                        onClick={() => updateResponse('Withdrawn')}
+                      >
+                        Withdraw
+                      </Button>
+                    )}
+                  </Stack>
+                </>
+              )}
+            </Stack>
+          </DetailSection>
+        )}
+        {eventPhotos.length > 0 && (
+          <DetailSection {...scheduleSections.photos}>
+            <ScheduleAttachments
+              id={form.id}
+              academicYearId={form.academicYearId}
+              occurrenceKey={occurrence?.key}
+              attachments={eventPhotos}
+            />
+          </DetailSection>
+        )}
+      </Stack>
+    </Scrollbar>
+  );
+}
+
+function ScheduleCancellationDialog({
+  detail,
+  onClose,
+  onCancelled,
+}: {
+  detail: ScheduleDetail;
+  onClose: () => void;
+  onCancelled: (scope: ScheduleScope) => void;
+}) {
+  const { form, occurrence } = detail;
+  const isDraft = detail.state === 'Draft';
+  const recurring = !isDraft && isRecurringSchedule(detail);
+  const [scope, setScope] = useState<ScheduleScope>(recurring ? 'Occurrence' : 'Series');
+  const upcoming = detail.dates.filter((date) => new Date(date.start) > new Date());
+  const [occurrenceKey, setOccurrenceKey] = useState(
+    upcoming.find((date) => date.key === occurrence?.key)?.key ?? upcoming[0]?.key ?? ''
+  );
+  const [error, setError] = useState('');
+  const [cancel, cancellation] = useCancelSchoolScheduleMutation();
+  const busy = cancellation.isLoading;
+  const needsOccurrence = scope !== 'Series';
+  const deleteSchedule = async () => {
+    if (busy || !form.version || (needsOccurrence && !occurrenceKey)) return;
     setError('');
     try {
       await cancel({
         id: form.id,
         version: form.version,
-        scope: actionScope,
-        occurrenceKey: occurrence?.key,
+        scope,
+        occurrenceKey: needsOccurrence ? occurrenceKey : undefined,
       }).unwrap();
       shikshaMitraToast.success({
-        message: detail.state === 'Draft' ? 'Draft deleted' : 'Cancellation saved',
+        message: isDraft ? 'Draft deleted' : 'Cancellation saved',
       });
-      close();
-    } catch (failure) {
-      setError(scheduleError(failure));
-    } finally {
-      setPending(undefined);
-    }
-  };
-  const storeResources = async () => {
-    if (!form.version || !occurrence) return;
-    setError('');
-    try {
-      await saveResources({
-        id: form.id,
-        version: form.version,
-        occurrenceKey: occurrence.key,
-        text: resources,
-        files: resourceFiles,
-      }).unwrap();
-      shikshaMitraToast.success({ message: 'Resources saved' });
+      if (!isDraft) onCancelled(scope);
+      onClose();
     } catch (failure) {
       setError(scheduleError(failure));
     }
   };
+
   return (
-    <Stack spacing={2.5}>
-      {error && <Alert severity="error">{error}</Alert>}
-      <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap">
-        <Typography variant="h5">{form.title}</Typography>
-        <Chip label={detail.state} size="small" />
-        <Chip label={form.kind} size="small" />
-      </Stack>
-      {occurrence && (
-        <Typography>
-          {formatScheduleDate(occurrence.start, form.timeZone)} –{' '}
-          {formatScheduleDate(occurrence.end, form.timeZone)}
-          {form.allDay ? ' · All day' : ''}
-        </Typography>
-      )}
-      {detail.dates.length > 1 && (
-        <TextField
-          select
-          label="Occurrence"
-          size="small"
-          value={detail.dates.some((date) => date.key === occurrence?.key) ? occurrence?.key : ''}
-          onChange={(event) => select({ id: form.id, occurrenceKey: event.target.value })}
-        >
-          <MenuItem value="" disabled>
-            Select an upcoming occurrence
-          </MenuItem>
-          {detail.dates.map((date) => (
-            <MenuItem value={date.key} key={date.key}>
-              {formatScheduleDate(date.start, form.timeZone)}
-            </MenuItem>
-          ))}
-        </TextField>
-      )}
-      {form.venue && <Typography>{form.venue}</Typography>}
-      {form.joinLink && detail.state !== 'Cancelled' && /^https:\/\//i.test(form.joinLink) && (
-        <Link href={form.joinLink} target="_blank" rel="noopener noreferrer">
-          Join online
-        </Link>
-      )}
-      {[
-        { label: 'Description', text: form.description },
-        { label: 'Agenda', text: form.agenda },
-        { label: 'Programme', text: form.programme },
-      ].map(({ label, text }) =>
-        text ? (
-          <Box key={label}>
-            <Typography variant="subtitle2">{label}</Typography>
-            <Typography sx={{ whiteSpace: 'pre-wrap' }}>{text}</Typography>
-          </Box>
-        ) : null
-      )}
-      {(form.attachments?.length ?? 0) > 0 && (
-        <ScheduleAttachments
-          id={form.id}
-          academicYearId={form.academicYearId}
-          occurrenceKey={occurrence?.key}
-          attachments={form.attachments}
-        />
-      )}
-      {detail.canManage && detail.state !== 'Draft' && (
-        <Typography variant="body2">
-          {detail.invitees} invitees
-          {form.responseMode === 'Rsvp' &&
-            ` · ${detail.accepted} accepted · ${detail.tentative} tentative · ${detail.declined} declined`}
-          {form.responseMode === 'Registration' &&
-            ` · ${detail.registered} registered attendees and guests`}
-        </Typography>
-      )}
-      {detail.canRespond && (
-        <Stack spacing={1} alignItems="flex-start">
-          {detail.myResponse && (
+    <CustomDialog
+      open
+      maxWidth="xs"
+      title={isDraft ? 'Delete Draft?' : 'Cancel Schedule?'}
+      titleIcon={<Iconify icon={GlobalIcons.delete} sx={{ color: 'error.main' }} />}
+      handleClose={onClose}
+      closeButtonLabel="Close delete dialog"
+      disableClose={busy}
+      guardUnsavedChanges={false}
+      hasForm={false}
+    >
+      <DialogScrollContent>
+        <Stack spacing={2}>
+          <Typography>{form.title}</Typography>
+          {error && <Alert severity="error">{error}</Alert>}
+          {recurring && (
+            <CustomSelect
+              fullWidth
+              size="small"
+              label="Apply to"
+              value={scope}
+              disabled={busy}
+              options={[
+                { value: 'Occurrence', label: 'This occurrence' },
+                { value: 'Following', label: 'This and following' },
+                { value: 'Series', label: 'Entire series' },
+              ]}
+              onChange={(value) => setScope(value as ScheduleScope)}
+            />
+          )}
+          {recurring && needsOccurrence && (
+            <CustomSelect
+              fullWidth
+              size="small"
+              label="Occurrence"
+              disabled={busy}
+              value={occurrenceKey}
+              options={upcoming.map((date) => ({
+                value: date.key,
+                label: displayOccurrenceDate(date.start, form.timeZone, form.allDay),
+              }))}
+              onChange={(value) => setOccurrenceKey(String(value))}
+            />
+          )}
+          {recurring && scope !== 'Occurrence' && (
             <Typography variant="body2">
-              Your response is {detail.myResponse.toLowerCase()}.
+              This applies to upcoming occurrences in the selected scope.
             </Typography>
           )}
-          {form.responseMode === 'Rsvp' ? (
-            <>
-              {recurring && (
-                <FormControlLabel
-                  label="Respond to the entire series"
-                  control={
-                    <Checkbox
-                      checked={entireSeries}
-                      onChange={(_, checked) => setEntireSeries(checked)}
-                    />
-                  }
-                />
-              )}
-              <Stack direction="row" spacing={1}>
-                {['Accepted', 'Tentative', 'Declined'].map((answer, index) => (
-                  <Button
-                    key={answer}
-                    variant="outlined"
-                    disabled={respondState.isLoading}
-                    onClick={() => updateResponse(answer)}
-                  >
-                    {['Accept', 'Tentative', 'Decline'][index]}
-                  </Button>
-                ))}
-              </Stack>
-            </>
-          ) : (
-            <>
-              {form.collectGuests && (
-                <TextField
-                  label="Guests"
-                  type="number"
-                  size="small"
-                  value={guests}
-                  onChange={(event) => setGuests(Number(event.target.value))}
-                  slotProps={{ htmlInput: { min: 0, max: form.maximumGuests } }}
-                />
-              )}
-              <Stack direction="row" spacing={1}>
-                <Button
-                  variant="contained"
-                  disabled={respondState.isLoading}
-                  onClick={() => updateResponse('Registered')}
-                >
-                  Register
-                </Button>
-                {detail.myResponse === 'Registered' && (
-                  <Button
-                    variant="outlined"
-                    disabled={respondState.isLoading}
-                    onClick={() => updateResponse('Withdrawn')}
-                  >
-                    Withdraw
-                  </Button>
-                )}
-              </Stack>
-            </>
-          )}
         </Stack>
-      )}
-      {detail.state === 'Completed' && occurrence && detail.canManage ? (
-        <Stack spacing={1} alignItems="flex-start">
-          <TextField
-            multiline
-            fullWidth
-            minRows={3}
-            label="Resources and follow-up notes"
-            value={resources}
-            onChange={(event) => setResources(event.target.value)}
-          />
-          <ScheduleAttachments
-            id={form.id}
-            academicYearId={form.academicYearId}
-            occurrenceKey={occurrence.key}
-            attachments={resourceFiles}
-            onChange={setResourceFiles}
-          />
-          <Button variant="outlined" disabled={resourceState.isLoading} onClick={storeResources}>
-            Save resources
-          </Button>
-        </Stack>
-      ) : (
-        detail.resources && (
-          <Box>
-            <Typography variant="subtitle2">Resources</Typography>
-            <Typography sx={{ whiteSpace: 'pre-wrap' }}>{detail.resources}</Typography>
-          </Box>
-        )
-      )}
-      {(!detail.canManage || detail.state !== 'Completed') &&
-        (detail.resourceFiles?.length ?? 0) > 0 && (
-          <ScheduleAttachments
-            id={form.id}
-            academicYearId={form.academicYearId}
-            occurrenceKey={occurrence?.key}
-            attachments={detail.resourceFiles}
-          />
-        )}
-      <Stack
-        direction="row"
-        alignItems="center"
-        spacing={1}
-        flexWrap="wrap"
-        sx={{ '@media print': { display: 'none' } }}
-      >
-        <Button onClick={close}>Back</Button>
-        <Button onClick={() => window.print()}>Print</Button>
-        {canEdit && (
-          <Button
-            variant="contained"
-            onClick={() =>
-              recurring && detail.state !== 'Draft'
-                ? setPending('edit')
-                : edit({ existing: detail })
-            }
-          >
-            Edit
-          </Button>
-        )}
-        {canCancel && (
-          <Button color="error" onClick={() => setPending('cancel')}>
-            {detail.state === 'Draft' ? 'Delete draft' : 'Cancel schedule'}
-          </Button>
-        )}
-      </Stack>
-      <ConfirmDialog
-        open={Boolean(pending)}
-        onClose={() => {
-          if (!cancelState.isLoading) setPending(undefined);
-        }}
-        title={
-          pending === 'edit'
-            ? 'Edit recurring schedule'
-            : detail.state === 'Draft'
-              ? 'Delete draft?'
-              : 'Cancel schedule?'
-        }
-        content={
-          <Stack spacing={2}>
-            <Typography>
-              {form.title}
-              {occurrence ? ` · ${formatScheduleDate(occurrence.start, form.timeZone)}` : ''}
-            </Typography>
-            {recurring && detail.state !== 'Draft' && (
-              <TextField
-                select
-                fullWidth
-                size="small"
-                label="Apply to"
-                value={scope}
-                onChange={(event) => setScope(event.target.value as ScheduleScope)}
-              >
-                <MenuItem value="Occurrence">This occurrence</MenuItem>
-                <MenuItem value="Following">This and following</MenuItem>
-                <MenuItem value="Series">Entire series</MenuItem>
-              </TextField>
-            )}
-            {recurring && scope !== 'Occurrence' && (
-              <Typography variant="body2">
-                This applies to upcoming occurrences in the selected scope. Review the dates before
-                confirming.
-              </Typography>
-            )}
-          </Stack>
-        }
-        action={
-          <Button
-            disabled={cancelState.isLoading}
-            color={pending === 'edit' ? 'primary' : 'error'}
-            variant="contained"
-            onClick={confirmAction}
-          >
-            {pending === 'edit' ? 'Continue' : 'Confirm'}
-          </Button>
-        }
-      />
-    </Stack>
+      </DialogScrollContent>
+      <DialogActions>
+        <Button
+          type="button"
+          size="small"
+          color="inherit"
+          variant="outlined"
+          startIcon={<Iconify icon={GlobalIcons.cancel} />}
+          disabled={busy}
+          onClick={onClose}
+        >
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          size="small"
+          color="error"
+          variant="contained"
+          startIcon={<Iconify icon={GlobalIcons.delete} />}
+          loading={busy}
+          loadingPosition="start"
+          disabled={!form.version || (needsOccurrence && !occurrenceKey)}
+          onClick={deleteSchedule}
+        >
+          {busy ? 'Deleting…' : 'Delete'}
+        </Button>
+      </DialogActions>
+    </CustomDialog>
   );
 }
 
-export default function SchoolScheduleWorkspace() {
+export default function SchoolScheduleWorkspace({
+  initialStatus = 'Draft',
+}: {
+  initialStatus?: ScheduleState;
+}) {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const drawerTitleId = useId();
   const [selection, setSelection] = useState<Selection>();
   const [form, setForm] = useState<FormView>();
+  const [statusFilter, setStatusFilter] = useState<{ yearId?: string; status: ScheduleState }>();
+  const status =
+    statusFilter && statusFilter.yearId === currentYear?.id ? statusFilter.status : initialStatus;
+  const changeStatus = (next: ScheduleState) =>
+    setStatusFilter({ yearId: currentYear?.id, status: next });
+  const [cancellationDetail, setCancellationDetail] = useState<ScheduleDetail>();
+  const [photoDetail, setPhotoDetail] = useState<ScheduleDetail>();
+  const [loadingAction, setLoadingAction] = useState<{ id: string; action: ScheduleRowAction }>();
+  const [loadDetail] = useLazyGetSchoolScheduleQuery();
+  const formBack = useRef<() => void>(null);
+  const [academicFilter, setAcademicFilter] = useState<{
+    yearId?: string;
+    scope: CommunicationAcademicScope;
+  }>({ scope: {} });
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const id = params.get('scheduleId');
@@ -393,82 +522,212 @@ export default function SchoolScheduleWorkspace() {
     if (id && /^[0-9a-f-]{36}$/i.test(id))
       setSelection({ id, occurrenceKey: occurrenceKey ?? undefined });
   }, []);
+  const formYearId = form?.existing?.form.academicYearId ?? currentYear?.id;
+  const globalFormYear = formYearId === currentYear?.id ? currentYear : undefined;
+  const globalYearBounds = getAnnouncementAcademicYearBounds(globalFormYear);
+  const { currentData: savedFormYear, isFetching: isFormYearLoading } = useGetYearByIdQuery(
+    form && formYearId && !globalYearBounds ? formYearId : skipToken
+  );
+  const formYearBounds = globalYearBounds ?? getAnnouncementAcademicYearBounds(savedFormYear);
   const access = useGetScheduleManageAccessQuery(currentYear?.id ?? skipToken);
   const selected = useGetSchoolScheduleQuery(selection ?? skipToken);
+  const detail = selected.currentData;
+  const closeDetails = () => setSelection(undefined);
+  const openRecordAction = async (id: string, action: ScheduleRowAction, occurrenceKey?: string) => {
+    if (loadingAction) return;
+    setLoadingAction({ id, action });
+    try {
+      const record = await loadDetail({ id, occurrenceKey }).unwrap();
+      const available =
+        action === 'photos'
+          ? record.form.kind === 'Event' && record.state === 'Completed' && record.occurrence
+          : record.state === 'Draft' || record.state === 'Scheduled';
+      if (!record.canManage || !available) {
+        shikshaMitraToast.error({
+          message: 'This action is no longer available for the schedule.',
+        });
+      } else if (action === 'edit') {
+        setForm({ existing: record });
+      } else if (action === 'photos') {
+        setPhotoDetail(record);
+      } else {
+        setCancellationDetail(record);
+      }
+    } catch (failure) {
+      shikshaMitraToast.error({ message: scheduleError(failure) });
+    } finally {
+      setLoadingAction(undefined);
+    }
+  };
   const title = form
     ? form.existing
-      ? `Edit ${form.existing.form.kind.toLowerCase()}`
-      : 'New meeting or event'
-    : 'Meetings & events';
+      ? `Edit ${form.existing.form.kind}`
+      : 'Add Event & Meeting'
+    : 'Meetings & Events';
   const create = () => setForm({});
   return (
-    <Stack spacing={2}>
+    <Box sx={{ height: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
       <CustomBreadcrumbs
         heading={title}
-        links={[
-          { name: 'Communication', href: communicationPaths.dashboard },
-          { name: 'Meetings & events', href: communicationPaths.schedules },
-        ]}
+        isBack={Boolean(form)}
+        onBack={() => formBack.current?.()}
         action={
-          !form && !selection && access.currentData?.canManage ? (
-            <Button variant="contained" startIcon={<Iconify icon="mdi:plus" />} onClick={create}>
-              Meeting or event
-            </Button>
+          !form && access.isFetching && !access.currentData ? (
+            <Skeleton
+              role="status"
+              aria-label="Loading schedule actions"
+              variant="rounded"
+              width={150}
+              height={30}
+            />
+          ) : !form && access.currentData?.canManage ? (
+            <CommunicationCreateButton label="Meeting/Event" onClick={create} />
           ) : undefined
         }
+        description={
+          form
+            ? 'Set the schedule, audience, and delivery channels.'
+            : 'Review meetings and events for this academic year.'
+        }
+        links={[
+          { name: 'Communication', href: communicationPaths.dashboard },
+          { name: 'Meetings & Events' },
+        ]}
+        sx={{ px: 1, flexShrink: 0 }}
       />
-      {form && currentYear?.id ? (
-        <Card sx={{ p: { xs: 2, md: 3 } }}>
+      {form && formYearId ? (
+        <CompactHeaderHelpContext.Provider value>
           <SchoolScheduleForm
-            yearId={currentYear.id}
-            yearLabel={
-              form.existing?.form.academicYearId === currentYear.id || !form.existing
-                ? currentYear.name
+            key={`${formYearId}:${form.existing?.form.id ?? 'new'}`}
+            backRef={formBack}
+            yearId={formYearId}
+            yearLabel={globalFormYear?.name ?? savedFormYear?.name}
+            isYearLoading={isFormYearLoading}
+            dateRange={
+              formYearBounds
+                ? {
+                    minDate: formYearBounds.start.format('YYYY-MM-DD'),
+                    maxDate: formYearBounds.end.format('YYYY-MM-DD'),
+                  }
                 : undefined
             }
             existing={form.existing}
-            scope={form.scope}
-            occurrenceKey={form.occurrenceKey}
             onClose={() => setForm(undefined)}
-            onSaved={(detail) => {
+            onSaved={(saved) => {
               setForm(undefined);
-              setSelection({ id: detail.form.id });
+              setSelection(undefined);
+              changeStatus(saved.state);
               shikshaMitraToast.success({
-                message: detail.state === 'Draft' ? 'Draft saved' : 'Schedule saved',
+                message: saved.state === 'Draft' ? 'Draft saved' : 'Schedule saved',
               });
             }}
           />
-        </Card>
-      ) : selection ? (
-        <Card sx={{ p: 3 }}>
-          {selected.isFetching && <LinearProgress />}
-          {selected.isError && (
-            <Alert
-              severity="error"
-              action={<Button onClick={() => setSelection(undefined)}>Back</Button>}
-            >
-              {scheduleError(selected.error)}
-            </Alert>
-          )}
-          {selected.currentData && (
-            <ScheduleDetails
-              key={`${selection.id}-${selection.occurrenceKey ?? ''}`}
-              detail={selected.currentData}
-              select={setSelection}
-              edit={setForm}
-              close={() => setSelection(undefined)}
-            />
-          )}
-        </Card>
-      ) : (
+        </CompactHeaderHelpContext.Provider>
+      ) : null}
+      <Box sx={{ display: form ? 'none' : 'flex', flex: 1, minHeight: 0, minWidth: 0 }}>
         <SchoolScheduleTable
           key={currentYear?.id}
           academicYearId={currentYear?.id}
+          status={status}
+          initialStatus={initialStatus}
+          onStatusChange={changeStatus}
           canManage={Boolean(access.currentData?.canManage)}
+          scope={academicFilter.yearId === currentYear?.id ? academicFilter.scope : {}}
+          onScopeChange={(scope) => setAcademicFilter({ yearId: currentYear?.id, scope })}
           onCreate={create}
-          onOpen={(id) => setSelection({ id })}
+          onOpen={(id, occurrenceKey) => setSelection({ id, occurrenceKey })}
+          onRecordAction={openRecordAction}
+          loadingAction={loadingAction}
+        />
+      </Box>
+      {selection && !form && (
+        <Drawer
+          anchor="right"
+          open
+          onClose={closeDetails}
+          slotProps={{
+            paper: {
+              role: 'dialog',
+              'aria-modal': true,
+              'aria-labelledby': drawerTitleId,
+              sx: { width: { xs: '100%', sm: 'min(760px, 92vw)' }, maxWidth: '100%' },
+            },
+          }}
+        >
+          <CompactHeaderHelpContext.Provider value>
+            <Stack
+              direction="row"
+              alignItems="center"
+              spacing={1}
+              sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider', flexShrink: 0 }}
+            >
+              <Stack
+                direction="row"
+                alignItems="center"
+                spacing={0.5}
+                sx={{ flex: 1, minWidth: 0 }}
+              >
+                <Typography
+                  id={drawerTitleId}
+                  component="h2"
+                  variant="h6"
+                  sx={{ overflowWrap: 'anywhere' }}
+                >
+                  {detail?.form.title || 'Schedule Details'}
+                </Typography>
+                <InfoTooltipIcon
+                  compact
+                  nearIcon
+                  label="Schedule details information"
+                  title="Review the saved schedule and choose an occurrence to see its details."
+                />
+              </Stack>
+              {detail && <Label color={scheduleStatusColors[detail.state]}>{detail.state}</Label>}
+              <IconButton size="small" aria-label="Close schedule details" onClick={closeDetails}>
+                <Iconify icon={GlobalIcons.cancel} width={20} />
+              </IconButton>
+            </Stack>
+            {selected.isError ? (
+              <Alert
+                severity="error"
+                sx={{ m: 2 }}
+                action={
+                  <Button color="inherit" size="small" onClick={() => selected.refetch()}>
+                    Retry
+                  </Button>
+                }
+              >
+                {scheduleError(selected.error)}
+              </Alert>
+            ) : detail ? (
+              <ScheduleDetails
+                key={`${selection.id}-${selection.occurrenceKey ?? ''}`}
+                detail={detail}
+                select={setSelection}
+                academicYear={
+                  detail.form.academicYearId === currentYear?.id ? currentYear.name : undefined
+                }
+              />
+            ) : (
+              <Scrollbar sx={{ flex: 1, minHeight: 0 }}>
+                <ScheduleDetailsSkeleton />
+              </Scrollbar>
+            )}
+          </CompactHeaderHelpContext.Provider>
+        </Drawer>
+      )}
+      {cancellationDetail && (
+        <ScheduleCancellationDialog
+          detail={cancellationDetail}
+          onClose={() => setCancellationDetail(undefined)}
+          onCancelled={(cancelScope) => {
+            if (cancelScope === 'Series') changeStatus('Cancelled');
+          }}
         />
       )}
-    </Stack>
+      {photoDetail && (
+        <EventPhotosDialog detail={photoDetail} onClose={() => setPhotoDetail(undefined)} />
+      )}
+    </Box>
   );
 }

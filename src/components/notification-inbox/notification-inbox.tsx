@@ -13,10 +13,11 @@ import { notificationDay, needsNotificationAttention } from './notification-pres
 // The drawer's scrollbar owns the height limit for the entire feed.
 const notificationListSx = { maxHeight: 'none' };
 
-export function NotificationInbox({ owner, unreadOnly, onOpen }: {
+export function NotificationInbox({ owner, unreadOnly, onOpen, onOpenDocuments }: {
   owner: string;
   unreadOnly: boolean;
   onOpen: () => void;
+  onOpenDocuments?: (id: string) => void;
 }) {
   const query = usePersonalNotificationInboxInfiniteQuery({ owner, unreadOnly }, {
     refetchOnFocus: true,
@@ -82,7 +83,7 @@ export function NotificationInbox({ owner, unreadOnly, onOpen }: {
               <Typography component="h3" variant="caption" fontWeight={700}>Needs your attention</Typography>
             </Stack>
             <List disablePadding aria-label="Actionable notifications" sx={notificationListSx}>
-              {attention.map((item) => <NotificationInboxRow key={item.id} item={item} owner={owner} onOpen={onOpen} attention />)}
+              {attention.map((item) => <NotificationInboxRow key={item.id} item={item} owner={owner} onOpen={onOpen} onOpenDocuments={onOpenDocuments} attention />)}
             </List>
           </Box>
         )}
@@ -91,7 +92,7 @@ export function NotificationInbox({ owner, unreadOnly, onOpen }: {
             <Typography component="h3" variant="caption" fontWeight={700} color="text.secondary"
               sx={{ px: 2, pt: 1, pb: 0.5, display: 'block' }}>{day}</Typography>
             <List disablePadding aria-label={day} sx={notificationListSx}>
-              {items.map((item) => <NotificationInboxRow key={item.id} item={item} owner={owner} onOpen={onOpen} />)}
+              {items.map((item) => <NotificationInboxRow key={item.id} item={item} owner={owner} onOpen={onOpen} onOpenDocuments={onOpenDocuments} />)}
             </List>
           </Box>
         ))}

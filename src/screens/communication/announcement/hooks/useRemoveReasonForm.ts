@@ -4,17 +4,18 @@ import { useMemo, useCallback } from 'react';
 
 interface UseRemoveReasonFormProps {
   onClose: (e: any, isSubmit: boolean) => void;
+  onRemove: (reason: string) => Promise<void>;
 }
 
 /**
  * Custom hook to manage the state and logic for the Announcement Remove Reason Form.
  * Prevents re-renders in the main UI component by encapsulating Formik logic.
  */
-export const useRemoveReasonForm = ({ onClose }: UseRemoveReasonFormProps) => {
+export const useRemoveReasonForm = ({ onClose, onRemove }: UseRemoveReasonFormProps) => {
   const validationSchema = useMemo(
     () =>
       Yup.object().shape({
-        reason: Yup.string().required('Reason is required'),
+        reason: Yup.string().trim().required('Reason is required').max(500),
       }),
     /**
      * Memoization Justification:
@@ -37,9 +38,7 @@ export const useRemoveReasonForm = ({ onClose }: UseRemoveReasonFormProps) => {
   const formik = useFormik({
     initialValues,
     validationSchema,
-    onSubmit: () => {
-      onClose(null, true);
-    },
+    onSubmit: ({ reason }) => onRemove(reason.trim()),
   });
 
   const handleCancel = useCallback(() => {

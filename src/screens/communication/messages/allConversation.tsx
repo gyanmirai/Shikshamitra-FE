@@ -75,7 +75,7 @@ const ConversationWorkspace = ({ academicYearId }: { academicYearId?: string }) 
   };
 
   const handleAssign = async () => {
-    if (!selectedReply || !academicYearId) {
+    if (!selectedReply || !academicYearId || isAssigning) {
       return;
     }
 
@@ -182,6 +182,7 @@ const ConversationWorkspace = ({ academicYearId }: { academicYearId?: string }) 
         open={!!selectedReply}
         title="Assign Reply"
         handleClose={closeAssignDialog}
+        disableClose={isAssigning}
         maxWidth="sm"
       >
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, p: 2 }}>
@@ -189,6 +190,7 @@ const ConversationWorkspace = ({ academicYearId }: { academicYearId?: string }) 
             fullWidth
             size="small"
             label="Department"
+            disabled={isAssigning}
             value={assignedDepartment}
             onChange={(event) => setAssignedDepartment(event.target.value)}
           />
@@ -197,6 +199,7 @@ const ConversationWorkspace = ({ academicYearId }: { academicYearId?: string }) 
             fullWidth
             size="small"
             label="Status"
+            disabled={isAssigning}
             value={status}
             onChange={(event) => setStatus(Number(event.target.value))}
           >
@@ -212,15 +215,16 @@ const ConversationWorkspace = ({ academicYearId }: { academicYearId?: string }) 
             minRows={3}
             size="small"
             label="Internal Notes"
+            disabled={isAssigning}
             value={internalNotes}
             onChange={(event) => setInternalNotes(event.target.value)}
           />
         </Box>
         <DialogActions sx={{ p: 2, boxShadow: 'var(--shadows-10)' }}>
-          <Button variant="outlined" size="small" onClick={closeAssignDialog}>
+          <Button variant="outlined" size="small" disabled={isAssigning} onClick={closeAssignDialog}>
             Cancel
           </Button>
-          <Button variant="contained" size="small" disabled={isAssigning} onClick={handleAssign}>
+          <Button variant="contained" size="small" loading={isAssigning} onClick={handleAssign}>
             Save
           </Button>
         </DialogActions>

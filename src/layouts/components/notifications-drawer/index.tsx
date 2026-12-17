@@ -18,8 +18,9 @@ import { useAppraisalDeadlinesQuery } from 'src/redux/hr/appraisal-insights-api'
 import EnableNotifications from 'src/components/notification-inbox/enable-notifications';
 import { NotificationInbox } from 'src/components/notification-inbox/notification-inbox';
 import { NotificationPreferences } from 'src/components/notification-inbox/notification-preferences';
+import { NotificationAnnouncementDocuments } from 'src/components/notification-inbox/notification-announcement-documents';
 import { usePersonalNotificationUnreadCountQuery } from 'src/redux/communication/notification-self-api';
-import { Box, Tab, Alert, Badge, Stack, Drawer, SvgIcon, Tooltip, IconButton, Typography } from '@mui/material';
+import { Box, Tab, Alert, Badge, Stack, Button, Drawer, SvgIcon, Tooltip, IconButton, Typography } from '@mui/material';
 
 type InboxTab = 'all' | 'unread';
 
@@ -39,6 +40,21 @@ function OwnedNotificationsDrawer({ owner }: { owner: string }) {
   const preferences = useBoolean();
   const openDrawer = drawer.onTrue;
   const [tab, setTab] = useState<InboxTab>('all');
+  const [documentNoticeId, setDocumentNoticeId] = useState<string>();
+  const closeDocuments = () => {
+    setDocumentNoticeId(undefined);
+    if (!documentNoticeId) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('announcementDocuments') === documentNoticeId) {
+      url.searchParams.delete('announcementDocuments');
+      url.searchParams.delete('openNotifications');
+      window.history.replaceState(window.history.state, '', url);
+    }
+  };
+  const closeDrawer = () => {
+    closeDocuments();
+    drawer.onFalse();
+  };
   const unread = usePersonalNotificationUnreadCountQuery(owner, {
     refetchOnFocus: true, refetchOnMountOrArgChange: true, pollingInterval: 60000, skipPollingIfUnfocused: true,
   });
@@ -58,8 +74,14 @@ function OwnedNotificationsDrawer({ owner }: { owner: string }) {
     const url = new URL(window.location.href);
     if (url.searchParams.get('openNotifications') === '1') {
       openDrawer();
-      url.searchParams.delete('openNotifications');
-      window.history.replaceState(window.history.state, '', url);
+      const noticeId = url.searchParams.get('announcementDocuments');
+      if (noticeId && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(noticeId)) {
+        setDocumentNoticeId(noticeId);
+      } else {
+        url.searchParams.delete('openNotifications');
+        url.searchParams.delete('announcementDocuments');
+        window.history.replaceState(window.history.state, '', url);
+      }
     }
     if (!('serviceWorker' in navigator)) return undefined;
     const openFromWorker = (event: MessageEvent) => {
@@ -96,41 +118,54 @@ function OwnedNotificationsDrawer({ owner }: { owner: string }) {
         </Badge>
       </IconButton>
 
-      <Drawer open={drawer.value} onClose={drawer.onFalse} anchor="right"
+      <Drawer open={drawer.value} onClose={closeDrawer} anchor="right"
         slotProps={{ paper: { role: 'dialog', 'aria-modal': true, 'aria-labelledby': drawerId, sx: { width: 1, maxWidth: 420, overflow: 'hidden' } } }}>
         <Stack direction="row" alignItems="center" gap={1} sx={{ py: 1.5, pl: 2, pr: 1.5, flexShrink: 0 }}>
-          <Typography id={drawerId} variant="h6" sx={{ flexGrow: 1 }}>Notifications</Typography>
+          <Typography id={drawerId} variant="h6" sx={{ flexGrow: 1 }}>{documentNoticeId ? 'Announcement documents' : 'Notifications'}</Typography>
           <Tooltip title="Notification preferences">
             <IconButton aria-label="Notification preferences" onClick={preferences.onTrue}>
               <Iconify icon="solar:settings-bold-duotone" />
             </IconButton>
           </Tooltip>
-          <IconButton aria-label="Close notifications" onClick={drawer.onFalse}><Iconify icon="mingcute:close-line" /></IconButton>
+          <IconButton aria-label="Close notifications" onClick={closeDrawer}><Iconify icon="mingcute:close-line" /></IconButton>
         </Stack>
-        {reminders.length > 0 && (
-          <Stack spacing={1} sx={{ px: 2, pb: 1, overflowY: "auto", maxHeight: "30%", flexShrink: 0 }}>
-            {reminders.map(item => (
-              <Alert key={item.academicYearId} severity={item.overdue ? "warning" : "info"}>
-                <Link onClick={drawer.onFalse} href={`${hrPaths.professionalManagement.appraisals}?academicYearId=${item.academicYearId}`}>
-                  Appraisal actions for {item.year}
-                </Link>
-                <Typography variant="body2">{item.overdue} overdue · {item.dueSoon} due within 7 days</Typography>
-                <Typography variant="caption">Earliest deadline {item.nextDate}</Typography>
-              </Alert>
-            ))}
+        {documentNoticeId ? (
+          <Stack spacing={2} sx={{ p: 2, overflowY: 'auto' }}>
+            <Button autoFocus size="small" color="inherit" sx={{ alignSelf: 'flex-start' }}
+              onClick={closeDocuments}>
+              Back to notifications
+            </Button>
+            <NotificationAnnouncementDocuments key={documentNoticeId} owner={owner} id={documentNoticeId} />
           </Stack>
+        ) : (
+          <>
+            {reminders.length > 0 && (
+              <Stack spacing={1} sx={{ px: 2, pb: 1, overflowY: 'auto', maxHeight: '30%', flexShrink: 0 }}>
+                {reminders.map(item => (
+                  <Alert key={item.academicYearId} severity={item.overdue ? 'warning' : 'info'}>
+                    <Link onClick={closeDrawer} href={`${hrPaths.professionalManagement.appraisals}?academicYearId=${item.academicYearId}`}>
+                      Appraisal actions for {item.year}
+                    </Link>
+                    <Typography variant="body2">{item.overdue} overdue · {item.dueSoon} due within 7 days</Typography>
+                    <Typography variant="caption">Earliest deadline {item.nextDate}</Typography>
+                  </Alert>
+                ))}
+              </Stack>
+            )}
+            <CustomTabs density="compact" aria-label="Notification inbox filters" value={tab} guardUnsavedChanges={false}
+              sx={{ borderBlock: 1, borderColor: 'divider' }}
+              onChange={(_, value: InboxTab) => setTab(value)}>
+              <Tab value="all" label="All" id={`${drawerId}-all`} aria-controls={`${drawerId}-inbox`} />
+              <Tab value="unread" label={unreadCount ? `Unread (${unreadCount})` : 'Unread'}
+                id={`${drawerId}-unread`} aria-controls={`${drawerId}-inbox`} />
+            </CustomTabs>
+            <Box id={`${drawerId}-inbox`} role="tabpanel" aria-labelledby={`${drawerId}-${tab}`}
+              sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+              {drawer.value && <NotificationInbox key={tab} owner={owner} unreadOnly={tab === 'unread'} onOpen={closeDrawer}
+                onOpenDocuments={setDocumentNoticeId} />}
+            </Box>
+          </>
         )}
-        <CustomTabs density="compact" aria-label="Notification inbox filters" value={tab} guardUnsavedChanges={false}
-          sx={{ borderBlock: 1, borderColor: 'divider' }}
-          onChange={(_, value: InboxTab) => setTab(value)}>
-          <Tab value="all" label="All" id={`${drawerId}-all`} aria-controls={`${drawerId}-inbox`} />
-          <Tab value="unread" label={unreadCount ? `Unread (${unreadCount})` : 'Unread'}
-            id={`${drawerId}-unread`} aria-controls={`${drawerId}-inbox`} />
-        </CustomTabs>
-        <Box id={`${drawerId}-inbox`} role="tabpanel" aria-labelledby={`${drawerId}-${tab}`}
-          sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-          {drawer.value && <NotificationInbox key={tab} owner={owner} unreadOnly={tab === 'unread'} onOpen={drawer.onFalse} />}
-        </Box>
       </Drawer>
       {preferences.value && (
         <NotificationPreferences owner={owner} onClose={preferences.onFalse} deviceSettings={<EnableNotifications />} />

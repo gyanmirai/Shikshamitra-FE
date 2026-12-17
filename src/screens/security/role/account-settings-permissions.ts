@@ -62,7 +62,7 @@ const isStudentPermission = (name: NodePermissionName) =>
   );
 
 const COMMUNICATION_CATALOG_SETTINGS =
-  /^Communication\.Settings\.(AnnouncementType|EventType|HolidayType|Priority)$/;
+  /^Communication\.Settings\.(AnnouncementType|EventType|HolidayType|MeetingType)$/;
 
 export const getPermissionActionLabel = (name: NodePermissionName, action: PermissionType) => {
   if (action === 'Add' && (isStudentPermission(name) ||

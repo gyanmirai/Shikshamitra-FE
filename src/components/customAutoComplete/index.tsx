@@ -15,6 +15,7 @@ interface CreateTableDropdownProps {
   setValue: React.Dispatch<React.SetStateAction<FilmOptionType | null>>;
   label: string;
   placeholder: string;
+  name?: string;
   sx?: any;
   multiple?: boolean;
   creatable?: boolean;
@@ -33,6 +34,7 @@ const CreateTableDropdown = ({
   creatable = true,
   helperText,
   error,
+  name,
   ...other
 }: CreateTableDropdownProps) => {
   const [data, setData] = React.useState<FilmOptionType[]>([]);
@@ -141,6 +143,7 @@ const CreateTableDropdown = ({
           {...params}
           size="small"
           label={placeholder}
+          name={name}
           helperText={helperText}
           error={error}
         />

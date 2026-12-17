@@ -29,6 +29,7 @@ export interface ISelectedMember {
   displayName?: string;
   employeeCode?: string;
   identifier?: string;
+  rollNumber?: string;
   roleName?: string;
   department?: string;
   designation?: string;
@@ -108,6 +109,7 @@ export interface IGroup {
   academicYearId?: string;
   name: string;
   description: string;
+  canDelete?: boolean;
   ruleBased: IRuleBased | null;
   nameBased: INameBased | null;
   memberCount?: number;

@@ -1,3 +1,8 @@
+export interface CommunicationEmailReach {
+  reachable: number;
+  missingEmail: number;
+}
+
 export enum CommunicationChannelType {
   WhatsApp = 0,
   Sms = 1,
@@ -274,3 +279,10 @@ export interface UsageLedgerEntryDto {
   estimatedCost: number;
   currencyCode: string;
 }
+
+export type CommunicationAcademicScope = {
+  boardId?: string;
+  mediumId?: string;
+  classId?: string;
+  divisionId?: string;
+};

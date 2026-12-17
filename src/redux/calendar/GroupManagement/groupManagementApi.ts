@@ -1,3 +1,4 @@
+import { serializeCommunicationColumnFilters } from 'src/redux/communication/communicationColumnFilters';
 import type { IGroup } from 'src/screens/calendar/GroupManagement/Components/type';
 
 import { calendarModuleType } from 'src/redux/tagTypes';
@@ -16,6 +17,8 @@ type GroupSelectionInput = {
 type GroupDetailsInput = { name: string; description: string };
 
 export type GroupAudienceInput = {
+  excludedStudentIds?: string[];
+  excludedEmployeeIds?: string[];
   ruleBased: GroupSelectionInput;
   nameBased: GroupSelectionInput & {
     selectedMembers: { memberType: number; memberId: string; userId: string | null }[];
@@ -34,9 +37,13 @@ export type GroupAudienceRosterMember = {
   memberType: 0 | 1;
   displayName: string;
   identifier?: string | null;
+  grNumber?: string | null;
+  rollNumber?: string | null;
   standardName?: string | null;
   divisionName?: string | null;
   designation?: string | null;
+  mobileNumber?: string | null;
+  email?: string | null;
   isDirect: boolean;
 };
 
@@ -54,6 +61,13 @@ export const groupManagementApi = calendarModuleApi.injectEndpoints({
         method: 'GET',
       }),
     }),
+    getGroupRuleValues: builder.query<
+      { items: { value: string; label: string }[]; totalCount: number },
+      { academicYearId: string; memberType: 0 | 1; field: number; search?: string; skipCount: number; maxResultCount: number }
+    >({
+      query: (params) => ({ url: '/groups/rules/values', params }),
+      keepUnusedDataFor: 0,
+    }),
     getAudienceGroupDetails: builder.query({
       query: (groupId) => ({
         url: `/calendar/audience-groups/${groupId}`,
@@ -61,10 +75,10 @@ export const groupManagementApi = calendarModuleApi.injectEndpoints({
       }),
     }),
     getGroups: builder.query({
-      query: (params) => ({
+      query: ({ columnFilters, ...params }) => ({
         url: '/groups',
         method: 'GET',
-        params,
+        params: { ...params, columnFilters: serializeCommunicationColumnFilters(columnFilters) },
       }),
       providesTags: [calendarModuleType.groups],
     }),
@@ -89,6 +103,44 @@ export const groupManagementApi = calendarModuleApi.injectEndpoints({
         params: { academicYearId },
         body,
       }),
+    }),
+    previewGroupAudienceRoster: builder.query<
+      { items: GroupAudienceRosterMember[]; totalCount: number },
+      {
+        academicYearId: string;
+        ruleBased: GroupAudienceInput['ruleBased'];
+        skipCount: number;
+        maxResultCount: number;
+        search?: string;
+        excludedStudentIds?: string[];
+        excludedEmployeeIds?: string[];
+      }
+    >({
+      query: ({ ruleBased, excludedStudentIds, excludedEmployeeIds, ...params }) => ({
+        url: '/groups/preview-audience/members',
+        method: 'POST',
+        params,
+        body: { ruleBased, excludedStudentIds, excludedEmployeeIds },
+      }),
+      keepUnusedDataFor: 0,
+    }),
+    previewGroupStudentIds: builder.mutation<
+      string[],
+      { academicYearId: string; ruleBased: GroupAudienceInput['ruleBased'] }
+    >({
+      query: ({ academicYearId, ruleBased }) => ({
+        url: '/groups/preview-audience/student-ids',
+        method: 'POST',
+        params: { academicYearId },
+        body: { ruleBased },
+      }),
+    }),
+    searchExtraGroupMembers: builder.query<
+      { items: GroupAudienceRosterMember[]; totalCount: number },
+      { academicYearId: string; search: string; skipCount: number; maxResultCount: number }
+    >({
+      query: (params) => ({ url: '/groups/member-search', params }),
+      keepUnusedDataFor: 0,
     }),
     createGroup: builder.mutation({
       query: ({ academicYearId, body }) => ({
@@ -163,10 +215,14 @@ export const groupManagementApi = calendarModuleApi.injectEndpoints({
 export const {
   useGetStudentRuleFieldsQuery,
   useGetEmployeeRuleFieldsQuery,
+  useLazyGetGroupRuleValuesQuery,
   useGetAudienceGroupDetailsQuery,
   useGetGroupsQuery,
   useValidateGroupDetailsMutation,
   usePreviewGroupSelectionMutation,
+  usePreviewGroupAudienceRosterQuery,
+  usePreviewGroupStudentIdsMutation,
+  useSearchExtraGroupMembersQuery,
   useCreateGroupMutation,
   useUpdateGroupMutation,
   useDeleteGroupMutation,

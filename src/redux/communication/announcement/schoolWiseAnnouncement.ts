@@ -1,18 +1,40 @@
+import type { IParams } from 'src/components/customizabaleTable/types';
+import { serializeCommunicationColumnFilters } from 'src/redux/communication/communicationColumnFilters';
 import type {
   AnnouncementAutoAudience,
   AnnouncementAudienceMode,
 } from 'src/screens/communication/announcement/audienceSelection';
+import type { CommunicationEmailReach, CommunicationAcademicScope } from '../communicationTypes';
 
 import { communicationType } from 'src/redux/tagTypes';
 import { priorityBadgeColors } from 'src/utils/communication-priority-colors';
 import { AnnouncementStatus } from 'src/enums/communication_announcement_status_type';
+import { announcementPriorityOptions } from 'src/screens/communication/announcement/announcementPriority';
 
 import { communicationApi } from '../communicationApi';
 import { channelLabel, toChannelValue, importanceValue } from '../communicationMappers';
-import { CommunicationCampaignStatus, CommunicationImportanceLevel } from '../communicationTypes';
+import { CommunicationCampaignStatus } from '../communicationTypes';
 
-import type { PriorityBadgeColor } from '../setting/catalogSettingsApi';
-import type { AnnouncementChannelFormat } from 'src/screens/communication/announcement/type';
+import type {
+  AnnouncementChannelFormat,
+  ISchoolWiseAnnouncement,
+} from 'src/screens/communication/announcement/type';
+
+export type AnnouncementWorklistQuery = {
+  academicYearId: string;
+  scope: CommunicationAcademicScope;
+  columnFilters?: IParams['filters'];
+  status: string;
+  skipCount: number;
+  maxResultCount: number;
+  search?: string;
+};
+
+export type AnnouncementWorklist = {
+  items: ISchoolWiseAnnouncement[];
+  totalCount: number;
+  counts: Partial<Record<string, number>>;
+};
 
 const announcementStatusByName = {
   Draft: AnnouncementStatus.Draft,
@@ -53,10 +75,10 @@ const mapCampaignToAnnouncement = (campaign: any) => {
     campaign.status,
     campaign.deliveredCount
   );
-  const priorityName =
-    campaign.priorityName ||
-    CommunicationImportanceLevel[importanceValue(campaign.importanceLevel)];
-  const badgeColor = campaign.priorityBadgeColor as PriorityBadgeColor | null;
+  const importance = importanceValue(campaign.importanceLevel);
+  const priority =
+    announcementPriorityOptions.find(({ value }) => value === importance) ??
+    announcementPriorityOptions[0];
 
   return {
     id: campaign.id,
@@ -86,16 +108,17 @@ const mapCampaignToAnnouncement = (campaign: any) => {
       ...(campaign.audienceDefinition?.groupIds ?? []).map((id: string) => ({
         kind: 'group',
         value: id,
-        label: 'Group',
-        name: 'Group',
+        label: campaign.groupNames?.[id] ?? 'Unavailable group',
+        name: campaign.groupNames?.[id] ?? 'Unavailable group',
       })),
     ],
     academicYearId: campaign.academicYearId,
     startDate: campaign.scheduledAt ?? null,
     endDate: campaign.dueAt ?? null,
-    createdBy: 'Communication',
+    createdBy: campaign.creatorName || '—',
     createdOn: campaign.creationTime,
     status,
+    canEdit: campaign.canEditAnnouncement ?? status === AnnouncementStatus.Draft,
     active: status,
     type: campaign.announcementTypeId
       ? [
@@ -103,6 +126,7 @@ const mapCampaignToAnnouncement = (campaign: any) => {
             id: campaign.announcementTypeId,
             announcementType:
               campaign.announcementTypeName || campaign.campaignType || 'Announcement',
+            description: '',
             color: '#1976d2',
           },
         ]
@@ -111,13 +135,14 @@ const mapCampaignToAnnouncement = (campaign: any) => {
     duration: campaign.scheduledAt ? 'Scheduled' : 'Immediate',
     attachments: campaign.attachments ?? [],
     attachment: (campaign.attachments ?? []).map((file: { url: string }) => file.url),
+    priority: priority.value,
     importance_level: {
-      levelName: priorityName,
-      description: priorityName,
-      color: priorityBadgeColors[badgeColor ?? 'neutral'],
+      levelName: priority.label,
+      description: priority.label,
+      color: priorityBadgeColors[priority.badgeColor],
     },
     priorityId: campaign.priorityId,
-    priorityBadgeColor: badgeColor,
+    priorityBadgeColor: priority.badgeColor,
     link: campaign.linkUrl || '',
     notification_preferences: (campaign.channels || []).map(channelLabel),
     isAllowAcknoledgement: campaign.requiresAcknowledgement,
@@ -131,6 +156,7 @@ export interface AnnouncementPreview {
   channels: { label: string; reachable: number }[];
   issues: string[];
   canSchedule: boolean;
+  email?: CommunicationEmailReach | null;
 }
 
 interface AnnouncementPreviewRequest {
@@ -210,6 +236,29 @@ export const schoolWiseAnnouncementApi = communicationApi.injectEndpoints({
       },
       providesTags: [communicationType.schoolWiseAnnouncement],
     }),
+    getAnnouncementWorklist: builder.query<AnnouncementWorklist, AnnouncementWorklistQuery>({
+      keepUnusedDataFor: 0,
+      query: ({ scope, columnFilters, ...params }) => ({
+        url: '/announcements/worklist',
+        method: 'GET',
+        params: {
+          ...params,
+          ...scope,
+          columnFilters: serializeCommunicationColumnFilters(
+            columnFilters?.map((filter) => filter.column === 'status'
+              ? { ...filter, value: AnnouncementStatus[filter.value as AnnouncementStatus] }
+              : filter)
+          ),
+        },
+      }),
+      transformResponse: (
+        worklist: Omit<AnnouncementWorklist, 'items'> & { items: unknown[] }
+      ) => ({
+        ...worklist,
+        items: worklist.items.map(mapCampaignToAnnouncement),
+      }),
+      providesTags: [communicationType.schoolWiseAnnouncement],
+    }),
     addAnnouncement: builder.mutation({
       query: ({ academicYearId, academicMediumId, data }) => ({
         url: '/announcements',
@@ -248,6 +297,19 @@ export const schoolWiseAnnouncementApi = communicationApi.injectEndpoints({
       },
       invalidatesTags: [communicationType.schoolWiseAnnouncement],
     }),
+    removeAnnouncement: builder.mutation<
+      void,
+      { id: string; academicYearId: string; reason: string }
+    >({
+      query: ({ id, academicYearId, reason }) => ({
+        url: `/announcements/${id}/remove`,
+        method: 'PUT',
+        params: { academicYearId },
+        body: { reason },
+      }),
+      invalidatesTags: (_result, error) =>
+        error ? [] : [communicationType.schoolWiseAnnouncement],
+    }),
     getAnnouncementById: builder.query({
       query: ({ academicYearId, academicMediumId, id }) => ({
         url: `/announcements/${id}`,
@@ -259,6 +321,17 @@ export const schoolWiseAnnouncementApi = communicationApi.injectEndpoints({
       }),
       providesTags: [communicationType.schoolWiseAnnouncement],
     }),
+    scheduleAnnouncement: builder.mutation<
+      { announcementStatus: string },
+      { id: string; academicYearId: string }
+    >({
+      query: ({ id, academicYearId }) => ({
+        url: `/announcements/${id}/schedule`,
+        method: 'PUT',
+        params: { academicYearId },
+      }),
+      invalidatesTags: [communicationType.schoolWiseAnnouncement],
+    }),
     publishAnnouncement: builder.mutation({
       query: (arg) => {
         const id = typeof arg === 'string' ? arg : arg?.id;
@@ -268,6 +341,7 @@ export const schoolWiseAnnouncementApi = communicationApi.injectEndpoints({
           params: {
             academicYearId: typeof arg === 'string' ? undefined : arg?.academicYearId,
             academicMediumId: typeof arg === 'string' ? undefined : arg?.academicMediumId,
+            publishNow: typeof arg === 'string' ? undefined : arg?.publishNow,
           },
         };
       },
@@ -282,9 +356,12 @@ export const {
   usePreviewAnnouncementFormatsMutation,
   useUploadAnnouncementAttachmentMutation,
   useGetAnnouncementsQuery,
+  useGetAnnouncementWorklistQuery,
   useAddAnnouncementMutation,
   useUpdateAnnouncementMutation,
   useDeleteAnnouncementMutation,
+  useRemoveAnnouncementMutation,
   useGetAnnouncementByIdQuery,
   usePublishAnnouncementMutation,
+  useScheduleAnnouncementMutation,
 } = schoolWiseAnnouncementApi;

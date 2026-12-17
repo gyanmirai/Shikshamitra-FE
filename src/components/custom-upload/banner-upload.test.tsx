@@ -20,7 +20,7 @@ describe('banner upload', () => {
     const user = userEvent.setup();
     render(<ControlledUpload />);
     await user.upload(screen.getByLabelText('Choose banner image'), image);
-    expect(await screen.findByAltText('Selected banner preview')).toHaveAttribute(
+    expect(await screen.findByAltText('Banner Image preview')).toHaveAttribute(
       'src',
       'data:image/png;base64,YmFubmVy'
     );
@@ -30,9 +30,9 @@ describe('banner upload', () => {
       new File(['replacement'], 'replacement.jpg', { type: 'image/jpeg' })
     );
     expect(await screen.findByText('replacement.jpg')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Remove Banner' }));
-    expect(screen.queryByAltText('Selected banner preview')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Upload Banner' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Remove Banner Image' }));
+    expect(screen.queryByAltText('Banner Image preview')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Upload Banner Image' })).toBeVisible();
   });
 
   it('rejects unsupported and oversized files while preserving an existing banner', async () => {
@@ -55,7 +55,7 @@ describe('banner upload', () => {
     fireEvent.change(input, { target: { files: [oversized] } });
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('smaller than 5 MB'));
     expect(onChange).not.toHaveBeenCalled();
-    expect(screen.getByAltText('Selected banner preview')).toBeVisible();
+    expect(screen.getByAltText('Banner Image preview')).toBeVisible();
   });
 
   it('reports multiple-file drops instead of replacing the current image', async () => {
@@ -84,8 +84,8 @@ describe('banner upload', () => {
     await waitFor(() => expect(onBusyChange).toHaveBeenLastCalledWith(false));
     expect(onBusyChange).toHaveBeenCalledWith(true);
     rerender(<CustomUpload variant="banner" disabled value={['data:image/png;base64,YmFubmVy']} />);
-    expect(screen.getByRole('button', { name: 'Replace Banner' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Remove Banner' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Replace Banner Image' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Remove Banner Image' })).toBeDisabled();
     expect(screen.getByLabelText('Choose banner image')).toBeDisabled();
   });
 
@@ -107,7 +107,7 @@ describe('banner upload', () => {
     try {
       await user.upload(screen.getByLabelText('Choose banner image'), image);
       expect(await screen.findByRole('alert')).toHaveTextContent('Unable to read this image');
-      expect(screen.getByAltText('Selected banner preview')).toHaveAttribute(
+      expect(screen.getByAltText('Banner Image preview')).toHaveAttribute(
         'src',
         'data:image/png;base64,YmFubmVy'
       );

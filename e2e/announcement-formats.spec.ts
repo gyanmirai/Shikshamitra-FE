@@ -72,28 +72,43 @@ test.describe('Announcement channel formats', () => {
     test(example.title, async ({ page }) => {
       await page.goto('/communication/announcement', { waitUntil: 'domcontentloaded' });
       await page.getByRole('button', { name: 'Add announcement', exact: true }).first().click();
-      await page.getByRole('textbox', { name: /title/i }).fill(example.title);
+      await page.getByRole('textbox', { name: 'Title', exact: true }).fill(example.title);
       await page.getByRole('textbox', { name: 'Announcement message' }).fill(example.message);
       await page.getByRole('checkbox', { name: 'In-App', exact: true }).check();
       if (example.link) await page.getByLabel('Action link').fill(example.link);
 
+      const body = page.getByRole('textbox', { name: 'Message body' });
       if (example.format) {
-        await page.getByRole('button', { name: 'Edit format' }).click();
-        await page.getByLabel('Body format').fill(example.format);
+        await body.click();
+        await body.press('ControlOrMeta+a');
+        await body.evaluate((editor, format) => {
+          const clipboard = new DataTransfer();
+          clipboard.setData('text/plain', format);
+          editor.dispatchEvent(
+            new ClipboardEvent('paste', {
+              clipboardData: clipboard,
+              bubbles: true,
+              cancelable: true,
+            })
+          );
+        }, example.format);
       }
       if (example.reset) {
         await page.getByRole('button', { name: 'Reset to default' }).click();
-        await expect(page.getByLabel('Body format')).toHaveValue('{{message}}\n{{action_link}}');
+        await expect(body.getByText('Announcement message', { exact: true })).toBeVisible();
+        await expect(body.getByText('Action link', { exact: true })).toBeVisible();
       }
 
-      await page.getByRole('button', { name: 'Preview formats' }).click();
-      const preview = page.getByRole('region', { name: 'Sample channel preview' });
-      await expect(preview).toContainText(example.expected);
+      const preview = page.getByRole('region', { name: 'Recipient preview' });
+      const rendered = /Unknown field|field is incomplete/.test(example.expected)
+        ? page.locator('#announcement-channel-format')
+        : preview;
+      await expect(rendered).toContainText(example.expected);
+      await expect(page.getByRole('button', { name: 'Check formats' })).toHaveCount(0);
       if (example.reset) await expect(preview).not.toContainText('Custom notice');
       if (example.editAfter) {
         await page.getByRole('textbox', { name: 'Announcement message' }).fill(example.editAfter);
         await expect(preview).not.toContainText(example.expected);
-        await page.getByRole('button', { name: 'Preview formats' }).click();
         await expect(preview).toContainText(example.editAfter);
       }
     });

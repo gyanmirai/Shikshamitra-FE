@@ -5,6 +5,7 @@ const GroupManagementPage = () => (
   <GroupManagement
     moduleLink={{ name: 'Communication', href: communicationPaths.dashboard }}
     groupManagementPath={communicationPaths.groupManagement}
+    exportLabel="Export"
   />
 );
 

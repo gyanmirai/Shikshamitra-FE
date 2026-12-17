@@ -2,18 +2,19 @@ import { it, vi, expect } from 'vitest';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { renderWithProviders } from 'src/test/test-utils';
-import { screen, waitFor, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { act, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import GroupDetailsDrawer from './GroupDetailsDrawer';
 
-const { getGroupById, getAudienceRoster } = vi.hoisted(() => ({
+const { getGroupById, getAudienceRoster, getAcademicHierarchy } = vi.hoisted(() => ({
   getGroupById: vi.fn(),
   getAudienceRoster: vi.fn(),
+  getAcademicHierarchy: vi.fn(),
 }));
 
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
-vi.mock('src/redux/board/boardApi', () => ({ useGetAcademicHierarchyQuery: () => ({}) }));
+vi.mock('src/redux/board/boardApi', () => ({ useGetAcademicHierarchyQuery: getAcademicHierarchy }));
 vi.mock('src/redux/calendar/GroupManagement/groupManagementApi', () => ({
   useGetGroupByIdQuery: getGroupById,
   useGetGroupAudienceRosterQuery: getAudienceRoster,
@@ -22,7 +23,7 @@ vi.mock('src/redux/calendar/GroupManagement/groupManagementApi', () => ({
       {
         fieldValue: 42,
         name: 'Pending Fees',
-        operators: [{ value: 3, name: 'GreaterThan' }],
+        operators: [{ value: 5, name: 'GreaterThan' }],
         options: null,
       },
     ],
@@ -46,15 +47,18 @@ const group = {
 function renderGroup({
   data,
   refetch,
+  hierarchy = {},
   roster = { currentData: { items: [], totalCount: 0 } },
   onClose = vi.fn(),
 }: {
   data?: unknown;
   refetch?: () => void;
+  hierarchy?: unknown;
   roster?: unknown;
   onClose?: () => void;
 }) {
   getGroupById.mockReturnValue({ data, currentData: data, refetch });
+  getAcademicHierarchy.mockReset().mockReturnValue(hierarchy);
   getAudienceRoster.mockReset().mockReturnValue(roster);
   renderWithProviders(
     <ThemeProvider theme={createTheme(defaultSettings)}>
@@ -63,7 +67,7 @@ function renderGroup({
   );
 }
 
-it('shows the rules and an empty Direct Members tab for a rules-only group', () => {
+it('shows saved roles immediately without mounting either audience list', () => {
   renderGroup({
     data: {
       ...group,
@@ -72,13 +76,13 @@ it('shows the rules and an empty Direct Members tab for a rules-only group', () 
   });
 
   expect(screen.getByRole('dialog', { name: 'Morning Assembly' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Show rule details' }));
-  expect(screen.getByText('Teacher')).toBeVisible();
-  fireEvent.click(screen.getByRole('tab', { name: 'Direct Members' }));
-  expect(screen.getByText('No one was added directly.')).toBeVisible();
+  expect(screen.getByRole('cell', { name: 'Teacher' })).toBeVisible();
+  expect(screen.queryByText('Audience Summary')).not.toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: 'Search audience' })).not.toBeInTheDocument();
+  expect(getAudienceRoster).not.toHaveBeenCalled();
 });
 
-it('shows direct members when the group has no rule-based selection', () => {
+it('keeps the preview available when a group has no rules', () => {
   renderGroup({
     data: {
       ...group,
@@ -90,14 +94,21 @@ it('shows direct members when the group has no rule-based selection', () => {
         employees: [],
       },
     },
+    roster: {
+      currentData: {
+        totalCount: 1,
+        items: [{ id: 'student-1', memberType: 0, displayName: 'Asha Rao', isDirect: true }],
+      },
+    },
   });
 
   expect(screen.getByText('No inclusion rules are configured.')).toBeVisible();
-  fireEvent.click(screen.getByRole('tab', { name: 'Direct Members' }));
+  expect(screen.queryByText('Asha Rao')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Preview audience' }));
   expect(screen.getByText('Asha Rao')).toBeVisible();
 });
 
-it('opens the combined audience first and searches the whole roster', async () => {
+it('opens the combined audience only on request and searches the whole roster', async () => {
   renderGroup({
     data: group,
     roster: {
@@ -105,30 +116,59 @@ it('opens the combined audience first and searches the whole roster', async () =
         totalCount: 24,
         items: [
           { id: 'student-1', memberType: 0, displayName: 'Asha Rao', isDirect: false },
-          { id: 'employee-1', memberType: 1, displayName: 'Kiran Shah', isDirect: true },
+          {
+            id: 'employee-1',
+            memberType: 1,
+            displayName: 'Kiran Shah',
+            mobileNumber: '9876543210',
+            email: 'kiran@example.com',
+            isDirect: true,
+          },
         ],
       },
     },
   });
 
-  expect(screen.getByRole('tab', { name: 'All Audience' })).toHaveAttribute(
-    'aria-selected',
-    'true'
+  const previewButton = screen.getByRole('button', { name: 'Preview audience' });
+  act(() => previewButton.focus());
+  expect(getAudienceRoster).not.toHaveBeenCalled();
+  fireEvent.click(previewButton);
+  const preview = screen.getByRole('dialog', { name: 'Audience Preview' });
+  expect(within(preview).getByText('Asha Rao')).toBeVisible();
+  expect(within(preview).getByText('Kiran Shah')).toBeVisible();
+  expect(within(preview).getAllByRole('columnheader')).toHaveLength(9);
+  expect(within(preview).getByRole('columnheader', { name: 'Mobile number' })).toBeVisible();
+  expect(within(preview).getByRole('columnheader', { name: 'Email' })).toBeVisible();
+  expect(within(preview).getByRole('cell', { name: '9876543210' })).toBeVisible();
+  expect(within(preview).getByRole('cell', { name: 'kiran@example.com' })).toBeVisible();
+  fireEvent.mouseDown(within(preview).getByRole('combobox', { name: 'Audience type' }));
+  fireEvent.click(screen.getByRole('option', { name: 'Students' }));
+  expect(getAudienceRoster).toHaveBeenLastCalledWith(
+    expect.objectContaining({ memberType: 0, skipCount: 0 }),
+    { skip: false }
   );
-  expect(screen.getByText('Asha Rao')).toBeVisible();
-  expect(screen.getByText('Kiran Shah')).toBeVisible();
   expect(screen.getByText('Rule match')).toBeVisible();
   expect(screen.getByText('Direct member', { exact: true })).toBeVisible();
 
-  fireEvent.change(screen.getByRole('textbox', { name: 'Search audience' }), {
-    target: { value: 'Asha' },
-  });
-  await waitFor(() =>
-    expect(getAudienceRoster).toHaveBeenLastCalledWith(
-      expect.objectContaining({ id: 'audience-group', search: 'Asha', skipCount: 0 }),
-      { skip: false }
-    )
+  vi.useFakeTimers();
+  try {
+    fireEvent.change(within(preview).getByRole('textbox', { name: 'Search audience' }), {
+      target: { value: 'Asha' },
+    });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(getAudienceRoster).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: 'audience-group', search: 'Asha', memberType: 0, skipCount: 0 }),
+    { skip: false }
   );
+  fireEvent.keyDown(preview, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Audience Preview' })).not.toBeInTheDocument());
+  expect(screen.getByRole('dialog', { name: 'Morning Assembly' })).toBeVisible();
+  expect(previewButton).toHaveFocus();
 });
 
 it('shows the saved condition and labels a rule match without relabeling a direct member', () => {
@@ -140,7 +180,7 @@ it('shows the saved condition and labels a rule match without relabeling a direc
       employeeCount: 0,
       ruleBased: {
         ...group.ruleBased,
-        studentFilters: [{ id: 'fee-rule', field: 42, operator: 3, value: '0' }],
+        studentFilters: [{ id: 'fee-rule', field: 42, operator: 5, value: '0' }],
       },
     },
     roster: {
@@ -154,10 +194,61 @@ it('shows the saved condition and labels a rule match without relabeling a direc
     },
   });
 
-  expect(screen.getByText('Pending Fees greater than 0')).toBeVisible();
-  expect(screen.getByText('Pending Fees', { exact: true })).toBeVisible();
+  const conditions = screen.getByRole('table', { name: 'Rule-based Selection conditions' });
+  expect(within(conditions).getByRole('cell', { name: 'Pending Fees' })).toBeVisible();
+  expect(within(conditions).getByRole('cell', { name: 'greater than' })).toBeVisible();
+  expect(within(conditions).getByRole('cell', { name: '0' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Preview audience' }));
+  expect(within(screen.getByRole('dialog', { name: 'Audience Preview' })).getByText('Pending Fees')).toBeVisible();
   expect(screen.getByText('Direct member', { exact: true })).toBeVisible();
   expect(screen.queryByRole('tab', { name: 'Rules' })).not.toBeInTheDocument();
+});
+
+it('groups the saved academic sections under their board, medium, level and class', () => {
+  renderGroup({
+    data: {
+      ...group,
+      academicYearId: 'year-1',
+      ruleBased: {
+        ...group.ruleBased,
+        studentFilters: [{ id: 'fee-rule', field: 42, operator: 5, value: '0' }],
+        academicSelection: { ...group.ruleBased.academicSelection, divisions: ['a', 'b'] },
+      },
+    },
+    hierarchy: {
+      currentData: {
+        items: [{
+          id: 'cbse',
+          name: 'CBSE',
+          educationMediums: [{
+            id: 'english',
+            name: 'English',
+            educationMediumStages: [{
+              id: 'pre-primary',
+              name: 'Pre-Primary',
+              standards: [{
+                id: 'lkg',
+                name: 'LKG',
+                divisions: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }],
+              }],
+            }],
+          }],
+        }],
+      },
+    },
+  });
+
+  const academic = screen.getByRole('heading', { name: 'Academic Selection' });
+  const conditions = screen.getByRole('heading', { name: 'Conditions' });
+  expect(academic.compareDocumentPosition(conditions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.queryByText('Group rules', { exact: true })).not.toBeInTheDocument();
+
+  expect(getAcademicHierarchy).toHaveBeenCalledWith('year-1');
+  const table = screen.getByRole('table', { name: 'Academic selection for CBSE · English' });
+  expect(within(table).getByRole('rowheader', { name: 'Pre-Primary' })).toBeVisible();
+  expect(within(table).getByRole('cell', { name: 'LKG' })).toBeVisible();
+  expect(within(table).getByRole('cell', { name: 'A, B' })).toBeVisible();
+  expect(getAudienceRoster).not.toHaveBeenCalled();
 });
 
 it('dismisses the read-only drawer with the close button and Escape', () => {
