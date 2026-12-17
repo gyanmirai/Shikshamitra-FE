@@ -69,8 +69,23 @@ Use this map to find the first screen and client:
 | Leave policy setup         | `/hr/leave-policies`                                                        | `leaveApi.ts`                                |
 | Leave request and approval | `/hr/apply-leave`, `/hr/leave-approvals`, `/hr/leave-center`                | `leaveApi.ts`                                |
 | Policy management          | `/hr/calendars`, `/hr/payrollPolicies`, `/hr/attendance`, `/hr/assignments` | `hr-policy-api.ts`                           |
+| Staff Appraisals | `/hr/professional-management/appraisals` | `appraisals-api.ts` |
 | Teacher performance pilot | `/hr/professional-management/**` | `teacher-performance-pilot-api.ts` |
 | HR reports                 | `/hr/reports`                                                               | `hrReportingWorkspaceApi.ts`                 |
+
+## Staff Appraisals
+
+Choose an academic year, then search by cycle or staff and filter by status.
+Open a row to fetch its current review, next permitted action and history.
+The review table uses server paging and keeps confidential data out of exports.
+Managers select New cycle to configure dates, adapt an English or Gujarati example or build their own criteria, and add staff assignments.
+Confirm the launch only after checking the fixed criteria, weights and review period.
+Use Reassign reviewer with a reason if responsibility changes before assessment.
+Staff submit reflections and reviewers record evidence, scores, feedback and development plans.
+A separate manager publishes the assessment.
+Staff acknowledge or dispute published reviews.
+An independent resolver records a decision and can correct ratings, preserving the originals.
+Coaching notes and CPD records remain separate.
 
 ## Staff card designs
 

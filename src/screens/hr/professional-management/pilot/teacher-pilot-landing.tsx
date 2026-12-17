@@ -10,6 +10,7 @@ import { SplashScreen } from 'src/components/loading-screen';
 import {
   hrPaths,
   hrPilotPermissions,
+  appraisalPermissions,
   schoolCpdPermissions,
   teacherPilotCpdPermissions,
   teacherPilotWorkPermissions,
@@ -17,6 +18,7 @@ import {
 
 const routes = hrPaths.professionalManagement;
 const destinations = [
+  { href: routes.appraisals, grants: appraisalPermissions },
   { href: routes.myWork, grants: teacherPilotWorkPermissions },
   { href: routes.cpdVerification, grants: teacherPilotCpdPermissions },
   { href: routes.pilotSetup, grants: hrPilotPermissions.manageCohort },

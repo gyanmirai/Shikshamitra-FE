@@ -812,6 +812,7 @@ export const allTagTypes = {
   ...transportType,
   ...yearType,
   ...permissionType,
+  staffAppraisals: 'StaffAppraisals',
   schoolCpd: 'SchoolCpd',
 } as const;
 

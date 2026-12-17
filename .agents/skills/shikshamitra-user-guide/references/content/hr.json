@@ -31,7 +31,7 @@
     {
       "id": "performance",
       "title": "Performance Management",
-      "description": "Record training, review credit and use the teacher development pilot."
+      "description": "Set up staff appraisals, respond to reviews, record training and manage coaching."
     },
     {
       "id": "policies",
@@ -1708,6 +1708,137 @@
               }
             ]
           }
+        }
+      ]
+    },
+    {
+      "id": "staff-appraisals",
+      "title": "Staff Appraisals",
+      "area": "performance",
+      "actions": [
+        {
+          "id": "launch-cycle",
+          "title": "Set criteria and assign reviewers",
+          "access": "You need permission to set up appraisal cycles. Confirm that staff members and reviewers have linked school accounts and the correct access. Arrange for a separate authorized person to publish the results.",
+          "steps": [
+            "Select the Academic year and choose New cycle. Enter the Cycle name and adjust the Start date and End date within that academic year.",
+            "Use Add criterion to start from scratch, or choose a Starter rubric for CBSE teachers, GSEB teachers, non-teaching staff or school leaders. The English and Gujarati examples are editable. Your school decides the weights.",
+            "Adapt the criteria and guidance to the role. Use Add criterion for another area of work. Check that the weights total 100%.",
+            "Select the Staff member and a different Reviewer who can access that person. Choose Add assignment for each person. Assign up to 100 people once each.",
+            "Check every assignment, date and weight. Choose Launch cycle and confirm. The dates, criteria and weights are fixed for this cycle."
+          ],
+          "result": "Each assigned staff member has a separate appraisal and can start a reflection.",
+          "fieldGuide": {
+            "title": "Set up the rubric",
+            "entries": [
+              {
+                "label": "Criterion",
+                "purpose": "Name the work to assess.",
+                "requirement": "Required",
+                "details": "Use 1 to 20 distinct names, each up to 160 characters."
+              },
+              {
+                "label": "Evidence guidance",
+                "purpose": "Explain what evidence to provide.",
+                "requirement": "Optional",
+                "details": "Use up to 500 characters. For example, ask how a class activity changed after a learning check."
+              },
+              {
+                "label": "Weight (%)",
+                "purpose": "Set how much the criterion contributes to the overall score.",
+                "requirement": "Required",
+                "details": "Use a positive whole percentage. A score of 4 at 60% and a score of 3 at 40% give 3.6 out of 5."
+              }
+            ]
+          },
+          "help": "If a name is missing, check the selected year and search again. Ask your administrator to confirm the active staff record, linked account and access.",
+          "location": "HR › Performance Management › Staff Appraisals",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/professional-management/appraisals/workspace.tsx",
+            "src/screens/hr/professional-management/appraisals/cycle-dialog.tsx",
+            "src/redux/hr/appraisals-api.ts"
+          ]
+        },
+        {
+          "id": "submit-review",
+          "title": "Complete a reflection, review and publication",
+          "access": "Open your own appraisal, one assigned to you for review or one you can publish. The available action depends on your role and the current stage.",
+          "steps": [
+            "Choose the Academic year. Use Search staff or cycle and Status to find the record, then open the row.",
+            "If the reviewer changes before the review is submitted, a manager can select New reviewer, enter the Reason and confirm Reassign reviewer.",
+            "As the staff member, describe work you did, what changed and where you need support. Choose Submit reflection.",
+            "As the reviewer, read the reflection. Score every criterion from 1 to 5 and give evidence for each. Leave out student names and private coaching notes.",
+            "Enter feedback and a development plan. Check the evidence and choose Submit review.",
+            "As the publisher, check the submitted assessment before choosing Publish. This makes the outcome visible to the staff member."
+          ],
+          "result": "The staff member can review the published outcome and respond.",
+          "help": "If the record has changed, reopen it and check the latest stage before trying again.",
+          "location": "HR › Performance Management › Staff Appraisals",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/professional-management/appraisals/workspace.tsx",
+            "src/screens/hr/professional-management/appraisals/review-dialog.tsx",
+            "src/redux/hr/appraisals-api.ts"
+          ]
+        },
+        {
+          "id": "respond",
+          "title": "Acknowledge a result or resolve a dispute",
+          "access": "The staff member can respond after publication. An authorized decision-maker who is separate from the staff member, reviewer and publisher can resolve a dispute.",
+          "steps": [
+            "Open your published appraisal and read the evidence, feedback and development plan.",
+            "To record receipt, choose Acknowledge. To request a correction, tick Dispute this appraisal, explain the issue in Response and choose Dispute instead. You cannot dispute the result here after acknowledging it.",
+            "As the decision-maker, explain your decision in Resolution. To change the score, tick Correct ratings and check the ratings and evidence for every criterion. Choose Resolve and confirm."
+          ],
+          "result": "An acknowledgement or resolution completes the appraisal. Corrected ratings recalculate the weighted score.",
+          "statusGuide": {
+            "title": "Who acts next?",
+            "entries": [
+              {
+                "label": "Awaiting reflection",
+                "meaning": "The cycle has started.",
+                "next": "The staff member submits a reflection."
+              },
+              {
+                "label": "Awaiting review",
+                "meaning": "The reflection is ready.",
+                "next": "The assigned reviewer supplies ratings and evidence."
+              },
+              {
+                "label": "Awaiting publication",
+                "meaning": "The reviewer has submitted an assessment.",
+                "next": "The publisher checks the assessment."
+              },
+              {
+                "label": "Published",
+                "meaning": "The outcome is available.",
+                "next": "The staff member acknowledges it or raises a dispute."
+              },
+              {
+                "label": "Acknowledged",
+                "meaning": "The staff member has recorded receipt.",
+                "next": "No further action is needed here."
+              },
+              {
+                "label": "Disputed",
+                "meaning": "The staff member has requested a correction.",
+                "next": "The decision-maker reviews the concern and records a decision."
+              },
+              {
+                "label": "Resolved",
+                "meaning": "A decision has been recorded.",
+                "next": "Read the resolution and check the final score."
+              }
+            ]
+          },
+          "location": "HR › Performance Management › Staff Appraisals",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/professional-management/appraisals/workspace.tsx",
+            "src/screens/hr/professional-management/appraisals/review-dialog.tsx",
+            "src/redux/hr/appraisals-api.ts"
+          ]
         }
       ]
     },

@@ -1,0 +1,231 @@
+'use client';
+
+import type { RootState } from 'src/redux/store';
+import type { Year, Review } from 'src/redux/hr/appraisals-api';
+import type { IColumn } from 'src/components/customizabaleTable/types';
+
+import dayjs from 'dayjs';
+import { useState } from 'react';
+import dynamic from 'next/dynamic';
+import { useSelector } from 'react-redux';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
+import { useDebounceEffect } from 'src/hooks/use-debounce';
+import { hasGrantedPermission } from 'src/utils/permissions';
+import CustomizableTable from 'src/components/customizabaleTable';
+import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { hrPaths, hrAppraisalPermissions } from 'src/constants/hr-menus';
+import { useAppraisalYearsQuery, useAppraisalReviewsQuery } from 'src/redux/hr/appraisals-api';
+import {
+  Box,
+  Chip,
+  Stack,
+  Alert,
+  Button,
+  MenuItem,
+  TextField,
+  LinearProgress,
+} from '@mui/material';
+
+import { statuses, statusLabel } from './fields';
+import { useStaffSessionOwner } from '../../staff-self-service/use-staff-session-owner';
+import { firstPilotPage, PilotQueryError, freshPilotQuery } from '../pilot/teacher-pilot-ui';
+
+const loading = () => <LinearProgress aria-label="Loading appraisal" />;
+const CycleDialog = dynamic(() => import('./cycle-dialog'), { loading });
+const ReviewDialog = dynamic(() => import('./review-dialog'), { loading });
+
+const columns: IColumn[] = [
+  { id: 'employeeName', label: 'Staff member', rowHeader: true },
+  { id: 'cycleName', label: 'Cycle' },
+  { id: 'reviewerName', label: 'Reviewer' },
+  {
+    id: 'endsOn',
+    label: 'End date',
+    render: (value: string) => dayjs(value).format('DD MMM YYYY'),
+  },
+  {
+    id: 'status',
+    label: 'Status',
+    render: (value: string) => (
+      <Chip
+        size="small"
+        label={statusLabel(value)}
+        color={value === 'Disputed' ? 'warning' : 'default'}
+      />
+    ),
+  },
+].map((column) => ({ ...column, isFilter: false, isSort: false }));
+
+function Reviews({ owner, year }: { owner: string; year: Year }) {
+  const [page, setPage] = useState(firstPilotPage);
+  const [input, setInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [selected, setSelected] = useState('');
+  useDebounceEffect(
+    () => {
+      if (search !== input.trim()) {
+        setSearch(input.trim());
+        setPage({ ...page, skipCount: 0 });
+      }
+    },
+    300,
+    [input]
+  );
+  const records = useAppraisalReviewsQuery(
+    {
+      owner,
+      academicYearId: year.id,
+      search: search || undefined,
+      status: status || undefined,
+      ...page,
+    },
+    freshPilotQuery
+  );
+  return (
+    <>
+      <Stack direction={{ xs: 'column', sm: 'row' }} gap={1.5}>
+        <TextField
+          size="small"
+          label="Search staff or cycle"
+          fullWidth
+          value={input}
+          slotProps={{ htmlInput: { maxLength: 160 } }}
+          onChange={(e) => setInput(e.target.value)}
+        />
+        <TextField
+          size="small"
+          select
+          label="Status"
+          value={status || 'all'}
+          sx={{ minWidth: 220 }}
+          onChange={(e) => {
+            setStatus(e.target.value === 'all' ? '' : e.target.value);
+            setPage({ ...page, skipCount: 0 });
+          }}
+        >
+          <MenuItem value="all">All statuses</MenuItem>
+          {statuses.map((item) => (
+            <MenuItem value={item} key={item}>
+              {statusLabel(item)}
+            </MenuItem>
+          ))}
+        </TextField>
+      </Stack>
+      {records.isError ? (
+        <PilotQueryError error={records.error} retry={records.refetch} />
+      ) : (
+        <Box sx={{ minHeight: 0, flex: 1, overflow: 'hidden' }}>
+          <CustomizableTable
+            tableId="hr-staff-appraisals"
+            tableTitle="Staff Appraisals"
+            columns={columns}
+            data={records.currentData?.items ?? []}
+            isLoading={records.isFetching}
+            isPagination
+            serverSidePagination
+            isSearch={false}
+            isFilter={false}
+            showExport={false}
+            noDataText={
+              search || status
+                ? 'No appraisals match these filters.'
+                : 'No appraisals are available for this academic year.'
+            }
+            page={page.skipCount / page.maxResultCount}
+            rowsPerPage={page.maxResultCount}
+            rowsPerPageOptions={[10, 25, 50]}
+            totalCount={records.currentData?.totalCount ?? 0}
+            onServerPagination={(number, size) =>
+              setPage({ skipCount: (number - 1) * size, maxResultCount: size })
+            }
+            getRowAction={(row) => ({
+              label: 'Open appraisal',
+              onClick: () => setSelected((row as Review).id),
+            })}
+          />
+          {selected && (
+            <ReviewDialog owner={owner} year={year} id={selected} close={() => setSelected('')} />
+          )}
+        </Box>
+      )}
+    </>
+  );
+}
+
+function Appraisals({ owner }: { owner: string }) {
+  const manage = useSelector((s: RootState) =>
+    hasGrantedPermission(s.auth.permissions, hrAppraisalPermissions.manage)
+  );
+  const years = useAppraisalYearsQuery(owner, freshPilotQuery);
+  const [yearId, setYearId] = useState('');
+  const [create, setCreate] = useState(false);
+  const today = dayjs().format('YYYY-MM-DD');
+  const year =
+    years.currentData?.find((item) => item.id === yearId) ??
+    years.currentData?.find((item) => item.startsOn <= today && today <= item.endsOn) ??
+    years.currentData?.[0];
+  return (
+    <Stack spacing={2} sx={{ minHeight: 0, height: 1, flex: 1 }}>
+      <CustomBreadcrumbs
+        heading="Staff Appraisals"
+        description="Open a review to see the criteria, next action and history."
+        links={[
+          { name: 'Performance Management', href: hrPaths.professionalManagement.root },
+          { name: 'Staff Appraisals' },
+        ]}
+        action={
+          manage && year && !years.isError ? (
+            <Button
+              size="small"
+              variant="contained"
+              startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+              onClick={() => setCreate(true)}
+            >
+              New cycle
+            </Button>
+          ) : undefined
+        }
+      />
+      {years.isError ? (
+        <PilotQueryError error={years.error} retry={years.refetch} />
+      ) : !years.currentData ? (
+        loading()
+      ) : !year ? (
+        <Alert severity="info">No academic year is available.</Alert>
+      ) : (
+        <>
+          <TextField
+            select
+            size="small"
+            label="Academic year"
+            value={year.id}
+            onChange={(e) => setYearId(e.target.value)}
+            sx={{ maxWidth: { sm: 320 } }}
+          >
+            {years.currentData.map((item) => (
+              <MenuItem value={item.id} key={item.id}>
+                {item.name}
+              </MenuItem>
+            ))}
+          </TextField>
+          <Reviews key={year.id} owner={owner} year={year} />
+          {manage && create && (
+            <CycleDialog
+              key={`cycle-${year.id}`}
+              owner={owner}
+              year={year}
+              close={() => setCreate(false)}
+            />
+          )}
+        </>
+      )}
+    </Stack>
+  );
+}
+
+export default function Workspace() {
+  const owner = useStaffSessionOwner();
+  return owner ? <Appraisals key={owner} owner={owner} /> : loading();
+}

@@ -8,6 +8,21 @@ owner: frontend-team
 audience: humans-and-agents
 ---
 
+## Staff Appraisals
+
+Run `npx vitest run src/screens/hr/professional-management/appraisals src/constants/hr-menus.prod.test.ts` for starter weights, assignment validation and exact grant separation.
+Run `e2e/hr/staff-appraisals.guest.spec.ts` with intercepted API responses for isolated UI checks.
+
+Run `npx playwright test --config=e2e/hr/staff-appraisals.config.ts` against a disposable loopback school for the authenticated workflow.
+The dedicated configuration keeps this write test out of ordinary test discovery and disables traces, screenshots and video.
+Set `E2E_BASE_URL` and `E2E_API_URL` to the matching frontend and API origins, and `E2E_TENANT` to the school code.
+Supply five distinct usernames in `E2E_APPRAISAL_MANAGER`, `E2E_APPRAISAL_STAFF`, `E2E_APPRAISAL_REVIEWER`, `E2E_APPRAISAL_ALTERNATE` and `E2E_APPRAISAL_RESOLVER`, plus their disposable `E2E_APPRAISAL_PASSWORD` through the test environment.
+Use a synthetic fixture with staff names matching their usernames, an active academic year, HR visibility and the appropriate Manage, Self, Review or Resolve grant per account.
+Each run persists two cycles in that fixture, covering dispute resolution and a reviewer change with stale revision rejection and acknowledgement.
+
+Verify that role changes remove unavailable actions, account changes clear review details and a stale decision cannot overwrite a newer revision.
+Check reviewer reassignment and original versus corrected ratings with distinct accounts on the integrated API.
+
 ## Teacher performance pilot
 
 Run the HR menu and pilot permission tests with the frontend typecheck and `npm run docs:hr:check`.

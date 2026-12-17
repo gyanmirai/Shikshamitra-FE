@@ -50,6 +50,7 @@ The route map is frontend integration truth, not backend product truth:
 | Leave policies            | `/hr/leave-policies`                                                                                    | `HR.LeaveManagement.Setting.LeavePolicy`                                   |
 | Policies & Rules overview | `/hr/policies` | Existing HR and Policies & Rules group grants. Each destination and review section also checks its owning access. |
 | Policies                  | `/hr/calendars`, `/hr/payrollPolicies`, `/hr/attendance`, `/hr/assignments`    | `HR.Policies.*`                                                            |
+| Staff Appraisals | `/hr/professional-management/appraisals` | Any exact `HR.PerformanceManagement.Appraisal` action (Manage, Self, Review or Resolve) |
 | Teacher performance pilot | `/hr/professional-management/my-work`, `/hr/professional-management/cpd-verification`, `/hr/professional-management/pilot-setup` | Exact `HR.PerformanceManagement.Pilot.*` actions per destination |
 | Reports                   | `/hr/reports`                                                                                           | `HR.Reports`                                                               |
 | Notifications             | `/hr/hr-notification`                                                                                   | `HR.Notification`                                                          |
@@ -75,6 +76,7 @@ unsaved forms; never expose record IDs, raw route segments, or duplicate destina
 | Leave detail / balance / approvals | Leave Center (`/hr/leave-center`) → Current page |
 | Report templates and designer | Reports → Report templates → Create / Edit template |
 | Report generation / result | Reports → Choose template (for options) → Current page |
+| Staff Appraisals | Performance Management → Staff Appraisals |
 | Teacher performance pilot | Performance Management → My Work, CPD Verification, or Pilot Setup |
 
 The former appraisal workspace routes redirect to Performance Management.

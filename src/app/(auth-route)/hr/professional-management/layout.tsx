@@ -1,10 +1,10 @@
 'use client';
 
-import { teacherPilotPermissions } from 'src/constants/hr-menus';
+import { performancePermissions } from 'src/constants/hr-menus';
 import ExactPermissionGuard from 'src/components/exact-permission-guard';
 
 const ProfessionalManagementLayout = ({ children }: { children: React.ReactNode }) => (
-  <ExactPermissionGuard permissionKey={teacherPilotPermissions}>
+  <ExactPermissionGuard permissionKey={performancePermissions}>
     {children}
   </ExactPermissionGuard>
 );

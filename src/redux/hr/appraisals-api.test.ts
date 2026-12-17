@@ -1,0 +1,128 @@
+import { http, HttpResponse } from 'msw';
+import { mswServer } from 'src/test/mswServer';
+import { configureStore } from '@reduxjs/toolkit';
+import { it, vi, expect, afterEach } from 'vitest';
+import { clearCachedAuthSession } from 'src/redux/session-cache';
+
+import { appraisalsApi as api } from './appraisals-api';
+
+vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_API_URL = 'http://localhost:5000';
+});
+
+vi.mock('next-auth/react', () => ({
+  getSession: async () => ({
+    profile: { tenantid: 'school', sub: 'member' },
+    accessToken: 'synthetic-session',
+  }),
+}));
+
+const root = '*/api/hr/professional-management/appraisals';
+const owner = 'school:member';
+const store = configureStore({
+  reducer: { [api.reducerPath]: api.reducer },
+  middleware: (defaults) => defaults().concat(api.middleware),
+});
+const { appraisalReviews, appraisalDetail, changeAppraisal } = api.endpoints;
+
+afterEach(() => {
+  store.dispatch(api.util.resetApiState());
+  clearCachedAuthSession();
+});
+
+it('sends only scoped review filters and paginates before loading details', async () => {
+  const requests: Record<string, string>[] = [];
+  mswServer.use(
+    http.get(`${root}/reviews`, ({ request }) => {
+      requests.push(Object.fromEntries(new URL(request.url).searchParams));
+      return HttpResponse.json({ items: [], totalCount: 0 });
+    })
+  );
+  const args = {
+    owner,
+    academicYearId: 'year',
+    search: 'staff',
+    status: 'Published',
+    skipCount: 25,
+    maxResultCount: 25,
+  };
+  const query = store.dispatch(appraisalReviews.initiate(args));
+  await query.unwrap();
+  expect(requests).toEqual([
+    {
+      academicYearId: 'year',
+      search: 'staff',
+      status: 'Published',
+      skipCount: '25',
+      maxResultCount: '25',
+    },
+  ]);
+  expect(
+    appraisalReviews.select({ ...args, owner: 'other:member' })(store.getState()).data
+  ).toBeUndefined();
+  query.unsubscribe();
+});
+
+it('blocks detail reads and review changes with a stale session owner before transport', async () => {
+  const sent = vi.fn();
+  mswServer.use(
+    http.all(`${root}/*`, () => {
+      sent();
+      return HttpResponse.json({});
+    })
+  );
+  const stale = { owner: 'other:member', id: 'review' };
+  const read = store.dispatch(appraisalDetail.initiate(stale));
+  await expect(read.unwrap()).rejects.toMatchObject({ status: 'CUSTOM_ERROR' });
+  const write = store.dispatch(
+    changeAppraisal.initiate({
+      ...stale,
+      expectedRevision: 3,
+      action: 'publish',
+      body: {},
+    })
+  );
+  await expect(write.unwrap()).rejects.toMatchObject({ status: 'CUSTOM_ERROR' });
+  expect(sent).not.toHaveBeenCalled();
+  read.unsubscribe();
+});
+
+it('retains an open review on transient failures and refreshes after a confirmed decision', async () => {
+  const reads = vi.fn();
+  let offline = true;
+  const bodies: unknown[] = [];
+  mswServer.use(
+    http.get(`${root}/reviews/one`, () => {
+      reads();
+      return HttpResponse.json({ id: 'one', revision: 3 });
+    }),
+    http.post(`${root}/reviews/one/respond`, async ({ request }) => {
+      bodies.push(await request.json());
+      return offline ? HttpResponse.json({}, { status: 503 }) : HttpResponse.json({ id: 'one' });
+    })
+  );
+  const query = store.dispatch(appraisalDetail.initiate({ owner, id: 'one' }));
+  await query.unwrap();
+  const save = () =>
+    store
+      .dispatch(
+        changeAppraisal.initiate({
+          owner,
+          id: 'one',
+          expectedRevision: 3,
+          action: 'respond',
+          body: { dispute: true, response: 'Check evidence' },
+        })
+      )
+      .unwrap();
+  await expect(save()).rejects.toMatchObject({ status: 503 });
+  await Promise.all(store.dispatch(api.util.getRunningQueriesThunk()));
+  expect(reads).toHaveBeenCalledTimes(1);
+  offline = false;
+  await save();
+  await Promise.all(store.dispatch(api.util.getRunningQueriesThunk()));
+  expect(reads).toHaveBeenCalledTimes(2);
+  const expected = { expectedRevision: 3, dispute: true, response: 'Check evidence' };
+  expect(bodies).toEqual([expected, expected]);
+  query.unsubscribe();
+});
