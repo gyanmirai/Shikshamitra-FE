@@ -201,9 +201,10 @@ export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveReques
         }),
       paidType: Yup.string().required('Paid type is required'),
       reason: Yup.string()
-        .min(5, 'Reason must be at least 5 characters')
+        .trim()
+        .min(5, 'Enter at least 5 characters for the leave reason.')
         .max(500, 'Reason must not exceed 500 characters')
-        .required('Reason for leave is required'),
+        .required('Enter a reason for leave.'),
     }),
     onSubmit: async (formValues, { setFieldError: report, resetForm: reset }) => {
       if (!isEmployeeSelectionValidForCreate(formValues.employee, shouldUseAdminSelectionRules)) {

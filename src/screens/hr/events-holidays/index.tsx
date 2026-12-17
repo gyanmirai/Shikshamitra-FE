@@ -418,9 +418,9 @@ export const HrEventsAndHolidaysForm = ({
               startDate:
                 dateConvertor(dayjs(value.startDate, 'DD-MM-YYYY').format(dateFormat)) || '',
               endDate: dateConvertor(dayjs(value.endDate, 'DD-MM-YYYY').format(dateFormat)) || '',
-              reason: value.reason,
+              reason: value.reason.trim(),
               isHoliday: value.isHoliday,
-              name: value.name,
+              name: value.name.trim(),
             },
           }).unwrap();
           if (value.isHoliday) {
@@ -433,9 +433,9 @@ export const HrEventsAndHolidaysForm = ({
           await addHoliday({
             startDate: dateConvertor(dayjs(value.startDate, 'DD-MM-YYYY').format(dateFormat)) || '',
             endDate: dateConvertor(dayjs(value.endDate, 'DD-MM-YYYY').format(dateFormat)) || '',
-            reason: value.reason,
+            reason: value.reason.trim(),
             isHoliday: value.isHoliday,
-            name: value.name,
+            name: value.name.trim(),
           }).unwrap();
           if (value.isHoliday) {
             shikshaMitraToast.success({ message: 'Holiday created successfully' });
@@ -456,7 +456,7 @@ export const HrEventsAndHolidaysForm = ({
         <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
           <Grid container spacing={2}>
             <Grid size={12}>
-              <ShakingTextField error={formik.touched.endDate && Boolean(formik.errors.endDate)}>
+              <ShakingTextField error={formik.touched.name && Boolean(formik.errors.name)}>
                 <TextField
                   fullWidth
                   size="small"

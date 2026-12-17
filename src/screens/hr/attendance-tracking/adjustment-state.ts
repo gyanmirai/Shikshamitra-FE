@@ -1,3 +1,5 @@
+import { safeHrText } from '../recovery/hr-failure';
+
 export type AttendanceDraft = {
   status: string;
   inTime: string;
@@ -36,6 +38,8 @@ export const validateAttendanceDraft = (
   rows: AttendanceCaptureRow[]
 ): AttendanceDraftErrors => {
   const errors: AttendanceDraftErrors = {};
+  if (draft.remarks.length > 500) errors.remarks = 'Keep remarks to 500 characters or fewer.';
+  if (draft.reason.length > 500) errors.reason = 'Keep the reason to 500 characters or fewer.';
   if (!usesAttendanceAdjustmentTimes(rows)) return errors;
 
   const inTime = draft.inTime.trim();
@@ -81,7 +85,7 @@ export const getSingleAttendanceAdjustmentFailure = (
   const skipped = result?.rows?.find((row) => row.updated === false);
   if (result?.updatedCount === 1 && result.skippedCount === 0 && !skipped) return null;
   return (
-    skipped?.reason?.trim() ||
+    safeHrText(skipped?.reason) ||
     'Attendance was not adjusted. Refresh the register and check whether the day is still editable.'
   );
 };
@@ -121,7 +125,7 @@ export const reconcileBulkAttendanceAdjustment = <TRow extends AttendanceAdjustm
     const staff = target.employeeName || target.employeeCode || 'Staff';
     const reason =
       response?.updated === false
-        ? response.reason?.trim() || 'Not adjusted. Check whether the day is still editable.'
+        ? safeHrText(response.reason) || 'Not adjusted. Check whether the day is still editable.'
         : "The server did not confirm this row's outcome.";
     return `${staff} (${target.attendanceDate}): ${reason}`;
   });
