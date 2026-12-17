@@ -17,6 +17,19 @@ TODO: Guide users through getting your code up and running on their own system. 
 The deployment and dependency-based validation workflows use Node.js 24 LTS.
 Confirm the Azure App Service slot uses Node.js 24 LTS before releasing the standalone build.
 
+## Frontend deployment
+
+Pushes to `main` run a Turbopack production build and full TypeScript validation in parallel on separate runners.
+Both jobs must pass before Azure can receive the standalone ZIP from that run.
+The deploy job adds the tracked runtime `.env` from the same commit after downloading the artifact.
+The workflow reuses installed dependencies only when the runner OS, architecture, Node version, package manifest, lockfile and npm configuration match.
+On a miss, both jobs run `npm ci --prefer-offline` and only the build job saves the dependency tree.
+The first run with new caches can take longer.
+
+Run `node --test scripts/deployment/frontend-workflow.test.mjs` to check the deployment rules.
+To reproduce CI locally, run `npx --no-install next typegen`, `npm run ts` and `npx --no-install next build --turbopack` in sequence so the commands do not write to the same build directory concurrently.
+The local `npm run build` command still uses webpack.
+
 ## Local HTTPS backend
 
 With dependencies installed and the local backend running, use Node.js 22.15+ or 24+ and:
