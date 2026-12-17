@@ -415,3 +415,18 @@ it('surfaces archive failures on the management page instead of behind the dialo
     'This template changed. Reload and try again.'
   );
 });
+it('keeps diagnostics out of a failed generation and preserves the period', async () => {
+  mocks.generate.mockImplementation(() => ({
+    unwrap: async () => {
+      throw Object.assign(new Error('Generation failed'), {
+        status: 500,
+        data: { error: { data: { errors: 'System.Exception: secret' } } },
+      });
+    },
+  }));
+  render(<ReportGenerate template={template} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Generate report' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('did not finish with a confirmed result');
+  expect(screen.queryByText(/secret/)).toBeNull();
+  expect(screen.getByRole('combobox', { name: 'Reporting period' })).toHaveTextContent('This month');
+});

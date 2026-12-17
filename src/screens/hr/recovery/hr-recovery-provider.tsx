@@ -62,10 +62,12 @@ export function HrRecoveryProvider({ children }: { children: React.ReactNode }) 
     };
   }, [scope]);
   const failure = last?.scope === scope && last.route === route ? last.failure : undefined;
-  const displayFields = failure?.kind === 'salaryPreview'
-    ? failure.fields.filter((field, index, fields) => field.message !== failure.message &&
-      fields.findIndex((other) => other.name === field.name && other.message === field.message) === index)
-    : failure?.fields ?? [];
+  const summarizeFields = failure?.kind !== 'salaryPreview' &&
+    failure?.fields[0]?.message === failure?.message;
+  const displayFields = failure?.fields.filter((field, index, fields) =>
+    (summarizeFields || field.message !== failure.message) &&
+    fields.findIndex((other) => other.name === field.name && other.message === field.message) === index
+  ) ?? [];
   useEffect(() => setHrRecoveryVisible(Boolean(failure && open)), [failure, open]);
   return (
     <RecoveryContext.Provider value={context}>
@@ -82,7 +84,9 @@ export function HrRecoveryProvider({ children }: { children: React.ReactNode }) 
         >
           <DialogScrollContent>
             <Stack spacing={2} id="hr-recovery-description">
-              <Alert severity="error">{failure.message}</Alert>
+              <Alert severity="error">
+                {summarizeFields ? 'Review the fields below.' : failure.message}
+              </Alert>
               {failure.details && <Typography variant="body2" color="text.secondary">{failure.details}</Typography>}
               {displayFields.length > 0 && (
                 <Box component="ul" sx={{ pl: 2.5, m: 0 }}>

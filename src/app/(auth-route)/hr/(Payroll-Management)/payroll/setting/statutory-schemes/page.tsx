@@ -30,7 +30,12 @@ export default function StatutorySchemesPage() {
         description="Configure ESIC and review its effect on payroll."
         links={[
           { name: 'Payroll Management', href: hrPaths.payroll.root },
-          { name: 'Statutory Schemes' },
+          ...(view === 'policies'
+            ? [
+                { name: 'Statutory Schemes', href: hrPaths.payroll.settings.statutorySchemes },
+                { name: 'ESIC Policies' },
+              ]
+            : [{ name: 'Statutory Schemes' }]),
         ]}
       />
       {canView ? (
