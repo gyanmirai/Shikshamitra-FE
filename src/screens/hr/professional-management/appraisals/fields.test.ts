@@ -31,3 +31,21 @@ describe('appraisal cycle validation', () => {
     expect(cycleError({ ...valid, assignments: [assignment, assignment] })).toBeTruthy();
   });
 });
+
+it('accepts an independent peer and rejects duplicate, conflicting or excess contributors', () => {
+  const validate = (ids: string[]) =>
+    cycleError({
+      ...valid,
+      assignments: [
+        {
+          ...assignment,
+          contributors: ids.map((employeeId) => ({ employeeId, relationship: 'Peer' })),
+        },
+      ],
+    });
+  expect(validate(['peer'])).toBeUndefined();
+  expect(validate(['employee'])).toContain('contributors');
+  expect(validate(['reviewer'])).toContain('contributors');
+  expect(validate(['peer', 'peer'])).toContain('contributors');
+  expect(validate(Array.from({ length: 9 }, (_, i) => String(i)))).toContain('contributors');
+});

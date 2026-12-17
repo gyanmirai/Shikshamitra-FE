@@ -8,6 +8,7 @@ const year = { id: 'year', name: '2026-27', startsOn: '2026-04-01', endsOn: '202
 const staff = [
   { id: 'one', userId: 'staff', name: 'Sample Teacher', code: 'T01' },
   { id: 'two', userId: 'reviewer', name: 'Sample Reviewer', code: 'T02' },
+  { id: 'three', userId: 'peer', name: 'Sample Peer', code: 'T03' },
 ];
 const criteria = [{ name: 'Participation', guidance: 'Describe a classroom activity.', weight: 100 }];
 const review = {
@@ -42,10 +43,17 @@ async function installFixture(page: Page, grant: 'Self' | 'Review' | 'Manage' | 
     } else if (path.endsWith('/me/preferences')) {
       json = { toast: { position: 'bottom-end', displayTimeMs: 5000, buttonMode: 'ok-and-cancel' } };
     } else if (path.startsWith(`/api${root}/`)) {
+      if (route.request().method() === 'DELETE' && path.endsWith('/rubrics/school')) {
+        commands.push({ path: '/rubrics/school', input: undefined });
+        await route.fulfill({ status:204 });
+        return;
+      }
       if (route.request().method() === 'POST') {
         commands.push({ path: path.slice(4 + root.length), input: route.request().postDataJSON() });
         json = { id: 'review' };
       } else if (path.endsWith('/years')) json = [year];
+      else if (path.endsWith('/deadlines')) json = [];
+      else if (path.endsWith('/rubrics')) json = [{ id: 'school', name: 'Shared criteria', criteria }];
       else if (path.endsWith('/staff')) json = { items: staff, totalCount: staff.length };
       else if (path.endsWith('/reviews') && record) json = { items: [record], totalCount: 1 };
       else if (path.endsWith('/reviews/review')) json = record;
@@ -167,4 +175,116 @@ test('resolver supplies corrected evidence and a reason', async ({ page }) => {
   expect(commands).toEqual([{ path: '/reviews/review/resolve', input: {
     expectedRevision: 5, resolution, ratings: [{ score: 4, evidence }],
   } }]);
+});
+
+test('manager reuses school criteria and previews bulk assignments with peer input', async ({ page }) => {
+  const commands = await installFixture(page, 'Manage', null);
+  await page.getByRole('button', { name: 'New cycle' }).click();
+  await page.getByRole('textbox', { name: 'Cycle name' }).fill('Shared review');
+  await page.getByRole('combobox', { name: 'Approval levels' }).click();
+  await page.getByRole('option', { name: /2 levels/ }).click();
+  await page.getByRole('button', { name: 'School rubric library' }).click();
+  await page.getByRole('combobox', { name: 'Saved rubric' }).click();
+  await page.getByRole('option', { name: 'Shared criteria' }).click();
+  await page.getByRole('button', { name: 'Use rubric' }).click();
+  await page.getByRole('button', { name: 'Assign in bulk' }).click();
+  await page.getByRole('combobox', { name: 'Reviewer' }).click();
+  await page.getByRole('option', { name: /Sample Reviewer/ }).click();
+  await page.getByRole('button', { name: 'Add 2 staff' }).click();
+  await page.getByRole('button', { name: /Feedback contributors for Sample Teacher/ }).click();
+  await page.getByRole('combobox', { name: 'Add contributor' }).click();
+  await page.getByRole('option', { name: /Sample Peer/ }).click();
+  await confirm(page, 'Launch cycle');
+  expect(commands).toMatchObject([{ path: '/cycles', input: {
+    approvalLevels: 2, criteria, assignments: [
+      { employeeId: 'one', reviewerId: 'two', contributors: [{ employeeId: 'three', relationship: 'Peer' }] },
+      { employeeId: 'three', reviewerId: 'two' },
+    ],
+  } }]);
+});
+
+test('contributor sees no history and submits feedback once', async ({ page }) => {
+  const commands = await installFixture(page, 'Review', {
+    ...review, canReflect: false, isContributorOnly: true, canContribute: true, criteria: [],
+  });
+  await page.getByText(review.employeeName, { exact: true }).click();
+  await expect(page.getByText('Review History')).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Strengths' }).fill('Inclusive activities');
+  await expect(page.getByRole('button', { name: 'Submit feedback', exact: true })).toBeDisabled();
+  await page.getByRole('textbox', { name: 'Suggestions' }).fill('Try paired tasks');
+  await confirm(page, 'Submit feedback');
+  expect(commands).toEqual([{ path: '/reviews/review/contribute', input: {
+    expectedRevision: 1, strengths: 'Inclusive activities', suggestions: 'Try paired tasks',
+  } }]);
+});
+
+test('manager records an intermediate decision without publication', async ({ page }) => {
+  const commands = await installFixture(page, 'Manage', {
+    ...submitted, status: 'AwaitingApproval', canApprove: true, approvals: [], approvalLevels: 2, approvalsCompleted: 0,
+  });
+  await page.getByText(review.employeeName, { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Approval note' }).fill('Evidence checked');
+  await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0);
+  await confirm(page, 'Approve level');
+  expect(commands).toEqual([{ path: '/reviews/review/approve', input: {
+    expectedRevision: 3, note: 'Evidence checked',
+  } }]);
+});
+
+test('reviewer closes a plan without submitting a stale next date', async ({ page }) => {
+  const commands = await installFixture(page, 'Review', {
+    ...submitted, status: 'Published', canFollowUp: true, followUps: [],
+    improvementPlan: { objective: 'Participation', successMeasure: 'Weekly check', support: 'Mentoring', dueDate: year.endsOn },
+  });
+  await page.getByText(review.employeeName, { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Progress note' }).fill('Objective achieved');
+  await page.getByLabel('Next check-in').fill('2099-01-02');
+  await page.getByRole('checkbox', { name: 'Mark improvement plan complete' }).check();
+  await confirm(page, 'Record follow-up');
+  expect(commands).toEqual([{ path: '/reviews/review/follow-up', input: {
+    expectedRevision: 3, note: 'Objective achieved', completed: true,
+  } }]);
+});
+
+test('managers can archive a template without losing copied criteria and save a new version', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const commands = await installFixture(page, 'Manage', null);
+  await page.getByRole('button', { name: 'New cycle' }).click();
+  await page.getByRole('button', { name: 'School rubric library' }).click();
+  await page.getByRole('combobox', { name: 'Saved rubric' }).click();
+  await page.getByRole('option', { name: 'Shared criteria' }).click();
+  await page.getByRole('button', { name: 'Use rubric' }).click();
+  await page.getByRole('button', { name: 'Archive', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Archive rubric?' }).getByRole('button', { name: 'Archive', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Criterion 1' })).toHaveValue('Participation');
+  await page.getByRole('textbox', { name: 'New rubric name' }).fill('Second edition');
+  await page.getByRole('button', { name: 'Save rubric' }).click();
+  await expect.poll(() => commands.length).toBe(2);
+  expect(commands).toEqual([
+    { path: '/rubrics/school', input: undefined },
+    { path: '/rubrics', input: { name: 'Second edition', criteria } },
+  ]);
+});
+
+test('reviewer adds an improvement plan with a valid target date', async ({ page }) => {
+  const commands = await installFixture(page, 'Review', {
+    ...review, canReflect: false, canReview: true, status: 'AwaitingReview',
+  });
+  await page.getByText(review.employeeName, { exact: true }).click();
+  await page.getByRole('combobox', { name: 'Score' }).click();
+  await page.getByRole('option', { name: '2 / 5' }).click();
+  await page.getByRole('textbox', { name: 'Feedback' }).fill('Review methods');
+  await page.getByRole('textbox', { name: 'Development plan' }).fill('Coaching');
+  await page.getByRole('textbox', { name: 'Evidence' }).fill('Observation notes');
+  await page.getByRole('checkbox', { name: 'Track an improvement plan' }).check();
+  await page.getByRole('textbox', { name: 'Objective' }).fill('Inclusion');
+  await page.getByRole('textbox', { name: 'Success measure' }).fill('More participation');
+  await page.getByRole('textbox', { name: 'School support' }).fill('Mentoring');
+  await page.getByLabel('Target date').fill('2026-03-01');
+  await expect(page.getByRole('button', { name: 'Submit review', exact: true })).toBeDisabled();
+  await page.getByLabel('Target date').fill(year.endsOn);
+  await confirm(page, 'Submit review');
+  expect(commands[0].input).toMatchObject({ improvementPlan: {
+    objective: 'Inclusion', successMeasure: 'More participation', support: 'Mentoring', dueDate: year.endsOn,
+  } });
 });

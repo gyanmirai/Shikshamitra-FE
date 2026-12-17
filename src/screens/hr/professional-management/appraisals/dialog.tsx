@@ -101,7 +101,7 @@ export function ActionDialog({
     launch && status === 409
       ? 'A cycle with this name already exists in the selected year. Check whether it launched before choosing another name.'
       : status === 400 && (launch || action === 'Reassign reviewer')
-        ? 'Check dates and active staff accounts. Staff need Self access. Reviewers need Review access and scope for the assigned staff.'
+        ? 'Check dates and active staff accounts. Staff need Self access. Reviewers need review access and scope for the assigned staff. Contributors need review access and must be outside the review pair.'
         : pilotErrorMessage(failure);
   const requestClose = () => {
     if (pending.current) return;

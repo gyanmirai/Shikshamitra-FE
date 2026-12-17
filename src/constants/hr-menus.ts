@@ -643,7 +643,7 @@ const hrModule = () => ({
               icon: menuIconView('mdi:certificate-outline'),
             },
             {
-              title: 'Pilot Setup',
+              title: 'Development Setup',
               path: hrPaths.professionalManagement.pilotSetup,
               _action: 'teacher-pilot-setup',
               permissionName: hrPilotPermissions.manageCohort,

@@ -62,8 +62,7 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
     leave: granted(dashboardPermissions.leave) && data?.leaveState !== 'Forbidden',
     onboarding: granted(dashboardPermissions.onboarding) && data?.onboardingState !== 'Forbidden',
     appraisal:
-      (granted(dashboardPermissions.appraisals) ||
-        granted(dashboardPermissions.legacyAppraisals)) &&
+      granted(dashboardPermissions.appraisals) &&
       data?.appraisalState !== 'Forbidden',
   };
   const canViewAttendance =

@@ -27,6 +27,7 @@ import {
   LinearProgress,
 } from '@mui/material';
 
+import { AppraisalInsights } from './insights';
 import { statuses, statusLabel } from './fields';
 import { useStaffSessionOwner } from '../../staff-self-service/use-staff-session-owner';
 import { firstPilotPage, PilotQueryError, freshPilotQuery } from '../pilot/teacher-pilot-ui';
@@ -159,7 +160,11 @@ function Appraisals({ owner }: { owner: string }) {
     hasGrantedPermission(s.auth.permissions, hrAppraisalPermissions.manage)
   );
   const years = useAppraisalYearsQuery(owner, freshPilotQuery);
-  const [yearId, setYearId] = useState('');
+  const [yearId, setYearId] = useState(() =>
+    typeof window === 'undefined'
+      ? ''
+      : (new URLSearchParams(window.location.search).get('academicYearId') ?? '')
+  );
   const [create, setCreate] = useState(false);
   const today = dayjs().format('YYYY-MM-DD');
   const year =
@@ -196,20 +201,24 @@ function Appraisals({ owner }: { owner: string }) {
         <Alert severity="info">No academic year is available.</Alert>
       ) : (
         <>
-          <TextField
-            select
-            size="small"
-            label="Academic year"
-            value={year.id}
-            onChange={(e) => setYearId(e.target.value)}
-            sx={{ maxWidth: { sm: 320 } }}
-          >
-            {years.currentData.map((item) => (
-              <MenuItem value={item.id} key={item.id}>
-                {item.name}
-              </MenuItem>
-            ))}
-          </TextField>
+          <Stack direction="row" alignItems="center" gap={1.5}>
+            <TextField
+              fullWidth
+              select
+              size="small"
+              label="Academic year"
+              value={year.id}
+              onChange={(e) => setYearId(e.target.value)}
+              sx={{ maxWidth: 320, minWidth: 0 }}
+            >
+              {years.currentData.map((item) => (
+                <MenuItem value={item.id} key={item.id}>
+                  {item.name}
+                </MenuItem>
+              ))}
+            </TextField>
+            {manage && <AppraisalInsights academicYearId={year.id} />}
+          </Stack>
           <Reviews key={year.id} owner={owner} year={year} />
           {manage && create && (
             <CycleDialog

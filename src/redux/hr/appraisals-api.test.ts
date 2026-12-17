@@ -126,3 +126,40 @@ it('retains an open review on transient failures and refreshes after a confirmed
   expect(bodies).toEqual([expected, expected]);
   query.unsubscribe();
 });
+
+it('keeps rubric writes scoped to the school and refreshes saved items after archive', async () => {
+  const { appraisalRubrics, saveRubric, archiveRubric } = api.endpoints;
+  const body = {
+    name: 'Class participation',
+    criteria: [{ name: 'Feedback', weight: 100, guidance: 'Use examples' }],
+  };
+  const saved = { id: 'template', ...body };
+  let active = false;
+  const writes: unknown[] = [];
+  mswServer.use(
+    http.get(`${root}/rubrics`, () => HttpResponse.json(active ? [saved] : [])),
+    http.post(`${root}/rubrics`, async ({ request }) => {
+      writes.push(await request.json());
+      active = true;
+      return HttpResponse.json(saved);
+    }),
+    http.delete(`${root}/rubrics/template`, () => {
+      active = false;
+      return new HttpResponse(null, { status: 204 });
+    })
+  );
+  const query = store.dispatch(appraisalRubrics.initiate(owner));
+  expect(await query.unwrap()).toEqual([]);
+  await expect(
+    store.dispatch(saveRubric.initiate({ owner: 'other:member', body })).unwrap()
+  ).rejects.toMatchObject({ status: 'CUSTOM_ERROR' });
+  await store.dispatch(saveRubric.initiate({ owner, body })).unwrap();
+  await Promise.all(store.dispatch(api.util.getRunningQueriesThunk()));
+  expect(writes).toEqual([body]);
+  expect(appraisalRubrics.select(owner)(store.getState()).data).toEqual([saved]);
+  expect(appraisalRubrics.select('other:member')(store.getState()).data).toBeUndefined();
+  await store.dispatch(archiveRubric.initiate({ owner, id: saved.id })).unwrap();
+  await Promise.all(store.dispatch(api.util.getRunningQueriesThunk()));
+  expect(appraisalRubrics.select(owner)(store.getState()).data).toEqual([]);
+  query.unsubscribe();
+});
