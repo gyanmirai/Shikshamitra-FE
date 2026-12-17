@@ -27,10 +27,12 @@ export function EsiAutomaticCalculation({ rules }: Props) {
     );
   const rule = rules.data;
   return (
-    <Stack spacing={1}>
+    <Stack direction="row" useFlexGap flexWrap="wrap" spacing={2}>
       <Typography variant="body2" color="text.secondary">
-        Calculated automatically · Employee {rule.employeePercentage}% · School{' '}
-        {rule.employerPercentage}%
+        Employee share <strong>{rule.employeePercentage}%</strong>
+      </Typography>
+      <Typography variant="body2" color="text.secondary">
+        School share <strong>{rule.employerPercentage}%</strong>
       </Typography>
     </Stack>
   );

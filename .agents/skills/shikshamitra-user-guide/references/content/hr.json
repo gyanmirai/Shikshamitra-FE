@@ -1069,7 +1069,9 @@
           "location": "HR › Payroll Management › Settings › Statutory Schemes",
           "access": "You need Statutory Schemes view access. Policy creation, activation and calculation settings require the applicable grants and school-wide scope.",
           "steps": [
-            "Open School settings to review ESIC coverage, the ESIC registration number and the effective dates that apply to your school.",
+            "Open ESIC Setup and check how your school handles contributions. Calculate in ShikshaMitra includes eligible staff in payroll calculations. Handle externally excludes ESIC contributions from payroll and payslips.",
+            "Check Changes effective from under Payroll details. For automatic calculation, review both shares and enter the optional registration number and coverage start date if available.",
+            "If you changed the setup, select Save. Locked payroll and issued payslips stay unchanged.",
             "Open ESIC Policies to inspect the effective policy version. Use the configured school defaults or eligible staff assignments when setting up salaries.",
             "If you need to change the rule, use the authorized policy-version action and check its effective date. For archive, review dependent assignments and follow the displayed guidance before confirming."
           ],

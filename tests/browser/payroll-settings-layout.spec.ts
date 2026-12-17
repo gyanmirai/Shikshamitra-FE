@@ -93,7 +93,7 @@ for (const width of [390, 768, 1440]) {
       await page.getByRole('button', { name: 'View Synthetic ESIC Policy' }).click();
       const view = page.getByRole('dialog', { name: 'Synthetic ESIC Policy', exact: true });
       await expect(view.getByRole('heading', { name: 'Version 1' })).toBeVisible();
-      await view.getByRole('button', { name: 'Close', exact: true }).click();
+      await view.getByRole('button', { name: 'close', exact: true }).click();
       await expect(view).toBeHidden();
       await page.getByRole('button', { name: 'New version of Synthetic ESIC Policy' }).click();
       const version = page.getByRole('dialog', { name: 'New ESIC Policy Version' });

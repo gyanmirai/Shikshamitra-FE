@@ -143,7 +143,7 @@ Keep reporting library, designer, generation and fixed result routes separate.
 ## ESIC policy settings
 
 `hrPaths.payroll.settings.esiPolicies` opens `/hr/payroll/setting/statutory-schemes?view=policies` in the existing Statutory Schemes area.
-School settings and ESIC Policies are URL-backed tabs gated by exact Statutory Schemes View permission.
+ESIC Setup and ESIC Policies are URL-backed tabs gated by exact Statutory Schemes View permission.
 Policy writes additionally require Edit, Activate, ConfigureCalculation and school-wide scope.
 Template and salary editors use the selection catalogue through their own permissions without exposing policy management.
 

@@ -21,7 +21,6 @@ for (const theme of ['light', 'dark']) {
           Math.round((await footer.boundingBox())!.y + (await footer.boundingBox())!.height)
         )
         .toBe(viewport.height - 17);
-      await page.getByRole('button', { name: 'Registration details', exact: true }).click();
       await expect(page.getByLabel('Coverage start date')).toBeVisible();
       const body = page.getByRole('region', { name: 'ESIC school settings' });
       await body.hover();
