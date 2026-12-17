@@ -18,23 +18,27 @@ The dedicated configuration keeps this write test out of ordinary test discovery
 Set `E2E_BASE_URL` and `E2E_API_URL` to the matching frontend and API origins, and `E2E_TENANT` to the school code.
 Supply five distinct usernames in `E2E_APPRAISAL_MANAGER`, `E2E_APPRAISAL_STAFF`, `E2E_APPRAISAL_REVIEWER`, `E2E_APPRAISAL_ALTERNATE` and `E2E_APPRAISAL_RESOLVER`, plus their disposable `E2E_APPRAISAL_PASSWORD` through the test environment.
 Use a synthetic fixture with staff names matching their usernames, an active academic year, HR visibility and the appropriate Manage, Self, Review or Resolve grant per account.
-Each run persists two cycles in that fixture, covering dispute resolution and a reviewer change with stale revision rejection and acknowledgement.
+Complete the synthetic school setup before signing in.
+Grant the resolver Manage as well as Resolve for separate cycles and grant Review to both the regular and alternate reviewers.
+Each run persists three cycles and one school rubric.
+Exercise disputes, reviewer changes, stale revision rejection, acknowledgement, invited peer feedback, two-level publication, plan follow-up, deadline reminders and CSV download.
 
 Verify that role changes remove unavailable actions, account changes clear review details and a stale decision cannot overwrite a newer revision.
 Check reviewer reassignment and original versus corrected ratings with distinct accounts on the integrated API.
 
-## Teacher performance pilot
+## Staff development
 
-Run the HR menu and pilot permission tests with the frontend typecheck and `npm run docs:hr:check`.
+Run the HR menu and development permission tests with the frontend typecheck and `npm run docs:hr:check`.
 Run `e2e/hr/teacher-performance-pilot.guest.spec.ts` against a loopback frontend with the spec's synthetic session and API fixtures.
+The self-directed journey verifies first use without mentor setup and the handoff to My training.
 The duplicate-submit journey checks that a second form submission cannot start a concurrent command and that an unchanged retry reuses its request ID.
 Run `src/redux/hr/teacher-performance-pilot-api.test.ts` to check session ownership, pagination and refresh behavior after a failed write.
 The browser checks cover the retired review redirect, teacher goal proposal, Gujarati reflection guidance, open-view access revocation, a prescribed CPD contribution, and the exact cohort management entry point.
-The synthetic pilot journeys use phone, tablet and desktop viewport widths.
+The synthetic development journeys use phone, tablet and desktop viewport widths.
 For the PostgreSQL browser journey, start the [TeacherPerformancePilotBrowser project](https://github.com/gyanmirai/Shikshamitra-BE/tree/main/test/browser/teacher-performance-pilot) from the backend repository with `TEACHER_PILOT_TEST_POSTGRES` pointing at the migrated disposable loopback test database.
 Start a fresh fixture for each run and run the Chromium guest spec with `TEACHER_PILOT_REAL_API=1`.
-This connects the frontend to the real pilot APIs and current permission checker through the loopback bridge on port 4397, with synthetic browser authentication.
-Before school activation, verify mentor handover and teacher response, CPD credit and reversal, cohort reconciliation, permission revocation and pause with the backend pilot enabled for a disposable synthetic tenant.
+This connects the frontend to the real development APIs and current permission checker through the loopback bridge on port 4397, with synthetic browser authentication.
+Before school activation, verify mentor handover and teacher response, CPD credit and reversal, cohort reconciliation, permission revocation and pause for a disposable synthetic tenant.
 
 ## Configurable staff cards
 
