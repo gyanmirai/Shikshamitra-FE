@@ -106,12 +106,15 @@ it('preserves the existing all-buildings table and scopes requests to an expande
   expect(requests.at(-1)?.searchParams.get('floorId')).toBe('floor-a');
   expect(screen.queryByRole('button', { name: 'Sort by Building' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Sort by Floor' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Go to next page' })).not.toBeInTheDocument();
+  expect(screen.getByText('Projector, Whiteboard')).toBeInTheDocument();
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Building' }));
   fireEvent.click(screen.getByRole('option', { name: 'All Buildings' }));
   await waitFor(() => expect(requests.at(-1)?.searchParams.has('buildingId')).toBe(false));
   expect(await screen.findByText('A101')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Sort by Building' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Sort by Floor' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Go to next page' })).toBeDisabled();
   expect(screen.queryByRole('button', { name: 'First Floor 2 rooms' })).not.toBeInTheDocument();
 });
 

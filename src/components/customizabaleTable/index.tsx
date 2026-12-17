@@ -558,6 +558,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
           {!fullScreenDialog.value && headerContent}
           {showToolbar && (
             <TableToolbar
+              compact={variant === 'compact'}
               showRefreshSlot={refreshIndicator === 'circular'}
               refreshLabel={refreshLabel}
               exportLabel={exportLabel}
@@ -702,7 +703,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
               flexWrap: 'nowrap',
               alignItems: 'stretch',
               justifyContent: 'flex-start',
-              flex: 1,
+              flex: variant === 'compact' && !fullScreenDialog.value ? '0 0 auto' : 1,
               minHeight: 0,
               position: 'relative',
               isolation: 'isolate',
@@ -727,10 +728,11 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
             <TableContainer
               component={Scrollbar}
               fillContent={isEmpty}
+              autoHide={variant !== 'compact'}
               sx={{
                 flex: 1,
                 minHeight: 0,
-                height: '100%',
+                height: variant === 'compact' && !fullScreenDialog.value ? 'auto' : '100%',
                 '&:focus-visible': {
                   outline: '2px solid',
                   outlineColor: 'primary.main',
@@ -763,6 +765,12 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
                     outlineColor: 'primary.main',
                     outlineOffset: -2,
                   },
+                  ...(variant === 'compact' && {
+                    '& .MuiTableCell-head, & .MuiTableCell-body:not([colspan])': {
+                      px: 0.75,
+                      py: 0.5,
+                    },
+                  }),
                 }}
               >
                 <TableHeader
@@ -873,7 +881,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  p: variant === 'embedded' ? 1 : 2,
+                  p: variant === 'workspace' ? 2 : 1,
                   flexWrap: 'wrap',
                   gap: 1,
                   flexShrink: 0,

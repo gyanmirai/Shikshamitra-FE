@@ -5,7 +5,11 @@ import { clearCachedAuthSession } from 'src/redux/session-cache';
 import { screen, waitFor, fireEvent } from '@testing-library/react';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 
-import { renderBuildingForm, createBuildingFormStore } from './building-form-test-utils';
+import {
+  buildingFixture,
+  renderBuildingForm,
+  createBuildingFormStore,
+} from './building-form-test-utils';
 
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_API_URL = 'http://localhost:5000';
@@ -112,6 +116,40 @@ describe('building floor entry', () => {
         { id: 'floor-a', floorNo: 2, floorName: 'Ground', totalRoom: 5 },
       ],
     });
+  });
+
+  it('saves a new order when two unused floors have the same legacy floor number', async () => {
+    const building = {
+      ...buildingFixture,
+      totalFloors: 3,
+      floors: [
+        { ...buildingFixture.floors[0], roomCount: 5 },
+        { ...buildingFixture.floors[1], floorName: 'Top Floor' },
+        { id: 'floor-c', floorNo: 2, floorName: 'Second Floor', totalRoom: 8 },
+      ],
+    };
+    const save = vi.fn();
+    mswServer.use(
+      http.put('*/api/institute-setup/buildings/7', async ({ request }) => {
+        save(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+    renderBuildingForm(store, vi.fn(), building);
+    const move = screen.getByRole('button', { name: 'Move floor 3 up' });
+    await waitFor(() => expect(move).toBeEnabled());
+    fireEvent.click(move);
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        floorsToUpdate: [
+          { id: 'floor-a', floorNo: 1, floorName: 'Ground', totalRoom: 5 },
+          { id: 'floor-c', floorNo: 2, floorName: 'Second Floor', totalRoom: 8 },
+          { id: 'floor-b', floorNo: 3, floorName: 'Top Floor', totalRoom: 8 },
+        ],
+      })
+    );
   });
 
   it('sends removed persisted floors explicitly and derives the new count', async () => {

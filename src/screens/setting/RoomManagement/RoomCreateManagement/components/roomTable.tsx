@@ -1,9 +1,12 @@
 'use client';
 
+import type { Theme } from '@mui/material/styles';
+
 import Box from '@mui/material/Box';
 import Alert from '@mui/material/Alert';
 import { useRef, useState } from 'react';
 import Button from '@mui/material/Button';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import LinearProgress from '@mui/material/LinearProgress';
 import CustomizableTable from 'src/components/customizabaleTable';
 
@@ -44,7 +47,10 @@ export default function RoomTable({
   } = workspace;
   const controls = useRoomTableControls(workspace);
   const [arranging, setArranging] = useState(false);
+  const isPhone = useMediaQuery<Theme>((theme) => theme.breakpoints.down('sm'));
   const actionRef = useRef<HTMLButtonElement>(null);
+  const floorRoomCount = floors.find((floor) => floor.id === floorId)?.roomCount;
+  const roomCount = roomsQuery.currentData?.totalCount ?? floorRoomCount ?? 0;
   const hasFilters = Boolean(search) || filters.length > 0;
   const clearCriteria = controls.onClearCriteria;
   const refreshing = roomsQuery.isFetching && Boolean(roomsQuery.currentData);
@@ -73,11 +79,15 @@ export default function RoomTable({
         {...controls}
         tableId="room-data-table"
         tableTitle="Rooms"
-        variant={building ? 'embedded' : 'workspace'}
+        variant={building ? 'compact' : 'workspace'}
+        isShowedDense={!building}
+        isPagination={!building || roomCount > Math.min(...controls.rowsPerPageOptions)}
         isLoading={roomsQuery.isFetching && !roomsQuery.currentData}
         columns={getRoomTableColumns({
           ...actions,
           floorScoped: Boolean(building),
+          compact: Boolean(building),
+          prioritizeFeatures: Boolean(building) && isPhone,
           onDelete: onDelete ? (room) => onDelete(room, params) : undefined,
         })}
         data={rooms}
@@ -93,8 +103,7 @@ export default function RoomTable({
               disabled={
                 roomsQuery.isError ||
                 roomsQuery.isLoading ||
-                (floors.find((floor) => floor.id === floorId)?.roomCount ?? workspace.totalCount) <
-                  2
+                (floorRoomCount ?? workspace.totalCount) < 2
               }
               onClick={() => setEditor(true)}
             >
@@ -104,7 +113,7 @@ export default function RoomTable({
         }
         wrapperProps={{
           sx: {
-            height: 1,
+            height: building ? 'auto' : 1,
             '& .MuiPaper-root:has(> .MuiTablePagination-root)': {
               flexWrap: { xs: 'wrap', sm: 'nowrap' },
               p: building ? 1 : { xs: 1, sm: 2 },
@@ -116,10 +125,13 @@ export default function RoomTable({
             '& .MuiTablePagination-toolbar': { px: { xs: 0, sm: 2 } },
           },
         }}
-        tableContainerProps={{ sx: { height: 1 } }}
+        tableContainerProps={building ? undefined : { sx: { height: 1 } }}
         searchFieldProps={{
           placeholder: 'Search rooms...',
           inputProps: { 'aria-label': 'Search rooms' },
+          sx: building
+            ? { width: { xs: 1, sm: 'auto' }, flex: { sm: '1 1 150px' }, maxWidth: { sm: 300 } }
+            : undefined,
         }}
         noDataText={<RoomTableFeedback filtered={hasFilters} onAction={clearCriteria} />}
         errorContent={
@@ -168,8 +180,9 @@ export default function RoomTable({
         <Box
           component="section"
           aria-label="Building floors"
+          tabIndex={0}
           sx={{
-            flex: showRoomList ? 1 : '0 1 auto',
+            flex: arranging ? 1 : '0 1 auto',
             minHeight: 0,
             minWidth: 0,
             display: 'flex',
@@ -182,6 +195,11 @@ export default function RoomTable({
             borderColor: 'divider',
             borderRadius: 2,
             bgcolor: 'background.paper',
+            '&:focus-visible': {
+              outline: '2px solid',
+              outlineColor: 'primary.main',
+              outlineOffset: -2,
+            },
             '& > .MuiAccordion-root': {
               flexShrink: 0,
               m: 0,
@@ -193,21 +211,23 @@ export default function RoomTable({
               borderTop: 1,
               borderColor: 'divider',
             },
-            '& > .MuiAccordion-root.Mui-expanded': {
-              flex: '1 0 auto',
-              minHeight: { xs: 340, sm: 250 },
-              display: 'flex',
-              flexDirection: 'column',
-              '& > .MuiCollapse-root': { flex: '1 1 0', minHeight: 0, overflow: 'hidden' },
-              '& .MuiCollapse-wrapper, & .MuiCollapse-wrapperInner, & .MuiAccordion-region, & .MuiAccordionDetails-root':
-                {
-                  height: 1,
-                  minWidth: 0,
-                  minHeight: 0,
+            '& > .MuiAccordion-root.Mui-expanded': arranging
+              ? {
+                  flex: '1 0 auto',
+                  minHeight: { xs: 340, sm: 250 },
                   display: 'flex',
                   flexDirection: 'column',
-                },
-            },
+                  '& > .MuiCollapse-root': { flex: '1 1 0', minHeight: 0, overflow: 'hidden' },
+                  '& .MuiCollapse-wrapper, & .MuiCollapse-wrapperInner, & .MuiAccordion-region, & .MuiAccordionDetails-root':
+                    {
+                      height: 1,
+                      minWidth: 0,
+                      minHeight: 0,
+                      display: 'flex',
+                      flexDirection: 'column',
+                    },
+                }
+              : undefined,
             '& .MuiAccordionDetails-root': { p: 0 },
             '& .MuiAccordionDetails-root .MuiCard-root': {
               border: 0,

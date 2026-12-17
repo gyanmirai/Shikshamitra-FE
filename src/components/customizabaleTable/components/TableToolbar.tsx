@@ -18,11 +18,13 @@ import {
 } from '@mui/material';
 
 import { Iconify } from '../../iconify';
+import { TableSearch } from './TableSearch';
 import { extractTextFromReactNode } from '../utils';
 
 import type { IColumn, TableExportFormat } from '../types';
 
 interface TableToolbarProps {
+  compact?: boolean;
   refreshLabel?: string;
   showRefreshSlot?: boolean;
   exportLabel: string;
@@ -53,6 +55,7 @@ interface TableToolbarProps {
 
 export const TableToolbar = memo(
   ({
+    compact = false,
     refreshLabel,
     showRefreshSlot = false,
     exportLabel,
@@ -97,40 +100,29 @@ export const TableToolbar = memo(
     return (
       <Stack
         direction="row"
-        spacing={1}
+        spacing={compact ? 0.5 : 1}
         useFlexGap
         alignItems="center"
         flexWrap="wrap"
-        sx={{ p: 2, flexShrink: 0, borderBottom: 1, borderColor: 'divider' }}
+        sx={{ p: compact ? 1 : 2, flexShrink: 0, borderBottom: 1, borderColor: 'divider' }}
       >
         {isSearch && (
-          <TextField
-            size="small"
-            placeholder="Search..."
-            value={searchValue}
-            onChange={onSearch}
-            {...searchFieldProps}
-            inputProps={{ 'aria-label': 'Search table', ...searchFieldProps.inputProps }}
-            InputProps={{
-              startAdornment: (
-                <Iconify
-                  icon="solar:magnifer-linear"
-                  width={18}
-                  sx={{ mr: 1, color: 'text.secondary' }}
-                />
-              ),
-              endAdornment: searchValue ? (
-                <IconButton size="small" aria-label="Clear search" onClick={onClearSearch}>
-                  <Iconify icon="mingcute:close-line" width={18} />
-                </IconButton>
-              ) : undefined,
-              ...searchFieldProps.InputProps,
-            }}
-            sx={{ width: { xs: '100%', sm: 300 }, ...searchFieldProps.sx }}
+          <TableSearch
+            searchValue={searchValue}
+            onSearch={onSearch}
+            onClear={onClearSearch}
+            searchFieldProps={searchFieldProps}
           />
         )}
         {toolbarFilters}
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ ml: 'auto !important' }}>
+        <Stack
+          direction="row"
+          spacing={compact ? 0.5 : 1}
+          alignItems="center"
+          useFlexGap={compact}
+          flexWrap={compact ? 'wrap' : undefined}
+          sx={{ ml: 'auto !important' }}
+        >
           {showRefreshSlot && (
             <Box data-testid="table-refresh-slot" sx={{ width: 16, height: 16, flexShrink: 0 }}>
               {refreshLabel && (
@@ -163,6 +155,7 @@ export const TableToolbar = memo(
                 startIcon={<Iconify icon="solar:eye-bold" width={18} />}
                 aria-haspopup="dialog"
                 aria-expanded={Boolean(columnAnchor)}
+                sx={compact ? { px: 0.5 } : undefined}
                 onClick={(event) => setColumnAnchor(event.currentTarget)}
               >
                 Columns
@@ -240,6 +233,7 @@ export const TableToolbar = memo(
                     aria-busy={(exportBusy && exportBusyIndicator === 'skeleton') || undefined}
                     aria-haspopup="menu"
                     aria-expanded={Boolean(exportAnchor)}
+                    sx={compact ? { px: 0.5 } : undefined}
                     onClick={(event) => setExportAnchor(event.currentTarget)}
                   >
                     {exportBusy && exportBusyIndicator === 'skeleton' ? (

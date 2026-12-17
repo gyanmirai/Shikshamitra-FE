@@ -671,6 +671,7 @@ export const tenantType = {
 
 // ===== Transport API (reducerPath: transportApi) =====
 export const transportType = {
+  transportAttendance: 'TransportAttendance',
   vehicleManagement: 'VehicleManagement',
   documentRows: 'DocumentRows',
   vehicleTypeOptions: 'VehicleTypeOptions',
