@@ -8,6 +8,13 @@ owner: frontend-team
 audience: humans-and-agents
 ---
 
+## Staff Appraisals
+
+Run `npx vitest run src/screens/hr/professional-management/appraisals src/constants/hr-menus.prod.test.ts` for starter weights, assignment validation and exact grant separation.
+Run `e2e/hr/staff-appraisals.guest.spec.ts` with synthetic accounts against a loopback frontend.
+Verify that role changes remove unavailable actions, account changes clear review details and a stale decision cannot overwrite a newer revision.
+Check reviewer reassignment and original versus corrected ratings with distinct accounts on the integrated API.
+
 ## Teacher performance pilot
 
 Run the HR menu and pilot permission tests with the frontend typecheck and `npm run docs:hr:check`.

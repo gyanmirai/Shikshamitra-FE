@@ -11,7 +11,7 @@ const flattenItems = (items: any[]): any[] =>
 describe('HR production menu', () => {
   it('exposes HR MVP routes with production permissions', async () => {
     process.env.BUILD_STATIC_EXPORT = process.env.BUILD_STATIC_EXPORT ?? 'false';
-    const { default: hrModule, hrPaths, hrPermissions, hrPilotPermissions, schoolCpdPermissions, teacherPilotPermissions, teacherPilotWorkPermissions, teacherPilotCpdPermissions } = await import('./hr-menus');
+    const { default: hrModule, hrPaths, hrPermissions, hrPilotPermissions, schoolCpdPermissions, appraisalPermissions, teacherPilotPermissions, teacherPilotWorkPermissions, teacherPilotCpdPermissions } = await import('./hr-menus');
     expect(hrPermissions.policyActions).toBe(hrPolicyActionPermissions);
     expect(hrPaths.policyActions).toBe(hrPolicyActionPermissions);
     expect(hrPermissions.policies.leavePolicies).toBe(hrLeavePolicyPermissions.root);
@@ -51,24 +51,38 @@ describe('HR production menu', () => {
     const performanceManagement = items.find((item) => item.title === 'Performance Management');
     expect(performanceManagement).toMatchObject({
       path: hrPaths.professionalManagement.root,
-      permissionName: teacherPilotPermissions,
+      permissionName: [...appraisalPermissions, ...teacherPilotPermissions],
+    });
+    const { getNodePermissionActions, getAffectedNodePermissionNames } =
+      await import('src/screens/security/role/account-settings-permissions');
+    const [appraisals] = performanceManagement.permissionChildren;
+    const catalogue = [...appraisalPermissions, ...teacherPilotPermissions].map((name) => ({ name, isGranted: false }));
+    const actions = getNodePermissionActions(appraisals.permissionName, catalogue);
+    expect(actions).toEqual(['Manage', 'Self', 'Review', 'Resolve']);
+    actions.forEach((action) => {
+      expect([...getAffectedNodePermissionNames(appraisals, action, true, catalogue)])
+        .toEqual([`HR.PerformanceManagement.Appraisal.${  action}`]);
     });
     expect(performanceManagement.children.map((item: any) => item.title)).toEqual([
-      'School CPD', 'My Work', 'CPD Verification', 'Pilot Setup',
+      'Staff Appraisals', 'School CPD', 'My Work', 'CPD Verification', 'Pilot Setup',
     ]);
     expect(performanceManagement.children[0]).toMatchObject({
+      path: hrPaths.professionalManagement.appraisals,
+      permissionName: ['Manage', 'Self', 'Review', 'Resolve'].map((action) => `HR.PerformanceManagement.Appraisal.${  action}`),
+    });
+    expect(performanceManagement.children[1]).toMatchObject({
       path: hrPaths.professionalManagement.schoolCpd,
       permissionName: schoolCpdPermissions,
     });
-    expect(performanceManagement.children[1]).toMatchObject({
+    expect(performanceManagement.children[2]).toMatchObject({
       path: hrPaths.professionalManagement.myWork,
       permissionName: teacherPilotWorkPermissions,
     });
-    expect(performanceManagement.children[2]).toMatchObject({
+    expect(performanceManagement.children[3]).toMatchObject({
       path: hrPaths.professionalManagement.cpdVerification,
       permissionName: teacherPilotCpdPermissions,
     });
-    expect(performanceManagement.children[3]).toMatchObject({
+    expect(performanceManagement.children[4]).toMatchObject({
       path: hrPaths.professionalManagement.pilotSetup,
       permissionName: hrPilotPermissions.manageCohort,
     });

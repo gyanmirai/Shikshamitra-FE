@@ -79,6 +79,7 @@ export const hrPaths = {
   },
   professionalManagement: {
     root: '/hr/professional-management',
+    appraisals: '/hr/professional-management/appraisals',
     myWork: '/hr/professional-management/my-work',
     pilotSetup: '/hr/professional-management/pilot-setup',
     cpdVerification: '/hr/professional-management/cpd-verification',
@@ -97,6 +98,14 @@ export const hrPaths = {
   reportTemplates: '/hr/reports/templates',
   notification: '/hr/hr-notification',
 };
+
+export const hrAppraisalPermissions = {
+  manage: 'HR.PerformanceManagement.Appraisal.Manage',
+  self: 'HR.PerformanceManagement.Appraisal.Self',
+  review: 'HR.PerformanceManagement.Appraisal.Review',
+  resolve: 'HR.PerformanceManagement.Appraisal.Resolve',
+};
+export const appraisalPermissions = Object.values(hrAppraisalPermissions);
 
 export const hrPilotPermissions = {
   manageCohort: 'HR.PerformanceManagement.Pilot.ManageCohort',
@@ -117,6 +126,7 @@ export const teacherPilotWorkPermissions = [
 export const teacherPilotCpdPermissions = [hrPilotPermissions.cpdVerify, hrPilotPermissions.cpdWorksheetView];
 export const schoolCpdPermissions = [...teacherPilotCpdPermissions, hrPilotPermissions.cpdSetup, hrPilotPermissions.cpdRecord];
 export const teacherPilotPermissions = Object.values(hrPilotPermissions);
+export const performancePermissions = [...appraisalPermissions, ...teacherPilotPermissions];
 export const hrPermissions = {
   root: `${defaultModulePermissionName}HR`,
   dashboard: `${defaultModulePermissionName}${defaultHrPermissionName}Dashboard`,
@@ -597,10 +607,20 @@ const hrModule = () => ({
           _action: 'professional-management',
           shortcutKey: 'Alt+H+M',
           shortcutKeyName: 'Alt+H+M',
-          permissionName: teacherPilotPermissions,
+          permissionName: performancePermissions,
           icon: menuIconView('mdi:briefcase-outline'),
-          permissionChildren: [{ title: 'Teacher Development', permissionName: teacherPilotPermissions }],
+          permissionChildren: [
+            { title: 'Staff Appraisals', permissionName: appraisalPermissions },
+            { title: 'Teacher Development', permissionName: teacherPilotPermissions },
+          ],
           children: [
+            {
+              title: 'Staff Appraisals',
+              path: hrPaths.professionalManagement.appraisals,
+              _action: 'appraisals',
+              permissionName: appraisalPermissions,
+              icon: menuIconView('mdi:clipboard-check-outline'),
+            },
             {
               title: 'School CPD',
               path: hrPaths.professionalManagement.schoolCpd,
