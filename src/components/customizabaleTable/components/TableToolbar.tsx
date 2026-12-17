@@ -18,8 +18,8 @@ import {
 } from '@mui/material';
 
 import { Iconify } from '../../iconify';
-import { extractTextFromReactNode } from '../utils';
 import { TableSearch } from './TableSearch';
+import { extractTextFromReactNode } from '../utils';
 
 import type { IColumn, TableExportFormat } from '../types';
 
@@ -107,8 +107,12 @@ export const TableToolbar = memo(
         sx={{ p: compact ? 1 : 2, flexShrink: 0, borderBottom: 1, borderColor: 'divider' }}
       >
         {isSearch && (
-          <TableSearch searchValue={searchValue} onSearch={onSearch} onClear={onClearSearch}
-            searchFieldProps={searchFieldProps} />
+          <TableSearch
+            searchValue={searchValue}
+            onSearch={onSearch}
+            onClear={onClearSearch}
+            searchFieldProps={searchFieldProps}
+          />
         )}
         {toolbarFilters}
         <Stack
