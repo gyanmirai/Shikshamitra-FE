@@ -46,6 +46,7 @@ import {
 } from 'src/redux/hr/leaveApi';
 
 import { LeaveRequestForm } from './leave-calender';
+import { leaveRemarksSchema } from './leave-decision-validation';
 import { formatLeaveCalendarDateForDisplay } from './leave-request.utils';
 import {
   getLeaveStatusColor,
@@ -489,10 +490,7 @@ export const ApproveRejectForm = ({
       rejectionReason: '',
     },
     validationSchema: Yup.object({
-      rejectionReason:
-        editData.type === EmployeeLeaveStatusType.Rejected
-          ? Yup.string().required('Remarks is required')
-          : Yup.string(),
+      rejectionReason: leaveRemarksSchema(editData.type === EmployeeLeaveStatusType.Rejected),
     }),
     onSubmit: async (formikValues) => {
       try {
@@ -500,14 +498,14 @@ export const ApproveRejectForm = ({
           await approveLeaveRequest({
             id: editData?.id,
             body: {
-              remarks: formikValues.rejectionReason,
+              remarks: formikValues.rejectionReason.trim(),
             },
           }).unwrap();
         } else if (editData.type === EmployeeLeaveStatusType.Rejected) {
           await rejectLeaveRequest({
             id: editData?.id,
             body: {
-              remarks: formikValues.rejectionReason,
+              remarks: formikValues.rejectionReason.trim(),
             },
           }).unwrap();
         }

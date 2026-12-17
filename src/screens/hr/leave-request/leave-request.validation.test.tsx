@@ -232,6 +232,21 @@ describe('Leave request policy-aware validation', () => {
     expect(body.get('endDate')).toBe('2026-11-09');
   });
 
+  it('checks the reason without surrounding spaces and submits the corrected reason', async () => {
+    render(<AddLeaveRequest mode="self" />);
+    await fillRequest('2026-11-09');
+    const reason = screen.getByLabelText('Reason for leave *');
+    const submit = screen.getByRole('button', { name: 'Submit' });
+    fireEvent.change(reason, { target: { value: '   abc   ' } });
+    fireEvent.click(submit);
+    expect(await screen.findByText(/Enter at least 5 characters/)).toBeVisible();
+    expect(mocks.create).not.toHaveBeenCalled();
+    fireEvent.change(reason, { target: { value: '  Family appointment  ' } });
+    fireEvent.click(submit);
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+    expect(mocks.create.mock.calls[0][0].body.get('reason')).toBe('Family appointment');
+  });
+
   it('clears the session when changing a request to full-day leave', async () => {
     render(<AddLeaveRequest mode="self" />);
     await fillRequest('2026-11-09');
