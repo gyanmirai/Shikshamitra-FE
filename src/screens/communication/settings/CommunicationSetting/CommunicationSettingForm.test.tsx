@@ -12,29 +12,29 @@ vi.mock('src/hooks/use-unsaved-navigation', () => ({
   }),
 }));
 
-it('submits a priority with the selected color and no rank', async () => {
+it.each([
+  ['Add', undefined],
+  [
+    'Edit',
+    { id: 'type-id', name: 'Old Event Type', isActive: false, isDefault: false, canDelete: true },
+  ],
+] as const)('%s submits only the type details', async (action, row) => {
   const onSave = vi.fn().mockResolvedValue(undefined);
   const store = configureStore({ reducer: { confirmPopup: () => ({ isChanges: false }) } });
   render(
     <Provider store={store}>
-      <CommunicationSettingForm
-        title="Priority"
-        isPriority
-        onSave={onSave}
-        onClose={vi.fn()}
-        onChangeActive={vi.fn()}
-      />
+      <CommunicationSettingForm title="Event Type" row={row} onSave={onSave} onClose={vi.fn()} />
     </Provider>
   );
 
-  expect(screen.queryByLabelText(/rank/i)).not.toBeInTheDocument();
-  fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'urgent' } });
-  fireEvent.click(screen.getByRole('button', { name: /^Red \(/ }));
+  expect(screen.getByText('Details')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: `${action} Event Type information` })).toBeVisible();
+  expect(screen.queryAllByRole('switch')).toHaveLength(0);
+  fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+    target: { value: 'event type 1' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
   await waitFor(() =>
-    expect(onSave).toHaveBeenCalledWith(
-      { name: 'Urgent', description: null, badgeColor: 'red' },
-      true
-    )
+    expect(onSave).toHaveBeenCalledWith({ name: 'Event Type 1', description: null })
   );
 });

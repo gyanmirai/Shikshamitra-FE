@@ -29,6 +29,8 @@ type CustomDialogProps = Omit<DialogProps, 'title'> & {
   headerContent?: React.ReactNode;
   headerSx?: SxProps<Theme>;
   children: React.ReactNode;
+  /** Allows stacked dialogs to give their body containers distinct IDs. */
+  bodyId?: string;
   paperProps?: PaperProps;
   hasForm?: boolean;
   formProps?: { noValidate?: boolean; onSubmit?: (event: React.FormEvent) => void };
@@ -52,6 +54,7 @@ const CustomDialog = ({
   headerContent,
   headerSx = [],
   children,
+  bodyId = 'dialog-form',
   paperProps,
   hasForm = true,
   formProps,
@@ -120,7 +123,7 @@ const CustomDialog = ({
           // borderTop: `5px solid ${theme.palette.primary.main}`,
           backgroundImage: `url(${CONFIG.site.basePath}/assets/red-blur.png)`,
           backgroundPosition: 'bottom left',
-          '& form, & #dialog-form': {
+          '& form, & > [data-dialog-body]': {
             minHeight: 0,
             display: 'flex',
             flex: '1 1 auto',
@@ -134,7 +137,8 @@ const CustomDialog = ({
       disableEscapeKeyDown={disableClose || props.disableEscapeKeyDown}
     >
       <FormComponent
-        id="dialog-form"
+        id={bodyId}
+        data-dialog-body=""
         style={{ minHeight: 0, maxHeight: 'inherit', display: 'flex', flexDirection: 'column' }}
         onSubmit={(e: React.FormEvent) => {
           e.preventDefault();

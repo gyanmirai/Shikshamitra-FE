@@ -1195,7 +1195,7 @@ const FinancePolicyTable: React.FC<IFinancePolicyTableProps> = ({ policyType, on
                   sx={{ mt: 1.5 }}
                   startIcon={<Iconify icon="mingcute:add-line" />}
                 >
-                  {isRefundKind ? 'Policy' : 'Create Policy'}
+                  Create Policy
                 </Button>
               )}
             </Box>

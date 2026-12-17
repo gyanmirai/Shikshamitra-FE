@@ -1,16 +1,28 @@
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import CustomSelect from 'src/components/custom-select';
 import { FormSectionCard } from 'src/components/form-section-card';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { Box, Stack, Button, Tooltip, TextField, Typography, IconButton } from '@mui/material';
+import {
+  Box,
+  Stack,
+  Button,
+  Tooltip,
+  TextField,
+  Typography,
+  IconButton,
+  Autocomplete,
+  createFilterOptions,
+} from '@mui/material';
 import {
   useGetStudentRuleFieldsQuery,
   useGetEmployeeRuleFieldsQuery,
 } from 'src/redux/calendar/GroupManagement/groupManagementApi';
 
-interface ApiFilterField {
+import { RuleValueAutocomplete } from './RuleValueAutocomplete';
+
+export interface ApiFilterField {
+  field?: string;
   fieldValue: number;
   name: string;
   category?: string;
@@ -19,7 +31,26 @@ interface ApiFilterField {
   options: { value: string; label: string }[] | null;
 }
 
-const IN_OPERATOR = 9;
+export const IN_OPERATOR = 9;
+
+// These IDs are shared by the student and employee rule APIs.
+const ruleOperators: Record<number, { symbol: string; name: string }> = {
+  0: { symbol: '=', name: 'Equals' },
+  1: { symbol: '≠', name: 'Not equals' },
+  2: { symbol: '∋', name: 'Contains' },
+  3: { symbol: '^', name: 'Starts with' },
+  4: { symbol: '$', name: 'Ends with' },
+  5: { symbol: '>', name: 'Greater than' },
+  6: { symbol: '<', name: 'Less than' },
+  7: { symbol: '≥', name: 'Greater than or equal to' },
+  8: { symbol: '≤', name: 'Less than or equal to' },
+  9: { symbol: '∈', name: 'In' },
+};
+
+export function getRuleOperator(value: number, apiName?: string) {
+  const name = apiName?.replace(/([a-z])([A-Z])/g, '$1 $2') ?? `Operator ${value}`;
+  return ruleOperators[value] ?? { symbol: name, name };
+}
 
 export interface FilterRow {
   id?: string;
@@ -33,28 +64,60 @@ export const isConfiguredFilter = (
 ): row is FilterRow & { field: number; operator: number; value: string } =>
   row.field != null && row.operator != null && Boolean(row.value?.trim());
 
+export const isIncompleteFilter = (row: FilterRow): boolean =>
+  !isConfiguredFilter(row) &&
+  (row.field != null || row.operator != null || Boolean(row.value?.trim()));
+
+export function getRuleFieldErrors(row: FilterRow) {
+  if (!isIncompleteFilter(row)) return undefined;
+  if (row.field == null) return { field: 'Choose a field.' };
+  if (row.operator == null) return { operator: 'Choose an operator.' };
+  return { value: 'Choose or enter a value.' };
+}
+
 interface AdditionalFiltersProps {
+  group: 'student' | 'employee';
   basePath: 'ruleBased' | 'nameBased';
   values: { studentFilters: FilterRow[]; employeeFilters: FilterRow[] };
   setFieldValue: (field: string, value: FilterRow[]) => void;
+  ruleFields: ReturnType<typeof useGroupRuleFields>;
+  academicYearId: string;
+  showErrors?: boolean;
 }
 
-export default function AdditionalFilters({
-  basePath,
-  values,
-  setFieldValue,
-}: AdditionalFiltersProps) {
+export function useGroupRuleFields(skip: boolean) {
   const { data: studentFields, isLoading: isStudentLoading } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetStudentRuleFieldsQuery,
-    options: { refetchOnMountOrArgChange: false },
+    options: { skip, refetchOnMountOrArgChange: false },
   });
   const { data: employeeFields, isLoading: isEmployeeLoading } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetEmployeeRuleFieldsQuery,
-    options: { refetchOnMountOrArgChange: false },
+    options: { skip, refetchOnMountOrArgChange: false },
   });
 
+  return {
+    student: {
+      fields: (studentFields ?? []) as ApiFilterField[],
+      isLoading: Boolean(isStudentLoading),
+    },
+    employee: {
+      fields: (employeeFields ?? []) as ApiFilterField[],
+      isLoading: Boolean(isEmployeeLoading),
+    },
+  };
+}
+
+export default function AdditionalFilters({
+  group,
+  basePath,
+  values,
+  setFieldValue,
+  ruleFields,
+  academicYearId,
+  showErrors,
+}: AdditionalFiltersProps) {
   const renderRules = (
     group: 'student' | 'employee',
     fields: ApiFilterField[],
@@ -64,11 +127,13 @@ export default function AdditionalFilters({
     const title = isStudent ? 'Student Rules' : 'Employee Rules';
     const key = isStudent ? 'studentFilters' : 'employeeFilters';
     const filters = values[key] || [];
-    const fieldOptions = fields.map((field) => ({
-      label: field.name,
-      value: field.fieldValue,
-      category: field.category ?? 'Profile',
-    }));
+    const fieldOptions = fields
+      .map((field) => ({
+        label: field.name,
+        value: field.fieldValue,
+        category: field.category ?? 'Profile',
+      }))
+      .sort((left, right) => left.category.localeCompare(right.category));
     const count = filters.filter(isConfiguredFilter).length;
     const updateFilters = (rows: FilterRow[]) => setFieldValue(`${basePath}.${key}`, rows);
     const updateRow = (index: number, changes: Partial<FilterRow>) =>
@@ -79,6 +144,11 @@ export default function AdditionalFilters({
         aria-label={title}
         title={title}
         icon={isStudent ? GlobalIcons.admissionStudent : GlobalIcons.assigned}
+        descriptionTooltip={
+          isStudent
+            ? 'Apply student conditions within the selected academic filters.'
+            : 'Apply employee conditions within the selected roles.'
+        }
         action={
           <Label variant="soft">
             {count} {count === 1 ? 'rule' : 'rules'}
@@ -92,109 +162,128 @@ export default function AdditionalFilters({
           </Typography>
         ) : (
           filters.map(({ id, field, operator, value }, index) => {
+            const fieldPath = `${basePath}.${key}[${index}]`;
+            const errors = showErrors ? getRuleFieldErrors({ field, operator, value }) : undefined;
+            const ruleLabel = `Rule ${index + 1}`;
             const metadata = fields.find((item) => item.fieldValue === field);
             const operators =
-              metadata?.operators.map((item) => ({
-                label: item.name.replace(/([A-Z])/g, ' $1').trim(),
-                value: item.value,
-              })) ?? [];
+              metadata?.operators.map((item) => {
+                const { symbol, name } = getRuleOperator(item.value, item.name);
+                return { label: symbol, accessibleLabel: name, value: item.value };
+              }) ?? [];
+            const selectedOperator = operators.find((item) => item.value === operator);
             const removeLabel = `Remove ${group} rule ${index + 1}`;
 
             return (
               <Box
                 key={id || index}
+                role="group"
+                aria-label={ruleLabel}
                 sx={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(2, minmax(0, 1fr)) auto',
-                  gridTemplateAreas: '"field operator operator" "value value remove"',
-                  alignItems: 'center',
+                  gridTemplateColumns: 'minmax(104px, 0.65fr) minmax(0, 1fr) auto',
+                  gridTemplateAreas: '"number number number" "field field field" "operator value remove"',
+                  alignItems: 'start',
                   gap: 1,
                   p: 1.5,
                   bgcolor: 'background.neutral',
                   borderRadius: 1,
-                  '@container (min-width: 416px)': {
-                    gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) auto',
-                    gridTemplateAreas: '"field operator value remove"',
+                  '@container (min-width: 496px)': {
+                    gridTemplateColumns: 'minmax(120px, 1fr) 125px minmax(120px, 1.15fr) auto',
+                    gridTemplateAreas: '"number number number number" "field operator value remove"',
                   },
                 }}
               >
-                <Box sx={{ gridArea: 'field', minWidth: 0 }}>
-                  <CustomSelect
-                    label="Field"
-                    size="small"
-                    fullWidth
-                    options={fieldOptions}
-                    isSearch
-                    groupKey="category"
-                    value={field ?? ''}
-                    onChange={(selected) =>
-                      updateRow(index, {
-                        field: Number(selected),
-                        operator: undefined,
-                        value: '',
-                      })
-                    }
-                  />
-                </Box>
-                <Box sx={{ gridArea: 'operator', minWidth: 0 }}>
-                  <CustomSelect
-                    label="Operator"
-                    size="small"
-                    fullWidth
-                    options={operators}
-                    value={operator ?? ''}
-                    disabled={field == null}
-                    onChange={(selected) => {
-                      const nextOperator = Number(selected);
-                      updateRow(index, {
-                        operator: nextOperator,
-                        ...((operator === IN_OPERATOR) !== (nextOperator === IN_OPERATOR) && {
-                          value: '',
-                        }),
-                      });
-                    }}
-                  />
-                </Box>
-                <Box sx={{ gridArea: 'value', minWidth: 0 }}>
-                  {metadata?.type === 'Enum' && operator === IN_OPERATOR ? (
-                    <CustomSelect
-                      label="Value"
-                      size="small"
-                      fullWidth
-                      multiple
-                      options={metadata.options ?? []}
-                      value={value?.split(',').filter(Boolean) ?? []}
-                      onChange={(selected) => updateRow(index, { value: selected.join(',') })}
+                <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ gridArea: 'number' }}>
+                  {ruleLabel}
+                </Typography>
+                <Autocomplete
+                  size="small"
+                  options={fieldOptions}
+                  groupBy={(option) => option.category}
+                  filterOptions={createFilterOptions({
+                    stringify: (option) => [option.category, option.label].join(' '),
+                  })}
+                  value={fieldOptions.find((option) => option.value === field) ?? null}
+                  onChange={(_, selected) =>
+                    updateRow(index, { field: selected?.value, operator: undefined, value: '' })
+                  }
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      name={`${fieldPath}.field`}
+                      label="Field"
+                      error={Boolean(errors?.field)}
+                      helperText={errors?.field}
                     />
-                  ) : metadata?.type === 'Enum' || metadata?.type === 'Boolean' ? (
-                    <CustomSelect
-                      label="Value"
-                      size="small"
-                      fullWidth
-                      options={metadata.options ?? []}
+                  )}
+                  sx={{ gridArea: 'field', minWidth: 0 }}
+                />
+                <Autocomplete
+                  size="small"
+                  disableClearable={Boolean(selectedOperator)}
+                  disabled={!metadata}
+                  options={operators}
+                  value={selectedOperator ?? null}
+                  filterOptions={createFilterOptions({
+                    stringify: (option) => [option.label, option.accessibleLabel].join(' '),
+                  })}
+                  onChange={(_, selected) => {
+                    const nextOperator = selected?.value;
+                    updateRow(index, {
+                      operator: nextOperator,
+                      ...((operator === IN_OPERATOR) !== (nextOperator === IN_OPERATOR) && {
+                        value: '',
+                      }),
+                    });
+                  }}
+                  renderOption={({ key: optionKey, ...optionProps }, option) => (
+                    <Box
+                      component="li"
+                      key={optionKey}
+                      {...optionProps}
+                      aria-label={option.accessibleLabel}
+                      sx={{ gap: 1.25 }}
+                    >
+                      <Typography component="span" sx={{ minWidth: 16, fontWeight: 'bold' }}>
+                        {option.label}
+                      </Typography>
+                      {option.accessibleLabel}
+                    </Box>
+                  )}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      name={`${fieldPath}.operator`}
+                      label="Operator"
+                      title={selectedOperator?.accessibleLabel}
+                      error={Boolean(errors?.operator)}
+                      helperText={errors?.operator}
+                    />
+                  )}
+                  slotProps={{ popper: { sx: { minWidth: 220 } } }}
+                  sx={{ gridArea: 'operator', minWidth: 0 }}
+                />
+                <Box sx={{ gridArea: 'value', minWidth: 0 }}>
+                  {metadata && operator != null ? (
+                    <RuleValueAutocomplete
+                      key={field}
+                      field={metadata}
+                      operator={operator}
                       value={value ?? ''}
-                      onChange={(selected) => updateRow(index, { value: String(selected) })}
+                      name={`${fieldPath}.value`}
+                      errorMessage={errors?.value}
+                      academicYearId={academicYearId}
+                      memberType={isStudent ? 0 : 1}
+                      onChange={(nextValue) => updateRow(index, { value: nextValue })}
                     />
                   ) : (
-                    <TextField
-                      label="Value"
-                      size="small"
+                    <Autocomplete
+                      disabled
                       fullWidth
-                      type={
-                        metadata?.type === 'Number'
-                          ? 'number'
-                          : metadata?.type === 'Date'
-                            ? 'date'
-                            : 'text'
-                      }
-                      slotProps={{
-                        inputLabel: metadata?.type === 'Date' ? { shrink: true } : undefined,
-                        htmlInput:
-                          metadata?.type === 'Number' ? { min: 0, step: 'any' } : undefined,
-                      }}
-                      value={value ?? ''}
-                      disabled={field == null}
-                      onChange={(event) => updateRow(index, { value: event.target.value })}
+                      size="small"
+                      options={[]}
+                      renderInput={(params) => <TextField {...params} label="Value" />}
                     />
                   )}
                 </Box>
@@ -205,7 +294,7 @@ export default function AdditionalFilters({
                     color="error"
                     aria-label={removeLabel}
                     onClick={() => updateFilters(filters.filter((_, i) => i !== index))}
-                    sx={{ gridArea: 'remove' }}
+                    sx={{ gridArea: 'remove', mt: 0.5 }}
                   >
                     <Iconify icon={GlobalIcons.delete} />
                   </IconButton>
@@ -232,16 +321,5 @@ export default function AdditionalFilters({
     );
   };
 
-  return (
-    <Box
-      sx={{
-        display: 'grid',
-        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
-        gap: '2px',
-      }}
-    >
-      {renderRules('student', studentFields ?? [], Boolean(isStudentLoading))}
-      {renderRules('employee', employeeFields ?? [], Boolean(isEmployeeLoading))}
-    </Box>
-  );
+  return renderRules(group, ruleFields[group].fields, ruleFields[group].isLoading);
 }

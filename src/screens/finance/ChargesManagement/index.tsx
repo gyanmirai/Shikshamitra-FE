@@ -42,7 +42,7 @@ const ChargesManagement = () => {
           onClick={addChargeDialog.onTrue}
           size="small"
         >
-          Charge
+          Add Charge
         </Button>
       ),
     }),

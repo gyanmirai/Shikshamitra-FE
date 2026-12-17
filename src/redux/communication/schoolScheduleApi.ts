@@ -1,6 +1,11 @@
+import type { AnnouncementChannelFormat } from 'src/screens/communication/announcement/type';
+import type { IParams } from 'src/components/customizabaleTable/types';
+import { serializeCommunicationColumnFilters } from 'src/redux/communication/communicationColumnFilters';
 import type { AnnouncementAutoAudience } from 'src/screens/communication/announcement/audienceSelection';
+import type { CommunicationEmailReach, CommunicationAcademicScope } from './communicationTypes';
 
 import { api } from '../service';
+import { communicationType, meetingTypeOptionsType } from '../tagTypes';
 
 export type ScheduleKind = 'Meeting' | 'Event';
 export type ScheduleState = 'Draft' | 'Scheduled' | 'Ongoing' | 'Completed' | 'Cancelled';
@@ -14,7 +19,7 @@ export interface RepeatRule {
   monthPattern: 'Date' | 'LastDay' | 'Weekday';
   ordinal: number;
   weekday: number;
-  endMode: 'OnDate' | 'After' | 'Never';
+  endMode: 'OnDate' | 'After' | 'AcademicYear' | 'Never';
   until?: string;
   count?: number;
 }
@@ -67,6 +72,7 @@ export interface ScheduleInput {
   private: boolean;
   reminders: number[];
   channels: number[];
+  inboxFormat?: AnnouncementChannelFormat | null;
   attachments: ScheduleAttachment[];
 }
 
@@ -94,6 +100,7 @@ export interface ScheduleListItem {
   canManage: boolean;
   version: string;
   invitees: number | null;
+  groupNames?: string[];
   location: string | null;
   timeZone: string;
   allDay: boolean;
@@ -104,6 +111,8 @@ export interface ScheduleListQuery {
   skipCount: number;
   maxResultCount: number;
   status?: ScheduleState | 'All';
+  scope?: CommunicationAcademicScope;
+  columnFilters?: IParams['filters'];
   search?: string;
   sort?: string;
   descending?: boolean;
@@ -118,6 +127,7 @@ export interface SchedulePreview {
   occurrenceCount: number | null;
   warnings: string[];
   conflicts: string[];
+  email?: CommunicationEmailReach | null;
 }
 
 export interface ScheduleSuggestion {
@@ -156,116 +166,136 @@ interface ScheduleSave {
 }
 
 const baseUrl = '/communication/schedules';
-const scheduleApi = api.enhanceEndpoints({ addTagTypes: ['SchoolSchedule'] }).injectEndpoints({
-  endpoints: (builder) => ({
-    getScheduleManageAccess: builder.query<{ canManage: boolean }, string>({
-      query: (academicYearId) => ({ url: `${baseUrl}/manage-access`, params: { academicYearId } }),
-    }),
-    getScheduleCategories: builder.query<
-      { id: string; name: string }[],
-      { academicYearId: string; kind: ScheduleKind }
-    >({
-      query: (params) => ({ url: `${baseUrl}/categories`, params }),
-    }),
-    getSchoolScheduleStaff: builder.query<
-      { id: string; name: string }[],
-      { academicYearId: string; search: string }
-    >({
-      query: (params) => ({ url: `${baseUrl}/staff`, params }),
-    }),
-    getSchoolSchedules: builder.query<
-      {
-        items: ScheduleListItem[];
-        totalCount: number;
-        counts: Partial<Record<ScheduleState | 'All', number>>;
-      },
-      ScheduleListQuery
-    >({
-      query: (params) => ({ url: baseUrl, params }),
-      providesTags: ['SchoolSchedule'],
-    }),
-    getSchoolScheduleCalendar: builder.query<
-      ScheduleCalendarItem[],
-      { academicYearId: string; from: string; to: string }
-    >({
-      query: (params) => ({ url: `${baseUrl}/calendar`, params }),
-      providesTags: ['SchoolSchedule'],
-    }),
-    getSchoolScheduleRooms: builder.query<
-      { id: string; name: string; status: string }[],
-      { academicYearId: string; localDate: string }
-    >({
-      query: (params) => ({ url: `${baseUrl}/rooms`, params }),
-    }),
-    suggestSchoolSchedule: builder.mutation<ScheduleSuggestion[], ScheduleInput>({
-      query: (body) => ({ url: `${baseUrl}/suggest`, method: 'POST', body }),
-    }),
-    getSchoolSchedule: builder.query<ScheduleDetail, { id: string; occurrenceKey?: string }>({
-      query: ({ id, occurrenceKey }) => ({ url: `${baseUrl}/${id}`, params: { occurrenceKey } }),
-      providesTags: ['SchoolSchedule'],
-    }),
-    previewSchoolSchedule: builder.mutation<SchedulePreview, ScheduleInput>({
-      query: (body) => ({ url: `${baseUrl}/preview`, method: 'POST', body }),
-    }),
-    saveSchoolSchedule: builder.mutation<ScheduleDetail, ScheduleSave>({
-      query: (body) => ({ url: `${baseUrl}/save`, method: 'POST', body }),
-      invalidatesTags: (_result, error) => (error ? [] : ['SchoolSchedule']),
-    }),
-    cancelSchoolSchedule: builder.mutation<
-      void,
-      { id: string; version: string; scope: ScheduleScope; occurrenceKey?: string }
-    >({
-      query: ({ id, ...body }) => ({ url: `${baseUrl}/${id}/cancel`, method: 'POST', body }),
-      invalidatesTags: (_result, error) => (error ? [] : ['SchoolSchedule']),
-    }),
-    respondToSchoolSchedule: builder.mutation<
-      void,
-      {
-        id: string;
-        occurrenceKey: string;
-        response: string;
-        guests?: number;
-        entireSeries?: boolean;
-      }
-    >({
-      query: ({ id, ...body }) => ({ url: `${baseUrl}/${id}/respond`, method: 'POST', body }),
-      invalidatesTags: (_result, error) => (error ? [] : ['SchoolSchedule']),
-    }),
-    saveScheduleResources: builder.mutation<
-      void,
-      {
-        id: string;
-        version: string;
-        occurrenceKey: string;
-        text: string;
-        files: ScheduleAttachment[];
-      }
-    >({
-      query: ({ id, ...body }) => ({ url: `${baseUrl}/${id}/resources`, method: 'PUT', body }),
-      invalidatesTags: (_result, error) => (error ? [] : ['SchoolSchedule']),
-    }),
-    uploadScheduleAttachment: builder.mutation<
-      ScheduleAttachment,
-      { id: string; academicYearId: string; file: File }
-    >({
-      query: ({ id, academicYearId, file }) => {
-        const body = new FormData();
-        body.append('file', file);
-        return { url: `${baseUrl}/${id}/files`, method: 'POST', params: { academicYearId }, body };
-      },
-    }),
-    downloadScheduleAttachment: builder.mutation<
-      Blob,
-      { id: string; fileId: string; occurrenceKey?: string }
-    >({
-      query: ({ id, fileId, occurrenceKey }) => ({
-        url: `${baseUrl}/${id}/files/${fileId}`,
-        params: { occurrenceKey },
-        responseHandler: (response) => (response.ok ? response.blob() : response.json()),
+const scheduleApi = api
+  .enhanceEndpoints({ addTagTypes: ['SchoolSchedule', 'PersonalNotificationInbox'] })
+  .injectEndpoints({
+    endpoints: (builder) => ({
+      getScheduleManageAccess: builder.query<{ canManage: boolean }, string>({
+        query: (academicYearId) => ({
+          url: `${baseUrl}/manage-access`,
+          params: { academicYearId },
+        }),
+      }),
+      getScheduleCategories: builder.query<
+        { id: string; name: string; isDefault: boolean }[],
+        { academicYearId: string; kind: ScheduleKind }
+      >({
+        query: (params) => ({ url: `${baseUrl}/categories`, params }),
+        providesTags: (_result, _error, { kind }) => [
+          kind === 'Meeting'
+            ? meetingTypeOptionsType.meetingTypeOptions
+            : communicationType.eventTypeOptions,
+        ],
+      }),
+      getSchoolScheduleStaff: builder.query<
+        { id: string; name: string }[],
+        { academicYearId: string; search: string }
+      >({
+        query: (params) => ({ url: `${baseUrl}/staff`, params }),
+      }),
+      getSchoolSchedules: builder.query<
+        {
+          items: ScheduleListItem[];
+          totalCount: number;
+          counts: Partial<Record<ScheduleState | 'All', number>>;
+        },
+        ScheduleListQuery
+      >({
+        query: ({ scope, columnFilters, ...params }) => ({
+          url: baseUrl,
+          params: { ...params, ...scope, columnFilters: serializeCommunicationColumnFilters(columnFilters) },
+        }),
+        providesTags: ['SchoolSchedule'],
+      }),
+      getSchoolScheduleCalendar: builder.query<
+        ScheduleCalendarItem[],
+        { academicYearId: string; from: string; to: string }
+      >({
+        query: (params) => ({ url: `${baseUrl}/calendar`, params }),
+        providesTags: ['SchoolSchedule'],
+      }),
+      getSchoolScheduleRooms: builder.query<
+        { id: string; name: string; status: string }[],
+        { academicYearId: string; localDate: string }
+      >({
+        query: (params) => ({ url: `${baseUrl}/rooms`, params }),
+      }),
+      suggestSchoolSchedule: builder.mutation<ScheduleSuggestion[], ScheduleInput>({
+        query: (body) => ({ url: `${baseUrl}/suggest`, method: 'POST', body }),
+      }),
+      getSchoolSchedule: builder.query<ScheduleDetail, { id: string; occurrenceKey?: string }>({
+        query: ({ id, occurrenceKey }) => ({ url: `${baseUrl}/${id}`, params: { occurrenceKey } }),
+        providesTags: ['SchoolSchedule'],
+      }),
+      previewSchoolSchedule: builder.mutation<SchedulePreview, ScheduleInput>({
+        query: (body) => ({ url: `${baseUrl}/preview`, method: 'POST', body }),
+      }),
+      saveSchoolSchedule: builder.mutation<ScheduleDetail, ScheduleSave>({
+        query: (body) => ({ url: `${baseUrl}/save`, method: 'POST', body }),
+        invalidatesTags: (_result, error) =>
+          error ? [] : ['SchoolSchedule', 'PersonalNotificationInbox'],
+      }),
+      cancelSchoolSchedule: builder.mutation<
+        void,
+        { id: string; version: string; scope: ScheduleScope; occurrenceKey?: string }
+      >({
+        query: ({ id, ...body }) => ({ url: `${baseUrl}/${id}/cancel`, method: 'POST', body }),
+        invalidatesTags: (_result, error) =>
+          error ? [] : ['SchoolSchedule', 'PersonalNotificationInbox'],
+      }),
+      respondToSchoolSchedule: builder.mutation<
+        void,
+        {
+          id: string;
+          occurrenceKey: string;
+          response: string;
+          guests?: number;
+          entireSeries?: boolean;
+        }
+      >({
+        query: ({ id, ...body }) => ({ url: `${baseUrl}/${id}/respond`, method: 'POST', body }),
+        invalidatesTags: (_result, error) => (error ? [] : ['SchoolSchedule']),
+      }),
+      saveScheduleResources: builder.mutation<
+        void,
+        {
+          id: string;
+          version: string;
+          occurrenceKey: string;
+          text: string;
+          files: ScheduleAttachment[];
+        }
+      >({
+        query: ({ id, ...body }) => ({ url: `${baseUrl}/${id}/resources`, method: 'PUT', body }),
+        invalidatesTags: (_result, error) => (error ? [] : ['SchoolSchedule']),
+      }),
+      uploadScheduleAttachment: builder.mutation<
+        ScheduleAttachment,
+        { id: string; academicYearId: string; file: File }
+      >({
+        query: ({ id, academicYearId, file }) => {
+          const body = new FormData();
+          body.append('file', file);
+          return {
+            url: `${baseUrl}/${id}/files`,
+            method: 'POST',
+            params: { academicYearId },
+            body,
+          };
+        },
+      }),
+      downloadScheduleAttachment: builder.mutation<
+        Blob,
+        { id: string; fileId: string; occurrenceKey?: string }
+      >({
+        query: ({ id, fileId, occurrenceKey }) => ({
+          url: `${baseUrl}/${id}/files/${fileId}`,
+          params: { occurrenceKey },
+          responseHandler: (response) => (response.ok ? response.blob() : response.json()),
+        }),
       }),
     }),
-  }),
-});
+  });
 
 export const {
   useGetScheduleManageAccessQuery,
@@ -277,6 +307,7 @@ export const {
   useGetSchoolScheduleRoomsQuery,
   useSuggestSchoolScheduleMutation,
   useGetSchoolScheduleQuery,
+  useLazyGetSchoolScheduleQuery,
   usePreviewSchoolScheduleMutation,
   useSaveSchoolScheduleMutation,
   useCancelSchoolScheduleMutation,

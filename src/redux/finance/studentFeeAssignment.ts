@@ -397,7 +397,7 @@ export function assignmentError(error: unknown): string {
   if (code.endsWith('SourceUnavailable'))
     return 'The admission or service facts could not be verified. Review the saved preparation and dates.';
   if (code.endsWith('JoiningDateRequired'))
-    return 'Confirm the actual joining date in Admission before preparing these fees.';
+    return 'Record the actual joining date before previewing prorated fees.';
   if (code.endsWith('JoiningDateInvalid'))
     return 'Review the admission joining date for the selected academic year.';
   if (code.endsWith('ConfigurationInvalid'))

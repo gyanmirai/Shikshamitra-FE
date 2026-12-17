@@ -1,4 +1,5 @@
 import { it, vi, expect, beforeEach } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import NotificationChannelsSettings from './index';
@@ -15,7 +16,12 @@ vi.mock('src/components/back-popup-check/BackPopUpCheck', () => ({
   BackPopUpChecked: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock('src/components/custom-breadcrumbs', () => ({
-  CustomBreadcrumbs: ({ heading }: { heading: string }) => <h1>{heading}</h1>,
+  CustomBreadcrumbs: ({ heading, action }: { heading: string; action: React.ReactNode }) => (
+    <header>
+      <h1>{heading}</h1>
+      {action}
+    </header>
+  ),
 }));
 vi.mock('src/components/toast', () => ({
   shikshaMitraToast: { success: vi.fn(), error: vi.fn() },
@@ -32,21 +38,78 @@ beforeEach(() => {
   update.mockImplementation((channels) => ({ unwrap: async () => channels }));
 });
 
-it('shows four independent choices, defaults to In-App and saves the selected channels together', async () => {
+it('shows four independent switches and saves the selected channels together from the header', async () => {
   render(<NotificationChannelsSettings />);
 
   expect(screen.getByRole('heading', { name: 'Notification Channels' })).toBeInTheDocument();
-  expect(screen.getAllByRole('checkbox')).toHaveLength(4);
-  expect(screen.getByRole('checkbox', { name: 'In-App' })).toBeChecked();
-  expect(screen.getByRole('checkbox', { name: 'WhatsApp' })).not.toBeChecked();
-  fireEvent.click(screen.getByRole('checkbox', { name: 'SMS' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Email' }));
+  expect(screen.getByRole('banner')).toContainElement(
+    screen.getByRole('button', { name: 'Reset' })
+  );
+  expect(screen.getByRole('banner')).toContainElement(screen.getByRole('button', { name: 'Save' }));
+  expect(screen.getAllByRole('switch')).toHaveLength(4);
+  expect(screen.getByRole('switch', { name: 'In-App' })).toBeChecked();
+  expect(screen.getByRole('switch', { name: 'WhatsApp' })).not.toBeChecked();
+  fireEvent.click(screen.getByRole('switch', { name: 'SMS' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Email' }));
+  expect(update).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
   await waitFor(() => expect(update).toHaveBeenCalledWith([1, 3, 2]));
-  expect(screen.getByRole('checkbox', { name: 'SMS' })).toBeChecked();
-  expect(screen.getByRole('checkbox', { name: 'Email' })).toBeChecked();
+  expect(screen.getByRole('switch', { name: 'SMS' })).toBeChecked();
+  expect(screen.getByRole('switch', { name: 'Email' })).toBeChecked();
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
+});
+
+it('resets the draft to the latest saved selection without making another request', async () => {
+  const user = userEvent.setup();
+  render(<NotificationChannelsSettings />);
+
+  const reset = screen.getByRole('button', { name: 'Reset' });
+  const sms = screen.getByRole('switch', { name: 'SMS' });
+  const email = screen.getByRole('switch', { name: 'Email' });
+
+  expect(reset).toBeDisabled();
+  await user.click(sms);
+  expect(reset).toBeEnabled();
+  expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith([1, 3]));
+  await waitFor(() => {
+    expect(sms).toBeEnabled();
+    expect(reset).toBeDisabled();
+  });
+
+  await user.click(sms);
+  await user.click(email);
+  expect(reset).toBeEnabled();
+  await user.click(reset);
+
+  expect(sms).toBeChecked();
+  expect(email).not.toBeChecked();
+  expect(reset).toBeDisabled();
+  expect(update).toHaveBeenCalledExactlyOnceWith([1, 3]);
+});
+
+it('requires at least one notification channel before saving', async () => {
+  const user = userEvent.setup();
+  render(<NotificationChannelsSettings />);
+
+  const save = screen.getByRole('button', { name: 'Save' });
+  await user.click(screen.getByRole('switch', { name: 'In-App' }));
+
+  const error = await screen.findByRole('alert');
+  expect(error).toHaveTextContent('Select at least one notification channel.');
+  expect(
+    screen.getByRole('group', { name: 'Available notification channels' })
+  ).toHaveAccessibleDescription('Select at least one notification channel.');
+  await user.click(save);
+  await waitFor(() => expect(save).toBeEnabled());
+  expect(update).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole('switch', { name: 'Email' }));
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  await user.click(save);
+  await waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith([2]));
 });
 
 it('shows an empty saved selection and protects it when the user has view-only access', () => {
@@ -54,10 +117,11 @@ it('shows an empty saved selection and protects it when the user has view-only a
   canSave.mockReturnValue(false);
   render(<NotificationChannelsSettings />);
 
-  screen.getAllByRole('checkbox').forEach((checkbox) => {
-    expect(checkbox).not.toBeChecked();
-    expect(checkbox).toBeDisabled();
+  screen.getAllByRole('switch').forEach((channel) => {
+    expect(channel).not.toBeChecked();
+    expect(channel).toBeDisabled();
   });
+  expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
 });
 

@@ -1,25 +1,30 @@
-import { useFormikContext } from 'formik';
+import type { ReactNode } from 'react';
+
 import { useState, useEffect } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
+import { getIn, useFormikContext } from 'formik';
 import { skipToken } from '@reduxjs/toolkit/query';
+import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { useGetAcademicHierarchyQuery } from 'src/redux/board/boardApi';
 import { useGetCommunicationGroupAudienceQuery } from 'src/redux/communication/academic-audience-api';
 import {
   Grid,
-  Chip,
   Alert,
   Radio,
   Stack,
+  Skeleton,
   MenuItem,
   TextField,
   FormLabel,
   RadioGroup,
   FormControl,
   Autocomplete,
+  FormHelperText,
   FormControlLabel,
 } from '@mui/material';
 
+import { AnnouncementSkeletonRegion } from '../AnnouncementSkeletons';
 import {
   createAutoAudience,
   updateAutoAudienceScope,
@@ -63,7 +68,9 @@ function ScopeSelector({
   return (
     <Autocomplete
       multiple
+      size="small"
       fullWidth
+      slotProps={{ chip: { variant: 'soft' } }}
       disableClearable
       disabled={disabled}
       options={[all, ...items]}
@@ -98,11 +105,38 @@ function ScopeSelector({
 export default function AudienceSection({
   academicYearId,
   savedScopeWasCleared,
+  skeletonLoading = false,
+  hideModeErrorText = false,
+  groupOptional = false,
+  boardBesideRecipients = false,
+  showFieldGuidance = true,
+  showValidationErrors = false,
+  descriptionTooltip = 'Set who should receive this announcement.',
+  children,
 }: {
   academicYearId?: string;
   savedScopeWasCleared?: boolean;
+  skeletonLoading?: boolean;
+  hideModeErrorText?: boolean;
+  groupOptional?: boolean;
+  boardBesideRecipients?: boolean;
+  showFieldGuidance?: boolean;
+  showValidationErrors?: boolean;
+  descriptionTooltip?: string;
+  children?: ReactNode;
 }) {
-  const { values, setValues, setFieldValue } = useFormikContext<ISchoolWiseAnnouncement>();
+  const { values, errors, touched, submitCount, setValues, setFieldValue, setFieldTouched } =
+    useFormikContext<ISchoolWiseAnnouncement>();
+  const fieldError = (name: string) => {
+    const message = getIn(errors, name);
+    return (showValidationErrors || submitCount > 0 || getIn(touched, name)) &&
+      typeof message === 'string'
+      ? message
+      : undefined;
+  };
+  const modeError = fieldError('audienceMode');
+  const recipientsError = fieldError('autoGroup.roles');
+  const groupsError = fieldError('audience');
   const auto = values.autoGroup ?? createAutoAudience();
   const isAuto = values.audienceMode === 'AutoGroup';
   const isCustom = values.audienceMode === 'CustomGroup';
@@ -121,6 +155,8 @@ export default function AudienceSection({
       ? { academicYearId, search: requestedSearch, maxResultCount: 25 }
       : skipToken
   );
+  const scopePending = skeletonLoading && hierarchy.isFetching;
+  const groupsPending = skeletonLoading && groups.isFetching;
   const savedGroups = values.audience.filter((entry) => entry.kind === 'group');
   const groupOptions: IAudience[] = (groups.currentData?.items ?? []).map(({ id, name }) => ({
     kind: 'group',
@@ -156,35 +192,117 @@ export default function AudienceSection({
   const changeScope = (field: AnnouncementScopeField, ids: string[]) =>
     setFieldValue('autoGroup', updateAutoAudienceScope(auto, field, ids));
 
+  const renderScopeField = (field: AnnouncementScopeField, index: number) => {
+    const { label, items } = scopeOptions[field];
+    const reason =
+      scopeControls[field] ??
+      (firstUnavailableParent !== -1 && index > firstUnavailableParent
+        ? `Choose a valid ${scopeOptions[ANNOUNCEMENT_SCOPE_FIELDS[firstUnavailableParent]].label.toLowerCase()} first.`
+        : undefined);
+    const noOptions = !items.length && !auto[field].length;
+    const helper =
+      reason ??
+      (!hierarchy.currentData
+        ? hierarchy.isFetching
+          ? 'Loading academic options…'
+          : 'Academic options are unavailable.'
+        : noOptions
+          ? 'No options are configured for this selection.'
+          : undefined);
+    return (
+      <Grid
+        key={field}
+        size={{ xs: 12, sm: 6 }}
+        role={scopePending && index === 0 ? 'status' : undefined}
+        aria-label={scopePending && index === 0 ? 'Loading academic scope' : undefined}
+        aria-busy={scopePending && index === 0 ? true : undefined}
+      >
+        {scopePending ? (
+          <Skeleton aria-hidden variant="rounded" height={36} />
+        ) : (
+          <ScopeSelector
+            label={label}
+            items={items}
+            ids={auto[field]}
+            disabled={Boolean(reason || !hierarchy.currentData || noOptions)}
+            helperText={showFieldGuidance ? helper : undefined}
+            onChange={(ids) => changeScope(field, ids)}
+          />
+        )}
+      </Grid>
+    );
+  };
+  const staffTypeField = auto.roles.includes('Staff') && (
+    <Grid size={{ xs: 12, sm: 6 }}>
+      <TextField
+        select
+        fullWidth
+        size="small"
+        label="Staff type"
+        value={auto.staffType}
+        onChange={(event) =>
+          setFieldValue('autoGroup.staffType', event.target.value as AnnouncementStaffType)
+        }
+      >
+        <MenuItem value="All">All staff</MenuItem>
+        <MenuItem value="Teaching">Teaching staff</MenuItem>
+        <MenuItem value="NonTeaching">Non-teaching staff</MenuItem>
+      </TextField>
+    </Grid>
+  );
+
   return (
     <FormSectionCard
       title="Audience"
       icon={GlobalIcons.studentProfile}
-      descriptionTooltip="Set who should receive this announcement."
+      descriptionTooltip={descriptionTooltip}
     >
-      <FormControl>
-        <FormLabel id="announcement-audience-mode">Audience mode</FormLabel>
-        <RadioGroup
-          row
-          aria-labelledby="announcement-audience-mode"
-          value={values.audienceMode ?? ''}
-          onChange={(_, value) =>
-            setValues((previous) => ({
-              ...previous,
-              audienceMode: value === 'AutoGroup' ? 'AutoGroup' : 'CustomGroup',
-              audience: [],
-              autoGroup: createAutoAudience(),
-            }))
-          }
-        >
-          <FormControlLabel value="AutoGroup" control={<Radio size="small" />} label="Auto Group" />
-          <FormControlLabel
-            value="CustomGroup"
-            control={<Radio size="small" />}
-            label="Custom Group"
-          />
-        </RadioGroup>
-      </FormControl>
+      <ShakingTextField error={Boolean(modeError)}>
+        <FormControl required={!groupOptional} error={Boolean(modeError)}>
+          <FormLabel id="announcement-audience-mode">
+            {groupOptional ? 'Group audience' : 'Audience mode'}
+          </FormLabel>
+          <RadioGroup
+            id="announcement-audience-mode-field"
+            row
+            name="audienceMode"
+            aria-labelledby="announcement-audience-mode"
+            aria-required={!groupOptional}
+            aria-invalid={Boolean(modeError)}
+            aria-describedby={modeError ? 'announcement-audience-mode-error' : undefined}
+            tabIndex={modeError ? -1 : undefined}
+            onBlur={() => setFieldTouched('audienceMode', true)}
+            value={values.audienceMode ?? ''}
+            onChange={(_, value) =>
+              setValues((previous) => ({
+                ...previous,
+                audienceMode: value === 'AutoGroup' ? 'AutoGroup' : 'CustomGroup',
+                audience: [],
+                autoGroup: createAutoAudience(),
+              }))
+            }
+          >
+            <FormControlLabel
+              value="AutoGroup"
+              control={<Radio size="small" />}
+              label="Auto Group"
+            />
+            <FormControlLabel
+              value="CustomGroup"
+              control={<Radio size="small" />}
+              label="Custom Group"
+            />
+          </RadioGroup>
+          {modeError && (
+            <FormHelperText
+              id="announcement-audience-mode-error"
+              sx={hideModeErrorText ? { position: 'absolute', clipPath: 'inset(50%)' } : undefined}
+            >
+              {modeError}
+            </FormHelperText>
+          )}
+        </FormControl>
+      </ShakingTextField>
 
       {!values.audienceMode && values.audience.length > 0 && (
         <Alert severity="info">
@@ -193,33 +311,56 @@ export default function AudienceSection({
       )}
 
       {isCustom && (
-        <Autocomplete
-          multiple
-          fullWidth
-          loading={groups.isFetching}
-          options={groupOptions}
-          value={groupValues}
-          filterOptions={(options) => options}
-          isOptionEqualToValue={(option, value) => option.value === value.value}
-          getOptionLabel={(option) => option.label}
-          onInputChange={(_, input, reason) => {
-            if (reason === 'input' || reason === 'clear') setSearch(input);
-          }}
-          onChange={(_, next) => setFieldValue('audience', next)}
-          renderInput={(params) => (
-            <TextField
-              {...params}
-              label="Saved groups"
-              size="small"
-              error={groups.isError}
-              helperText={
-                groups.isError
-                  ? 'Could not load saved groups.'
-                  : 'Search groups from Group Management.'
-              }
-            />
-          )}
-        />
+        <ShakingTextField error={Boolean(groupsError)}>
+          <Autocomplete
+            id="announcement-audience-groups"
+            multiple
+            size="small"
+            fullWidth
+            slotProps={{ chip: { variant: 'soft' } }}
+            loading={groups.isFetching}
+            loadingText={
+              skeletonLoading ? (
+                <AnnouncementSkeletonRegion label="Loading saved groups">
+                  <Skeleton aria-hidden width="80%" />
+                  <Skeleton aria-hidden width="65%" />
+                </AnnouncementSkeletonRegion>
+              ) : undefined
+            }
+            options={groupsPending ? [] : groupOptions}
+            value={groupValues}
+            filterOptions={(options) => options}
+            isOptionEqualToValue={(option, value) => option.value === value.value}
+            getOptionLabel={(option) => option.label}
+            onInputChange={(_, input, reason) => {
+              if (reason === 'input' || reason === 'clear') setSearch(input);
+            }}
+            onChange={(_, next) => setFieldValue('audience', next)}
+            onBlur={() => setFieldTouched('audience', true)}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                required
+                name="audience"
+                label="Saved groups"
+                size="small"
+                error={Boolean(groupsError) || groups.isError}
+                helperText={
+                  groupsPending ? (
+                    <Skeleton role="status" aria-label="Loading saved groups" width="60%" />
+                  ) : (
+                    groupsError ||
+                    (groups.isError
+                      ? 'Could not load saved groups.'
+                      : showFieldGuidance
+                        ? 'Search groups from Group Management.'
+                        : undefined)
+                  )
+                }
+              />
+            )}
+          />
+        </ShakingTextField>
       )}
 
       {isAuto && (
@@ -229,88 +370,56 @@ export default function AudienceSection({
               Incompatible filters from this draft were cleared. Review the audience before saving.
             </Alert>
           )}
+          {!scopePending && hierarchy.isError && (
+            <Alert severity="error">Could not load the academic scope.</Alert>
+          )}
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <Autocomplete
-                multiple
-                options={roles}
-                value={auto.roles}
-                onChange={(_, next) =>
-                  setFieldValue(
-                    'autoGroup',
-                    clearDisabledAutoAudienceScope({
-                      ...auto,
-                      roles: next,
-                      staffType: next.includes('Staff') ? auto.staffType : 'All',
-                    })
-                  )
-                }
-                renderValue={(selected, getItemProps) =>
-                  selected.map((role, index) => {
-                    const { key, ...props } = getItemProps({ index });
-                    return <Chip key={key} {...props} label={role} size="small" />;
-                  })
-                }
-                renderInput={(params) => <TextField {...params} label="Recipients" size="small" />}
-              />
-            </Grid>
-            {auto.roles.includes('Staff') && (
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  select
-                  fullWidth
+              <ShakingTextField error={Boolean(recipientsError)}>
+                <Autocomplete
+                  id="announcement-audience-recipients"
+                  multiple
                   size="small"
-                  label="Staff type"
-                  value={auto.staffType}
-                  onChange={(event) =>
+                  fullWidth
+                  options={roles}
+                  slotProps={{ chip: { variant: 'soft' } }}
+                  value={auto.roles}
+                  onBlur={() => setFieldTouched('autoGroup.roles', true)}
+                  onChange={(_, next) =>
                     setFieldValue(
-                      'autoGroup.staffType',
-                      event.target.value as AnnouncementStaffType
+                      'autoGroup',
+                      clearDisabledAutoAudienceScope({
+                        ...auto,
+                        roles: next,
+                        staffType: next.includes('Staff') ? auto.staffType : 'All',
+                      })
                     )
                   }
-                >
-                  <MenuItem value="All">All staff</MenuItem>
-                  <MenuItem value="Teaching">Teaching staff</MenuItem>
-                  <MenuItem value="NonTeaching">Non-teaching staff</MenuItem>
-                </TextField>
-              </Grid>
-            )}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      required
+                      name="autoGroup.roles"
+                      label="Recipients"
+                      size="small"
+                      error={Boolean(recipientsError)}
+                      helperText={recipientsError}
+                    />
+                  )}
+                />
+              </ShakingTextField>
+            </Grid>
+            {boardBesideRecipients && ANNOUNCEMENT_SCOPE_FIELDS.map(renderScopeField)}
+            {staffTypeField}
           </Grid>
-          {hierarchy.isError && <Alert severity="error">Could not load the academic scope.</Alert>}
-          <Grid container spacing={2}>
-            {ANNOUNCEMENT_SCOPE_FIELDS.map((field, index) => {
-              const { label, items } = scopeOptions[field];
-              const reason =
-                scopeControls[field] ??
-                (firstUnavailableParent !== -1 && index > firstUnavailableParent
-                  ? `Choose a valid ${scopeOptions[ANNOUNCEMENT_SCOPE_FIELDS[firstUnavailableParent]].label.toLowerCase()} first.`
-                  : undefined);
-              const noOptions = !items.length && !auto[field].length;
-              const helper =
-                reason ??
-                (!hierarchy.currentData
-                  ? hierarchy.isFetching
-                    ? 'Loading academic options…'
-                    : 'Academic options are unavailable.'
-                  : noOptions
-                    ? 'No options are configured for this selection.'
-                    : undefined);
-              return (
-                <Grid key={field} size={{ xs: 12, sm: 6 }}>
-                  <ScopeSelector
-                    label={label}
-                    items={items}
-                    ids={auto[field]}
-                    disabled={Boolean(reason || !hierarchy.currentData || noOptions)}
-                    helperText={helper}
-                    onChange={(ids) => changeScope(field, ids)}
-                  />
-                </Grid>
-              );
-            })}
-          </Grid>
+          {!boardBesideRecipients && (
+            <Grid container spacing={2}>
+              {ANNOUNCEMENT_SCOPE_FIELDS.map(renderScopeField)}
+            </Grid>
+          )}
         </Stack>
       )}
+      {children}
     </FormSectionCard>
   );
 }

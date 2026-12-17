@@ -10,6 +10,7 @@ import {
   Tooltip,
   Checkbox,
   MenuItem,
+  Skeleton,
   TextField,
   IconButton,
   CircularProgress,
@@ -31,6 +32,7 @@ interface TableToolbarProps {
   showExport: boolean;
   showFullScreen: boolean;
   exportBusy: boolean;
+  exportBusyIndicator?: 'spinner' | 'skeleton';
   onCancelExport?: () => void;
   exportDisabled: boolean;
   exportDisabledReason?: string;
@@ -60,6 +62,7 @@ export const TableToolbar = memo(
     showExport,
     showFullScreen,
     exportBusy,
+    exportBusyIndicator = 'spinner',
     onCancelExport,
     exportDisabled,
     exportDisabledReason,
@@ -226,15 +229,24 @@ export const TableToolbar = memo(
                     size="small"
                     color="inherit"
                     variant="soft"
-                    disabled={exportDisabled}
-                    loading={exportBusy}
-                    startIcon={<Iconify icon="solar:export-bold" width={18} />}
+                    disabled={exportDisabled || (exportBusy && exportBusyIndicator === 'skeleton')}
+                    loading={exportBusy && exportBusyIndicator === 'spinner'}
+                    startIcon={
+                      exportBusy && exportBusyIndicator === 'skeleton' ? undefined : (
+                        <Iconify icon="solar:export-bold" width={18} />
+                      )
+                    }
                     aria-label={exportBusy ? 'Preparing export' : undefined}
+                    aria-busy={(exportBusy && exportBusyIndicator === 'skeleton') || undefined}
                     aria-haspopup="menu"
                     aria-expanded={Boolean(exportAnchor)}
                     onClick={(event) => setExportAnchor(event.currentTarget)}
                   >
-                    {exportLabel}
+                    {exportBusy && exportBusyIndicator === 'skeleton' ? (
+                      <Skeleton aria-hidden variant="rounded" width={89} height={16} />
+                    ) : (
+                      exportLabel
+                    )}
                   </Button>
                 </span>
               </Tooltip>

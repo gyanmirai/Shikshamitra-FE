@@ -12,12 +12,20 @@ export interface NotificationInboxItem {
   readAt: string | null;
   acknowledgedAt: string | null;
   requiresReview?: boolean;
+  hasAnnouncementDocuments?: boolean;
   requiresAcknowledgement?: boolean;
   eventKey?: string | null;
   sourceType?: string | null;
   sourceId?: string | null;
   studentId?: string | null;
   schoolDate?: string | null;
+}
+
+export interface AnnouncementNotificationDocument {
+  index: number;
+  name: string;
+  contentType?: string;
+  sizeInBytes?: number;
 }
 
 export interface NotificationStudentRecord {
@@ -103,6 +111,22 @@ export const notificationSelfApi = api.enhanceEndpoints({ addTagTypes: [inboxTag
       }),
       keepUnusedDataFor: 0,
     }),
+    personalNotificationAnnouncementDocuments: builder.query<AnnouncementNotificationDocument[], OwnedInboxItem>({
+      query: ({ owner, id }) => ({
+        url: `${root}/inbox/${encodeURIComponent(id)}/announcement-documents`,
+        cache: 'no-store',
+        expectedSessionOwner: owner,
+      }),
+      keepUnusedDataFor: 0,
+    }),
+    downloadPersonalNotificationAnnouncementDocument: builder.mutation<Blob, OwnedInboxItem & { index: number }>({
+      query: ({ owner, id, index }) => ({
+        url: `${root}/inbox/${encodeURIComponent(id)}/announcement-documents/${index}`,
+        cache: 'no-store',
+        expectedSessionOwner: owner,
+        responseHandler: (response) => response.ok ? response.blob() : response.json(),
+      }),
+    }),
     downloadPersonalNotificationReceipt: builder.mutation<Blob, {
       owner: string; studentId: string; academicYearId: string; receiptId: string;
     }>({
@@ -144,6 +168,8 @@ export const {
   usePersonalNotificationUnreadCountQuery,
   usePersonalNotificationStudentRecordQuery,
   usePersonalNotificationFinanceRecordQuery,
+  usePersonalNotificationAnnouncementDocumentsQuery,
+  useDownloadPersonalNotificationAnnouncementDocumentMutation,
   useDownloadPersonalNotificationReceiptMutation,
   useChangePersonalNotificationItemMutation,
   usePersonalNotificationPreferencesQuery,

@@ -154,7 +154,7 @@ it('offers the class default action only for published structures in the editabl
 
 it('shows a star before the published status and only allows replacing the default', () => {
   state.records = [
-    { id: 'default', name: 'General fees', status: 0, isClassDefault: true, feeHeads: [] },
+    { id: 'default', name: 'General fees', status: 0, isClassDefault: true, feeHeads: [], revisionNumber: 2 },
     { id: 'other', name: 'Activity fees', status: 0, feeHeads: [] },
   ];
   render(ui());
@@ -165,7 +165,8 @@ it('shows a star before the published status and only allows replacing the defau
   expect(status).toBeVisible();
   expect(star).toBeVisible();
   expect(status.previousElementSibling?.contains(star)).toBe(true);
-  expect(defaultRow).toHaveAccessibleDescription('Class default fee structure Published');
+  expect(within(defaultRow).getByText('v2')).toBeVisible();
+  expect(defaultRow).toHaveAccessibleDescription('Class default fee structure Published v2');
   expect(within(defaultRow).queryByText('Default')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Clear class default' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Set as class default' })).not.toBeInTheDocument();
@@ -383,7 +384,7 @@ it('shows the sidebar skeleton while the first class request is pending', () => 
   ).toBeVisible();
   expect(screen.queryByText('No fee structures')).toBeNull();
   expect(screen.getByRole('button', { name: 'Copy Structure' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'Structure' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Add Structure' })).toBeDisabled();
 });
 
 it('opens a draft from the empty class workspace', () => {
@@ -398,7 +399,7 @@ it('opens a draft from the empty class workspace', () => {
 it('keeps creation disabled until the selected structure data is present', () => {
   state.records = [{ id: 'summary', name: 'Saved fees', status: 1 }];
   const view = render(ui());
-  const add = screen.getByRole('button', { name: 'Structure' });
+  const add = screen.getByRole('button', { name: 'Add Structure' });
   expect(add).toBeDisabled();
   state.detail = { id: 'summary', name: 'Saved fees', feeHeads: [] };
   view.rerender(ui());
@@ -459,7 +460,7 @@ it('does not prompt for clean, saved or currently selected structures', () => {
 
 it('removes an unsaved new structure only after confirming discard', () => {
   setup();
-  fireEvent.click(screen.getByRole('button', { name: 'Structure' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add Structure' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Draft name' }), {
     target: { value: 'Never saved' },
   });
@@ -474,7 +475,7 @@ it('also guards structure creation so a dirty editor cannot be bypassed', () => 
   fireEvent.change(screen.getByRole('textbox', { name: 'Draft name' }), {
     target: { value: 'Unsaved fees' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Structure' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add Structure' }));
   expect(screen.getByRole('dialog', { name: 'Discard Unsaved Changes?' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
   expect(screen.getByRole('textbox', { name: 'Draft name' })).toHaveValue('');
@@ -584,7 +585,7 @@ it('filters structures without losing edits and clears the filter when adding a 
   expect(screen.getByRole('textbox', { name: 'Draft name' })).toHaveValue('Updated general fees');
   fireEvent.change(search, { target: { value: 'no matching structure' } });
   expect(screen.getByText('No structures match your search.')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Structure' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add Structure' }));
   fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
   expect(search).toHaveValue('');
   const newStructure = navigation.getByRole('button', { name: /New fee structure/ });
@@ -597,7 +598,7 @@ it('filters structures without losing edits and clears the filter when adding a 
 
 it('selects a new local draft and preserves its saved name after visiting another structure', () => {
   setup();
-  fireEvent.click(screen.getByRole('button', { name: 'Structure' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add Structure' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Draft name' }), {
     target: { value: 'Bus fees' },
   });
@@ -614,17 +615,17 @@ it('locks structure navigation and creation while a save is running', () => {
     'aria-disabled',
     'true'
   );
-  expect(screen.getByRole('button', { name: 'Structure' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Add Structure' })).toBeDisabled();
 });
 
 it('does not offer structure creation without its permission', () => {
   setup(false);
-  expect(screen.queryByRole('button', { name: 'Structure' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Add Structure' })).toBeNull();
 });
 
 it('keeps a new editor mounted and selected after saving and list refetch', () => {
   const view = setup();
-  fireEvent.click(screen.getByRole('button', { name: 'Structure' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add Structure' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Draft name' }), {
     target: { value: 'New fees' },
   });

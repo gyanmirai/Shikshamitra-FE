@@ -64,6 +64,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
   onExport,
   exportFormats = ['excel', 'pdf'],
   exportBusy = false,
+  exportBusyIndicator = 'spinner',
   exportDisabled = false,
   showColumns,
   showExport,
@@ -567,6 +568,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
               showFullScreen={showFullScreen ?? isFilter}
               exportFormats={exportFormats}
               exportBusy={exportBusy || preparingExport}
+              exportBusyIndicator={exportBusyIndicator}
               onCancelExport={
                 preparingExport && onExport ? () => exportController.current?.abort() : undefined
               }
@@ -1039,6 +1041,7 @@ const CustomizableTable: React.FC<ICustomizableTableProps> = ({
       onExport,
       exportFormats,
       exportBusy,
+      exportBusyIndicator,
       exportDisabled,
       preparingExport,
       incompleteExport,

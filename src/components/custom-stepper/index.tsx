@@ -364,6 +364,7 @@ interface CustomStepperWithFormikProps {
   finalButtonLabel?: React.ReactNode;
   loadingLabel?: string;
   footerPlacement?: 'outside' | 'content';
+  groupFooterActions?: boolean;
   handleNext: (
     isLastStep: boolean,
     value: any,
@@ -607,6 +608,7 @@ export const CustomStepperWithFormik: React.FC<CustomStepperWithFormikProps> = (
   progressDensity = 'standard',
   viewMode = 'horizontal', // Default to horizontal
   footerPlacement = 'outside',
+  groupFooterActions = false,
 }) => {
   const isMobile = useResponsive('down', 'lg');
   const [isBackClick, setIsBackClick] = useState(false);
@@ -893,9 +895,9 @@ export const CustomStepperWithFormik: React.FC<CustomStepperWithFormikProps> = (
     <Box
       sx={{
         display: 'flex',
-        justifyContent: 'space-between',
+        justifyContent: groupFooterActions ? 'flex-end' : 'space-between',
         flexWrap: 'wrap',
-        gap: 1,
+        gap: groupFooterActions ? 1.5 : 1,
         position: 'sticky',
         bottom: 0,
         flexShrink: footerPlacement === 'content' ? 0 : undefined,
@@ -920,7 +922,13 @@ export const CustomStepperWithFormik: React.FC<CustomStepperWithFormikProps> = (
       >
         {activeStep === 0 && onCancel ? 'Cancel' : 'Back'}
       </Button>
-      <Box display="flex" flexWrap="wrap" justifyContent="flex-end" gap={1} sx={{ ml: 'auto' }}>
+      <Box
+        display="flex"
+        flexWrap="wrap"
+        justifyContent="flex-end"
+        gap={groupFooterActions ? 1.5 : 1}
+        sx={{ ml: groupFooterActions ? 0 : 'auto' }}
+      >
         {showSaveButton && <Button {...mergedSaveButtonProps}>{saveButtonLabel}</Button>}
         {(showFinalButton || activeStep !== steps.length - 1) && (
           <Button {...mergedSaveAndNextButtonProps}>

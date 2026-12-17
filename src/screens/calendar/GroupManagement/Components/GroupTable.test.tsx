@@ -20,8 +20,8 @@ const ruleBased = {
   employeeFilters: [],
 };
 const groups: IGroup[] = [
-  { id: 'choir', name: 'Choir', studentCount: 2 },
-  { id: 'sports', name: 'Sports', studentCount: 10 },
+  { id: 'choir', name: 'Choir', studentCount: 2, canDelete: false },
+  { id: 'sports', name: 'Sports', studentCount: 10, canDelete: true },
 ].map((group) => ({
   ...group,
   description: '',
@@ -53,18 +53,29 @@ const renderGroups = (overrides: Partial<ComponentProps<typeof GroupTable>> = {}
   return actions;
 };
 
-it('shows View and Edit directly and opens Delete from the row menu', async () => {
-  const actions = renderGroups();
-  const row = within(screen.getByRole('row', { name: /Choir/ }));
+it('shows skeleton rows while refreshing saved groups', () => {
+  renderGroups({ isRefreshing: true });
 
-  fireEvent.click(row.getByRole('button', { name: 'View Choir' }));
+  expect(screen.queryByRole('progressbar', { name: 'Refreshing Audience groups' })).not.toBeInTheDocument();
+  expect(screen.getByRole('table', { name: 'Audience groups table' })).toHaveAttribute('aria-busy', 'true');
+  expect(screen.queryByRole('rowheader', { name: 'Choir' })).not.toBeInTheDocument();
+});
+
+it('disables delete on a group in use and leaves unused groups deletable', () => {
+  const actions = renderGroups();
+  const choir = screen.getByRole('row', { name: 'View Choir' });
+  const row = within(choir);
+
+  fireEvent.click(choir);
   fireEvent.click(row.getByRole('button', { name: 'Edit Choir' }));
   expect(actions.onView).toHaveBeenCalledWith(groups[0]);
   expect(actions.onEdit).toHaveBeenCalledWith(groups[0]);
-  expect(row.queryByRole('button', { name: 'Delete Choir' })).not.toBeInTheDocument();
-  fireEvent.click(row.getByRole('button', { name: 'More actions for Choir' }));
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete Choir' }));
-  expect(actions.onDelete).toHaveBeenCalledWith(groups[0]);
+  const usedDelete = row.getByRole('button', { name: 'Delete Choir' });
+  expect(usedDelete).toBeDisabled();
+  fireEvent.click(usedDelete);
+  expect(actions.onDelete).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Sports' }));
+  expect(actions.onDelete).toHaveBeenCalledWith(groups[1]);
 });
 
 it('compares audience counts numerically and clears the criterion', async () => {
@@ -97,4 +108,13 @@ it('offers server pagination without filtering an individual page in the browser
   expect(screen.getByRole('button', { name: 'Export page' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
   expect(onServerPagination).toHaveBeenCalledWith(2, 10);
+});
+
+it('uses the configured export label for server-paged groups', () => {
+  renderGroups({
+    exportLabel: 'Export',
+    serverPagination: { page: 0, rowsPerPage: 10, totalCount: 22, onServerPagination: vi.fn() },
+  });
+
+  expect(screen.getByRole('button', { name: 'Export' })).toBeVisible();
 });

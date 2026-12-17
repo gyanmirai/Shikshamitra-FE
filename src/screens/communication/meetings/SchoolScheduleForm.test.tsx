@@ -1,15 +1,59 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { Provider } from 'react-redux';
+import '@testing-library/jest-dom/vitest';
+import { it, vi, expect, describe, afterEach } from 'vitest';
+import { configureStore } from '@reduxjs/toolkit';
+import { ThemeProvider } from '@mui/material/styles';
+import { createTheme } from 'src/theme/create-theme';
+import { defaultSettings } from 'src/components/settings';
+import confirmPopup from 'src/redux/confirmPopup/confirmPopupSlice';
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
+import { LocalizationProvider } from 'src/components/Localization-provider/localization-provider';
 
 import SchoolScheduleForm from './SchoolScheduleForm';
 
+vi.mock('../hooks/use-communication-year-guard', () => ({
+  useCommunicationYearGuard: () => null,
+}));
+
+const theme = createTheme(defaultSettings);
+let emailEnabled = false;
+
+afterEach(() => {
+  emailEnabled = false;
+});
+
+const renderForm = () =>
+  render(
+    <Provider store={configureStore({ reducer: { confirmPopup } })}>
+      <ThemeProvider theme={theme}>
+        <LocalizationProvider>
+          <SchoolScheduleForm
+            yearId="year-id"
+            dateRange={{ minDate: '2026-04-01', maxDate: '2027-03-31' }}
+            onClose={vi.fn()}
+            onSaved={vi.fn()}
+          />
+        </LocalizationProvider>
+      </ThemeProvider>
+    </Provider>
+  );
+
+async function pick(label: string | RegExp, option: string) {
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: label }));
+  fireEvent.click(await screen.findByRole('option', { name: option }));
+}
+
 vi.mock('src/redux/communication/schoolScheduleApi', () => ({
-  useGetScheduleCategoriesQuery: () => ({
-    currentData: [{ id: 'category', name: 'Staff activity' }],
+  useGetScheduleCategoriesQuery: (args: { kind?: string }) => ({
+    currentData: args.kind
+      ? [
+          { id: 'category', name: 'Staff activity', isDefault: false },
+          { id: `${args.kind}-default`, name: `Default ${args.kind} category`, isDefault: true },
+        ]
+      : undefined,
   }),
   useGetSchoolScheduleRoomsQuery: () => ({}),
   useGetSchoolScheduleStaffQuery: () => ({}),
-  useSuggestSchoolScheduleMutation: () => [vi.fn(), {}],
   usePreviewSchoolScheduleMutation: () => [vi.fn(), {}],
   useSaveSchoolScheduleMutation: () => [vi.fn(), {}],
   useUploadScheduleAttachmentMutation: () => [vi.fn(), {}],
@@ -25,54 +69,123 @@ vi.mock('src/redux/communication/setting/notificationChannelSettingsApi', () => 
     currentData: [
       { id: '1', label: 'SMS' },
       { id: '3', label: 'In-App' },
+      ...(emailEnabled ? [{ id: '2', label: 'Email' }] : []),
     ],
   }),
 }));
 
 describe('Meeting and event form', () => {
+  it.each(['Meeting', 'Event'])('allows Email to be selected for %s when enabled', async (kind) => {
+    emailEnabled = true;
+    renderForm();
+    await pick(/^Type/, kind);
+    const email = screen.getByRole('checkbox', { name: 'Email' });
+
+    fireEvent.click(email);
+
+    expect(email).toBeChecked();
+  });
+
   it.each(['Meeting', 'Event'])('offers the saved notification channels for %s', async (kind) => {
-    render(<SchoolScheduleForm yearId="year-id" onClose={vi.fn()} onSaved={vi.fn()} />);
+    renderForm();
     fireEvent.mouseDown(screen.getByRole('combobox', { name: /^Type/ }));
     fireEvent.click(await screen.findByRole('option', { name: kind }));
-    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Notification channels' }), {
-      key: 'ArrowDown',
-    });
-
-    expect(await screen.findByRole('option', { name: 'SMS' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'In-App' })).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 'WhatsApp' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 'Email' })).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: new RegExp(`^${kind} type`) })).toHaveTextContent(
+      `Default ${kind} category`
+    );
+    expect(screen.getByRole('checkbox', { name: 'SMS' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'In-App' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 2 }).at(-1)).toHaveTextContent('Channels');
+    expect(screen.queryByRole('checkbox', { name: 'WhatsApp' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Email' })).not.toBeInTheDocument();
   });
 
   it('starts with Type and opens the shared audience and recurrence after choosing Meeting', async () => {
-    render(<SchoolScheduleForm yearId="year-id" onClose={vi.fn()} onSaved={vi.fn()} />);
+    renderForm();
     expect(screen.getByRole('combobox', { name: /^Type/ })).toBeInTheDocument();
     expect(screen.queryByLabelText('Title')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Repeat' })).not.toBeInTheDocument();
     fireEvent.mouseDown(screen.getByRole('combobox', { name: /^Type/ }));
     fireEvent.click(await screen.findByRole('option', { name: 'Meeting' }));
-    expect(screen.getByLabelText('Agenda')).toBeInTheDocument();
+    const meetingType = screen.getByRole('combobox', { name: /^Meeting type/ });
+    fireEvent.mouseDown(meetingType);
+    fireEvent.click(await screen.findByRole('option', { name: 'Staff activity' }));
+    expect(meetingType).toHaveTextContent('Staff activity');
+    expect(
+      await screen.findByRole('textbox', { name: 'Description and agenda' })
+    ).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Auto Group' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Custom Group' })).toBeInTheDocument();
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Repeat' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Custom' }));
-    expect(screen.getByLabelText('Repeat every')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Monday' })).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Repeat ends' })).toBeInTheDocument();
+    await pick('Repeat', 'Repeat');
+    await pick(/^Repeat frequency/, 'Custom');
+    expect(screen.getByRole('dialog', { name: 'Repeat Settings' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Repeat every/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Monday' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /^Repeat ends/ })).toBeInTheDocument();
   });
 
-  it('shows the programme and event registration fields for Event', async () => {
-    render(<SchoolScheduleForm yearId="year-id" onClose={vi.fn()} onSaved={vi.fn()} />);
+  it('uses the same audience and shows a single event message editor', async () => {
+    renderForm();
     fireEvent.mouseDown(screen.getByRole('combobox', { name: /^Type/ }));
     fireEvent.click(await screen.findByRole('option', { name: 'Event' }));
-    expect(screen.getByLabelText('Programme and arrival information')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Agenda')).not.toBeInTheDocument();
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Response' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Registration' }));
-    expect(screen.getByLabelText('Capacity per occurrence')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Maximum guests per invitee')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Collect guest count' }));
-    expect(screen.getByLabelText('Maximum guests per invitee')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('textbox', { name: 'Description and programme' })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Auto Group' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Custom Group' })).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(/Co-organizers|Find people|Time zone|Response|Show as|Reminders/)
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['Daily', true, false],
+    ['Every weekday (Mon–Fri)', false, false],
+    ['Weekly', true, true],
+    ['Monthly', true, false],
+    ['Yearly', false, false],
+  ])('shows the fields that apply to %s', async (frequency, interval, days) => {
+    renderForm();
+    await pick(/^Type/, 'Meeting');
+    await pick('Repeat', 'Repeat');
+    await pick(/^Repeat frequency/, frequency);
+    const dialog = within(screen.getByRole('dialog', { name: 'Repeat Settings' }));
+    expect(Boolean(dialog.queryByLabelText(/Repeat every/))).toBe(interval);
+    expect(Boolean(dialog.queryByRole('button', { name: 'Monday' }))).toBe(days);
+    if (frequency === 'Monthly' || frequency === 'Yearly')
+      expect(dialog.getByRole('radio', { name: 'On the start date' })).toBeInTheDocument();
+  });
+
+  it('shows required errors together and clears recipient and title errors when corrected', async () => {
+    renderForm();
+    await pick(/^Type/, 'Meeting');
+    fireEvent.click(screen.getByRole('radio', { name: 'Auto Group' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review & schedule' }));
+    [
+      'Enter a title.',
+      'Choose at least one recipient type.',
+      'Choose a meeting date.',
+      'Choose a start time.',
+      'Choose an end time.',
+      'Enter a venue.',
+      'Select at least one delivery channel.',
+    ].forEach((text) => {
+      expect(screen.getByText(text)).toBeVisible();
+    });
+    expect(screen.queryByText('Select at least one recipient type.')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: /^Title/ }), {
+      target: { value: 'Staff check-in' },
+    });
+    fireEvent.keyDown(screen.getByRole('combobox', { name: /^Recipients/ }), { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByRole('option', { name: 'Staff' }));
+    await waitFor(() => {
+      expect(screen.queryByText('Enter a title.')).not.toBeInTheDocument();
+      expect(screen.queryByText('Choose at least one recipient type.')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Enter a venue.')).toBeVisible();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'In-App' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Select at least one delivery channel.')).not.toBeInTheDocument()
+    );
   });
 });
-import '@testing-library/jest-dom/vitest';

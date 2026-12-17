@@ -1,15 +1,19 @@
-import type { RootState } from 'src/redux/store';
+import type { RootState, AppDispatch } from 'src/redux/store';
+import type { AnnouncementWorklistQuery } from 'src/redux/communication/announcement/schoolWiseAnnouncement';
 
 import { useState, useCallback } from 'react';
+import { skipToken } from '@reduxjs/toolkit/query';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useDispatch, useSelector } from 'react-redux';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
+import { AnnouncementStatus } from 'src/enums/communication_announcement_status_type';
 import {
-  useGetAnnouncementsQuery,
+  useGetAnnouncementWorklistQuery,
   schoolWiseAnnouncementApi,
   useDeleteAnnouncementMutation,
+  useRemoveAnnouncementMutation,
   usePublishAnnouncementMutation,
 } from 'src/redux/communication/announcement/schoolWiseAnnouncement';
 
@@ -17,8 +21,10 @@ import type { ISchoolWiseAnnouncement } from '../type';
 
 // ----------------------------------------------------------------------
 
-export const useAnnouncementLogic = () => {
-  const dispatch = useDispatch();
+export const useAnnouncementLogic = (
+  listCriteria: Omit<AnnouncementWorklistQuery, 'academicYearId'>
+) => {
+  const dispatch = useDispatch<AppDispatch>();
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
   const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
   const { confirmWithUndo } = useConfirmWithUndo();
@@ -42,12 +48,26 @@ export const useAnnouncementLogic = () => {
   const deleteDialog = useBoolean();
 
   // -- API Queries & Mutations --
+  const listQuery = academicYearId ? { ...listCriteria, academicYearId } : skipToken;
+  const { hasUpcomingChanges } =
+    schoolWiseAnnouncementApi.endpoints.getAnnouncementWorklist.useQueryState(listQuery, {
+      selectFromResult: ({ currentData }) => ({
+        hasUpcomingChanges: Boolean(currentData?.counts.Scheduled || currentData?.counts.Delivered),
+      }),
+    });
   const {
     currentData: announcementData,
-    isFetching: isLoading,
+    data: previousAnnouncementData,
+    isFetching,
     error: announcementError,
     refetch,
-  } = useGetAnnouncementsQuery({ academicYearId }, { skip: !academicYearId });
+  } = useGetAnnouncementWorklistQuery(listQuery, {
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+    pollingInterval: hasUpcomingChanges && !open && !viewDialog.value ? 15_000 : 0,
+    skipPollingIfUnfocused: true,
+  });
 
   const [deleteAnnouncement, { isLoading: isDeleteLoading }] = useQueryAndMutation({
     type: 'mutation',
@@ -57,6 +77,15 @@ export const useAnnouncementLogic = () => {
   const [publishAnnouncement, { isLoading: isPublishLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: usePublishAnnouncementMutation,
+  });
+  const [submitRemoval] = useQueryAndMutation({
+    type: 'mutation',
+    currentQueryAndMutation: useRemoveAnnouncementMutation,
+    popupConfig: {
+      success: true,
+      successMessage: 'Announcement removed',
+      errorMessage: 'Could not remove the announcement',
+    },
   });
 
   // -- Handlers --
@@ -73,6 +102,7 @@ export const useAnnouncementLogic = () => {
         setTimeout(() => {
           setEditingAnnouncement(null);
           setOpen(false);
+          deleteDialog.onFalse();
           publishModal.onFalse();
           confirmDialog.onFalse();
           setPublishingAnnouncement(null);
@@ -87,7 +117,7 @@ export const useAnnouncementLogic = () => {
         resetState();
       }
     },
-    [confirmDialog, dispatch, isChanges, publishModal]
+    [confirmDialog, deleteDialog, dispatch, isChanges, publishModal]
   );
 
   const handleEdit = useCallback((row: ISchoolWiseAnnouncement) => {
@@ -98,10 +128,6 @@ export const useAnnouncementLogic = () => {
   const handleCreate = useCallback(() => {
     setOpen(true);
     setEditingAnnouncement(null);
-  }, []);
-
-  const handleSwitchChange = useCallback((row: ISchoolWiseAnnouncement) => {
-    setEditingAnnouncement(row);
   }, []);
 
   const handleDeleteClick = useCallback(
@@ -148,27 +174,32 @@ export const useAnnouncementLogic = () => {
 
   // -- Action Commit Handlers --
 
+  const removeFromWorklist = useCallback(
+    (item: ISchoolWiseAnnouncement, movedToDeleted = false) =>
+      schoolWiseAnnouncementApi.util.updateQueryData(
+        'getAnnouncementWorklist',
+        listQuery as AnnouncementWorklistQuery,
+        (draft) => {
+          const index = draft.items.findIndex((row) => row.id === item.id);
+          if (index < 0) return;
+          const status = AnnouncementStatus[draft.items[index].status];
+          draft.items.splice(index, 1);
+          draft.totalCount -= 1;
+          draft.counts.All = Math.max(0, (draft.counts.All ?? 0) - 1);
+          draft.counts[status] = Math.max(0, (draft.counts[status] ?? 0) - 1);
+          if (movedToDeleted) draft.counts.Deleted = (draft.counts.Deleted ?? 0) + 1;
+        }
+      ),
+    [listQuery]
+  );
+
   const handleDeleteCommit = useCallback(async () => {
-    if (!editingAnnouncement) return;
+    if (!editingAnnouncement || !academicYearId) return;
 
     confirmWithUndo({
       item: editingAnnouncement,
-      onOptimisticRemove: (dispatchFn, setDeleteIndex) =>
-        dispatchFn(
-          schoolWiseAnnouncementApi.util.updateQueryData(
-            'getAnnouncements',
-            { academicYearId },
-            (draft: any) => {
-              const index = draft.items?.findIndex((b: any) => b.id === editingAnnouncement?.id);
-              setDeleteIndex(index);
-              if (index !== -1) {
-                draft.items.splice(index, 1);
-                draft.data = draft.items;
-              }
-            }
-          )
-        ),
-      onUndoRestore: (dispatchFn, index) => refetch(),
+      onOptimisticRemove: (dispatchFn) => dispatchFn(removeFromWorklist(editingAnnouncement)),
+      onUndoRestore: () => refetch(),
       onCommit: () => deleteAnnouncement({ id: editingAnnouncement.id, academicYearId }),
     });
     deleteDialog.onFalse();
@@ -180,30 +211,18 @@ export const useAnnouncementLogic = () => {
     deleteDialog,
     editingAnnouncement,
     refetch,
+    removeFromWorklist,
   ]);
 
   const handlePublishCommit = useCallback(async () => {
-    if (!publishingAnnouncement) return;
+    if (!publishingAnnouncement || !academicYearId) return;
 
     confirmWithUndo({
       item: publishingAnnouncement,
-      onOptimisticRemove: (dispatchFn, setDeleteIndex) =>
-        dispatchFn(
-          schoolWiseAnnouncementApi.util.updateQueryData(
-            'getAnnouncements',
-            { academicYearId },
-            (draft: any) => {
-              const index = draft.items?.findIndex((b: any) => b.id === publishingAnnouncement?.id);
-              setDeleteIndex(index);
-              if (index !== -1) {
-                draft.items.splice(index, 1);
-                draft.data = draft.items;
-              }
-            }
-          )
-        ),
-      onUndoRestore: (dispatchFn, index) => refetch(),
-      onCommit: () => publishAnnouncement({ id: publishingAnnouncement.id, academicYearId }),
+      onOptimisticRemove: (dispatchFn) => dispatchFn(removeFromWorklist(publishingAnnouncement)),
+      onUndoRestore: () => refetch(),
+      onCommit: () =>
+        publishAnnouncement({ id: publishingAnnouncement.id, academicYearId, publishNow: true }),
     });
     publishModal.onFalse();
     setPublishingAnnouncement(null);
@@ -214,7 +233,26 @@ export const useAnnouncementLogic = () => {
     publishModal,
     publishingAnnouncement,
     refetch,
+    removeFromWorklist,
   ]);
+
+  const handleRemoveCommit = useCallback(
+    async (reason: string) => {
+      if (!removeAnnouncement || !academicYearId) return;
+      const result = await submitRemoval({ id: removeAnnouncement.id, academicYearId, reason });
+      if ('error' in result) return;
+      dispatch(removeFromWorklist(removeAnnouncement, true));
+      handleCloseDialog(null, true);
+    },
+    [
+      academicYearId,
+      dispatch,
+      handleCloseDialog,
+      removeAnnouncement,
+      removeFromWorklist,
+      submitRemoval,
+    ]
+  );
 
   return {
     state: {
@@ -224,8 +262,9 @@ export const useAnnouncementLogic = () => {
       removeAnnouncement,
       publishingAnnouncement,
       announcementData,
+      previousAnnouncementData,
       announcementError,
-      isLoading,
+      isLoading: isFetching,
       isDeleteLoading,
       isPublishLoading,
     },
@@ -239,7 +278,6 @@ export const useAnnouncementLogic = () => {
       handleCloseDialog,
       handleEdit,
       handleCreate,
-      handleSwitchChange,
       handleDeleteClick,
       handleRemoveClick,
       handleViewClick,
@@ -247,9 +285,9 @@ export const useAnnouncementLogic = () => {
       handleBackToDashboard,
       handleViewBack,
       handleDeleteCommit,
+      handleRemoveCommit,
       handlePublishCommit,
-      refetchAnnouncements: refetch,
-      setOpen, // Expose setOpen for AnnouncementTable
+      refetchAnnouncements: academicYearId ? refetch : undefined,
     },
   };
 };

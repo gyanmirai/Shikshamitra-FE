@@ -6,6 +6,19 @@ import { actionMatrixRows } from 'src/screens/security/role/permission-matrix-mo
 
 import communicationModule, { communicationPermissions } from './comminication-menu';
 
+it('omits Notification, History and Inbox from Communication and Security navigation', () => {
+  const sidebar = communicationModule[communicationPath][0].items;
+  const security = fullSecurityNavData()
+    .flatMap((group) => group.items)
+    .find((item) => item.title === 'Communication');
+
+  expect(security?.submodule).toBeDefined();
+  const titles = [...sidebar, ...(security?.submodule ?? [])].map((item) => item.title);
+  for (const title of ['Notification', 'History', 'Inbox']) {
+    expect(titles).not.toContain(title);
+  }
+});
+
 describe('Communication settings navigation permissions', () => {
   it('lists Notification Channels alongside the existing catalog settings', () => {
     const settings = communicationModule[communicationPath][0].items.find(
@@ -15,9 +28,8 @@ describe('Communication settings navigation permissions', () => {
     expect(settings?.children?.map((entry) => entry.title)).toEqual([
       'Announcement Type',
       'Event Type',
-      'Holiday Type',
+      'Meeting Type',
       'Notification Channels',
-      'Priority',
     ]);
   });
 
@@ -37,9 +49,8 @@ describe('Communication settings navigation permissions', () => {
   it.each([
     ['Announcement Type', 'AnnouncementType'],
     ['Event Type', 'EventType'],
-    ['Holiday Type', 'HolidayType'],
+    ['Meeting Type', 'MeetingType'],
     ['Notification Channels', 'ProviderSettings'],
-    ['Priority', 'Priority'],
   ])('uses the %s View permission and both navigation ancestors', (title, scope) => {
     const entries = communicationModule[communicationPath][0].items;
     const settings = entries.find((entry) => entry.title === 'Settings');
@@ -75,9 +86,9 @@ describe('Communication settings navigation permissions', () => {
   });
 
   it('exposes independent View, Add/Update and Delete actions in Security', () => {
-    const features = ['AnnouncementType', 'EventType', 'HolidayType', 'Priority'];
+    const features = ['AnnouncementType', 'EventType', 'MeetingType'];
     const actions = ['View', 'Add', 'Delete'];
-    const permissions = features.flatMap((feature) =>
+    const permissions = [...features, 'Priority'].flatMap((feature) =>
       actions.map((action) => ({
         name: `Communication.Settings.${feature}.${action}`,
         displayName: action,
@@ -99,8 +110,7 @@ describe('Communication settings navigation permissions', () => {
     expect(rows.map((row) => row.title)).toEqual([
       'Announcement Type',
       'Event Type',
-      'Holiday Type',
-      'Priority',
+      'Meeting Type',
     ]);
     rows.forEach((row, index) => {
       expect(row.actions.map(({ label }) => label)).toEqual(['View', 'Add/Update', 'Delete']);

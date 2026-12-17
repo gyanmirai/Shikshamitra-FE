@@ -1,9 +1,9 @@
-import { communicationType, calendarModuleType } from 'src/redux/tagTypes';
+import { communicationType, calendarModuleType, meetingTypeOptionsType } from 'src/redux/tagTypes';
 
 import { communicationApi } from '../communicationApi';
 
 export type CommunicationSettingKind =
-  'announcement-types' | 'event-types' | 'holiday-types' | 'priorities';
+  'announcement-types' | 'event-types' | 'meeting-types';
 
 export type CommunicationSettingStatus = 'active' | 'archived' | 'all';
 export type PriorityBadgeColor = 'neutral' | 'blue' | 'green' | 'amber' | 'red';
@@ -25,7 +25,6 @@ export interface CommunicationSetting {
   description?: string | null;
   isActive: boolean;
   isDefault: boolean;
-  badgeColor?: PriorityBadgeColor | null;
   canDelete: boolean;
   deleteBlockedReason?: string | null;
 }
@@ -41,7 +40,6 @@ interface ListArgs {
 export interface CommunicationSettingInput {
   name: string;
   description: string | null;
-  badgeColor?: PriorityBadgeColor | null;
 }
 
 interface RecordArgs {
@@ -55,13 +53,11 @@ const recordUrl = ({ kind, id }: RecordArgs) => `${listUrl(kind)}/${encodeURICom
 const optionTags = {
   'announcement-types': communicationType.announcementTypeOptions,
   'event-types': communicationType.eventTypeOptions,
-  'holiday-types': communicationType.holidayTypeOptions,
-  priorities: communicationType.importanceLevelOptions,
+  'meeting-types': meetingTypeOptionsType.meetingTypeOptions,
 } as const;
 
 function tagsForSetting(kind: CommunicationSettingKind) {
-  if (kind === 'holiday-types') return [optionTags[kind], calendarModuleType.holidayType];
-  if (kind === 'event-types') return [optionTags[kind], calendarModuleType.eventTypeOptions];
+  if (kind === 'meeting-types') return [optionTags[kind], calendarModuleType.eventTypeOptions];
   return [optionTags[kind]];
 }
 
@@ -80,7 +76,7 @@ export const communicationCatalogSettingsApi = communicationApi.injectEndpoints(
     }),
     createCommunicationSetting: builder.mutation<
       CommunicationSetting,
-      { kind: CommunicationSettingKind; data: CommunicationSettingInput & { isActive: boolean } }
+      { kind: CommunicationSettingKind; data: CommunicationSettingInput }
     >({
       query: ({ kind, data }) => ({ url: listUrl(kind), method: 'POST', data }),
       invalidatesTags: (_result, error, { kind }) => (error ? [] : tagsForSetting(kind)),
@@ -98,6 +94,7 @@ export const communicationCatalogSettingsApi = communicationApi.injectEndpoints(
         (
           | { action: 'archive'; reason?: string }
           | { action: 'restore' }
+          | { action: 'default' }
           | { action: 'delete'; replacementId?: string }
         )
     >({

@@ -5,8 +5,13 @@ import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { fetchProtectedPreview } from 'src/components/preview-document/fetch-protected-preview';
 
 import CustomUpload from './index';
+
+vi.mock('src/components/preview-document/fetch-protected-preview', () => ({
+  fetchProtectedPreview: vi.fn(),
+}));
 
 [...Object.values(GlobalIcons), 'eva:cloud-upload-fill'].forEach((icon) => {
   addIcon(icon, { body: '<path />' });
@@ -18,6 +23,47 @@ const theme = createTheme(defaultSettings);
 const wrapper = ({ children }: { children: React.ReactNode }) => (
   <ThemeProvider theme={theme}>{children}</ThemeProvider>
 );
+
+it('loads a saved attachment through the authenticated file request and releases the preview', async () => {
+  vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.test');
+  const image = new Blob(['image'], { type: 'image/jpeg' });
+  const create = vi.fn(() => 'blob:stored-announcement-image');
+  const revoke = vi.fn();
+  vi.stubGlobal(
+    'URL',
+    class extends URL {
+      static createObjectURL = create;
+      static revokeObjectURL = revoke;
+    }
+  );
+  vi.mocked(fetchProtectedPreview).mockResolvedValueOnce(image);
+  try {
+    render(
+      <CustomUpload
+        readOnly
+        onChange={vi.fn()}
+        value={[
+          { name: 'Media (5).jpg', filePath: '/api/files/saved.jpg', url: '/api/files/saved.jpg' },
+        ]}
+      />,
+      { wrapper }
+    );
+    expect(fetchProtectedPreview).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Media (5).jpg' }));
+    const preview = await screen.findByRole('img', { name: 'Media (5).jpg' });
+    expect(preview).toHaveAttribute('src', 'blob:stored-announcement-image');
+    expect(fetchProtectedPreview).toHaveBeenCalledWith(
+      'https://api.example.test/api/files/saved.jpg',
+      expect.any(AbortSignal)
+    );
+    expect(create).toHaveBeenCalledWith(image);
+    fireEvent.click(screen.getByRole('button', { name: 'Close file preview' }));
+    expect(revoke).toHaveBeenCalledWith('blob:stored-announcement-image');
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});
 
 describe('document upload error feedback', () => {
   it.each([undefined, file])('shows one accessible error with selected value %s', (value) => {

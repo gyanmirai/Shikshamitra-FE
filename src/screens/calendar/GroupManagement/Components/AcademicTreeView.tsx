@@ -576,9 +576,10 @@ const AcademicTreeView: React.FC<AcademicTreeViewProps> = ({
 
       <Stack
         direction="row"
-        spacing={1}
+        gap={1.5}
         alignItems="center"
         justifyContent="flex-end"
+        flexWrap="wrap"
         sx={{
           px: { xs: 2, sm: 3 },
           py: 1.75,
