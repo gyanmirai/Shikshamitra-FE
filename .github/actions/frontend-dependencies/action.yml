@@ -1,0 +1,30 @@
+name: Frontend dependencies
+description: Restore the installed dependency tree for this exact Node runtime and lockfile
+runs:
+  using: composite
+  steps:
+    - name: Setup Node
+      id: node
+      uses: actions/setup-node@v4
+      with:
+        node-version: 24
+
+    - name: Restore installed dependencies
+      id: dependencies
+      uses: actions/cache/restore@v4
+      with:
+        path: node_modules
+        key: frontend-deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package.json', 'package-lock.json', '.npmrc') }}
+
+    - name: Install dependencies
+      if: steps.dependencies.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci --prefer-offline
+
+    # Both parallel jobs can miss on a new lockfile. Only one should upload the tree.
+    - name: Cache installed dependencies
+      if: github.job == 'build' && steps.dependencies.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: node_modules
+        key: ${{ steps.dependencies.outputs.cache-primary-key }}

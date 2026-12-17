@@ -9,15 +9,89 @@ env:
   WEBAPP_NAME: 'shikshamitra-dev-fe'
   HUSKY: 0 # ✅ disable husky in CI
 
+# Keep validation, packaging and deployment together while a newer push waits.
+concurrency:
+  group: staging-frontend-deploy
+  cancel-in-progress: false
+
 jobs:
+  typecheck:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/frontend-dependencies
+
+      - name: Restore TypeScript incremental state
+        uses: actions/cache@v4
+        with:
+          path: tsconfig.tsbuildinfo
+          key: frontend-ts-v1-${{ runner.os }}-${{ hashFiles('package-lock.json', 'tsconfig.json') }}-${{ github.sha }}
+          restore-keys: |
+            frontend-ts-v1-${{ runner.os }}-${{ hashFiles('package-lock.json', 'tsconfig.json') }}-
+
+      - name: Validate full TypeScript after Next route generation
+        run: |
+          npx --no-install next typegen
+          npm run ts
+
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    concurrency:
-      group: staging-frontend-deploy
-      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/frontend-dependencies
 
+      - name: Validate HR documentation
+        run: npm run docs:hr:check
+
+      - name: Restore Turbopack build cache
+        uses: actions/cache@v4
+        with:
+          path: build/cache/turbopack
+          key: frontend-turbo-v1-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.mjs', 'tsconfig.json') }}-${{ github.sha }}
+          restore-keys: |
+            frontend-turbo-v1-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.mjs', 'tsconfig.json') }}-
+
+      - name: Build Next.js
+        run: npx --no-install next build --turbopack
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+
+      - name: Prepare standalone build
+        run: |
+          cp -r public build/standalone/public
+          cp -r build/static build/standalone/build/static
+
+      - name: Package public documentation
+        continue-on-error: true
+        run: node .agents/skills/shikshamitra-user-guide/scripts/user-guide.mjs web build/standalone/public/documentation.html
+
+      - name: Verify and zip standalone build
+        working-directory: build/standalone
+        run: |
+          test -s server.js
+          test -s build/BUILD_ID
+          test -d build/static
+          zip -q -r "$GITHUB_WORKSPACE/frontend.zip" . -x '.env' '.env.*'
+
+      - name: Upload standalone package
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-${{ github.sha }}
+          path: frontend.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: [build, typecheck]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -56,39 +130,18 @@ jobs:
 
           Write-Output 'The frontend publish profile matches the staging SCM host.'
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: 'npm'
 
-      - name: Install dependencies
-        run: npm ci # ✅ install ALL deps (IMPORTANT)
+      - name: Download standalone package
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-${{ github.sha }}
 
-      - name: Validate HR documentation
-        run: npm run docs:hr:check
-
-      - name: Build Next.js
-        run: npm run build
-        env:
-          # Leave runner memory available for native allocations and other processes.
-          NODE_OPTIONS: --max-old-space-size=6144
-
-      - name: Validate full TypeScript after Next route generation
-        run: npm run ts
-
-      - name: Prepare standalone build
-        run: |
-          echo "Preparing standalone build..."
-          cp -r public build/standalone/public
-          cp -r build/static build/standalone/build/static
-
-      - name: Package public documentation
-        continue-on-error: true
-        run: node .agents/skills/shikshamitra-user-guide/scripts/user-guide.mjs web build/standalone/public/documentation.html
-
-      - name: Verify build output
-        run: ls -la build/standalone
+      # Next copies the tracked runtime file into standalone. Keep it out of the artifact.
+      - name: Add runtime configuration from this commit
+        run: zip -q frontend.zip .env
 
       - name: Verify staging leave settlement API contract
         run: node scripts/hr/verify-leave-settlement-deploy-contract.mjs "$STAGING_API_ORIGIN"
@@ -100,4 +153,4 @@ jobs:
         with:
           app-name: ${{ env.WEBAPP_NAME }}
           publish-profile: ${{ secrets.APPLICATION_PUBLISH_PROFILE }}
-          package: build/standalone
+          package: frontend.zip
