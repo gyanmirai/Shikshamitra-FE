@@ -14,6 +14,7 @@ import { Scrollbar } from 'src/components/scrollbar';
 import { CustomTabs } from 'src/components/custom-tabs';
 import { useResponsive } from 'src/hooks/use-responsive';
 import { hasGrantedPermission } from 'src/utils/permissions';
+import { studentPermissions } from 'src/constants/student-menu';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { Box, Tab, Menu, Stack, Paper, Button, Skeleton, MenuItem } from '@mui/material';
@@ -28,7 +29,6 @@ import {
 import { StudentProfileHeader } from './student-profile-header';
 import { StudentGrNumberAction } from './student-gr-number-dialog';
 import { StudentProfileOverview } from './student-profile-overview';
-import { StudentProfilePhotoAction } from './student-profile-photo-action';
 import { StudentRecordHistoryPanel } from './student-record-history-panel';
 import { StudentRegistrationFormPanel } from './student-registration-form-panel';
 import { LEGACY_PROFILE_SECTIONS, pendingRegistrationFields } from './student-record-profile-model';
@@ -234,15 +234,8 @@ export function StudentProfileView({
     <>
       <StudentProfileHeader
         student={student}
-        photoAction={
-          canChangePhoto && (
-            <StudentProfilePhotoAction
-              key={`profile-photo-${student.studentId}`}
-              studentId={student.studentId}
-              hasPhoto={student.hasPhoto}
-            />
-          )
-        }
+        canViewPhoto={hasGrantedPermission(permissions, studentPermissions.records.studentList)}
+        canChangePhoto={canChangePhoto}
         grNumberAction={
           canReadGrRequest && (
             <StudentGrNumberAction

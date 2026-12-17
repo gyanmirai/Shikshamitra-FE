@@ -17,10 +17,14 @@ const students: StudentElectiveRow[] = [
   },
 ];
 
-const createColumns = (isLocked: boolean) =>
+const createColumns = (
+  isLocked: boolean,
+  rows = students,
+  onCorrectLocked?: (student: StudentElectiveRow) => void
+) =>
   getElectiveAssignmentColumns({
     isLocked,
-    students,
+    students: rows,
     selectedRowIds: new Set(),
     studentSelections: { 'student-one': 'pt' },
     onToggleRow: vi.fn(),
@@ -28,18 +32,27 @@ const createColumns = (isLocked: boolean) =>
     onToggleSubject: vi.fn(),
     getPreferenceMatch: () => 'noPreference',
     getRowStatus: () => 'assigned',
+    onCorrectLocked,
   });
 
 describe('elective assignment columns', () => {
-  it('offers locked corrections only when the server-authorized edit callback is supplied', () => {
+  it('shows Actions for authorized locked rows and leaves unlocked rows editable in place', () => {
     const onCorrectLocked = vi.fn();
-    const columns = getElectiveAssignmentColumns({
-      isLocked: true, students, selectedRowIds: new Set(), studentSelections: {},
-      onToggleRow: vi.fn(), onToggleAllRows: vi.fn(), onToggleSubject: vi.fn(),
-      getPreferenceMatch: () => 'noPreference', getRowStatus: () => 'assigned', onCorrectLocked,
-    });
-    expect(columns.some((column) => column.id === 'lockedCorrection')).toBe(true);
-    expect(createColumns(true).some((column) => column.id === 'lockedCorrection')).toBe(false);
+    const lockedStudent = { ...students[0], studentId: 'student-locked', isLocked: true };
+    const mixedRoster = [...students, lockedStudent];
+    const actions = createColumns(false, mixedRoster, onCorrectLocked)
+      .find((column) => column.id === 'lockedCorrection');
+
+    expect(actions?.label).toBe('Actions');
+    expect(isValidElement(actions?.render?.(undefined, lockedStudent as IData))).toBe(true);
+    expect(actions?.render?.(undefined, students[0] as IData)).toBeNull();
+    expect(createColumns(false, mixedRoster).some((column) => column.id === 'lockedCorrection'))
+      .toBe(false);
+  });
+
+  it('omits Actions when the roster has no locked rows to correct', () => {
+    const columns = createColumns(false, students, vi.fn());
+    expect(columns.some((column) => column.id === 'lockedCorrection')).toBe(false);
   });
   it('lets pinned identity, selection, and status columns scroll away on phones', () => {
     expect(createColumns(false).filter((column) => column.sticky)
