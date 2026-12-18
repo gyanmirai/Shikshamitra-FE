@@ -8,13 +8,11 @@ import { useId } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import CustomUpload from 'src/components/custom-upload';
-import { shikshaMitraToast } from 'src/components/toast';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { Box, Stack, Alert, Button, Skeleton, Typography } from '@mui/material';
-import { useLazyGetTransportStaffEmployeeDocumentFileQuery } from 'src/redux/transport/vehicle-management/driver-conductor-api';
 
 import { getStaffDocumentExtensions } from './staff-document-upload';
-import { showVehicleDocument } from '../../VehicleManagements/VehicleFormComponent/vehicle-documents';
+import StaffDocumentPreviewAction from './StaffDocumentPreviewAction';
 
 type Props = {
   scope?: StaffDocumentScope;
@@ -36,25 +34,10 @@ export default function StaffDocumentsSection({
   onFileReject,
 }: Props) {
   const sectionId = useId();
-  const [loadFile, { isFetching: loadingFile }] =
-    useLazyGetTransportStaffEmployeeDocumentFileQuery();
   const { currentData, isFetching, isError, refetch } = query;
   const requirements: StaffDocumentRequirement[] = currentData?.documents ?? [];
   const canUpload = Boolean(currentData?.canUpload);
   const hasMissing = requirements.some((document) => document.status === 'Missing');
-
-  async function previewFile(requirement: StaffDocumentRequirement) {
-    if (!scope) return;
-    try {
-      const file = await loadFile({
-        ...scope,
-        documentTypeId: requirement.documentTypeId,
-      }).unwrap();
-      showVehicleDocument(file, requirement.fileName || requirement.name, true);
-    } catch {
-      shikshaMitraToast.error({ message: `Could not open ${requirement.name}. Try again.` });
-    }
-  }
 
   return (
     <FormSectionCard
@@ -132,18 +115,10 @@ export default function StaffDocumentsSection({
                 </Box>
                 <Stack direction="row" alignItems="center" spacing={0.75}>
                   <Label color={onFile ? 'success' : document.isRequired ? 'warning' : 'default'}>
-                    {onFile ? 'On file' : file ? 'Ready to upload' : 'Missing'}
+                    {onFile ? 'Uploaded' : file ? 'Ready to upload' : 'Pending'}
                   </Label>
                   {onFile && currentData?.canPreview && document.documentId && (
-                    <Button
-                      size="small"
-                      color="inherit"
-                      aria-label={`Preview ${document.name}`}
-                      disabled={busy || loadingFile}
-                      onClick={() => previewFile(document)}
-                    >
-                      Preview
-                    </Button>
+                    <StaffDocumentPreviewAction document={document} scope={scope} disabled={busy} />
                   )}
                 </Stack>
               </Stack>

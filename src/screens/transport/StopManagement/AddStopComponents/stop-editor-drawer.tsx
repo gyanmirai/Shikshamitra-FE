@@ -9,6 +9,7 @@ import { useGetStopSchoolOriginQuery } from 'src/redux/transport/vehicle-managem
 
 import { useStopEditor } from './use-stop-editor';
 import StopInformation from './StopManagementForm';
+import { StopFareSection } from './stop-fare-section';
 import { googleStopMapsConfigured } from './google-stop-maps';
 import { TransportFormDrawer } from '../../components/transport-form-drawer';
 import ZoneAreaForm from '../../settings/Zone/Area Manage/Components/ZoneForm';
@@ -17,11 +18,17 @@ import type { IStopData } from '../Components/type';
 
 export function StopEditorDrawer({
   stop,
+  stopName,
+  googlePlaceId,
+  manualLandmark,
   googleSearch = false,
   onClose,
   onSaved,
 }: {
   stop?: IStopData | null;
+  stopName?: string;
+  googlePlaceId?: string;
+  manualLandmark?: string;
   googleSearch?: boolean;
   onClose: () => void;
   onSaved?: (saved: IStopData) => void;
@@ -35,8 +42,11 @@ export function StopEditorDrawer({
       `${transportPermissions.settings.zoneAreaConfiguration}.Add`
     )
   );
-  const { form, mediumId, zones } = useStopEditor({
+  const { form, mediumId, zones, pricing, pricingBlocked } = useStopEditor({
     stop,
+    stopName,
+    googlePlaceId,
+    manualLandmark,
     googleSearch,
     onSaved: (saved) => {
       onSaved?.(saved);
@@ -57,10 +67,10 @@ export function StopEditorDrawer({
         dirty={form.dirty}
         busy={form.isSubmitting}
         wide={googleSearch}
-        submitDisabled={!mediumId || loadingLocation}
+        submitDisabled={!mediumId || loadingLocation || pricingBlocked}
         onClose={onClose}
         onSubmit={(event) => {
-          if (loadingLocation) {
+          if (loadingLocation || pricingBlocked) {
             event.preventDefault();
             return;
           }
@@ -79,7 +89,8 @@ export function StopEditorDrawer({
           googleLocation={
             googleSearch
               ? {
-                  existingPlaceId: stop?.googlePlaceId,
+                  existingPlaceId: stop?.googlePlaceId ?? googlePlaceId,
+                  calculateInitialDistance: !stop && Boolean(googlePlaceId),
                   onSelectionLoadingChange: setLoadingLocation,
                   schoolOrigin: schoolOrigin.currentData,
                   schoolOriginUnavailable: schoolOrigin.isError,
@@ -87,6 +98,9 @@ export function StopEditorDrawer({
               : undefined
           }
         />
+        {mediumId && (
+          <StopFareSection form={form} pricing={pricing} locationLoading={loadingLocation} />
+        )}
       </TransportFormDrawer>
       {canAddZone && zoneEditorMedium && zoneEditorMedium === mediumId && (
         <ZoneAreaForm

@@ -263,7 +263,6 @@ function SchoolLocationForm({
             <GoogleStopMap
               key={mapColorScheme}
               coordinates={coordinates}
-              expanded={false}
               pinLabel="School bus gate"
               colorScheme={mapColorScheme}
               disabled={!canEdit || busy || loadingPlace || Boolean(searchRequest)}

@@ -4,16 +4,16 @@ import isEqual from 'lodash/isEqual';
 import { useRouter } from 'next/navigation';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { useRef, useState, useEffect } from 'react';
 import SubmitButton from 'src/components/submit-button';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
-import { Box, Stack, Button, Skeleton } from '@mui/material';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { CustomStepperWithFormik } from 'src/components/custom-stepper';
+import { Box, Stack, Button, Skeleton, Typography } from '@mui/material';
 import { useGetRouteByIdQuery } from 'src/redux/transport/vehicle-management/route-management-api';
 import {
   useGetRoutePlanQuery,
@@ -22,17 +22,16 @@ import {
 
 import { RouteSummary } from './route-summary';
 import { RouteMapPreview } from './route-map-preview';
-import { getPlanningError } from './route-planning-model';
 import { useRouteSetupSave } from './use-route-setup-save';
 import { RouteStopOrderFields } from './route-stops-drawer';
 import { RouteDetailsFields } from './route-details-drawer';
 import { RouteEndpointFields } from './route-endpoint-fields';
 import { RouteSetupSchedules } from './route-setup-schedules';
-import { RouteEditingSchedules } from './route-editing-schedules';
 import { TransportDrawer } from '../components/transport-form-drawer';
-import { ScheduledTripDrawer, useTripVehicleOptions } from './scheduled-trip-drawer';
+import { getPlanningError, mergeSharedStopFares } from './route-planning-model';
 import { StopEditorDrawer } from '../StopManagement/AddStopComponents/stop-editor-drawer';
 import {
+  setupTripKey,
   routeSetupSteps,
   invalidStopFare,
   routeSetupSchema,
@@ -42,11 +41,14 @@ import {
   remapSetupTripStops,
   buildSetupTripPayload,
   buildRouteSetupValues,
+  getTimingPublicationIssue,
 } from './route-setup-model';
 
+import type { TimingRestriction } from './route-setup-schedules';
 import type { IStopData } from '../StopManagement/Components/type';
-import type { RoutePlan, PlanningStop, ScheduledTrip } from './route-planning-model';
+import type { RoutePlan, PlanningStop } from './route-planning-model';
 import type {
+  SetupDirection,
   StoredSetupRoute,
   RouteStopPricing,
   RouteSetupValues,
@@ -63,6 +65,16 @@ type RouteSetupFormProps = {
   canAddStop: boolean;
   pricing?: RouteStopPricing;
   existingId?: string;
+  attachmentStop?: Pick<
+    IStopData,
+    | 'id'
+    | 'stopName'
+    | 'latitude'
+    | 'longitude'
+    | 'googlePlaceId'
+    | 'stopFare'
+    | 'stopFareEffectiveFrom'
+  >;
   onClose: () => void;
   onDraftCreated: (routeId: string) => void;
   onPublished: (routeId: string) => void;
@@ -73,6 +85,35 @@ const serviceDirections = [
   { label: 'Drop only', value: 'Drop' },
   { label: 'Both', value: 'Both' },
 ] as const;
+
+function timingRestriction(
+  direction: SetupDirection,
+  plan: RoutePlan | undefined,
+  editMode: ExistingRouteEditMode,
+  route?: StoredSetupRoute
+): TimingRestriction | undefined {
+  const matching = plan?.scheduledTrips.filter((trip) => trip.direction === direction) ?? [];
+  if (matching.length > 1) {
+    return {
+      reason:
+        'Multiple timings are saved for this direction. Review is required before editing them here.',
+    };
+  }
+  const timing = matching[0];
+  if (!timing) {
+    const legacy = direction === 'Pickup' ? route?.pickupSchedule : route?.dropoffSchedule;
+    return {
+      reason: legacy
+        ? 'These saved timings are read-only.'
+        : 'No timings are saved for this direction.',
+      timing: legacy,
+    };
+  }
+  if (editMode === 'legacy-edit' || (timing.publishedAt && !plan?.canPublish)) {
+    return { reason: 'You do not have permission to edit these timings.', timing };
+  }
+  return undefined;
+}
 
 function initialStep(values: RouteSetupValues, plan?: RoutePlan) {
   if (!plan) return 0;
@@ -111,15 +152,14 @@ function savedValues(
     };
   }
   if (step === 1) {
-    if (editing) return { ...previous, stops: current.stops };
     return {
       ...previous,
       stops: current.stops,
-      pickup: remapSetupTripStops(previous.pickup, current.stops),
-      drop: remapSetupTripStops(previous.drop, current.stops),
+      pickup: remapSetupTripStops(previous.pickup, current.stops, !editing),
+      drop: remapSetupTripStops(previous.drop, current.stops, !editing),
     };
   }
-  if (!editing && step === 2) {
+  if (step === 2) {
     const { direction, pickup, drop } = current;
     return { ...previous, direction, pickup, drop };
   }
@@ -131,6 +171,7 @@ function RouteSetupForm({
   canAddStop,
   pricing,
   existingId,
+  attachmentStop,
   onClose,
   onDraftCreated,
   onPublished,
@@ -144,14 +185,27 @@ function RouteSetupForm({
 }) {
   const router = useRouter();
   const [initial] = useState(() => buildRouteSetupValues(route, plan?.scheduledTrips));
-  const [step, setStep] = useState(() => (editMode ? 0 : initialStep(initial, plan)));
+  const [initialForm] = useState(() => {
+    if (!attachmentStop || initial.stops.some(({ stopId }) => stopId === attachmentStop.id))
+      return initial;
+    const stops = appendStop(initial.stops, attachmentStop);
+    return {
+      ...initial,
+      stops,
+      pickup: remapSetupTripStops(initial.pickup, stops, !editMode),
+      drop: remapSetupTripStops(initial.drop, stops, !editMode),
+    };
+  });
+  const [step, setStep] = useState(() => {
+    if (attachmentStop && routeSetupSchema(0, editMode).isValidSync(initial)) return 1;
+    return editMode ? 0 : initialStep(initial, plan);
+  });
   const [completedThrough, setCompletedThrough] = useState(step - 1);
   const [saved, setSaved] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const [addingStop, setAddingStop] = useState(false);
   const [confirmPublish, setConfirmPublish] = useState(false);
-  const [editingTrip, setEditingTrip] = useState<ScheduledTrip>();
   const writeInProgress = useRef(false);
   const { routeId, persistStep } = useRouteSetupSave(
     academicMediumId,
@@ -182,33 +236,63 @@ function RouteSetupForm({
       trip.operatingDays.length &&
       trip.stops.length
   );
-  const canPublish =
+  const mayPublish =
     !planQuery.isError &&
     readyPlan?.canPublish === true &&
     editMode !== 'legacy-edit' &&
     !inactiveLegacy &&
     (readyPlan.publicationStatus === 'Draft' || Boolean(editMode && readyTrip));
-  const validationSchema = routeSetupSchema(step, editMode);
+  const restrictions = editMode
+    ? {
+        Pickup: timingRestriction('Pickup', readyPlan, editMode, route),
+        Drop: timingRestriction('Drop', readyPlan, editMode, route),
+      }
+    : undefined;
+  const validationSchema = routeSetupSchema(step, editMode, saved);
   const form = useFormik({
-    initialValues: initial,
+    initialValues: initialForm,
     validationSchema,
     validateOnChange: false,
     onSubmit: () => {},
   });
+  const { setFieldValue } = form;
+  const selectedStops = form.values.stops;
+  const savedRouteStops = route?.stopData;
+  const refreshSharedStopFares = useCallback(
+    (stops: PlanningStop[]) => {
+      setFieldValue('stops', stops, false);
+      const snapshots = stops.map((stop) => ({ ...stop, id: stop.stopId }));
+      setSaved((previous) => {
+        const updated = mergeSharedStopFares(previous.stops, snapshots);
+        return updated === previous.stops ? previous : { ...previous, stops: updated };
+      });
+    },
+    [setFieldValue]
+  );
+  useEffect(() => {
+    if (!savedRouteStops) return;
+    const snapshots = savedRouteStops.map((stop) => ({ ...stop, id: stop.stopId }));
+    const refreshed = mergeSharedStopFares(selectedStops, snapshots);
+    if (refreshed !== selectedStops) refreshSharedStopFares(refreshed);
+  }, [refreshSharedStopFares, savedRouteStops, selectedStops]);
   const reviewTrips = editMode
     ? (readyPlan?.scheduledTrips ?? [])
     : getSetupDirections(form.values.direction).map((direction) => {
         const trip = direction === 'Pickup' ? form.values.pickup : form.values.drop;
         return { ...trip, ...buildSetupTripPayload(trip), id: direction };
       });
-  const vehicles = useTripVehicleOptions(
-    academicMediumId,
-    step === 3 && reviewTrips.some((trip) => Boolean(trip.vehicleId))
-  );
+  const publicationTimingIssue =
+    step === 3 && mayPublish && !planQuery.isFetching
+      ? getTimingPublicationIssue(
+          readyPlan.scheduledTrips,
+          readyPlan.publicationStatus === 'Draft' ? form.values.direction : route?.serviceDirection
+        )
+      : undefined;
+  const canPublish = mayPublish && !publicationTimingIssue;
   const dirty = !isEqual(saved, form.values);
   const invalidPricing = step === 1 && Boolean(invalidStopFare(form.values.stops, pricing));
   const navigation = useUnsavedNavigation(dirty, {
-    blockNavigation: saving || Boolean(editingTrip),
+    blockNavigation: saving,
     guardContextChanges: true,
     push: router.push,
   });
@@ -232,7 +316,7 @@ function RouteSetupForm({
       !readyPlan.canPublish
     ) {
       shikshaMitraToast.warning({
-        message: 'Review the saved route details, stops and schedules before publishing.',
+        message: 'Review the saved route details, stops and timings before publishing.',
         dedupeKey: 'transport-route-publication-readiness',
       });
     }
@@ -247,27 +331,15 @@ function RouteSetupForm({
     form.setValues({
       ...form.values,
       stops: ordered,
-      ...(!editMode && {
-        pickup: remapSetupTripStops(form.values.pickup, ordered),
-        drop: remapSetupTripStops(form.values.drop, ordered),
-      }),
+      pickup: remapSetupTripStops(form.values.pickup, ordered, !editMode),
+      drop: remapSetupTripStops(form.values.drop, ordered, !editMode),
     });
     form.setFieldError('stops', undefined);
   }
 
   function addStop(stop: IStopData) {
     if (form.values.stops.some(({ stopId }) => stopId === stop.id)) return;
-    changeStops([
-      ...form.values.stops,
-      {
-        stopId: stop.id,
-        stopName: stop.stopName,
-        order: form.values.stops.length + 1,
-        latitude: stop.latitude,
-        longitude: stop.longitude,
-        googlePlaceId: stop.googlePlaceId,
-      },
-    ]);
+    changeStops(appendStop(form.values.stops, stop));
   }
 
   async function saveStep(
@@ -284,8 +356,16 @@ function RouteSetupForm({
       const acknowledgedValues =
         step === 1 ? { ...values, stops: applySavedStopFares(values.stops) } : values;
       const nextSaved = savedValues(saved, acknowledgedValues, step, Boolean(editMode));
-      const id =
-        !editMode || !isEqual(nextSaved, saved) ? await persistStep(step, values) : routeId;
+      let id = routeId;
+      if (editMode && step === 2) {
+        const editedDirections = getSetupDirections(values.direction).filter((direction) => {
+          const field = setupTripKey(direction);
+          return !restrictions?.[direction] && !isEqual(saved[field], values[field]);
+        });
+        if (editedDirections.length) id = await persistStep(step, values, editedDirections);
+      } else if (!editMode || !isEqual(nextSaved, saved)) {
+        id = await persistStep(step, values);
+      }
       if (step === 1) form.setValues(acknowledgedValues, false);
       setSaved(nextSaved);
       const stopsChanged = step === 1 && !isEqual(saved.stops, values.stops);
@@ -305,7 +385,7 @@ function RouteSetupForm({
         } else {
           shikshaMitraToast.info({
             message:
-              'This step is saved. Continue through the schedule to save your remaining changes.',
+              'This step is saved. Continue through the timings to save your remaining changes.',
           });
           setStep(step + 1);
         }
@@ -335,7 +415,7 @@ function RouteSetupForm({
       shikshaMitraToast.success({
         message:
           readyPlan?.publicationStatus === 'Published'
-            ? 'Schedules published.'
+            ? 'Route timings published.'
             : 'Route published.',
       });
       onPublished(routeId);
@@ -343,7 +423,7 @@ function RouteSetupForm({
       shikshaMitraToast.error({
         message: getPlanningError(
           error,
-          'Unable to publish the route. Check the schedule and try again.'
+          'Unable to publish the route. Check the timings and try again.'
         ),
       });
     } finally {
@@ -393,7 +473,7 @@ function RouteSetupForm({
                   helperText={
                     error ||
                     (!editMode && excludedSchedule
-                      ? `Saving Step 3 will remove the draft ${excluded.toLowerCase()} schedule.`
+                      ? `Saving step 3 will remove the draft ${excluded.toLowerCase()} timings.`
                       : undefined)
                   }
                 />
@@ -419,6 +499,7 @@ function RouteSetupForm({
                 : undefined
             }
             onChange={(stops) => changeStops(stops)}
+            onSharedFaresLoaded={refreshSharedStopFares}
             actions={
               canAddStop && (
                 <Button
@@ -459,24 +540,26 @@ function RouteSetupForm({
         </Stack>
       );
     }
-    if (step === 2)
-      return editMode ? (
-        <RouteEditingSchedules
-          trips={readyPlan?.scheduledTrips ?? []}
-          loading={!readyPlan && planQuery.isFetching}
-          canEdit={editMode !== 'legacy-edit'}
-          canPublish={Boolean(readyPlan?.canPublish)}
-          onEdit={setEditingTrip}
+    if (step === 2) {
+      return (
+        <RouteSetupSchedules
+          form={form}
+          academicMediumId={academicMediumId}
+          restrictions={restrictions}
         />
-      ) : (
-        <RouteSetupSchedules form={form} academicMediumId={academicMediumId} />
       );
+    }
     return (
       <Stack spacing={2}>
         {planQuery.isError && (
           <Button size="small" sx={{ alignSelf: 'flex-start' }} onClick={() => planQuery.refetch()}>
             Retry loading publication settings
           </Button>
+        )}
+        {publicationTimingIssue && (
+          <Typography color="error" variant="body2" role="alert">
+            {publicationTimingIssue}
+          </Typography>
         )}
         <RouteSummary
           details={{
@@ -487,15 +570,13 @@ function RouteSetupForm({
             startPoint: form.values.startPoint,
             endPoint: form.values.endPoint,
             description: form.values.description,
+            pickupSchedule: route?.pickupSchedule,
+            dropoffSchedule: route?.dropoffSchedule,
           }}
           stops={form.values.stops.map(({ stopId, stopName }) => ({ id: stopId, name: stopName }))}
-          trips={reviewTrips.map((trip) => ({
-            ...trip,
-            vehicleAssigned: Boolean(trip.vehicleId),
-            vehicleName: vehicles.options.find(({ value }) => value === trip.vehicleId)?.label,
-          }))}
+          trips={reviewTrips}
           farePending={readyPlan?.farePending}
-          onEdit={(section) => setStep({ details: 0, stops: 1, schedules: 2 }[section])}
+          onEdit={(section) => setStep({ details: 0, stops: 1, timings: 2 }[section])}
         />
         <RouteMapPreview
           academicMediumId={academicMediumId}
@@ -517,23 +598,23 @@ function RouteSetupForm({
       <TransportDrawer
         wide
         title={editMode ? 'Edit Route' : existingId ? 'Resume Route Setup' : 'Create Route'}
-        description="Set up route details, stop order and pickup or drop schedules."
-        busy={saving || addingStop || Boolean(editingTrip)}
+        description="Set up route details, stop order and pickup or drop timings."
+        busy={saving || addingStop}
         onClose={() => requestClose()}
       >
         <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
           <CustomStepperWithFormik
             steps={steps}
             activeStep={step}
-            initialValues={initial}
+            initialValues={initialForm}
             formikInstance={form}
             validationSchema={validationSchema}
             progressDensity="standard"
             nextButtonLabel="Save & Next"
             saveButtonLabel={editMode ? 'Save changes' : 'Draft'}
             showSaveButton={!editMode || step < 2}
-            finalButtonLabel={editMode && !canPublish ? 'Done' : 'Publish'}
-            showFinalButton={step !== 3 || canPublish || Boolean(editMode)}
+            finalButtonLabel={editMode && !mayPublish ? 'Done' : 'Publish'}
+            showFinalButton={step !== 3 || mayPublish || Boolean(editMode)}
             saveButtonProps={{
               disabled: addingStop || saving || invalidPricing,
               startIcon: <Iconify icon={GlobalIcons.sectionSave} />,
@@ -542,9 +623,9 @@ function RouteSetupForm({
               disabled:
                 addingStop ||
                 saving ||
-                Boolean(editingTrip) ||
                 invalidPricing ||
-                (step === 3 && planQuery.isFetching),
+                (step === 3 &&
+                  (planQuery.isFetching || Boolean(mayPublish && publicationTimingIssue))),
             }}
             backButtonProps={{
               disabled: addingStop || saving,
@@ -581,18 +662,6 @@ function RouteSetupForm({
       {addingStop && (
         <StopEditorDrawer onClose={() => setAddingStop(false)} onSaved={(stop) => addStop(stop)} />
       )}
-      {routeId && editingTrip && (
-        <ScheduledTripDrawer
-          routeId={routeId}
-          academicMediumId={academicMediumId}
-          routeStops={saved.stops}
-          trip={editingTrip}
-          fixedDirection={Boolean(
-            route?.serviceDirection && readyPlan?.publicationStatus !== 'Legacy'
-          )}
-          onClose={() => setEditingTrip(undefined)}
-        />
-      )}
       {navigation.confirmation}
       <ConfirmDialog
         open={confirmPublish}
@@ -600,7 +669,7 @@ function RouteSetupForm({
           if (!saving) setConfirmPublish(false);
         }}
         title="Publish route?"
-        content="The route and its saved schedules will become active."
+        content="The route and its saved pickup or drop timings will become active."
         action={
           <SubmitButton loading={saving} onClick={() => publishRoute()} buttonText="Publish" />
         }
@@ -609,12 +678,35 @@ function RouteSetupForm({
   );
 }
 
+function appendStop(
+  stops: PlanningStop[],
+  stop: NonNullable<RouteSetupFormProps['attachmentStop']>
+): PlanningStop[] {
+  return [
+    ...stops,
+    {
+      stopId: stop.id,
+      stopName: stop.stopName,
+      order: stops.length + 1,
+      latitude: stop.latitude,
+      longitude: stop.longitude,
+      googlePlaceId: stop.googlePlaceId,
+      ...(stop.stopFare != null && {
+        sharedStopFare: true,
+        stopFare: stop.stopFare,
+        stopFareEffectiveFrom: stop.stopFareEffectiveFrom,
+      }),
+    },
+  ];
+}
+
 export function RouteSetupScreen({
   academicMediumId,
   canAddStop,
   pricing,
   canEditPlanning = true,
   existingId,
+  attachmentStop,
   onClose,
   onDraftCreated,
   onPublished,
@@ -645,6 +737,7 @@ export function RouteSetupScreen({
         canAddStop={canAddStop}
         pricing={pricing}
         existingId={existingId}
+        attachmentStop={attachmentStop}
         onClose={onClose}
         onDraftCreated={onDraftCreated}
         onPublished={onPublished}
@@ -659,7 +752,7 @@ export function RouteSetupScreen({
     <TransportDrawer
       wide
       title="Edit Route"
-      description="Load the route details, stops and schedules."
+      description="Load the route details, stops and timings."
       onClose={onClose}
     >
       <Stack sx={{ p: { xs: 2, sm: 3 }, minHeight: 0, overflow: 'auto' }} spacing={2}>

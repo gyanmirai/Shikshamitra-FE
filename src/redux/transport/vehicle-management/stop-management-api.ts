@@ -1,3 +1,4 @@
+import type { PricingFeePeriod } from 'src/redux/transport/pricing-model-api';
 import type { IStopData } from 'src/screens/transport/StopManagement/Components/type';
 import type { buildStopSaveBody } from 'src/screens/transport/StopManagement/Components/stop-save-body';
 
@@ -23,6 +24,16 @@ type StopSave = {
 
 type StopSchoolOrigin = { latitude: number; longitude: number };
 
+export type StopPricingContext = {
+  academicYearId: string | null;
+  stopBased: boolean;
+  feePeriod: PricingFeePeriod | null;
+  canEdit: boolean;
+  effectiveFrom: string | null;
+  stopFare: number | null;
+  stopFareEffectiveFrom: string | null;
+};
+
 const readSavedStop = (response: IStopData | { data: IStopData }) =>
   'data' in response ? response.data : response;
 
@@ -46,6 +57,19 @@ export const normalizeStopListResponse = (response: any) => {
 
 export const stopManagementApi = transportApi.injectEndpoints({
   endpoints: (builder) => ({
+    getStopPricingContext: builder.query<
+      StopPricingContext,
+      { academicMediumId: string; stopId?: string }
+    >({
+      query: (params) => ({ url: '/transport/stops/pricing-context', params }),
+      transformResponse: (response: { data: StopPricingContext }) => response.data,
+      providesTags: (result) => [
+        transportType.stopManagement,
+        ...(result?.academicYearId
+          ? [{ type: transportType.feeConfiguration, id: `pricing-model:${result.academicYearId}` }]
+          : []),
+      ],
+    }),
     getStopSchoolOrigin: builder.query<
       StopSchoolOrigin | null,
       { academicMediumId: string; tenantId: string }
@@ -80,7 +104,13 @@ export const stopManagementApi = transportApi.injectEndpoints({
         body,
       }),
       transformResponse: readSavedStop,
-      invalidatesTags: [transportType.stopManagement],
+      invalidatesTags: (_, error, { body }) =>
+        error
+          ? []
+          : [
+              transportType.stopManagement,
+              ...(body.stopFare == null ? [] : [transportType.routeManagement]),
+            ],
     }),
 
     // Update stop
@@ -92,7 +122,13 @@ export const stopManagementApi = transportApi.injectEndpoints({
         body,
       }),
       transformResponse: readSavedStop,
-      invalidatesTags: [transportType.stopManagement],
+      invalidatesTags: (_, error, { body }) =>
+        error
+          ? []
+          : [
+              transportType.stopManagement,
+              ...(body.stopFare == null ? [] : [transportType.routeManagement]),
+            ],
     }),
 
     // Change stop status
@@ -112,6 +148,7 @@ export const stopManagementApi = transportApi.injectEndpoints({
 export const {
   useGetStopsQuery,
   useGetStopZoneOptionsQuery,
+  useGetStopPricingContextQuery,
   useGetStopSchoolOriginQuery,
   useCreateStopMutation,
   useUpdateStopMutation,

@@ -30,9 +30,15 @@ vi.mock('src/redux/transport/vehicle-management/route-management-api', () => ({
   useGetRouteByIdQuery: getRouteById,
 }));
 vi.mock('./Components/RouteTable', () => ({ default: () => <div>Routes table</div> }));
-vi.mock('./route-summary-drawer', () => ({ RouteSummaryDrawer: () => <div>Route summary</div> }));
-vi.mock('./route-planning-workspace', () => ({
-  RouteOperationsDrawer: ({ view }: { view: string }) => <div>Route operations: {view}</div>,
+vi.mock('./route-summary-drawer', () => ({
+  RouteSummaryDrawer: ({ onEdit }: { onEdit: () => void }) => (
+    <div>
+      Route summary
+      <button type="button" onClick={onEdit}>
+        Edit route
+      </button>
+    </div>
+  ),
 }));
 vi.mock('./route-setup-screen', () => ({
   RouteSetupScreen: ({
@@ -107,16 +113,33 @@ it('keeps a published route outside setup when only legacy edit access applies',
   expect(navigation.replace).toHaveBeenCalledWith('/transport/routeManagement', { scroll: false });
 });
 
-it('opens a scheduled trips deep link alongside the Routes table', () => {
-  navigation.query = 'routeId=route-1&view=trips';
+it.each(['&view=stops', '&view=trips', '&view=migration', ''])(
+  'returns obsolete route links (%s) to the filtered Routes list',
+  (view) => {
+    navigation.query = `search=school&status=Published&page=2&routeId=route-1${view}`;
+    render(<RouteManagement />);
+
+    expect(screen.getByText('Routes table')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText('Route summary')).not.toBeInTheDocument();
+    expect(navigation.replace).toHaveBeenCalledWith(
+      '/transport/routeManagement?search=school&status=Published&page=2',
+      { scroll: false }
+    );
+  }
+);
+
+it('keeps View Route links and opens Edit Route with the list criteria', () => {
+  permission.names.push('Transport.RouteManagement.Add');
+  navigation.query = 'search=school&page=2&routeId=route-1&view=summary';
   render(<RouteManagement />);
 
   expect(screen.getByText('Routes table')).toBeInTheDocument();
-  expect(screen.getByText('Route operations: trips')).toBeInTheDocument();
-  expect(getRouteById).toHaveBeenCalledWith(
-    { routeId: null, academicMediumId: 'medium-1' },
-    {
-      skip: true,
-    }
+  expect(screen.getByText('Route summary')).toBeInTheDocument();
+  expect(navigation.replace).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit route' }));
+  expect(navigation.replace).toHaveBeenCalledWith(
+    '/transport/routeManagement?search=school&page=2&setup=route-1',
+    { scroll: false }
   );
 });

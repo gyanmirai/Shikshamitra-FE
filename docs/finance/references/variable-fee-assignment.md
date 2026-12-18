@@ -10,13 +10,12 @@ audience: humans-and-agents
 
 # Configure and assign variable fee heads
 
-TL;DR: Finance settings no longer expose Module on Fee Heads or nested Fee Category heads.
-Structure rows have independent Variable and Optional switches, and variable amounts are entered per student.
+Standalone Fee Heads can be associated with Transport for approved student requests. Structure rows have independent Variable and Optional switches. Finance staff enter manual variable fees per student.
 The [backend contract](../../../../Shikshamitra-BE/docs/modules/finance/references/variable-fee-assignment.md) owns validation and persistence.
 
 ## Staff flow
 
-1. Create the Fee Head with its category and Income Category; no source or module selector is shown.
+1. Create the Fee Head with its category and Income Category. Select Transport in Module if the standalone head will receive approved transport fares.
 2. Add the head to a draft Fee Structure.
 3. Enable Variable to hide and clear the configured amount; choose the Payment Term and version as usual.
 4. Set Optional independently when some students may skip this head.
@@ -58,7 +57,7 @@ Existing assigned obligations remain read-only in the assignment review.
 
 Run `npm run ts`, focused ESLint, `npm run docs:check`, and the structure model, variable assignment validation, nested category initial-values, and assignment workflow Vitest suites.
 On Windows use the existing `src/test/patch-vite-windows-net-use.cjs` wrapper and one worker if startup times out.
-Finish with the in-app browser: verify no Module field, Variable hides Amount, Payment Term remains, Optional selection controls amount visibility, missing amounts block Next, and preview/retry behavior retains fixed fees.
+Finish with the in-app browser. Verify the standalone Module selection, the Variable and Optional controls, the Payment Term field, and the required amount validation. Confirm preview and retry preserve fixed fees.
 Browser checks that require a signed-in API session must be reported as unverified if that session is unavailable.
 
 ## Local verification on 2 October 2026

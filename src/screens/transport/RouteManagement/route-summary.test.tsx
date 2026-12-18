@@ -6,7 +6,7 @@ import { RouteSummary } from './route-summary';
 
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 
-it('shows the ordered stops and the route and schedule facts', () => {
+it('shows the ordered stops and saved pickup timings in the route summary', () => {
   render(
     <RouteSummary
       details={{
@@ -23,15 +23,9 @@ it('shows the ordered stops and the route and schedule facts', () => {
       ]}
       trips={[
         {
-          id: '1',
-          name: 'Morning Express',
           direction: 'Pickup',
           startTime: '07:00:00',
           endTime: '08:00:00',
-          operatingDays: [5, 4, 3, 2, 1],
-          vehicleName: 'Bus 12',
-          vehicleNumber: 'GJ-12',
-          seatCapacity: 32,
         },
       ]}
     />
@@ -45,10 +39,9 @@ it('shows the ordered stops and the route and schedule facts', () => {
   const stopRows = within(stops).getAllByRole('listitem');
   expect(stopRows[0]).toHaveTextContent('Library');
   expect(stopRows[1]).toHaveTextContent('City Hall');
-  expect(screen.getByText('Morning Express')).toBeVisible();
-  expect(screen.getByText('Pickup')).toBeVisible();
-  expect(screen.getByText('07:00–08:00 · Mon–Fri')).toBeVisible();
-  expect(screen.getByText('Bus 12 (GJ-12) · 32 seats')).toBeVisible();
+  expect(screen.getByText('Pickup timing')).toBeVisible();
+  expect(screen.getByText('7:00 AM–8:00 AM')).toBeVisible();
+  expect(screen.queryByText('Pickup / Drop Schedules')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Edit details' })).not.toBeInTheDocument();
 });
 
@@ -60,12 +53,11 @@ it('shows clear gaps in an incomplete route and opens the matching editor', asyn
   expect(screen.getByText('Start point pending')).toBeVisible();
   expect(screen.getByText('End point pending')).toBeVisible();
   expect(screen.getByText('No stops assigned.')).toBeVisible();
-  expect(screen.getByText('No schedules added.')).toBeVisible();
 
   await user.click(screen.getByRole('button', { name: 'Edit details' }));
   await user.click(screen.getByRole('button', { name: 'Edit stops' }));
-  await user.click(screen.getByRole('button', { name: 'Edit schedule' }));
-  expect(onEdit.mock.calls).toEqual([['details'], ['stops'], ['schedules']]);
+  await user.click(screen.getByRole('button', { name: 'Edit timings' }));
+  expect(onEdit.mock.calls).toEqual([['details'], ['stops'], ['timings']]);
 });
 
 it('shows the actual endpoints for each direction in the review', () => {
@@ -93,28 +85,22 @@ it('shows the actual endpoints for each direction in the review', () => {
   expect(drop.getByText('Library')).toBeVisible();
 });
 
-it('keeps a migrated trip visible when only part of its schedule is known', () => {
+it('shows partial legacy timing and flags multiple saved timings without selecting one', () => {
   render(
     <RouteSummary
-      details={{ name: 'Legacy route' }}
+      details={{
+        name: 'Legacy route',
+        pickupSchedule: { startTime: '2026-12-10T07:30:00+00:00', endTime: null },
+      }}
       stops={[]}
       trips={[
-        {
-          id: '1',
-          name: 'Pickup',
-          startTime: '2026-12-10T07:30:00+00:00',
-          vehicleNumber: 'GJ-12',
-          needsReview: true,
-        },
-        { id: '2', name: 'Afternoon drop', vehicleAssigned: true },
-        { id: '3', name: 'Later drop' },
+        { direction: 'Drop', startTime: '13:00', endTime: '14:00' },
+        { direction: 'Drop', startTime: '15:00', endTime: '16:00' },
       ]}
     />
   );
 
-  expect(screen.getByText('Needs review')).toBeVisible();
-  expect(screen.getByText('Starts 07:30 · Days pending')).toBeVisible();
-  expect(screen.getByText('GJ-12 · Capacity pending')).toBeVisible();
-  expect(screen.getByText('Vehicle assigned · Capacity pending')).toBeVisible();
-  expect(screen.getByText('Vehicle unassigned · Capacity pending')).toBeVisible();
+  expect(screen.getByText('Starts 7:30 AM')).toBeVisible();
+  expect(screen.getByText('Multiple timings saved · Review required')).toBeVisible();
+  expect(screen.queryByText('1:00 PM–2:00 PM')).not.toBeInTheDocument();
 });

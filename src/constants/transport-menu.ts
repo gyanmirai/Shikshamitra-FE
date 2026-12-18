@@ -199,7 +199,7 @@ const transportModule = {
         //   shortcutKeyName: 'Alt+T+4',
         // },
         {
-          title: 'Application Management',
+          title: 'Transport Requests',
           path: transportPaths.applicationManagement,
           _action: 'application-management',
           shortcutKey: 'Alt+T+5',

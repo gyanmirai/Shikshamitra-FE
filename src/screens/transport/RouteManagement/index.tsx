@@ -17,15 +17,10 @@ import { useGetRouteByIdQuery } from 'src/redux/transport/vehicle-management/rou
 
 import RouteTable from './Components/RouteTable';
 import { RouteSetupScreen } from './route-setup-screen';
+import { getRouteStopPricing } from './route-setup-model';
 import { getPlanningError } from './route-planning-model';
 import { RouteSummaryDrawer } from './route-summary-drawer';
-import { RouteOperationsDrawer } from './route-planning-workspace';
-import {
-  routeListHref,
-  routeSetupHref,
-  routeSummaryHref,
-  routeWorkspaceHref,
-} from './route-planning-paths';
+import { routeListHref, routeSetupHref } from './route-planning-paths';
 
 const rootCrumb = { name: 'Transport', href: transportPaths.dashboard };
 
@@ -38,13 +33,9 @@ function RoutesScreen() {
   const canEdit = hasGrantedPermission(permissions, 'Transport.RouteManagement.Add');
   const canEditLegacy = hasGrantedPermission(permissions, transportPermissions.routeManagement);
   const farePermission = transportPermissions.settings.feeConfiguration;
+  const canViewPricing = hasGrantedPermission(permissions, `${farePermission}.View`);
   const canEditPricing =
-    hasGrantedPermission(permissions, `${farePermission}.View`) &&
-    hasGrantedPermission(permissions, `${farePermission}.Add`);
-  const canReviewMigration = hasGrantedPermission(
-    permissions,
-    'ShikshaMitra.Module.Transport.RouteManagement.MigrationReview'
-  );
+    canViewPricing && hasGrantedPermission(permissions, `${farePermission}.Add`);
   const query = params.toString();
   const routeId = params.get('routeId');
   const requestedView = params.get('view');
@@ -65,10 +56,7 @@ function RoutesScreen() {
       Boolean(legacyRoute) &&
       (!legacyRoute?.publicationStatus || legacyRoute.publicationStatus === 'Legacy'));
   const viewingSummary = requestedView === 'summary';
-  const view =
-    requestedView === 'trips' || (requestedView === 'migration' && canReviewMigration)
-      ? requestedView
-      : 'stops';
+  const isRetiredRouteLink = Boolean(routeId && !viewingSummary && !setup);
   const activeDraft = useRef<{ routeId: string; academicMediumId: string } | null>(null);
   const setupKey =
     activeDraft.current?.routeId === setup &&
@@ -82,24 +70,11 @@ function RoutesScreen() {
   const pricingQuery = useGetPricingModelQuery(
     { academicYearId: academicYearId ?? '' },
     {
-      skip:
-        !academicYearId ||
-        !canEditPricing ||
-        !((setup && setupAuthorized) || (!setup && routeId && !viewingSummary && view === 'stops')),
+      skip: !academicYearId || !canViewPricing || !setup || !setupAuthorized,
     }
   );
   const pricing = pricingQuery.currentData;
-  const model = pricing?.current ?? pricing?.scheduled[0];
-  const stopPricing =
-    canEdit && model?.model === 'StopBased' && pricing
-      ? {
-          feePeriod: model.feePeriod,
-          start: model.effectiveFrom,
-          end: pricing.academicYearEnd,
-          today: pricing.today,
-        }
-      : undefined;
-  const canEditFareDistance = canEditPricing && model?.model === 'DistanceBased';
+  const stopPricing = getRouteStopPricing(pricing, canEdit && canEditPricing);
   useEffect(() => {
     if (pricingQuery.error) {
       shikshaMitraToast.error({
@@ -123,6 +98,10 @@ function RoutesScreen() {
   }, [checkLegacyEdit, legacyDetail.error]);
 
   useEffect(() => {
+    if (isRetiredRouteLink) {
+      router.replace(routeListHref(query), { scroll: false });
+      return;
+    }
     if (!academicMediumId || !setup) return;
     if (oldEditId && setupAuthorized) {
       router.replace(routeSetupHref(oldEditId, query), { scroll: false });
@@ -130,6 +109,7 @@ function RoutesScreen() {
       router.replace(routeListHref(query), { scroll: false });
     }
   }, [
+    isRetiredRouteLink,
     academicMediumId,
     setup,
     oldEditId,
@@ -147,7 +127,7 @@ function RoutesScreen() {
     >
       <CustomBreadcrumbs
         heading="Routes"
-        description="Create routes and manage their ordered stops and scheduled trips."
+        description="Create routes and manage their ordered stops and pickup or drop timings."
         links={[rootCrumb, { name: 'Routes' }]}
         action={
           academicMediumId &&
@@ -201,27 +181,8 @@ function RoutesScreen() {
           academicMediumId={academicMediumId}
           canEdit={canEdit}
           canEditLegacy={canEditLegacy}
-          canManage={canEdit || canReviewMigration || canEditPricing}
           onClose={() => router.replace(routeListHref(query), { scroll: false })}
           onEdit={() => router.replace(routeSetupHref(routeId, query), { scroll: false })}
-          onManage={() =>
-            router.push(routeWorkspaceHref(routeId, 'stops', query), { scroll: false })
-          }
-        />
-      )}
-      {academicMediumId && routeId && !viewingSummary && !setup && (
-        <RouteOperationsDrawer
-          key={`${academicMediumId}:${routeId}`}
-          routeId={routeId}
-          academicMediumId={academicMediumId}
-          academicYearId={academicYearId}
-          view={view}
-          canEdit={canEdit}
-          canEditFareDistance={canEditFareDistance}
-          stopPricing={stopPricing}
-          canReviewMigration={canReviewMigration}
-          onClose={() => router.replace(routeSummaryHref(routeId, query), { scroll: false })}
-          onPublished={() => router.replace(routeListHref(query), { scroll: false })}
         />
       )}
     </Box>

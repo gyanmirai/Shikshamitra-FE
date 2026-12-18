@@ -418,6 +418,12 @@ permission-gated review links. Missing counts are reported as unavailable. The r
 deactivation guards remain unchanged. These warnings belong in the affected action dialogs;
 editing a fee category does not display a usage warning beneath each fee head.
 
+To use a fee head for approved student transport, open the standalone Fee Head form and select
+**Transport** in **Module**. In **Fee Heads & Terms**, add that head as an optional variable fee
+with a payment frequency matching the school's Transport Pricing Model. The student's assigned
+structure displays the new Transport fee and dates after Finance sync completes. See the
+[Finance synchronization rules](../../../Shikshamitra-BE/docs/modules/finance/references/student-fee-assignment.md#apply-an-approved-transport-fee).
+
 Charge authoring keeps academic scope and selected students in the form. Search and quick filters narrow results without removing selections; Select All applies to matching results, and All students in scope remains the complete eligible academic scope. Failed reloads preserve selections and offer retry. Invalid selections are removed only after an authoritative scope load and a visible notice. The persistent footer checks the canonical Add/Update grant, required values and audience. After creation the worklist opens the tab for the charge’s returned status. Cancel and back use the unsaved-changes guard. Fee Structure Policies validate Collection before Next/Review while retaining optional Refund and incomplete draft saves.
 
 ## Accounts setting forms and history

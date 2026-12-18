@@ -108,6 +108,7 @@ it('mounts the Google widget and fetches details when it emits a selected predic
 });
 
 it('resolves the saved Place ID just once and mounts its map preview', async () => {
+  const user = userEvent.setup();
   const onResolve = vi.fn();
   const onSelect = vi.fn();
   provider.resolve.mockResolvedValue(library);
@@ -146,6 +147,17 @@ it('resolves the saved Place ID just once and mounts its map preview', async () 
       longitude: library.longitude,
     })
   );
+
+  await user.click(screen.getByRole('button', { name: 'Full screen' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Stop Location' });
+  expect(dialog).toContainElement(search);
+  expect(search.value).toBe(library.label);
+  expect(dialog).toContainElement(screen.getByRole('region', { name: 'Google Maps stop preview' }));
+  await user.click(screen.getByRole('button', { name: 'Exit full screen' }));
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  expect(search).toBeInTheDocument();
+  expect(provider.mountMap).toHaveBeenCalledOnce();
+  expect(provider.disposeMap).not.toHaveBeenCalled();
 });
 
 it('restores search after the widget reports a provider error', async () => {

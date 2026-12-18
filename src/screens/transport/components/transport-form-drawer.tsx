@@ -4,6 +4,7 @@ import { useId } from 'react';
 import { useRouter } from 'next/navigation';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { Scrollbar } from 'src/components/scrollbar';
 import SubmitButton from 'src/components/submit-button';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
@@ -145,11 +146,13 @@ export function TransportFormDrawer({
           onSubmit={onSubmit}
           sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
         >
-          <Box sx={{ px: { xs: 2, sm: 3 }, py: 2, flex: 1, minHeight: 0, overflow: 'auto' }}>
-            <FormBusyRegion busy={busy} showOverlay={false}>
-              <Stack spacing={2}>{children}</Stack>
-            </FormBusyRegion>
-          </Box>
+          <Scrollbar sx={{ flex: 1, minHeight: 0 }}>
+            <Box sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
+              <FormBusyRegion busy={busy} showOverlay={false}>
+                <Stack spacing={2}>{children}</Stack>
+              </FormBusyRegion>
+            </Box>
+          </Scrollbar>
           <Stack
             direction="row"
             spacing={1}

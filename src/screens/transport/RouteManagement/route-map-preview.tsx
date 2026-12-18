@@ -12,6 +12,7 @@ import { Box, Alert, Stack, Button, Skeleton, Typography } from '@mui/material';
 import { useGetRouteSchoolGateQuery } from 'src/redux/transport/vehicle-management/route-planning-api';
 
 import { getRouteMapWaypoints, getRouteMapSelections } from './route-map-preview-model';
+import TransportMapPreview, { fullScreenMapLayout } from '../components/transport-map-preview';
 import {
   googleStopMapsConfigured,
   loadGoogleDrivingRouteMap,
@@ -122,14 +123,24 @@ function GoogleRouteCanvas({ waypoints }: { waypoints: GoogleDrivingWaypoint[] }
   }
 
   return (
-    <Box sx={{ position: 'relative', height: mapHeight, overflow: 'hidden', borderRadius: 1 }}>
-      <Box ref={host} role="region" aria-label="Driving route map" sx={{ height: 1 }} />
-      {!mounted && (
-        <Box sx={{ position: 'absolute', inset: 0 }}>
-          <MapLoading />
-        </Box>
-      )}
-    </Box>
+    <TransportMapPreview title="Route Map" available={mounted}>
+      <Box
+        sx={{
+          position: 'relative',
+          height: mapHeight,
+          overflow: 'hidden',
+          borderRadius: 1,
+          [fullScreenMapLayout]: { height: 1, borderRadius: 0 },
+        }}
+      >
+        <Box ref={host} role="region" aria-label="Driving route map" sx={{ height: 1 }} />
+        {!mounted && (
+          <Box sx={{ position: 'absolute', inset: 0 }}>
+            <MapLoading />
+          </Box>
+        )}
+      </Box>
+    </TransportMapPreview>
   );
 }
 
@@ -167,7 +178,7 @@ function OpenRouteMapPreview({
       {choices.length > 1 && (
         <CustomSelect<'label' | 'value', false>
           name="routeMapSelection"
-          label={trips.length ? 'Trip or direction' : 'Direction'}
+          label="Direction"
           labelKey="label"
           valueKey="value"
           size="small"

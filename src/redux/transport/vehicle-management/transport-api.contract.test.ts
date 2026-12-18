@@ -220,6 +220,7 @@ describe('transport stop and route API contracts', () => {
     expect(
       buildStaffListRequest({
         academicMediumId: 'medium-1',
+        includeDirectoryStaff: true,
         pageNumber: 2,
         pageSize: 25,
         search: 'driver',
@@ -231,6 +232,7 @@ describe('transport stop and route API contracts', () => {
       method: 'GET',
       params: {
         academicMediumId: 'medium-1',
+        includeDirectoryStaff: true,
         pageNumber: 2,
         pageSize: 25,
         search: 'driver',
@@ -386,7 +388,7 @@ describe('transport stop and route API contracts', () => {
         pageSize: 10,
         search: undefined,
         memberType: 0,
-        status: 3,
+        applicationStatus: 3,
         applicationType: 1,
       },
     });
@@ -523,6 +525,10 @@ describe('transport stop and route API contracts', () => {
     expect(routeStopApi.endpoints.getSuggestedRouteData).toBeTruthy();
     expect(routeStopApi.endpoints.postRouteStopData).toBeTruthy();
     expect(routeStopApi.endpoints.statusRouteStopData).toBeTruthy();
+    expect(routeStopApi.endpoints.getTransportRequestStopOptions).toBeTruthy();
+    expect(routeStopApi.endpoints.getTransportRequestNearbyStops).toBeTruthy();
+    expect(routeStopApi.endpoints.getTransportRequestRouteOptions).toBeTruthy();
+    expect(routeStopApi.endpoints.retryTransportRequestFinance).toBeTruthy();
   });
 
   it('builds transport dashboard and report requests against canonical URLs', () => {

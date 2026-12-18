@@ -28,13 +28,17 @@ import { withTripVehicle } from './route-planning-model';
 import { StopTimetableDialog } from './stop-timetable-dialog';
 import { formatScheduleTimes, formatOperatingDays } from './route-summary';
 import { setupTripKey, getSetupDirections, setupOperatingDays } from './route-setup-model';
-import { TripTimeField, operatingDays, useTripVehicleOptions } from './scheduled-trip-drawer';
+import { TripTimeField, operatingDays, useTripVehicleOptions } from './route-timing-fields';
 
-import type { TripVehicleOption } from './route-planning-model';
 import type { SetupDirection, RouteSetupValues } from './route-setup-model';
+import type { ScheduledTrip, TripVehicleOption } from './route-planning-model';
 
 type SetupForm = FormikProps<RouteSetupValues>;
 type VehicleOptions = ReturnType<typeof useTripVehicleOptions>;
+export type TimingRestriction = {
+  reason: string;
+  timing?: Pick<ScheduledTrip, 'startTime' | 'endTime'> | null;
+};
 
 function fieldError(form: SetupForm, name: string) {
   const error = getIn(form.errors, name);
@@ -46,11 +50,13 @@ function ScheduleFields({
   direction,
   vehicles,
   vehicleQuery,
+  editing,
 }: {
   form: SetupForm;
   direction: SetupDirection;
   vehicles: TripVehicleOption[];
   vehicleQuery: VehicleOptions;
+  editing: boolean;
 }) {
   const tripKey = setupTripKey(direction);
   const trip = form.values[tripKey];
@@ -65,6 +71,7 @@ function ScheduleFields({
   )?.seatingCapacity;
   const hasRatedCapacity = typeof vehicleCapacity === 'number' && vehicleCapacity > 0;
   const readOnlyCapacity =
+    !editing &&
     hasRatedCapacity &&
     Number(trip.seatCapacity) > 0 &&
     Number(trip.seatCapacity) <= vehicleCapacity;
@@ -231,6 +238,7 @@ function ScheduleFields({
       {timetableOpen && (
         <StopTimetableDialog
           trip={trip}
+          showDeparture={editing}
           onClose={() => setTimetableOpen(false)}
           onApply={(updated) => {
             form.setFieldValue(tripKey, updated, true);
@@ -245,16 +253,22 @@ function ScheduleFields({
 export function RouteSetupSchedules({
   form,
   academicMediumId,
+  restrictions,
 }: {
   form: SetupForm;
   academicMediumId: string;
+  restrictions?: Partial<Record<SetupDirection, TimingRestriction>>;
 }) {
   const mode = form.values.direction;
   const [expanded, setExpanded] = useState<SetupDirection | null>(() =>
     mode === 'Drop' ? 'Drop' : 'Pickup'
   );
   const previousTouched = useRef(form.touched);
-  const vehicleQuery = useTripVehicleOptions(academicMediumId);
+  const directions = getSetupDirections(mode);
+  const vehicleQuery = useTripVehicleOptions(
+    academicMediumId,
+    directions.some((direction) => !restrictions?.[direction])
+  );
   const vehicles = vehicleQuery.options;
   const { errors, touched } = form;
 
@@ -262,13 +276,13 @@ export function RouteSetupSchedules({
     const previous = previousTouched.current;
     if (previous === touched) return;
     previousTouched.current = touched;
-    const directions = getSetupDirections(mode);
+    const activeDirections = getSetupDirections(mode);
     const hasError = (direction: SetupDirection) => {
       const key = setupTripKey(direction);
       return Boolean(touched[key] && errors[key]);
     };
     if (expanded && hasError(expanded)) return;
-    const invalid = directions.find((direction) => {
+    const invalid = activeDirections.find((direction) => {
       const key = setupTripKey(direction);
       return hasError(direction) && previous[key] !== touched[key];
     });
@@ -280,9 +294,10 @@ export function RouteSetupSchedules({
 
   return (
     <Stack spacing={2}>
-      {getSetupDirections(mode).map((direction) => {
+      {directions.map((direction) => {
         const key = setupTripKey(direction);
         const trip = form.values[key];
+        const restriction = restrictions?.[direction];
         const count = trip.stops.filter((stop) => stop.selected).length;
         const summary = [
           formatScheduleTimes(trip, 'h:mm A'),
@@ -293,23 +308,39 @@ export function RouteSetupSchedules({
         return (
           <FormSectionCard
             key={direction}
-            title={`${direction} Schedule`}
+            title={`${direction} Timings`}
             icon={direction === 'Pickup' ? GlobalIcons.transportPickup : GlobalIcons.transportDrop}
-            description={expanded === direction ? undefined : summary}
+            description={restriction || expanded === direction ? undefined : summary}
             descriptionTooltip={
               direction === 'Pickup'
-                ? 'Set the pickup time, operating days and stops served by this schedule.'
-                : 'Drop starts in reverse pickup order. Reorder its stops independently if needed.'
+                ? 'Set pickup times, operating days and stops.'
+                : 'Set drop times, operating days and stops. You can change the stop order in the timetable.'
             }
             action={
               touched[key] && errors[key] ? <Label color="error">Needs attention</Label> : undefined
             }
-            collapsible
-            expanded={expanded === direction}
+            collapsible={!restriction}
+            expanded={Boolean(restriction) || expanded === direction}
             onExpandedChange={(open) => setExpanded(open ? direction : null)}
           >
-            {expanded === direction && (
-              <ScheduleFields {...{ form, direction, vehicles, vehicleQuery }} />
+            {restriction ? (
+              <Stack spacing={0.5}>
+                {restriction.timing && (
+                  <Typography variant="body2">
+                    {formatScheduleTimes(restriction.timing, 'h:mm A')}
+                  </Typography>
+                )}
+                <Typography variant="body2" color="text.secondary">
+                  {restriction.reason}
+                </Typography>
+              </Stack>
+            ) : (
+              expanded === direction && (
+                <ScheduleFields
+                  {...{ form, direction, vehicles, vehicleQuery }}
+                  editing={Boolean(restrictions)}
+                />
+              )
             )}
           </FormSectionCard>
         );

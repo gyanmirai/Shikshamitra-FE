@@ -236,4 +236,5 @@ export const pricingIcons = {
   preview: GlobalIcons.eye,
   schedule: GlobalIcons.transportSchedules,
   lock: 'mdi:lock-outline',
+  unlock: GlobalIcons.unlockIcon,
 };

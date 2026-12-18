@@ -114,13 +114,6 @@ export default function RouteTable({
     },
     { id: 'routeCode', label: 'Route code', minWidth: 115, isFilter: false },
     { id: 'stops', label: 'Stops', minWidth: 70, isFilter: false },
-    {
-      id: 'scheduledTripCount',
-      label: 'Scheduled trips',
-      minWidth: 120,
-      isFilter: false,
-      render: (value) => value ?? '—',
-    },
     { id: 'capacity', label: 'Capacity', minWidth: 90, isFilter: false },
     { id: 'students', label: 'Members', minWidth: 90, isFilter: false },
     {

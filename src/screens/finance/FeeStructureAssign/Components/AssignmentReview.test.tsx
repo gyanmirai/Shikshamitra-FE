@@ -152,6 +152,39 @@ describe('assignment review evidence', () => {
     expect(screen.queryByRole('button', { name: /edit|service details/i })).not.toBeInTheDocument();
   });
 
+  it('shows the approved transport rate with its saved fee period', () => {
+    mount({
+      ...preview,
+      heads: [
+        preview.heads[0],
+        {
+          ...preview.heads[1],
+          included: true,
+          obligation: 250,
+          optionalServicePeriods: [
+            {
+              id: 'transport-period',
+              startDate: '2026-10-01',
+              endDate: '2027-03-31',
+              feePeriod: 'Quarterly',
+              ratePerPeriod: 250,
+              monthlyRate: 0,
+              prorationPolicyName: 'School proration',
+              prorationPolicyVersion: 2,
+              assignedAmount: 250,
+            },
+          ],
+        },
+      ],
+    });
+    const transport = screen.getByRole('button', { name: 'View Transport installments' });
+    expect(transport).toHaveAccessibleDescription('01 Oct 2026 – 31 Mar 2027');
+    expect(within(transport).getByText('Quarterly')).toBeVisible();
+    fireEvent.click(transport);
+    expect(screen.getByText('Approved transport rate')).toBeVisible();
+    expect(screen.getByText('₹ 250 / quarter')).toBeVisible();
+  });
+
   it('explains the stored monthly cutoff factor and whole-rupee result', () => {
     mount(
       {

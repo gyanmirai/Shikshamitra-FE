@@ -1,34 +1,22 @@
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { fNumber } from 'src/utils/format-number';
 import { parseWallClockTime } from 'src/utils/time-of-day';
 import { Box, Stack, Button, Typography } from '@mui/material';
 import { FormSectionCard } from 'src/components/form-section-card';
 
-import { operatingDays } from './scheduled-trip-drawer';
-import { getSetupDirections } from './route-setup-model';
+import { operatingDays } from './route-timing-fields';
 import { routeEndpointPairs } from './route-endpoints-model';
 import { useRouteEndpointLabel } from './route-endpoint-label';
+import { setupDirections, getSetupDirections } from './route-setup-model';
 
-import type { RouteServiceDirection } from './route-planning-model';
+import type { StoredSetupRoute } from './route-setup-model';
 import type { RouteEndpoint, RouteEndpoints } from './route-endpoints-model';
+import type { ScheduledTrip, RouteServiceDirection } from './route-planning-model';
 
-export type RouteSummarySection = 'details' | 'stops' | 'schedules';
+export type RouteSummarySection = 'details' | 'stops' | 'timings';
 
-type RouteSummaryTrip = {
-  id: string;
-  name?: string | null;
-  direction?: string | null;
-  startTime?: string | null;
-  endTime?: string | null;
-  operatingDays?: readonly number[] | null;
-  seatCapacity?: number | null;
-  vehicleName?: string | null;
-  vehicleNumber?: string | null;
-  vehicleAssigned?: boolean;
-  needsReview?: boolean;
-};
+type RouteTiming = Pick<ScheduledTrip, 'startTime' | 'endTime'>;
 
 interface RouteSummaryProps {
   details: {
@@ -39,17 +27,14 @@ interface RouteSummaryProps {
     description?: string | null;
     routeEndpoints?: RouteEndpoints | null;
     serviceDirection?: RouteServiceDirection | null;
-  };
+  } & Pick<StoredSetupRoute, 'pickupSchedule' | 'dropoffSchedule'>;
   stops: readonly { id: string; name: string }[];
-  trips: readonly RouteSummaryTrip[];
+  trips: readonly (RouteTiming & Pick<ScheduledTrip, 'direction'>)[];
   farePending?: boolean;
   onEdit?: (section: RouteSummarySection) => void;
 }
 
-export function formatScheduleTimes(
-  { startTime, endTime }: Pick<RouteSummaryTrip, 'startTime' | 'endTime'>,
-  format = 'HH:mm'
-) {
+export function formatScheduleTimes({ startTime, endTime }: RouteTiming, format = 'HH:mm') {
   const start = parseWallClockTime(startTime)?.format(format);
   const end = parseWallClockTime(endTime)?.format(format);
   if (start && end) return `${start}–${end}`;
@@ -58,7 +43,7 @@ export function formatScheduleTimes(
   return 'Times pending';
 }
 
-export function formatOperatingDays(days: RouteSummaryTrip['operatingDays']) {
+export function formatOperatingDays(days: readonly number[] | null | undefined) {
   const selected = operatingDays.flatMap((_, index) => (days?.includes(index) ? [index] : []));
   if (!selected.length) return 'Days pending';
 
@@ -69,13 +54,6 @@ export function formatOperatingDays(days: RouteSummaryTrip['operatingDays']) {
   }
 
   return selected.map((day) => operatingDays[day]).join(', ');
-}
-
-function formatVehicle({ vehicleName, vehicleNumber, vehicleAssigned }: RouteSummaryTrip) {
-  const name = vehicleName?.trim();
-  const number = vehicleNumber?.trim();
-  if (name && number && name !== number) return `${name} (${number})`;
-  return name || number || (vehicleAssigned ? 'Vehicle assigned' : 'Vehicle unassigned');
 }
 
 function EndpointName({
@@ -138,6 +116,26 @@ function EndpointSummary({
 }
 
 export function RouteSummary({ details, stops, trips, farePending, onEdit }: RouteSummaryProps) {
+  const timingRows = (
+    details.serviceDirection ? getSetupDirections(details.serviceDirection) : setupDirections
+  ).flatMap((direction) => {
+    const saved = trips.filter((trip) => trip.direction === direction);
+    const legacy = direction === 'Pickup' ? details.pickupSchedule : details.dropoffSchedule;
+    if (!details.serviceDirection && !saved.length && !legacy) return [];
+    return [
+      {
+        direction,
+        value:
+          saved.length > 1
+            ? 'Multiple timings saved · Review required'
+            : formatScheduleTimes(
+                saved[0] ?? legacy ?? { startTime: null, endTime: null },
+                'h:mm A'
+              ),
+      },
+    ];
+  });
+
   function editAction(section: RouteSummarySection, label: string) {
     return (
       onEdit && (
@@ -197,6 +195,29 @@ export function RouteSummary({ details, stops, trips, farePending, onEdit }: Rou
             </Typography>
           )}
         </Stack>
+        {(timingRows.length > 0 || onEdit) && (
+          <Stack
+            direction="row"
+            alignItems="baseline"
+            justifyContent="space-between"
+            flexWrap="wrap"
+            gap={1.5}
+          >
+            <Stack direction="row" flexWrap="wrap" gap={2} component="dl" sx={{ m: 0 }}>
+              {timingRows.map(({ direction, value }) => (
+                <Box key={direction}>
+                  <Typography component="dt" variant="caption" color="text.secondary">
+                    {direction} timing
+                  </Typography>
+                  <Typography component="dd" variant="body2" sx={{ m: 0 }}>
+                    {value}
+                  </Typography>
+                </Box>
+              ))}
+            </Stack>
+            {editAction('timings', 'Edit timings')}
+          </Stack>
+        )}
       </FormSectionCard>
 
       <FormSectionCard
@@ -228,75 +249,6 @@ export function RouteSummary({ details, stops, trips, farePending, onEdit }: Rou
         ) : (
           <Typography variant="body2" color="text.secondary">
             No stops assigned.
-          </Typography>
-        )}
-      </FormSectionCard>
-
-      <FormSectionCard
-        title="Pickup / Drop Schedules"
-        icon={GlobalIcons.transportSchedules}
-        descriptionTooltip="Review each scheduled trip’s operating days, times, vehicle and capacity."
-        action={editAction('schedules', 'Edit schedule')}
-        contentSpacing={1.5}
-      >
-        {trips.length ? (
-          <Box
-            component="ul"
-            role="list"
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
-              gap: 2,
-              listStyle: 'none',
-              m: 0,
-              p: 0,
-            }}
-          >
-            {trips.map((trip) => (
-              <Stack
-                key={trip.id}
-                component="li"
-                spacing={0.5}
-                sx={{
-                  minWidth: 0,
-                  overflowWrap: 'anywhere',
-                  '&:nth-of-type(even)': {
-                    borderInlineStart: { sm: '1px solid' },
-                    borderColor: 'divider',
-                    paddingInlineStart: { sm: 2 },
-                  },
-                }}
-              >
-                <Stack
-                  direction="row"
-                  spacing={0.75}
-                  alignItems="baseline"
-                  useFlexGap
-                  flexWrap="wrap"
-                >
-                  <Typography component="h3" variant="subtitle2">
-                    {trip.name?.trim() || 'Trip name pending'}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {trip.direction?.trim() || 'Direction pending'}
-                  </Typography>
-                  {trip.needsReview && <Label color="warning">Needs review</Label>}
-                </Stack>
-                <Typography variant="body2" color="text.secondary">
-                  {formatScheduleTimes(trip)} · {formatOperatingDays(trip.operatingDays)}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {formatVehicle(trip)} ·{' '}
-                  {trip.seatCapacity == null
-                    ? 'Capacity pending'
-                    : `${fNumber(trip.seatCapacity)} seats`}
-                </Typography>
-              </Stack>
-            ))}
-          </Box>
-        ) : (
-          <Typography variant="body2" color="text.secondary">
-            No schedules added.
           </Typography>
         )}
       </FormSectionCard>

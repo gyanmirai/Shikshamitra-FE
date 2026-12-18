@@ -1,7 +1,6 @@
 import { transportPaths } from 'src/constants/transport-menu';
 
 export const routesHref = transportPaths.routeManagement;
-export type RouteView = 'stops' | 'trips' | 'migration';
 
 function routeListParams(query: string) {
   const params = new URLSearchParams(query);
@@ -20,16 +19,9 @@ export function routeSetupHref(routeId = 'new', query = '') {
   return `${routesHref}?${params}`;
 }
 
-export function routeWorkspaceHref(
-  routeId: string,
-  view: RouteView | 'summary' = 'stops',
-  query = ''
-) {
+export function routeSummaryHref(routeId: string, query = '') {
   const params = routeListParams(query);
   params.set('routeId', routeId);
-  params.set('view', view);
+  params.set('view', 'summary');
   return `${routesHref}?${params}`;
 }
-
-export const routeSummaryHref = (routeId: string, query = '') =>
-  routeWorkspaceHref(routeId, 'summary', query);

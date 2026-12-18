@@ -9,8 +9,8 @@ export const staffStatuses: Record<number, IDriverConductor['status']> = {
 };
 
 export const documentStatusLabels = {
-  OnFile: 'On file',
-  Pending: 'Documents pending',
+  OnFile: 'Uploaded',
+  Pending: 'Pending',
   NotConfigured: 'No checklist',
 };
 
@@ -33,7 +33,7 @@ export function normalizeStaffRow(row: any): IDriverConductor {
   const employeeCode = row.employeeCode || row.employeeIdentifier;
   return {
     ...row,
-    staffId: row.id,
+    staffId: row.isDirectoryOnly ? undefined : row.id,
     employeeGuid: row.employeeId,
     employeeId: employeeCode || row.employeeId,
     employeeCode,

@@ -13,6 +13,11 @@ export interface IStudent {
 export interface ITransportApplicationPayload {
   id?: string;
   applicationId?: string;
+  applicationNumber?: string | null;
+  boardName?: string | null;
+  mediumName?: string | null;
+  standardName?: string | null;
+  standardIsIntended?: boolean | null;
   memberType?: number;
   applicationType?: number;
   sourceId?: string;
@@ -30,6 +35,7 @@ export interface ITransportApplicationPayload {
   rollNo: string;
   role: string;
   grNo: string;
+  grNumber?: string | null;
   contactNo: string;
   photoUrl?: string;
   searchStop: string;
@@ -42,10 +48,35 @@ export interface ITransportApplicationPayload {
   isStopExist: boolean;
   requestedStopId?: string;
   requestedStopName?: string;
+  requestedStopKmFromSchool?: number | null;
   assignedStop?: string;
   assignedStopId?: string;
   assignedStopName?: string;
+  assignedStopKmFromSchool?: number | null;
   assignedRoute?: string;
   assignedRouteId?: string;
   assignedRouteName?: string;
+  preferredRouteId?: string | null;
+  preferredRouteName?: string | null;
+  requestedPickupStopId?: string | null;
+  requestedPickupStopName?: string | null;
+  requestedPickupStopKmFromSchool?: number | null;
+  requestedDropStopId?: string | null;
+  requestedDropStopName?: string | null;
+  requestedDropStopKmFromSchool?: number | null;
+  requestedStartDate?: string | null;
+  requestedGooglePlaceId?: string | null;
+  requestedLatitude?: number | null;
+  requestedLongitude?: number | null;
+  assignedPickupStopId?: string | null;
+  assignedPickupStopName?: string | null;
+  assignedDropStopId?: string | null;
+  assignedDropStopName?: string | null;
+  effectiveStartDate?: string | null;
+  estimatedFeeAmount?: number | null;
+  statusRemarks?: string | null;
+  reviewedAt?: string | null;
+  creationTime?: string | null;
+  financeSyncStatus?: string | number | null;
+  financeSyncReason?: string | null;
 }

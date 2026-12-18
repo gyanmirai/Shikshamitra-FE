@@ -6,6 +6,7 @@ import TextField from '@mui/material/TextField';
 import { Iconify } from 'src/components/iconify';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
+import { searchInputFocus } from 'src/theme/styles/search-input-focus';
 
 import { peopleSearchMaxLength } from './use-people-search';
 
@@ -81,55 +82,59 @@ export function PeopleSearchField({
                 >
                   <Iconify icon={GlobalIcons.cancel} width={16} />
                 </IconButton>
-              ) : !compact && !open && (
-                <Box
-                  component="kbd"
-                  aria-hidden
-                  sx={{
-                    display: 'grid',
-                    placeItems: 'center',
-                    width: 24,
-                    height: 22,
-                    typography: 'caption',
-                    fontWeight: 'fontWeightMedium',
-                    borderRadius: 0.75,
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    bgcolor: 'background.paper',
-                    color: 'text.secondary',
-                  }}
-                >
-                  /
-                </Box>
+              ) : (
+                !compact &&
+                !open && (
+                  <Box
+                    component="kbd"
+                    aria-hidden
+                    sx={{
+                      display: 'grid',
+                      placeItems: 'center',
+                      width: 24,
+                      height: 22,
+                      typography: 'caption',
+                      fontWeight: 'fontWeightMedium',
+                      borderRadius: 0.75,
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      bgcolor: 'background.paper',
+                      color: 'text.secondary',
+                    }}
+                  >
+                    /
+                  </Box>
+                )
               )}
             </InputAdornment>
           ),
         },
       }}
-      sx={{
-        '& .MuiOutlinedInput-root': {
-          minHeight: 44,
-          px: 0.875,
-          borderRadius: 1.5,
-          bgcolor: 'action.hover',
-          '& .MuiOutlinedInput-notchedOutline': { borderColor: 'divider' },
-          '&:hover': {
-            bgcolor: 'action.focus',
-            '& .MuiOutlinedInput-notchedOutline': { borderColor: 'text.secondary' },
+      sx={(theme) => {
+        const { borderColor, ...focus } = searchInputFocus(theme);
+        return {
+          '& .MuiOutlinedInput-root': {
+            minHeight: 44,
+            px: 0.875,
+            borderRadius: 1.5,
+            bgcolor: 'action.hover',
+            '& .MuiOutlinedInput-notchedOutline': { borderColor: 'divider' },
+            '&:hover': {
+              bgcolor: 'action.focus',
+              '& .MuiOutlinedInput-notchedOutline': { borderColor: 'text.secondary' },
+            },
+            '&.Mui-focused': {
+              ...focus,
+              '& .MuiOutlinedInput-notchedOutline': { borderColor },
+            },
           },
-          '&.Mui-focused': {
-            bgcolor: 'background.paper',
-            boxShadow: (theme) =>
-              `0 0 0 2px ${(theme.vars ?? theme).palette.action.focus}`,
-            '& .MuiOutlinedInput-notchedOutline': { borderColor: 'primary.main' },
+          '& .MuiOutlinedInput-input': {
+            py: 1,
+            fontSize: compact ? 16 : undefined,
+            '&::placeholder': { color: 'text.secondary', opacity: 1 },
           },
-        },
-        '& .MuiOutlinedInput-input': {
-          py: 1,
-          fontSize: compact ? 16 : undefined,
-          '&::placeholder': { color: 'text.secondary', opacity: 1 },
-        },
-        '& input::-webkit-search-cancel-button': { display: 'none' },
+          '& input::-webkit-search-cancel-button': { display: 'none' },
+        };
       }}
     />
   );
