@@ -1,7 +1,7 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
-import type { Medium, Organization } from 'src/types/school';
+import type { Medium, Standards, Organization } from 'src/types/school';
 import type { AssignmentTypeDto } from 'src/redux/academicAPI/HomeworkAssignmentApi/contracts';
 
 import dayjs from 'dayjs';
@@ -90,7 +90,7 @@ const AssignmentForm: React.FC<IAssignmentFormProps> = ({ classes, editData, onC
     (state: RootState) => state.globalState
   );
 
-  const allClass = useMemo(
+  const allClass = useMemo<Standards[]>(
     () =>
       medium?.educationMediumStages?.flatMap((stage: Organization) => stage.standards || []) || [],
     [medium?.educationMediumStages]
