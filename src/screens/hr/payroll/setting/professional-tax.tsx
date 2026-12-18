@@ -15,20 +15,13 @@ import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionCard } from 'src/components/form-section-card';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import {
-  SetupEditorBody,
-  SetupEditorActions,
-  useHrSetupEditorState,
-} from 'src/screens/hr/setup/hr-setup-editor-context';
-import {
   Box,
   Grid,
-  Alert,
   Stack,
   Button,
   Switch,
@@ -36,6 +29,11 @@ import {
   DialogActions,
   FormControlLabel,
 } from '@mui/material';
+import {
+  SetupEditorBody,
+  SetupEditorActions,
+  useHrSetupEditorState,
+} from 'src/screens/hr/setup/hr-setup-editor-context';
 import {
   useGetProfessionalTaxQuery,
   useAddProfessionalTaxMutation,
@@ -289,7 +287,6 @@ export const ProfessionalTaxForm = ({
   onBusyChange?: (busy: boolean) => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) => {
-  const [formError, setFormError] = useState('');
   const [addPf, { isLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useAddProfessionalTaxMutation,
@@ -320,43 +317,36 @@ export const ProfessionalTaxForm = ({
     validationSchema: Yup.object().shape({
       jurisdictionCode: Yup.string().oneOf(['IN-GJ']).required('Jurisdiction is required'),
       effectiveFrom: Yup.string().required('Effective date is required'),
-      fromSalary: Yup.string().required('From salary is required'),
-      toSalary: Yup.string().nullable(),
-      taxAmount: Yup.string().required('Tax amount is required'),
+      effectiveTo: Yup.string().test(
+        'effective-range',
+        'Effective to must be on or after Effective from.',
+        (end, { parent }) => !end || !parent.effectiveFrom || end >= parent.effectiveFrom
+      ),
+      fromSalary: Yup.number()
+        .min(0, 'From salary cannot be negative.')
+        .required('From salary is required'),
+      toSalary: Yup.number()
+        .transform((value, original) => (original === '' ? null : value))
+        .nullable()
+        .min(Yup.ref('fromSalary'), 'To salary must be greater than or equal to From salary.'),
+      taxAmount: Yup.number()
+        .min(0, 'Tax amount cannot be negative.')
+        .required('Tax amount is required'),
     }),
     onSubmit: async (values) => {
-      setFormError('');
-      try {
-        if (editData) {
-          await updatePF({
-            id: editData.id,
-            body: {
-              jurisdictionCode: values.jurisdictionCode,
-              effectiveFrom: values.effectiveFrom,
-              effectiveTo: values.effectiveTo || null,
-              fromSalary: Number(values.fromSalary),
-              toSalary: values.toSalary ? Number(values.toSalary) : null,
-              taxAmount: Number(values.taxAmount),
-              isActive: values.isActive,
-              deductInCessationMonth: values.deductInCessationMonth,
-            },
-          }).unwrap();
-        } else {
-          await addPf({
-            jurisdictionCode: values.jurisdictionCode,
-            effectiveFrom: values.effectiveFrom,
-            effectiveTo: values.effectiveTo || null,
-            fromSalary: Number(values.fromSalary),
-            toSalary: values.toSalary ? Number(values.toSalary) : null,
-            taxAmount: Number(values.taxAmount),
-            isActive: values.isActive,
-            deductInCessationMonth: values.deductInCessationMonth,
-          }).unwrap();
-        }
-        handleClose(true);
-      } catch (error) {
-        setFormError(parseApiProblemDetail(error).detail);
-      }
+      const body = {
+        jurisdictionCode: values.jurisdictionCode,
+        effectiveFrom: values.effectiveFrom,
+        effectiveTo: values.effectiveTo || null,
+        fromSalary: Number(values.fromSalary),
+        toSalary: values.toSalary ? Number(values.toSalary) : null,
+        taxAmount: Number(values.taxAmount),
+        isActive: values.isActive,
+        deductInCessationMonth: values.deductInCessationMonth,
+      };
+      const result = editData ? await updatePF({ id: editData.id, body }) : await addPf(body);
+      // The shared HR request handler reports errors. Keep the draft open for retry.
+      if (!result.error) handleClose(true);
     },
   });
 
@@ -374,11 +364,6 @@ export const ProfessionalTaxForm = ({
   return (
     <Box component="form" noValidate onSubmit={formik.handleSubmit}>
       <SetupEditorBody>
-        {formError && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {formError}
-          </Alert>
-        )}
         <Box
           component="fieldset"
           disabled={busy}
@@ -429,7 +414,10 @@ export const ProfessionalTaxForm = ({
                   label="Effective to"
                   {...formik.getFieldProps('effectiveTo')}
                   InputLabelProps={{ shrink: true }}
-                  helperText="Optional"
+                  error={Boolean(formik.touched.effectiveTo && formik.errors.effectiveTo)}
+                  helperText={
+                    (formik.touched.effectiveTo && formik.errors.effectiveTo) || 'Optional'
+                  }
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>

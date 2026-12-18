@@ -62,6 +62,11 @@ const permissions = [
   'HR.PayrollManagement.Settings.SalaryTemplates.Add',
 ].flatMap((name) => [name, `${name}.View`, `${name}.Add`, `${name}.Edit`]);
 permissions.push(
+  'HR.Dashboard.View',
+  'HR.PayrollManagement.CompensationRevisions.View',
+  'ShikshaMitra.Module.HR.Policies',
+  'HR.Policies.Payroll',
+  'HR.Policies.View',
   'HR.PayrollManagement.RunPayroll.Adjustments',
   'HR.PayrollManagement.RunPayroll.Lock',
   'HR.PayrollManagement.RunPayroll.ViewAudit'
@@ -182,7 +187,10 @@ async function mockPayroll(
         dashboardKey: 'Payroll',
         status: 'Ready',
         payloadVersion: 1,
-        payloadJson: JSON.stringify({ ...readiness, pendingCount: 3 }),
+        payloadJson: JSON.stringify({
+          ...readiness,
+          pendingCount: readiness.employeeCount - readiness.reviewedCount - readiness.lockedCount,
+        }),
         lastSuccessfulRefreshAt: '2026-10-09T04:00:00Z',
       };
     } else if (path.endsWith('/payroll/run/reviews')) {
@@ -408,6 +416,95 @@ async function expectCompactActions(page: Page, root = 'main', hasActions = true
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)
   ).toBe(true);
 }
+
+test.describe('Payroll settings recovery', () => {
+  const unavailable = {
+    status: 503,
+    json: { error: { message: 'System.InvalidOperationException: SyntheticDiagnosticMarker' } },
+  };
+
+  test.beforeEach(async ({ page, baseURL }) => {
+    const { origin } = new URL(baseURL!);
+    await page.route('**/*', (route) =>
+      new URL(route.request().url()).origin === origin ? route.continue() : route.abort()
+    );
+    await mockPayroll(page, { esiEnabled: true });
+  });
+
+  test('reversed tax range blocks submission and a failed correction keeps the draft', async ({
+    page,
+  }) => {
+    const writes: unknown[] = [];
+    await page.route('**/professional-taxes/ui-tax', async (route) => {
+      writes.push(route.request().postDataJSON());
+      await route.fulfill(unavailable);
+    });
+    await page.goto('/hr/payroll/setting/professional-tax');
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    const editor = page.getByRole('dialog', { name: 'Edit Tax Range' });
+    const upper = editor.getByRole('textbox', { name: 'To salary' });
+    const submit = editor.getByRole('button', { name: 'Submit' });
+    const endDate = editor.getByLabel('Effective to');
+    await endDate.fill('2026-03-31');
+    await upper.fill('11000');
+    await submit.click();
+    await expect(
+      editor.getByText('Effective to must be on or after Effective from.')
+    ).toBeVisible();
+    await expect(
+      editor.getByText('To salary must be greater than or equal to From salary.')
+    ).toBeVisible();
+    expect(writes).toHaveLength(0);
+    await endDate.fill('2026-04-01');
+    await upper.fill('12000');
+    await submit.click();
+    await page.getByRole('button', { name: 'Dismiss error' }).click();
+    expect(writes).toEqual([
+      expect.objectContaining({ fromSalary: 12000, toSalary: 12000, effectiveTo: '2026-04-01' }),
+    ]);
+    await expect(upper).toHaveValue('₹ 12,000');
+    await expect(page.locator('body')).not.toContainText('SyntheticDiagnosticMarker');
+  });
+
+  test('ESIC policy creation keeps the draft and hides server diagnostics', async ({ page }) => {
+    await page.route(`**${esiPoliciesEndpoint}`, (route) =>
+      route.request().method() === 'POST' ? route.fulfill(unavailable) : route.fallback()
+    );
+    await page.goto(statutorySettings);
+    await page.getByRole('tab', { name: 'ESIC Policies' }).click();
+    await page.getByRole('button', { name: 'Create policy' }).click();
+    const editor = page.getByRole('dialog', { name: 'Create ESIC Policy' });
+    const name = editor.getByRole('textbox', { name: 'Policy name' });
+    await name.fill('Trial policy');
+    await editor.getByRole('textbox', { name: 'Policy code' }).fill('TRIAL');
+    await editor.getByRole('textbox', { name: 'Source URL' }).fill('https://example.test/esic');
+    await editor.getByRole('button', { name: 'Submit' }).click();
+    await expect(page.getByText(/We could not confirm the ESIC policy save/)).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('SyntheticDiagnosticMarker');
+    await expect(name).toHaveValue('Trial policy');
+  });
+
+  test('ESIC archive hides server diagnostics and rechecks dependencies', async ({ page }) => {
+    const policy = { ...defaultEsiPolicy, id: 'custom', name: 'Custom ESI', isDefault: false };
+    await page.route(`**${esiPoliciesEndpoint}`, (route) => route.fulfill({ json: [policy] }));
+    let reviews = 0;
+    await page.route(`**${esiPoliciesEndpoint}/custom/archive-review`, (route) => {
+      reviews += 1;
+      return route.fulfill({ json: { policy, canArchive: true, templates: [] } });
+    });
+    await page.route(`**${esiPoliciesEndpoint}/custom/archive`, (route) =>
+      route.fulfill(unavailable)
+    );
+    await page.goto(statutorySettings);
+    await page.getByRole('tab', { name: 'ESIC Policies' }).click();
+    await page.getByRole('button', { name: 'More actions for Custom ESI' }).click();
+    await page.getByText('Archive', { exact: true }).click();
+    await page.getByRole('button', { name: 'Archive policy' }).click();
+    await expect.poll(() => reviews).toBeGreaterThan(1);
+    await expect(page.getByText(/We could not confirm the archive/)).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('SyntheticDiagnosticMarker');
+  });
+});
 
 test.describe('Payroll interface consistency', () => {
   test('ESIC policy saves independent wage bases, contribution rates, and policy source', async ({
