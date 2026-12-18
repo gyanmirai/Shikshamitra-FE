@@ -108,7 +108,7 @@ export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveReques
 
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const authEmployeeId = useSelector((state: RootState) => state.auth?.employee?.id);
-  const { data: yearsData } = useGetYearQuery(undefined, {
+  const { data: yearsData, isLoading: yearsLoading, isError: yearsFailed } = useGetYearQuery(undefined, {
     refetchOnMountOrArgChange: false,
     refetchOnFocus: false,
     refetchOnReconnect: false,
@@ -218,7 +218,11 @@ export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveReques
       );
       const availableAcademicYears = yearsData?.items || [];
 
-      if (!isWithinCurrentAcademicYear && availableAcademicYears.length === 0) {
+      if (!isWithinCurrentAcademicYear && yearsFailed) {
+        report('startDate', 'Could not load academic years. Check your connection and try again.');
+        return;
+      }
+      if (!isWithinCurrentAcademicYear && yearsLoading) {
         report('startDate', 'Academic years are still loading. Please try again in a moment.');
         return;
       }
@@ -385,9 +389,9 @@ export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveReques
   );
   const balance = shouldUseSelfBalance ? selfBalance : staffBalance;
   const requestedUnits = countLeaveUnits(values.startDate, values.endDate, values.halfDay);
-  const leaveBalanceWarning = balance.isFetching
+  const leaveBalanceWarning = skipPolicy || balance.isFetching || balance.isError || balance.error
     ? null
-    : getLeaveRequestBalanceWarning(balance.data, values.paidType, requestedUnits);
+    : getLeaveRequestBalanceWarning(balance.currentData, values.paidType, requestedUnits);
   const unavailable = !isSelectedPaidTypeVisible(values.paidType, visiblePaidTypeOptions);
   useEffect(() => {
     if (

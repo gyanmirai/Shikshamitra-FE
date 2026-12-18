@@ -1,3 +1,4 @@
+import { containsCredential } from 'src/utils/contains-credential';
 import { salaryPreviewError } from 'src/utils/salary-preview-error';
 
 /** User-facing HR recovery contract. Never keep request bodies, files or raw exceptions here. */
@@ -12,7 +13,7 @@ export type HrSetup =
   | 'staffPayroll'
   | 'attendance';
 export type HrFailure = {
-  kind?: 'salaryPreview';
+  kind?: 'salaryPreview' | 'unconfirmed';
   title: string;
   message: string;
   guidance: string;
@@ -44,7 +45,8 @@ export function safeHrText(value: unknown): string | undefined {
     !text ||
     text.length > 700 ||
     generic.test(text) ||
-    /(?:stack\s*trace|\bat\s+[\w.]+\([^)]*\)|(?:System|Microsoft|Npgsql|SqlClient|ShikshaMitra)\.[A-Z]\w*|exception\b|sqlstate|connection\s*string|access[_ -]?token|bearer\s|password\s*[:=]|[A-Z]:\\|\/home\/|https?:\/\/)/i.test(
+    containsCredential(text) ||
+    /(?:stack\s*trace|\bat\s+[\w.]+\([^)]*\)|(?:System|Microsoft|Npgsql|SqlClient|ShikshaMitra)\.[A-Z]\w*|exception\b|sqlstate|connection\s*string|[A-Z]:\\|\/home\/|https?:\/\/)/i.test(
       text
     )
   )
@@ -238,7 +240,10 @@ export function normalizeHrFailure(error: unknown): HrFailure {
   const body = record(outer.response?.data ?? outer.data ?? error);
   const business = record(body.error);
   const code = body.errorCode ?? business.code ?? body.code;
-  const status = outer.status ?? outer.response?.status ?? body.status;
+  const rawStatus = outer.status ?? outer.response?.status ?? body.status;
+  const status = typeof rawStatus === 'string' && /^\d{3}$/.test(rawStatus)
+    ? Number(rawStatus)
+    : rawStatus;
   const fields: HrFailure['fields'] = [];
   const add = (name: unknown, message: unknown) => {
     const text = safeHrText(message);
@@ -277,6 +282,7 @@ export function normalizeHrFailure(error: unknown): HrFailure {
     Number(status) >= 500
   )
     return {
+      kind: 'unconfirmed',
       title: 'Request Could Not Be Confirmed',
       fields: [],
       message: 'The request did not finish with a confirmed result.',

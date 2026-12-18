@@ -1,4 +1,5 @@
 import { fDate } from './format-time';
+import { containsCredential } from './contains-credential';
 import { formatPayrollCurrency } from './payroll-currency';
 
 export type UnclassifiedPreviewEarning = { componentId: string; name: string };
@@ -70,7 +71,8 @@ const unclassifiedEarnings = (value: unknown): UnclassifiedPreviewEarning[] => {
       typeof name !== 'string' ||
       !name.trim() ||
       name.length > 100 ||
-      /[\p{Cc}\u202a-\u202e\u2066-\u2069]|bearer\s|access[_ -]?token|session[_ -]?cookie|password\s*[:=]|https?:\/\//iu.test(
+      containsCredential(name) ||
+      /[\p{Cc}\u202a-\u202e\u2066-\u2069]|https?:\/\//iu.test(
         name
       )
     )

@@ -182,9 +182,10 @@ export function EmployeeCard({
   setSearchParams?: any;
 }) {
   const reduceMotion = useReducedMotion();
-  const tabs = useTabs(initialTab || 'dashboard');
+  const selectedTab = TABS.find((tab) => tab.value === initialTab)?.value ?? 'dashboard';
+  const tabs = useTabs(selectedTab);
   // Mount routed panels only after their URL is current, including browser history changes.
-  const activeTab = setSearchParams ? initialTab || 'dashboard' : tabs.value;
+  const activeTab = setSearchParams ? selectedTab : tabs.value;
   const profileId = useId();
   const statusLabel = getEmployeeStatusDisplayValue(employee?.status, employee?.doj);
   const statusColor: LabelColor =
@@ -222,7 +223,7 @@ export function EmployeeCard({
               src={
                 employee?.profilePicture
                   ? convertBase64Format(employee.profilePicture)
-                  : 'https://api-dev-minimal-v6.vercel.app/assets/images/avatar/avatar-25.webp'
+                  : undefined
               }
               sx={{ width: 64, height: 64, flexShrink: 0 }}
             />

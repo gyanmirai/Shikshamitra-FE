@@ -120,12 +120,13 @@ test('failed creation retains all personal details and allows retry without poli
   const employee = createEmployeeFixture('Synthetic Retry');
   await fillRequiredPersonalInformation(page, employee);
   await saveAndNext(page);
-  await expect(
-    page.getByText('Synthetic creation failure. Please retry.', { exact: true })
-  ).toBeVisible();
+  const warning = page.getByRole('alert').filter({ hasText: 'Check the staff directory' });
+  await expect(warning).toBeVisible();
+  await expect(page.getByText('Synthetic creation failure. Please retry.')).toHaveCount(0);
   await expect(page.getByLabel('First Name *', { exact: true })).toHaveValue(employee.firstName);
   await expect(page.getByLabel('Email *', { exact: true })).toHaveValue(employee.email);
-  await saveAndNext(page);
+  await page.getByRole('button', { name: /Save & Next/i }).click();
+  await expect(warning).toHaveCount(0);
   await expect(page.getByLabel('First Name *', { exact: true })).toHaveCount(0);
   expect(submissions).toBe(2);
   expect(requests).toEqual([]);

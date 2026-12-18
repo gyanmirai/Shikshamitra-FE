@@ -305,7 +305,7 @@ const LeaveRequestRows = ({
   };
 
   const runAction = async () => {
-    if (!reviewAction) return;
+    if (!canApprove || busyId || !reviewAction) return;
     if (reviewAction.action === 'reject' && !remarks.trim()) {
       setRemarksError('Remarks are required to reject the leave request.');
       return;
@@ -397,7 +397,7 @@ const LeaveRequestRows = ({
         <EmptyRow>No pending leave approvals.</EmptyRow>
       )}
 
-      <Dialog open={Boolean(reviewAction)} onClose={closeReviewAction} fullWidth maxWidth="sm">
+      <Dialog open={canApprove && Boolean(reviewAction)} onClose={closeReviewAction} fullWidth maxWidth="sm">
         <DialogTitle>
           {reviewAction?.action === 'reject' ? 'Reject Leave Request' : 'Approve Leave Request'}
         </DialogTitle>
@@ -471,6 +471,7 @@ const ActionCenter = ({ data, permissions }: Props) => (
           Pending leave approvals
         </Typography>
         <LeaveRequestRows
+          key={String(permissions.canApproveLeave)}
           requests={data.leave.recentPendingRequests}
           canApprove={permissions.canApproveLeave}
         />

@@ -2,6 +2,7 @@ import type { RootState } from 'src/redux/store';
 
 import { useEffect } from 'react';
 import dynamic from 'next/dynamic';
+import { Alert, Button } from '@mui/material';
 import { useDispatch, useSelector } from 'react-redux';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
@@ -23,15 +24,22 @@ export default function EmployeeProfile({
 }) {
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
   const dispatch = useDispatch();
-  const [getEmployeeById, { data: employee, isLoading, isError }] = useQueryAndMutation({
+  const employeeId = searchParams.employee?.trim();
+  const [getEmployeeById, query] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useLazyGetEmployeeByIdQuery,
+    popupConfig: { error: false },
   });
 
   useEffect(() => {
-    if (searchParams.employee) getEmployeeById(searchParams.employee.trim());
-  }, [getEmployeeById, searchParams.employee]);
+    if (employeeId) getEmployeeById(employeeId);
+  }, [getEmployeeById, employeeId]);
 
+  const current = query.originalArgs === employeeId;
+  const isError = current && query.isError;
+  const employee = current && !isError ? query.currentData : undefined;
+  const status = Number(query.error?.status);
+  const accessDenied = status === 401 || status === 403;
   const heading = employee?.fullName ? `${employee.fullName} Profile` : 'Staff Profile';
   const goBack = () => {
     if (!isChanges || window.confirm('Are you sure you want to leave this page?')) {
@@ -56,13 +64,26 @@ export default function EmployeeProfile({
         isBack
         onBack={goBack}
       />
-      <EmployeeView
-        employee={employee}
-        isLoading={isLoading || (!employee && !isError)}
-        isError={isError}
-        searchParams={searchParams}
-        setSearchParams={setSearchParams}
-      />
+      {isError && status !== 404 ? (
+        <Alert
+          severity="error"
+          action={!accessDenied && (
+            <Button onClick={() => getEmployeeById(employeeId)}>Retry</Button>
+          )}
+        >
+          {accessDenied
+            ? 'This staff profile is unavailable with your current access.'
+            : 'Could not load this staff profile. Check your connection and try again.'}
+        </Alert>
+      ) : (
+        <EmployeeView
+          employee={employee}
+          isLoading={!employee && !isError}
+          isError={isError}
+          searchParams={searchParams}
+          setSearchParams={setSearchParams}
+        />
+      )}
     </>
   );
 }
