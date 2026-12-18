@@ -356,17 +356,6 @@ export default function StudentDiaryWorkspace() {
                 <Iconify icon="solar:eye-bold" />
               </IconButton>
             </Tooltip>
-            <Button
-              size="small"
-              variant="outlined"
-              color="inherit"
-              onClick={(event) => {
-                event.stopPropagation();
-                openStudentDiary(row);
-              }}
-            >
-              Open diary
-            </Button>
           </Stack>
         ),
       },
