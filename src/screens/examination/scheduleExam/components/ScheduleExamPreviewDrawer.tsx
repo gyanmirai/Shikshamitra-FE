@@ -3,12 +3,13 @@ import type { RootState } from 'src/redux/store';
 import dayjs from 'dayjs';
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import { Box, Stack, Drawer } from '@mui/material';
-import { Scrollbar } from 'src/components/scrollbar';
-import { LoadingScreen } from 'src/components/loading-screen';
+import { hasGrantedPermission } from 'src/utils/permissions';
+import { academicPermissions } from 'src/constants/academic-menu';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { Box, Alert, Stack, Button, Drawer, Skeleton } from '@mui/material';
 import { useGetExaminationTypesQuery } from 'src/redux/academicAPI/ExaminationApi/examSetting/exam-type-api';
 import { useGetGradeScalingsQuery } from 'src/redux/academicAPI/ExaminationApi/examSetting/grade-scalling-api';
+import { useGetSeatingPlanWorkspaceQuery } from 'src/redux/academicAPI/ExaminationApi/ScheduleExamApi/guided-seat-allocationApi';
 import {
   useGetExamScheduleQuery,
   useGetExamSubjectsQuery,
@@ -22,6 +23,7 @@ import { formatExamDateRange } from '../schedule-exam-date-range';
 import { ScheduleExamPreviewHeader } from './ScheduleExamPreviewHeader';
 import { ScheduleExamPreviewAlerts } from './ScheduleExamPreviewAlerts';
 import { ScheduleExamPreviewActions } from './ScheduleExamPreviewActions';
+import { ScheduleExamSeatingSection } from './ScheduleExamSeatingSection';
 import { getReadinessSummary, buildExamPlanningIssues } from './scheduleExamPlanningUtils';
 import {
   ScheduleExamStatusSummary,
@@ -49,7 +51,7 @@ const getSubjectRows = (subjects: any[] = []): SubjectRowItem[] =>
       return subject.subjects.map((item: any) => ({
         ...item,
         subjectName: item.subjectName || item.name,
-        groupName: subject.subjectName,
+        groupName: subject.electiveGroupName || item.electiveGroupName || subject.subjectName,
       }));
     }
     return [subject];
@@ -65,7 +67,16 @@ const ScheduleExamPreviewDrawer = ({
   onPublish,
 }: ScheduleExamPreviewDrawerProps) => {
   const { currentMedium: medium } = useSelector((state: RootState) => state.globalState);
+  const { permissions } = useSelector((state: RootState) => state.auth);
   const examId = exam?.examId || exam?.id;
+  const canViewSeating = hasGrantedPermission(
+    permissions,
+    `${academicPermissions.examination.seatAllocation}.View`
+  );
+  const seatingQuery = useGetSeatingPlanWorkspaceQuery(
+    { examId },
+    { skip: !open || !examId || !canViewSeating, refetchOnMountOrArgChange: true }
+  );
 
   const { data: examTypeData } = useQueryAndMutation({
     type: 'query',
@@ -80,9 +91,11 @@ const ScheduleExamPreviewDrawer = ({
     options: { skip: !open || !(medium as any)?.id },
   });
   const {
-    data: basicDetails,
+    currentData: basicDetails,
     isLoading: basicLoading,
     isFetching: basicFetching,
+    isError: basicError,
+    refetch: retryBasic,
   } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetExamBasicDetailsQuery,
@@ -90,9 +103,11 @@ const ScheduleExamPreviewDrawer = ({
     options: { skip: !open || !examId },
   });
   const {
-    data: scheduleDetails,
+    currentData: scheduleDetails,
     isLoading: scheduleLoading,
     isFetching: scheduleFetching,
+    isError: scheduleError,
+    refetch: retrySchedule,
   } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetExamScheduleQuery,
@@ -100,9 +115,11 @@ const ScheduleExamPreviewDrawer = ({
     options: { skip: !open || !examId },
   });
   const {
-    data: roomAssignmentData,
+    currentData: roomAssignmentData,
     isLoading: roomLoading,
     isFetching: roomFetching,
+    isError: roomError,
+    refetch: retryRooms,
   } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetExamRoomAssignmentsQuery,
@@ -110,9 +127,11 @@ const ScheduleExamPreviewDrawer = ({
     options: { skip: !open || !examId },
   });
   const {
-    data: examSubjectsData,
+    currentData: examSubjectsData,
     isLoading: subjectsLoading,
     isFetching: subjectsFetching,
+    isError: subjectsError,
+    refetch: retrySubjects,
   } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetExamSubjectsQuery,
@@ -129,12 +148,19 @@ const ScheduleExamPreviewDrawer = ({
     scheduleFetching ||
     roomFetching ||
     subjectsFetching;
+  const detailsError =
+    basicError ||
+    scheduleError ||
+    subjectsError ||
+    !basicDetails ||
+    !scheduleDetails ||
+    !examSubjectsData;
 
   const hydratedExam = basicDetails
     ? mapBackendToFormik(
         basicDetails,
         scheduleDetails ?? null,
-        roomAssignmentData ?? null,
+        roomError ? null : (roomAssignmentData ?? null),
         examSubjectsData ?? null,
         examTypeData?.items ?? []
       )
@@ -308,6 +334,13 @@ const ScheduleExamPreviewDrawer = ({
     previewExam?.divisions,
   ]);
 
+  const seatingDivisions = (hydratedExam?.divisions ?? [])
+    .filter((id) => id !== 'all')
+    .map((id) => ({
+      id,
+      name: allDivisionsInMedium.get(id) ?? 'Division name unavailable',
+    }));
+
   const resolvedCreatedBy =
     previewExam?.creatorName ||
     previewExam?.createdByName ||
@@ -331,26 +364,18 @@ const ScheduleExamPreviewDrawer = ({
       anchor="right"
       open={open}
       onClose={onClose}
-      slotProps={{
-        backdrop: {
-          sx: {
-            bgcolor: 'rgba(15, 23, 42, 0.52)',
-            backdropFilter: 'blur(2px)',
-          },
-        },
-      }}
       PaperProps={{
         role: 'dialog',
         'aria-modal': true,
         'aria-label': 'Exam Preview',
         sx: {
           width: { xs: '100%', sm: 620, lg: 680 },
-          maxWidth: '100vw',
+          maxWidth: '100%',
           display: 'flex',
           flexDirection: 'column',
           height: '100%',
+          overflow: 'hidden',
           bgcolor: 'background.neutral',
-          boxShadow: (theme) => theme.shadows[24],
         },
       }}
     >
@@ -362,11 +387,47 @@ const ScheduleExamPreviewDrawer = ({
         statusLabel={meta.label}
       />
 
-      <Scrollbar sx={{ flex: 1 }}>
-        <Box sx={{ p: 1.5 }}>
-          {isDetailsLoading && <LoadingScreen sx={{ minHeight: 200 }} />}
-          {!isDetailsLoading && (
-            <Stack spacing={1}>
+      <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
+        <Box sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
+          {isDetailsLoading ? (
+            <Stack spacing={2} aria-label="Loading exam details" aria-busy="true">
+              <Skeleton variant="rounded" height={148} />
+              <Skeleton variant="rounded" height={220} />
+              <Skeleton variant="rounded" height={140} />
+            </Stack>
+          ) : detailsError ? (
+            <Alert
+              severity="error"
+              action={
+                <Button
+                  size="small"
+                  onClick={() => {
+                    if (basicError || !basicDetails) retryBasic();
+                    if (scheduleError || !scheduleDetails) retrySchedule();
+                    if (subjectsError || !examSubjectsData) retrySubjects();
+                  }}
+                >
+                  Try again
+                </Button>
+              }
+            >
+              Exam details could not be loaded.
+            </Alert>
+          ) : (
+            <Stack spacing={2}>
+              <ScheduleExamSeatingSection
+                subjects={sortedSubjectRows}
+                divisions={seatingDivisions}
+                roomDetails={hydratedExam?.roomDetails ?? {}}
+                roomNames={roomAssignmentData?.roomNames ?? {}}
+                roomError={roomError || !roomAssignmentData}
+                retryRooms={retryRooms}
+                seating={seatingQuery.currentData?.readiness}
+                seatingLoading={seatingQuery.isFetching}
+                seatingError={seatingQuery.isError}
+                canViewSeating={canViewSeating}
+                retrySeating={seatingQuery.refetch}
+              />
               <ScheduleExamPreviewOverview
                 className={resolvedStandardName}
                 createdBy={resolvedCreatedBy}
@@ -379,11 +440,7 @@ const ScheduleExamPreviewDrawer = ({
                 subjectCount={sortedSubjectRows.length}
                 warningCount={warningCount}
               />
-              <ScheduleExamPreviewAlerts
-                missingRoomAssignmentCount={previewExam?.missingRoomAssignmentCount}
-                readiness={readiness}
-                warningCount={warningCount}
-              />
+              <ScheduleExamPreviewAlerts readiness={readiness} warningCount={warningCount} />
               <ScheduleExamScheduleSection
                 dateGroups={dateGroups}
                 subjectCount={sortedSubjectRows.length}
@@ -391,16 +448,17 @@ const ScheduleExamPreviewDrawer = ({
             </Stack>
           )}
         </Box>
-      </Scrollbar>
+      </Box>
 
-      <ScheduleExamPreviewActions
-        canEdit={canEdit}
-        exam={previewExam}
-        onClose={onClose}
-        onEdit={onEdit}
-        onPublish={onPublish}
-        onViewTimetable={onViewTimetable}
-      />
+      {!isDetailsLoading && !detailsError && (
+        <ScheduleExamPreviewActions
+          canEdit={canEdit}
+          exam={previewExam}
+          onEdit={onEdit}
+          onPublish={onPublish}
+          onViewTimetable={onViewTimetable}
+        />
+      )}
     </Drawer>
   );
 };
