@@ -1,12 +1,14 @@
 import { tagTypes } from 'src/redux/tagTypes';
 import { createApi } from '@reduxjs/toolkit/query/react';
 import { CommunicationChannelType } from 'src/redux/communication/communicationTypes';
+import { transportNotificationEvents, transportNotificationRecipient } from 'src/screens/transport/transport-notification/notification-workspace';
 
-const keys = ['Transport.Request.Approved', 'Transport.Request.Rejected', 'Transport.Route.DriverAssigned', 'Transport.Vehicle.MaintenanceRecorded'];
-const recipient = (key: string) => key.includes('.Request.') ? 'Guardian' : 'AssignedDriver';
+const keys = transportNotificationEvents.map(({ value }) => value);
+const recipient = transportNotificationRecipient;
 const events = keys.map((eventKey) => ({ definition: {
-  eventKey, variables: [{ key: 'school_name', type: 0 }, { key: 'source_link', type: 4 }],
-  recipientSelectors: [recipient(eventKey) === 'Guardian' ? 'PrimaryGuardian' : 'AssignedDriver'],
+  eventKey, variables: [{ key: 'school_name', type: 0 }, { key: 'source_link', type: 4 },
+    ...(eventKey.includes('.Compliance') ? [{ key: 'certificate_type', type: 0 }, { key: 'vehicle_number', type: 0 }, { key: 'expiry_date', type: 1 }] : [])],
+  recipientSelectors: [recipient(eventKey) === 'Guardian' ? 'PrimaryGuardian' : recipient(eventKey)],
   supportedChannels: [CommunicationChannelType.InApp],
 }, availability: { isAvailable: true } }));
 type Data = Record<string, any>;
@@ -17,7 +19,7 @@ const paged = (items: Data[]) => ({ items, totalCount: items.length });
 const response = (data: unknown) => ({ data: structuredClone(data) });
 const error = (status: number, detail: string) => ({ error: { status, data: { detail } } });
 const root = '/transport/notifications';
-const history = keys.map((eventKey, index) => ({
+const history = ['Transport.Request.Approved', 'Transport.Request.Rejected', 'Transport.Route.DriverAssigned', 'Transport.Vehicle.MaintenanceRecorded'].map((eventKey, index) => ({
   operationId: `operation-${index}`, eventKey, occurredAt: '2026-12-18T10:00:00Z',
   intentStatus: 3, deliveryStatus: 3, attempt: 1, reason: null,
 }));
@@ -51,7 +53,8 @@ export const api = createApi({
     if (url === `${root}/templates/options`) return response(paged(templates.filter((item) => item.eventKey === eventKey && item.isPublished)));
     if (url === `${root}/templates` && method === 'GET') return response(paged(templates.filter((item) => item.eventKey === eventKey)));
     if (url === `${root}/templates/preview`) {
-      const substitute = (value: string) => value.replaceAll('{{school_name}}', 'Example school').replaceAll('{{source_link}}', 'https://example.invalid/');
+      const substitute = (value: string) => value.replaceAll('{{school_name}}', 'Example school').replaceAll('{{source_link}}', 'https://example.invalid/')
+        .replaceAll('{{certificate_type}}', 'Insurance').replaceAll('{{vehicle_number}}', 'QA-123').replaceAll('{{expiry_date}}', '2000-01-15');
       return response({ isSynthetic: true, rendered: { isSuccess: true, subject: substitute(body.subject), body: substitute(body.body) } });
     }
     if (url === `${root}/templates/initialize-defaults` || (url === `${root}/templates` && method === 'POST')) {
