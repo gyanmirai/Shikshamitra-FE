@@ -15,6 +15,7 @@ describe('RoomSwitcher', () => {
     );
 
     const roomButton = screen.getByRole('button', { name: 'Room 101 — 24/30' });
+    expect(roomButton).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(roomButton);
 
     expect(onSwitch).toHaveBeenCalledWith('room-1');

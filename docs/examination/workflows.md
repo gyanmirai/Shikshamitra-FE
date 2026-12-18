@@ -3,7 +3,7 @@ module: examination
 domain: workflows
 content_type: How-to
 status: canonical
-updated_on: 2026-10-19
+updated_on: 2026-12-18
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -15,7 +15,7 @@ TL;DR: users see one list record per exam, group every subject into plans, confi
 | Phase         | User decision                                                                                                  | UI behavior                                                                                                                                                                                                                                           |
 | ------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Plan subjects | Open an existing plan directly with **Edit seating**, or select one or many unassigned subjects for a new plan | Shows exam-wide subject coverage and plan readiness; drafts can be regrouped, deleted when empty, or fully reset. When every subject is ready, the primary action becomes **Review examination & publish**, even when a plan was previously selected. |
-| Configure     | Select rooms and allocation rules                                                                              | Prevents continuation below usable capacity and generates a reversible server preview                                                                                                                                                                 |
+| Configure     | Select rooms and allocation rules                                                                              | Shows assigned divisions and selected capacity, generates a reversible server preview, and keeps incomplete proposals on Configure. |
 | Review plan   | Inspect each proposed room and seat                                                                            | Applies and validates the proposal; warnings use the shared toast. **Save plan & return to list** returns to the seating table after validation.                                                                                                      |
 | Publish exam  | Approve the complete examination                                                                               | Shows warnings in one expandable list and requires acknowledgement. Successful publication returns to the seating table.                                                                                                                              |
 
@@ -23,8 +23,9 @@ The list never flattens an exam into repeated session rows.
 It shows subject coverage and plan-group count on focused phone cards and the full configurable table on larger screens.
 The list stores the selected class and exam-status filter in URL query parameters. Opening setup, returning through its header, saving a validated plan, and publishing preserve that list context. A class outside the current academic context falls back to the first available class.
 Subjects already owned by a plan are excluded from the creation picker.
-The workspace uses full-width section cards, compact controls and section info icons; there is no right summary rail. Readiness counts remain visible, while routine planning and room-capacity guidance is available through the info icons. Blocking errors stay visible.
+The workspace uses full-width section cards, compact controls and section info icons. Readiness counts, selected room capacity and blocking errors remain visible.
 Room and allocation-rule changes generate an automatic preview without locking the form or showing the stepper's saving overlay.
+Turn off **Mix divisions** to follow the room assignments saved during exam creation. The room choices show their assigned divisions, and the preview explains any unallocated students. Saved rules are restored when reopening the plan. Choose **Review automatic seating** after the preview is complete.
 The preview section owns its loading and retry state; continuation waits for a proposal matching the current selection.
 Room layout and proposal requests start independently, and older proposal responses cannot replace the current selection.
 Classroom rendering, the manual editor, and the published viewer load on demand with skeletons inside their owning regions.
