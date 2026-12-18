@@ -38,13 +38,25 @@ it('keeps each selected trip’s own stop subset and stored order between the di
     },
   ]);
 
-  expect(selections.map(({ label }) => label)).toEqual(['Pickup · Early bus', 'Drop']);
+  expect(selections.map(({ label }) => label)).toEqual(['Pickup', 'Drop']);
   expect(getRouteMapWaypoints(selections[0], { stops, routeEndpoints }, schoolGate)).toEqual([
     { label: 'Start (Outside stop)', location: { latitude: 0, longitude: 70 } },
     { label: '1. Third', location: { latitude: 22, longitude: 73 } },
     { label: '2. First', location: { latitude: 20, longitude: 71 } },
     { label: 'End (School bus gate)', location: schoolGate },
   ]);
+});
+
+it('uses the route stop order when multiple saved timings share one map direction', () => {
+  const [selection] = getRouteMapSelections('Pickup', [
+    { id: 'first', direction: 'Pickup', stops: [{ stopId: 'third', order: 1 }] },
+    { id: 'second', direction: 'Pickup', stops: [{ stopId: 'second', order: 1 }] },
+  ]);
+
+  expect(selection.label).toBe('Pickup');
+  expect(
+    getRouteMapWaypoints(selection, { stops, routeEndpoints }, schoolGate).map(({ label }) => label)
+  ).toEqual(['Start (Outside stop)', '1. First', '2. Second', '3. Third', 'End (School bus gate)']);
 });
 
 it('reverses the route’s ordered stops for Drop when no drop trip is saved', () => {

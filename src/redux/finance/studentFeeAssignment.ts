@@ -150,6 +150,8 @@ export interface OptionalServicePeriod {
   endDate: string;
   cancellationEffectiveDate?: string | null;
   monthlyRate: number;
+  feePeriod?: 'Monthly' | 'Quarterly' | 'Yearly' | null;
+  ratePerPeriod?: number | null;
   prorationPolicyName: string;
   prorationPolicyVersion: number;
   assignedAmount: number;

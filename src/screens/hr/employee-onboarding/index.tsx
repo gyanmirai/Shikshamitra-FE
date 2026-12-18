@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import type { RootState } from 'src/redux/store';
 import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions';
 import type { EmployeeApplication } from 'src/redux/hr/employeeOnboardingApi';
 
 import dayjs from 'dayjs';
@@ -13,6 +14,8 @@ import { useRouter } from 'src/routes/hooks';
 import { GlobalIcons } from 'src/utils/icons';
 import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
+import { Scrollbar } from 'src/components/scrollbar';
+import { varAlpha } from 'src/theme/styles';
 import PhoneInput from 'src/components/phone-input';
 import { employeeApi } from 'src/redux/hr/employeeApi';
 import CustomDialog from 'src/components/customDialog';
@@ -21,7 +24,7 @@ import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import ThreeDotsActions from 'src/components/three-dots-actions';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { useMemo, useState, useEffect, useCallback } from 'react';
 import { useCustomSearchParams } from 'src/hooks/use-search-param';
@@ -40,13 +43,10 @@ import {
   Select,
   Divider,
   MenuItem,
-  MenuList,
   TextField,
   Typography,
   InputLabel,
   FormControl,
-  ListItemIcon,
-  ListItemText,
   DialogActions,
   DialogContent,
   InputAdornment,
@@ -593,6 +593,7 @@ function EmployeeOnboardingDetailView({
         maxWidth: '1440px',
         mx: 'auto',
         width: '100%',
+        overflow: 'hidden',
       }}
     >
       <CustomBreadcrumbs
@@ -655,7 +656,33 @@ function EmployeeOnboardingDetailView({
         }
       />
 
-      <Stack spacing={1} sx={{ flex: 1, minHeight: 0, minWidth: 0, overflowX: 'hidden', p: 1 }}>
+      <Scrollbar
+        sx={{
+          flex: '1 1 0',
+          minHeight: 0,
+          '& .simplebar-content': {
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1,
+            p: 1,
+            minWidth: 0,
+            overflowX: 'hidden',
+          },
+          '& .simplebar-track.simplebar-vertical': {
+            width: 8,
+            bgcolor: (theme) => varAlpha(theme.vars.palette.text.disabledChannel, 0.08),
+          },
+          '& .simplebar-track.simplebar-vertical .simplebar-scrollbar:before': {
+            left: 1,
+            right: 1,
+            opacity: 1,
+            bgcolor: (theme) => varAlpha(theme.vars.palette.text.disabledChannel, 0.4),
+          },
+          '& .simplebar-track.simplebar-vertical .simplebar-scrollbar:hover:before': {
+            bgcolor: (theme) => varAlpha(theme.vars.palette.text.disabledChannel, 0.6),
+          },
+        }}
+      >
         <Paper sx={{ p: { xs: 2, md: 2 }, borderRadius: 2 }}>
           <Stack
             direction={{ xs: 'column', md: 'row' }}
@@ -957,7 +984,7 @@ function EmployeeOnboardingDetailView({
             </Stack>
           </Grid>
         </Grid>
-      </Stack>
+      </Scrollbar>
     </Box>
   );
 }
@@ -1243,8 +1270,8 @@ export default function EmployeeOnboardingScreen() {
         excludeFromExport: true,
         id: 'actions',
         label: 'Actions',
-        width: 70,
-        minWidth: 60,
+        width: 176,
+        minWidth: 176,
         sticky: true,
         stickyPosition: 'right' as const,
         isSort: false,
@@ -1256,75 +1283,64 @@ export default function EmployeeOnboardingScreen() {
           const canRegenerate =
             canRegenerateEmployeeApplicationLink(normalizedStatus) && !application.submittedAt;
           const canDelete = normalizedStatus !== EmployeeApplicationStatus.Finalized;
+          const name = String(row.fullName || row.id);
+          const rowActions: AdaptiveThreeDotsAction[] = [
+            {
+              id: 'view',
+              label: 'View',
+              ariaLabel: `View ${name}`,
+              icon: 'carbon:view-filled',
+              onClick: () => handleOpenApplication(application.id),
+            },
+            ...(canFinalize
+              ? [{
+                  id: 'finalize',
+                  label: 'Finalize',
+                  ariaLabel: `Finalize ${name}`,
+                  icon: 'mdi:account-check-outline',
+                  onClick: () => handleOpenFinalize(application),
+                }]
+              : []),
+            ...(canRegenerate
+              ? [{
+                  id: 'regenerate-link',
+                  label: 'Regenerate link',
+                  ariaLabel: `Regenerate link for ${name}`,
+                  icon: 'mdi:link-variant-plus',
+                  onClick: () => { handleRegenerateLink(application).catch(() => undefined); },
+                }]
+              : []),
+            ...(application.publicPath && canCopyEmployeeApplicationLink(normalizedStatus)
+              ? [{
+                  id: 'copy-invite-link',
+                  label: 'Copy invite link',
+                  ariaLabel: `Copy invite link for ${name}`,
+                  icon: 'mdi:content-copy',
+                  onClick: () => { handleCopyInviteLink(application).catch(() => undefined); },
+                }]
+              : []),
+            ...(canDelete
+              ? [{
+                  id: 'delete',
+                  label: 'Delete',
+                  ariaLabel: `Delete ${name}`,
+                  icon: 'mdi:delete-outline',
+                  color: 'error.main',
+                  onClick: () => requestDeleteApplication(application),
+                }]
+              : []),
+          ];
 
           return (
             <Box
               data-testid="employee-onboarding-row-details"
               sx={{ display: 'flex', justifyContent: 'flex-start' }}
             >
-              <ThreeDotsActions
-                viewLabel={`View ${String(row.fullName || row.id)}`}
-                editLabel={`Edit ${String(row.fullName || row.id)}`}
-                deleteLabel={`Delete ${String(row.fullName || row.id)}`}
-                moreLabel={`More actions for ${String(row.fullName || row.id)}`}
-                showViewIcon
+              <AdaptiveThreeDotsActions
+                actions={rowActions}
+                moreLabel={`More actions for ${name}`}
                 placement="right-top"
-                handleViewClick={() => handleOpenApplication(application.id)}
-                actions={({ popover }) => (
-                  <MenuList>
-                    <MenuItem
-                      data-testid="employee-onboarding-row-finalize"
-                      disabled={!canFinalize}
-                      onClick={() => {
-                        popover.onClose();
-                        handleOpenFinalize(application);
-                      }}
-                    >
-                      <ListItemIcon>
-                        <Iconify icon="mdi:account-check-outline" />
-                      </ListItemIcon>
-                      <ListItemText>Finalize</ListItemText>
-                    </MenuItem>
-                    {application.publicPath && (
-                      <MenuItem
-                        disabled={!canCopyEmployeeApplicationLink(normalizedStatus)}
-                        onClick={() => {
-                          popover.onClose();
-                          handleCopyInviteLink(application).catch(() => undefined);
-                        }}
-                      >
-                        <ListItemIcon>
-                          <Iconify icon="mdi:content-copy" />
-                        </ListItemIcon>
-                        <ListItemText>Copy invite link</ListItemText>
-                      </MenuItem>
-                    )}
-                    <MenuItem
-                      disabled={!canRegenerate}
-                      onClick={() => {
-                        popover.onClose();
-                        handleRegenerateLink(application).catch(() => undefined);
-                      }}
-                    >
-                      <ListItemIcon>
-                        <Iconify icon="mdi:link-variant-plus" />
-                      </ListItemIcon>
-                      <ListItemText>Regenerate link</ListItemText>
-                    </MenuItem>
-                    <MenuItem
-                      disabled={!canDelete}
-                      onClick={() => {
-                        popover.onClose();
-                        requestDeleteApplication(application);
-                      }}
-                    >
-                      <ListItemIcon>
-                        <Iconify icon="mdi:delete-outline" color="error.main" />
-                      </ListItemIcon>
-                      <ListItemText>Delete</ListItemText>
-                    </MenuItem>
-                  </MenuList>
-                )}
+                sx={{ justifyContent: 'flex-end' }}
               />
             </Box>
           );
@@ -1384,17 +1400,6 @@ export default function EmployeeOnboardingScreen() {
         links={[{ name: 'Staff Onboarding' }]}
         // sx={onboardingBreadcrumbSx}
         // slotProps={onboardingBreadcrumbSlotProps}
-        action={
-          <Button
-            variant="contained"
-            size="small"
-            startIcon={<Iconify icon="mdi:link-plus" />}
-            onClick={() => setInviteOpen(true)}
-            data-testid="employee-onboarding-create-invite"
-          >
-            Create invite
-          </Button>
-        }
         description="Candidate applications and final staff enrollment."
       />
 
@@ -1403,13 +1408,14 @@ export default function EmployeeOnboardingScreen() {
           data-testid="employee-onboarding-filters"
           sx={{
             p: 1,
-            display: 'grid',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
             gap: 1,
             mb: 1,
-            gridTemplateColumns: { xs: '1fr', sm: 'minmax(180px, 280px)' },
           }}
         >
-          <FormControl size="small" fullWidth>
+          <FormControl size="small" fullWidth sx={{ width: { xs: '100%', sm: 280 }, maxWidth: '100%' }}>
             <InputLabel>Status</InputLabel>
             <Select
               label="Status"
@@ -1430,6 +1436,16 @@ export default function EmployeeOnboardingScreen() {
               ))}
             </Select>
           </FormControl>
+          <Button
+            variant="contained"
+            size="small"
+            startIcon={<Iconify icon="mdi:link-plus" />}
+            onClick={() => setInviteOpen(true)}
+            data-testid="employee-onboarding-create-invite"
+            sx={{ ml: 'auto' }}
+          >
+            Create Invite
+          </Button>
         </Card>
 
         <CustomizableTable

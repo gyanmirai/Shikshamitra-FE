@@ -82,7 +82,7 @@ const DayColumn: React.FC<DayColumnProps> = ({
         borderColor: 'divider',
         display: 'flex',
         flexDirection: 'column',
-        minWidth: previewMode ? '180px' : '140px',
+        minWidth: previewMode ? 180 : 152,
         minHeight: dayHeight + 40,
         opacity: isLocked ? 0.65 : 1,
         transition: 'opacity 0.2s ease',

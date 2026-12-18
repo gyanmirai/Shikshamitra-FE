@@ -13,7 +13,9 @@ const { loadMap, schoolGate, auth } = vi.hoisted(() => ({
 }));
 
 vi.mock('react-redux', () => ({
-  useSelector: (selector: (state: unknown) => unknown) => selector({ auth }),
+  useSelector: (selector: (state: unknown) => unknown) =>
+    selector({ auth, confirmPopup: { isChanges: false } }),
+  useDispatch: () => vi.fn(),
 }));
 vi.mock('src/redux/transport/vehicle-management/route-planning-api', () => ({
   useGetRouteSchoolGateQuery: schoolGate,
@@ -52,6 +54,21 @@ it('opens the route map on demand using route-scoped school data for a View-only
     { label: 'End (School bus gate)', location: { latitude: 22, longitude: 73 } },
   ]);
   expect(schoolGate.mock.calls.every(([scope]) => typeof scope === 'symbol')).toBe(true);
+
+  const canvas = screen.getByRole('region', { name: 'Driving route map' });
+  const fullScreen = screen.getByRole('button', { name: 'Full screen' });
+  fullScreen.focus();
+  fireEvent.click(fullScreen);
+  const dialog = await screen.findByRole('dialog', { name: 'Route Map' });
+  expect(dialog).toContainElement(canvas);
+  expect(mount).toHaveBeenCalledOnce();
+  expect(dispose).not.toHaveBeenCalled();
+
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  expect(canvas).toBeInTheDocument();
+  expect(fullScreen).toHaveFocus();
+  expect(loadMap).toHaveBeenCalledOnce();
 
   fireEvent.click(screen.getByRole('button', { name: 'Hide map' }));
   expect(dispose).toHaveBeenCalledOnce();

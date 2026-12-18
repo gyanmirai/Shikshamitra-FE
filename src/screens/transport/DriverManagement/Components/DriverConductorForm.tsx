@@ -66,9 +66,10 @@ export default function DriverConductorForm({
   editData,
 }: {
   onClose: () => void;
-  editData?: IDriverConductor | null;
+  editData: IDriverConductor;
 }) {
   const academicMediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
+  const persistedStaffId = editData.isDirectoryOnly ? undefined : editData.id;
   const [searchEmployees] = useLazyGetTransportStaffEmployeeOptionsQuery();
   const [createStaff] = useAddDriverConductorMutation();
   const [updateStaff] = useUpdateDriverConductorMutation();
@@ -76,7 +77,7 @@ export default function DriverConductorForm({
   const [savedStaffId, setSavedStaffId] = useState<string>();
   const [fileErrors, setFileErrors] = useState<Record<string, string | undefined>>({});
   const [selectedEmployee, setSelectedEmployee] = useState<StaffOption | null>(() =>
-    editData?.employeeGuid
+    editData.employeeGuid
       ? {
           id: editData.employeeGuid,
           label: editData.employeeCode
@@ -98,7 +99,7 @@ export default function DriverConductorForm({
         values.role === 0 &&
         values.licenceExpiry?.isBefore(licenceMinDate, 'day') &&
         !(
-          editData &&
+          persistedStaffId &&
           values.role === initialValues.role &&
           values.employeeId === initialValues.employeeId &&
           normalizeDriverLicence(values.licenceNo) ===
@@ -152,7 +153,7 @@ export default function DriverConductorForm({
         try {
           const keepLicence =
             values.role === 0 ||
-            (editData?.role === 'Conductor' && editData.employeeGuid === values.employeeId);
+            (editData.role === 'Conductor' && editData.employeeGuid === values.employeeId);
           const body = {
             employeeId: values.employeeId,
             role: values.role,
@@ -164,9 +165,9 @@ export default function DriverConductorForm({
             experienceYears: values.experienceYears ? Number(values.experienceYears) : null,
             remarks: values.remarks.trim() || null,
           };
-          if (editData?.id) {
-            await updateStaff({ staffId: editData.id, academicMediumId, body }).unwrap();
-            staffId = editData.id;
+          if (persistedStaffId) {
+            await updateStaff({ staffId: persistedStaffId, academicMediumId, body }).unwrap();
+            staffId = persistedStaffId;
           } else {
             const created = await createStaff({ academicMediumId, body }).unwrap();
             staffId = created.id;
@@ -216,9 +217,7 @@ export default function DriverConductorForm({
         }
       }
 
-      shikshaMitraToast.success({
-        message: editData || savedStaffId ? 'Transport staff saved.' : 'Transport staff added.',
-      });
+      shikshaMitraToast.success({ message: 'Transport staff saved.' });
       onClose();
     },
   });
@@ -227,7 +226,7 @@ export default function DriverConductorForm({
   const { initialValues, values, isSubmitting } = form;
   const matchesSavedSelection =
     values.employeeId === initialValues.employeeId && values.role === initialValues.role;
-  const checklistStaffId = savedStaffId ?? (matchesSavedSelection ? editData?.id : undefined);
+  const checklistStaffId = savedStaffId ?? (matchesSavedSelection ? persistedStaffId : undefined);
   const scope =
     academicMediumId && (checklistStaffId || values.employeeId)
       ? checklistStaffId
@@ -236,7 +235,7 @@ export default function DriverConductorForm({
             academicMediumId,
             employeeId: values.employeeId,
             role: values.role,
-            staffId: editData?.id,
+            staffId: persistedStaffId,
           }
       : undefined;
   const documents = useGetTransportStaffEmployeeDocumentsQuery(scope ?? skipToken);
@@ -248,7 +247,7 @@ export default function DriverConductorForm({
         {
           academicMediumId,
           role: values.role,
-          staffId: editData?.id,
+          staffId: persistedStaffId,
           search,
           pageNumber,
           pageSize: employeePageSize,
@@ -256,11 +255,12 @@ export default function DriverConductorForm({
         true
       ).unwrap();
     },
-    [academicMediumId, editData?.id, searchEmployees, values.role]
+    [academicMediumId, persistedStaffId, searchEmployees, values.role]
   );
   const hasFiles = Object.values(values.files).some(Boolean);
   const dirty = savedStaffId ? hasFiles : form.dirty;
   const showDriverLicence = values.role === 0;
+  const staffIdentityLocked = Boolean(editData.isDirectoryOnly || savedStaffId);
 
   function changeSelection<K extends 'employeeId' | 'role'>(
     key: K,
@@ -315,8 +315,8 @@ export default function DriverConductorForm({
 
   return (
     <TransportFormDrawer
-      title={editData ? 'Edit Transport Staff' : 'Add Staff'}
-      description="Link a driver or conductor to an HR employee and review their documents."
+      title="Edit Transport Staff"
+      description="Update transport details and review the employee’s documents."
       dirty={dirty}
       busy={isSubmitting}
       wide
@@ -327,12 +327,16 @@ export default function DriverConductorForm({
       onSubmit={form.handleSubmit}
     >
       {!academicMediumId && (
-        <Alert severity="info">Select an academic medium to add transport staff.</Alert>
+        <Alert severity="info">Select an academic medium to edit transport staff.</Alert>
       )}
       <FormSectionCard
         icon={GlobalIcons.studentProfile}
         title="Staff Details"
-        descriptionTooltip="Choose a transport role, then select an employee with that role."
+        descriptionTooltip={
+          editData.isDirectoryOnly
+            ? 'The employee and role come from the HR Staff Directory.'
+            : 'Choose a transport role, then select an employee with that role.'
+        }
       >
         <Grid container spacing={1}>
           <Grid size={pairSize}>
@@ -343,7 +347,7 @@ export default function DriverConductorForm({
                 size="small"
                 options={roles}
                 value={values.role}
-                disabled={Boolean(savedStaffId)}
+                disabled={staffIdentityLocked}
                 formControlProps={{ fullWidth: true, required: true }}
                 error={Boolean(errorFor('role'))}
                 helperText={errorFor('role')}
@@ -363,7 +367,7 @@ export default function DriverConductorForm({
                 label="Employee"
                 placeholder="Search by name or staff code"
                 noOptionsText={showDriverLicence ? 'No drivers found.' : 'No conductors found.'}
-                disabled={!academicMediumId || Boolean(savedStaffId)}
+                disabled={!academicMediumId || staffIdentityLocked}
                 value={selectedEmployee}
                 fetchOptions={fetchEmployees}
                 filterOptions={(options) => options}

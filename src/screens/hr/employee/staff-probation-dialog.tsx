@@ -61,7 +61,7 @@ export default function StaffProbationDialog({
       <DialogActions>
         {offset > 0 && <Button onClick={() => setOffset(offset - pageSize)}>Previous</Button>}
         {page?.hasMore && <Button onClick={() => setOffset(offset + pageSize)}>Next</Button>}
-        <Button onClick={onClose}>Close</Button>
+        <Button size="small" variant="outlined" onClick={onClose}>Close</Button>
       </DialogActions>
     </CustomDialog>
   );

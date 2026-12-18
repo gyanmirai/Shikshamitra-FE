@@ -1,7 +1,7 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
-import type { Medium, Division, Standards, Organization } from 'src/types/school';
+import type { Medium, Standards, Organization } from 'src/types/school';
 import type { AssignmentTypeDto } from 'src/redux/academicAPI/HomeworkAssignmentApi/contracts';
 
 import dayjs from 'dayjs';
@@ -90,8 +90,11 @@ const AssignmentForm: React.FC<IAssignmentFormProps> = ({ classes, editData, onC
     (state: RootState) => state.globalState
   );
 
-  const [allDivision, setAllDivision] = useState<Division[]>([]);
-  const [allClass, setAllClass] = useState<Standards[]>([]);
+  const allClass = useMemo<Standards[]>(
+    () =>
+      medium?.educationMediumStages?.flatMap((stage: Organization) => stage.standards || []) || [],
+    [medium?.educationMediumStages]
+  );
   const [subjectSelectValue, setSubjectSelectValue] = useState('');
   const typeDefaultsDialog = useBoolean();
   const overrideDialog = useBoolean();
@@ -147,18 +150,6 @@ const AssignmentForm: React.FC<IAssignmentFormProps> = ({ classes, editData, onC
     params: { assignmentId: editData?.id, academicMediumId: medium?.id },
     options: { skip: !editData?.id || !medium?.id },
   });
-
-  // Update classes when organization changes
-  useEffect(() => {
-    const allClasses =
-      medium?.educationMediumStages?.flatMap((stage: Organization) => stage.standards || []) || [];
-    setAllClass(allClasses);
-  }, [classes, medium]);
-
-  // Update divisions when class changes
-  useEffect(() => {
-    setAllDivision(allClass.find((org: any) => org?.id === classes)?.divisions || []);
-  }, [allClass, classes]);
 
   const {
     data: assignmentTypeData,
@@ -320,11 +311,8 @@ const AssignmentForm: React.FC<IAssignmentFormProps> = ({ classes, editData, onC
   const firstPublishDate = formik.values.divisions?.[0]?.publishDate;
   const shouldSchedule = !!firstPublishDate && dayjs(firstPublishDate).isAfter(dayjs());
 
-  // Update divisions when class changes in form
-  useEffect(() => {
-    const activeClassId = formik.values.classId;
-    setAllDivision(allClass.find((org: any) => org?.id === activeClassId)?.divisions || []);
-  }, [allClass, formik.values.classId]);
+  const selectedClass = allClass.find((standard) => standard.id === formik.values.classId);
+  const allDivision = selectedClass?.divisions || [];
 
   const {
     data: subjectOptionsData,
@@ -350,7 +338,7 @@ const AssignmentForm: React.FC<IAssignmentFormProps> = ({ classes, editData, onC
           selectValue = `${item.id}::${subjectId}`;
         }
       });
-      setSubjectSelectValue(selectValue || subjectId);
+      setSubjectSelectValue(selectValue);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editData?.id, subjectOptionsData?.data?.items, formik.values.subjectId]);
@@ -503,7 +491,7 @@ const AssignmentForm: React.FC<IAssignmentFormProps> = ({ classes, editData, onC
                     <CustomSelect
                       label="Class *"
                       options={allClass}
-                      value={formik.values.classId}
+                      value={selectedClass?.id ?? ''}
                       disabled={!!editData?.id}
                       labelKey="name"
                       valueKey="id"
@@ -654,13 +642,14 @@ const AssignmentForm: React.FC<IAssignmentFormProps> = ({ classes, editData, onC
                       return no !== undefined && no !== null ? `Ch ${no} - ${name}` : name;
                     }}
                     isOptionEqualToValue={(option: any, value: any) => option.id === value.id}
-                    renderOption={(props, option: any, { selected }) => {
+                    getOptionKey={(option: any) => option.id}
+                    renderOption={({ key, ...optionProps }, option: any, { selected }) => {
                       const no = option.chapterNumber ?? option.chapterNo;
                       const name = option.chapterName || option.name || '';
                       const displayText =
                         no !== undefined && no !== null ? `Ch ${no} - ${name}` : name;
                       return (
-                        <li {...props}>
+                        <li key={key} {...optionProps}>
                           <Checkbox
                             icon={<Iconify icon="mdi:checkbox-blank-outline" />}
                             checkedIcon={<Iconify icon="mdi:checkbox-marked" />}

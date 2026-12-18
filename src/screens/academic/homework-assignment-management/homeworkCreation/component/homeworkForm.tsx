@@ -1,7 +1,7 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
-import type { Medium, Division, Standards, Organization } from 'src/types/school';
+import type { Medium, Standards, Organization } from 'src/types/school';
 
 import dayjs from 'dayjs';
 import { useFormik } from 'formik';
@@ -165,28 +165,22 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
   const { assignedRubricTemplateId, selectedRubricTemplateId, setSelectedRubricTemplateId } =
     useHomeworkRubricTemplateSelection(editData?.id, homeworkRubrics);
 
-  // State to store all available divisions for the selected class
-  const [allDivision, setAllDivision] = useState<Division[]>([]);
-  // State to store all available classes/standards from the education medium
-  const [allClass, setAllClass] = useState<Standards[]>([]);
+  const allClass = useMemo<Standards[]>(
+    () =>
+      medium?.educationMediumStages?.flatMap((stage: Organization) => stage.standards || []) || [],
+    [medium?.educationMediumStages]
+  );
   // Composite key for subject dropdown display (handles elective groups: "assignmentId::subjectId")
   const [subjectSelectValue, setSubjectSelectValue] = useState<string>('');
 
-  // Update classes when organization changes
-  useEffect(() => {
-    // Flatten the list of standards from all stages
-    const allClasses =
-      medium?.educationMediumStages?.flatMap((stage: Organization) => stage.standards || []) || [];
-
-    setAllClass(allClasses);
-  }, [classes, medium]);
-
-  // State to store available division options for selected class
-  // const [divisionOptions, setDivisionOptions] = useState<Division[]>([]);
-
   // Initialize formik form with validation and submission handling
+  // Keep fallback schedule dates stable across renders while editing an older homework.
+  const homeworkInitialValues = useMemo(
+    () => getHomeworkInitialValues(homeworkData?.data, classes),
+    [homeworkData?.data, classes]
+  );
   const formik = useFormik({
-    initialValues: getHomeworkInitialValues(homeworkData?.data, classes),
+    initialValues: homeworkInitialValues,
     enableReinitialize: true,
     validateOnChange: true,
     validationSchema: homeworkValidationSchema(currentYear),
@@ -326,11 +320,9 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
     }
   );
 
-  // Update divisions when class changes
-  useEffect(() => {
-    const classId = formik.values.classId || formik.values.class;
-    setAllDivision(allClass.find((org: any) => org?.id === classId)?.divisions || []);
-  }, [allClass, formik.values.class, formik.values.classId]);
+  const classId = formik.values.classId || formik.values.class;
+  const selectedClass = allClass.find((standard) => standard.id === classId);
+  const allDivision = selectedClass?.divisions || [];
 
   // Fetch subjects for the selected class
   const {
@@ -378,7 +370,7 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
           selectValue = `${item.id}::${subjectId}`;
         }
       });
-      setSubjectSelectValue(selectValue || subjectId);
+      setSubjectSelectValue(selectValue);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editData?.id, subjectOptionsData?.data?.items, formik.values.subjectId]);
@@ -518,7 +510,7 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
                       label="Class *"
                       options={allClass}
                       disabled={!!editData?.id}
-                      value={formik.values.classId || formik.values.class}
+                      value={selectedClass?.id ?? ''}
                       labelKey="name"
                       valueKey="id"
                       onChange={(val) => {
@@ -671,13 +663,14 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
                         return no !== undefined && no !== null ? `Ch ${no} - ${name}` : name;
                       }}
                       isOptionEqualToValue={(option: any, value: any) => option.id === value.id}
-                      renderOption={(props, option: any, { selected }) => {
+                      getOptionKey={(option: any) => option.id}
+                      renderOption={({ key, ...optionProps }, option: any, { selected }) => {
                         const no = option.chapterNumber ?? option.chapterNo;
                         const name = option.chapterName || option.name || '';
                         const displayText =
                           no !== undefined && no !== null ? `Ch ${no} - ${name}` : name;
                         return (
-                          <li {...props}>
+                          <li key={key} {...optionProps}>
                             <Checkbox
                               icon={<Iconify icon="mdi:checkbox-blank-outline" />}
                               checkedIcon={<Iconify icon="mdi:checkbox-marked" />}

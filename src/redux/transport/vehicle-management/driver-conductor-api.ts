@@ -11,6 +11,7 @@ type StaffListQuery = {
   status?: number | string;
   documentStatus?: string;
   licenceStatus?: string;
+  includeDirectoryStaff?: boolean;
 };
 
 export type StaffOption = {
@@ -96,7 +97,11 @@ export const driverConductorApi = transportApi.injectEndpoints({
     getDriverConductorData: builder.query<any, StaffListQuery | void>({
       query: buildStaffListRequest,
       transformResponse: normalizeStaffListResponse,
-      providesTags: [transportType.driverConductorData, employeeType.employeeDocument],
+      providesTags: (_, __, params) => [
+        transportType.driverConductorData,
+        employeeType.employeeDocument,
+        ...(params?.includeDirectoryStaff ? [employeeType.employee] : []),
+      ],
     }),
 
     getDriverConductorById: builder.query({
@@ -152,18 +157,6 @@ export const driverConductorApi = transportApi.injectEndpoints({
         error ? [] : [transportType.driverConductorData, employeeType.employeeDocument],
     }),
 
-    getTransportStaffEmployeeDocumentFile: builder.query<
-      Blob,
-      StaffDocumentScope & { documentTypeId: string }
-    >({
-      query: ({ documentTypeId, ...params }) => ({
-        url: `/transport/staff/employee-documents/${documentTypeId}/file`,
-        params,
-        responseHandler: (response) => (response.ok ? response.blob() : response.json()),
-      }),
-      keepUnusedDataFor: 0,
-    }),
-
     addDriverConductor: builder.mutation({
       query: ({ body, academicMediumId }) => ({
         url: '/transport/staff',
@@ -196,31 +189,6 @@ export const driverConductorApi = transportApi.injectEndpoints({
       transformResponse: unwrapResult,
       invalidatesTags: [transportType.driverConductorData],
     }),
-
-    getAvailableRoutes: builder.query<
-      any,
-      { academicMediumId?: string; pageNumber?: number; pageSize?: number } | void
-    >({
-      query: (params) => {
-        const { academicMediumId, pageNumber = 1, pageSize = 100 } = params ?? {};
-        return {
-          url: '/transport/routes',
-          method: 'GET',
-          params: { academicMediumId, pageNumber, pageSize, status: 0 },
-        };
-      },
-      transformResponse: (response: any) => {
-        const payload = unwrapResult(response);
-        return (payload?.items ?? payload?.data ?? []).map((route: any) => ({
-          id: route.id,
-          value: route.id,
-          label: route.routeName || route.routeCode,
-          name: route.routeName,
-          code: route.routeCode,
-        }));
-      },
-      providesTags: [transportType.availableRoutes, transportType.routeManagement],
-    }),
   }),
   overrideExisting: false,
 });
@@ -233,8 +201,6 @@ export const {
   useLazyGetTransportStaffEmployeeOptionsQuery,
   useGetTransportStaffEmployeeDocumentsQuery,
   useUploadTransportStaffEmployeeDocumentMutation,
-  useLazyGetTransportStaffEmployeeDocumentFileQuery,
-  useGetAvailableRoutesQuery,
   useAddDriverConductorMutation,
   useUpdateDriverConductorMutation,
   useChangeDriverConductorStatusMutation,

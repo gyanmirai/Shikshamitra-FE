@@ -41,14 +41,12 @@ vi.mock('./google-stop-location', () => ({
     onSelect,
     onResolve,
     error,
-    beforePreview,
   }: {
     existingPlaceId?: string;
     coordinates?: StopMapCoordinates | null;
     onSelect: (place: StopGooglePlace) => void;
     onResolve: (place: StopGooglePlace) => void;
     error?: string;
-    beforePreview?: React.ReactNode;
   }) => (
     <>
       <button type="button" onClick={() => onSelect(samplePlace)}>
@@ -61,7 +59,6 @@ vi.mock('./google-stop-location', () => ({
         Select another stop
       </button>
       {error && <p>{error}</p>}
-      {beforePreview}
       {coordinates && (
         <output aria-label="Map coordinates">{`${coordinates.latitude}, ${coordinates.longitude}`}</output>
       )}
@@ -111,25 +108,16 @@ it('marks the zone as required and enables map preview only for a valid coordina
   expect(preview).toBeEnabled();
 });
 
-it('reveals an address error on submit and lets the user collapse the section again', async () => {
+it('shows address errors beside the fields and keeps the required distance visible', async () => {
   const user = userEvent.setup();
   renderWithProviders(<StopForm />);
 
-  const expand = () => screen.getByRole('button', { name: 'Expand Address and Instructions' });
-  const collapse = () => screen.getByRole('button', { name: 'Collapse Address and Instructions' });
-  expect(expand()).toHaveAttribute('aria-expanded', 'false');
-
-  await user.click(expand());
+  expect(
+    screen.getByRole('textbox', { name: /distance from school/i }).closest('section')
+  ).toHaveTextContent('Address and Instructions');
   await user.type(screen.getByRole('textbox', { name: 'PIN code' }), '123');
-  await user.click(collapse());
-  expect(expand()).toHaveAttribute('aria-expanded', 'false');
-
   await user.click(screen.getByRole('button', { name: 'Submit' }));
-  await waitFor(() => expect(collapse()).toHaveAttribute('aria-expanded', 'true'));
-  expect(screen.getByText('Enter a six-digit PIN code')).toBeVisible();
-
-  await user.click(collapse());
-  expect(expand()).toHaveAttribute('aria-expanded', 'false');
+  expect(await screen.findByText('Enter a six-digit PIN code')).toBeVisible();
 });
 
 function GoogleStopForm({
@@ -179,7 +167,7 @@ it('offers zone creation inside the empty dropdown and leaves the stop draft int
   expect(screen.getByRole('textbox', { name: /stop name/i })).toHaveValue('Main Gate Pickup');
 });
 
-it('fills the road distance and offers the replacement after a manual edit', async () => {
+it('keeps the road distance disabled and automatically replaces it when the stop changes', async () => {
   const user = userEvent.setup();
   getRoadDistance.mockResolvedValueOnce(4.8).mockResolvedValueOnce(6.7);
   renderWithProviders(
@@ -188,22 +176,19 @@ it('fills the road distance and offers the replacement after a manual edit', asy
 
   await user.click(await screen.findByRole('button', { name: 'Select Lakeview Circle' }));
   const distance = screen.getByRole('textbox', { name: /distance from school/i });
-  expect(distance.closest('section')).toHaveTextContent('Stop Location');
+  expect(distance).toBeDisabled();
+  expect(distance.closest('section')).toHaveTextContent('Address and Instructions');
   await waitFor(() => expect(distance).toHaveValue('4.8'));
   expect(getRoadDistance).toHaveBeenCalledWith(
     schoolGate,
     expect.objectContaining({ latitude: samplePlace.latitude, longitude: samplePlace.longitude })
   );
-  await user.clear(distance);
-  await user.type(distance, '5.1');
   await user.click(screen.getByRole('button', { name: 'Select another stop' }));
-  const replace = await screen.findByRole('button', { name: /use new distance/i });
-  expect(distance).toHaveValue('5.1');
-  await user.click(replace);
-  expect(distance).toHaveValue('6.7');
+  await waitFor(() => expect(distance).toHaveValue('6.7'));
+  expect(distance).toBeDisabled();
 });
 
-it('ignores an earlier route response and accepts manual distance if routing fails', async () => {
+it('ignores an earlier route response and leaves a failed road distance blank', async () => {
   const user = userEvent.setup();
   let resolveEarlier: (distance: number) => void = () => {};
   const earlier = new Promise<number>((resolve) => {
@@ -217,13 +202,13 @@ it('ignores an earlier route response and accepts manual distance if routing fai
   await user.click(await screen.findByRole('button', { name: 'Select Lakeview Circle' }));
   await user.click(screen.getByRole('button', { name: 'Select another stop' }));
   expect(
-    await screen.findByText('Could not calculate the road distance. Enter it manually.')
+    await screen.findByText('Could not calculate the road distance. Select the location again.')
   ).toBeVisible();
   const distance = screen.getByRole('textbox', { name: /distance from school/i });
   expect(distance).toHaveValue('');
-  await user.type(distance, '2.5');
   await act(async () => resolveEarlier(4.8));
-  expect(distance).toHaveValue('2.5');
+  expect(distance).toHaveValue('');
+  expect(distance).toBeDisabled();
 });
 
 it('uses configured zones and keeps the existing zone available when editing an old stop', async () => {
@@ -250,14 +235,10 @@ it('requires a place selection when there is no saved location', async () => {
 it('auto-fills read-only details while saving the independent school name', async () => {
   const user = userEvent.setup();
   const save = vi.fn();
-  renderWithProviders(<GoogleStopForm onSave={save} />);
+  getRoadDistance.mockResolvedValueOnce(3);
+  renderWithProviders(<GoogleStopForm onSave={save} schoolOrigin={schoolGate} />);
 
-  const expandMap = screen.getByRole('button', { name: 'Expand map' });
-  expect(expandMap).toBeDisabled();
   await user.click(await screen.findByRole('button', { name: 'Select Lakeview Circle' }));
-  await user.click(expandMap);
-  const reduceMap = screen.getByRole('button', { name: 'Reduce map' });
-  expect(reduceMap).toHaveAttribute('aria-expanded', 'true');
   expect(screen.getByRole('textbox', { name: /stop name/i })).toHaveValue('Main Gate Pickup');
   expect(screen.queryByRole('textbox', { name: /latitude|longitude/i })).not.toBeInTheDocument();
   expect(screen.getByLabelText('Map coordinates')).toHaveTextContent('21.1702, 72.8311');
@@ -266,19 +247,15 @@ it('auto-fills read-only details while saving the independent school name', asyn
 
   const address = screen.getByRole('textbox', { name: 'Address line 1' });
   expect(address).toHaveValue('Lakeview Circle');
-  const readonlyLabels = [
-    'Landmark',
-    'PIN code',
-    'Address line 1',
-    'Address line 2',
-    'Stop instructions',
-  ];
+  const readonlyLabels = ['Landmark', 'PIN code', 'Address line 1', 'Address line 2'];
   readonlyLabels.forEach((label) => {
     expect(screen.getByRole('textbox', { name: label })).toHaveAttribute('readonly');
   });
   expect(screen.getByRole('textbox', { name: /stop name/i })).not.toHaveAttribute('readonly');
-  await user.click(reduceMap);
-  expect(expandMap).toHaveAttribute('aria-expanded', 'false');
+  await user.type(
+    screen.getByRole('textbox', { name: 'Stop instructions' }),
+    'Wait at the main gate.'
+  );
   expect(address).toHaveValue('Lakeview Circle');
   await user.type(address, 'West gate service lane');
   expect(address).toHaveValue('Lakeview Circle');
@@ -294,6 +271,7 @@ it('auto-fills read-only details while saving the independent school name', asyn
     addressLine2: null,
     pinCode: null,
     approxKmFromSchool: 3,
+    description: 'Wait at the main gate.',
   });
   expect(body).not.toHaveProperty('latitude');
   expect(body).not.toHaveProperty('longitude');

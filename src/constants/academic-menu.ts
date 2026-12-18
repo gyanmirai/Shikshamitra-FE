@@ -33,6 +33,7 @@ export const academicPaths = {
       root: '',
       subjectsCreation: '/academic/curriculumSetting/subjectCreation',
       electiveGroupCreation: '/academic/curriculumSetting/electiveGroupCreation',
+      remarkCategories: '/academic/curriculumSetting/remarkCategories',
     },
   },
   timetable: {
@@ -421,6 +422,13 @@ const academicModule = () => ({
                   shortcutKeyName: 'Alt+A+C+3+2',
                   permissionName: academicPermissions.curriculum.settings.electiveGroupCreation,
                   icon: menuIconView('mdi:account-group-outline'),
+                },
+                {
+                  title: 'Remark Categories',
+                  path: academicPaths.curriculum.settings.remarkCategories,
+                  _action: 'student-diary-settings',
+                  permissionName: academicPermissions.studentDiary,
+                  icon: menuIconView('mdi:format-list-checks'),
                 },
               ],
             },

@@ -1,6 +1,7 @@
 import type { StudentDirectoryOptions } from 'src/redux/student/records/student-records-types';
 
 import { Iconify } from 'src/components/iconify';
+import { dropdownScrollbar } from 'src/theme/styles';
 import CustomSelect from 'src/components/custom-select';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { Box, IconButton, InputAdornment } from '@mui/material';
@@ -94,6 +95,7 @@ export default function StudentDirectoryFilterFields({
       />
       <CustomSelect
         label="Class"
+        MenuProps={{ PaperProps: { sx: (theme) => dropdownScrollbar(theme) } }}
         value={selected(values.class)}
         multiple={false}
         isLoading={isLoading}

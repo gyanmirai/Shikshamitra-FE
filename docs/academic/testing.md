@@ -13,6 +13,10 @@ audience: humans-and-agents
 TL;DR: verify guide persistence and authorization separately from the existing settings forms, then smoke-test the completed flow in the Codex in-app browser.
 Do not report a check as passed unless it ran against the current implementation.
 
+## Student Diary checks
+
+Run `npm run ts` for the workspace, category manager, and RTK Query client. In an authorized school session, verify server-paged roster search, student history paging, Save draft versus Post remark, hidden draft visibility in family/student feeds, posting an existing draft to all linked family/student accounts, timeline/status rendering, and category archive. Verify role permissions plus class/subject scope, school-wide principal/administrator scope, and that no subject selector, guardian selector, employee-access screen, or next-step field appears. Parent acknowledgement/reply and student read-only behavior are mobile flows; verify them in the mobile app against the migrated API. These checks are not a substitute for stage acceptance with the intended staff and linked-family accounts.
+
 ## Local checks
 
 Locked elective corrections: run focused Vitest tests under `assignElectiveSubject/hooks/useLockedElectiveCorrection.test.tsx` and `components/electiveAssignmentColumns.test.tsx`. They cover capability-gated actions, no confirmation before preview, exact reviewed payloads, and stale-review recovery without losing drafts. Browser acceptance covers subject/preference edits, review warnings, confirmation, cancellation, busy locks, keyboard focus, mobile layout, and both themes. [Backend tests](../../../Shikshamitra-BE/docs/modules/academic/testing.md#elective-late-admissions) cover persistence, authority, impacts and immutable records separately.

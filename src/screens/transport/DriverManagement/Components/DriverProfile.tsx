@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Label } from 'src/components/label';
 import { fDate } from 'src/utils/format-time';
 import { GlobalIcons } from 'src/utils/icons';
+import { skipToken } from '@reduxjs/toolkit/query';
 import { DialogScrollContent } from 'src/components/customDialog';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { Box, Grid, Stack, Button, Skeleton, Typography } from '@mui/material';
@@ -11,6 +12,7 @@ import {
   useGetTransportStaffEmployeeDocumentsQuery,
 } from 'src/redux/transport/vehicle-management/driver-conductor-api';
 
+import StaffDocumentPreviewAction from './StaffDocumentPreviewAction';
 import { normalizeStaffRow, staffLicenceDisplay } from './transport-staff-model';
 
 import type { IDriverConductor } from './type';
@@ -35,9 +37,15 @@ export default function DriverProfile({
   driverData: IDriverConductor;
   academicMediumId: string;
 }) {
-  const scope = { staffId: driverData.id, academicMediumId };
-  const profileQuery = useGetDriverConductorByIdQuery(scope);
-  const documentQuery = useGetTransportStaffEmployeeDocumentsQuery(scope);
+  const staffScope = driverData.isDirectoryOnly
+    ? skipToken
+    : { staffId: driverData.id, academicMediumId };
+  const documentScope =
+    driverData.isDirectoryOnly && driverData.employeeGuid && driverData.roleId !== undefined
+      ? { academicMediumId, employeeId: driverData.employeeGuid, role: driverData.roleId }
+      : staffScope;
+  const profileQuery = useGetDriverConductorByIdQuery(staffScope);
+  const documentQuery = useGetTransportStaffEmployeeDocumentsQuery(documentScope);
   const profile = profileQuery.currentData
     ? normalizeStaffRow(profileQuery.currentData)
     : driverData;
@@ -133,9 +141,17 @@ export default function DriverProfile({
                 }}
               >
                 <Typography variant="body2">{document.name}</Typography>
-                <Label color={document.status === 'OnFile' ? 'success' : 'warning'}>
-                  {document.status === 'OnFile' ? 'On file' : 'Missing'}
-                </Label>
+                <Stack direction="row" alignItems="center" spacing={0.75}>
+                  <Label color={document.status === 'OnFile' ? 'success' : 'warning'}>
+                    {document.status === 'OnFile' ? 'Uploaded' : 'Pending'}
+                  </Label>
+                  {documentScope !== skipToken &&
+                    document.status === 'OnFile' &&
+                    document.documentId &&
+                    documentQuery.currentData?.canPreview && (
+                      <StaffDocumentPreviewAction document={document} scope={documentScope} />
+                    )}
+                </Stack>
               </Box>
             ))
           ) : (

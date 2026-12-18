@@ -4,6 +4,7 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useMemo, useState, useEffect } from 'react';
 import ShakingTextField from 'src/components/shaking-text-field';
+import { searchInputFocus } from 'src/theme/styles/search-input-focus';
 import { Paper, Stack, TextField, Typography, Autocomplete, InputAdornment } from '@mui/material';
 
 import {
@@ -244,6 +245,16 @@ export function SchoolLocationSearch({
             label={fieldLabel}
             placeholder="Search for a place or address"
             error={Boolean(error || detailsError)}
+            sx={(theme) => {
+              const { borderColor, ...focus } = searchInputFocus(theme);
+              return {
+                '& .MuiOutlinedInput-root.Mui-focused:not(.Mui-error)': {
+                  ...focus,
+                  '& .MuiOutlinedInput-notchedOutline': { borderColor },
+                },
+                '& .MuiInputLabel-root.Mui-focused:not(.Mui-error)': { color: borderColor },
+              };
+            }}
             helperText={helper}
             onBlur={() => {
               if (selected) onSearch(undefined);

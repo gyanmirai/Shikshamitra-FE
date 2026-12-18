@@ -4,6 +4,8 @@ import { act, renderHook } from '@testing-library/react';
 import { useRouteSetupSave } from './use-route-setup-save';
 import { buildRouteSetupValues } from './route-setup-model';
 
+import type { ScheduledTrip } from './route-planning-model';
+
 const requests = vi.hoisted(() => ({
   getRoutes: vi.fn(),
   getPlan: vi.fn(),
@@ -90,6 +92,65 @@ it('preserves legacy timings and route settings when a legacy editor updates the
     body: { ...route, routeName: 'Legacy updated' },
   });
   expect(requests.updateDraft).not.toHaveBeenCalled();
+});
+
+it('updates an existing timing without replacing its identity, assignments or the other direction', async () => {
+  const pickup: ScheduledTrip = {
+    id: 'pickup-trip',
+    name: 'Morning Express',
+    direction: 'Pickup',
+    operatingDays: [1, 2],
+    startTime: '07:00',
+    endTime: '08:00',
+    seatCapacity: 30,
+    vehicleId: 'bus-1',
+    driverStaffId: 'driver-1',
+    attendantStaffId: 'staff-1',
+    concurrencyStamp: 'stamp-1',
+    publishedAt: '2026-01-01',
+    needsReview: false,
+    stops: [{ stopId: 'stop-1', order: 1, arrivalTime: '07:15', departureTime: '07:17' }],
+  };
+  const drop = { ...pickup, id: 'drop-trip', direction: 'Drop' as const };
+  const route = {
+    ...details,
+    serviceDirection: 'Both' as const,
+    stopData: [{ stopId: 'stop-1', stopName: 'Circle', order: 1 }],
+  };
+  const values = buildRouteSetupValues(route, [pickup, drop]);
+  values.pickup.startTime = '07:05';
+  requests.saveTrip.mockReturnValue({ unwrap: async () => ({ ...pickup, startTime: '07:05' }) });
+  const { result } = renderHook(() =>
+    useRouteSetupSave(
+      'medium-1',
+      'active-route',
+      {
+        publicationStatus: 'Published',
+        canPublish: true,
+        farePending: false,
+        scheduledTrips: [pickup, drop],
+      },
+      { route, mode: 'edit' }
+    )
+  );
+
+  await result.current.persistStep(2, values, ['Pickup']);
+
+  expect(requests.saveTrip).toHaveBeenCalledExactlyOnceWith({
+    academicMediumId: 'medium-1',
+    routeId: 'active-route',
+    tripId: pickup.id,
+    body: expect.objectContaining({
+      name: pickup.name,
+      startTime: '07:05',
+      concurrencyStamp: pickup.concurrencyStamp,
+      vehicleId: pickup.vehicleId,
+      driverStaffId: pickup.driverStaffId,
+      attendantStaffId: pickup.attendantStaffId,
+      stops: pickup.stops,
+    }),
+  });
+  expect(requests.removeTrip).not.toHaveBeenCalled();
 });
 
 it('recovers a draft from a scoped exact match when its create response times out', async () => {

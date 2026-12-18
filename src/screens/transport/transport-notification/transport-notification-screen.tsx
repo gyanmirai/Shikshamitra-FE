@@ -1,121 +1,85 @@
 'use client';
 
-import { Box, Tab } from '@mui/material';
-import React, { useMemo, useState } from 'react';
-import { useBoolean } from 'src/hooks/use-boolean';
-import { Scrollbar } from 'src/components/scrollbar';
+import type { RootState } from 'src/redux/store';
+
+import { useId, useState } from 'react';
+import { useSelector } from 'react-redux';
+import { GlobalIcons } from 'src/utils/icons';
+import { Box, Tab, Alert } from '@mui/material';
+import { Iconify } from 'src/components/iconify';
+import { useSearchParams } from 'next/navigation';
+import { RouterLink } from 'src/routes/components';
 import { CustomTabs } from 'src/components/custom-tabs';
-import { FormSlider } from 'src/components/form-slider';
-import { Iconify } from 'src/components/iconify/iconify';
-import { useSearchParam } from 'src/hooks/use-search-param';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { useTransportNotificationCatalogueQuery } from 'src/redux/transport/notifications-api';
+import { transportPaths, transportNotificationPermissions } from 'src/constants/transport-menu';
+import { notificationQueuePauseMessage } from 'src/redux/academic-notifications/response-adapters';
 
-import TransportRouteNotificationManagementScreen from './component/transport-route-notification-management-screen';
-import TransportVehicleNotificationManagementScreen from './component/transport-vehicle-notification-management-screen';
+import { TransportNotificationRules } from './notification-rules';
+import { TransportNotificationHistory } from './notification-history';
+import { TransportNotificationTemplates } from './notification-templates';
+import { transportNotificationHref, transportNotificationView, transportNotificationEventOptions } from './notification-workspace';
 
-const TABS = [
-  {
-    label: 'Route and Schedule',
-    value: 'routeAndSchedule',
-    icon: <Iconify icon="la:route" width={20} />,
-    component: (props: any) => <TransportRouteNotificationManagementScreen {...props} />,
-  },
-  {
-    label: 'Vehicle',
-    value: 'vehicle',
-    icon: <Iconify icon="tdesign:vehicle" width={20} />,
-    component: (props: any) => <TransportVehicleNotificationManagementScreen {...props} />,
-  },
-];
+const tabs = [
+  { value: 'rules', label: 'Rules', icon: GlobalIcons.academicFieldSettings },
+  { value: 'templates', label: 'Templates', icon: GlobalIcons.admissionDetails },
+  { value: 'history', label: 'Delivery History', icon: GlobalIcons.history },
+] as const;
 
-const TransportNotificationScreen = () => {
-  const [searchParams, setSearchParams] = useSearchParam({ tab: 'routeAndSchedule' });
-  const dialog = useBoolean(false);
-  const currentActiveComponent = useMemo(
-    () => TABS.find((tab) => tab.value === searchParams?.tab),
-    [searchParams?.tab]
+export default function TransportNotificationScreen() {
+  const tabId = useId();
+  const [actionSlot, setActionSlot] = useState<HTMLDivElement | null>(null);
+  const params = useSearchParams();
+  const auth = useSelector((state: RootState) => state.auth);
+  const identity = { userCacheKey: auth.user?.sub ?? '', tenantCacheKey: auth.sessionContext?.tenantId ?? '' };
+  const canManage = hasGrantedPermission(auth.permissions, transportNotificationPermissions.manage);
+  const canRemove = hasGrantedPermission(auth.permissions, transportNotificationPermissions.remove);
+  const ready = Boolean(identity.userCacheKey && identity.tenantCacheKey);
+  const catalogue = useTransportNotificationCatalogueQuery(identity, {
+    skip: !ready, refetchOnMountOrArgChange: true, refetchOnFocus: true,
+  });
+  const eventOptions = transportNotificationEventOptions(catalogue.currentData?.events);
+  const { view, eventKey } = transportNotificationView(params, eventOptions);
+  const message = notificationQueuePauseMessage(catalogue.currentData);
+  const panelId = `${tabId}-${view}-panel`;
+  const navigation = (
+    <CustomTabs value={view} aria-label="Transport notifications" variant="scrollable" scrollButtons="auto"
+      allowScrollButtonsMobile sx={{ flex: 1, minWidth: 0 }}>
+      {tabs.map(({ value, label, icon }) => (
+        <Tab key={value} component={RouterLink} href={transportNotificationHref(value, eventKey)}
+          id={`${tabId}-${value}`} aria-controls={`${tabId}-${value}-panel`} value={value} label={label}
+          icon={<Iconify icon={icon} width={20} aria-hidden />} iconPosition="start" />
+      ))}
+    </CustomTabs>
   );
-  const currentIndex = useMemo(
-    () => TABS.findIndex((tab) => tab.value === searchParams?.tab),
-    [searchParams.tab]
-  );
-  const [isViewMode, setIsViewMode] = useState(false);
-  const [isBackClick, setIsBackClick] = useState(false);
+  const panelLabel = `${tabId}-${view}`;
 
   return (
-    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      {dialog?.value ? (
-        <CustomBreadcrumbs
-          heading={isViewMode ? 'View Notification' : 'Edit Notification'}
-          description="Configure notifications for transport routes, schedules, and vehicles."
-          links={[
-            { name: 'Transport', href: '/transport/dashboard' },
-            {
-              name: 'Notification',
-              href: '/transport/notification',
-              onClick(e) {
-                dialog.onFalse();
-              },
-            },
-            isViewMode ? { name: 'View Notification' } : { name: 'Edit Notification' },
-          ]}
-          isBack
-          onBack={() => {
-            dialog.onFalse();
-          }}
-          sx={{ px: 1 }}
-        />
-      ) : (
-        <CustomBreadcrumbs
-          heading="Notification"
-          description="Configure notifications for transport routes, schedules, and vehicles."
-          links={[
-            { name: 'Transport', href: '/transport/dashboard' },
-            { name: 'Notification', href: '/transport/notification' },
-          ]}
-          sx={{ px: 1 }}
-        />
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: { xs: 'auto', md: 1 }, minHeight: 0, minWidth: 0, gap: 1 }}>
+      <CustomBreadcrumbs heading="Transport Notifications"
+        headingComponent="h1" layout="inline"
+        description="Configure in-app Transport notifications and review delivery history."
+        links={[{ name: 'Transport', href: transportPaths.dashboard }, { name: 'Notifications' }]} sx={{ px: 1 }} />
+      {message && <Alert severity="warning" sx={{ mx: 1 }}>
+        {message} You can edit rules and templates while delivery is paused.
+      </Alert>}
+      <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, alignItems: { md: 'center' },
+        flexShrink: 0, minWidth: 0, bgcolor: 'background.paper', borderRadius: 1 }}>
+        {navigation}
+        {view === 'templates' && <Box ref={setActionSlot} />}
+      </Box>
+      {ready && (
+        <Box key={`${identity.tenantCacheKey}:${identity.userCacheKey}:${view}`} role="tabpanel"
+          id={panelId} aria-labelledby={panelLabel}
+          sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0, gap: 1 }}>
+          {view === 'rules' && <TransportNotificationRules identity={identity} catalogue={catalogue} canManage={canManage}
+            eventKey={eventKey} eventOptions={eventOptions} />}
+          {view === 'templates' && <TransportNotificationTemplates identity={identity} eventKey={eventKey}
+            catalogue={catalogue} canManage={canManage} canRemove={canRemove} actionSlot={actionSlot} eventOptions={eventOptions} />}
+          {view === 'history' && <TransportNotificationHistory identity={identity} eventKey={eventKey} eventOptions={eventOptions} />}
+        </Box>
       )}
-
-      {!dialog?.value && (
-        <CustomTabs
-          value={searchParams.tab}
-          onChange={(e, value) => {
-            const newIndex = TABS.findIndex((tab) => tab.value === value);
-            if (currentIndex > newIndex) {
-              setIsBackClick(true);
-            } else {
-              setIsBackClick(false);
-            }
-            setSearchParams({ tab: value });
-          }}
-          sx={{ '& .MuiTabs-flexContainer': { gap: 1.5 } }}
-          role="tablist"
-        >
-          {TABS.map((tab) => (
-            <Tab key={tab.value} value={tab.value} label={tab.label} icon={tab.icon} />
-          ))}
-        </CustomTabs>
-      )}
-
-      <FormSlider
-        steps={TABS}
-        isBackClick={isBackClick}
-        step={currentIndex}
-        containerProps={{
-          sx: {
-            p: 0,
-          },
-        }}
-      >
-        <Scrollbar sx={{ p: 1 }}>
-          {currentActiveComponent?.component && (
-            <currentActiveComponent.component dialog={dialog} setIsViewMode={setIsViewMode} />
-          )}
-        </Scrollbar>
-      </FormSlider>
     </Box>
   );
-};
-
-export default TransportNotificationScreen;
+}

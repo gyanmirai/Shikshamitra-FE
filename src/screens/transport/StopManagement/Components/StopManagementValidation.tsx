@@ -1,5 +1,7 @@
 import * as yup from 'yup';
 
+import { hasStopLocation } from './stop-google-place-draft';
+
 const coordinate = () =>
   yup
     .number()
@@ -58,15 +60,46 @@ export const stopManagementValidationSchema = yup.object({
 });
 
 export const googleStopManagementValidationSchema = stopManagementValidationSchema
-  .omit(['landmark', 'pincode', 'description', 'coordinates'])
+  .omit(['landmark', 'pincode', 'coordinates'])
   .shape({
     googlePlaceId: yup
       .string()
       .nullable()
-      .test('stop-location', 'Select a location from Google Maps.', function (placeId) {
-        return Boolean(placeId || this.parent.landmark?.trim());
+      .test('stop-location', 'Select a location from Google Maps.', function () {
+        return hasStopLocation(this.parent);
+      }),
+    approxKmFromSchool: yup
+      .number()
+      .nullable()
+      .min(0)
+      .when(['googlePlaceId', 'landmark'], {
+        is: (googlePlaceId: string | null, landmark: string) =>
+          hasStopLocation({ googlePlaceId, landmark }),
+        then: (schema) => schema.required('The road distance is required.'),
       }),
   });
+
+export function stopEditorValidationSchema(googleSearch: boolean, savedFare?: number | null) {
+  const schema = googleSearch
+    ? googleStopManagementValidationSchema
+    : stopManagementValidationSchema;
+  if (savedFare === undefined) return schema;
+
+  return schema.shape({
+    stopFare: yup
+      .string()
+      .nullable()
+      .test('stop-fare', function (value) {
+        if (!hasStopLocation(this.parent)) return true;
+        if (value === undefined && savedFare !== null) return true;
+        if (!value) return this.createError({ message: 'Enter the stop fare.' });
+        return (
+          /^\d{1,8}(\.\d{1,2})?$/.test(value) ||
+          this.createError({ message: 'Enter an amount from ₹0 to ₹99,999,999.99.' })
+        );
+      }),
+  });
+}
 
 export const stopStatusChangeValidationSchema = yup.object({
   status: yup.string().required('Status is required'),

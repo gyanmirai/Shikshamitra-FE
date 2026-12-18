@@ -1,9 +1,10 @@
 import dayjs from 'dayjs';
-import { Stack } from '@mui/material';
+import { Stack, Typography } from '@mui/material';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import ShakingTextField from 'src/components/shaking-text-field';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
 
+import { formatMoney } from '../settings/PricingModel/pricing-model-form';
 import { firstStopFareDate, getStopFareDraftError } from './route-setup-model';
 
 import type { PlanningStop } from './route-planning-model';
@@ -16,6 +17,33 @@ type Props = {
 };
 
 export function RouteStopFareFields({ stop, pricing, onChange }: Props) {
+  if (stop.sharedStopFare || pricing.canEdit === false) {
+    const effectiveFrom = stop.stopFareEffectiveFrom;
+    const dateLabel =
+      effectiveFrom &&
+      `${effectiveFrom > pricing.today ? 'Scheduled from' : 'Effective from'} ${dayjs(effectiveFrom).format('DD MMM YYYY')}.`;
+    return (
+      <Stack spacing={0.25} sx={{ px: 1, pb: 1 }}>
+        <Typography variant="caption" color="text.secondary">
+          {pricing.feePeriod} fare
+        </Typography>
+        <Typography variant="body2">
+          {stop.stopFare == null ? 'Fare pending' : formatMoney(stop.stopFare)}
+        </Typography>
+        <Typography variant="caption" color="text.secondary">
+          {[
+            stop.sharedStopFare
+              ? 'Set in Stops. Applies to every route using this stop.'
+              : 'A pricing manager can change this route fare.',
+            dateLabel,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </Typography>
+      </Stack>
+    );
+  }
+
   const defaultDate = firstStopFareDate(stop, pricing);
   const savedAmount = stop.stopFare == null ? '' : String(stop.stopFare);
   const draft = stop.stopFareDraft;

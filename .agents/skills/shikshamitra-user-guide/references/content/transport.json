@@ -16,6 +16,10 @@
       "title": "Transport Staff"
     },
     {
+      "id": "requests",
+      "title": "Transport Requests"
+    },
+    {
       "id": "setup",
       "title": "Settings"
     }
@@ -119,40 +123,69 @@
       "actions": [
         {
           "id": "review-staff",
-          "title": "Review transport staff and assign a driver",
+          "title": "Review and edit transport staff",
           "location": "Transport › Transport Staff",
-          "access": "Use Transport Staff viewing access for the selected academic medium. Assign Route is offered for eligible active drivers when you have assignment permission.",
+          "access": "Open Transport Staff for your selected academic medium. The list includes existing transport staff and eligible active drivers and conductors within your HR scope.",
           "steps": [
-            "Find the staff member in the list and open Staff Profile to review the record and its documents.",
-            "For an eligible driver, choose Assign Route. Review the available routes and the assignment details in the dialog before saving.",
-            "For a staff member whose availability changes, use Mark inactive or Mark active if offered and review the confirmation."
+            "Find the person by name or staff code. Select the row to open Staff Profile.",
+            "Use the document’s preview action when available. Close the preview to return to the profile or edit drawer.",
+            "Choose Edit from the row to update transport details. For a driver, complete the licence fields when required. Choose Submit to save."
           ],
-          "result": "The staff list shows the updated status after a successful change. Confirm any route assignment in the staff workflow.",
+          "result": "The table shows the saved transport details and document status. The first save for an eligible HR employee creates that person’s transport profile.",
+          "help": "Create the staff record and set the HR role in HR › Staff › Staff Directory. If a driver or conductor is missing, check their HR role, employment status, and your scope.",
           "sources": [
             "src/screens/transport/DriverManagement/Components/DriverManagementTable.tsx",
-            "src/screens/transport/DriverManagement/Components/AssignRouteForm.tsx",
+            "src/screens/transport/DriverManagement/Components/DriverConductorForm.tsx",
+            "src/screens/transport/DriverManagement/Components/StaffDocumentsSection.tsx",
             "src/screens/transport/DriverManagement/Components/transport-staff-model.ts"
           ],
           "statusGuide": {
-            "title": "Staff availability",
+            "title": "Documents column",
             "entries": [
               {
-                "label": "Active",
-                "meaning": "The staff record is active. An eligible driver can be assigned when you have access.",
-                "next": "Check the staff details and use Assign Route when it is available."
+                "label": "Uploaded",
+                "meaning": "All documents on the configured checklist are uploaded.",
+                "next": "Open Staff Profile if you need to review a file."
               },
               {
-                "label": "On Leave",
-                "meaning": "The staff record is marked as on leave.",
-                "next": "Check coverage before scheduling work for this staff member."
+                "label": "Pending",
+                "meaning": "At least one document on the checklist is missing.",
+                "next": "Open the profile to see which document is pending."
               },
               {
-                "label": "Inactive",
-                "meaning": "The staff record is marked inactive.",
-                "next": "If the staff member has returned, confirm the details and use Mark active where offered."
+                "label": "No checklist",
+                "meaning": "There is no document checklist for this role.",
+                "next": "Review the staff document settings if a checklist is expected."
               }
             ]
           }
+        }
+      ]
+    },
+    {
+      "id": "application-management",
+      "area": "requests",
+      "title": "Transport Requests",
+      "actions": [
+        {
+          "id": "choose-request-route",
+          "title": "Choose a route for a transport request",
+          "location": "Transport › Transport Requests",
+          "access": "Select an academic medium. Attaching a stop requires route setup and publish permissions.",
+          "steps": [
+            "Open a request or choose Transport Application. Check the student's GR number, or application number if a GR number is unavailable. Verify their board, medium and standard. A standard marked intended comes from the admission application.",
+            "Choose the service and stop or stops. Use Find stop to open Requested Location. On a wide screen it opens beside Request Details, and Estimated Fare sits beside Select Student.",
+            "Open Route. Pickup, Drop and Both show the published schedule coverage at the selected stops. A route with missing coverage appears unavailable and explains what is missing.",
+            "Select an available route and choose the Effective start date to see the fare and seat availability for that date. Choose Review & Approve to review the selected route and confirm the assignment.",
+            "The Effective start date is optional when saving a pending request and required for approval. A saved date appears when you reopen the request.",
+            "Use Save as pending for a new request that needs more work, or Save changes for an existing request. The selected route is saved with the request.",
+            "If no published route includes all selected stops, use Attach stop to a route when available. Add the stop in Route Setup and include it in the appropriate schedule."
+          ],
+          "result": "An eligible route can be selected for approval. A linked route with missing service coverage remains visible for review.",
+          "sources": [
+            "src/screens/transport/ApplicationManagement/Components/TransportApplicationForm.tsx",
+            "src/screens/transport/ApplicationManagement/Components/TransportRequestForm.tsx"
+          ]
         }
       ]
     },
@@ -192,8 +225,11 @@
           "access": "Select the applicable academic scope. You need pricing View access to open the workspace and pricing write access for its configuration actions.",
           "steps": [
             "Open Pricing Model and check the selected scope. If Pricing Setup is shown, review the model, Fee Period, Effective From and the fare preview.",
-            "Read the stop-fare instructions if the selected model uses stop-based fares. Open Routes when offered to review the route setup.",
-            "If the configuration is Locked, review the saved pricing. Use Schedule Price Change if available to review a proposed price and its effective date."
+            "For stop-based pricing, open Stops to enter each stop’s fare. Its amount applies to all routes that use the stop.",
+            "When Pricing Setup shows Locked, review the saved model and its read-only details on the same page. Check the effective date and whether the price is In Effect or Scheduled.",
+            "School administrators can choose Unlock when a later effective date is available. If routes or students use the model, review the warning and choose Unlock to continue or Cancel to keep it locked.",
+            "Review the prefilled settings, make your changes, then choose Confirm & Lock. Choose an effective date after today and after the latest saved price. Existing fares continue to apply until the new version takes effect.",
+            "Use Schedule Price Change if available to save a new price for a future effective date."
           ],
           "result": "You can confirm the configured model and review the pricing options available for that scope.",
           "sources": [
@@ -205,7 +241,7 @@
             "entries": [
               {
                 "label": "Locked",
-                "meaning": "This scope has a saved pricing model under Pricing Configuration.",
+                "meaning": "This academic year has a saved pricing model. Pricing Setup shows the model and its details as read-only.",
                 "next": "Review the current model and use Schedule Price Change when the action is available and a change has been approved."
               }
             ]

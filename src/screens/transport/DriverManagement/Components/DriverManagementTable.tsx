@@ -1,23 +1,15 @@
 import type { IColumn, ICustomizableTableProps } from 'src/components/customizabaleTable/types';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
+import { Stack } from '@mui/material';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
-import { Stack, Button } from '@mui/material';
-import { Iconify } from 'src/components/iconify';
 import CustomDialog from 'src/components/customDialog';
-import { shikshaMitraToast } from 'src/components/toast';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
-import { parseApiProblemDetail, isGenericApiProblemMessage } from 'src/utils/api-problem-details';
-import {
-  useGetDriverConductorDataQuery,
-  useChangeDriverConductorStatusMutation,
-} from 'src/redux/transport/vehicle-management/driver-conductor-api';
+import { useGetDriverConductorDataQuery } from 'src/redux/transport/vehicle-management/driver-conductor-api';
 
 import DriverProfile from './DriverProfile';
-import AssignRouteForm from './AssignRouteForm';
 import {
   staffStatuses,
   normalizeStaffRow,
@@ -31,8 +23,6 @@ import type { IDriverConductor, IDriverManagementTableProps } from './type';
 type Filters = NonNullable<ICustomizableTableProps['filters']>;
 
 const pageSizes = [10, 25, 50, 100];
-const activateIcon = 'mdi:check-circle-outline';
-const deactivateIcon = 'mdi:pause-circle-outline';
 
 const enumOptions = (labels: Record<string, string>) =>
   Object.entries(labels).map(([value, label]) => ({ value, label }));
@@ -126,19 +116,14 @@ const columns: IColumn[] = [
 
 export default function DriverConductorTable({
   academicMediumId,
-  canAssignRoute,
-  onAdd,
   onEdit,
 }: IDriverManagementTableProps) {
   const [criteria, setCriteria] = useState({ pageNumber: 1, pageSize: 10, search: '' });
   const [filters, setFilters] = useState<Filters>([]);
   const [profile, setProfile] = useState<IDriverConductor | null>(null);
-  const [assigning, setAssigning] = useState<IDriverConductor | null>(null);
-  const [statusStaff, setStatusStaff] = useState<IDriverConductor | null>(null);
-  const statusLock = useRef(false);
-  const [changeStatus, { isLoading: statusBusy }] = useChangeDriverConductorStatusMutation();
   const query = useGetDriverConductorDataQuery({
     academicMediumId,
+    includeDirectoryStaff: true,
     ...criteria,
     search: criteria.search || undefined,
     role: filterValue(filters, 'role'),
@@ -148,35 +133,6 @@ export default function DriverConductorTable({
   });
   const page = query.currentData;
   const rows = (page?.data ?? []).map(normalizeStaffRow);
-  const markingInactive = statusStaff?.statusId === 0;
-  const statusIcon = markingInactive ? deactivateIcon : activateIcon;
-
-  async function updateStatus() {
-    if (!statusStaff || statusLock.current) return;
-    statusLock.current = true;
-    try {
-      await changeStatus({
-        staffId: statusStaff.id,
-        academicMediumId,
-        body: {
-          status: markingInactive ? 2 : 0,
-          remarks: markingInactive ? 'Marked inactive' : 'Marked active',
-        },
-      }).unwrap();
-      shikshaMitraToast.success({ message: 'Staff status updated.' });
-      setStatusStaff(null);
-      if (rows.length === 1 && filterValue(filters, 'status') && criteria.pageNumber > 1) {
-        setCriteria((previous) => ({ ...previous, pageNumber: previous.pageNumber - 1 }));
-      }
-    } catch (error) {
-      const { detail } = parseApiProblemDetail(error);
-      shikshaMitraToast.error({
-        message: isGenericApiProblemMessage(detail) ? 'Unable to update staff status.' : detail,
-      });
-    } finally {
-      statusLock.current = false;
-    }
-  }
 
   const actionsColumn: IColumn = {
     id: 'actions',
@@ -190,7 +146,6 @@ export default function DriverConductorTable({
     excludeFromExport: true,
     render: (_, row) => {
       const staff = row as IDriverConductor;
-      const statusLabel = staff.statusId === 0 ? 'Mark inactive' : 'Mark active';
       return (
         <AdaptiveThreeDotsActions
           moreLabel={`More actions for ${staff.name}`}
@@ -201,24 +156,6 @@ export default function DriverConductorTable({
               ariaLabel: `Edit ${staff.name}`,
               icon: GlobalIcons.edit,
               onClick: () => onEdit(staff),
-            },
-            ...(canAssignRoute && staff.role === 'Driver' && staff.statusId === 0
-              ? [
-                  {
-                    id: 'assign',
-                    label: 'Assign route',
-                    ariaLabel: `Assign route to ${staff.name}`,
-                    icon: GlobalIcons.assignedRoute,
-                    onClick: () => setAssigning(staff),
-                  },
-                ]
-              : []),
-            {
-              id: 'status',
-              label: statusLabel,
-              ariaLabel: `${statusLabel} for ${staff.name}`,
-              icon: staff.statusId === 0 ? deactivateIcon : activateIcon,
-              onClick: () => setStatusStaff(staff),
             },
           ]}
         />
@@ -265,24 +202,12 @@ export default function DriverConductorTable({
           setFilters([]);
           setCriteria((previous) => ({ ...previous, search: '', pageNumber: 1 }));
         }}
-        noDataText="No transport staff have been added."
-        emptyAction={
-          <Button size="small" onClick={onAdd}>
-            Add staff
-          </Button>
-        }
+        noDataText="No drivers or conductors are available in the HR Staff Directory for this scope."
         wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
         tableContainerProps={{ sx: { height: 1 } }}
         exportScope="loaded"
         exportLabel="Export page"
       />
-      {assigning && (
-        <AssignRouteForm
-          driverData={assigning}
-          academicMediumId={academicMediumId}
-          onClose={() => setAssigning(null)}
-        />
-      )}
       {profile && (
         <CustomDialog
           open
@@ -295,42 +220,6 @@ export default function DriverConductorTable({
         >
           <DriverProfile driverData={profile} academicMediumId={academicMediumId} />
         </CustomDialog>
-      )}
-      {statusStaff && (
-        <ConfirmDialog
-          open
-          title={markingInactive ? 'Mark Staff Inactive?' : 'Mark Staff Active?'}
-          icon={
-            <Iconify
-              icon={statusIcon}
-              width={22}
-              sx={{ color: markingInactive ? 'warning.main' : 'success.main' }}
-            />
-          }
-          content={
-            <>
-              <strong>{statusStaff.name}</strong>
-              {markingInactive
-                ? ' will no longer be available for new route assignments.'
-                : ' will be available for route assignments.'}
-            </>
-          }
-          onClose={() => {
-            if (!statusLock.current) setStatusStaff(null);
-          }}
-          action={
-            <Button
-              type="button"
-              variant="contained"
-              color="inherit"
-              loading={statusBusy}
-              startIcon={<Iconify icon={statusIcon} />}
-              onClick={() => updateStatus()}
-            >
-              {markingInactive ? 'Mark inactive' : 'Mark active'}
-            </Button>
-          }
-        />
       )}
     </>
   );

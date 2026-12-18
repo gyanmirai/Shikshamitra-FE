@@ -223,8 +223,14 @@ const HrSetting = () => {
         sx={{ px: 1 }}
         description="Add, update or delete documents associated with a staff member."
         action={
-          <Button startIcon={<Add />} variant="contained" onClick={() => setEditor({})} size="small">
-            Add Document
+          <Button
+            startIcon={<Add />}
+            variant="contained"
+            onClick={() => setEditor({})}
+            size="small"
+            aria-label="Add Document"
+          >
+            Document
           </Button>
         }
       />

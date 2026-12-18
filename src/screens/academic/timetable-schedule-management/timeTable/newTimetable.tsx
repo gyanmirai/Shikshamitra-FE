@@ -12,13 +12,14 @@ import { useFormik } from 'formik';
 import { cloneDeep } from 'lodash';
 import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
-import { varAlpha } from 'src/theme/styles';
+import { varAlpha, dropdownScrollbar } from 'src/theme/styles';
 import { alpha } from '@mui/material/styles';
 import { Label } from 'src/components/label';
 import { useRouter } from 'src/routes/hooks';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
+import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
@@ -30,7 +31,6 @@ import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import TimetableBoard from 'src/components/timetable/TimetableBoard';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { extractTimetableApiIssues } from 'src/components/timetable/timetableValidationIssues';
 import { TimetableSettingsSummaryCards } from 'src/screens/academic/components/AcademicSummaryInsights';
 import {
@@ -877,6 +877,7 @@ const TimeTableGrid = ({ workspaceTabs }: { workspaceTabs: React.ReactNode }) =>
               >
                 <CustomSelect
                   label="Class"
+                  MenuProps={{ PaperProps: { sx: (theme) => dropdownScrollbar(theme) } }}
                   name="class"
                   options={allClass}
                   valueKey="name"
@@ -961,12 +962,12 @@ const TimetableBoardSkeleton = () => {
       {/* Left Panel Skeleton (matches SubjectPalette) */}
       <Card
         sx={{
-          width: '280px',
+          display: { xs: 'none', md: 'flex' },
+          width: { md: 240, xl: 290 },
           height: '100%',
           ml: 1,
           mt: 1,
           p: 2,
-          display: 'flex',
           flexDirection: 'column',
           zIndex: 10,
           boxShadow: 'var(--shadows-4)',
@@ -985,6 +986,7 @@ const TimetableBoardSkeleton = () => {
         sx={{
           flex: 1,
           display: 'flex',
+          minWidth: 0,
           overflow: 'auto',
           position: 'relative',
           bgcolor: 'background.paper',
@@ -1545,23 +1547,20 @@ const TimeTableForm = ({
   };
 
   return (
-    <DialogScrollContent
-      sx={{ paddingBottom: '16px', height: '100%', p: 2 }}
-      scrollBarProps={{
-        sx: {
-          height: '100%',
-          overflow: 'hidden',
-          '& .simplebar-content': {
-            height: '100%',
-          },
-        },
+    <DialogContent
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        p: { xs: 1, sm: 2 },
+        minHeight: 0,
+        overflowX: 'hidden',
       }}
     >
-      <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+      <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0 }}>
         {/* Enhanced header bar */}
         <Box
           sx={{
-            px: 2,
+            px: { xs: 1, sm: 2 },
             py: 1.25,
             mb: 1.5,
             borderRadius: 1.5,
@@ -1573,6 +1572,7 @@ const TimeTableForm = ({
             alignItems: 'center',
             gap: 2,
             flexWrap: 'wrap',
+            flexShrink: 0,
           }}
         >
           {/* Class + Division context */}
@@ -1716,10 +1716,23 @@ const TimeTableForm = ({
           </Box>
 
           {/* Actions */}
-          <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+          <Box
+            sx={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'flex-end',
+              gap: 1,
+              alignItems: 'center',
+              ml: 'auto',
+              minWidth: 0,
+              maxWidth: '100%',
+            }}
+          >
             {/* Progress indicator */}
             {slotSummary.total > 0 && (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 110, mr: 0.5 }}>
+              <Box
+                sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 1, minWidth: 110, mr: 0.5 }}
+              >
                 <LinearProgress
                   variant="determinate"
                   value={(slotSummary.filled / slotSummary.total) * 100}
@@ -1812,7 +1825,7 @@ const TimeTableForm = ({
             </LoadingButton>
           </Box>
         </Box>
-        <Box sx={{ flex: 1, minHeight: 0 }}>
+        <Box sx={{ flex: '1 1 0', minHeight: 220, minWidth: 0 }}>
           {isSlotConfigLoading || isSlotConfigFetching ? (
             <TimetableBoardSkeleton />
           ) : (
@@ -2133,6 +2146,6 @@ const TimeTableForm = ({
         divisionId={divisionId}
         timetableStatus={timetableStatus}
       />
-    </DialogScrollContent>
+    </DialogContent>
   );
 };

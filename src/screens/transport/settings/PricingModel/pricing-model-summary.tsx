@@ -1,45 +1,14 @@
-import type { PricingModel, PricingVersion } from 'src/redux/transport/pricing-model-api';
+import type { PricingVersion } from 'src/redux/transport/pricing-model-api';
 
 import dayjs from 'dayjs';
-import { GlobalIcons } from 'src/utils/icons';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
-import { RouterLink } from 'src/routes/components';
-import { transportPaths } from 'src/constants/transport-menu';
-import { Box, Stack, Button, Typography } from '@mui/material';
+import { Box, Stack, Typography } from '@mui/material';
+import { DetailField } from 'src/components/detail-view';
 import { FormSectionCard, FormSectionHeader } from 'src/components/form-section-card';
 
 import { pricingIcons } from './pricing-model-fields';
 import { formatMoney, periodLabels, type PricingFormValues } from './pricing-model-form';
-
-export function OpenRoutesButton() {
-  return (
-    <Button
-      component={RouterLink}
-      href={transportPaths.routeManagement}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label="Open Routes (opens in a new tab)"
-      size="small"
-      variant="outlined"
-      endIcon={<Iconify icon={GlobalIcons.openInNew} />}
-      sx={{ flexShrink: 0 }}
-    >
-      Open Routes
-    </Button>
-  );
-}
-
-export function StopPriceInstructions({ canOpenRoutes = false }: { canOpenRoutes?: boolean }) {
-  return (
-    <Stack direction="row" spacing={1} useFlexGap alignItems="center">
-      <Typography variant="body2" color="text.secondary" sx={{ flex: 1, minWidth: 0 }}>
-        Enter the amount for each stop in the route’s Assign Stops step.
-      </Typography>
-      {canOpenRoutes && <OpenRoutesButton />}
-    </Stack>
-  );
-}
 
 export function FarePreview({ values }: { values: PricingFormValues }) {
   const { model, feePeriod, amount, ratePerKm } = values;
@@ -91,9 +60,37 @@ export function FarePreview({ values }: { values: PricingFormValues }) {
   );
 }
 
-function VersionRow({ version, scheduled }: { version: PricingVersion; scheduled: boolean }) {
+export function SavedModelDetails({ version }: { version: PricingVersion }) {
+  return (
+    <>
+      <DetailField label="Fee period" value={version.feePeriod} labelAppearance="standard" />
+      <DetailField
+        label="Effective from"
+        value={dayjs(version.effectiveFrom).format('DD/MM/YYYY')}
+        labelAppearance="standard"
+      />
+      {version.model === 'SchoolFixed' && version.amount != null && (
+        <DetailField
+          label="Fixed amount"
+          value={formatMoney(version.amount)}
+          labelAppearance="standard"
+        />
+      )}
+      {version.model === 'DistanceBased' && version.ratePerKm != null && (
+        <DetailField
+          label="Rate per km"
+          value={`${formatMoney(version.ratePerKm)}/km`}
+          labelAppearance="standard"
+        />
+      )}
+      <DetailField label="Service" value="Pickup + Drop" labelAppearance="standard" />
+    </>
+  );
+}
+
+function ScheduledPriceRow({ version }: { version: PricingVersion }) {
   const period = periodLabels[version.feePeriod];
-  let price = 'Set in Assign Stops';
+  let price = 'Set in Stops';
   if (version.amount != null) price = `${formatMoney(version.amount)} / ${period}`;
   if (version.ratePerKm != null) price = `${formatMoney(version.ratePerKm)} per km / ${period}`;
 
@@ -114,26 +111,24 @@ function VersionRow({ version, scheduled }: { version: PricingVersion; scheduled
           Effective {dayjs(version.effectiveFrom).format('DD MMM YYYY')}
         </Typography>
       </Box>
-      <Label color={scheduled ? 'info' : 'success'}>{scheduled ? 'Scheduled' : 'In Effect'}</Label>
+      <Label color="info">Scheduled</Label>
     </Stack>
   );
 }
 
-export function SavedPrices({ config }: { config: PricingModel }) {
+export function ScheduledPrices({ versions }: { versions: PricingVersion[] }) {
   return (
-    <FormSectionCard title="Current and Scheduled Pricing" icon={pricingIcons.schedule}>
-      {!config.current && (
-        <Typography variant="body2" color="text.secondary">
-          No price is in effect yet.
-        </Typography>
-      )}
+    <FormSectionCard
+      title="Scheduled Pricing"
+      icon={pricingIcons.schedule}
+      descriptionTooltip="Additional prices that are saved for a future effective date."
+    >
       <Box
         component="ul"
         sx={{ m: 0, p: 0, listStyle: 'none', '& li:last-child': { borderBottom: 0 } }}
       >
-        {config.current && <VersionRow version={config.current} scheduled={false} />}
-        {config.scheduled.map((version) => (
-          <VersionRow key={version.effectiveFrom} version={version} scheduled />
+        {versions.map((version) => (
+          <ScheduledPriceRow key={version.effectiveFrom} version={version} />
         ))}
       </Box>
     </FormSectionCard>

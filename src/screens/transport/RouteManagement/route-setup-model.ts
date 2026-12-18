@@ -1,7 +1,9 @@
-import type { PricingFeePeriod } from 'src/redux/transport/pricing-model-api';
+import type { PricingModel, PricingFeePeriod } from 'src/redux/transport/pricing-model-api';
 
 import dayjs from 'dayjs';
 import * as yup from 'yup';
+import isEqual from 'lodash/isEqual';
+import { prepareDataForValidation } from 'formik';
 
 import {
   routeEndpointsSchema,
@@ -27,7 +29,7 @@ import type {
 export const routeSetupSteps = [
   'Route Details',
   'Assign Stops',
-  'Pickup / Drop Schedule',
+  'Pickup / Drop Timings',
   'Review & Publish',
 ];
 export const setupDirections = ['Pickup', 'Drop'] as const;
@@ -73,10 +75,26 @@ type LegacyRouteSchedule = { startTime: string | null; endTime: string | null };
 
 export type RouteStopPricing = {
   feePeriod: PricingFeePeriod;
+  canEdit?: boolean;
   start: string;
   end: string;
   today: string;
 };
+
+export function getRouteStopPricing(
+  pricing?: PricingModel,
+  canEdit = true
+): RouteStopPricing | undefined {
+  const model = pricing?.current ?? pricing?.scheduled[0];
+  if (!pricing || model?.model !== 'StopBased') return undefined;
+  return {
+    feePeriod: model.feePeriod,
+    canEdit,
+    start: model.effectiveFrom,
+    end: pricing.academicYearEnd,
+    today: pricing.today,
+  };
+}
 
 export function firstStopFareDate(stop: PlanningStop, pricing: RouteStopPricing) {
   if (!stop.stopFareEffectiveFrom)
@@ -87,7 +105,7 @@ export function firstStopFareDate(stop: PlanningStop, pricing: RouteStopPricing)
 }
 
 export function getStopFareDraftError(stop: PlanningStop, pricing: RouteStopPricing) {
-  if (!stop.stopFareDraft) return {};
+  if (stop.sharedStopFare || !stop.stopFareDraft) return {};
   const { amount, effectiveFrom } = stop.stopFareDraft;
   return {
     amount:
@@ -156,11 +174,27 @@ const legacyReviewSchema = setupDetailsSchema.concat(savedStopsSchema);
 
 export type ExistingRouteEditMode = 'edit' | 'legacy-edit';
 
-export function routeSetupSchema(step: number, editMode?: ExistingRouteEditMode) {
+export function routeSetupSchema(
+  step: number,
+  editMode?: ExistingRouteEditMode,
+  savedTimings?: Pick<RouteSetupValues, 'pickup' | 'drop'>
+) {
   if (editMode) {
     if (step === 0) return editMode === 'legacy-edit' ? setupDetailsSchema : setupStepDetailsSchema;
     if (step === 1) return savedStopsSchema;
-    if (step === 2) return yup.object();
+    if (step === 2) {
+      if (editMode === 'legacy-edit' || !savedTimings) return yup.object();
+      const timingSchema = (saved: SetupTrip) =>
+        yup.lazy((value) =>
+          isEqual(prepareDataForValidation({ value }).value, prepareDataForValidation(saved))
+            ? yup.mixed()
+            : scheduledTripSchema
+        );
+      return yup.object({
+        pickup: timingSchema(savedTimings.pickup),
+        drop: timingSchema(savedTimings.drop),
+      });
+    }
     return editMode === 'legacy-edit' ? legacyReviewSchema : editReviewSchema;
   }
   if (step === 0) return setupStepDetailsSchema;
@@ -188,7 +222,41 @@ export function getSetupDirections(mode: RouteSetupValues['direction']) {
   return mode === 'Both' ? setupDirections : [mode];
 }
 
-export function remapSetupTripStops(trip: SetupTrip, routeStops: PlanningStop[]): SetupTrip {
+export function getTimingPublicationIssue(
+  trips: readonly ScheduledTrip[],
+  serviceDirection?: RouteServiceDirection | null
+) {
+  const ready = trips.filter(
+    (trip) =>
+      !trip.needsReview &&
+      trip.startTime &&
+      trip.endTime &&
+      trip.endTime > trip.startTime &&
+      Number(trip.seatCapacity) > 0 &&
+      trip.operatingDays.length &&
+      trip.stops.length
+  );
+  if (!serviceDirection) {
+    return ready.length ? undefined : 'Complete and save pickup or drop timings before publishing.';
+  }
+  const directions = getSetupDirections(serviceDirection);
+  const missing = directions.filter(
+    (direction) => !ready.some((trip) => trip.direction === direction)
+  );
+  if (missing.length) {
+    return `Complete and save ${missing.join(' and ').toLowerCase()} timings before publishing.`;
+  }
+  if (ready.length !== directions.length || ready.length !== trips.length) {
+    return 'Review the saved timings for this route before publishing.';
+  }
+  return undefined;
+}
+
+export function remapSetupTripStops(
+  trip: SetupTrip,
+  routeStops: PlanningStop[],
+  selectNewStops = true
+): SetupTrip {
   const existing = new Map(trip.stops.map((stop) => [stop.stopId, stop]));
   const sequence = [...routeStops].sort((first, second) => first.order - second.order);
   if (trip.direction === 'Drop') sequence.reverse();
@@ -203,7 +271,11 @@ export function remapSetupTripStops(trip: SetupTrip, routeStops: PlanningStop[])
   return {
     ...trip,
     stops: ordered.map((stop) => ({
-      ...(existing.get(stop.stopId) ?? { selected: true, arrivalTime: '', departureTime: '' }),
+      ...(existing.get(stop.stopId) ?? {
+        selected: selectNewStops,
+        arrivalTime: '',
+        departureTime: '',
+      }),
       stopId: stop.stopId,
       stopName: stop.stopName,
     })),
@@ -317,18 +389,19 @@ export function routeStopPayload(stops: PlanningStop[]) {
     expectedArrivalTime: stop.expectedArrivalTime ?? null,
     expectedDepartureTime: stop.expectedDepartureTime ?? null,
     distanceFromPrevious: stop.distanceFromPrevious ?? null,
-    ...(stop.stopFareDraft && {
-      pricing: {
-        amount: stop.stopFareDraft.amount === '' ? null : Number(stop.stopFareDraft.amount),
-        effectiveFrom: stop.stopFareDraft.effectiveFrom,
-      },
-    }),
+    ...(!stop.sharedStopFare &&
+      stop.stopFareDraft && {
+        pricing: {
+          amount: stop.stopFareDraft.amount === '' ? null : Number(stop.stopFareDraft.amount),
+          effectiveFrom: stop.stopFareDraft.effectiveFrom,
+        },
+      }),
   }));
 }
 
 export function applySavedStopFares(stops: PlanningStop[]) {
   return stops.map(({ stopFareDraft, ...stop }) =>
-    stopFareDraft
+    !stop.sharedStopFare && stopFareDraft
       ? {
           ...stop,
           stopFare: stopFareDraft.amount === '' ? null : Number(stopFareDraft.amount),

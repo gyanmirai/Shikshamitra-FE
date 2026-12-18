@@ -87,7 +87,12 @@ export const LanguageInputField = forwardRef<HTMLInputElement, LanguageInputFiel
       const container = containerRef.current;
       if (!field || !container || document.activeElement !== field) return;
 
-      setFieldActionPosition(getFieldActionPosition(field, container));
+      const nextPosition = getFieldActionPosition(field, container);
+      setFieldActionPosition((previous) =>
+        previous.left === nextPosition.left && previous.top === nextPosition.top
+          ? previous
+          : nextPosition
+      );
     }, []);
 
     useLayoutEffect(() => {
@@ -111,11 +116,14 @@ export const LanguageInputField = forwardRef<HTMLInputElement, LanguageInputFiel
       };
     }, [focused, updateCaretPosition]);
 
-    const handleInputRef = (node: HTMLInputElement | HTMLTextAreaElement | null) => {
-      fieldRef.current = node;
-      assignRef(ref, node as HTMLInputElement | null);
-      assignRef(inputRef, node as HTMLInputElement | null);
-    };
+    const handleInputRef = useCallback(
+      (node: HTMLInputElement | HTMLTextAreaElement | null) => {
+        fieldRef.current = node;
+        assignRef(ref, node as HTMLInputElement | null);
+        assignRef(inputRef, node as HTMLInputElement | null);
+      },
+      [inputRef, ref]
+    );
 
     const handleFocus = (event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       setFocused(true);
