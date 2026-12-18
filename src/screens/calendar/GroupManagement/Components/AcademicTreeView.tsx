@@ -3,11 +3,13 @@ import React, { useId, useMemo, useState } from 'react';
 import {
   Box,
   Card,
+  Alert,
   Stack,
   Button,
   Tooltip,
   Checkbox,
   Collapse,
+  Skeleton,
   IconButton,
   Typography,
 } from '@mui/material';
@@ -15,6 +17,8 @@ import {
 import { GlobalIcons } from 'src/utils/icons';
 
 import { Iconify } from 'src/components/iconify';
+import { Label } from 'src/components/label';
+import { Scrollbar } from 'src/components/scrollbar';
 
 import { flattenTree, pruneTreeBySelectedIds } from './academicTreeUtils';
 
@@ -192,6 +196,9 @@ interface AcademicTreeViewProps {
   applyLabel?: string;
   /** Disable the Apply button (e.g., while submitting) */
   applying?: boolean;
+  isLoading?: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
   onClose?: () => void;
   initialSelectedNodes?: TreeNodeData[];
   academicRules: {
@@ -208,6 +215,9 @@ const AcademicTreeView: React.FC<AcademicTreeViewProps> = ({
   onApply,
   applyLabel = 'Apply',
   applying = false,
+  isLoading = false,
+  isError = false,
+  onRetry,
   onClose = () => {},
   initialSelectedNodes = [],
   academicRules,
@@ -490,17 +500,18 @@ const AcademicTreeView: React.FC<AcademicTreeViewProps> = ({
   };
 
   const selectedCount = aggregatedSelectedIds.size;
+  const divisionCount = selectedByType.divisions.size;
+  const unavailable = isLoading || isError;
   const allSelected =
     selectedCount === idToNode.size &&
     Array.from(idToNode.keys()).every((id) => aggregatedSelectedIds.has(id));
 
   return (
     <>
-      <Box
+      <Scrollbar
         sx={{
           flex: 1,
           minHeight: 0,
-          overflowY: 'auto',
           bgcolor: 'background.neutral',
           p: { xs: 2, sm: 3 },
         }}
@@ -520,15 +531,17 @@ const AcademicTreeView: React.FC<AcademicTreeViewProps> = ({
             spacing={1}
             sx={{ pb: 1.5, mb: 1, borderBottom: 1, borderColor: 'divider' }}
           >
-            <Typography component="span" variant="subtitle2" role="status">
-              {selectedCount} {selectedCount === 1 ? 'filter' : 'filters'} selected
-            </Typography>
+            <Label color="primary" variant="soft" role="status">
+              {divisionCount} {divisionCount === 1 ? 'division' : 'divisions'} selected
+            </Label>
             <Stack direction="row" spacing={1}>
               <Button
                 type="button"
                 variant="outlined"
                 size="small"
-                disabled={applying || allSelected || !idToNode.size}
+                color="inherit"
+                startIcon={<Iconify icon={GlobalIcons.approvedIcon} width={18} />}
+                disabled={applying || unavailable || allSelected || !idToNode.size}
                 onClick={handleSelectAll}
               >
                 Select All
@@ -538,7 +551,8 @@ const AcademicTreeView: React.FC<AcademicTreeViewProps> = ({
                 variant="text"
                 color="inherit"
                 size="small"
-                disabled={applying || !selectedCount}
+                startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
+                disabled={applying || unavailable || !selectedCount}
                 onClick={handleClearAll}
               >
                 Clear All
@@ -546,7 +560,31 @@ const AcademicTreeView: React.FC<AcademicTreeViewProps> = ({
             </Stack>
           </Stack>
 
-          {transformedData.length === 0 ? (
+          {isLoading ? (
+            <Stack spacing={1} aria-label="Loading academic filters" aria-busy="true" role="status">
+              {[0, 1, 2].map((row) => (
+                <Skeleton key={row} variant="rounded" height={44} />
+              ))}
+            </Stack>
+          ) : isError ? (
+            <Alert
+              severity="error"
+              action={
+                onRetry && (
+                  <Button
+                    size="small"
+                    color="inherit"
+                    startIcon={<Iconify icon={GlobalIcons.refresh} width={18} />}
+                    onClick={onRetry}
+                  >
+                    Retry
+                  </Button>
+                )
+              }
+            >
+              Unable to load academic filters.
+            </Alert>
+          ) : transformedData.length === 0 ? (
             <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 2 }}>
               No academic filters are available.
             </Typography>
@@ -572,7 +610,7 @@ const AcademicTreeView: React.FC<AcademicTreeViewProps> = ({
             </>
           )}
         </Card>
-      </Box>
+      </Scrollbar>
 
       <Stack
         direction="row"
@@ -606,6 +644,7 @@ const AcademicTreeView: React.FC<AcademicTreeViewProps> = ({
           startIcon={<Iconify icon={GlobalIcons.applyFilter} width={18} />}
           size="small"
           loading={applying}
+          disabled={unavailable}
           onClick={handleApply}
         >
           {applyLabel}

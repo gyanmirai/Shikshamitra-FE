@@ -93,6 +93,51 @@ describe('SetupFlowShell', () => {
     expect(onStep).not.toHaveBeenCalled();
   });
 
+  it('renders the active stage settings and delegates selection to the owning module', () => {
+    const onTask = vi.fn();
+    render(
+      <SetupFlowShell
+        {...defaults}
+        activeTaskKey="subjects"
+        onTask={onTask}
+        tasks={[
+          { key: 'subjects', title: 'Subjects Creation', state: 'complete' },
+          { key: 'electives', title: 'Elective Group Creation', state: 'deferred' },
+        ]}
+      />
+    );
+    const group = screen.getByRole('group', { name: 'Curriculum settings', hidden: true });
+    const active = screen.getByRole('button', {
+      name: 'Subjects Creation, Configured',
+      hidden: true,
+    });
+    expect(group).toContainElement(active);
+    expect(active).toHaveAttribute('aria-current', 'page');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Elective Group Creation, Deferred', hidden: true })
+    );
+    expect(onTask).toHaveBeenCalledWith('electives');
+  });
+
+  it('preserves setting links and locks task navigation with the workflow', () => {
+    const onTask = vi.fn();
+    const tasks = [
+      { key: 'subjects', title: 'Subjects Creation', href: '/academic/setup?setting=subjects' },
+    ];
+    const { rerender } = render(<SetupFlowShell {...defaults} tasks={tasks} onTask={onTask} />);
+    const link = screen.getByRole('link', { name: 'Subjects Creation', hidden: true });
+    expect(link).toHaveAttribute('href', tasks[0].href);
+    fireEvent.click(link);
+    expect(onTask).toHaveBeenCalledWith('subjects');
+    fireEvent.click(link, { ctrlKey: true });
+    expect(onTask).toHaveBeenCalledTimes(1);
+    rerender(<SetupFlowShell {...defaults} disabled tasks={tasks} onTask={onTask} />);
+    const disabledTask = screen.getByText('Subjects Creation').closest('[aria-disabled="true"]');
+    expect(disabledTask).not.toHaveAttribute('href');
+    fireEvent.click(disabledTask!);
+    expect(onTask).toHaveBeenCalledTimes(1);
+  });
+
   it('does not infer completion for omitted earlier steps in an explicit map', () => {
     render(<SetupFlowShell {...defaults} furthestStep={3} stepStates={{}} />);
     expect(screen.getByRole('button', { name: 'Welcome', hidden: true })).toBeEnabled();

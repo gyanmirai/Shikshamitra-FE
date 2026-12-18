@@ -4,6 +4,7 @@ import styles from './setup-flow-motion.module.css';
 import { Logo } from 'src/components/logo';
 import { Box, Stack, Typography } from '@mui/material';
 
+import SetupFlowTaskList from './setup-flow-task-list';
 import SetupFlowStepButton from './setup-flow-step-button';
 
 import type { SetupFlowShellProps } from './types';
@@ -20,6 +21,9 @@ export default function SetupFlowSidebar({
   disabled,
   onStep,
   stepStates,
+  tasks,
+  activeTaskKey,
+  onTask,
   navigationLabel = 'Setup steps',
 }: Props) {
   return (
@@ -29,9 +33,9 @@ export default function SetupFlowSidebar({
       spacing={3}
       sx={{
         display: { xs: 'none', md: 'flex' },
-        width: 256,
+        width: tasks ? { md: 256, lg: 280 } : 256,
         flexShrink: 0,
-        p: 3,
+        p: tasks ? { md: 2, lg: 3 } : 3,
         overflowY: 'auto',
         bgcolor: 'background.neutral',
         borderRight: 1,
@@ -66,23 +70,47 @@ export default function SetupFlowSidebar({
         useFlexGap
         sx={{ position: 'relative' }}
       >
-        {steps.map((item, index) => (
-          <SetupFlowStepButton
-            key={item.key}
-            title={item.title}
-            index={index}
-            active={activeStep === index}
-            reached={index < furthestStep}
-            disabled={disabled || index > furthestStep}
-            onStep={onStep}
-            state={
-              stepStates ? stepStates[item.key] : index < furthestStep ? 'complete' : undefined
-            }
-          />
-        ))}
+        {steps.map((item, index) => {
+          const active = activeStep === index;
+          const stepDisabled = disabled || index > furthestStep;
+          const showTasks = active && Boolean(tasks?.length) && Boolean(onTask);
+          return (
+            <Box key={item.key}>
+              <SetupFlowStepButton
+                title={item.title}
+                index={index}
+                active={active}
+                reached={index < furthestStep}
+                disabled={stepDisabled}
+                onStep={onStep}
+                state={
+                  stepStates ? stepStates[item.key] : index < furthestStep ? 'complete' : undefined
+                }
+                hasTasks={showTasks}
+              />
+              {showTasks && tasks && onTask && (
+                <SetupFlowTaskList
+                  tasks={tasks}
+                  activeTaskKey={activeTaskKey}
+                  label={`${item.title} settings`}
+                  disabled={stepDisabled}
+                  onTask={onTask}
+                />
+              )}
+            </Box>
+          );
+        })}
       </Stack>
       {contextLabel && (
-        <Typography variant="caption" color="text.secondary" sx={{ mt: 'auto !important', pt: 2 }}>
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{
+            mt: 'auto !important',
+            pt: 2,
+            ...(tasks && { borderTop: 1, borderColor: 'divider' }),
+          }}
+        >
           {contextLabel}
         </Typography>
       )}

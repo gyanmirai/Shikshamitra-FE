@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import type { RootState } from 'src/redux/store';
 
 import { useSelector } from 'react-redux';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import { Alert, Button } from '@mui/material';
 import { useRef, useState, useEffect } from 'react';
 import { hasGrantedPermission } from 'src/utils/permissions';
@@ -101,6 +103,7 @@ export default function AcademicSetupEntry({ children }: { children: ReactNode }
             <Button
               size="small"
               color="inherit"
+              startIcon={<Iconify icon={GlobalIcons.refresh} width={18} />}
               disabled={recordingVisit || (readFailure && visitStatus.isFetching)}
               onClick={retry}
             >

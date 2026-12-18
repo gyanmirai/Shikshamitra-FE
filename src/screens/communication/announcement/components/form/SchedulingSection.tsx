@@ -1,13 +1,13 @@
-import React, { memo, useState, useEffect } from 'react';
 import { Grid } from '@mui/material';
 import { useFormikContext } from 'formik';
+import React, { memo, useState, useEffect } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { formatStr } from 'src/utils/format-time';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { AnnouncementFieldSkeleton } from '../AnnouncementSkeletons';
 import { DateTimePicker, renderTimeViewClock } from '@mui/x-date-pickers';
 
+import { AnnouncementFieldSkeleton } from '../AnnouncementSkeletons';
 import {
   ANNOUNCEMENT_TIME_ZONE,
   getAnnouncementDueMinimum,
@@ -81,6 +81,7 @@ const SchedulingSection = ({
                   setFieldValue('startDate', value?.startOf('minute') ?? null);
                 }}
                 slotProps={{
+                  popper: { placement: 'top-start' },
                   textField: {
                     required: true,
                     fullWidth: true,
@@ -119,6 +120,7 @@ const SchedulingSection = ({
                   setFieldValue('endDate', value?.startOf('minute') ?? null);
                 }}
                 slotProps={{
+                  popper: { placement: 'top-start' },
                   textField: {
                     required: true,
                     fullWidth: true,

@@ -8270,7 +8270,7 @@
           "steps": [
             "Select the intended academic year and open Setup guide from the Student menu.",
             "Read Welcome & prerequisites and check the school’s academic structure before selecting Get started.",
-            "Use the step list to open Admission Setup, Student Numbering, or Records & Houses. Open the relevant setting and save or publish it inside its own form."
+            "Use the step list to open Admission Setup, Student Numbering, or Records & Houses. Choose the relevant setting nested under the active stage. On smaller screens, use the Setup step selector and settings tabs. Save or publish the setting inside its own form."
           ],
           "result": "Each completed setting is available in its normal Student workspace. The guide can be resumed for the selected academic year.",
           "help": "If a setting is unavailable, ask your school administrator to check your setting permissions and academic scope.",
@@ -8301,7 +8301,7 @@
                 "label": "Settings in this step",
                 "purpose": "Switches between settings in the current group.",
                 "requirement": "Conditional",
-                "details": "Only permitted settings appear. Save or cancel an open form before switching."
+                "details": "Only permitted settings appear in the active stage’s navigation on desktop or setting tabs on smaller screens. Save or cancel an open form before switching."
               }
             ]
           },

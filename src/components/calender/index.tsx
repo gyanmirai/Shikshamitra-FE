@@ -3,7 +3,7 @@ import type { ICalendarEvent } from 'src/types/calendar';
 import type { CalendarViewOption } from 'src/sections/calendar/calendar-view-switcher';
 import type { EventClickArg, CalendarOptions, EventSourceInput } from '@fullcalendar/core';
 
-import { Card } from '@mui/material';
+import { Box, Card } from '@mui/material';
 import React, { useState } from 'react';
 import Calendar from '@fullcalendar/react';
 import listPlugin from '@fullcalendar/list';
@@ -16,11 +16,14 @@ import { StyledCalendar } from 'src/sections/calendar/styles';
 import { useCalendar } from 'src/sections/calendar/hooks/use-calendar';
 import { CalendarToolbar } from 'src/sections/calendar/calendar-toolbar';
 
+import { CalendarLoadingSkeleton } from './calendar-loading-skeleton';
+
 const flexProps = { flex: '1 1 auto', display: 'flex', flexDirection: 'column' };
 
 type CommonCalenderProps = CalendarOptions & {
   data: EventSourceInput | undefined;
   isLoading?: boolean;
+  loadingVariant?: 'progress' | 'skeleton';
   onEventDrop?: (eventData: Partial<ICalendarEvent>) => void;
   onEventResize?: (eventData: Partial<ICalendarEvent>) => void;
   onDateClick?: (arg: EventClickArg) => void;
@@ -37,6 +40,7 @@ type CommonCalenderProps = CalendarOptions & {
 const CommonCalender = ({
   data,
   isLoading = false,
+  loadingVariant = 'progress',
   onEventDrop = () => {},
   onEventResize = () => {},
   onDateClick = () => {},
@@ -72,6 +76,7 @@ const CommonCalender = ({
     initialView,
     initialDate,
   });
+  const showSkeleton = isLoading && loadingVariant === 'skeleton';
 
   return (
     <Card sx={{ minHeight: '70vh', ...flexProps }} {...containerProps}>
@@ -92,7 +97,7 @@ const CommonCalender = ({
             calendarRef={calendarRef}
             view={view}
             canReset={!!canReset}
-            loading={isLoading}
+            loading={isLoading && !showSkeleton}
             onNextDate={onDateNext}
             onPrevDate={onDatePrev}
             onToday={onDateToday}
@@ -104,42 +109,54 @@ const CommonCalender = ({
           />
         )}
 
-        <Calendar
-          weekends
-          editable
-          droppable
-          selectable
-          rerenderDelay={10}
-          allDayMaintainDuration
-          eventResizableFromStart
-          ref={calendarRef}
-          initialDate={date}
-          initialView={view}
-          dayMaxEventRows={3}
-          eventDisplay="block"
-          events={data || []}
-          headerToolbar={false}
-          select={onSelectRange}
-          eventClick={onDateClick}
-          aspectRatio={3}
-          expandRows
-          datesSet={(arg) => {
-            setTitle(arg.view.title);
-            datesSet?.(arg);
+        <Box
+          sx={{
+            ...flexProps,
+            display: loadingVariant === 'skeleton' ? 'flex' : 'contents',
+            position: 'relative',
+            minHeight: 0,
+            // Keep datesSet and calendar navigation active while loading the visible range.
+            ...(showSkeleton && { '& .fc': { visibility: 'hidden' } }),
           }}
-          eventDidMount={(arg) => {
-            arg.el.title ||= arg.event.title;
-            eventDidMount?.(arg);
-          }}
-          eventDrop={(arg) => {
-            onDropEvent(arg, onEventDrop);
-          }}
-          eventResize={(arg) => {
-            onResizeEvent(arg, onEventResize);
-          }}
-          plugins={[listPlugin, dayGridPlugin, timelinePlugin, timeGridPlugin, interactionPlugin]}
-          {...props}
-        />
+        >
+          <Calendar
+            weekends
+            editable
+            droppable
+            selectable
+            rerenderDelay={10}
+            allDayMaintainDuration
+            eventResizableFromStart
+            ref={calendarRef}
+            initialDate={date}
+            initialView={view}
+            dayMaxEventRows={3}
+            eventDisplay="block"
+            events={data || []}
+            headerToolbar={false}
+            select={onSelectRange}
+            eventClick={onDateClick}
+            aspectRatio={3}
+            expandRows
+            datesSet={(arg) => {
+              setTitle(arg.view.title);
+              datesSet?.(arg);
+            }}
+            eventDidMount={(arg) => {
+              arg.el.title ||= arg.event.title;
+              eventDidMount?.(arg);
+            }}
+            eventDrop={(arg) => {
+              onDropEvent(arg, onEventDrop);
+            }}
+            eventResize={(arg) => {
+              onResizeEvent(arg, onEventResize);
+            }}
+            plugins={[listPlugin, dayGridPlugin, timelinePlugin, timeGridPlugin, interactionPlugin]}
+            {...props}
+          />
+          {showSkeleton && <CalendarLoadingSkeleton view={view} />}
+        </Box>
       </StyledCalendar>
     </Card>
   );

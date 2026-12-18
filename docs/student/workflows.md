@@ -286,7 +286,7 @@ Existing backend operations that share one permission identifier remain one capa
 
 ## Student setup guide
 
-The guide uses the same `SetupFlowShell`, setting tabs, checklist and footer layout as Academic. Welcome checks the current academic hierarchy, then staff may configure Admission Periods → Forms → Stages → Offerings → Public Inquiry Links, GR/Roll rules, optional Houses and Records policies. Student Workflows opens permitted existing destinations without performing student or financial operations. Separate Documents/I-Cards and Attendance setup stages are excluded.
+The guide uses the same `SetupFlowShell`, task navigation, checklist and footer layout as Academic. The active stage lists its permitted settings on desktop. On smaller screens, use the Setup step selector and settings tabs. Welcome checks the current academic hierarchy, then staff may configure Admission Periods → Forms → Stages → Offerings → Public Inquiry Links, GR/Roll rules, optional Houses and Records policies. Student Workflows opens permitted existing destinations without performing student or financial operations. Separate Documents/I-Cards and Attendance setup stages are excluded.
 
 Each setting retains its native Add/Edit, validation, publish and save controls. Guide navigation and academic-context changes are blocked while an embedded editor is open or saving. Admission filters, House tabs and Records policy sections stay local while embedded so they do not overwrite guide navigation or discard drafts. Nested workflow building and form preview return through an allowlisted guide link.
 

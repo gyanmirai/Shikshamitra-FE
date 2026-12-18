@@ -100,7 +100,7 @@ export const useSentNotificationTableColumns = ({ onView }: UseSentNotificationT
       {
         id: 'action',
         label: 'Action',
-        align: 'center',
+        align: 'left',
         isSort: false,
         sticky: true,
         isFilter: false,

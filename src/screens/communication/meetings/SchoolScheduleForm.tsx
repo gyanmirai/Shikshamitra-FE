@@ -31,21 +31,24 @@ import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-
 import { useGetNotificationChannelOptionsQuery } from 'src/redux/communication/setting/notificationChannelSettingsApi';
 import {
   Grid,
+  Box,
   Alert,
   Stack,
   Paper,
   Button,
+  Radio,
+  RadioGroup,
   Skeleton,
   TextField,
   FormLabel,
   Typography,
   FormControl,
+  FormControlLabel,
   FormHelperText,
 } from '@mui/material';
 import {
   useGetScheduleCategoriesQuery,
   useSaveSchoolScheduleMutation,
-  useGetSchoolScheduleRoomsQuery,
   usePreviewSchoolScheduleMutation,
 } from 'src/redux/communication/schoolScheduleApi';
 
@@ -59,6 +62,7 @@ import { ChannelFormatPanel } from '../announcement/components/form/ChannelForma
 import CommunicationChannelChoices from '../components/CommunicationChannelChoices';
 import ScheduleDateField, { inScheduleDateRange, invalidScheduleDate } from './ScheduleDateField';
 import {
+  formatRepeatDescription,
   suggestStartDay,
   repeatUntilError,
   initialRepeatMode,
@@ -75,7 +79,7 @@ type FormValues = ScheduleInput &
     message: string;
     repeatEnabled: boolean;
   };
-const meetingField = { xs: 12, sm: 4 } as const;
+const meetingField = { xs: 12, md: 3 } as const;
 
 function splitMeetingTiming(form: ScheduleInput): MeetingTiming {
   return {
@@ -96,7 +100,7 @@ function schoolNextMinute(timeZone: string) {
   return localDateField(new Date(next).toISOString(), timeZone, false);
 }
 const locationFields = { xs: 12, sm: 6, lg: 4 } as const;
-const namedVenue = 'named-venue';
+const formatChannels: number[] = [CommunicationChannelType.InApp, CommunicationChannelType.Email];
 const half = { xs: 12, sm: 6 } as const;
 const kindOptions = [
   { value: 'Meeting', label: 'Meeting' },
@@ -127,10 +131,12 @@ const scheduleValidation = Yup.object({
     .oneOf(['InPerson', 'Online', 'Hybrid'], 'Choose a location mode.')
     .required('Choose a location mode.'),
   channels: Yup.array().min(1, 'Select at least one delivery channel.'),
-  venue: Yup.string().when(['locationMode', 'roomId'], {
-    is: (mode: string, roomId?: string) => mode !== 'Online' && !roomId,
-    then: (schema) => schema.trim().required('Enter a venue.'),
-  }),
+  venue: Yup.string()
+    .max(256, 'Enter up to 256 characters.')
+    .when(['locationMode', 'roomId'], {
+      is: (mode: string, roomId?: string) => mode !== 'Online' && !roomId,
+      then: (schema) => schema.trim().required('Enter a venue.'),
+    }),
   joinLink: Yup.string().when('locationMode', {
     is: (mode: string) => mode !== 'InPerson',
     then: (schema) =>
@@ -230,6 +236,7 @@ function payload(values: FormValues, initial: FormValues): ScheduleInput {
     ...form,
     ...(messageChanged && { description: message, agenda: '', programme: '' }),
     inboxFormat: form.channels.includes(CommunicationChannelType.InApp) ? form.inboxFormat : null,
+    emailFormat: form.channels.includes(CommunicationChannelType.Email) ? form.emailFormat : null,
     groupIds: form.audienceMode === 'CustomGroup' ? audience.map((item) => item.value) : [],
     autoGroup: form.audienceMode === 'AutoGroup' ? form.autoGroup : undefined,
     startLocal: normalDate(form.startLocal),
@@ -251,6 +258,7 @@ function payload(values: FormValues, initial: FormValues): ScheduleInput {
 }
 
 const fieldSelectors: Record<string, string> = {
+  kind: '#schedule-kind input',
   audienceMode: '#announcement-audience-mode-field input',
   'autoGroup.roles': '#announcement-audience-recipients',
   audience: '#announcement-audience-groups',
@@ -349,7 +357,7 @@ function scheduleFieldErrors(
         !errors[endField] &&
         values.startLocal.slice(0, 10) !== values.endLocal.slice(0, 10)))
   ) {
-    errors.venue = 'Choose Other venue for an all-day or overnight schedule.';
+    errors.venue = 'Enter a venue name for an all-day or overnight schedule.';
   }
 
   if (values.kind === 'Meeting' && values.repeatEnabled) {
@@ -372,13 +380,13 @@ const scheduleFieldOrder = [
   'audienceMode',
   'autoGroup.roles',
   'audience',
-  'message',
   'meetingDate',
   'startTime',
   'endTime',
   'startLocal',
   'endLocal',
   'repeatFrequency',
+  'message',
   'locationMode',
   'venue',
   'joinLink',
@@ -446,9 +454,6 @@ export default function SchoolScheduleForm({
   const [review, setReview] = useState<{ data: SchedulePreview; form: ScheduleInput }>();
   const [preview, previewState] = usePreviewSchoolScheduleMutation();
   const [save, saveState] = useSaveSchoolScheduleMutation();
-  const [namedVenueSelected, setNamedVenueSelected] = useState(() =>
-    Boolean(initial.venue && !initial.roomId)
-  );
   const [attachmentUploading, setAttachmentUploading] = useState(false);
   const [reviewAttempted, setReviewAttempted] = useState(false);
   const formik = useFormik({
@@ -479,7 +484,8 @@ export default function SchoolScheduleForm({
     };
   }, [values.timeZone]);
   const today = clock.slice(0, 10);
-  const isTimedMeeting = values.kind === 'Meeting' && !values.allDay;
+  const displayKind = values.kind || 'Meeting';
+  const isTimedMeeting = displayKind === 'Meeting' && !values.allDay;
   const { meetingDate } = values;
   const startTimeMinimum = meetingDate === today ? clock.slice(11, 16) : undefined;
   const afterStart =
@@ -530,26 +536,6 @@ export default function SchoolScheduleForm({
   ];
   const inYear = (value?: string) =>
     Boolean(dateRange && value && inScheduleDateRange(value, dateRange));
-  const roomDate = isTimedMeeting ? values.meetingDate : values.startLocal?.slice(0, 10);
-  const roomLookupDate = inYear(roomDate)
-    ? roomDate
-    : dateRange && (today < dateRange.minDate ? dateRange.minDate : today);
-  const supportsRoom =
-    !values.allDay &&
-    (!values.startLocal ||
-      !values.endLocal ||
-      values.startLocal === invalidScheduleDate ||
-      values.endLocal === invalidScheduleDate ||
-      values.startLocal.slice(0, 10) === values.endLocal.slice(0, 10));
-  const rooms = useGetSchoolScheduleRoomsQuery(
-    values.kind &&
-      values.locationMode !== 'Online' &&
-      supportsRoom &&
-      roomLookupDate &&
-      inYear(roomLookupDate)
-      ? { academicYearId: values.academicYearId, localDate: roomLookupDate }
-      : skipToken
-  );
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) => {
     setFieldValue(key, value);
     if (!reviewAttempted && formik.errors[key]) formik.setFieldError(key, undefined);
@@ -732,7 +718,13 @@ export default function SchoolScheduleForm({
         size="small"
         fullWidth
         value={values[key] ?? ''}
-        onChange={(event) => set(key, event.target.value)}
+        onChange={(event) => {
+          const value = event.target.value;
+          if (key === 'venue') {
+            setValues((previous) => ({ ...previous, venue: value, roomId: undefined }));
+            if (!reviewAttempted) formik.setFieldError('venue', undefined);
+          } else set(key, value);
+        }}
         error={Boolean(fieldError(key))}
         helperText={fieldError(key)}
         slotProps={{ inputLabel: { shrink: true } }}
@@ -764,6 +756,7 @@ export default function SchoolScheduleForm({
                 title="Basic Information"
                 icon={scheduleSections.basic.icon}
                 descriptionTooltip="Choose Meeting or Event to show the fields for that type."
+                actionFullWidthOnMobile
                 action={
                   values.kind && yearLabel ? (
                     <Typography variant="body2" color="text.secondary">
@@ -772,76 +765,123 @@ export default function SchoolScheduleForm({
                   ) : undefined
                 }
               >
-                <Grid container spacing={2}>
+                <Grid container spacing={2} alignItems="center">
                   <Grid size={{ xs: 12, md: 3 }}>
                     <ShakingTextField error={Boolean(fieldError('kind'))}>
-                      <CustomSelect
-                        id="schedule-kind"
-                        name="kind"
-                        label="Type"
+                      <FormControl
                         required
-                        size="small"
-                        fullWidth
-                        options={kindOptions}
-                        value={values.kind}
-                        disabled={scheduled}
                         error={Boolean(fieldError('kind'))}
-                        helperText={fieldError('kind')}
-                        onChange={(value) => changeType(value as ScheduleKind)}
-                      />
+                        disabled={scheduled || busy}
+                      >
+                        <FormLabel id="schedule-kind-label">Type</FormLabel>
+                        <RadioGroup
+                          row
+                          id="schedule-kind"
+                          name="kind"
+                          aria-labelledby="schedule-kind-label"
+                          aria-required="true"
+                          aria-describedby={fieldError('kind') ? 'schedule-kind-error' : undefined}
+                          value={values.kind}
+                          onChange={(_, value) => changeType(value as ScheduleKind)}
+                        >
+                          {kindOptions.map(({ value, label }) => (
+                            <FormControlLabel
+                              key={value}
+                              value={value}
+                              label={label}
+                              control={<Radio size="small" />}
+                            />
+                          ))}
+                        </RadioGroup>
+                        {fieldError('kind') && (
+                          <FormHelperText id="schedule-kind-error">
+                            {fieldError('kind')}
+                          </FormHelperText>
+                        )}
+                      </FormControl>
                     </ShakingTextField>
                   </Grid>
-                  {values.kind && (
-                    <>
-                      <Grid size={{ xs: 12, md: 5 }}>{textField('title', 'Title', true)}</Grid>
-                      <Grid size={{ xs: 12, md: 4 }}>
-                        <ShakingTextField error={Boolean(fieldError('category'))}>
-                          {categories.isFetching && !categories.currentData ? (
-                            <Skeleton
-                              role="status"
-                              aria-label={`Loading ${values.kind.toLowerCase()} types`}
-                              variant="rounded"
-                              height={40}
-                            />
-                          ) : (
-                            <CustomSelect
-                              id="schedule-category"
-                              name="category"
-                              required
-                              size="small"
-                              fullWidth
-                              label={`${values.kind} type`}
-                              options={[
-                                ...(values.category &&
-                                !categories.currentData?.some((item) => item.id === values.category)
-                                  ? [{ value: values.category, label: 'Saved type' }]
-                                  : []),
-                                ...(categories.currentData ?? []).map((item) => ({
-                                  value: item.id,
-                                  label: item.name,
-                                })),
-                              ]}
-                              value={values.category ?? ''}
-                              onChange={(value) => set('category', String(value))}
-                              error={Boolean(fieldError('category') || categories.isError)}
-                              helperText={
-                                fieldError('category') ??
-                                (categories.isError
-                                  ? `Could not load ${values.kind.toLowerCase()} types.`
-                                  : categories.currentData?.length === 0
-                                    ? `Add or restore an active ${values.kind.toLowerCase()} type in Communication settings.`
-                                    : undefined)
-                              }
-                            />
-                          )}
-                        </ShakingTextField>
+                  <Grid size={{ xs: 12, md: 9 }}>
+                    <Box
+                      component="fieldset"
+                      disabled={!values.kind || busy}
+                      inert={!values.kind || busy}
+                      aria-label="Event and meeting details"
+                      sx={{
+                        border: 0,
+                        p: 0,
+                        m: 0,
+                        minWidth: 0,
+                        width: '100%',
+                        opacity: !values.kind ? 0.62 : 1,
+                      }}
+                    >
+                      <Grid container spacing={2}>
+                        <Grid size={{ xs: 12, md: 7 }}>{textField('title', 'Title', true)}</Grid>
+                        <Grid size={{ xs: 12, md: 5 }}>
+                          <ShakingTextField error={Boolean(fieldError('category'))}>
+                            {categories.isFetching && !categories.currentData ? (
+                              <Skeleton
+                                role="status"
+                                aria-label={`Loading ${displayKind.toLowerCase()} types`}
+                                variant="rounded"
+                                height={40}
+                              />
+                            ) : (
+                              <CustomSelect
+                                id="schedule-category"
+                                name="category"
+                                required
+                                size="small"
+                                fullWidth
+                                label={`${displayKind} type`}
+                                options={[
+                                  ...(values.category &&
+                                  !categories.currentData?.some(
+                                    (item) => item.id === values.category
+                                  )
+                                    ? [{ value: values.category, label: 'Saved type' }]
+                                    : []),
+                                  ...(categories.currentData ?? []).map((item) => ({
+                                    value: item.id,
+                                    label: item.name,
+                                  })),
+                                ]}
+                                value={values.category ?? ''}
+                                onChange={(value) => set('category', String(value))}
+                                error={Boolean(fieldError('category') || categories.isError)}
+                                helperText={
+                                  fieldError('category') ??
+                                  (categories.isError
+                                    ? `Could not load ${displayKind.toLowerCase()} types.`
+                                    : categories.currentData?.length === 0
+                                      ? `Add or restore an active ${displayKind.toLowerCase()} type in Communication settings.`
+                                      : undefined)
+                                }
+                              />
+                            )}
+                          </ShakingTextField>
+                        </Grid>
                       </Grid>
-                    </>
-                  )}
+                    </Box>
+                  </Grid>
                 </Grid>
               </FormSectionCard>
-              {values.kind && (
-                <>
+              <Box
+                component="fieldset"
+                disabled={!values.kind || busy}
+                inert={!values.kind || busy}
+                aria-label="Event and meeting details"
+                sx={{
+                  border: 0,
+                  p: 0,
+                  m: 0,
+                  minWidth: 0,
+                  width: '100%',
+                  opacity: !values.kind ? 0.62 : 1,
+                }}
+              >
+                <Stack spacing={2}>
                   <AudienceSection
                     academicYearId={values.academicYearId}
                     groupOptional={values.people.length > 0}
@@ -866,69 +906,11 @@ export default function SchoolScheduleForm({
                     )}
                   </AudienceSection>
                   <FormSectionCard
-                    title="Message"
-                    icon={scheduleSections.details.icon}
-                    descriptionTooltip="Share the description, agenda or programme, and supporting files with invitees."
-                  >
-                    <Grid container spacing={2}>
-                      <Grid size={12}>
-                        <FormControl fullWidth error={Boolean(fieldError('message'))}>
-                          <FormLabel id="schedule-message-label" sx={{ mb: 1 }}>
-                            {values.kind === 'Meeting'
-                              ? 'Description and agenda'
-                              : 'Description and programme'}
-                          </FormLabel>
-                          <Editor
-                            basicFormatting
-                            sx={{ minHeight: 128, '& .tiptap': { minHeight: 80 } }}
-                            editable={!busy}
-                            value={values.message}
-                            error={Boolean(fieldError('message'))}
-                            onChange={(value) => set('message', value)}
-                            placeholder={
-                              values.kind === 'Meeting'
-                                ? 'Add meeting details and agenda'
-                                : 'Add event details and programme'
-                            }
-                            editorProps={{
-                              attributes: {
-                                role: 'textbox',
-                                'aria-labelledby': 'schedule-message-label',
-                                'aria-multiline': 'true',
-                                ...(fieldError('message')
-                                  ? { 'aria-describedby': 'schedule-message-error' }
-                                  : {}),
-                              },
-                            }}
-                          />
-                          {fieldError('message') && (
-                            <FormHelperText id="schedule-message-error">
-                              {fieldError('message')}
-                            </FormHelperText>
-                          )}
-                        </FormControl>
-                      </Grid>
-                      <Grid size={12}>
-                        <FormLabel component="div" id="schedule-attachments-label" sx={{ mb: 1 }}>
-                          Attachments
-                        </FormLabel>
-                        <ScheduleAttachments
-                          id={values.id}
-                          labelId="schedule-attachments-label"
-                          academicYearId={values.academicYearId}
-                          attachments={values.attachments}
-                          disabled={busy}
-                          onUploadingChange={setAttachmentUploading}
-                          onChange={(attachments) => set('attachments', attachments)}
-                        />
-                      </Grid>
-                    </Grid>
-                  </FormSectionCard>
-                  <FormSectionCard
                     title={scheduleSections.time.title}
                     icon={scheduleSections.time.icon}
+                    contentSpacing={2}
                     descriptionTooltip={
-                      values.kind === 'Meeting'
+                      displayKind === 'Meeting'
                         ? 'Choose the meeting date, times, and any repeat pattern.'
                         : 'Choose when the event starts and ends.'
                     }
@@ -944,7 +926,22 @@ export default function SchoolScheduleForm({
                           : 'Academic year dates are unavailable.'}
                       </Alert>
                     )}
-                    <Grid container spacing={2}>
+                    {displayKind === 'Meeting' && values.repeatEnabled && values.repeat && (
+                      <Typography
+                        variant="body2"
+                        color="text.primary"
+                        aria-live="polite"
+                        sx={{ textAlign: 'center', fontWeight: 700, pb: 1 }}
+                      >
+                        {formatRepeatDescription(
+                          values.repeat,
+                          repeatDate,
+                          values.startTime,
+                          values.endTime
+                        )}
+                      </Typography>
+                    )}
+                    <Grid container spacing={1.5}>
                       {isTimedMeeting ? (
                         <>
                           <Grid size={meetingField}>
@@ -989,6 +986,35 @@ export default function SchoolScheduleForm({
                               error={fieldError('endTime')}
                             />
                           </Grid>
+                          <Grid size={meetingField}>
+                            <ScheduleRepeatFields
+                              value={values.repeat}
+                              mode={repeatMode}
+                              enabled={values.repeatEnabled}
+                              dates={{ date: repeatDate, range: dateRange, minDate: today }}
+                              error={fieldError('repeatFrequency')}
+                              disabled={!values.kind || busy}
+                              onEnable={() => set('repeatEnabled', true)}
+                              onDisable={() => {
+                                setValues((previous) => ({
+                                  ...previous,
+                                  repeat: null,
+                                  repeatEnabled: false,
+                                }));
+                                setRepeatMode('None');
+                              }}
+                              onChange={(rule, mode) => {
+                                setValues((previous) => ({
+                                  ...previous,
+                                  repeat: rule,
+                                  repeatEnabled: Boolean(rule),
+                                }));
+                                if (!reviewAttempted)
+                                  formik.setFieldError('repeatFrequency', undefined);
+                                setRepeatMode(mode);
+                              }}
+                            />
+                          </Grid>
                         </>
                       ) : (
                         <>
@@ -1025,25 +1051,6 @@ export default function SchoolScheduleForm({
                         </>
                       )}
                     </Grid>
-                    {values.kind === 'Meeting' && (
-                      <ScheduleRepeatFields
-                        value={values.repeat}
-                        mode={repeatMode}
-                        enabled={values.repeatEnabled}
-                        dates={{ date: repeatDate, range: dateRange, minDate: today }}
-                        error={fieldError('repeatFrequency')}
-                        onEnable={() => set('repeatEnabled', true)}
-                        onChange={(rule, mode) => {
-                          setValues((previous) => ({
-                            ...previous,
-                            repeat: rule,
-                            repeatEnabled: Boolean(rule),
-                          }));
-                          if (!reviewAttempted) formik.setFieldError('repeatFrequency', undefined);
-                          setRepeatMode(mode);
-                        }}
-                      />
-                    )}
                     {suggested && values.endLocal !== invalidScheduleDate && (
                       <Alert
                         severity="info"
@@ -1052,6 +1059,65 @@ export default function SchoolScheduleForm({
                         The next date matching this pattern is {suggested}.
                       </Alert>
                     )}
+                  </FormSectionCard>
+                  <FormSectionCard
+                    title="Message"
+                    icon={scheduleSections.details.icon}
+                    descriptionTooltip="Share the description, agenda or programme, and supporting files with invitees."
+                  >
+                    <Grid container spacing={2}>
+                      <Grid size={12}>
+                        <FormControl fullWidth error={Boolean(fieldError('message'))}>
+                          <FormLabel id="schedule-message-label" sx={{ mb: 1 }}>
+                            {displayKind === 'Meeting'
+                              ? 'Description and agenda'
+                              : 'Description and programme'}
+                          </FormLabel>
+                          <Editor
+                            basicFormatting
+                            sx={{ minHeight: 128, '& .tiptap': { minHeight: 80 } }}
+                            editable={!busy}
+                            value={values.message}
+                            error={Boolean(fieldError('message'))}
+                            onChange={(value) => set('message', value)}
+                            placeholder={
+                              displayKind === 'Meeting'
+                                ? 'Add meeting details and agenda'
+                                : 'Add event details and programme'
+                            }
+                            editorProps={{
+                              attributes: {
+                                role: 'textbox',
+                                'aria-labelledby': 'schedule-message-label',
+                                'aria-multiline': 'true',
+                                ...(fieldError('message')
+                                  ? { 'aria-describedby': 'schedule-message-error' }
+                                  : {}),
+                              },
+                            }}
+                          />
+                          {fieldError('message') && (
+                            <FormHelperText id="schedule-message-error">
+                              {fieldError('message')}
+                            </FormHelperText>
+                          )}
+                        </FormControl>
+                      </Grid>
+                      <Grid size={12}>
+                        <FormLabel component="div" id="schedule-attachments-label" sx={{ mb: 1 }}>
+                          Attachments
+                        </FormLabel>
+                        <ScheduleAttachments
+                          id={values.id}
+                          labelId="schedule-attachments-label"
+                          academicYearId={values.academicYearId}
+                          attachments={values.attachments}
+                          disabled={busy}
+                          onUploadingChange={setAttachmentUploading}
+                          onChange={(attachments) => set('attachments', attachments)}
+                        />
+                      </Grid>
+                    </Grid>
                   </FormSectionCard>
                   <FormSectionCard
                     title={scheduleSections.location.title}
@@ -1079,68 +1145,7 @@ export default function SchoolScheduleForm({
                         </ShakingTextField>
                       </Grid>
                       {values.locationMode !== 'Online' && (
-                        <>
-                          <Grid size={locationFields}>
-                            <ShakingTextField
-                              error={!namedVenueSelected && Boolean(fieldError('venue'))}
-                            >
-                              <CustomSelect
-                                id={namedVenueSelected ? 'schedule-venue-choice' : 'schedule-venue'}
-                                name="venueChoice"
-                                fullWidth
-                                required
-                                size="small"
-                                label="Venue"
-                                value={values.roomId ?? (namedVenueSelected ? namedVenue : '')}
-                                isLoading={rooms.isFetching && !rooms.currentData}
-                                error={
-                                  (!namedVenueSelected && Boolean(fieldError('venue'))) ||
-                                  rooms.isError
-                                }
-                                helperText={
-                                  (!namedVenueSelected && fieldError('venue')) ||
-                                  (rooms.isError
-                                    ? 'Rooms could not be loaded. You can enter another venue.'
-                                    : undefined)
-                                }
-                                options={[
-                                  ...(values.roomId &&
-                                  !rooms.currentData?.some((item) => item.id === values.roomId)
-                                    ? [
-                                        {
-                                          value: values.roomId,
-                                          label: values.venue || 'Saved room',
-                                        },
-                                      ]
-                                    : []),
-                                  ...(rooms.currentData ?? []).map((room) => ({
-                                    value: room.id,
-                                    label: room.name,
-                                  })),
-                                  { value: namedVenue, label: 'Other venue' },
-                                ]}
-                                onChange={(value) => {
-                                  const other = value === namedVenue;
-                                  const room = rooms.currentData?.find((item) => item.id === value);
-                                  setNamedVenueSelected(other);
-                                  setValues((previous) => ({
-                                    ...previous,
-                                    roomId: other ? undefined : String(value),
-                                    venue:
-                                      other && previous.roomId
-                                        ? ''
-                                        : (room?.name ?? previous.venue),
-                                  }));
-                                }}
-                              />
-                            </ShakingTextField>
-                          </Grid>
-                          {namedVenueSelected && (
-                            <Grid size={locationFields}>
-                              {textField('venue', 'Venue name', true)}
-                            </Grid>
-                          )}
-                        </>
+                        <Grid size={locationFields}>{textField('venue', 'Venue', true)}</Grid>
                       )}
                       {values.locationMode !== 'InPerson' && (
                         <Grid size={locationFields}>
@@ -1150,7 +1155,7 @@ export default function SchoolScheduleForm({
                     </Grid>
                   </FormSectionCard>
                   <CommunicationChannelChoices
-                    descriptionTooltip="Email uses the invitees’ saved email addresses. Review the schedule to check how many recipients Email can reach."
+                    descriptionTooltip="Email uses the invitees’ saved email addresses."
                     loading={channels.isFetching}
                     loadError={channels.isError}
                     empty={configuredChannels.length === 0 && Boolean(channels.currentData)}
@@ -1179,39 +1184,46 @@ export default function SchoolScheduleForm({
                       };
                     })}
                   />
-                  {values.channels.includes(CommunicationChannelType.InApp) && !values.private && (
-                    <ChannelFormatPanel
-                      schedule
-                      channels={['In-App']}
-                      formats={values.inboxFormat ? [values.inboxFormat] : []}
-                      title={values.title}
-                      description={values.message}
-                      link={values.locationMode === 'InPerson' ? '' : (values.joinLink ?? '')}
-                      startDate={
-                        values.startLocal
-                          ? dayjs(values.startLocal).format('DD/MM/YYYY HH:mm')
-                          : null
-                      }
-                      endDate={
-                        values.endLocal ? dayjs(values.endLocal).format('DD/MM/YYYY HH:mm') : null
-                      }
-                      disabled={busy}
-                      onFormatChange={(_, changes) =>
-                        setValues((previous) => ({
-                          ...previous,
-                          inboxFormat: changes
-                            ? {
-                                ...previous.inboxFormat,
-                                ...changes,
-                                channel: CommunicationChannelType.InApp,
-                              }
-                            : null,
-                        }))
-                      }
-                    />
-                  )}
-                </>
-              )}
+                  {!values.private &&
+                    values.channels.some((channel) => formatChannels.includes(channel)) && (
+                      <ChannelFormatPanel
+                        schedule
+                        channels={values.channels
+                          .filter((channel) => formatChannels.includes(channel))
+                          .map(channelLabel)}
+                        formats={[values.inboxFormat, values.emailFormat].filter(
+                          (format): format is NonNullable<typeof format> => Boolean(format)
+                        )}
+                        title={values.title}
+                        description={values.message}
+                        link={values.locationMode === 'InPerson' ? '' : (values.joinLink ?? '')}
+                        startDate={
+                          values.startLocal && values.startLocal !== invalidScheduleDate
+                            ? values.startLocal
+                            : null
+                        }
+                        endDate={
+                          values.endLocal && values.endLocal !== invalidScheduleDate
+                            ? values.endLocal
+                            : null
+                        }
+                        disabled={busy}
+                        onFormatChange={(channel, changes) =>
+                          setValues((previous) => {
+                            const key =
+                              channel === CommunicationChannelType.InApp
+                                ? 'inboxFormat'
+                                : 'emailFormat';
+                            return {
+                              ...previous,
+                              [key]: changes ? { ...previous[key], ...changes, channel } : null,
+                            };
+                          })
+                        }
+                      />
+                    )}
+                </Stack>
+              </Box>
             </Stack>
           </FormBusyRegion>
         </Scrollbar>
@@ -1292,6 +1304,9 @@ export default function SchoolScheduleForm({
         <ScheduleReviewDialog
           form={review.form}
           preview={review.data}
+          categoryName={
+            categories.currentData?.find((category) => category.id === review.form.category)?.name
+          }
           scheduled={scheduled}
           saving={saveState.isLoading}
           onClose={() => setReview(undefined)}

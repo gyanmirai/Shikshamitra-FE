@@ -2,6 +2,7 @@
 
 import { FinanceInsights } from 'src/screens/finance/components/FinanceInsights';
 import type { GrantedPermission } from 'src/utils/permissions';
+import type { SetupFlowTask } from 'src/components/setup-flow';
 import type { FinanceSetupScope } from 'src/redux/finance/setup/types';
 
 import { useRouter } from 'next/navigation';
@@ -21,7 +22,11 @@ import FinanceSetupGuidance from './FinanceSetupGuidance';
 import FinanceSetupSettingPanel from './FinanceSetupSettingPanel';
 import { useFinanceSetupProgress } from './use-finance-setup-progress';
 import { financeSetupStages, financeSetupSettings } from './finance-setup-catalog';
-import { getFinanceSetupPosition, getFinanceSetupStepStates } from './finance-setup-model';
+import {
+  getFinanceSettingLabel,
+  getFinanceSetupPosition,
+  getFinanceSetupStepStates,
+} from './finance-setup-model';
 
 import type { FinanceSetupPosition } from './finance-setup-catalog';
 
@@ -67,6 +72,28 @@ export default function FinanceSetupWorkspace({
   const visible = financeSetupSettings.filter((item) =>
     visibleSettings.some((status) => status.key === item.key && status.canView)
   );
+  const stageSettings = visible.filter((item) => item.stage === position.stage);
+  const tasks: SetupFlowTask[] = stageSettings.map((item) => {
+    const configuration = query.isError
+      ? 'unavailable'
+      : visibleSettings.find((status) => status.key === item.key)?.configurationState;
+    const deferred = progress.deferred.includes(item.key);
+    let taskState: SetupFlowTask['state'];
+    if (query.isFetching) taskState = undefined;
+    else if (configuration === 'configured') taskState = 'complete';
+    else if (configuration === 'empty') taskState = deferred ? 'deferred' : 'pending';
+    else taskState = 'unavailable';
+
+    return {
+      key: item.key,
+      title: item.title,
+      state: taskState,
+      statusLabel: query.isFetching
+        ? 'Checking configuration…'
+        : getFinanceSettingLabel(configuration, deferred),
+      href: progress.hrefFor({ stage: item.stage, setting: item.key }),
+    };
+  });
   const setupMetrics = state ? ([
     ['Configured', 'configured'],
     ['Needs configuration', 'empty'],
@@ -127,9 +154,8 @@ export default function FinanceSetupWorkspace({
       progress.persist(position, progress.deferred, true);
       return;
     }
-    const inStage = visible.filter((item) => item.stage === position.stage);
-    const currentIndex = inStage.findIndex((item) => item.key === position.setting);
-    const nextSetting = inStage[currentIndex + 1];
+    const currentIndex = stageSettings.findIndex((item) => item.key === position.setting);
+    const nextSetting = stageSettings[currentIndex + 1];
     const target = nextSetting
       ? { stage: nextSetting.stage, setting: nextSetting.key }
       : getFinanceSetupPosition(
@@ -144,9 +170,8 @@ export default function FinanceSetupWorkspace({
   };
   const back = () => {
     if (disabled) return;
-    const inStage = visible.filter((item) => item.stage === position.stage);
-    const index = inStage.findIndex((item) => item.key === position.setting);
-    const previous = inStage[index - 1];
+    const index = stageSettings.findIndex((item) => item.key === position.setting);
+    const previous = stageSettings[index - 1];
     if (previous) move({ stage: previous.stage, setting: previous.key });
     else if (activeStep > 0) {
       const stage = financeSetupStages[activeStep - 1].key;
@@ -176,6 +201,12 @@ export default function FinanceSetupWorkspace({
       fillContent={tableStage}
       activeStep={activeStep}
       furthestStep={financeSetupStages.length - 1}
+      tasks={tasks}
+      activeTaskKey={position.setting}
+      onTask={(key) => {
+        const task = stageSettings.find((item) => item.key === key);
+        if (task) move({ stage: task.stage, setting: task.key });
+      }}
       stepStates={
         !query.isError && !query.isFetching && state
           ? getFinanceSetupStepStates(visibleSettings, progress.deferred, state.reviewedAt)

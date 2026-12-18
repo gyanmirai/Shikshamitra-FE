@@ -1,7 +1,8 @@
-import { serializeCommunicationColumnFilters } from 'src/redux/communication/communicationColumnFilters';
+import type { IParams } from 'src/components/customizabaleTable/types';
 import type { IGroup } from 'src/screens/calendar/GroupManagement/Components/type';
 
 import { calendarModuleType } from 'src/redux/tagTypes';
+import { serializeCommunicationColumnFilters } from 'src/redux/communication/communicationColumnFilters';
 
 import { calendarModuleApi } from '../calendarApi';
 
@@ -37,6 +38,8 @@ export type GroupAudienceRosterMember = {
   memberType: 0 | 1;
   displayName: string;
   identifier?: string | null;
+  academicBoardName?: string | null;
+  academicMediumName?: string | null;
   grNumber?: string | null;
   rollNumber?: string | null;
   standardName?: string | null;
@@ -63,7 +66,14 @@ export const groupManagementApi = calendarModuleApi.injectEndpoints({
     }),
     getGroupRuleValues: builder.query<
       { items: { value: string; label: string }[]; totalCount: number },
-      { academicYearId: string; memberType: 0 | 1; field: number; search?: string; skipCount: number; maxResultCount: number }
+      {
+        academicYearId: string;
+        memberType: 0 | 1;
+        field: number;
+        search?: string;
+        skipCount: number;
+        maxResultCount: number;
+      }
     >({
       query: (params) => ({ url: '/groups/rules/values', params }),
       keepUnusedDataFor: 0,
@@ -112,6 +122,7 @@ export const groupManagementApi = calendarModuleApi.injectEndpoints({
         skipCount: number;
         maxResultCount: number;
         search?: string;
+        memberType?: 0 | 1;
         excludedStudentIds?: string[];
         excludedEmployeeIds?: string[];
       }
@@ -137,7 +148,13 @@ export const groupManagementApi = calendarModuleApi.injectEndpoints({
     }),
     searchExtraGroupMembers: builder.query<
       { items: GroupAudienceRosterMember[]; totalCount: number },
-      { academicYearId: string; search: string; skipCount: number; maxResultCount: number }
+      {
+        academicYearId: string;
+        search: string;
+        skipCount: number;
+        maxResultCount: number;
+        memberType?: 0 | 1;
+      }
     >({
       query: (params) => ({ url: '/groups/member-search', params }),
       keepUnusedDataFor: 0,
@@ -188,9 +205,21 @@ export const groupManagementApi = calendarModuleApi.injectEndpoints({
     }),
     getGroupAudienceRoster: builder.query<
       { items: GroupAudienceRosterMember[]; totalCount: number },
-      { id: string; skipCount: number; maxResultCount: number; search?: string; memberType?: 0 | 1 }
+      {
+        id: string;
+        skipCount: number;
+        maxResultCount: number;
+        search?: string;
+        memberType?: 0 | 1;
+        columnFilters?: IParams['filters'];
+        sorting?: string;
+      }
     >({
-      query: ({ id, ...params }) => ({ url: `/groups/${id}/audience`, method: 'GET', params }),
+      query: ({ id, columnFilters, ...params }) => ({
+        url: `/groups/${id}/audience`,
+        method: 'GET',
+        params: { ...params, columnFilters: serializeCommunicationColumnFilters(columnFilters) },
+      }),
       providesTags: [calendarModuleType.groupDetails],
       keepUnusedDataFor: 0,
     }),

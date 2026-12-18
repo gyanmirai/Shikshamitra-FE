@@ -4,6 +4,7 @@ import type {
   ScheduleInput,
   ScheduleScope,
   ScheduleSlot,
+  ScheduleState,
   ScheduleAttachment,
 } from '../../src/redux/communication/schoolScheduleApi';
 
@@ -58,12 +59,19 @@ function slots(form: ScheduleInput) {
   });
 }
 
-async function workspace(page: Page, waitForRequest?: (path: string, url: URL) => Promise<void>) {
-  const rows = new Map<string, ScheduleDetail>();
+async function workspace(
+  page: Page,
+  waitForRequest?: (path: string, url: URL) => Promise<void>,
+  initialRows: ScheduleDetail[] = []
+) {
+  const rows = new Map(initialRows.map((item) => [item.form.id, item]));
   const saved: SaveRequest[] = [];
   const responses: Array<{ response: string; guests?: number; entireSeries?: boolean }> = [];
   const cancellations: Array<{ scope: string }> = [];
   const pageQueries: URL[] = [];
+  const calendarQueries: URL[] = [];
+  const detailQueries: URL[] = [];
+  const cancelledOccurrences = new Set<string>();
   const uploaded: string[] = [];
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
@@ -160,6 +168,37 @@ async function workspace(page: Page, waitForRequest?: (path: string, url: URL) =
       rows.set(form.id, detail);
       return fulfill(detail);
     }
+    if (path === '/api/communication/schedules/calendar') {
+      calendarQueries.push(url);
+      const from = Date.parse(url.searchParams.get('from') ?? '');
+      const to = Date.parse(url.searchParams.get('to') ?? '');
+      const status = url.searchParams.get('status') || 'All';
+      const items = url.searchParams.get('divisionId')
+        ? []
+        : [...rows.values()].flatMap((item) =>
+            item.dates
+              .filter((date) => Date.parse(date.end) > from && Date.parse(date.start) < to)
+              .map((date) => ({
+                id: item.form.id,
+                title: item.form.title,
+                kind: item.form.kind,
+                state: cancelledOccurrences.has(`${item.form.id}:${date.key}`)
+                  ? 'Cancelled'
+                  : item.state,
+                date,
+                recurring: Boolean(item.form.repeat),
+                canManage: item.canManage,
+                version: item.form.version,
+                invitees: item.invitees,
+                groupNames: item.form.groupIds.includes(groupId) ? ['Staff invitees'] : [],
+                location: item.form.venue,
+                timeZone: item.form.timeZone,
+                allDay: item.form.allDay,
+              }))
+              .filter((item) => status === 'All' || item.state === status)
+          );
+      return fulfill(items);
+    }
     if (path === '/api/communication/schedules') {
       pageQueries.push(url);
       const status = url.searchParams.get('status') || 'All';
@@ -210,9 +249,22 @@ async function workspace(page: Page, waitForRequest?: (path: string, url: URL) =
     const entry = match && rows.get(match[1]);
     if (match && entry) {
       if (match[2] === 'cancel') {
-        cancellations.push(route.request().postDataJSON());
+        const cancellation = route.request().postDataJSON() as {
+          scope: ScheduleScope;
+          occurrenceKey?: string;
+        };
+        cancellations.push(cancellation);
         if (entry.state === 'Draft') rows.delete(match[1]);
-        else entry.state = 'Cancelled';
+        else if (cancellation.scope === 'Series') entry.state = 'Cancelled';
+        else {
+          entry.dates
+            .filter((date) =>
+              cancellation.scope === 'Following'
+                ? date.key >= (cancellation.occurrenceKey ?? '')
+                : date.key === cancellation.occurrenceKey
+            )
+            .forEach((date) => cancelledOccurrences.add(`${entry.form.id}:${date.key}`));
+        }
         return fulfill({});
       }
       if (match[2] === 'respond') {
@@ -237,7 +289,15 @@ async function workspace(page: Page, waitForRequest?: (path: string, url: URL) =
       const occurrence =
         entry.dates.find((date) => date.key === url.searchParams.get('occurrenceKey')) ??
         entry.occurrence;
-      return fulfill({ ...entry, occurrence });
+      detailQueries.push(url);
+      return fulfill({
+        ...entry,
+        occurrence,
+        state:
+          occurrence && cancelledOccurrences.has(`${entry.form.id}:${occurrence.key}`)
+            ? 'Cancelled'
+            : entry.state,
+      });
     }
     return fulfill({ items: [] });
   });
@@ -247,7 +307,16 @@ async function workspace(page: Page, waitForRequest?: (path: string, url: URL) =
   ).toBeVisible({
     timeout: 90_000,
   });
-  return { saved, responses, cancellations, pageQueries, rows, uploaded };
+  return {
+    saved,
+    responses,
+    cancellations,
+    pageQueries,
+    calendarQueries,
+    detailQueries,
+    rows,
+    uploaded,
+  };
 }
 
 async function pick(page: Page, label: string | RegExp, option: string | RegExp) {
@@ -355,7 +424,11 @@ test('01 staff briefing appears in the Announcements-style Scheduled tab', async
   await expect(page.getByRole('tab', { name: /^Draft/ })).toBeVisible();
   await expect(page.getByRole('tab', { name: /^All\b/ })).toHaveCount(0);
   await expect(page.getByRole('tab', { name: /^Draft/ })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('button', { name: /^(List|Calendar)$/ })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'List View' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
+  await expect(page.getByRole('tab', { name: 'Calendar View' })).toBeVisible();
   await openForm(page, 'Meeting', 'Staff briefing');
   await expect(page.getByRole('heading', { name: 'Add Event & Meeting' })).toBeVisible();
   await page.getByRole('button', { name: 'Review & schedule' }).click();
@@ -403,6 +476,7 @@ test('01 staff briefing appears in the Announcements-style Scheduled tab', async
   for (const action of ['Print', 'Edit', 'Cancel schedule']) {
     await expect(details.getByRole('button', { name: action, exact: true })).toHaveCount(0);
   }
+  await expect(details.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0);
   await expect(
     details.getByRole('heading', { name: 'Responses and Calendar Options' })
   ).toHaveCount(0);
@@ -469,6 +543,7 @@ test('02 online parent meeting validates, saves a draft, and deletes with a sile
 
   await page.getByRole('button', { name: 'Delete draft Parent–teacher appointment' }).click();
   const dialog = page.getByRole('dialog', { name: 'Delete Draft?' });
+  await expect(dialog.getByRole('heading', { name: 'Draft Details' })).toBeVisible();
   const table = page.getByRole('table', { name: 'Meetings and events table' });
   delayRefresh = true;
   try {
@@ -483,9 +558,7 @@ test('02 online parent meeting validates, saves a draft, and deletes with a sile
   await expect(page.getByRole('tab', { name: 'Draft 0' })).toBeVisible();
 });
 
-test('03 a saved weekly meeting opens review and saves edits to the series', async ({
-  page,
-}) => {
+test('03 a saved weekly meeting opens review and saves edits to the series', async ({ page }) => {
   const flow = await workspace(page);
   await openForm(page, 'Meeting', 'Weekly training');
   await group(page);
@@ -729,13 +802,15 @@ test('07 a sports event saves attachments and shows photos uploaded after comple
   const event = flow.rows.get(flow.saved[0].form.id)!;
   event.state = 'Completed';
   event.resources = 'Existing private notes';
-  event.resourceFiles = [{
-    id: crypto.randomUUID(),
-    name: 'existing recap.pdf',
-    size: 14,
-    contentType: 'application/pdf',
-    token: 'file-grant',
-  }];
+  event.resourceFiles = [
+    {
+      id: crypto.randomUUID(),
+      name: 'existing recap.pdf',
+      size: 14,
+      contentType: 'application/pdf',
+      token: 'file-grant',
+    },
+  ];
   const meetingId = crypto.randomUUID();
   flow.rows.set(meetingId, {
     ...event,
@@ -744,9 +819,14 @@ test('07 a sports event saves attachments and shows photos uploaded after comple
   });
   await backToTable(page, /^Completed/);
   await expect(page.getByRole('row', { name: 'View Completed staff meeting' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Upload event photos Completed staff meeting' })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Upload event photos Completed staff meeting' })
+  ).toHaveCount(0);
   await row.getByRole('button', { name: 'Upload event photos Sports festival' }).click();
-  const photos = page.getByRole('dialog', { name: 'Upload Event Photos' });
+  const photos = page.getByRole('dialog', { name: 'Sports festival' });
+  await expect(photos.getByText('Sports festival', { exact: true })).toHaveCount(1);
+  await expect(photos.getByText('Event photos', { exact: true })).toHaveCount(0);
+  await expect(photos.getByText(/Up to \d+ photos?\./)).toHaveCount(0);
   const input = photos.locator('input[type="file"]');
   await input.setInputFiles({
     name: 'not-a-photo.pdf',
@@ -762,7 +842,11 @@ test('07 a sports event saves attachments and shows photos uploaded after comple
   await photos.getByRole('button', { name: 'Save photos' }).click();
   await expect(photos).toBeHidden();
   expect(event.resources).toBe('Existing private notes');
-  expect(event.resourceFiles.map((file) => file.name)).toEqual(['existing recap.pdf', 'team.png', 'awards.png']);
+  expect(event.resourceFiles.map((file) => file.name)).toEqual([
+    'existing recap.pdf',
+    'team.png',
+    'awards.png',
+  ]);
 
   await row.click();
   const details = page.getByRole('dialog', { name: 'Sports festival' });
@@ -892,6 +976,7 @@ test('10 a recurring school fair can be cancelled from the shared table workflow
     .click();
   await pick(page, 'Apply to', 'Entire series');
   const dialog = page.getByRole('dialog', { name: 'Cancel Schedule?' });
+  await expect(dialog.getByRole('heading', { name: 'Cancellation Details' })).toBeVisible();
   try {
     await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(dialog.getByRole('button', { name: 'Deleting…' })).toBeDisabled();
@@ -911,6 +996,208 @@ test('10 a recurring school fair can be cancelled from the shared table workflow
   expect(flow.pageQueries.some((query) => query.searchParams.get('status') === 'Cancelled')).toBe(
     true
   );
+});
+
+test('calendar edits the series, displays every occurrence, and cancels the selected occurrence', async ({
+  page,
+}) => {
+  const form: ScheduleInput = {
+    id: '00000000-0000-0000-0000-000000000041',
+    academicYearId: yearId,
+    version: 'calendar-v1',
+    kind: 'Meeting',
+    title: 'Weekly staff coordination',
+    category: categoryId,
+    audienceMode: 'CustomGroup',
+    groupIds: [groupId],
+    people: [],
+    coOrganizerIds: [],
+    optionalGroup: false,
+    startLocal: '2026-12-20T09:00',
+    endLocal: '2026-12-20T10:00',
+    timeZone: 'Asia/Kolkata',
+    allDay: false,
+    repeat: {
+      frequency: 'Weekly',
+      interval: 1,
+      days: [0],
+      monthPattern: 'Date',
+      ordinal: 1,
+      weekday: 0,
+      endMode: 'After',
+      count: 3,
+    },
+    locationMode: 'InPerson',
+    venue: 'Seminar Hall',
+    joinLink: '',
+    description: '',
+    agenda: '',
+    programme: '',
+    responseMode: 'CalendarOnly',
+    collectGuests: false,
+    showAs: 'Busy',
+    private: false,
+    reminders: [],
+    channels: [],
+    attachments: [],
+  };
+  const record = (
+    input: ScheduleInput,
+    state: ScheduleState,
+    canManage = true
+  ): ScheduleDetail => ({
+    form: input,
+    seriesForm: input,
+    state,
+    canManage,
+    dates: slots(input),
+    occurrence: firstDate(input),
+    invitees: 2,
+    myResponse: null,
+    accepted: 0,
+    tentative: 0,
+    declined: 0,
+    registered: 0,
+    canRespond: false,
+    resources: null,
+    resourceFiles: [],
+  });
+  const completed = record(
+    {
+      ...form,
+      id: '00000000-0000-0000-0000-000000000042',
+      title: 'Annual sports day',
+      kind: 'Event',
+      startLocal: '2026-12-09T09:00',
+      endLocal: '2026-12-09T10:00',
+      repeat: null,
+    },
+    'Completed',
+    false
+  );
+  const draft = record(
+    {
+      ...form,
+      id: '00000000-0000-0000-0000-000000000043',
+      title: 'Workshop draft',
+      kind: 'Event',
+      startLocal: '2026-12-22T09:00',
+      endLocal: '2026-12-22T10:00',
+      repeat: null,
+    },
+    'Draft'
+  );
+  const initialCalendarLoad = Promise.withResolvers<void>();
+  const flow = await workspace(
+    page,
+    async (path) => {
+      if (path === '/api/communication/schedules/calendar') await initialCalendarLoad.promise;
+    },
+    [record({ ...form, channels: [3] }, 'Scheduled'), completed, draft]
+  );
+  const listView = page.getByRole('tab', { name: 'List View' });
+  const calendarView = page.getByRole('tab', { name: 'Calendar View' });
+  await expect(listView).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: /^Completed/ }).click();
+  const completedRow = page.getByRole('row', { name: `View ${completed.form.title}` });
+  await expect(completedRow.getByText('09/12/2026 9:00 am', { exact: true })).toBeVisible();
+  await expect(completedRow.getByText('09/12/2026 10:00 am', { exact: true })).toBeVisible();
+  await calendarView.click();
+  await expect(page.getByRole('tab', { name: /^All\b/ })).toHaveAttribute('aria-selected', 'true');
+  try {
+    await expect(page.getByRole('status', { name: 'Loading calendar events' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Next month' })).toBeVisible();
+    await expect(page.getByRole('progressbar')).toHaveCount(0);
+  } finally {
+    initialCalendarLoad.resolve();
+  }
+  const day = (date: string) => page.locator(`.fc-daygrid-day[data-date="${date}"]`);
+  await expect(day('2026-12-20')).toContainText(form.title);
+  await expect(day('2026-12-27')).toContainText(form.title);
+  await expect(day('2026-12-09')).toContainText(completed.form.title);
+  await expect(day('2026-12-22')).toContainText(draft.form.title);
+  await expect(
+    day('2026-12-09').getByRole('button', { name: /^Edit|^Cancel schedule/ })
+  ).toHaveCount(0);
+  await expect(
+    day('2026-12-22').getByRole('button', { name: 'Delete draft Workshop draft' })
+  ).toBeVisible();
+  await expect.poll(() => flow.calendarQueries.at(-1)?.searchParams.get('status')).toBe('All');
+  expect(flow.calendarQueries[0].searchParams.get('academicYearId')).toBe(yearId);
+  const firstRange = flow.calendarQueries[0].searchParams;
+  expect(
+    Date.parse(firstRange.get('to')!) - Date.parse(firstRange.get('from')!)
+  ).toBeLessThanOrEqual(93 * 86_400_000);
+
+  await day('2026-12-27')
+    .getByLabel(/^View Weekly staff coordination/)
+    .click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect
+    .poll(() => flow.detailQueries.at(-1)?.searchParams.get('occurrenceKey'))
+    .toBe('2026-12-27');
+  const calendarDetails = page.getByRole('dialog', { name: form.title });
+  await expect(calendarDetails).toBeVisible();
+  await expect(
+    calendarDetails.getByRole('button', { name: /^Edit|^Cancel schedule/ })
+  ).toHaveCount(0);
+  await expect(calendarDetails.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close schedule details' }).click();
+
+  await day('2026-12-27').getByRole('button', { name: 'Edit Weekly staff coordination' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit Meeting' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Edit recurring schedule' })).toHaveCount(0);
+  const titleField = page.getByRole('textbox', { name: /^Title/ });
+  await expect(titleField).toHaveValue(form.title);
+  await expect.poll(() => flow.detailQueries.at(-1)?.searchParams.get('occurrenceKey')).toBeNull();
+  const updatedTitle = 'Updated staff coordination';
+  await titleField.fill(updatedTitle);
+  await page.getByRole('button', { name: 'Review changes' }).click();
+  await page
+    .getByRole('dialog', { name: 'Confirm Changes' })
+    .getByRole('button', { name: 'Save changes', exact: true })
+    .click();
+  await expect.poll(() => flow.saved.at(-1)?.scope).toBe('Series');
+  expect(flow.saved.at(-1)?.occurrenceKey).toBeUndefined();
+  await expect(calendarView).toHaveAttribute('aria-selected', 'true');
+  await expect(day('2026-12-20')).toContainText(updatedTitle);
+  await expect(day('2026-12-27')).toContainText(updatedTitle);
+
+  await day('2026-12-27')
+    .getByRole('button', { name: `Cancel schedule ${updatedTitle}` })
+    .click();
+  const cancellation = page.getByRole('dialog', { name: 'Cancel Schedule?' });
+  await expect(cancellation).toBeVisible();
+  await expect(cancellation.getByRole('combobox', { name: 'Apply to' })).toHaveText(
+    /This occurrence/
+  );
+  await cancellation.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect
+    .poll(() => flow.cancellations.at(-1))
+    .toMatchObject({ scope: 'Occurrence', occurrenceKey: '2026-12-27' });
+  await expect(
+    day('2026-12-27').getByRole('button', { name: `Cancel schedule ${updatedTitle}` })
+  ).toHaveCount(0);
+  await expect(
+    day('2026-12-20').getByRole('button', { name: `Cancel schedule ${updatedTitle}` })
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Next month' }).click();
+  await expect(day('2027-01-03')).toContainText(updatedTitle);
+
+  await pick(page, 'Board', 'CBSE');
+  await pick(page, 'Medium', 'English');
+  await pick(page, 'Class', 'Class 1');
+  await pick(page, 'Division', 'A');
+  await expect
+    .poll(() => flow.calendarQueries.at(-1)?.searchParams.get('divisionId'))
+    .toBe(divisionId);
+  await expect(page.getByLabel(`View ${updatedTitle}`, { exact: false })).toHaveCount(0);
+  await listView.click();
+  await expect(page.getByRole('tab', { name: /^Completed/ })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
+  await expect.poll(() => flow.pageQueries.at(-1)?.searchParams.get('divisionId')).toBe(divisionId);
 });
 
 test('status tabs keep the newest counts when returning to a cached tab', async ({ page }) => {
@@ -1006,6 +1293,113 @@ test('past meeting dates and same-day start times cannot be saved', async ({ pag
   expect(flow.saved).toHaveLength(0);
 });
 
+test('edit and cancel open immediately with skeletons while the selected schedule loads', async ({
+  page,
+}) => {
+  const form: ScheduleInput = {
+    id: '00000000-0000-0000-0000-000000000029',
+    academicYearId: yearId,
+    version: 'record-1',
+    kind: 'Meeting',
+    title: 'Weekly staff meeting',
+    category: categoryId,
+    audienceMode: 'CustomGroup',
+    groupIds: [groupId],
+    people: [],
+    coOrganizerIds: [],
+    optionalGroup: false,
+    startLocal: '2026-12-20T09:00',
+    endLocal: '2026-12-20T10:00',
+    timeZone: 'Asia/Kolkata',
+    allDay: false,
+    repeat: {
+      frequency: 'Weekly',
+      interval: 1,
+      days: [0],
+      monthPattern: 'Date',
+      ordinal: 1,
+      weekday: 0,
+      endMode: 'After',
+      count: 3,
+    },
+    locationMode: 'InPerson',
+    venue: 'Seminar Hall',
+    joinLink: '',
+    description: '',
+    agenda: '',
+    programme: '',
+    responseMode: 'CalendarOnly',
+    collectGuests: false,
+    showAs: 'Busy',
+    private: false,
+    reminders: [],
+    channels: [],
+    attachments: [],
+  };
+  const record: ScheduleDetail = {
+    form,
+    seriesForm: form,
+    state: 'Scheduled',
+    canManage: true,
+    dates: slots(form),
+    occurrence: firstDate(form),
+    invitees: 2,
+    myResponse: null,
+    accepted: 0,
+    tentative: 0,
+    declined: 0,
+    registered: 0,
+    canRespond: false,
+    resources: null,
+    resourceFiles: [],
+  };
+  const cancelDetails = Promise.withResolvers<void>();
+  const editDetails = Promise.withResolvers<void>();
+  let requests = 0;
+  await workspace(
+    page,
+    async (path) => {
+      if (path === `/api/communication/schedules/${form.id}`) {
+        requests += 1;
+        await (requests === 1 ? cancelDetails.promise : editDetails.promise);
+      }
+    },
+    [record]
+  );
+  await page.getByRole('tab', { name: 'Scheduled 1' }).click();
+
+  try {
+    await page.getByRole('button', { name: 'Cancel schedule Weekly staff meeting' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Cancel Schedule?' });
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByRole('status', { name: 'Loading schedule for deletion' })
+    ).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled();
+    await expect(page.getByRole('progressbar')).toHaveCount(0);
+    cancelDetails.resolve();
+    await expect(dialog.getByText(form.title, { exact: true })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: 'Apply to' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeEnabled();
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+    await page.getByRole('button', { name: 'Edit Weekly staff meeting', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Edit Meeting' })).toBeVisible();
+    await expect(page.getByRole('status', { name: 'Loading schedule for editing' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Review changes' })).toBeDisabled();
+    await expect(page.getByRole('progressbar')).toHaveCount(0);
+    editDetails.resolve();
+    await expect(page.getByRole('textbox', { name: /^Title/ })).toHaveValue(form.title);
+    await expect(page.getByRole('status', { name: 'Loading schedule for editing' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Review changes' })).toBeEnabled();
+  } finally {
+    cancelDetails.resolve();
+    editDetails.resolve();
+  }
+  expect(requests).toBe(2);
+});
+
 test('loading shows skeletons and keeps form actions in view at supported widths', async ({
   page,
 }) => {
@@ -1024,7 +1418,7 @@ test('loading shows skeletons and keeps form actions in view at supported widths
   list.resolve();
 
   await page.getByRole('banner').getByRole('button', { name: 'Add meeting/event' }).click();
-  await pick(page, /^Type/, 'Meeting');
+  await page.getByRole('radio', { name: 'Meeting', exact: true }).check();
   await expect(page.getByRole('status', { name: 'Loading meeting types' })).toBeVisible();
   await expect(page.getByRole('progressbar')).toHaveCount(0);
   categories.resolve();

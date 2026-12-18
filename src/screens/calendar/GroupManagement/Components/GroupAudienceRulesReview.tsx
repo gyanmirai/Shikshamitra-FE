@@ -1,20 +1,34 @@
+import type { ReactNode } from 'react';
 import type { GroupAudienceInput } from 'src/redux/calendar/GroupManagement/groupManagementApi';
 
-import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
+import { Label } from 'src/components/label';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { Box, Stack, Divider, Typography } from '@mui/material';
+import {
+  Box,
+  Chip,
+  Stack,
+  Table,
+  TableRow,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableContainer,
+  Typography,
+} from '@mui/material';
 
 import { AcademicScopeSummary } from './AcademicScopeSummary';
-import { IN_OPERATOR, getRuleOperator } from './AdditionalFilters';
+import { getRuleOperator, formatRuleValue } from './AdditionalFilters';
 
 import type { TreeNodeData } from './type';
-import type { ApiFilterField } from './AdditionalFilters';
+import type { ApiFilterField, FilterRow } from './AdditionalFilters';
 
 type Selection = GroupAudienceInput['ruleBased'];
 
-interface GroupAudienceRulesReviewProps {
-  exclusions: number;
+export interface GroupAudienceRulesReviewProps {
+  layout?: 'compact' | 'paired' | 'linear' | 'columns';
+  excludedStudentCount: number;
+  excludedEmployeeCount: number;
   selection: Selection;
   academicTree: TreeNodeData[];
   roleNames: Map<string, string>;
@@ -24,77 +38,48 @@ interface GroupAudienceRulesReviewProps {
   };
 }
 
-function RuleList({
-  title,
-  rules,
-  fields,
-}: {
-  title: string;
-  rules: Selection['studentFilters'];
-  fields: ApiFilterField[];
-}) {
-  if (rules.length === 0) return null;
+interface ConditionRow {
+  id: string;
+  field: string;
+  operator: string;
+  operatorLabel?: string;
+  value: string;
+}
 
-  return (
-    <Stack spacing={1}>
-      <Typography component="h4" variant="subtitle2">
-        {title}
-      </Typography>
-      <Stack component="ul" spacing={1} sx={{ listStyle: 'none', m: 0, p: 0 }}>
-        {rules.map(({ field, operator, value }, index) => {
-          const metadata = fields.find((item) => item.fieldValue === field);
-          const operatorName = metadata?.operators.find((item) => item.value === operator)?.name;
-          const { symbol, name } = getRuleOperator(operator, operatorName);
-          const labels = (operator === IN_OPERATOR ? value.split(',') : [value]).map((part) => {
-            const storedValue = part.trim();
-            return (
-              metadata?.options?.find((option) => option.value === storedValue)?.label ??
-              storedValue
-            );
-          });
+const conditionTableSx = {
+  width: '100%',
+  tableLayout: 'fixed',
+  '& .MuiTableCell-root': {
+    px: 1,
+    py: 0.75,
+    verticalAlign: 'top',
+    overflowWrap: 'anywhere',
+  },
+  '& .MuiTableCell-head': {
+    color: 'text.secondary',
+    bgcolor: 'background.neutral',
+    fontWeight: 600,
+  },
+} as const;
 
-          return (
-            <Stack
-              component="li"
-              key={`${field}-${operator}-${index}`}
-              direction="row"
-              alignItems="baseline"
-              flexWrap="wrap"
-              gap={1}
-              sx={{ px: 1.5, py: 1, borderRadius: 1, bgcolor: 'background.neutral' }}
-            >
-              <Typography component="span" variant="body2" fontWeight={600}>
-                {metadata?.name ?? `Field ${field}`}
-              </Typography>
-              <Box
-                component="span"
-                sx={{
-                  position: 'absolute',
-                  width: '1px',
-                  height: '1px',
-                  overflow: 'hidden',
-                  clipPath: 'inset(50%)',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {name}
-              </Box>
-              <Box component="span" title={name} aria-hidden sx={{ color: 'text.secondary' }}>
-                {symbol}
-              </Box>
-              <Typography
-                component="span"
-                variant="body2"
-                sx={{ overflowWrap: 'anywhere', minWidth: 0 }}
-              >
-                {labels.join(', ')}
-              </Typography>
-            </Stack>
-          );
-        })}
-      </Stack>
-    </Stack>
-  );
+function mapRules(
+  rules: FilterRow[],
+  fields: ApiFilterField[],
+  audience: 'Students' | 'Employees'
+): ConditionRow[] {
+  return rules.map(({ field, operator, value }, index) => {
+    const metadata = fields.find((item) => item.fieldValue === field);
+    const operatorName = metadata?.operators.find((item) => item.value === operator)?.name;
+    const operatorDescription =
+      operator == null ? undefined : getRuleOperator(operator, operatorName);
+    return {
+      id: `${audience}-${field}-${operator}-${index}`,
+      field: metadata?.name ?? `Field ${field ?? '—'}`,
+      operator: operatorDescription?.symbol ?? '—',
+      operatorLabel: operatorDescription?.name,
+      value: formatRuleValue({ field, operator, value }, metadata) || '—',
+    };
+  });
 }
 
 export function GroupAudienceRulesReview({
@@ -102,80 +87,231 @@ export function GroupAudienceRulesReview({
   academicTree,
   roleNames,
   ruleFields,
-  exclusions,
+  excludedStudentCount,
+  excludedEmployeeCount,
+  layout = 'paired',
 }: GroupAudienceRulesReviewProps) {
   const { divisionIds, roleIds, studentFilters, employeeFilters } = selection;
-  const count = roleIds.length + studentFilters.length + employeeFilters.length + exclusions;
-  return (
-    <Box
-      sx={{
-        display: 'grid',
-        gap: 1.5,
-        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
-      }}
-    >
-      <FormSectionCard
-        title="Academic Filters"
-        aria-label="Academic Filters"
-        icon={GlobalIcons.admissionInterest}
-        descriptionTooltip="Complete selections are grouped under their board, medium, stage, or class."
+  const employeeRows = mapRules(employeeFilters, ruleFields.employee.fields, 'Employees');
+  const studentRows = mapRules(studentFilters, ruleFields.student.fields, 'Students');
+  const compact = layout === 'compact';
+  const cardProps = compact
+    ? {
+        sx: { height: 200 },
+        contentSx: {
+          height: '100%',
+          minHeight: 0,
+          '& > :first-child': { flexShrink: 0 },
+        },
+      }
+    : {};
+
+  const renderCardContent = (title: string, children: ReactNode) =>
+    compact ? (
+      <Box
+        role="region"
+        aria-label={`${title} content`}
+        tabIndex={0}
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          scrollbarGutter: 'stable',
+          overscrollBehaviorY: 'contain',
+        }}
       >
-        {divisionIds.length > 0 ? (
+        <Stack spacing={2}>{children}</Stack>
+      </Box>
+    ) : (
+      children
+    );
+
+  const renderConditions = (rows: ConditionRow[], label: string) =>
+    rows.length === 0 ? (
+      <Typography variant="body2" color="text.secondary">
+        No {label.toLowerCase()} rules applied.
+      </Typography>
+    ) : (
+      <TableContainer>
+        <Table size="small" aria-label={`${label} conditions`} sx={conditionTableSx}>
+          <TableHead>
+            <TableRow>
+              <TableCell sx={{ width: '38%' }}>Field</TableCell>
+              <TableCell sx={{ width: '25%' }}>Operator</TableCell>
+              <TableCell>Value</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow key={row.id}>
+                <TableCell component="th" scope="row">
+                  {row.field}
+                </TableCell>
+                <TableCell title={row.operatorLabel} aria-label={row.operatorLabel ?? row.operator}>
+                  {row.operator}
+                </TableCell>
+                <TableCell>{row.value}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+    );
+
+  const renderExclusions = (count: number, audience: 'student' | 'employee') =>
+    count > 0 && (
+      <Typography variant="caption" color="text.secondary">
+        {count} {audience}
+        {count === 1 ? '' : 's'} excluded
+      </Typography>
+    );
+
+  const academic = (
+    <FormSectionCard
+      {...cardProps}
+      title="Academic Filters"
+      aria-label="Academic Filters"
+      icon={GlobalIcons.admissionInterest}
+      descriptionTooltip="Complete selections are grouped under their board, medium, stage, or class."
+    >
+      {renderCardContent(
+        'Academic Filters',
+        divisionIds.length > 0 ? (
           <AcademicScopeSummary tree={academicTree} divisionIds={divisionIds} />
         ) : (
           <Typography variant="body2" color="text.secondary">
             No academic filters selected.
           </Typography>
-        )}
-      </FormSectionCard>
-      <FormSectionCard
-        title="Applied Audience Rules"
-        aria-label="Applied Audience Rules"
-        icon={GlobalIcons.applyFilter}
-        descriptionTooltip="Review employee roles, student and employee conditions, and member exclusions."
-      >
-        {count === 0 ? (
-          <Typography variant="body2" color="text.secondary">
-            No audience rules applied.
-          </Typography>
-        ) : (
-          <Stack spacing={2} divider={<Divider flexItem />}>
-            {roleIds.length > 0 && (
-              <Stack spacing={1}>
-                <Typography component="h4" variant="subtitle2">
-                  Roles
-                </Typography>
-                <Stack direction="row" gap={1} flexWrap="wrap">
-                  {roleIds.map((id) => (
-                    <Label key={id} variant="soft" sx={{ whiteSpace: 'normal', height: 'auto', lineHeight: 1.3, py: 0.5 }}>
-                      {roleNames.get(id) ?? id}
-                    </Label>
-                  ))}
-                </Stack>
-              </Stack>
-            )}
-            {studentFilters.length > 0 && (
-              <RuleList
-                title="Student Rules"
-                rules={studentFilters}
-                fields={ruleFields.student.fields}
+        )
+      )}
+    </FormSectionCard>
+  );
+  const students = (
+    <FormSectionCard
+      {...cardProps}
+      title="Student Rules"
+      aria-label="Student Rules"
+      icon={GlobalIcons.admissionStudent}
+      descriptionTooltip="Review the student conditions applied to this audience."
+      action={
+        studentRows.length > 0 && (
+          <Label variant="soft">
+            {studentRows.length} {studentRows.length === 1 ? 'rule' : 'rules'}
+          </Label>
+        )
+      }
+    >
+      {renderCardContent(
+        'Student Rules',
+        <>
+          {renderConditions(studentRows, 'Student')}
+          {renderExclusions(excludedStudentCount, 'student')}
+        </>
+      )}
+    </FormSectionCard>
+  );
+  const roles = (
+    <FormSectionCard
+      {...cardProps}
+      title="Roles"
+      aria-label="Roles"
+      icon={GlobalIcons.family}
+      descriptionTooltip="Review the employee roles selected in the Audience Builder."
+      action={roleIds.length > 0 && <Label variant="soft">{roleIds.length} selected</Label>}
+    >
+      {renderCardContent(
+        'Roles',
+        roleIds.length > 0 ? (
+          <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1}>
+            {roleIds.map((id) => (
+              <Chip
+                key={id}
+                size="small"
+                variant="outlined"
+                label={roleNames.get(id) ?? id}
+                sx={{
+                  maxWidth: '100%',
+                  height: 'auto',
+                  '& .MuiChip-label': { whiteSpace: 'normal', overflowWrap: 'anywhere' },
+                }}
               />
-            )}
-            {employeeFilters.length > 0 && (
-              <RuleList
-                title="Employee Rules"
-                rules={employeeFilters}
-                fields={ruleFields.employee.fields}
-              />
-            )}
-            {exclusions > 0 && (
-              <Typography variant="body2" color="text.secondary">
-                {exclusions} {exclusions === 1 ? 'member excluded' : 'members excluded'}
-              </Typography>
-            )}
+            ))}
           </Stack>
+        ) : (
+          <Typography variant="body2" color="text.secondary">
+            No roles selected.
+          </Typography>
+        )
+      )}
+    </FormSectionCard>
+  );
+  const employees = (
+    <FormSectionCard
+      {...cardProps}
+      title="Employee Rules"
+      aria-label="Employee Rules"
+      icon={GlobalIcons.assigned}
+      descriptionTooltip="Review the employee conditions applied to this audience."
+      action={
+        employeeRows.length > 0 && (
+          <Label variant="soft">
+            {employeeRows.length} {employeeRows.length === 1 ? 'rule' : 'rules'}
+          </Label>
+        )
+      }
+    >
+      {renderCardContent(
+        'Employee Rules',
+        <>
+          {renderConditions(employeeRows, 'Employee')}
+          {renderExclusions(excludedEmployeeCount, 'employee')}
+        </>
+      )}
+    </FormSectionCard>
+  );
+
+  const grid = {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    gap: 2,
+    alignItems: 'start',
+    ...(layout !== 'linear' && {
+      '@container (min-width: 700px)': {
+        gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+      },
+    }),
+  };
+
+  return (
+    <Box sx={{ containerType: 'inline-size', minWidth: 0 }}>
+      <Box sx={grid}>
+        {compact ? (
+          <>
+            {academic}
+            {roles}
+            {students}
+            {employees}
+          </>
+        ) : layout === 'columns' ? (
+          <>
+            <Stack spacing={2} sx={{ minWidth: 0 }}>
+              {academic}
+              {students}
+            </Stack>
+            <Stack spacing={2} sx={{ minWidth: 0 }}>
+              {roles}
+              {employees}
+            </Stack>
+          </>
+        ) : (
+          <>
+            {academic}
+            {students}
+            {roles}
+            {employees}
+          </>
         )}
-      </FormSectionCard>
+      </Box>
     </Box>
   );
 }

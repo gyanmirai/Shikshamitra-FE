@@ -1,0 +1,154 @@
+{
+  "id": "communication",
+  "title": "Communication",
+  "description": "Configure announcements, meetings, events, delivery channels and audience groups.",
+  "areas": [
+    {
+      "id": "meetings-events",
+      "title": "Meetings & Events",
+      "description": "Find school meetings and events by status or date, including recurring schedules."
+    },
+    {
+      "id": "setup",
+      "title": "Setup guide",
+      "description": "Review and configure Communication settings for the selected academic year."
+    }
+  ],
+  "submodules": [
+    {
+      "id": "meetings-events",
+      "area": "meetings-events",
+      "title": "Meetings & Events",
+      "actions": [
+        {
+          "id": "review-schedule-calendar",
+          "title": "Find meetings and events in the calendar",
+          "location": "Communication › Meetings & Events",
+          "access": "You need access to Communication and the selected academic year. Your organizer or invitee access determines which schedules you can see.",
+          "steps": [
+            "Open Meetings & Events and select the academic year. The page opens in List View.",
+            "Use the Board, Medium, Class and Division filters as needed, then select Calendar View beside the filters.",
+            "Leave All selected to see meetings and events across statuses, or select a status to narrow the visible occurrences.",
+            "Use the calendar navigation or choose Month, Week, Day or Agenda to review the required dates. Recurring schedules appear on each applicable date.",
+            "Select a meeting or event to open the details for that occurrence.",
+            "Select List View to return to the table with the selected academic filters. Undated drafts can be found in the Draft tab of the list."
+          ],
+          "result": "You can review scheduled dates and recurring occurrences and switch between calendar and list views within the same workspace.",
+          "help": "If a record is missing, check the academic year, academic filters, status and visible dates. If the calendar could not load, use Retry.",
+          "statusGuide": {
+            "title": "Schedule statuses",
+            "entries": [
+              {
+                "label": "Draft",
+                "meaning": "A saved meeting or event that has not been scheduled.",
+                "next": "An authorized organizer can edit or delete the draft."
+              },
+              {
+                "label": "Scheduled",
+                "meaning": "The meeting or event occurrence is scheduled in the future.",
+                "next": "An authorized organizer can edit or cancel the schedule."
+              },
+              {
+                "label": "Ongoing",
+                "meaning": "The occurrence is in progress.",
+                "next": "Open its details to review the schedule."
+              },
+              {
+                "label": "Completed",
+                "meaning": "The occurrence has ended.",
+                "next": "Open its details. Authorized organizers can upload photos for completed events where available."
+              },
+              {
+                "label": "Cancelled",
+                "meaning": "The schedule or occurrence has been cancelled.",
+                "next": "Review its details if needed."
+              }
+            ]
+          },
+          "sources": [
+            "src/constants/comminication-menu.ts",
+            "src/app/(auth-route)/communication/meetings/page.tsx",
+            "src/screens/communication/meetings/",
+            "src/redux/communication/schoolScheduleApi.ts",
+            "src/components/calender/"
+          ]
+        },
+        {
+          "id": "manage-calendar-occurrence",
+          "title": "Edit or cancel a meeting or event from the calendar",
+          "location": "Communication › Meetings & Events › Calendar View",
+          "access": "The schedule action must be available to you as an organizer with management access. Edit and delete or cancel are available for eligible Draft and Scheduled records.",
+          "steps": [
+            "Open Calendar View and navigate to the date of the meeting or event.",
+            "Use the Edit action to open the main schedule form. For a repeating schedule, review or update its repeat pattern and save changes to the series.",
+            "Use Delete draft to remove an unfinished draft, or Cancel schedule to cancel a scheduled meeting or event.",
+            "For a repeating schedule, choose This occurrence, This and following, or Entire series as appropriate. Review the occurrence and confirm the cancellation."
+          ],
+          "result": "The calendar and list refresh to reflect the updated schedule and its applicable occurrences or the selected cancellation.",
+          "help": "If an action is unavailable, review the schedule status and your access. For cancellation, check the selected date and recurrence scope before confirming.",
+          "sources": [
+            "src/screens/communication/meetings/",
+            "src/redux/communication/schoolScheduleApi.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "setup",
+      "area": "setup",
+      "title": "Setup guide",
+      "actions": [
+        {
+          "id": "configure-communication",
+          "title": "Configure Communication and review setup",
+          "location": "Communication › Setup guide",
+          "access": "Communication and Settings visibility plus View access to at least one guide setting. Each setting uses its existing management permissions.",
+          "steps": [
+            "Open Setup guide after Settings and select the academic year.",
+            "In Communication Settings, choose Announcement Type, Event Type and Meeting Type under the active stage. On smaller screens, use the Setup step selector and settings tabs. Add or update the types your school uses and select a default where appropriate.",
+            "Open Notification Channels, select the available channels and choose Save.",
+            "Use Save & continue to advance, or Do this later to record a deferred setting.",
+            "In Group Management, create or review audience groups for the selected year.",
+            "Open Review & Finish, review settings needing attention and choose Finish review. Use Save & exit to return to Communication."
+          ],
+          "result": "Settings are saved through their existing forms. The guide remembers progress for the selected year. The review shows configuration presence for the settings you can view.",
+          "help": "Use Refresh checks to retry an unavailable check. If guide progress changed elsewhere, choose Reload saved progress. Save or close an open editor before moving to another step.",
+          "statusGuide": {
+            "title": "Setup checks",
+            "entries": [
+              {
+                "label": "Active configuration available",
+                "meaning": "The setting has an active record, an enabled notification channel or an audience group for the selected year.",
+                "next": "Review whether the available configuration meets your school's needs."
+              },
+              {
+                "label": "Configuration needed",
+                "meaning": "The setting has no active configuration.",
+                "next": "Open the setting and add the necessary records or channels."
+              },
+              {
+                "label": "Deferred · configuration needed",
+                "meaning": "You chose Do this later while the setting still needs configuration.",
+                "next": "Return to the setting when ready."
+              },
+              {
+                "label": "Check unavailable",
+                "meaning": "The latest configuration check could not be refreshed.",
+                "next": "Choose Refresh checks."
+              }
+            ]
+          },
+          "sources": [
+            "src/constants/comminication-menu.ts",
+            "src/app/communication/setup/page.tsx",
+            "src/screens/communication/setup/",
+            "src/redux/communication/setup/communicationSetupApi.ts",
+            "src/screens/communication/settings/CommunicationSetting/",
+            "src/screens/communication/settings/NotificationChannels/",
+            "src/screens/calendar/GroupManagement/"
+          ]
+        }
+      ]
+    }
+  ]
+}

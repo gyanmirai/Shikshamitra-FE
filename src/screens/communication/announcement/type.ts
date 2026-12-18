@@ -46,6 +46,7 @@ export interface ISchoolWiseAnnouncement {
   createdOn: Dayjs | string | null;
   status: AnnouncementStatus;
   canEdit?: boolean;
+  canManage?: boolean;
   type: IAnnouncementType[];
   durationUnit?: string;
   duration: string | number;
@@ -89,5 +90,6 @@ export interface ISchoolWiseAnnouncementFormValues {
 export interface ISchoolWiseAnnouncementFormProps {
   initialValues: ISchoolWiseAnnouncement | null;
   isEdit?: boolean;
+  canPublish?: boolean;
   onClose: (result: { announcementStatus: string } | null, isSubmit: boolean) => void;
 }

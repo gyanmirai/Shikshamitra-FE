@@ -1,24 +1,28 @@
 import type { IParams } from 'src/components/customizabaleTable/types';
-import { serializeCommunicationColumnFilters } from 'src/redux/communication/communicationColumnFilters';
+import type {
+  ISchoolWiseAnnouncement,
+  AnnouncementChannelFormat,
+} from 'src/screens/communication/announcement/type';
 import type {
   AnnouncementAutoAudience,
   AnnouncementAudienceMode,
 } from 'src/screens/communication/announcement/audienceSelection';
-import type { CommunicationEmailReach, CommunicationAcademicScope } from '../communicationTypes';
 
 import { communicationType } from 'src/redux/tagTypes';
 import { priorityBadgeColors } from 'src/utils/communication-priority-colors';
 import { AnnouncementStatus } from 'src/enums/communication_announcement_status_type';
+import { serializeCommunicationColumnFilters } from 'src/redux/communication/communicationColumnFilters';
 import { announcementPriorityOptions } from 'src/screens/communication/announcement/announcementPriority';
 
 import { communicationApi } from '../communicationApi';
-import { channelLabel, toChannelValue, importanceValue } from '../communicationMappers';
 import { CommunicationCampaignStatus } from '../communicationTypes';
+import { channelLabel, toChannelValue, importanceValue } from '../communicationMappers';
 
 import type {
-  AnnouncementChannelFormat,
-  ISchoolWiseAnnouncement,
-} from 'src/screens/communication/announcement/type';
+  CommunicationEmailReach,
+  CommunicationCampaignDto,
+  CommunicationAcademicScope,
+} from '../communicationTypes';
 
 export type AnnouncementWorklistQuery = {
   academicYearId: string;
@@ -39,6 +43,8 @@ export type AnnouncementWorklist = {
 const announcementStatusByName = {
   Draft: AnnouncementStatus.Draft,
   Scheduled: AnnouncementStatus.Scheduled,
+  Sending: AnnouncementStatus.Sending,
+  Failed: AnnouncementStatus.Failed,
   Delivered: AnnouncementStatus.Delivered,
   Completed: AnnouncementStatus.Completed,
   Deleted: AnnouncementStatus.Deleted,
@@ -59,11 +65,13 @@ function mapCampaignStatusToAnnouncementStatus(
 
   switch (campaignStatus) {
     case CommunicationCampaignStatus.Scheduled:
+      return AnnouncementStatus.Scheduled;
     case CommunicationCampaignStatus.Queued:
     case CommunicationCampaignStatus.Sending:
     case CommunicationCampaignStatus.PartiallyFailed:
+      return AnnouncementStatus.Sending;
     case CommunicationCampaignStatus.Failed:
-      return AnnouncementStatus.Scheduled;
+      return AnnouncementStatus.Failed;
     default:
       return AnnouncementStatus.Draft;
   }
@@ -119,6 +127,7 @@ const mapCampaignToAnnouncement = (campaign: any) => {
     createdOn: campaign.creationTime,
     status,
     canEdit: campaign.canEditAnnouncement ?? status === AnnouncementStatus.Draft,
+    canManage: campaign.canManageAnnouncement,
     active: status,
     type: campaign.announcementTypeId
       ? [
@@ -185,6 +194,7 @@ interface AnnouncementFormatPreviewRequest {
   linkUrl?: string;
   startDate: string | null;
   endDate: string | null;
+  hasDocuments?: boolean;
 }
 
 export const schoolWiseAnnouncementApi = communicationApi.injectEndpoints({
@@ -310,7 +320,10 @@ export const schoolWiseAnnouncementApi = communicationApi.injectEndpoints({
       invalidatesTags: (_result, error) =>
         error ? [] : [communicationType.schoolWiseAnnouncement],
     }),
-    getAnnouncementById: builder.query({
+    getAnnouncementById: builder.query<
+      CommunicationCampaignDto,
+      { id: string; academicYearId: string; academicMediumId?: string }
+    >({
       query: ({ academicYearId, academicMediumId, id }) => ({
         url: `/announcements/${id}`,
         method: 'GET',

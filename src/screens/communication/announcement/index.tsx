@@ -8,9 +8,11 @@ import { useSelector } from 'react-redux';
 import { Box, Card } from '@mui/material';
 import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { skipToken } from '@reduxjs/toolkit/query';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { communicationPaths } from 'src/constants/comminication-menu';
+import { communicationPaths, communicationPermissions } from 'src/constants/comminication-menu';
 import { AnnouncementStatusOptions } from 'src/enums/communication_announcement_status_type';
+import { useGetAnnouncementByIdQuery } from 'src/redux/communication/announcement/schoolWiseAnnouncement';
 
 import AnnouncementForm from './components/AnnouncementForm';
 import AnnouncementTable from './components/announcementTable';
@@ -28,14 +30,12 @@ const AnnouncementWorkspace = ({
 }) => {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const canCreate = useSelector((state: RootState) =>
-    hasGrantedPermission(state.auth.permissions, 'Communication.Announcements.Add')
-  );
-  const canDelete = useSelector((state: RootState) =>
-    hasGrantedPermission(state.auth.permissions, 'Communication.Announcements.Delete')
-  );
+  const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const canAdd = hasGrantedPermission(permissions, communicationPermissions.announcementAdd);
+  const canPublish = hasGrantedPermission(permissions, communicationPermissions.announcementSend);
+  const canDelete = hasGrantedPermission(permissions, communicationPermissions.announcementDelete);
   const [criteria, setCriteria] = useState<Omit<AnnouncementWorklistQuery, 'academicYearId'>>({
-    status: 'Draft',
+    status: canAdd ? 'Draft' : 'Delivered',
     scope: {},
     skipCount: 0,
     maxResultCount: 10,
@@ -45,9 +45,15 @@ const AnnouncementWorkspace = ({
   const requestedCreate = searchParams.get('create') === '1';
   useEffect(() => {
     if (!requestedCreate || !academicYearId) return;
-    if (canCreate) handleCreate();
+    if (canAdd) handleCreate();
     router.replace(communicationPaths.announcements, { scroll: false });
-  }, [requestedCreate, academicYearId, canCreate, handleCreate, router]);
+  }, [requestedCreate, academicYearId, canAdd, handleCreate, router]);
+  const announcementDetail = useGetAnnouncementByIdQuery(
+    dialogs.viewDialog.value && state.viewAnnouncement && academicYearId
+      ? { id: state.viewAnnouncement.id, academicYearId }
+      : skipToken,
+    { refetchOnMountOrArgChange: true, pollingInterval: 15_000, skipPollingIfUnfocused: true }
+  );
   const totalCount = state.announcementData?.totalCount;
   const { skipCount, maxResultCount } = criteria;
   useEffect(() => {
@@ -59,17 +65,18 @@ const AnnouncementWorkspace = ({
   return (
     <Box sx={{ height: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
       <AnnouncementBreadcrumbs
-        open={state.open}
+        open={state.open && canAdd}
         editingAnnouncement={state.editingAnnouncement}
         onBackToDashboard={handlers.handleBackToDashboard}
         onCloseDialog={handlers.handleCloseDialog}
       />
 
-      {state.open ? (
+      {state.open && canAdd ? (
         <Card sx={{ flex: 1, minHeight: 0 }}>
           <AnnouncementForm
             initialValues={state.editingAnnouncement}
             isEdit={!!state.editingAnnouncement}
+            canPublish={canPublish}
             onClose={(result, saved) => {
               if (
                 saved &&
@@ -96,7 +103,9 @@ const AnnouncementWorkspace = ({
           isLoading={state.isLoading}
           error={state.announcementError}
           onRetry={handlers.refetchAnnouncements}
-          onCreate={academicYearId && canCreate ? handleCreate : undefined}
+          onCreate={academicYearId && canAdd ? handleCreate : undefined}
+          canEdit={canAdd}
+          canPublish={canPublish}
           onEdit={handlers.handleEdit}
           canDelete={canDelete}
           onDelete={handlers.handleDeleteClick}
@@ -110,6 +119,10 @@ const AnnouncementWorkspace = ({
         open={dialogs.viewDialog.value}
         announcement={state.viewAnnouncement}
         academicYearName={academicYearName}
+        receiptSummary={announcementDetail.currentData?.announcementReceiptSummary}
+        receiptsLoading={announcementDetail.isFetching && !announcementDetail.currentData}
+        receiptsError={announcementDetail.isError}
+        onRetryReceipts={() => announcementDetail.refetch()}
         onClose={handlers.handleViewBack}
       />
       <AnnouncementActionDialogs

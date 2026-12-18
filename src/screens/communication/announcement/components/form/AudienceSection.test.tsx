@@ -23,6 +23,21 @@ vi.mock('src/redux/board/boardApi', () => ({
   }),
 }));
 
+vi.mock('src/redux/role/roleApi', () => ({
+  useGetRolesQuery: () => ({
+    currentData: {
+      items: [
+        { id: 'admin-role', name: 'Admin' },
+        { id: 'principal-role', name: 'Principal' },
+        { id: 'teacher-role', name: 'Teacher' },
+      ],
+    },
+    isFetching: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+}));
+
 vi.mock('src/redux/communication/academic-audience-api', () => ({
   useGetCommunicationGroupAudienceQuery: () => ({
     currentData: { items: [{ id: 'group', name: 'Morning shift' }] },
@@ -30,6 +45,35 @@ vi.mock('src/redux/communication/academic-audience-api', () => ({
 }));
 
 describe('announcement audience section', () => {
+  it('loads staff role choices from the shared roles API with All first', async () => {
+    render(
+      <Formik
+        initialValues={{
+          audience: [],
+          audienceMode: 'AutoGroup',
+          autoGroup: { ...createAutoAudience(), roles: ['Staff'] },
+        }}
+        onSubmit={vi.fn()}
+      >
+        {({ values }) => (
+          <>
+            <AudienceSection academicYearId="year-id" />
+            <output>{values.autoGroup?.staffRoleIds.join(',') || 'all roles'}</output>
+          </>
+        )}
+      </Formik>
+    );
+
+    const staffRoles = screen.getByRole('combobox', { name: 'Staff roles' });
+    fireEvent.keyDown(staffRoles, { key: 'ArrowDown' });
+    expect(await screen.findByRole('option', { name: 'All roles' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Admin' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Principal' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Teacher' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('option', { name: 'Teacher' }));
+    expect(screen.getByText('teacher-role')).toBeInTheDocument();
+  });
+
   it('opens with audience modes and only shows the controls for the selected mode', () => {
     render(
       <Formik initialValues={{ audience: [], audienceMode: null }} onSubmit={vi.fn()}>

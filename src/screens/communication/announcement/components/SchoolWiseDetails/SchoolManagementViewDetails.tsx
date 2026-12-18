@@ -1,5 +1,7 @@
 'use client';
 
+import type { AnnouncementReceiptSummary } from 'src/redux/communication/communicationTypes';
+
 import { useId } from 'react';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
@@ -7,7 +9,7 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Scrollbar } from 'src/components/scrollbar';
 import FileUploader from 'src/components/custom-upload';
 import { sanitizeHtml } from 'src/utils/sanitize-html';
-import { Box, Drawer, Stack, IconButton, Typography } from '@mui/material';
+import { Box, Stack, Button, Drawer, Skeleton, IconButton, Typography } from '@mui/material';
 import { DetailField, DetailGrid, DetailSection } from 'src/components/detail-view';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import { CompactHeaderHelpContext } from 'src/components/custom-tooltip/header-help-spacing';
@@ -25,6 +27,10 @@ import type { ISchoolWiseAnnouncement } from '../../type';
 interface Props {
   announcement: ISchoolWiseAnnouncement | null;
   academicYearName?: string;
+  receiptSummary?: AnnouncementReceiptSummary | null;
+  receiptsLoading?: boolean;
+  receiptsError?: boolean;
+  onRetryReceipts?: () => void;
   open: boolean;
   onClose: () => void;
 }
@@ -32,6 +38,10 @@ interface Props {
 export default function SchoolManagementViewDetails({
   announcement,
   academicYearName,
+  receiptSummary,
+  receiptsLoading,
+  receiptsError,
+  onRetryReceipts,
   open,
   onClose,
 }: Props) {
@@ -46,6 +56,31 @@ export default function SchoolManagementViewDetails({
     announcement.audienceMode === 'AutoGroup'
       ? announcement.autoGroup?.roles.join(', ')
       : announcement.audience.map(({ label }) => label).join(', ');
+  const inAppSelected = announcement.notification_preferences.includes('In-App');
+  const emailSelected = announcement.notification_preferences.includes('Email');
+  const receiptFields = [
+    { label: 'Total recipients', value: receiptSummary?.recipientCount },
+    {
+      label: 'In-app notifications sent',
+      value: receiptSummary?.inAppSentCount,
+      secondary: inAppSelected ? undefined : 'Channel not selected',
+    },
+    {
+      label: 'Emails sent',
+      value: receiptSummary?.emailSentCount,
+      secondary: emailSelected ? undefined : 'Channel not selected',
+    },
+    {
+      label: 'Read receipts',
+      value: receiptSummary?.readCount,
+      secondary: inAppSelected ? undefined : 'In-app tracking unavailable',
+    },
+    {
+      label: 'Acknowledgements received',
+      value: receiptSummary?.acknowledgedCount,
+      secondary: announcement.isAllowAcknoledgement ? undefined : 'Acknowledgement not required',
+    },
+  ];
   const attachments = announcement.attachments?.length
     ? announcement.attachments.map((file) => ({
         filePath: file.url,
@@ -146,11 +181,6 @@ export default function SchoolManagementViewDetails({
                   labelAppearance="standard"
                 />
                 <DetailField
-                  label="Require acknowledgement"
-                  value={announcement.isAllowAcknoledgement ? 'Yes' : 'No'}
-                  labelAppearance="standard"
-                />
-                <DetailField
                   label="Publish date and time"
                   value={formatAnnouncementDateTime(announcement.startDate)}
                   labelAppearance="standard"
@@ -161,6 +191,36 @@ export default function SchoolManagementViewDetails({
                   labelAppearance="standard"
                 />
               </DetailGrid>
+            </DetailSection>
+            <DetailSection
+              title="Delivery and Receipts"
+              icon={GlobalIcons.sendNotification}
+              helpText="Total recipients are recorded at publication. In-app counts are unique recipient accounts, and email counts are unique addresses with confirmed sends. Read and acknowledgement receipts come from the in-app inbox."
+            >
+              {receiptsError || (!receiptsLoading && !receiptSummary) ? (
+                <Stack direction="row" alignItems="center" spacing={1}>
+                  <Typography variant="body2" color="text.secondary">
+                    Receipt counts are unavailable.
+                  </Typography>
+                  {onRetryReceipts && (
+                    <Button size="small" onClick={onRetryReceipts}>
+                      Retry
+                    </Button>
+                  )}
+                </Stack>
+              ) : (
+                <DetailGrid>
+                  {receiptFields.map(({ label, value, secondary }) => (
+                    <DetailField
+                      key={label}
+                      label={label}
+                      value={receiptsLoading ? <Skeleton width={36} /> : value}
+                      secondary={secondary}
+                      labelAppearance="standard"
+                    />
+                  ))}
+                </DetailGrid>
+              )}
             </DetailSection>
             <DetailSection
               title="Message"

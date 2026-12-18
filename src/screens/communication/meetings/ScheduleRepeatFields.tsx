@@ -10,7 +10,6 @@ import { useRef, useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
-import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import {
   Grid,
@@ -21,11 +20,12 @@ import {
   FormLabel,
   Typography,
   IconButton,
-  Tooltip,
   RadioGroup,
   FormControl,
   ToggleButton,
-  DialogActions,
+  Popover,
+  Divider,
+  Box,
   FormControlLabel,
   ToggleButtonGroup,
 } from '@mui/material';
@@ -160,7 +160,11 @@ function monthChoices(frequency: 'Monthly' | 'Yearly', start?: Date) {
   return { day: `On ${day}`, weekday: `${weekday} of ${month}` };
 }
 
-type RepeatSettings = { mode: Exclude<RepeatMode, 'None'>; rule: RepeatRule };
+type RepeatSettings = {
+  mode: Exclude<RepeatMode, 'None'>;
+  rule: RepeatRule;
+  anchorEl: HTMLElement;
+};
 type RepeatDates = { date?: string; range?: ScheduleDateRange; minDate?: string };
 
 function earliestRepeatEnd({ date, range, minDate }: RepeatDates) {
@@ -210,18 +214,78 @@ function repeatSummary(rule: RepeatRule, date?: string) {
   return summary;
 }
 
-function RepeatSettingsDialog({
-  settings: { mode, rule },
+export function formatRepeatDescription(
+  rule: RepeatRule | null,
+  date?: string,
+  startTime?: string,
+  endTime?: string
+) {
+  if (!rule || !date || date === invalidScheduleDate) return undefined;
+  const parsedDate = new Date(`${date.slice(0, 10)}T12:00:00Z`);
+  const dateLabel = new Intl.DateTimeFormat(undefined, {
+    weekday: 'short',
+    month: 'numeric',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(parsedDate);
+  const formatTime = (time?: string) =>
+    time
+      ? new Date(`2000-01-01T${time}:00`).toLocaleTimeString(undefined, {
+          hour: 'numeric',
+          minute: '2-digit',
+        })
+      : undefined;
+  const timeRange = [formatTime(startTime), formatTime(endTime)].filter(Boolean).join(' to ');
+  const patternSummary = repeatSummary(rule, date).split(' · ')[0];
+  const pattern =
+    rule.frequency === 'Daily'
+      ? rule.interval > 1
+        ? `every ${rule.interval} days`
+        : 'every day'
+      : rule.frequency === 'Weekdays'
+        ? 'every weekday'
+        : rule.frequency === 'Weekly'
+          ? `${rule.interval > 1 ? `every ${rule.interval} weeks` : 'every week'}${patternSummary.includes(' on ') ? patternSummary.slice(patternSummary.indexOf(' on ')) : ''}`
+          : rule.frequency === 'Monthly'
+            ? `${rule.interval > 1 ? `every ${rule.interval} months` : 'every month'}${patternSummary.startsWith('Monthly ') ? patternSummary.slice('Monthly'.length) : ''}`
+            : `${rule.interval > 1 ? `every ${rule.interval} years` : 'every year'}${patternSummary.startsWith('Yearly ') ? patternSummary.slice('Yearly'.length) : ''}`;
+  const ending =
+    rule.endMode === 'OnDate' && rule.until
+      ? ` until ${new Intl.DateTimeFormat(undefined, {
+          month: 'numeric',
+          day: 'numeric',
+          year: 'numeric',
+          timeZone: 'UTC',
+        }).format(new Date(`${rule.until.slice(0, 10)}T12:00:00Z`))}`
+      : rule.endMode === 'After' && rule.count
+        ? ` for ${rule.count} ${rule.count === 1 ? 'occurrence' : 'occurrences'}`
+        : rule.endMode === 'Never'
+          ? ''
+          : ' until the end of the academic year';
+  return `Occurs ${pattern}${timeRange ? ` from ${timeRange}` : ''} effective ${dateLabel}${ending}`;
+}
+
+function RepeatSettingsPopover({
+  settings,
+  enabled,
   dates,
   onClose,
+  onEnable,
+  onDisable,
   onSave,
 }: {
   settings: RepeatSettings;
+  enabled: boolean;
   dates: RepeatDates;
   onClose: () => void;
+  onEnable: () => void;
+  onDisable: () => void;
   onSave: (rule: RepeatRule, mode: RepeatMode) => void;
 }) {
-  const custom = mode === 'Custom';
+  const { mode, rule } = settings;
+  const [currentMode, setCurrentMode] = useState(mode);
+  const custom = currentMode === 'Custom';
   const [discard, setDiscard] = useState(false);
   const formik = useFormik({
     initialValues: rule,
@@ -250,7 +314,7 @@ function RepeatSettingsDialog({
             .max(400, 'Enter 400 or less.'),
       }),
     }),
-    onSubmit: (values) => onSave(values, mode),
+    onSubmit: (values) => onSave(values, currentMode),
   });
   const {
     values,
@@ -322,172 +386,265 @@ function RepeatSettingsDialog({
 
   return (
     <>
-      <CustomDialog
+      <Popover
         open
-        maxWidth="sm"
-        title="Repeat Settings"
-        titleInfo="Set how often the meeting repeats and when the series ends."
-        handleClose={requestClose}
-        closeButtonLabel="Close repeat settings"
-        guardUnsavedChanges={false}
-        formProps={{
-          noValidate: true,
-          onSubmit: (event) => {
-            event.preventDefault();
-            formik.submitForm();
+        anchorEl={settings.anchorEl}
+        onClose={requestClose}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+        slotProps={{
+          paper: {
+            sx: {
+              width: { xs: 'calc(100vw - 32px)', sm: 480 },
+              maxWidth: 'calc(100vw - 32px)',
+              maxHeight: 'min(76vh, 680px)',
+              overflow: 'auto',
+              borderRadius: 2,
+            },
           },
         }}
       >
-        <DialogScrollContent>
-          <FormSectionCard
-            title="Repeat Pattern"
-            icon={GlobalIcons.calendar}
-            descriptionTooltip="The meeting date is used as the starting point for the repeat pattern."
+        <Box
+          component="form"
+          role="dialog"
+          aria-label="Repeat Settings"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            formik.submitForm();
+          }}
+        >
+          <Stack
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+            sx={{ px: 2, pt: 1.75, pb: 1 }}
           >
-            <Grid container spacing={2}>
-              {custom && (
+            <Box>
+              <Typography variant="subtitle1" fontWeight={600}>
+                Repeat meeting
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Choose how often this meeting repeats.
+              </Typography>
+            </Box>
+            <IconButton
+              type="button"
+              size="small"
+              aria-label="Close repeat settings"
+              onClick={requestClose}
+            >
+              <Iconify icon={GlobalIcons.cancel} width={18} />
+            </IconButton>
+          </Stack>
+          <Divider />
+          <Box sx={{ p: 2 }}>
+            <FormSectionCard
+              title="Repeat Pattern"
+              icon={GlobalIcons.calendar}
+              descriptionTooltip="The meeting date is used as the starting point for the repeat pattern."
+            >
+              <Grid container spacing={2}>
                 <Grid size={column}>
-                  {select('frequency', 'Frequency', frequencies, (next) =>
+                  <CustomSelect
+                    size="small"
+                    fullWidth
+                    label="Repeat"
+                    value={enabled ? 'Repeat' : 'None'}
+                    options={repeatOptions}
+                    onChange={(selected) => {
+                      if (selected === 'Repeat') onEnable();
+                      else onDisable();
+                    }}
+                  />
+                </Grid>
+                <Grid size={column}>
+                  <ShakingTextField error={false}>
+                    <CustomSelect
+                      id="schedule-repeatFrequency"
+                      size="small"
+                      fullWidth
+                      required
+                      label="Repeat frequency"
+                      value={currentMode}
+                      options={[...frequencies, { value: 'Custom', label: 'Custom' }]}
+                      disabled={!enabled}
+                      onChange={(selected) => {
+                        const nextMode = selected as RepeatSettings['mode'];
+                        const nextFrequency: Frequency =
+                          nextMode === 'Custom' ? 'Weekly' : (nextMode as Frequency);
+                        setCurrentMode(nextMode);
+                        setValues({
+                          ...defaultRepeat(nextFrequency, dates.date),
+                          endMode: values.endMode,
+                          until: values.until,
+                          count: values.count,
+                        });
+                      }}
+                    />
+                  </ShakingTextField>
+                </Grid>
+                {custom && (
+                  <Grid size={column}>
+                    {select('frequency', 'Frequency', frequencies, (next) =>
+                      setValues({
+                        ...defaultRepeat(next as Frequency, dates.date),
+                        endMode: values.endMode,
+                        until: values.until,
+                        count: values.count,
+                      })
+                    )}
+                  </Grid>
+                )}
+                {frequency !== 'Weekdays' && (frequency !== 'Yearly' || custom) && (
+                  <Grid size={column}>
+                    {numberField('interval', `Repeat every (${intervalUnits[frequency]})`, 99)}
+                  </Grid>
+                )}
+                {frequency === 'Weekly' && (
+                  <Grid size={12}>
+                    <ShakingTextField error={false}>
+                      <FormControl required component="fieldset">
+                        <FormLabel component="legend">Repeat on</FormLabel>
+                        <ToggleButtonGroup
+                          value={values.days}
+                          onChange={(_, days: number[]) => {
+                            if (days.length) setFieldValue('days', days);
+                          }}
+                          size="small"
+                          aria-label="Repeat on"
+                          sx={{ flexWrap: 'wrap' }}
+                        >
+                          {weekdayOrder.map((day) => (
+                            <ToggleButton
+                              key={day}
+                              value={day}
+                              aria-label={weekdays[day]}
+                              sx={{
+                                width: 40,
+                                height: 40,
+                                minWidth: 40,
+                                p: 0,
+                                borderRadius: '50% !important',
+                                border: '1px solid',
+                                borderColor: 'divider',
+                                '&.Mui-selected': {
+                                  borderColor: 'primary.main',
+                                },
+                              }}
+                            >
+                              {weekdays[day].slice(0, 1)}
+                            </ToggleButton>
+                          ))}
+                        </ToggleButtonGroup>
+                      </FormControl>
+                    </ShakingTextField>
+                  </Grid>
+                )}
+                {patternOptions && !custom && (
+                  <Grid size={12}>
+                    <ShakingTextField error={false}>
+                      <FormControl required component="fieldset">
+                        <FormLabel component="legend" id="schedule-month-pattern-label">
+                          Repeat on
+                        </FormLabel>
+                        <RadioGroup
+                          aria-labelledby="schedule-month-pattern-label"
+                          aria-required="true"
+                          value={values.monthPattern}
+                          onChange={(_, pattern) =>
+                            setValues({
+                              ...values,
+                              ...(start ? startPattern(start) : {}),
+                              monthPattern: pattern as RepeatRule['monthPattern'],
+                            })
+                          }
+                        >
+                          <FormControlLabel
+                            value="Date"
+                            control={<Radio size="small" />}
+                            label={patternOptions.day}
+                          />
+                          <FormControlLabel
+                            value="Weekday"
+                            control={<Radio size="small" />}
+                            label={patternOptions.weekday}
+                          />
+                        </RadioGroup>
+                      </FormControl>
+                    </ShakingTextField>
+                  </Grid>
+                )}
+                {patternOptions && custom && (
+                  <>
+                    <Grid size={column}>{select('monthPattern', 'Repeat on', monthPatterns)}</Grid>
+                    {values.monthPattern === 'Weekday' && (
+                      <>
+                        <Grid size={column}>
+                          {select('ordinal', 'Week of month', ordinalOptions)}
+                        </Grid>
+                        <Grid size={column}>{select('weekday', 'Weekday', weekdayOptions)}</Grid>
+                      </>
+                    )}
+                  </>
+                )}
+                <Grid size={column}>
+                  {select('endMode', 'Repeat ends', repeatEndOptions, (endMode) =>
                     setValues({
-                      ...defaultRepeat(next as Frequency, dates.date),
-                      endMode: values.endMode,
-                      until: values.until,
-                      count: values.count,
+                      ...values,
+                      endMode: endMode as RepeatRule['endMode'],
+                      until: endMode === 'OnDate' ? values.until : undefined,
+                      count: endMode === 'After' ? values.count : undefined,
                     })
                   )}
                 </Grid>
-              )}
-              {frequency !== 'Weekdays' && (frequency !== 'Yearly' || custom) && (
-                <Grid size={column}>
-                  {numberField('interval', `Repeat every (${intervalUnits[frequency]})`, 99)}
-                </Grid>
-              )}
-              {frequency === 'Weekly' && (
-                <Grid size={12}>
-                  <ShakingTextField error={false}>
-                    <FormControl required component="fieldset">
-                      <FormLabel component="legend">Repeat on</FormLabel>
-                      <ToggleButtonGroup
-                        value={values.days}
-                        onChange={(_, days: number[]) => {
-                          if (days.length) setFieldValue('days', days);
-                        }}
-                        size="small"
-                        aria-label="Repeat on"
-                        sx={{ flexWrap: 'wrap' }}
-                      >
-                        {weekdayOrder.map((day) => (
-                          <ToggleButton key={day} value={day} aria-label={weekdays[day]}>
-                            {weekdays[day].slice(0, 3)}
-                          </ToggleButton>
-                        ))}
-                      </ToggleButtonGroup>
-                    </FormControl>
-                  </ShakingTextField>
-                </Grid>
-              )}
-              {patternOptions && !custom && (
-                <Grid size={12}>
-                  <ShakingTextField error={false}>
-                    <FormControl required component="fieldset">
-                      <FormLabel component="legend" id="schedule-month-pattern-label">
-                        Repeat on
-                      </FormLabel>
-                      <RadioGroup
-                        aria-labelledby="schedule-month-pattern-label"
-                        aria-required="true"
-                        value={values.monthPattern}
-                        onChange={(_, pattern) =>
-                          setValues({
-                            ...values,
-                            ...(start ? startPattern(start) : {}),
-                            monthPattern: pattern as RepeatRule['monthPattern'],
-                          })
-                        }
-                      >
-                        <FormControlLabel
-                          value="Date"
-                          control={<Radio size="small" />}
-                          label={patternOptions.day}
-                        />
-                        <FormControlLabel
-                          value="Weekday"
-                          control={<Radio size="small" />}
-                          label={patternOptions.weekday}
-                        />
-                      </RadioGroup>
-                    </FormControl>
-                  </ShakingTextField>
-                </Grid>
-              )}
-              {patternOptions && custom && (
-                <>
-                  <Grid size={column}>{select('monthPattern', 'Repeat on', monthPatterns)}</Grid>
-                  {values.monthPattern === 'Weekday' && (
-                    <>
-                      <Grid size={column}>
-                        {select('ordinal', 'Week of month', ordinalOptions)}
-                      </Grid>
-                      <Grid size={column}>{select('weekday', 'Weekday', weekdayOptions)}</Grid>
-                    </>
-                  )}
-                </>
-              )}
-              <Grid size={column}>
-                {select('endMode', 'Repeat ends', repeatEndOptions, (endMode) =>
-                  setValues({
-                    ...values,
-                    endMode: endMode as RepeatRule['endMode'],
-                    until: endMode === 'OnDate' ? values.until : undefined,
-                    count: endMode === 'After' ? values.count : undefined,
-                  })
+                {values.endMode === 'OnDate' && (
+                  <Grid size={column}>
+                    <ScheduleDateField
+                      id="schedule-repeat-until"
+                      label="Last date"
+                      dateOnly
+                      range={dates.range}
+                      minDate={earliestRepeatEnd(dates)}
+                      value={values.until?.slice(0, 10)}
+                      error={errorFor('until')}
+                      onBlur={() => formik.setFieldTouched('until')}
+                      onChange={(until) => setFieldValue('until', until || undefined)}
+                    />
+                  </Grid>
+                )}
+                {values.endMode === 'After' && (
+                  <Grid size={column}>{numberField('count', 'Occurrences', 400)}</Grid>
                 )}
               </Grid>
-              {values.endMode === 'OnDate' && (
-                <Grid size={column}>
-                  <ScheduleDateField
-                    id="schedule-repeat-until"
-                    label="Last date"
-                    dateOnly
-                    range={dates.range}
-                    minDate={earliestRepeatEnd(dates)}
-                    value={values.until?.slice(0, 10)}
-                    error={errorFor('until')}
-                    onBlur={() => formik.setFieldTouched('until')}
-                    onChange={(until) => setFieldValue('until', until || undefined)}
-                  />
-                </Grid>
-              )}
-              {values.endMode === 'After' && (
-                <Grid size={column}>{numberField('count', 'Occurrences', 400)}</Grid>
-              )}
-            </Grid>
-          </FormSectionCard>
-        </DialogScrollContent>
-        <DialogActions sx={{ p: 2, boxShadow: 'var(--shadows-10)' }}>
-          <Button
-            type="button"
-            variant="outlined"
-            color="inherit"
-            size="small"
-            startIcon={<Iconify icon={GlobalIcons.cancel} />}
-            disabled={isSubmitting}
-            onClick={requestClose}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            variant="contained"
-            size="small"
-            loading={isSubmitting}
-            loadingPosition="start"
-            startIcon={<Iconify icon={GlobalIcons.submit} />}
-          >
-            Save
-          </Button>
-        </DialogActions>
-      </CustomDialog>
+            </FormSectionCard>
+          </Box>
+          <Divider />
+          <Stack direction="row" justifyContent="flex-end" spacing={1} sx={{ p: 1.5 }}>
+            <Button
+              type="button"
+              variant="outlined"
+              color="inherit"
+              size="small"
+              startIcon={<Iconify icon={GlobalIcons.cancel} />}
+              disabled={isSubmitting}
+              onClick={requestClose}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="contained"
+              size="small"
+              loading={isSubmitting}
+              loadingPosition="start"
+              startIcon={<Iconify icon={GlobalIcons.submit} />}
+            >
+              Save
+            </Button>
+          </Stack>
+        </Box>
+      </Popover>
       {discard && renderUnsavedConfirmation(() => setDiscard(false), onClose)}
     </>
   );
@@ -500,7 +657,9 @@ export function ScheduleRepeatFields({
   dates,
   error,
   onEnable,
+  onDisable,
   onChange,
+  disabled = false,
 }: {
   value: RepeatRule | null;
   mode: RepeatMode;
@@ -508,12 +667,15 @@ export function ScheduleRepeatFields({
   dates: RepeatDates;
   error?: string;
   onEnable: () => void;
+  onDisable: () => void;
   onChange: (rule: RepeatRule | null, mode: RepeatMode) => void;
+  disabled?: boolean;
 }) {
   const [settings, setSettings] = useState<RepeatSettings>();
-  const summary = value && repeatSummary(value, dates.date);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
-  const edit = (next: RepeatSettings['mode']) => {
+  const edit = (next: RepeatSettings['mode'], anchorEl = triggerRef.current) => {
+    if (!anchorEl) return;
     const rule =
       value && (mode === next || next === 'Custom')
         ? value
@@ -521,67 +683,42 @@ export function ScheduleRepeatFields({
             ...defaultRepeat(next === 'Custom' ? 'Weekly' : next, dates.date),
             ...(value && { endMode: value.endMode, until: value.until, count: value.count }),
           };
-    setSettings({ mode: next, rule });
+    setSettings({ mode: next, rule, anchorEl });
   };
 
   return (
     <Stack spacing={1}>
-      <Grid container spacing={2}>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <CustomSelect
-            size="small"
-            fullWidth
-            label="Repeat"
-            value={enabled ? 'Repeat' : 'None'}
-            options={repeatOptions}
-            onChange={(selected) => {
-              if (selected === 'Repeat') onEnable();
-              else onChange(null, 'None');
-            }}
-          />
-        </Grid>
-        {enabled && (
-          <Grid size={{ xs: 12, sm: 4 }}>
-            <ShakingTextField error={Boolean(error)}>
-              <CustomSelect
-                id="schedule-repeatFrequency"
-                size="small"
-                fullWidth
-                required
-                label="Repeat frequency"
-                value={mode === 'None' ? '' : mode}
-                options={[...frequencies, { value: 'Custom', label: 'Custom' }]}
-                error={Boolean(error)}
-                helperText={error}
-                onChange={(selected) => edit(selected as RepeatSettings['mode'])}
-              />
-            </ShakingTextField>
-          </Grid>
-        )}
-      </Grid>
-      {enabled && value && mode !== 'None' && summary && (
-        <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0 }}>
-          <Typography variant="body2" noWrap title={summary} aria-live="polite">
-            {summary}
-          </Typography>
-          <Tooltip title="Edit repeat">
-            <IconButton
-              type="button"
-              size="small"
-              aria-label="Edit repeat"
-              sx={{ flexShrink: 0, minWidth: { xs: 44, sm: 30 }, minHeight: { xs: 44, sm: 30 } }}
-              onClick={() => edit(mode)}
-            >
-              <Iconify icon={GlobalIcons.edit} width={16} />
-            </IconButton>
-          </Tooltip>
-        </Stack>
+      <Button
+        ref={triggerRef}
+        type="button"
+        size="small"
+        variant={enabled ? 'contained' : 'outlined'}
+        startIcon={<Iconify icon="mdi:repeat" width={18} />}
+        disabled={disabled}
+        sx={{ alignSelf: 'flex-start', minHeight: 32, px: 1.25, textTransform: 'none' }}
+        onClick={() => {
+          if (!enabled) onEnable();
+          edit(mode === 'None' ? (value?.frequency ?? 'Weekly') : mode);
+        }}
+      >
+        Recurring
+      </Button>
+      {error && (
+        <Typography variant="caption" color="error" role="alert">
+          {error}
+        </Typography>
       )}
       {settings && (
-        <RepeatSettingsDialog
+        <RepeatSettingsPopover
           settings={settings}
+          enabled={enabled}
           dates={dates}
           onClose={() => setSettings(undefined)}
+          onEnable={onEnable}
+          onDisable={() => {
+            onDisable();
+            setSettings(undefined);
+          }}
           onSave={(rule, nextMode) => {
             onChange(rule, nextMode);
             setSettings(undefined);

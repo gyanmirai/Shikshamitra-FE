@@ -16,6 +16,8 @@ export interface NotificationInboxItem {
   requiresAcknowledgement?: boolean;
   eventKey?: string | null;
   sourceType?: string | null;
+  category?: string | null;
+  announcementPriority?: 'Normal' | 'Urgent' | 'Critical' | null;
   sourceId?: string | null;
   studentId?: string | null;
   schoolDate?: string | null;

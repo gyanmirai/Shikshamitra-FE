@@ -1,5 +1,6 @@
 import type { ScheduleInput, SchedulePreview } from 'src/redux/communication/schoolScheduleApi';
 
+import { useId, useState } from 'react';
 import {
   Alert,
   Stack,
@@ -19,12 +20,16 @@ import { channelLabel } from 'src/redux/communication/communicationMappers';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { DetailGrid, DetailField, DetailSection } from 'src/components/detail-view';
 
-import { displayLocationMode } from './schedulePresentation';
-import EmailAudienceNotice from '../components/EmailAudienceNotice';
+import { displayLocationMode, scheduleSections } from './schedulePresentation';
+import { formatRepeatDescription } from './ScheduleRepeatFields';
+import ScheduleMessageContent from './ScheduleMessageContent';
+
+const unlinkedCalendarWarning = 'Some invitees have no linked account for their in-app calendar.';
 
 export default function ScheduleReviewDialog({
   form,
   preview,
+  categoryName,
   scheduled,
   saving,
   onClose,
@@ -32,12 +37,22 @@ export default function ScheduleReviewDialog({
 }: {
   form: ScheduleInput;
   preview: SchedulePreview;
+  categoryName?: string;
   scheduled: boolean;
   saving: boolean;
   onClose: () => void;
   onConfirm: () => void;
 }) {
   const { recipients, required, optional, occurrenceCount, dates, warnings, conflicts } = preview;
+  const datesId = useId();
+  const [showDates, setShowDates] = useState(false);
+  const visibleDates = showDates ? dates : dates.slice(0, 5);
+  const repeatDescription = formatRepeatDescription(
+    form.repeat,
+    form.startLocal,
+    form.allDay ? undefined : form.startLocal?.slice(11, 16),
+    form.allDay ? undefined : form.endLocal?.slice(11, 16)
+  );
   const dateFormat = new Intl.DateTimeFormat(undefined, {
     dateStyle: 'medium',
     timeZone: form.timeZone,
@@ -51,6 +66,8 @@ export default function ScheduleReviewDialog({
   const truncated = occurrenceCount !== null && occurrenceCount > dates.length;
   const confirmLabel = scheduled ? 'Save changes' : 'Schedule';
   const savingLabel = scheduled ? 'Saving changes…' : 'Scheduling…';
+  const hasMessage = Boolean(form.description || form.agenda || form.programme);
+  const hasAttachments = form.attachments.length > 0;
 
   return (
     <CustomDialog
@@ -68,81 +85,89 @@ export default function ScheduleReviewDialog({
     >
       <DialogScrollContent>
         <Stack spacing={2}>
-          <Stack spacing={0.25} sx={{ minWidth: 0 }}>
-            <Typography variant="body2" color="text.secondary">
-              {form.kind}
-            </Typography>
-            <Typography component="h2" variant="h6" sx={{ overflowWrap: 'anywhere' }}>
-              {form.title}
-            </Typography>
-          </Stack>
-
           {conflicts.map((conflict) => (
             <Alert severity="error" key={conflict}>
               {conflict}
             </Alert>
           ))}
-          {warnings.map((warning) => (
-            <Alert severity="warning" key={warning}>
-              {warning}
-            </Alert>
-          ))}
-          {preview.email && <EmailAudienceNotice {...preview.email} />}
-
-          <DetailSection
-            title="Schedule Details"
-            icon={GlobalIcons.documentIcon}
-            helpText="Audience totals are based on the people eligible to receive this schedule."
-          >
-            <DetailGrid desktopColumns={2}>
+          {warnings
+            .filter((warning) => warning !== unlinkedCalendarWarning)
+            .map((warning) => (
+              <Alert severity="warning" key={warning}>
+                {warning}
+              </Alert>
+            ))}
+          <DetailSection {...scheduleSections.basic}>
+            <DetailGrid desktopColumns={3} desktopMinWidth={480}>
+              <DetailField label="Type" value={form.kind} labelAppearance="standard" />
+              <DetailField label="Title" value={form.title} labelAppearance="standard" />
               <DetailField
-                label="Audience"
-                value={`${recipients} ${inviteeLabel}`}
-                secondary={
-                  form.kind === 'Meeting'
-                    ? `${required} required · ${optional} optional`
-                    : undefined
-                }
-              />
-              <DetailField
-                label="Occurrences"
-                value={
-                  occurrenceCount === null
-                    ? 'Open-ended series'
-                    : `${occurrenceCount} ${occurrenceLabel}`
-                }
-              />
-              <DetailField
-                label="Location"
-                value={displayLocationMode[form.locationMode]}
-                secondary={form.locationMode !== 'Online' && form.venue ? form.venue : undefined}
-              />
-              <DetailField
-                label="Delivery channels"
-                value={
-                  form.channels.length
-                    ? form.channels.map(channelLabel).join(', ')
-                    : 'Calendar entry only'
-                }
+                label={`${form.kind} type`}
+                value={categoryName || (form.category ? 'Saved type' : undefined)}
+                labelAppearance="standard"
               />
             </DetailGrid>
           </DetailSection>
 
+          <DetailSection {...scheduleSections.audience}>
+            <DetailGrid desktopColumns={2}>
+              <DetailField
+                label="Invitees"
+                value={`${recipients} ${inviteeLabel}`}
+                labelAppearance="standard"
+              />
+              {form.kind === 'Meeting' && (
+                <DetailField
+                  label="Attendance"
+                  value={`${required} required · ${optional} optional`}
+                  labelAppearance="standard"
+                />
+              )}
+            </DetailGrid>
+          </DetailSection>
+
           {dates.length > 0 && (
-            <DetailSection
-              title="Dates and Times"
-              icon={GlobalIcons.calendar}
-              helpText="These are the dates and times invitees will see."
-              contentSpacing={1}
-            >
-              {(truncated || occurrenceCount === null) && (
-                <Typography variant="body2" color="text.secondary">
-                  {truncated
-                    ? `Showing the first ${dates.length} of ${occurrenceCount} occurrences.`
-                    : `Showing the first ${dates.length} occurrences.`}
+            <DetailSection {...scheduleSections.time}>
+              <DetailGrid desktopColumns={2}>
+                <DetailField
+                  label="Occurrences"
+                  labelAppearance="standard"
+                  value={
+                    occurrenceCount === null
+                      ? 'Open-ended series'
+                      : `${occurrenceCount} ${occurrenceLabel}`
+                  }
+                />
+                <DetailField label="Time zone" labelAppearance="standard" value={form.timeZone} />
+              </DetailGrid>
+              {repeatDescription && (
+                <Typography variant="body2" color="text.primary" sx={{ fontWeight: 600 }}>
+                  {repeatDescription}
                 </Typography>
               )}
+              {(dates.length > visibleDates.length || truncated || occurrenceCount === null) && (
+                <Typography variant="body2" color="text.secondary">
+                  {occurrenceCount !== null
+                    ? `Showing the first ${visibleDates.length} of ${occurrenceCount} occurrences.`
+                    : `Showing the first ${visibleDates.length} occurrences.`}
+                </Typography>
+              )}
+              {dates.length > 5 && (
+                <Button
+                  size="small"
+                  color="inherit"
+                  variant="outlined"
+                  aria-expanded={showDates}
+                  aria-controls={datesId}
+                  disabled={saving}
+                  onClick={() => setShowDates((current) => !current)}
+                  sx={{ alignSelf: 'flex-start' }}
+                >
+                  {showDates ? 'Show fewer dates' : `Show all ${dates.length} listed dates`}
+                </Button>
+              )}
               <Table
+                id={datesId}
                 aria-label="Occurrence dates and times"
                 size="small"
                 sx={{ tableLayout: 'fixed' }}
@@ -154,7 +179,7 @@ export default function ScheduleReviewDialog({
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {dates.map((item) => {
+                  {visibleDates.map((item) => {
                     const start = new Date(item.start);
                     // The end of an all-day entry is exclusive.
                     const end = new Date(Date.parse(item.end) - (form.allDay ? 1 : 0));
@@ -175,6 +200,66 @@ export default function ScheduleReviewDialog({
               </Table>
             </DetailSection>
           )}
+
+          {(hasMessage || hasAttachments) && (
+            <DetailSection {...scheduleSections.details}>
+              <DetailGrid desktopColumns={2} desktopMinWidth={440}>
+                {hasMessage && (
+                  <DetailField
+                    label={
+                      form.kind === 'Meeting'
+                        ? 'Description and agenda'
+                        : 'Description and programme'
+                    }
+                    labelAppearance="standard"
+                    value={<ScheduleMessageContent form={form} />}
+                    fullWidth={!hasAttachments}
+                  />
+                )}
+                {hasAttachments && (
+                  <DetailField
+                    label="Attachments"
+                    value={form.attachments.map((file) => file.name).join(', ')}
+                    labelAppearance="standard"
+                    fullWidth={!hasMessage}
+                  />
+                )}
+              </DetailGrid>
+            </DetailSection>
+          )}
+
+          <DetailSection {...scheduleSections.location}>
+            <DetailGrid desktopColumns={2}>
+              <DetailField
+                label="Location mode"
+                value={displayLocationMode[form.locationMode]}
+                labelAppearance="standard"
+              />
+              {form.locationMode !== 'Online' && (
+                <DetailField label="Venue" value={form.venue} labelAppearance="standard" />
+              )}
+              {form.locationMode !== 'InPerson' && form.joinLink && (
+                <DetailField
+                  label="Online join link"
+                  value={form.joinLink}
+                  fullWidth
+                  labelAppearance="standard"
+                />
+              )}
+            </DetailGrid>
+          </DetailSection>
+
+          <DetailSection {...scheduleSections.channels}>
+            <DetailField
+              label="Delivery channels"
+              labelAppearance="standard"
+              value={
+                form.channels.length
+                  ? form.channels.map(channelLabel).join(', ')
+                  : 'Calendar entry only'
+              }
+            />
+          </DetailSection>
         </Stack>
       </DialogScrollContent>
 

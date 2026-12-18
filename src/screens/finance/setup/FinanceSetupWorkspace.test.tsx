@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { SetupFlowShellProps } from 'src/components/setup-flow';
 import type { FinanceSetupState } from 'src/redux/finance/setup/types';
 
 import { Provider } from 'react-redux';
@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   push: vi.fn(),
   refetch: vi.fn(),
+  shell: vi.fn<(props: SetupFlowShellProps) => void>(),
   query: {} as {
     currentData?: FinanceSetupState;
     data?: FinanceSetupState;
@@ -55,12 +56,15 @@ vi.mock('./FinanceSetupManager', () => ({
 }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden /> }));
 vi.mock('src/components/setup-flow', () => ({
-  SetupFlowShell: ({ children, footer }: { children: ReactNode; footer: ReactNode }) => (
-    <>
-      <main>{children}</main>
-      <footer>{footer}</footer>
-    </>
-  ),
+  SetupFlowShell: (shell: SetupFlowShellProps) => {
+    mocks.shell(shell);
+    return (
+      <>
+        <main>{shell.children}</main>
+        <footer>{shell.footer}</footer>
+      </>
+    );
+  },
 }));
 vi.mock('src/layouts/components/global-academic-search', () => ({
   default: () => <div>Selected academic year</div>,
@@ -115,20 +119,34 @@ describe('Finance setup guide', () => {
   it('starts at accounts and embeds the existing Finance manager instead of an outbound form link', () => {
     renderGuide(props);
     expect(screen.getByRole('heading', { level: 1, name: 'Accounts Setup' })).toBeVisible();
-    expect(screen.getByRole('tab', { name: 'Income Categories', selected: true })).toBeVisible();
+    expect(screen.getByRole('tabpanel', { name: 'Income Categories' })).toBeVisible();
     expect(screen.getByText('Inline manager: income-categories')).toBeVisible();
     expect(screen.queryByRole('link', { name: /Open Income Categories/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Expense Categories' })).toHaveAttribute(
+    expect(document.getElementById('finance-setup-tab-expense-categories')).toHaveAttribute(
       'href',
       '/finance/setup?guideYear=year-a&stage=accounts&setting=expense-categories'
     );
+    expect(mocks.shell.mock.lastCall?.[0]).toMatchObject({
+      activeTaskKey: 'income-categories',
+      tasks: [
+        { key: 'income-categories', state: 'pending', statusLabel: 'Needs setup' },
+        {
+          key: 'expense-categories',
+          state: 'pending',
+          href: '/finance/setup?guideYear=year-a&stage=accounts&setting=expense-categories',
+        },
+      ],
+    });
     expect(screen.queryByText('Academic Year Setup')).not.toBeInTheDocument();
   });
   it('does not render a setting action after its View permission has been revoked', () => {
     renderGuide({ ...props, permissions: props.permissions.slice(1) });
-    expect(screen.queryByRole('tab', { name: 'Income Categories' })).not.toBeInTheDocument();
+    expect(document.getElementById('finance-setup-tab-income-categories')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Open Income Categories/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Expense Categories', selected: true })).toBeVisible();
+    expect(screen.getByRole('tabpanel', { name: 'Expense Categories' })).toBeVisible();
+    expect(mocks.shell.mock.lastCall?.[0].tasks).toEqual([
+      expect.objectContaining({ key: 'expense-categories' }),
+    ]);
   });
   it('does not show the previous year configuration while the current year loads', () => {
     mocks.query = { ...mocks.query, currentData: undefined, data: state, isFetching: true };
@@ -136,18 +154,42 @@ describe('Finance setup guide', () => {
     expect(screen.queryByText('Active configuration available')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Open Income Categories/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save progress' })).toBeDisabled();
+    expect(mocks.shell.mock.lastCall?.[0].tasks).toEqual([]);
   });
   it('blocks guide navigation until the native editor closes', () => {
     renderGuide(props);
     fireEvent.click(screen.getByRole('button', { name: 'Open native editor' }));
     expect(screen.getByRole('button', { name: 'Save & continue' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Exit setup' })).toBeDisabled();
-    expect(screen.getByRole('tab', { name: 'Expense Categories' })).toHaveAttribute(
+    expect(document.getElementById('finance-setup-tab-expense-categories')).toHaveAttribute(
       'aria-disabled',
       'true'
     );
+    mocks.shell.mock.lastCall?.[0].onTask?.('expense-categories');
+    expect(mocks.shell.mock.lastCall?.[0].disabled).toBe(true);
+    expect(mocks.save).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Close native editor' }));
     expect(screen.getByRole('button', { name: 'Save & continue' })).toBeEnabled();
+  });
+  it('persists a selected sidebar task through the scoped guide progress callback', async () => {
+    renderGuide(props);
+    await act(async () => {
+      mocks.shell.mock.lastCall?.[0].onTask?.('expense-categories');
+    });
+    expect(mocks.save).toHaveBeenCalledWith({
+      scope: props.scope,
+      progress: {
+        concurrencyStamp: 'v1',
+        currentStageKey: 'accounts',
+        currentSettingKey: 'expense-categories',
+        deferredSettingKeys: [],
+        finishReview: false,
+      },
+    });
+    expect(mocks.push).toHaveBeenCalledWith(
+      '/finance/setup?guideYear=year-a&stage=accounts&setting=expense-categories',
+      { scroll: false }
+    );
   });
   it('keeps the native draft mounted during background configuration checks and errors', () => {
     const view = renderGuide(props);
@@ -163,6 +205,10 @@ describe('Finance setup guide', () => {
     );
     expect(screen.getByRole('textbox', { name: 'Native draft' })).toBe(input);
     expect(input).toHaveValue('Unsubmitted draft');
+    expect(mocks.shell.mock.lastCall?.[0].tasks?.map((task) => task.state)).toEqual([
+      undefined,
+      undefined,
+    ]);
     mocks.query = { ...mocks.query, isFetching: false, isError: true };
     view.rerender(
       <Provider store={store}>
@@ -173,6 +219,10 @@ describe('Finance setup guide', () => {
     );
     expect(screen.getByRole('textbox', { name: 'Native draft' })).toBe(input);
     expect(input).toHaveValue('Unsubmitted draft');
+    expect(mocks.shell.mock.lastCall?.[0].tasks?.map((task) => task.state)).toEqual([
+      'unavailable',
+      'unavailable',
+    ]);
   });
   it('preserves needs-setup status after deferral and persists the next position', async () => {
     renderGuide(props);

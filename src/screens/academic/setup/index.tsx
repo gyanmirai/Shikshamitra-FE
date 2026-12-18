@@ -4,6 +4,8 @@ import type { RootState } from 'src/redux/store';
 import type { Medium, AcademicYear } from 'src/types/school';
 
 import { useSelector } from 'react-redux';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import { View403 } from 'src/sections/error';
 import { Stack, Alert, Button } from '@mui/material';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -25,8 +27,10 @@ function VisitedAcademicSetup({ tenantId, returnTo }: { tenantId: string; return
   };
   if (visit.failed) return <Stack spacing={2} sx={{ p: 3 }}>
     <Alert severity="error">The school’s first-visit status could not be saved. Retry to open the guide.</Alert>
-    <Stack direction="row" spacing={1}><Button variant="contained" color="inherit" size="small" onClick={visit.retry}>Retry</Button>
-      <Button variant="outlined" color="inherit" size="small" onClick={() => router.push(returnTo)}>Exit setup</Button></Stack>
+    <Stack direction="row" spacing={1}><Button variant="contained" color="inherit" size="small"
+      startIcon={<Iconify icon={GlobalIcons.refresh} width={18} />} onClick={visit.retry}>Retry</Button>
+      <Button variant="outlined" color="inherit" size="small" startIcon={<Iconify icon={GlobalIcons.exit} width={18} />}
+        onClick={() => router.push(returnTo)}>Exit setup</Button></Stack>
   </Stack>;
   if (!visit.ready) return <SplashScreen />;
   const key = `${tenantId}:${currentYear.id ?? ''}:${currentMedium.id ?? ''}`;

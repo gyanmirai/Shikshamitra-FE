@@ -29,6 +29,9 @@ it('offers the shared notification channels when composing an announcement', () 
 
   expect(screen.getByRole('checkbox', { name: 'WhatsApp' })).toBeInTheDocument();
   expect(screen.getByRole('checkbox', { name: 'Email' })).toBeInTheDocument();
+  expect(
+    screen.queryByRole('checkbox', { name: 'Require acknowledgement' })
+  ).not.toBeInTheDocument();
   expect(screen.getAllByRole('checkbox')).toHaveLength(2);
   expect(screen.getByText('Channel Format')).toBeVisible();
 });
@@ -60,6 +63,32 @@ it('shows how many selected recipients can receive email and how many have no ad
   expect(screen.getByRole('alert')).toHaveTextContent(
     'Email can reach 3 recipients. 2 selected recipients have no usable email address.'
   );
+});
+
+it('keeps the email reach count and places the audience action in the heading without an informational alert', () => {
+  query.mockReturnValue({ currentData: [{ id: '2', label: 'Email' }] });
+  render(
+    <Formik initialValues={getSchoolWiseAnnouncementInitialValues(null)} onSubmit={() => undefined}>
+      <DeliveryChannelsSection
+        academicYearId="year-id"
+        canPreview
+        onPreview={vi.fn()}
+        preview={{
+          totalRecipients: 25,
+          unreachableRecipients: 0,
+          channels: [{ label: 'Email', reachable: 25 }],
+          issues: [],
+          canSchedule: true,
+          email: { reachable: 25, missingEmail: 0 },
+        }}
+      />
+    </Formik>
+  );
+  expect(screen.getByRole('checkbox', { name: 'Email (25 reachable)' })).toBeInTheDocument();
+  expect(screen.getByText('Email (25 reachable)')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Preview audience' })).toBeEnabled();
+  expect(screen.getByText('25 recipients · 0 unreachable')).toBeVisible();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
 it('shows skeletons while the channels are loading and the empty message after the request settles', () => {

@@ -9,6 +9,8 @@ import { FormSectionCard } from 'src/components/form-section-card';
 export function DetailSection({
   title,
   icon,
+  iconSize = 16,
+  iconContainerSize = 28,
   helpText,
   action,
   children,
@@ -20,6 +22,8 @@ export function DetailSection({
 }: {
   title: string;
   icon: string;
+  iconSize?: number;
+  iconContainerSize?: number;
   helpText?: string;
   action?: ReactNode;
   children: ReactNode;
@@ -36,8 +40,8 @@ export function DetailSection({
       onExpandedChange={onExpandedChange}
       title={title}
       icon={icon}
-      iconSize={16}
-      iconContainerSize={28}
+      iconSize={iconSize}
+      iconContainerSize={iconContainerSize}
       descriptionTooltip={helpText}
       action={action}
       contentSpacing={contentSpacing}

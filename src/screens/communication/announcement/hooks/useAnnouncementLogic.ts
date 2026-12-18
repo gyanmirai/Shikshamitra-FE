@@ -52,7 +52,7 @@ export const useAnnouncementLogic = (
   const { hasUpcomingChanges } =
     schoolWiseAnnouncementApi.endpoints.getAnnouncementWorklist.useQueryState(listQuery, {
       selectFromResult: ({ currentData }) => ({
-        hasUpcomingChanges: Boolean(currentData?.counts.Scheduled || currentData?.counts.Delivered),
+        hasUpcomingChanges: Boolean(currentData?.counts.Scheduled || currentData?.counts.Sending || currentData?.counts.Delivered),
       }),
     });
   const {

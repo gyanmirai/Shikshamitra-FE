@@ -24,6 +24,16 @@ describe('announcement audience scope', () => {
     expect(Object.values(disabled).every(Boolean)).toBe(true);
   });
 
+  it('clears selected staff roles when Staff is removed from the audience', () => {
+    const selected = {
+      ...createAutoAudience(),
+      roles: ['Parents'] as ['Parents'],
+      staffRoleIds: ['teacher-role'],
+    };
+
+    expect(clearDisabledAutoAudienceScope(selected).staffRoleIds).toEqual([]);
+  });
+
   it.each([
     [
       'boardIds',

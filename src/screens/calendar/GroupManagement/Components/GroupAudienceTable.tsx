@@ -1,5 +1,8 @@
-import type { IData, IColumn } from 'src/components/customizabaleTable/types';
-import type { GroupAudienceInput, GroupAudienceRosterMember } from 'src/redux/calendar/GroupManagement/groupManagementApi';
+import type { IData, IColumn, IParams } from 'src/components/customizabaleTable/types';
+import type {
+  GroupAudienceInput,
+  GroupAudienceRosterMember,
+} from 'src/redux/calendar/GroupManagement/groupManagementApi';
 
 import { useMemo, useState, useEffect } from 'react';
 import { Label } from 'src/components/label';
@@ -9,7 +12,17 @@ import { useBoolean } from 'src/hooks/use-boolean';
 import { formatNumber } from 'src/utils/formate_number';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { FormSectionHeader } from 'src/components/form-section-card';
-import { Box, Alert, Stack, Avatar, Button, Typography, Checkbox, Tooltip, IconButton } from '@mui/material';
+import {
+  Box,
+  Alert,
+  Stack,
+  Avatar,
+  Button,
+  Typography,
+  Checkbox,
+  Tooltip,
+  IconButton,
+} from '@mui/material';
 import { Iconify } from 'src/components/iconify';
 import {
   useGetGroupAudienceRosterQuery,
@@ -21,7 +34,6 @@ import GroupExtraMemberDialog from './GroupExtraMemberDialog';
 import type { INameBased, ISelectedMember } from './type';
 
 type AudienceType = 'all' | 'students' | 'employees';
-export type AudienceRuleLabels = Partial<Record<0 | 1, string>>;
 
 const MEMBER_TYPES = { all: undefined, students: 0, employees: 1 } as const;
 const TYPE_OPTIONS = [
@@ -32,26 +44,28 @@ const TYPE_OPTIONS = [
 
 const getMemberKey = (row: IData) => [row.memberType, row.id].join(':');
 
-const memberDetailColumns: IColumn[] = [
-  {
-    id: 'memberType',
-    label: 'Type',
-    minWidth: 90,
-    render: (type: number) => (type === 0 ? 'Student' : 'Employee'),
-  },
-  ...[
-    { id: 'identifier', label: 'ID', minWidth: 76 },
-    { id: 'standardName', label: 'Class', minWidth: 76 },
-    { id: 'divisionName', label: 'Division', minWidth: 76 },
-    { id: 'designation', label: 'Designation', minWidth: 112 },
-    { id: 'mobileNumber', label: 'Mobile number', minWidth: 128 },
-    { id: 'email', label: 'Email', minWidth: 160 },
-  ].map((column): IColumn => ({
-    ...column,
-    cellSx: { overflowWrap: 'anywhere' },
-    render: (value: string | null | undefined) => value?.trim() || '—',
-  })),
-];
+const rosterClassDivisionColumn: IColumn = {
+  id: 'classDivision',
+  label: 'Class / division',
+  minWidth: 180,
+  filterType: 'string',
+  isFilter: true,
+  isSort: true,
+  cellSx: { overflowWrap: 'anywhere' },
+  searchValue: (_, row) => [row.standardName, row.divisionName].filter(Boolean).join(' '),
+  render: (_, row) => [row.standardName, row.divisionName].filter(Boolean).join(' / ') || '—',
+};
+
+const rosterDesignationColumn: IColumn = {
+  id: 'designation',
+  label: 'Designation',
+  minWidth: 180,
+  filterType: 'string',
+  isFilter: true,
+  isSort: true,
+  cellSx: { overflowWrap: 'anywhere' },
+  render: (value: string | null | undefined) => value?.trim() || '—',
+};
 
 const placementColumn: IColumn = {
   id: 'placement',
@@ -64,18 +78,32 @@ const placementColumn: IColumn = {
       : row.designation) || '—',
 };
 
-function getColumns(ruleLabels?: AudienceRuleLabels, showMemberDetails = false): IColumn[] {
+function getColumns(showMemberDetails = false): IColumn[] {
   return [
     {
       id: 'displayName',
       label: 'Name',
       rowHeader: true,
-      minWidth: 184,
-      searchValue: (name, row) => [name, row.identifier].filter(Boolean).join(' '),
+      minWidth: showMemberDetails ? 300 : 184,
+      ...(showMemberDetails && { width: '40%' }),
+      filterType: 'string',
+      isFilter: true,
+      isSort: true,
+      searchValue: (name, row) =>
+        [name, row.identifier, row.grNumber, row.rollNumber].filter(Boolean).join(' '),
       render: (name: string, row) => {
         const parts = name?.trim().split(/\s+/).filter(Boolean) ?? [];
         const initials =
           parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0]?.[0];
+        const grNumber = row.grNumber || row.identifier;
+        const identityDetail =
+          row.memberType === 0
+            ? [grNumber && `GR ${grNumber}`, row.rollNumber && `Roll ${row.rollNumber}`]
+                .filter(Boolean)
+                .join(' · ')
+            : row.identifier
+              ? `Code ${row.identifier}`
+              : '';
         return (
           <Stack direction="row" alignItems="center" spacing={1}>
             <Avatar
@@ -86,16 +114,16 @@ function getColumns(ruleLabels?: AudienceRuleLabels, showMemberDetails = false):
                 bgcolor: 'primary.lighter',
                 color: 'primary.dark',
                 typography: 'caption',
+                flexShrink: 0,
               }}
             >
               {initials?.toUpperCase() || '—'}
             </Avatar>
             <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
               <Typography variant="subtitle2">{name || '—'}</Typography>
-              {!showMemberDetails && (
+              {identityDetail && (
                 <Typography variant="caption" color="text.secondary" component="div">
-                  {row.memberType === 0 ? 'Student' : 'Employee'}
-                  {row.identifier && [' · ', row.identifier].join('')}
+                  {identityDetail}
                 </Typography>
               )}
             </Box>
@@ -103,32 +131,48 @@ function getColumns(ruleLabels?: AudienceRuleLabels, showMemberDetails = false):
         );
       },
     },
-    ...(showMemberDetails ? memberDetailColumns : [placementColumn]),
+    ...(showMemberDetails ? [rosterClassDivisionColumn, rosterDesignationColumn] : [placementColumn]),
     {
       id: 'isDirect',
       label: 'Included by',
-      minWidth: 132,
-      render: (isDirect, row) => (
+      minWidth: showMemberDetails ? 168 : 132,
+      filterType: 'enum',
+      enumOptions: [
+        { value: false, label: 'Rule-based' },
+        { value: true, label: 'Direct member' },
+      ],
+      isFilter: true,
+      isSort: true,
+      sticky: true,
+      stickyPosition: 'right',
+      stickyOnMobile: false,
+      render: (isDirect) => (
         <Label
-          color={isDirect ? 'default' : 'success'}
+          color={isDirect ? 'warning' : 'success'}
           variant="soft"
           sx={{ height: 'auto', minHeight: 22, lineHeight: 1.3, whiteSpace: 'normal', py: 0.25 }}
         >
-          {isDirect ? 'Direct member' : ruleLabels?.[row.memberType === 0 ? 0 : 1] || 'Rule match'}
+          {isDirect ? 'Direct member' : 'Rule-based'}
         </Label>
       ),
     },
   ];
 }
 
+const audienceColumns = getColumns(true);
+
 function AudienceHeading({
   title,
   help,
   count,
+  totalLabel = false,
+  action,
 }: {
   title: string;
   help: string;
   count?: number;
+  totalLabel?: boolean;
+  action?: React.ReactNode;
 }) {
   return (
     <Box sx={{ px: 1.5, pt: 1.25 }}>
@@ -140,32 +184,35 @@ function AudienceHeading({
         iconSize={16}
         descriptionTooltip={help}
         action={
-          count === undefined ? undefined : (
-            <Typography role="status" variant="caption" color="text.secondary">
-              {formatNumber(count)} {count === 1 ? 'member' : 'members'}
-            </Typography>
-          )
+          <Stack direction="row" spacing={1} alignItems="center">
+            {count !== undefined && (
+              <Label
+                role="status"
+                color="primary"
+                variant="soft"
+                sx={{ fontVariantNumeric: 'tabular-nums' }}
+              >
+                {formatNumber(count)} {totalLabel ? 'total ' : ''}
+                {count === 1 ? 'member' : 'members'}
+              </Label>
+            )}
+            {action}
+          </Stack>
         }
       />
     </Box>
   );
 }
 
-export function GroupAudienceTable({
-  groupId,
-  ruleLabels,
-  active,
-}: {
-  groupId: string;
-  ruleLabels: AudienceRuleLabels;
-  active: boolean;
-}) {
+export function GroupAudienceTable({ groupId, active }: { groupId: string; active: boolean }) {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [audienceType, setAudienceType] = useState<AudienceType>('all');
-  const columns = useMemo(() => getColumns(ruleLabels, true), [ruleLabels]);
+  const [filters, setFilters] = useState<IParams['filters']>([]);
+  const [sorts, setSorts] = useState<IParams['sorts']>([]);
+  const sort = sorts[0];
   const searchPending = searchInput.trim() !== search;
   const { currentData, isFetching, error, refetch } = useGetGroupAudienceRosterQuery(
     {
@@ -174,6 +221,8 @@ export function GroupAudienceTable({
       maxResultCount: rowsPerPage,
       search: search || undefined,
       memberType: MEMBER_TYPES[audienceType],
+      columnFilters: filters,
+      sorting: sort ? `${sort.column} ${sort.direction}` : undefined,
     },
     { skip: !active || searchPending }
   );
@@ -194,7 +243,9 @@ export function GroupAudienceTable({
         />
       }
       data={result?.items ?? []}
-      columns={columns}
+      columns={audienceColumns}
+      wrapperProps={{ sx: { flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' } }}
+      tableContainerProps={{ sx: { height: 1 } }}
       getRowKey={getMemberKey}
       isLoading={searchPending || (isFetching && !currentData)}
       isRefreshing={isFetching && Boolean(currentData)}
@@ -204,7 +255,12 @@ export function GroupAudienceTable({
             severity={isForbidden ? 'warning' : 'error'}
             action={
               isForbidden ? undefined : (
-                <Button color="inherit" size="small" startIcon={<Iconify icon={GlobalIcons.refresh} />} onClick={refetch}>
+                <Button
+                  color="inherit"
+                  size="small"
+                  startIcon={<Iconify icon={GlobalIcons.refresh} />}
+                  onClick={refetch}
+                >
                   Retry
                 </Button>
               )
@@ -217,7 +273,23 @@ export function GroupAudienceTable({
         )
       }
       noDataText="This group has no audience members."
-      isFilter={false}
+      isFilter
+      showColumns={false}
+      showExport={false}
+      showFullScreen={false}
+      serverSideFilter
+      filters={filters}
+      onServerFilter={(nextFilters) => {
+        setFilters(nextFilters);
+        setPage(0);
+      }}
+      serverSideSort
+      serverSideSortMode="single"
+      sorts={sorts}
+      onServerSort={(_, nextSorts) => {
+        setSorts(nextSorts);
+        setPage(0);
+      }}
       searchFieldProps={{
         placeholder: 'Search by name or ID',
         inputProps: { 'aria-label': 'Search audience', maxLength: 150 },
@@ -251,6 +323,7 @@ export function GroupAudienceTable({
         setAudienceType('all');
         setSearchInput('');
         setSearch('');
+        setFilters([]);
         setPage(0);
       }}
       serverSidePagination
@@ -270,28 +343,28 @@ export function GroupAudienceTable({
 const directColumns = getColumns();
 export function GroupMatchingMembersTable({
   academicYearId,
+  memberType,
   ruleBased,
   hasRules,
   hasIncompleteRules,
   excludedStudentIds,
   excludedEmployeeIds,
   directMembers,
-  isSelectingStudents,
   onChangeMembership,
-  onSelectStudents,
+  onChangeMembershipBatch,
   onAddMembers,
   onRemoveMember,
 }: {
   academicYearId: string;
+  memberType: 0 | 1;
   ruleBased: GroupAudienceInput['ruleBased'];
   hasRules: boolean;
   hasIncompleteRules: boolean;
   excludedStudentIds: string[];
   excludedEmployeeIds: string[];
   directMembers: ISelectedMember[];
-  isSelectingStudents: boolean;
   onChangeMembership: (id: string, memberType: 0 | 1, included: boolean) => void;
-  onSelectStudents: (included: boolean) => void;
+  onChangeMembershipBatch: (ids: string[], memberType: 0 | 1, included: boolean) => void;
   onAddMembers: (members: GroupAudienceRosterMember[]) => void;
   onRemoveMember: (id: string, memberType: 0 | 1, isDirect: boolean) => void;
 }) {
@@ -301,28 +374,33 @@ export function GroupMatchingMembersTable({
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const extraMember = useBoolean();
+  const memberLabel = memberType === 0 ? 'students' : 'employees';
+  const visibleExcludedIds = memberType === 0 ? excludedStudentIds : excludedEmployeeIds;
 
-  const directRows: GroupAudienceRosterMember[] = directMembers.map((member) => ({
-    id: member.memberId,
-    memberType: member.memberType === 0 ? 0 : 1,
-    displayName: member.displayName || (member.memberType === 0 ? 'Unavailable student' : 'Unavailable employee'),
-    identifier: member.identifier || member.employeeCode,
-    rollNumber: member.rollNumber,
-    standardName: member.standardName,
-    divisionName: member.divisionName,
-    designation: member.designation || member.roleName,
-    isDirect: true,
-  }));
+  const directRows: GroupAudienceRosterMember[] = directMembers
+    .filter((member) => member.memberType === memberType)
+    .map((member) => ({
+      id: member.memberId,
+      memberType,
+      displayName:
+        member.displayName || (memberType === 0 ? 'Unavailable student' : 'Unavailable employee'),
+      identifier: member.identifier || member.employeeCode,
+      rollNumber: member.rollNumber,
+      standardName: member.standardName,
+      divisionName: member.divisionName,
+      designation: member.designation || member.roleName,
+      isDirect: true,
+    }));
   const searchTerms = search.toLowerCase().split(/\s+/).filter(Boolean);
-  const filteredDirect = directRows.filter((row) => {
-    const text = [row.displayName, row.identifier, row.rollNumber].filter(Boolean).join(' ').toLowerCase();
+  const matchingExtraCount = directRows.filter((row) => {
+    const text = [row.displayName, row.identifier, row.rollNumber]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
     return searchTerms.every((term) => text.includes(term));
-  });
-
-  // Direct members appear first. Request only the rule matches needed to fill the rest of the page.
+  }).length;
+  // Direct members stay in their own table. This query contains only rule matches.
   const offset = page * rowsPerPage;
-  const directPage = filteredDirect.slice(offset, offset + rowsPerPage);
-  const remaining = rowsPerPage - directPage.length;
   const searchPending = searchInput.trim() !== search;
   const canPreview = hasRules && !hasIncompleteRules;
   useEffect(() => {
@@ -335,170 +413,290 @@ export function GroupMatchingMembersTable({
     {
       academicYearId,
       ruleBased,
-      skipCount: Math.max(0, offset - filteredDirect.length),
-      maxResultCount: Math.max(1, remaining),
+      memberType,
+      skipCount: offset,
+      maxResultCount: rowsPerPage,
       search: search || undefined,
       // The roster displays excluded rule matches so their checkboxes can be reselected.
-      // Exclude direct IDs here only to prevent duplicate rows in the combined table.
+      // Direct members are listed in a separate table and should not appear here.
       excludedStudentIds: directRows.filter((row) => row.memberType === 0).map(({ id }) => id),
       excludedEmployeeIds: directRows.filter((row) => row.memberType === 1).map(({ id }) => id),
     },
     { skip: !canPreview || !ready || searchPending }
   );
   const result = canPreview && !error && !searchPending ? currentData : undefined;
-  const total = canPreview && !result ? undefined : filteredDirect.length + (result?.totalCount ?? 0);
-  const rows = searchPending ? [] : [...directPage, ...(result?.items.slice(0, remaining) ?? [])];
+  const matchingCount = canPreview && !result ? undefined : (result?.totalCount ?? 0);
+  const total = matchingCount === undefined ? undefined : matchingCount + matchingExtraCount;
+  const rows = searchPending ? [] : (result?.items ?? []);
   const forbidden = error && 'status' in error && error.status === 403;
-  const canSelectStudents = !hasIncompleteRules && Boolean(
-    ruleBased.divisionIds.length || ruleBased.studentFilters.length ||
-    directRows.some((member) => member.memberType === 0)
-  );
+  const includedVisibleCount = rows.filter((row) => !visibleExcludedIds.includes(row.id)).length;
+  const allVisibleIncluded = rows.length > 0 && includedVisibleCount === rows.length;
+  const someVisibleIncluded = includedVisibleCount > 0 && includedVisibleCount < rows.length;
+  const selectVisibleRows = (included: boolean) => {
+    onChangeMembershipBatch(
+      rows.map(({ id }) => id),
+      memberType,
+      included
+    );
+  };
+  const nameColumn: IColumn = {
+    id: 'displayName',
+    label: 'Name',
+    rowHeader: true,
+    minWidth: 190,
+    searchValue: (name, row) =>
+      [name, row.identifier, row.grNumber, row.rollNumber].filter(Boolean).join(' '),
+    render: (name: string, row) => {
+      const parts = name?.trim().split(/\s+/).filter(Boolean) ?? [];
+      const initials = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0]?.[0];
+      const identityDetail =
+        memberType === 0
+          ? [
+              (row.grNumber || row.identifier) && `GR ${row.grNumber || row.identifier}`,
+              row.rollNumber && `Roll ${row.rollNumber}`,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : row.identifier
+            ? `Code ${row.identifier}`
+            : '';
+      return (
+        <Stack direction="row" alignItems="center" spacing={1}>
+          <Avatar
+            aria-hidden
+            sx={{
+              width: 30,
+              height: 30,
+              bgcolor: 'primary.lighter',
+              color: 'primary.dark',
+              typography: 'caption',
+            }}
+          >
+            {initials?.toUpperCase() || '—'}
+          </Avatar>
+          <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+            <Typography variant="subtitle2">{name || '—'}</Typography>
+            {identityDetail && (
+              <Typography variant="caption" color="text.secondary" component="div">
+                {identityDetail}
+              </Typography>
+            )}
+          </Box>
+        </Stack>
+      );
+    },
+  };
+  const classDivisionColumn: IColumn = {
+    id: 'classDivision',
+    label: 'Class / Division',
+    minWidth: 130,
+    searchValue: (_, row) => [row.standardName, row.divisionName].filter(Boolean).join(' '),
+    render: (_, row) => [row.standardName, row.divisionName].filter(Boolean).join(' / ') || '—',
+  };
+  const designationColumn: IColumn = {
+    id: 'designation',
+    label: 'Designation',
+    minWidth: 130,
+    render: (value: string | null | undefined) => value || '—',
+  };
+  const matchingColumns: IColumn[] = [
+    {
+      id: 'include',
+      label: '',
+      width: 56,
+      isSort: false,
+      isFilter: false,
+      renderColumn: () => (
+        <Checkbox
+          size="small"
+          checked={allVisibleIncluded}
+          indeterminate={someVisibleIncluded}
+          disabled={rows.length === 0}
+          inputProps={{ 'aria-label': `Select all visible ${memberLabel}` }}
+          onChange={(_, included) => selectVisibleRows(included)}
+        />
+      ),
+      render: (_value, row) => (
+        <Checkbox
+          size="small"
+          checked={!visibleExcludedIds.includes(row.id)}
+          inputProps={{ 'aria-label': `Include ${row.displayName}` }}
+          onChange={(_, included) => onChangeMembership(row.id, memberType, included)}
+        />
+      ),
+    },
+    nameColumn,
+    ...(memberType === 0 ? [classDivisionColumn] : [designationColumn]),
+  ];
+  const extraColumns: IColumn[] = [
+    nameColumn,
+    ...(memberType === 0 ? [classDivisionColumn] : [designationColumn]),
+    {
+      id: 'action',
+      label: 'Actions',
+      align: 'left',
+      width: 76,
+      isSort: false,
+      isFilter: false,
+      sticky: true,
+      stickyPosition: 'right',
+      render: (_, row) => (
+        <Tooltip title="Remove extra member">
+          <IconButton
+            size="small"
+            color="error"
+            aria-label={`Remove ${row.displayName} from extra members`}
+            sx={{ width: 32, height: 32 }}
+            onClick={() => onRemoveMember(row.id, memberType, true)}
+          >
+            <Iconify icon={GlobalIcons.delete} width={18} />
+          </IconButton>
+        </Tooltip>
+      ),
+    },
+  ];
 
   return (
     <>
-      <CustomizableTable
-        variant="embedded"
-        tableId="group-matching-members"
-        tableTitle="Matching members"
-        headerContent={
-          <AudienceHeading
-            title="Matching Members"
-            help="Checked members are included when you save. Select all students and Clear students apply across every page."
-            count={total}
-          />
-        }
-        data={rows}
-        columns={[
-          {
-            id: 'include',
-            label: 'Include',
-            width: 76,
-            isSort: false,
-            isFilter: false,
-            render: (_, row) => {
-              const excluded = row.memberType === 0 ? excludedStudentIds : excludedEmployeeIds;
-              return (
-                <Checkbox
-                  size="small"
-                  checked={!excluded.includes(row.id)}
-                  disabled={isSelectingStudents}
-                  inputProps={{ 'aria-label': `Include ${row.displayName}` }}
-                  onChange={(_, included) => onChangeMembership(row.id, row.memberType, included)}
-                />
-              );
-            },
-          },
-          ...directColumns,
-          {
-            id: 'action',
-            label: 'Actions',
-            align: 'right',
-            width: 76,
-            isSort: false,
-            isFilter: false,
-            sticky: true,
-            stickyPosition: 'right',
-            render: (_, row) => {
-              const excluded = row.memberType === 0 ? excludedStudentIds : excludedEmployeeIds;
-              if (!row.isDirect && excluded.includes(row.id)) return null;
-
-              return (
-                <Tooltip title="Remove from group">
-                  <span>
-                    <IconButton
-                      size="small"
-                      color="error"
-                      aria-label={`Remove ${row.displayName} from group`}
-                      disabled={isSelectingStudents}
-                      sx={{ width: 32, height: 32 }}
-                      onClick={() => {
-                        onRemoveMember(row.id, row.memberType, row.isDirect);
-                        if (row.isDirect) setPage(0);
-                      }}
-                    >
-                      <Iconify icon={GlobalIcons.delete} width={18} />
-                    </IconButton>
-                  </span>
-                </Tooltip>
-              );
-            },
-          },
-        ]}
-        getRowKey={getMemberKey}
-        isLoading={rows.length === 0 && (searchPending || (canPreview && (!ready || (isFetching && !currentData))))}
-        isRefreshing={canPreview && isFetching && rows.length > 0}
-        errorContent={
-          error && (
-            <Alert
-              severity={forbidden ? 'warning' : 'error'}
-              action={forbidden ? undefined : (
-                <Button color="inherit" size="small" startIcon={<Iconify icon={GlobalIcons.refresh} />} onClick={refetch}>
-                  Retry
-                </Button>
-              )}
-            >
-              {forbidden ? 'You do not have access to these audience results.' : 'Unable to load matching members.'}
-            </Alert>
-          )
-        }
-        noDataText={hasIncompleteRules
-          ? 'Complete or remove unfinished rules to see matching members.'
-          : search ? 'No members match your search.'
-            : canPreview ? 'No members match the current filters.'
-              : 'Choose a filter or add an extra member.'}
-        showColumns={false}
-        showExport={false}
-        showFullScreen={false}
-        isFilter={false}
-        isSearch
-        searchFieldProps={{
-          placeholder: 'Search by name or ID',
-          disabled: !canPreview && !directRows.length,
-          inputProps: { 'aria-label': 'Search matching members', maxLength: 150 },
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' },
+          gap: 2,
+          alignItems: 'start',
         }}
-        toolbarFilters={
-          <Stack direction="row" spacing={1} justifyContent="flex-end" useFlexGap flexWrap="wrap" sx={{ flex: '1 0 auto', maxWidth: '100%' }}>
-            <Button size="small" color="inherit" variant="outlined"
-              startIcon={<Iconify icon={GlobalIcons.approvedIcon} />}
-              disabled={!canSelectStudents || isSelectingStudents} onClick={() => onSelectStudents(true)}>
-              Select all students
-            </Button>
-            <Button size="small" color="inherit" variant="outlined"
-              startIcon={<Iconify icon={GlobalIcons.cancel} />}
-              disabled={!canSelectStudents || isSelectingStudents} onClick={() => onSelectStudents(false)}>
-              Clear students
-            </Button>
-            <Button size="small" color="inherit" variant="outlined" onClick={extraMember.onTrue}
-              disabled={isSelectingStudents} startIcon={<Iconify icon={GlobalIcons.addIcon} />}>
-              Extra member
-            </Button>
-          </Stack>
-        }
-        serverSideSearch
-        searchTerm={searchInput}
-        onSearchInputChange={setSearchInput}
-        onServerSearch={(value) => {
-          const term = value.trim();
-          if (term !== search) {
-            setSearch(term);
-            setPage(0);
+      >
+        <CustomizableTable
+          variant="embedded"
+          tableId={`group-matching-members-${memberType}`}
+          tableTitle="Matching members"
+          headerContent={
+            <AudienceHeading
+              title={`Matching ${memberType === 0 ? 'Students' : 'Employees'}`}
+              help={`Total includes rule matches and extra ${memberLabel}. This table lists rule matches; the header checkbox selects the visible rows.`}
+              count={total}
+              totalLabel
+            />
           }
-        }}
-        isPagination={canPreview || filteredDirect.length > rowsPerPage}
-        serverSidePagination
-        page={page}
-        rowsPerPage={rowsPerPage}
-        rowsPerPageOptions={[10, 25, 50]}
-        maxServerRowsPerPage={50}
-        totalCount={total}
-        onServerPagination={(nextPage, nextRowsPerPage) => {
-          setPage(nextPage - 1);
-          setRowsPerPage(nextRowsPerPage);
-        }}
-      />
+          wrapperProps={{ sx: { height: { xs: 380, lg: 440 }, minHeight: 0 } }}
+          data={rows}
+          columns={matchingColumns}
+          getRowKey={getMemberKey}
+          isLoading={
+            rows.length === 0 &&
+            (searchPending || (canPreview && (!ready || (isFetching && !currentData))))
+          }
+          isRefreshing={canPreview && isFetching && rows.length > 0}
+          errorContent={
+            error && (
+              <Alert
+                severity={forbidden ? 'warning' : 'error'}
+                action={
+                  forbidden ? undefined : (
+                    <Button
+                      color="inherit"
+                      size="small"
+                      startIcon={<Iconify icon={GlobalIcons.refresh} />}
+                      onClick={refetch}
+                    >
+                      Retry
+                    </Button>
+                  )
+                }
+              >
+                {forbidden
+                  ? 'You do not have access to these audience results.'
+                  : 'Unable to load matching members.'}
+              </Alert>
+            )
+          }
+          noDataText={
+            hasIncompleteRules
+              ? 'Complete or remove unfinished rules to see matching members.'
+              : search
+                ? 'No members match your search.'
+                : canPreview
+                  ? 'No members match the current filters.'
+                  : `Choose criteria to see matching ${memberLabel}.`
+          }
+          showColumns={false}
+          showExport={false}
+          showFullScreen={false}
+          isFilter={false}
+          isSearch
+          searchFieldProps={{
+            placeholder: 'Search by name or ID',
+            disabled: !canPreview,
+            inputProps: { 'aria-label': 'Search matching members', maxLength: 150 },
+          }}
+          serverSideSearch
+          searchTerm={searchInput}
+          onSearchInputChange={setSearchInput}
+          onServerSearch={(value) => {
+            const term = value.trim();
+            if (term !== search) {
+              setSearch(term);
+              setPage(0);
+            }
+          }}
+          isPagination={canPreview && (matchingCount ?? 0) > rowsPerPage}
+          serverSidePagination
+          page={page}
+          rowsPerPage={rowsPerPage}
+          rowsPerPageOptions={[10, 25, 50]}
+          maxServerRowsPerPage={50}
+          totalCount={matchingCount}
+          onServerPagination={(nextPage, nextRowsPerPage) => {
+            setPage(nextPage - 1);
+            setRowsPerPage(nextRowsPerPage);
+          }}
+        />
+        <CustomizableTable
+          variant="embedded"
+          tableId={`group-extra-members-${memberType}`}
+          tableTitle={`Extra ${memberType === 0 ? 'students' : 'employees'}`}
+          headerContent={
+            <AudienceHeading
+              title={`Extra ${memberType === 0 ? 'Students' : 'Employees'}`}
+              help="People added individually to this group. Remove extra members from this table."
+              count={directRows.length}
+              action={
+                <Button
+                  size="small"
+                  variant="contained"
+                  color="inherit"
+                  onClick={extraMember.onTrue}
+                  startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+                  sx={{
+                    color: 'common.white',
+                    bgcolor: 'common.black',
+                    '&:hover': { bgcolor: 'grey.900' },
+                  }}
+                >
+                  Extra member
+                </Button>
+              }
+            />
+          }
+          wrapperProps={{ sx: { height: { xs: 380, lg: 440 }, minHeight: 0 } }}
+          data={directRows}
+          columns={extraColumns}
+          getRowKey={getMemberKey}
+          noDataText={`No extra ${memberLabel} added.`}
+          isFilter={false}
+          isSearch={false}
+          showToolbar={false}
+          showColumns={false}
+          showExport={false}
+          showFullScreen={false}
+          isPagination={directRows.length > 10}
+          isShowedDense={false}
+        />
+      </Box>
       {extraMember.value && (
         <GroupExtraMemberDialog
           academicYearId={academicYearId}
+          memberType={memberType}
           onClose={extraMember.onFalse}
           onSave={(members) => {
             onAddMembers(members);
@@ -516,27 +714,26 @@ export function GroupMatchingMembersTable({
 export function GroupDirectMembersTable({ selection }: { selection: INameBased | null }) {
   const rows = useMemo(() => {
     const members: GroupAudienceRosterMember[] = [
-      ...(selection?.students ?? []).map(
-        (student): GroupAudienceRosterMember => ({
-          id: student.id,
-          memberType: 0,
-          displayName: student.studentName || [student.firstName, student.lastName].filter(Boolean).join(' '),
-          identifier: student.grNo == null ? undefined : String(student.grNo),
-          standardName: student.standardName,
-          divisionName: student.divisionName,
-          isDirect: true,
-        })
-      ),
-      ...(selection?.employees ?? []).map(
-        (employee): GroupAudienceRosterMember => ({
-          id: employee.id,
-          memberType: 1,
-          displayName: employee.employeeName || [employee.firstName, employee.lastName].filter(Boolean).join(' '),
-          identifier: employee.employeeCode,
-          designation: employee.designation || employee.roleName,
-          isDirect: true,
-        })
-      ),
+      ...(selection?.students ?? []).map((student): GroupAudienceRosterMember => ({
+        id: student.id,
+        memberType: 0,
+        displayName:
+          student.studentName || [student.firstName, student.lastName].filter(Boolean).join(' '),
+        identifier: student.grNo == null ? undefined : String(student.grNo),
+        standardName: student.standardName,
+        divisionName: student.divisionName,
+        isDirect: true,
+      })),
+      ...(selection?.employees ?? []).map((employee): GroupAudienceRosterMember => ({
+        id: employee.id,
+        memberType: 1,
+        displayName:
+          employee.employeeName ||
+          [employee.firstName, employee.lastName].filter(Boolean).join(' '),
+        identifier: employee.employeeCode,
+        designation: employee.designation || employee.roleName,
+        isDirect: true,
+      })),
     ];
     const byId = new Map(members.map((member) => [getMemberKey(member), member]));
     selection?.selectedMembers?.forEach((member) => {
@@ -547,7 +744,9 @@ export function GroupDirectMembersTable({ selection }: { selection: INameBased |
         byId.set(key, {
           id: memberId,
           memberType,
-          displayName: member.displayName || (memberType === 0 ? 'Unavailable student' : 'Unavailable employee'),
+          displayName:
+            member.displayName ||
+            (memberType === 0 ? 'Unavailable student' : 'Unavailable employee'),
           identifier: member.identifier || member.employeeCode,
           standardName: member.standardName,
           divisionName: member.divisionName,

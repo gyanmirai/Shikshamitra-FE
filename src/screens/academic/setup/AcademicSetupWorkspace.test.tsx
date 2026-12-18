@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { SetupFlowTask } from 'src/components/setup-flow';
 
 import { useState } from 'react';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
@@ -15,9 +16,12 @@ vi.mock('src/redux/academic-setup/api', () => ({
   useAcademicSetupStateQuery: () => mocks.query,
   useSaveAcademicSetupProgressMutation: () => [mocks.save, { isLoading: false, isError: false }],
 }));
-vi.mock('src/components/setup-flow', () => ({ SetupFlowShell: ({ children, footer }: {
-  children: ReactNode; footer: ReactNode;
-}) => <><main>{children}</main><footer>{footer}</footer></> }));
+vi.mock('src/components/setup-flow', () => ({ SetupFlowShell: ({ children, footer, tasks = [], activeTaskKey, disabled, onTask }: {
+  children: ReactNode; footer: ReactNode; tasks?: readonly SetupFlowTask[]; activeTaskKey?: string | null; disabled?: boolean; onTask?: (key: string) => void;
+}) => <><nav aria-label="Setup tasks">{tasks.map((task) => <button type="button" key={task.key}
+  aria-current={task.key === activeTaskKey ? 'page' : undefined} disabled={disabled} onClick={() => onTask?.(task.key)}>
+  {task.title}, {task.statusLabel}
+</button>)}</nav><main>{children}</main><footer>{footer}</footer></> }));
 vi.mock('src/layouts/components/global-academic-search', () => ({ default: () => <div>Academic context</div> }));
 vi.mock('./AcademicSetupSettingPanel', () => ({ default: function TestSetting() {
   const [dirty, setDirty] = useState(false);
@@ -35,6 +39,20 @@ beforeEach(() => {
 });
 
 describe('Academic setup workspace draft safety', () => {
+  it('lists visible tasks in the current stage and saves progress through task navigation', async () => {
+    mocks.query.currentData = { ...state, settings: [...state.settings,
+      { key: 'elective-groups', canView: true, canManage: true, configurationState: 'configured' },
+      { key: 'lecture-slots', canView: true, canManage: true, configurationState: 'empty' },
+    ] };
+    render(<AcademicSetupWorkspace {...props} />);
+    const tasks = within(screen.getByRole('navigation', { name: 'Setup tasks' }));
+    expect(screen.getByRole('heading', { name: 'Curriculum', level: 1 })).toBeVisible();
+    expect(tasks.getByRole('button', { name: 'Subjects Creation, Not configured' })).toHaveAttribute('aria-current', 'page');
+    expect(tasks.queryByRole('button', { name: /Lecture Slots/ })).not.toBeInTheDocument();
+    await act(async () => { fireEvent.click(tasks.getByRole('button', { name: 'Elective Group Creation, Configured' })); });
+    expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ progress: expect.objectContaining({ currentStageKey: 'curriculum', currentSettingKey: 'elective-groups' }) }));
+  });
+
   it('announces saved progress in the footer without inserting feedback above the active setting', async () => {
     render(<AcademicSetupWorkspace {...props} />);
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save progress' })); });
@@ -48,6 +66,7 @@ describe('Academic setup workspace draft safety', () => {
     ['Back', 'Save progress', 'Save & continue', 'Save & exit', 'Do this later', 'Exit setup'].forEach((name) => {
       expect(screen.getByRole('button', { name })).toBeDisabled();
     });
+    expect(screen.getByRole('button', { name: 'Subjects Creation, Not configured' })).toBeDisabled();
     expect(screen.getByText('Save or cancel the open form before moving to another setting.')).toBeVisible();
     expect(mocks.save).not.toHaveBeenCalled();
   });
@@ -58,6 +77,7 @@ describe('Academic setup workspace draft safety', () => {
     mocks.query = { ...mocks.query, currentData: undefined, isFetching: true };
     view.rerender(<AcademicSetupWorkspace {...props} />);
     expect(screen.getByRole('button', { name: 'Unsaved subject' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Subjects Creation, Checking configuration…' })).toBeDisabled();
     mocks.query = { ...mocks.query, isFetching: false, isError: true };
     view.rerender(<AcademicSetupWorkspace {...props} />);
     expect(screen.getByRole('button', { name: 'Unsaved subject' })).toBeVisible();

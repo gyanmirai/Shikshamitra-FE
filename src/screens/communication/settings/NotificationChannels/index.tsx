@@ -27,7 +27,7 @@ import { Iconify } from 'src/components/iconify';
 import { shikshaMitraToast } from 'src/components/toast';
 import { LoadingButton } from 'src/components/loading-button';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { SetupGuideManagerHeader } from 'src/components/setup-flow/setup-guide-manager-header';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { CompactHeaderHelpContext } from 'src/components/custom-tooltip/header-help-spacing';
 
@@ -105,8 +105,9 @@ export default function NotificationChannelsSettings() {
 
   return (
     <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
-      <Stack component="form" onSubmit={formik.handleSubmit} spacing={0.5}>
-        <CustomBreadcrumbs
+      <Stack component="form" id={fieldId} onSubmit={formik.handleSubmit} spacing={0.5}>
+        <SetupGuideManagerHeader
+          editorOpen={formik.dirty || formik.isSubmitting}
           heading="Notification Channels"
           description="Choose which notification channels are available for announcements, meetings, and events."
           links={[
@@ -132,6 +133,7 @@ export default function NotificationChannelsSettings() {
                 </Button>
                 <LoadingButton
                   type="submit"
+                  form={fieldId}
                   variant="contained"
                   size="small"
                   color="inherit"

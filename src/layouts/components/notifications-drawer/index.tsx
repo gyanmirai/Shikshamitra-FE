@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { useSelector } from 'react-redux';
 import { useSession } from 'next-auth/react';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { varHover } from 'src/components/animate';
 import { useId, useState, useEffect } from 'react';
@@ -18,9 +19,9 @@ import { useAppraisalDeadlinesQuery } from 'src/redux/hr/appraisal-insights-api'
 import EnableNotifications from 'src/components/notification-inbox/enable-notifications';
 import { NotificationInbox } from 'src/components/notification-inbox/notification-inbox';
 import { NotificationPreferences } from 'src/components/notification-inbox/notification-preferences';
-import { NotificationAnnouncementDocuments } from 'src/components/notification-inbox/notification-announcement-documents';
 import { usePersonalNotificationUnreadCountQuery } from 'src/redux/communication/notification-self-api';
 import { Box, Tab, Alert, Badge, Stack, Button, Drawer, SvgIcon, Tooltip, IconButton, Typography } from '@mui/material';
+import { NotificationAnnouncementDocuments } from 'src/components/notification-inbox/notification-announcement-documents';
 
 type InboxTab = 'all' | 'unread';
 
@@ -124,10 +125,10 @@ function OwnedNotificationsDrawer({ owner }: { owner: string }) {
           <Typography id={drawerId} variant="h6" sx={{ flexGrow: 1 }}>{documentNoticeId ? 'Announcement documents' : 'Notifications'}</Typography>
           <Tooltip title="Notification preferences">
             <IconButton aria-label="Notification preferences" onClick={preferences.onTrue}>
-              <Iconify icon="solar:settings-bold-duotone" />
+              <Iconify icon={GlobalIcons.notificationPreferences} width={18} />
             </IconButton>
           </Tooltip>
-          <IconButton aria-label="Close notifications" onClick={closeDrawer}><Iconify icon="mingcute:close-line" /></IconButton>
+          <IconButton aria-label="Close notifications" onClick={closeDrawer}><Iconify icon="mingcute:close-line" width={18} /></IconButton>
         </Stack>
         {documentNoticeId ? (
           <Stack spacing={2} sx={{ p: 2, overflowY: 'auto' }}>
