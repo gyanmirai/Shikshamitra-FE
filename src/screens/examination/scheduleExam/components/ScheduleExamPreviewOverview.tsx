@@ -1,6 +1,8 @@
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { Chip, Grid, Paper, Stack, Divider, Typography } from '@mui/material';
+import { Box, Stack, Divider, Typography } from '@mui/material';
+import { FormSectionCard } from 'src/components/form-section-card';
+import { DetailGrid, DetailField } from 'src/components/detail-view';
 
 type OverviewProps = {
   className: string;
@@ -32,28 +34,24 @@ export function ScheduleExamPreviewOverview({
   ];
 
   return (
-    <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2, boxShadow: 'var(--shadows-2)' }}>
-      <Typography
-        variant="overline"
-        color="text.secondary"
-        sx={{ letterSpacing: 0.8, lineHeight: 1.5, display: 'block', mb: 1 }}
-      >
-        Exam overview
-      </Typography>
-
-      <Grid container columnSpacing={2} rowSpacing={1.5}>
+    <FormSectionCard
+      title="Exam Overview"
+      icon={GlobalIcons.notebook}
+      titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
+      descriptionTooltip="Exam type, academic scope, grading scale, and creator."
+      sx={{ boxShadow: 'none', containerType: 'inline-size' }}
+    >
+      <DetailGrid desktopColumns={2}>
         {items.map((item) => (
-          <Grid key={item.label} size={{ xs: 12, sm: 4 }}>
-            <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.25 }}>
-              {item.label}
-            </Typography>
-            <Typography variant="body2" color="text.primary" sx={{ fontWeight: 600 }}>
-              {item.value || '-'}
-            </Typography>
-          </Grid>
+          <DetailField
+            key={item.label}
+            label={item.label}
+            value={item.value}
+            labelAppearance="standard"
+          />
         ))}
-      </Grid>
-    </Paper>
+      </DetailGrid>
+    </FormSectionCard>
   );
 }
 
@@ -65,12 +63,12 @@ const summaryItems = ({ issueCount, subjectCount, warningCount }: StatusSummaryP
   },
   {
     icon: GlobalIcons.info,
-    label: 'Issues',
+    label: 'Schedule issues',
     value: issueCount,
   },
   {
     icon: GlobalIcons.bell,
-    label: 'Warnings',
+    label: 'Schedule warnings',
     value: warningCount,
   },
 ];
@@ -83,15 +81,20 @@ export function ScheduleExamStatusSummary({
   const items = summaryItems({ issueCount, subjectCount, warningCount });
 
   return (
-    <Paper
-      variant="outlined"
-      sx={{ borderRadius: 2, overflow: 'hidden', boxShadow: 'var(--shadows-2)' }}
+    <Box
+      sx={{
+        border: 1,
+        borderColor: 'divider',
+        borderRadius: 2,
+        bgcolor: 'background.paper',
+        overflow: 'hidden',
+      }}
     >
       <Stack direction="row" divider={<Divider orientation="vertical" flexItem />}>
         {items.map((item) => (
           <Stack
             key={item.label}
-            direction="row"
+            direction={{ xs: 'column', sm: 'row' }}
             alignItems="center"
             justifyContent="center"
             spacing={0.5}
@@ -103,12 +106,13 @@ export function ScheduleExamStatusSummary({
               height={16}
               sx={{ color: 'text.secondary', flexShrink: 0 }}
             />
-            <Typography variant="body2" sx={{ fontSize: { xs: 12, sm: 14 }, whiteSpace: 'nowrap' }}>
-              <strong>{item.value}</strong> {item.label}
+            <Typography variant="body2" sx={{ textAlign: 'center' }}>
+              <strong>{item.value}</strong>{' '}
+              {item.value === 1 ? item.label.slice(0, -1) : item.label}
             </Typography>
           </Stack>
         ))}
       </Stack>
-    </Paper>
+    </Box>
   );
 }

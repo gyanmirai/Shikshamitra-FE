@@ -79,7 +79,28 @@ describe('exam list and preview date range', () => {
           HttpResponse.json(subjects)
         ),
         http.get('*/api/academics/exams/date-range-exam/rooms', () =>
-          HttpResponse.json({ isRoomAssigned: false, subjects: [] })
+          HttpResponse.json({
+            isRoomAssigned: true,
+            roomNames: { room1: 'Room 101', room2: 'Room 102' },
+            subjects: subjects.map((subject) => ({
+              subjectId: subject.subjectId,
+              divisions: [
+                { divisionId: 'A', roomIds: ['room1'], capacity: 20 },
+                { divisionId: 'B', roomIds: ['room2'], capacity: 20 },
+              ],
+            })),
+          })
+        ),
+        http.get('*/api/academics/exams/date-range-exam/seating-plan/v2/workspace', () =>
+          HttpResponse.json({
+            readiness: {
+              examId: exam.examId,
+              isPublished: true,
+              totalPlanCount: 1,
+              totalStudentSeats: 40,
+              allocatedStudentSeats: 40,
+            },
+          })
         )
       );
       const store = configureStore({
@@ -94,6 +115,7 @@ describe('exam list and preview date range', () => {
       store.dispatch(
         setPermissions([
           { name: `${academicPermissions.examination.schedule}.View`, isGranted: true },
+          { name: `${academicPermissions.examination.seatAllocation}.View`, isGranted: true },
         ])
       );
       const { unmount } = render(
@@ -121,9 +143,13 @@ describe('exam list and preview date range', () => {
       const header = heading.closest('header');
       expect(header).not.toBeNull();
       expect(within(header!).getByText(label, { exact: true })).toBeVisible();
-      await screen.findByText('English', { exact: true });
-      expect(within(preview).getAllByText('06:00 PM – 06:40 PM')).toHaveLength(subjects.length);
-      expect(within(preview).getAllByText('· 40 min')).toHaveLength(subjects.length);
+      expect(await within(preview).findByText('40 of 40 seats allocated')).toBeVisible();
+      expect(within(preview).getAllByText('Room 101')).toHaveLength(subjects.length);
+      expect(within(preview).getAllByText('Room 102')).toHaveLength(subjects.length);
+      const schedule = await within(preview).findByRole('region', { name: 'Subjects & Schedule' });
+      await within(schedule).findByText('English', { exact: true });
+      expect(within(schedule).getAllByText('06:00 PM – 06:40 PM')).toHaveLength(subjects.length);
+      expect(within(schedule).getAllByText('· 40 min')).toHaveLength(subjects.length);
       expect(within(header!).getByText(label, { exact: true })).toBeVisible();
       unmount();
       store.dispatch(api.util.resetApiState());
