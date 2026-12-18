@@ -5,6 +5,8 @@ import type { SeatingPlanWorkspaceDto } from 'src/redux/academicAPI/ExaminationA
 import dynamic from 'next/dynamic';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
+import { scrollbarClasses } from 'src/components/scrollbar/classes';
+import { dropdownScrollbar } from 'src/theme/styles/mixins';
 
 import { GuidedSeatingStepper } from './guided-seating-stepper';
 import { useGuidedSeatingWorkflow } from './use-guided-seating-workflow';
@@ -52,6 +54,10 @@ function EditableGuidedSeatingWorkspace({ workspace }: { workspace: SeatingPlanW
         '& .MuiAlert-colorInfo .MuiAlert-icon': { color: 'info.dark' },
         '& .MuiAlert-colorWarning .MuiAlert-icon': { color: 'warning.dark' },
         '& .MuiAlert-colorError .MuiAlert-icon': { color: 'error.dark' },
+        [`& form > .${scrollbarClasses.root}`]: {
+          ...dropdownScrollbar(theme),
+          '&::-webkit-scrollbar': { width: 8, height: 8 },
+        },
         ...theme.applyStyles('dark', {
           '& .MuiStepLabel-label.Mui-active': {
             color: `${theme.palette.primary.lighter} !important`,

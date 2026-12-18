@@ -1,6 +1,8 @@
 import Chip from '@mui/material/Chip';
 import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
+import { useState } from 'react';
+import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { FormSectionCard } from 'src/components/form-section-card';
 
 import { SeatingMetrics } from './seating-metrics';
@@ -12,6 +14,7 @@ import type { GuidedStepProps } from '../types';
 export function ReviewStep({ workspace, workflow }: GuidedStepProps) {
   const plan = workflow.selectedPlan;
   const { preview, validation } = workflow;
+  const [previewOpen, setPreviewOpen] = useState(false);
   if (!plan) return <Alert severity="warning">Choose a seating plan before reviewing.</Alert>;
 
   return (
@@ -43,6 +46,18 @@ export function ReviewStep({ workspace, workflow }: GuidedStepProps) {
           />
         </Stack>
       </FormSectionCard>
+      {preview && previewOpen && (
+        <CustomDialog open hasForm={false} guardUnsavedChanges={false} maxWidth="xl" fullWidth title="Seating Preview" handleClose={() => setPreviewOpen(false)}>
+          <DialogScrollContent>
+            <SeatingClassroomPreview
+              workspace={workspace}
+              plan={plan}
+              roomIds={workflow.formik.values.selectedRoomIds}
+              preview={preview}
+            />
+          </DialogScrollContent>
+        </CustomDialog>
+      )}
       {validation && (validation.blockers.length > 0 || validation.warnings.length === 0) && (
         <ValidationResults validation={validation} />
       )}
@@ -69,6 +84,7 @@ export function ReviewStep({ workspace, workflow }: GuidedStepProps) {
               plan={plan}
               roomIds={workflow.formik.values.selectedRoomIds}
               preview={preview}
+              onPreview={preview.assignments.length ? () => setPreviewOpen(true) : undefined}
             />
           ) : (
             <SeatingPreviewGrid assignments={preview.assignments} />

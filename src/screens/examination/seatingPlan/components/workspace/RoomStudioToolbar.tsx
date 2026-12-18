@@ -1,5 +1,5 @@
 import { Iconify } from 'src/components/iconify';
-import { Box, Stack, Tooltip, IconButton, Typography } from '@mui/material';
+import { Box, Stack, Button, Tooltip, IconButton, Typography } from '@mui/material';
 
 import type { SeatingRoomLayout } from '../../types';
 
@@ -9,9 +9,10 @@ interface Props {
   usable: number;
   zoom: number;
   onZoom: (zoom: number) => void;
+  onPreview?: () => void;
 }
 
-export function RoomStudioToolbar({ room, occupied, usable, zoom, onZoom }: Props) {
+export function RoomStudioToolbar({ room, occupied, usable, zoom, onZoom, onPreview }: Props) {
   return (
     <Stack
       direction="row"
@@ -34,6 +35,11 @@ export function RoomStudioToolbar({ room, occupied, usable, zoom, onZoom }: Prop
         </Typography>
       </Stack>
       <Stack direction="row" alignItems="center" spacing={0.5}>
+        {onPreview && (
+          <Button size="small" variant="outlined" startIcon={<Iconify icon="mdi:eye-outline" />} onClick={onPreview}>
+            Preview seating
+          </Button>
+        )}
         <Tooltip title="Zoom out">
           <IconButton
             size="small"

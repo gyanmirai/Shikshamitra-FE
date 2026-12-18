@@ -9,7 +9,7 @@ export function SeatingMetrics({ items }: { items: Array<{ label: string; value:
     <Box
       sx={{
         display: 'grid',
-        gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 145px), 1fr))',
         gap: 1,
       }}
     >

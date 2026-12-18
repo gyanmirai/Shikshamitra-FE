@@ -91,6 +91,7 @@ function GuidedManualEditorContent({
         <ManualEditorToolbar
           assigned={preview?.assignments.length ?? 0}
           total={preview?.totalStudents ?? 0}
+          unallocated={preview?.unallocatedStudentIds.length ?? 0}
           canUndo={editor.canUndo}
           canRedo={editor.canRedo}
           isReadOnly={isReadOnly}
@@ -104,13 +105,6 @@ function GuidedManualEditorContent({
             )
           }
         />
-        {preview && preview.unallocatedStudentIds.length > 0 && (
-          <Alert severity="warning" sx={{ m: 1.5, mb: 0 }}>
-            {preview.unallocatedStudentIds.length} student
-            {preview.unallocatedStudentIds.length === 1 ? '' : 's'} still need a seat. Assign every
-            student before continuing.
-          </Alert>
-        )}
         <Box
           sx={{
             display: 'grid',

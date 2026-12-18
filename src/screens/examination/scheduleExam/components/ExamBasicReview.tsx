@@ -83,7 +83,14 @@ const ExamBasicReview = ({
               descriptionTooltip="Review the class, divisions, and subjects included in this exam."
             />
             <Divider sx={{ my: 2 }} />
-            <Box sx={reviewFactsSx}>
+            <Box
+              sx={{
+                ...reviewFactsSx,
+                '@container (min-width: 560px)': {
+                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                },
+              }}
+            >
               <ExamReviewInfoItem label="Class" value={className || '-'} />
               <ExamReviewInfoItem
                 label="Divisions"
@@ -105,28 +112,26 @@ const ExamBasicReview = ({
                   )
                 }
               />
-              <Box sx={{ gridColumn: '1 / -1' }}>
-                <ExamReviewInfoItem
-                  label="Subjects"
-                  value={
-                    values.subjects.length > 0 ? (
-                      <Box display="flex" flexWrap="wrap" gap={0.75}>
-                        {values.subjects.filter(hasSchedulableExamSubject).map((subject) => (
-                          <Chip
-                            key={subject.subjectId}
-                            label={subject.subjectName}
-                            size="small"
-                            variant="outlined"
-                            sx={reviewChipSx}
-                          />
-                        ))}
-                      </Box>
-                    ) : (
-                      '-'
-                    )
-                  }
-                />
-              </Box>
+              <ExamReviewInfoItem
+                label="Subjects"
+                value={
+                  values.subjects.length > 0 ? (
+                    <Box display="flex" flexWrap="wrap" gap={0.75}>
+                      {values.subjects.filter(hasSchedulableExamSubject).map((subject) => (
+                        <Chip
+                          key={subject.subjectId}
+                          label={subject.subjectName}
+                          size="small"
+                          variant="outlined"
+                          sx={reviewChipSx}
+                        />
+                      ))}
+                    </Box>
+                  ) : (
+                    '-'
+                  )
+                }
+              />
             </Box>
           </Paper>
         </Grid>

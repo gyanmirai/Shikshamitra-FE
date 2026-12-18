@@ -15,6 +15,7 @@ export function AutomaticSeatingPreview({ workspace, workflow }: GuidedStepProps
     <FormSectionCard
       icon="mdi:seat"
       title="Automatic seating preview"
+      contentSpacing={1}
       descriptionTooltip="This proposal follows the selected rooms and rules. Seats are read-only. Review and apply the proposal to save it."
     >
       {error ? (

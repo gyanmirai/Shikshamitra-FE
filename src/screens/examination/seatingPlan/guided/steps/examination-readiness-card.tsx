@@ -92,12 +92,12 @@ export function ExaminationReadinessCard({
           <Button
             color="error"
             size="small"
-            variant="text"
+            variant="outlined"
             disabled={!workflow.permissions.canDelete || workflow.isBusy}
             onClick={onReset}
             sx={{ alignSelf: 'flex-start' }}
           >
-            Reset draft seating
+            Reset Draft Seating
           </Button>
         )}
       </Stack>

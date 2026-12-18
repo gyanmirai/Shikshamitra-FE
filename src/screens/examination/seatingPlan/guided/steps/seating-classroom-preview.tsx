@@ -34,9 +34,10 @@ interface Props {
   plan: SeatingPlanGroupDto;
   roomIds: string[];
   preview?: GuidedAllocationPreviewDto;
+  onPreview?: () => void;
 }
 
-export function SeatingClassroomPreview({ workspace, plan, roomIds, preview }: Props) {
+export function SeatingClassroomPreview({ workspace, plan, roomIds, preview, onPreview }: Props) {
   const [selectedRoomId, setSelectedRoomId] = useState(roomIds[0] ?? '');
   const roomId = roomIds.includes(selectedRoomId) ? selectedRoomId : (roomIds[0] ?? '');
   const { currentData, isFetching, isError, refetch } = useGetSeatLayoutQuery(
@@ -99,6 +100,7 @@ export function SeatingClassroomPreview({ workspace, plan, roomIds, preview }: P
           data={data}
           roomId={roomId}
           onSwitchRoom={setSelectedRoomId}
+          onPreview={onPreview}
         />
       )}
     </Box>
