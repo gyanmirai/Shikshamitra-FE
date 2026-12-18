@@ -21,7 +21,7 @@ import {
   usePreviewTransportNotificationTemplateMutation,
 } from 'src/redux/transport/notifications-api';
 
-import { transportNotificationRecipient, transportNotificationTemplateName, transportNotificationMessageErrors } from './notification-workspace';
+import { transportNotificationRecipient, transportNotificationTemplateName, transportNotificationMessageErrors, transportNotificationRecipientDescription } from './notification-workspace';
 
 const templateSchema = object({
   templateName: string().trim().max(160, 'Use 160 characters or fewer.').required('Enter a template name.'),
@@ -108,9 +108,7 @@ export function TransportNotificationTemplateDialog({ identity, eventKey, medium
             <Stack spacing={2}>
               {form.status && <Alert severity="error">{form.status}</Alert>}
               <FormSectionCard title="Message Details" icon={GlobalIcons.documentIcon}
-                descriptionTooltip={variant.recipientKind === 'AssignedDriver'
-                  ? 'This English message is delivered in-app to the assigned driver.'
-                  : 'This English message is delivered in-app to the primary guardian.'}>
+                descriptionTooltip={transportNotificationRecipientDescription(eventKey)}>
                 <ShakingTextField error={Boolean(nameError)}>
                   <TextField label="Template name" size="small" fullWidth required={!template} disabled={Boolean(template)}
                     {...form.getFieldProps('templateName')} value={transportNotificationTemplateName(form.values.templateName, eventKey)}

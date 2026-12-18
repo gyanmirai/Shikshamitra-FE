@@ -12,6 +12,7 @@ import confirmReducer from 'src/redux/confirmPopup/confirmPopupSlice';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
 import TransportNotificationScreen from './transport-notification-screen';
+import { transportNotificationEvents, transportNotificationRecipient, transportNotificationRecipientLabel } from './notification-workspace';
 
 vi.hoisted(() => { process.env.NEXT_PUBLIC_API_URL = 'http://localhost:5000'; });
 const location = vi.hoisted(() => ({ search: '' }));
@@ -74,6 +75,13 @@ beforeEach(() => {
 });
 
 describe('Transport notification workspace', () => {
+  it('provides the full catalogue with event-specific recipient labels', () => {
+    expect(transportNotificationEvents).toHaveLength(27);
+    expect(transportNotificationRecipient('Transport.Vehicle.ComplianceExpiring')).toBe('TransportOffice');
+    expect(transportNotificationRecipientLabel('Transport.Route.ConductorAssigned')).toBe('Assigned conductor');
+    expect(transportNotificationRecipientLabel('Transport.Attendance.Boarded')).toBe('Primary guardian');
+    expect(transportNotificationRecipientLabel('Transport.Staff.Added')).toBe('Transport staff member');
+  });
   it('displays a server-provided rule and hides configure from a viewer', async () => {
     setup(['Transport.Notification.View']);
     expect(await screen.findByText('Driver assigned to route')).toBeVisible();

@@ -11,12 +11,37 @@ export const transportNotificationFilterFieldSx = {
   minWidth: 0,
 } as const;
 
-export const transportNotificationEvents = [
-  { value: 'Transport.Request.Approved', label: 'Transport request approved' },
-  { value: 'Transport.Request.Rejected', label: 'Transport request rejected' },
-  { value: 'Transport.Route.DriverAssigned', label: 'Driver assigned to route' },
-  { value: 'Transport.Vehicle.MaintenanceRecorded', label: 'Vehicle maintenance recorded' },
-];
+const eventDefinitions = [
+  { value: 'Transport.Request.Submitted', label: 'Transport request submitted', recipient: 'Guardian' },
+  { value: 'Transport.Request.ReviewRequested', label: 'Transport request awaiting review', recipient: 'TransportOffice' },
+  { value: 'Transport.Request.Approved', label: 'Transport request approved', recipient: 'Guardian' },
+  { value: 'Transport.Request.Rejected', label: 'Transport request rejected', recipient: 'Guardian' },
+  { value: 'Transport.Request.OnHold', label: 'Transport request on hold', recipient: 'Guardian' },
+  { value: 'Transport.Request.Cancelled', label: 'Transport request cancelled', recipient: 'Guardian' },
+  { value: 'Transport.Member.RouteAssigned', label: 'Student assigned to route', recipient: 'Guardian' },
+  { value: 'Transport.Member.StopChanged', label: 'Transport stop changed', recipient: 'Guardian' },
+  { value: 'Transport.Member.Activated', label: 'Transport membership activated', recipient: 'Guardian' },
+  { value: 'Transport.Member.Deactivated', label: 'Transport membership ended', recipient: 'Guardian' },
+  { value: 'Transport.Route.Created', label: 'Route created', recipient: 'TransportOffice' },
+  { value: 'Transport.Route.Published', label: 'Route published', recipient: 'TransportOffice' },
+  { value: 'Transport.Stop.Created', label: 'Stop created', recipient: 'TransportOffice' },
+  { value: 'Transport.Route.StopAdded', label: 'Stop added to route', recipient: 'AssignedDriver' },
+  { value: 'Transport.Route.DriverAssigned', label: 'Driver assigned to route', recipient: 'AssignedDriver' },
+  { value: 'Transport.Route.ConductorAssigned', label: 'Conductor assigned to route', recipient: 'AssignedConductor' },
+  { value: 'Transport.Staff.Added', label: 'Transport staff added', recipient: 'TransportStaff' },
+  { value: 'Transport.Vehicle.Registered', label: 'Vehicle registered', recipient: 'TransportOffice' },
+  { value: 'Transport.Vehicle.MaintenanceRecorded', label: 'Vehicle maintenance recorded', recipient: 'AssignedDriver' },
+  { value: 'Transport.Vehicle.ComplianceExpiring', label: 'Vehicle compliance expiring', recipient: 'TransportOffice' },
+  { value: 'Transport.Vehicle.ComplianceExpired', label: 'Vehicle compliance expired', recipient: 'TransportOffice' },
+  { value: 'Transport.Attendance.Boarded', label: 'Student boarded transport', recipient: 'Guardian' },
+  { value: 'Transport.Attendance.DroppedOff', label: 'Student dropped off', recipient: 'Guardian' },
+  { value: 'Transport.Attendance.DidNotRide', label: 'Student did not ride', recipient: 'Guardian' },
+  { value: 'Transport.Attendance.Corrected', label: 'Transport attendance corrected', recipient: 'Guardian' },
+  { value: 'Transport.Fee.Applied', label: 'Transport fee applied', recipient: 'Guardian' },
+  { value: 'Transport.Fee.ActionRequired', label: 'Transport fee needs review', recipient: 'TransportOffice' },
+] as const;
+
+export const transportNotificationEvents: { value: string; label: string }[] = eventDefinitions.map(({ value, label }) => ({ value, label }));
 
 export type TransportNotificationView = 'rules' | 'templates' | 'history';
 
@@ -32,8 +57,33 @@ export function transportNotificationEventOptions(events?: readonly AcademicNoti
 }
 
 export const transportNotificationRecipient = (eventKey: string) =>
-  eventKey === 'Transport.Route.DriverAssigned' || eventKey === 'Transport.Vehicle.MaintenanceRecorded'
-    ? 'AssignedDriver' : 'Guardian';
+  eventDefinitions.find(({ value }) => value === eventKey)?.recipient ?? 'Guardian';
+
+const recipientLabels = {
+  Guardian: 'Primary guardian',
+  AssignedDriver: 'Assigned driver',
+  AssignedConductor: 'Assigned conductor',
+  TransportStaff: 'Transport staff member',
+  TransportOffice: 'School administrators',
+} as const;
+
+export const transportNotificationRecipientLabel = (eventKey: string) =>
+  recipientLabels[transportNotificationRecipient(eventKey)];
+
+const recipientDescriptions = {
+  Guardian: 'Notices appear in the verified primary guardian’s notification inbox.',
+  AssignedDriver: 'Notices appear in the active assigned driver’s notification inbox.',
+  AssignedConductor: 'Notices appear in the active assigned conductor’s notification inbox.',
+  TransportStaff: 'Notices appear in the enrolled staff member’s notification inbox.',
+  TransportOffice: 'Notices appear in the inboxes of school administrators with access to this scope.',
+} as const;
+
+export function transportNotificationRecipientDescription(eventKey: string) {
+  const description = recipientDescriptions[transportNotificationRecipient(eventKey)];
+  if (eventKey === 'Transport.Vehicle.ComplianceExpiring') return `${description} A reminder is sent in the 30 days before expiry.`;
+  if (eventKey === 'Transport.Vehicle.ComplianceExpired') return `${description} An alert is sent within 30 days after expiry.`;
+  return description;
+}
 
 export function transportNotificationTemplateName(name: string, eventKey: string) {
   return name === `${eventKey} / ${transportNotificationRecipient(eventKey)} / InApp / en`

@@ -15,7 +15,7 @@ import { useStudentNotificationScope } from 'src/screens/student/attendance/noti
 import NotificationFilterRow from './notification-filter-row';
 import { TransportNotificationRuleDialog } from './notification-rule-dialog';
 import { notificationColumnFilter, notificationColumnFilterValue } from './notification-column-filters';
-import { transportNotificationHref, transportNotificationRecipient, transportNotificationEventLabel, transportNotificationFilterFieldSx } from './notification-workspace';
+import { transportNotificationHref, transportNotificationEventLabel, transportNotificationFilterFieldSx, transportNotificationRecipientLabel } from './notification-workspace';
 
 import type { transportNotificationEventOptions } from './notification-workspace';
 
@@ -51,7 +51,7 @@ export function TransportNotificationRules({ identity, catalogue, canManage, eve
     const ruleState = rule.effectiveRule ? (rule.effectiveRule.enabled ? 'Enabled' : 'Disabled') : 'Unconfigured';
     return {
       id: rule.eventKey, name: transportNotificationEventLabel(rule.eventKey),
-      recipient: transportNotificationRecipient(rule.eventKey) === 'AssignedDriver' ? 'Assigned driver' : 'Primary guardian',
+      recipient: transportNotificationRecipientLabel(rule.eventKey),
       channel: 'In-app',
       ruleState, status: `${ruleState}${rule.isInherited ? ' · Inherited' : ''}`, rule,
     };

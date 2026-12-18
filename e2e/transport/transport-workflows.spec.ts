@@ -85,3 +85,19 @@ test('adds, edits, views and deletes a starter draft', async ({ page }) => {
   await page.getByRole('dialog', { name: 'Delete Draft' }).getByRole('button', { name: 'Delete draft' }).click();
   await expect(row).toHaveCount(0);
 });
+
+test('shows expanded transport events and previews a compliance template', async ({ page }) => {
+  await page.goto('/transport/transport-notification');
+  await expect(page.getByRole('row', { name: /Conductor assigned to route/ })).toContainText('Assigned conductor');
+  await expect(page.getByRole('row', { name: /Student boarded transport/ })).toContainText('Primary guardian');
+  await expect(page.getByRole('row', { name: /Vehicle compliance expiring/ })).toContainText('School administrators');
+  await expect(page.getByRole('row', { name: /Transport fee needs review/ })).toContainText('School administrators');
+  await page.goto('/transport/transport-notification?view=templates&event=Transport.Vehicle.ComplianceExpiring');
+  await page.getByRole('button', { name: 'New template' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New Template Draft' });
+  await dialog.getByRole('textbox', { name: /Template name/ }).fill('Vehicle expiry reminder');
+  await dialog.getByRole('textbox', { name: /Subject/ }).fill('Certificate expiry');
+  await dialog.getByRole('textbox', { name: /Message/ }).fill('{{certificate_type}} for {{vehicle_number}} expires {{expiry_date}}.');
+  await dialog.getByRole('button', { name: 'Preview sample' }).click();
+  await expect(dialog.getByText('Insurance for QA-123 expires 2000-01-15.')).toBeVisible();
+});

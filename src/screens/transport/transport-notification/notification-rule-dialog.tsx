@@ -16,7 +16,7 @@ import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { Alert, Stack, Switch, Button, Typography, DialogActions, FormControlLabel } from '@mui/material';
 import { useTransportNotificationOptionsQuery, useSaveTransportNotificationRuleMutation } from 'src/redux/transport/notifications-api';
 
-import { transportNotificationRecipient, transportNotificationEventLabel, transportNotificationTemplateName } from './notification-workspace';
+import { transportNotificationRecipient, transportNotificationEventLabel, transportNotificationTemplateName, transportNotificationRecipientDescription } from './notification-workspace';
 
 export function TransportNotificationRuleDialog({ identity, rule, scopeLabel, onClose }: {
   identity: TransportNotificationIdentity;
@@ -67,9 +67,7 @@ export function TransportNotificationRuleDialog({ identity, rule, scopeLabel, on
         <DialogScrollContent>
           <FormBusyRegion busy={form.isSubmitting} label="Saving rule…">
             <FormSectionCard title="Rule Details" icon={GlobalIcons.academicFieldSettings}
-              descriptionTooltip={transportNotificationRecipient(eventKey) === 'AssignedDriver'
-                ? 'Notices appear in the active assigned driver’s notification inbox.'
-                : 'Notices appear in the verified primary guardian’s notification inbox.'}>
+              descriptionTooltip={transportNotificationRecipientDescription(eventKey)}>
               <Stack spacing={0.5}>
                 <Typography variant="subtitle2">{transportNotificationEventLabel(eventKey)} · {scopeLabel}</Typography>
               </Stack>
