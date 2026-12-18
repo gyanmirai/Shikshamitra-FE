@@ -20,8 +20,8 @@ export default function StaffDocumentPreviewAction({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const { academicMediumId, employeeId, role, staffId } = scope;
-  const params = new URLSearchParams({ academicMediumId });
+  const { academicYearId, employeeId, role, staffId } = scope;
+  const params = new URLSearchParams({ academicYearId });
   if (employeeId) params.set('employeeId', employeeId);
   if (role !== undefined) params.set('role', String(role));
   if (staffId) params.set('staffId', staffId);

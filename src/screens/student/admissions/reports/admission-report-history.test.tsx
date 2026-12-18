@@ -20,12 +20,19 @@ vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('src/components/customizabaleTable', () => ({
   default: ({ columns, data }: { columns: IColumn[]; data: AdmissionReportJob[] }) => {
     const actions = columns.find(({ id }) => id === 'actions');
-    const status = columns.find(({ id }) => id === 'status');
+    const fileName = columns.find(({ id }) => id === 'fileName');
+    const created = columns.find(({ id }) => id === 'creationTime');
     return (
       <>
+        <table>
+          <thead>
+            <tr>{columns.map(({ id, label }) => <th key={id}>{label}</th>)}</tr>
+          </thead>
+        </table>
         {data.map((job) => (
           <div key={job.id}>
-            {status?.render?.(job.status, job)}
+            {fileName?.render?.(job.fileName, job)}
+            {created?.render?.(job.creationTime, job)}
             {actions?.render?.(undefined, job)}
           </div>
         ))}
@@ -70,6 +77,11 @@ function showJob(
 
 it('opens a history preview with the original request and exposes ready Excel downloads', () => {
   const { onOpenFilters } = showJob('Completed', true);
+  expect(screen.getAllByRole('columnheader').map(({ textContent }) => textContent)).toEqual([
+    'Report type', 'File name', 'Created', 'Rows', 'Actions',
+  ]);
+  expect(screen.getByText('Inquiry Register and Follow-ups - 08-12-2026.xlsx')).toBeInTheDocument();
+  expect(screen.getByText(/08-12-2026 \d{1,2}:\d{2} [AP]M/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /^View report for/ }));
   expect(screen.getByRole('dialog')).toHaveTextContent('saved-year · saved-cycle · saved search');
   expect(screen.getByRole('button', { name: /^Download Excel for/ })).toBeInTheDocument();

@@ -159,7 +159,7 @@ export function StudentReportFilterFields({ editor }: Props) {
           <ShakingTextField error={Boolean(ageError)}>
             <DatePicker
               label="Age as of"
-              format="DD/MM/YYYY"
+              format="DD-MM-YYYY"
               value={editor.form.values.ageAsOf}
               disabled={disabled}
               onChange={(value) => {
@@ -188,7 +188,7 @@ export function StudentReportFilterFields({ editor }: Props) {
               label={editor.showBirthdayDates ? 'Birthday dates' : 'Activation dates'}
               name={rangeField}
               required
-              dateFormat="DD/MM/YYYY"
+              dateFormat="DD-MM-YYYY"
               value={editor.form.values[rangeField]}
               disabled={disabled}
               error={Boolean(rangeError)}
@@ -216,7 +216,7 @@ export function StudentReportFilterFields({ editor }: Props) {
               <ShakingTextField error={Boolean(error)}>
                 <DatePicker
                   label={label}
-                  format="DD/MM/YYYY"
+                  format="DD-MM-YYYY"
                   value={editor.form.values[key]}
                   disabled={disabled}
                   onChange={(value) => {

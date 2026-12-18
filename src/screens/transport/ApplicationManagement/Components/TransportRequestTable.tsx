@@ -6,7 +6,9 @@ import { useState } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Box, Button, Typography } from '@mui/material';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { TransportStatus } from 'src/enums/trasnport-status';
+import { transportPaths } from 'src/constants/transport-menu';
 import CustomizableTable from 'src/components/customizabaleTable';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { useGetTransportApplicationsQuery } from 'src/redux/transport/vehicle-management/member-manage-api';
@@ -21,7 +23,7 @@ import {
 import type { ITransportApplicationPayload } from '../type';
 
 type Props = {
-  academicMediumId?: string;
+  academicYearId?: string;
   onView: (row: ITransportApplicationPayload) => void;
   onReview: (row: ITransportApplicationPayload) => void;
   onCancel: (row: ITransportApplicationPayload) => void;
@@ -32,28 +34,41 @@ const initialCriteria = {
   page: 1,
   pageSize: 10,
   search: '',
-  status: undefined as TransportStatus | undefined,
 };
 
 export default function TransportRequestTable({
-  academicMediumId,
+  academicYearId,
   onView,
   onReview,
   onCancel,
   onChangeStop,
 }: Props) {
   const [criteria, setCriteria] = useState(initialCriteria);
+  const router = useRouter();
+  const params = useSearchParams();
+  const requestedStatus = params.get('status');
+  const selectedStatus = requestStatuses.find(
+    ({ value }) => TransportStatus[value] === requestedStatus
+  );
+  function updateStatusFilter(status?: TransportStatus) {
+    const next = new URLSearchParams(params.toString());
+    if (status === undefined) next.delete('status');
+    else next.set('status', TransportStatus[status]);
+    const query = next.toString();
+    router.replace(`${transportPaths.applicationManagement}${query ? `?${query}` : ''}`, {
+      scroll: false,
+    });
+  }
   const query = useGetTransportApplicationsQuery(
     {
-      academicMediumId,
+      academicYearId,
       pageNumber: criteria.page,
       pageSize: criteria.pageSize,
       search: criteria.search || undefined,
-      status: criteria.status,
+      status: selectedStatus?.value,
     },
-    { skip: !academicMediumId }
+    { skip: !academicYearId }
   );
-  const selectedStatus = requestStatuses.find(({ value }) => value === criteria.status);
   const page = query.currentData;
 
   const renderActions = (row: ITransportApplicationPayload) => {
@@ -145,14 +160,15 @@ export default function TransportRequestTable({
           const status = filters.find(
             ({ column, type }) => column === 'status' && type === 'equals'
           );
-          setCriteria((previous) => ({
-            ...previous,
-            page: 1,
-            status: requestStatuses.find(({ value }) => String(value) === String(status?.value))
-              ?.value,
-          }));
+          setCriteria((previous) => ({ ...previous, page: 1 }));
+          updateStatusFilter(
+            requestStatuses.find(({ value }) => String(value) === String(status?.value))?.value
+          );
         }}
-        onClearCriteria={() => setCriteria(initialCriteria)}
+        onClearCriteria={() => {
+          setCriteria(initialCriteria);
+          updateStatusFilter();
+        }}
         isLoading={query.isFetching && !page}
         isRefreshing={query.isFetching && Boolean(page)}
         errorContent={
@@ -170,9 +186,9 @@ export default function TransportRequestTable({
           ) : undefined
         }
         noDataText={
-          academicMediumId
+          academicYearId
             ? 'No transport requests yet.'
-            : 'Select an academic context to view requests.'
+            : 'Select an academic year to view requests.'
         }
         columns={[
           {

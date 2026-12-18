@@ -15,7 +15,7 @@ const RouteStopsCard = () => {
     currentQueryAndMutation: useGetRouteStopsQuery,
     params: {
       routeId: '',
-      academicMediumId: '',
+      academicYearId: '',
     },
   });
 

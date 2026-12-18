@@ -127,7 +127,7 @@ export default function VehicleDocumentTable({
       isLoading={isLoading}
       isRefreshing={isRefreshing}
       errorContent={errorContent}
-      noDataText="No vehicle documents are configured for this medium yet."
+      noDataText="No vehicle documents are configured for this academic year yet."
       columns={columns}
       data={rows}
       getRowKey={(row) => row.id}

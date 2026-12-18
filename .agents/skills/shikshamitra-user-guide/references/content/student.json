@@ -2139,9 +2139,9 @@
           "location": "Student › Admissions › Reports",
           "access": "You need permission to generate the report for the selected scope. Your history shows the exports you requested.",
           "steps": [
-            "Open the report preview with the filters you need, then select Queue Excel export.",
-            "In Reports history, check the export status. When it displays Report ready, choose Download Excel.",
-            "Choose View saved filters to inspect a previous request. For a failed or expired export, use Review filters to generate again and check the scope before queueing another copy."
+            "Set the filters and choose Excel, then select Preview or Queue export in the bottom action area.",
+            "In Reports history, check the File name column for the job status. When the download icon is available, choose Download Excel.",
+            "Use View report to review a previous request's matching records. For a failed or expired export, use Generate again and check the scope before queueing another copy."
           ],
           "result": "The Excel file contains all rows matching the export filters, across preview pages.",
           "sources": [
@@ -2160,10 +2160,10 @@
               {
                 "label": "Generating",
                 "meaning": "The Excel file is being prepared.",
-                "next": "Wait for Report ready."
+                "next": "Wait for the file name and download action to become available."
               },
               {
-                "label": "Report ready",
+                "label": "File name and download action available",
                 "meaning": "The Excel file is available to download.",
                 "next": "Choose Download Excel."
               },
@@ -5724,8 +5724,8 @@
           "steps": [
             "Select Generate report and open Compliance.",
             "Choose Generic UDISE+ Student Export, Gujarat/GSEB Student Compliance Report, Aadhaar/APAAR Exception Report or RTE/Scholarship/Caste Certificate Tracking Report.",
-            "Check the academic year, use the available academic filters and review Report Columns. Select Preview report.",
-            "Select Generate Excel. In Generated Reports, wait for the job to complete and use Download when available."
+            "Check the academic year, use the available academic filters and review Report Columns. Select Preview at the bottom of the configuration.",
+            "Select Queue export after choosing Excel. In Generated Reports, wait for the job to complete and use Download Excel when available."
           ],
           "result": "Excel generation uses the complete selected scope across preview pages. The saved file is available from the report history when ready.",
           "sources": [
@@ -5763,7 +5763,7 @@
             "steps": [
               "Choose Aadhaar/APAAR Exception Report under Compliance and check Report academic year.",
               "Select the Board, Medium and Class 8. Leave Division set to all available divisions.",
-              "Choose Preview report, then Generate Excel. Download it when Generated Reports shows Report ready."
+              "Choose Preview, then Queue export. Download it when Generated Reports shows the file name and download action."
             ],
             "result": "The Excel file contains the exception records you can access in the selected class."
           }
@@ -5774,8 +5774,8 @@
           "location": "Student › Student Records › Reports › Generated Reports",
           "access": "Reports access and any action permission required for your own saved request.",
           "steps": [
-            "Find the report in Generated Reports and check its status.",
-            "Use View request scope to see the saved filters or Download when the completed file is available.",
+            "Find the report by its type, file name or creation date in Generated Reports. Pending and unavailable jobs show a status in the File name column.",
+            "Use View report or View request scope to review the report, or use the download icon when the completed file is available.",
             "Use Cancel generation for a pending job or Generate again to start a new job from the saved scope."
           ],
           "result": "The history shows the saved request and each job's current status.",
@@ -5798,10 +5798,10 @@
               {
                 "label": "Generating",
                 "meaning": "The file is being prepared. The list refreshes automatically.",
-                "next": "Wait for Report ready or choose Cancel generation when available."
+                "next": "Wait for the file name and download action or choose Cancel generation when available."
               },
               {
-                "label": "Report ready",
+                "label": "File name and download action available",
                 "meaning": "The report file has been generated.",
                 "next": "Choose Download if allowed. If access or policy changed, use Generate again when permitted."
               },
@@ -5850,7 +5850,7 @@
             "Open /student/records/reports on your school site. Choose Student directory, Record changes, Document issuance or Year-end and transitions in Report type.",
             "Select the current Academic year or All years in my scope. Use the student picker for a single student or All students in scope for the wider result.",
             "Review the preview. Select Generate report and confirm the Excel request.",
-            "Open Generated reports and download when the status changes to Report ready."
+            "Open Generated reports and download when the file name and download action are available."
           ],
           "result": "The Excel job uses the selected scope and is saved to your report history. Files are available for seven days.",
           "help": "If Preview cannot load, use Retry in the table. For a failed or expired job, use Generate again when available.",

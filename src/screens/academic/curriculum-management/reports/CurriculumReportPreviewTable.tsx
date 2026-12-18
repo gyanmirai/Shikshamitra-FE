@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import { Iconify } from 'src/components/iconify';
+import { formatReportCellValue, formatReportColumnLabel } from 'src/utils/report-display';
 import {
   Box,
   Table,
@@ -43,7 +44,7 @@ export function CurriculumReportPreviewTable({
   sort,
 }: CurriculumReportPreviewTableProps) {
   return (
-    <TableContainer sx={{ flex: 1, overflow: 'auto' }}>
+    <TableContainer sx={{ flex: 1, minHeight: 0, minWidth: 0, overflow: 'auto' }}>
       <Table stickyHeader size="small" aria-label={label} aria-busy={isLoading || isRefreshing}>
         <TableHead>
           <TableRow>
@@ -73,10 +74,10 @@ export function CurriculumReportPreviewTable({
                           if (column.id) sort.onSort(column.id);
                         }}
                       >
-                        {column.label}
+                        {formatReportColumnLabel(column.label)}
                       </TableSortLabel>
                     ) : (
-                      column.label
+                      formatReportColumnLabel(column.label)
                     )}
                   </TableCell>
                 ))}
@@ -138,7 +139,7 @@ export function CurriculumReportPreviewTable({
                         textOverflow: column.wrap ? undefined : 'ellipsis',
                       }}
                     >
-                      {column.id ? (row[column.id] ?? '—') : '—'}
+                      {column.id ? formatReportCellValue(column.label, row[column.id], row) : '—'}
                     </TableCell>
                   ))}
                 </TableRow>

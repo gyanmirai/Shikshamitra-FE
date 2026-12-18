@@ -15,6 +15,11 @@ behavior rather than copying a CRUD layout or creating a second set of domain ru
 
 - Keep each owning workspace's scope, controls, legend, content region, and actions in a stable
   order. Preserve the module header, region-owned loading/error, and bounded scroll behavior.
+- The global academic selector supplies the active year/board/medium context; do not duplicate it
+  as standalone text above any record table. Generated report history uses Report type, File name,
+  Created, Rows and Actions. Preserve meaningful job status in the file cell, use shared View and
+  Download icons, and keep the report configuration's Preview and Queue export controls in its
+  persistent bottom footer. Display report date/time values in `DD-MM-YYYY` and `h:mm A` formats.
 - Calendar category colors, scheduling conflicts, audit changes, and report job states use their
   own truthful labels plus semantic signals; do not reuse one color map for unrelated meanings.
 - Calendar drag/resize and scheduling placement are mutations only when the actual workflow

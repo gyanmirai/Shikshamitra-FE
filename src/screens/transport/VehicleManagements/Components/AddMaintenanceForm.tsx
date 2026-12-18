@@ -28,11 +28,11 @@ type Props = {
 };
 
 export default function AddMaintenanceForm({ open, onClose, vehicleId }: Props) {
-  const academicMediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
+  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
   const [addMaintenanceRecord, { isLoading }] = useAddMaintenanceRecordMutation();
   const options = useGetServiceTypeOptionsQuery(
-    { academicMediumId },
-    { skip: !open || !academicMediumId }
+    { academicYearId },
+    { skip: !open || !academicYearId }
   );
   const serviceTypes = options.currentData;
   const formik = useFormik({
@@ -40,11 +40,11 @@ export default function AddMaintenanceForm({ open, onClose, vehicleId }: Props) 
     validationSchema: maintenanceValidationSchema,
     validate: (values) => validateMaintenanceSelection(values, serviceTypes),
     onSubmit: async (values) => {
-      if (!academicMediumId || !vehicleId || !serviceTypes || options.isError) return;
+      if (!academicYearId || !vehicleId || !serviceTypes || options.isError) return;
       try {
         await addMaintenanceRecord({
           vehicleId,
-          academicMediumId,
+          academicYearId,
           body: buildMaintenanceRecord(values, serviceTypes),
         }).unwrap();
         shikshaMitraToast.success({ message: 'Maintenance record added successfully' });
@@ -60,8 +60,8 @@ export default function AddMaintenanceForm({ open, onClose, vehicleId }: Props) 
     <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
       <DialogScrollContent>
         <Stack spacing={2}>
-          {!academicMediumId && (
-            <Alert severity="info">Select an academic medium before adding maintenance.</Alert>
+          {!academicYearId && (
+            <Alert severity="info">Select an academic year before adding maintenance.</Alert>
           )}
           <MaintenanceRecordFields
             values={formik.values}
@@ -88,7 +88,7 @@ export default function AddMaintenanceForm({ open, onClose, vehicleId }: Props) 
           size="small"
           variant="contained"
           loading={busy}
-          disabled={!vehicleId || !academicMediumId || !serviceTypes || options.isError}
+          disabled={!vehicleId || !academicYearId || !serviceTypes || options.isError}
           onClick={() => formik.handleSubmit()}
         >
           Submit

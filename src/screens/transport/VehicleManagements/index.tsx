@@ -2,14 +2,15 @@
 
 import type { RootState } from 'src/redux/store';
 
-import { useState } from 'react';
 import { useSelector } from 'react-redux';
+import { useState, Suspense } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { useGetTenantByIdQuery } from 'src/redux/tenant/tenantApi';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { Box, Alert, Stack, Button, CircularProgress } from '@mui/material';
+import { Box, Alert, Stack, Button, Skeleton, CircularProgress } from '@mui/material';
 import { useGetVehicleDetailsQuery } from 'src/redux/transport/vehicle-management/vehicle-management-api';
 import {
   transportPaths,
@@ -23,11 +24,15 @@ import { TransportDrawer } from '../components/transport-form-drawer';
 import { RegisterVehicleDrawer } from './VehicleFormComponent/register-vehicle-drawer';
 
 type VehicleWorkspaceProps = {
-  mediumId?: string;
+  yearId?: string;
   showBreadCumb: boolean;
 };
 
-function VehicleWorkspace({ mediumId, showBreadCumb }: VehicleWorkspaceProps) {
+function VehicleWorkspace({ yearId, showBreadCumb }: VehicleWorkspaceProps) {
+  const params = useSearchParams();
+  const router = useRouter();
+  const linkedVehicleId = params.get('vehicleId') || undefined;
+  const linkedSection = params.get('section') ?? undefined;
   const canRegister = useSelector((state: RootState) =>
     hasGrantedPermission(state.auth.permissions, registerVehiclePermission)
   );
@@ -44,11 +49,24 @@ function VehicleWorkspace({ mediumId, showBreadCumb }: VehicleWorkspaceProps) {
     skip: !canOpenDrawer || !tenantId,
   });
   const vehicleDetails = useGetVehicleDetailsQuery(
-    { vehicleId: editingId ?? '', academicMediumId: mediumId },
-    { skip: !editingId || !mediumId || !canUpdateVehicle }
+    { vehicleId: editingId ?? '', academicYearId: yearId },
+    { skip: !editingId || !yearId || !canUpdateVehicle }
   );
 
   const closeDrawer = () => setDrawer(undefined);
+  const displayedVehicleId = linkedVehicleId ?? viewVehicleId;
+  const closeView = () => {
+    setViewVehicleId(undefined);
+    if (linkedVehicleId) {
+      const next = new URLSearchParams(params.toString());
+      next.delete('vehicleId');
+      next.delete('section');
+      router.replace(
+        `${transportPaths.vehicleManagement}${next.size ? `?${next.toString()}` : ''}`,
+        { scroll: false }
+      );
+    }
+  };
 
   return (
     <Box height="100%" display="flex" flexDirection="column">
@@ -62,7 +80,7 @@ function VehicleWorkspace({ mediumId, showBreadCumb }: VehicleWorkspaceProps) {
           ]}
           action={
             canRegister &&
-            mediumId && (
+            yearId && (
               <Button
                 startIcon={<Iconify icon={GlobalIcons.addIcon} />}
                 variant="contained"
@@ -81,17 +99,18 @@ function VehicleWorkspace({ mediumId, showBreadCumb }: VehicleWorkspaceProps) {
         onView={(vehicle) => setViewVehicleId(vehicle.id)}
       />
 
-      {viewVehicleId && mediumId && (
+      {displayedVehicleId && yearId && (
         <VehicleViewDetails
-          key={viewVehicleId}
-          vehicleId={viewVehicleId}
-          academicMediumId={mediumId}
-          onClose={() => setViewVehicleId(undefined)}
+          key={`${displayedVehicleId}:${linkedSection ?? ''}`}
+          vehicleId={displayedVehicleId}
+          academicYearId={yearId}
+          initialSection={linkedVehicleId ? linkedSection : undefined}
+          onClose={closeView}
         />
       )}
 
       {canOpenDrawer &&
-        mediumId &&
+        yearId &&
         (editingId && !vehicleDetails.currentData ? (
           <TransportDrawer
             wide
@@ -121,7 +140,7 @@ function VehicleWorkspace({ mediumId, showBreadCumb }: VehicleWorkspaceProps) {
         ) : (
           <RegisterVehicleDrawer
             key={editingId ?? 'new-vehicle'}
-            academicMediumId={mediumId}
+            academicYearId={yearId}
             schoolName={tenant?.extraProperties?.InstituteName || tenant?.name}
             editVehicle={editingId ? vehicleDetails.currentData : undefined}
             onClose={closeDrawer}
@@ -133,6 +152,10 @@ function VehicleWorkspace({ mediumId, showBreadCumb }: VehicleWorkspaceProps) {
 }
 
 export default function VehicleManagement({ showBreadCumb = true }: { showBreadCumb?: boolean }) {
-  const mediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
-  return <VehicleWorkspace key={mediumId} mediumId={mediumId} showBreadCumb={showBreadCumb} />;
+  const yearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
+  return (
+    <Suspense fallback={<Skeleton variant="rounded" sx={{ height: 1 }} />}>
+      <VehicleWorkspace key={yearId} yearId={yearId} showBreadCumb={showBreadCumb} />
+    </Suspense>
+  );
 }

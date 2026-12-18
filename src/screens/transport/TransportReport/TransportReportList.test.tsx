@@ -1,5 +1,5 @@
 import { screen, waitFor } from '@testing-library/react';
-import { renderWithProviders } from 'src/test/test-utils';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import {
   useGetTransportReportQuery,
@@ -32,10 +32,9 @@ const mockedReportQuery = useGetTransportReportQuery as ReturnType<typeof vi.fn>
 const mockedLazyExportQuery = useLazyExportTransportReportQuery as ReturnType<typeof vi.fn>;
 
 const renderReports = () =>
-  renderWithProviders(<TransportReportList />, {
+  renderWithTransportYear(<TransportReportList />, {
     preloadedState: {
       globalState: {
-        currentMedium: { id: 'medium-1' },
         currentYear: { id: 'year-1' },
       },
     },
@@ -91,7 +90,6 @@ describe('TransportReportList', () => {
     expect(screen.getByText('NR-1')).toBeInTheDocument();
     expect(mockedReportQuery).toHaveBeenCalledWith(
       expect.objectContaining({
-        academicMediumId: 'medium-1',
         academicYearId: 'year-1',
       }),
       expect.any(Object)

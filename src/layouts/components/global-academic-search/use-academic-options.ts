@@ -1,8 +1,14 @@
+import type { RootState } from 'src/redux/store';
 import type { Board, Medium, AcademicYear } from 'src/types/school';
 
 import { useMemo } from 'react';
+import { useSelector } from 'react-redux';
 import { useSession } from 'next-auth/react';
 import { usePathname } from 'next/navigation';
+import { useStaffSessionOwner } from 'src/screens/hr/staff-self-service/use-staff-session-owner';
+import { hasGrantedPermission } from 'src/utils/permissions';
+import { useGetAttendanceYearsQuery } from 'src/redux/transport/attendance-api';
+import { transportPaths, transportAttendancePermissions } from 'src/constants/transport-menu';
 import { hrPaths } from 'src/constants/hr-menus';
 import { useGetYearQuery } from 'src/redux/year/yearApi';
 import { studentPaths } from 'src/constants/student-menu';
@@ -26,6 +32,7 @@ type AcademicSession = {
 
 export function useAcademicOptions(refreshOnMount = true) {
   const { data } = useSession();
+  const owner = useStaffSessionOwner();
   const session = data as AcademicSession | null;
   const pathname = usePathname();
   const isPayrollEntry = pathname.replace(/\/+$/, '') === hrPaths.payroll.runPayroll;
@@ -33,10 +40,16 @@ export function useAcademicOptions(refreshOnMount = true) {
   const isStudentModule = pathname === '/student' || pathname.startsWith('/student/');
   const isCommunicationModule =
     pathname === '/communication' || pathname.startsWith('/communication/');
+  const isTransportModule = pathname === '/transport' || pathname.startsWith('/transport/');
+  const isAttendance = pathname.replace(/\/+$/, '') === transportPaths.attendance;
+  const canViewAttendance = useSelector((state: RootState) =>
+    hasGrantedPermission(state.auth.permissions, transportAttendancePermissions.view)
+  );
   const isStudentSetupGuide = pathname.replace(/\/+$/, '') === studentPaths.setupGuide;
   const isYearOnly =
     !isStudentSetupGuide &&
     (isCommunicationModule ||
+      isTransportModule ||
       ['/dashboard', '/finance', '/library', '/calendar', '/hr', '/student'].some((route) =>
         pathname.startsWith(route)
       ));
@@ -67,6 +80,14 @@ export function useAcademicOptions(refreshOnMount = true) {
       refetchOnReconnect: true,
     }
   );
+  const attendanceYearQuery = useGetAttendanceYearsQuery(owner ?? '', {
+    skip: !isAttendance || !canViewAttendance || !owner || !session?.accessToken || isYearLoading,
+    refetchOnMountOrArgChange: refetchContext,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+  });
+  const attendanceYears =
+    isAttendance && !attendanceYearQuery.isError ? attendanceYearQuery.currentData : undefined;
   const accessControl =
     !isScopeError && scopeData?.userId === session?.profile?.sub ? scopeData : undefined;
 
@@ -85,17 +106,22 @@ export function useAcademicOptions(refreshOnMount = true) {
     [accessControl, allData]
   );
   // Stable year objects prevent normalization from repeatedly replacing the Redux selection.
-  const scopedYears = useMemo(
-    () =>
-      isStudentModule
-        ? getStudentAcademicYears(allData, accessControl)
-        : getScopedAcademicYears(allData, accessControl),
-    [accessControl, allData, isStudentModule]
-  );
+  const scopedYears = useMemo(() => {
+    if (isAttendance) {
+      // The attendance endpoint owns year eligibility for crew and office staff.
+      // Existing academic scope supplies board/medium choices within those years only.
+      return (attendanceYears ?? []).map(
+        (year) => scopedData.find((item) => item.id === year.id) ?? { ...year, boards: [] }
+      );
+    }
+    return isStudentModule
+      ? getStudentAcademicYears(allData, accessControl)
+      : getScopedAcademicYears(allData, accessControl);
+  }, [accessControl, allData, scopedData, attendanceYears, isAttendance, isStudentModule]);
   // Options share the scoped object identities consumed by the normalization effect.
   const options = useMemo<GlobalAcademicSearchOption[]>(
-    () => getGlobalAcademicSearchOptions(scopedData),
-    [scopedData]
+    () => getGlobalAcademicSearchOptions(isAttendance ? scopedYears : scopedData),
+    [isAttendance, scopedData, scopedYears]
   );
   // Keep year-option identities stable for the default-selection effect.
   const yearOptions = useMemo<GlobalAcademicSearchOption[]>(
@@ -114,9 +140,20 @@ export function useAcademicOptions(refreshOnMount = true) {
     accessToken: session?.accessToken,
     years,
     boardData,
-    isLoading: isYearLoading || isBoardLoading || isScopeLoading,
+    isLoading:
+      isYearLoading ||
+      isBoardLoading ||
+      isScopeLoading ||
+      (isAttendance && attendanceYearQuery.isFetching && !attendanceYearQuery.currentData),
     isStudentModule,
     isCommunicationModule,
+    isTransportModule,
+    isAttendance,
+    attendanceYearMessage: isAttendance
+      ? attendanceYearQuery.isError
+        ? 'Attendance years could not be loaded. Refresh to try again.'
+        : 'No attendance year is available. Check your assignment with the transport office.'
+      : undefined,
     isYearOnly,
     scopedYears,
     options,

@@ -51,24 +51,24 @@ const getNestedTouched = (touched: any, path: string): boolean => {
 };
 
 const VehicleAssignmentStep = ({ formik }: VehicleAssignmentStepProps) => {
-  const { currentMedium } = useSelector((state: RootState) => state.globalState);
+  const { currentYear } = useSelector((state: RootState) => state.globalState);
   const { data: availableVehicles = [] } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetVehicleOptionsQuery,
-    params: { academicMediumId: currentMedium?.id, onlyAssignable: false },
-    options: { skip: !currentMedium?.id },
+    params: { academicYearId: currentYear?.id, onlyAssignable: false },
+    options: { skip: !currentYear?.id },
   });
   const { data: availableDrivers = [] } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetStaffOptionsQuery,
-    params: { academicMediumId: currentMedium?.id, role: 0, onlyAssignable: false },
-    options: { skip: !currentMedium?.id },
+    params: { academicYearId: currentYear?.id, role: 0, onlyAssignable: false },
+    options: { skip: !currentYear?.id },
   });
   const { data: availableConductors = [] } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetStaffOptionsQuery,
-    params: { academicMediumId: currentMedium?.id, role: 1, onlyAssignable: false },
-    options: { skip: !currentMedium?.id },
+    params: { academicYearId: currentYear?.id, role: 1, onlyAssignable: false },
+    options: { skip: !currentYear?.id },
   });
 
   const handleVehicleSelect = (selectedVehicle: any | null) => {

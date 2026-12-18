@@ -6,11 +6,11 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { formatDateOnly } from 'src/utils/date-only';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { fDateTime, formatStr } from 'src/utils/format-time';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { skeletonReducedMotionSx } from 'src/theme/styles/skeleton';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { Stack, Button, Skeleton, Typography, DialogActions } from '@mui/material';
+import { formatReportHistoryDate } from 'src/components/common-report/ReportHistoryFile';
 
 import { useStudentReportScopeOptions } from '../hooks/use-student-report-scope-options';
 import {
@@ -63,7 +63,7 @@ export default function StudentReportScopeDialog({
   const facts = [
     ['Report', studentReportTitle(job.reportType)],
     ['Format', studentReportFormatLabel(job.format)],
-    ['Created', fDateTime(job.creationTime, formatStr.split.dateTime)],
+    ['Created', formatReportHistoryDate(job.creationTime)],
     ['Status', job.status],
     [
       'Academic year',
@@ -84,7 +84,7 @@ export default function StudentReportScopeDialog({
     ['Division', name(job.request.divisionId, data?.divisions, 'All permitted divisions')],
     ...(population ? [['Population', population]] : []),
     ...(job.request.ageAsOf
-      ? [['Age as of', formatDateOnly(job.request.ageAsOf, 'DD/MM/YYYY')]]
+      ? [['Age as of', formatDateOnly(job.request.ageAsOf)]]
       : []),
     ...(job.reportType === 'LeftStudentList'
       ? [['Exit dates', formatReportExitDates(job.request)]]

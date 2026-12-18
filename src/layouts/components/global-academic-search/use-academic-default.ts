@@ -20,6 +20,7 @@ export function useAcademicDefault({
   years,
   isLoading,
   isStudentModule,
+  isAttendance,
   options,
   yearOptions,
   currentYearId,
@@ -31,6 +32,18 @@ export function useAcademicDefault({
 
   useEffect(() => {
     if (!accessToken || isLoading) return;
+
+    if (isAttendance && !currentYearId && yearOptions.length) {
+      const current = findCurrentAcademicYear(yearOptions.map((item) => item.academicYear));
+      const preferred =
+        yearOptions.find((item) => item.academicYear.id === current?.id) ??
+        (yearOptions.length === 1 ? yearOptions[0] : undefined);
+      if (preferred) {
+        applyAcademicOption(preferred);
+        autoSelectedAccessTokenRef.current = accessToken;
+        return;
+      }
+    }
 
     if (autoSelectedAccessTokenRef.current !== accessToken && years?.items.length) {
       if (currentYearId && currentRouteSelectionIsScoped) {
@@ -59,6 +72,7 @@ export function useAcademicDefault({
     currentYearId,
     isLoading,
     isStudentModule,
+    isAttendance,
     options,
     yearOptions,
     years?.items,

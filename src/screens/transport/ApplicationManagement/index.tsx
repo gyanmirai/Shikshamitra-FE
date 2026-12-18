@@ -34,7 +34,7 @@ type Screen =
   | { mode: 'new' }
   | { mode: 'review' | 'view' | 'change-stop'; request: ITransportApplicationPayload };
 
-function RequestsWorkspace({ academicMediumId }: { academicMediumId?: string }) {
+function RequestsWorkspace({ academicYearId }: { academicYearId?: string }) {
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const [screen, setScreen] = useState<Screen | null>(null);
   const [cancelRequest, setCancelRequest] = useState<ITransportApplicationPayload | null>(null);
@@ -46,11 +46,11 @@ function RequestsWorkspace({ academicMediumId }: { academicMediumId?: string }) 
 
   const closeScreen = () => setScreen(null);
   const confirmCancellation = async () => {
-    if (!cancelRequest?.id || !academicMediumId || isCancelling) return;
+    if (!cancelRequest?.id || !academicYearId || isCancelling) return;
     try {
       await updateStatus({
         applicationId: cancelRequest.id,
-        academicMediumId,
+        academicYearId,
         body: { status: TransportStatus.Cancelled, remarks: 'Cancelled from Transport Requests' },
       }).unwrap();
       setCancelRequest(null);
@@ -84,7 +84,7 @@ function RequestsWorkspace({ academicMediumId }: { academicMediumId?: string }) 
               size="small"
               startIcon={<Iconify icon={GlobalIcons.addIcon} />}
               variant="contained"
-              disabled={!academicMediumId}
+              disabled={!academicYearId}
               onClick={() => setScreen({ mode: 'new' })}
             >
               Transport Application
@@ -92,15 +92,17 @@ function RequestsWorkspace({ academicMediumId }: { academicMediumId?: string }) 
           }
           sx={{ px: 1 }}
         />
-        <TransportRequestTable
-          academicMediumId={academicMediumId}
-          onView={(request) => setScreen({ mode: 'view', request })}
-          onReview={(request) => setScreen({ mode: 'review', request })}
-          onChangeStop={(request) => setScreen({ mode: 'change-stop', request })}
-          onCancel={setCancelRequest}
-        />
+        <Suspense fallback={<Skeleton variant="rounded" sx={{ flex: 1, minHeight: 0 }} />}>
+          <TransportRequestTable
+            academicYearId={academicYearId}
+            onView={(request) => setScreen({ mode: 'view', request })}
+            onReview={(request) => setScreen({ mode: 'review', request })}
+            onChangeStop={(request) => setScreen({ mode: 'change-stop', request })}
+            onCancel={setCancelRequest}
+          />
+        </Suspense>
       </Box>
-      {academicMediumId && screen?.mode === 'view' && (
+      {academicYearId && screen?.mode === 'view' && (
         <>
           <CustomBreadcrumbs
             heading="Transport Request Details"
@@ -114,13 +116,10 @@ function RequestsWorkspace({ academicMediumId }: { academicMediumId?: string }) 
             onBack={closeScreen}
             sx={{ px: 1 }}
           />
-          <TransportApplicationDetail
-            academicMediumId={academicMediumId}
-            request={screen.request}
-          />
+          <TransportApplicationDetail academicYearId={academicYearId} request={screen.request} />
         </>
       )}
-      {academicMediumId && screen && screen.mode !== 'view' && (
+      {academicYearId && screen && screen.mode !== 'view' && (
         <Suspense
           fallback={
             <TransportDrawer
@@ -140,7 +139,7 @@ function RequestsWorkspace({ academicMediumId }: { academicMediumId?: string }) 
           }
         >
           <TransportRequestForm
-            academicMediumId={academicMediumId}
+            academicYearId={academicYearId}
             request={screen.mode === 'new' ? undefined : screen.request}
             changeStop={screen.mode === 'change-stop'}
             canAddStop={canAddStop}
@@ -180,6 +179,6 @@ function RequestsWorkspace({ academicMediumId }: { academicMediumId?: string }) 
 }
 
 export default function TransportRequests() {
-  const academicMediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
-  return <RequestsWorkspace key={academicMediumId} academicMediumId={academicMediumId} />;
+  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
+  return <RequestsWorkspace key={academicYearId} academicYearId={academicYearId} />;
 }

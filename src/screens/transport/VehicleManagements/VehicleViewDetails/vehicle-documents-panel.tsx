@@ -33,7 +33,7 @@ export type VehicleDocumentsState = {
 };
 
 type Props = {
-  academicMediumId: string;
+  academicYearId: string;
   vehicleId: string;
   documents: VehicleDocumentsState;
   canUpdateVehicle: boolean;
@@ -42,7 +42,7 @@ type Props = {
 };
 
 export default function VehicleDocumentsPanel({
-  academicMediumId,
+  academicYearId,
   vehicleId,
   documents,
   canUpdateVehicle,
@@ -53,7 +53,7 @@ export default function VehicleDocumentsPanel({
   const [upload] = useUploadVehicleDocumentMutation();
   const [replace] = useUpdateVehicleDocumentMutation();
   const [download, { isFetching: isDownloading }] = useLazyDownloadVehicleDocumentQuery();
-  const scope = { vehicleId, academicMediumId };
+  const scope = { vehicleId, academicYearId };
 
   async function openFile(row: VehicleDocument, view: boolean) {
     try {

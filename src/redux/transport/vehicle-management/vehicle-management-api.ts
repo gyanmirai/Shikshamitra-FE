@@ -12,12 +12,12 @@ type VehicleListQuery = {
   status?: number | string;
   vehicleTypeId?: string;
   fuelTypeId?: string;
-  academicMediumId?: string;
+  academicYearId?: string;
 };
 
 type VehicleScopedQuery = {
   vehicleId?: string;
-  academicMediumId?: string;
+  academicYearId?: string;
   pageNumber?: number;
   pageSize?: number;
 };
@@ -36,14 +36,14 @@ export type VehicleDocument = {
 type VehicleDocumentRequest = VehicleScopedQuery & { documentId: string };
 
 type VehicleOptionsQuery = {
-  academicMediumId?: string;
+  academicYearId?: string;
   onlyAssignable?: boolean;
 };
 
 export type VehicleTransportProviderOption = { id: string; name: string };
 
 type VehicleTransportProviderQuery = {
-  academicMediumId: string;
+  academicYearId: string;
   search?: string;
   pageNumber?: number;
   pageSize?: number;
@@ -55,16 +55,16 @@ type VehicleTransportProviderPage = {
 };
 
 const unwrapResult = (response: any) => response?.data ?? response;
-const vehicleDocumentTag = ({ vehicleId, academicMediumId }: VehicleScopedQuery) => ({
+const vehicleDocumentTag = ({ vehicleId, academicYearId }: VehicleScopedQuery) => ({
   type: transportType.vehicleDocuments,
-  id: `${academicMediumId}:${vehicleId}`,
+  id: `${academicYearId}:${vehicleId}`,
 });
 
 const vehicleDocumentMutationTags = (error: unknown, args: VehicleScopedQuery) =>
   error ? [] : [transportType.vehicleManagement, vehicleDocumentTag(args)];
 
 async function syncSavedVehicleDocument(
-  { vehicleId, academicMediumId }: VehicleScopedQuery,
+  { vehicleId, academicYearId }: VehicleScopedQuery,
   {
     dispatch,
     queryFulfilled,
@@ -78,7 +78,7 @@ async function syncSavedVehicleDocument(
     dispatch(
       vehicleManagementApi.util.updateQueryData(
         'getVehicleDocuments',
-        { vehicleId, academicMediumId },
+        { vehicleId, academicYearId },
         (documents) => {
           const index = documents.findIndex(
             (item) => item.requiredDocumentId === data.requiredDocumentId
@@ -100,13 +100,13 @@ export const buildVehicleListRequest = (params?: VehicleListQuery | void) => {
     status,
     vehicleTypeId,
     fuelTypeId,
-    academicMediumId,
+    academicYearId,
   } = params ?? {};
 
   return {
     url: '/transport/vehicles',
     method: 'GET',
-    params: { pageNumber, pageSize, search, status, vehicleTypeId, fuelTypeId, academicMediumId },
+    params: { pageNumber, pageSize, search, status, vehicleTypeId, fuelTypeId, academicYearId },
   };
 };
 
@@ -127,11 +127,11 @@ export const normalizePagedItems = (response: any) => {
 };
 
 export const buildVehicleOptionsRequest = (params?: VehicleOptionsQuery | void) => {
-  const { academicMediumId, onlyAssignable = false } = params ?? {};
+  const { academicYearId, onlyAssignable = false } = params ?? {};
   return {
     url: '/transport/vehicles/options',
     method: 'GET',
-    params: { academicMediumId, onlyAssignable },
+    params: { academicYearId, onlyAssignable },
   };
 };
 
@@ -160,10 +160,10 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
       providesTags: [transportType.vehicleManagement],
     }),
     addVehicle: builder.mutation({
-      query: ({ body, academicMediumId }) => ({
+      query: ({ body, academicYearId }) => ({
         url: '/transport/vehicles',
         method: 'POST',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
@@ -173,10 +173,10 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
       VehicleDocument,
       VehicleScopedQuery & { body: FormData }
     >({
-      query: ({ vehicleId, body, academicMediumId }) => ({
+      query: ({ vehicleId, body, academicYearId }) => ({
         url: `/transport/vehicles/${vehicleId}/documents`,
         method: 'POST',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
@@ -184,20 +184,20 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
       onQueryStarted: syncSavedVehicleDocument,
     }),
     vehicleMantenceDetails: builder.mutation({
-      query: ({ vehicleId, body, academicMediumId }) => ({
+      query: ({ vehicleId, body, academicYearId }) => ({
         url: `/transport/vehicles/${vehicleId}/compliance`,
         method: 'PUT',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
       invalidatesTags: [transportType.vehicleManagement],
     }),
     updateVehicle: builder.mutation({
-      query: ({ vehicleId, body, academicMediumId }) => ({
+      query: ({ vehicleId, body, academicYearId }) => ({
         url: `/transport/vehicles/${vehicleId}`,
         method: 'PUT',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
@@ -210,10 +210,10 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
       VehicleDocument,
       VehicleDocumentRequest & { body: FormData }
     >({
-      query: ({ vehicleId, documentId, body, academicMediumId }) => ({
+      query: ({ vehicleId, documentId, body, academicYearId }) => ({
         url: `/transport/vehicles/${vehicleId}/documents/${documentId}`,
         method: 'PUT',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
@@ -221,10 +221,10 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
       onQueryStarted: syncSavedVehicleDocument,
     }),
     updateVehicleMaintenance: builder.mutation({
-      query: ({ vehicleId, body, academicMediumId }) => ({
+      query: ({ vehicleId, body, academicYearId }) => ({
         url: `/transport/vehicles/${vehicleId}/compliance`,
         method: 'PUT',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
@@ -237,20 +237,20 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
             ],
     }),
     addMaintenanceRecord: builder.mutation({
-      query: ({ vehicleId, body, academicMediumId }) => ({
+      query: ({ vehicleId, body, academicYearId }) => ({
         url: `/transport/vehicles/${vehicleId}/maintenance-records`,
         method: 'POST',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
       invalidatesTags: [transportType.vehicleManagement, transportType.maintenanceHistory],
     }),
     changeVehicleStatus: builder.mutation({
-      query: ({ vehicleId, body, academicMediumId }) => ({
+      query: ({ vehicleId, body, academicYearId }) => ({
         url: `/transport/vehicles/${vehicleId}/status`,
         method: 'PUT',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
@@ -260,37 +260,37 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
       ],
     }),
     getVehicleDocuments: builder.query<VehicleDocument[], VehicleScopedQuery>({
-      query: ({ vehicleId, academicMediumId }) => ({
+      query: ({ vehicleId, academicYearId }) => ({
         url: `/transport/vehicles/${vehicleId}/documents`,
         method: 'GET',
-        params: { academicMediumId },
+        params: { academicYearId },
       }),
       transformResponse: unwrapResult,
       providesTags: (result, error, args) => [vehicleDocumentTag(args)],
     }),
     downloadVehicleDocument: builder.query<Blob, VehicleScopedQuery & { documentId?: string }>({
-      query: ({ vehicleId, documentId, academicMediumId }) => ({
+      query: ({ vehicleId, documentId, academicYearId }) => ({
         url: `/transport/vehicles/${vehicleId}/documents/${documentId}`,
         method: 'GET',
-        params: { academicMediumId },
+        params: { academicYearId },
         responseHandler: (response) => response.blob(),
       }),
     }),
     deleteVehicleDocument: builder.mutation({
-      query: ({ vehicleId, documentId, academicMediumId }) => ({
+      query: ({ vehicleId, documentId, academicYearId }) => ({
         url: `/transport/vehicles/${vehicleId}/documents/${documentId}`,
         method: 'DELETE',
-        params: { academicMediumId },
+        params: { academicYearId },
       }),
       invalidatesTags: (_result, error, args) => vehicleDocumentMutationTags(error, args),
     }),
     getDriverHistory: builder.query<any, VehicleScopedQuery>({
       query: (params) => {
-        const { vehicleId, academicMediumId, pageNumber = 1, pageSize = 10 } = params;
+        const { vehicleId, academicYearId, pageNumber = 1, pageSize = 10 } = params;
         return {
           url: `/transport/vehicles/${vehicleId}/driver-history`,
           method: 'GET',
-          params: { pageNumber, pageSize, academicMediumId },
+          params: { pageNumber, pageSize, academicYearId },
         };
       },
       transformResponse: normalizePagedItems,
@@ -298,11 +298,11 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
     }),
     getRouteHistory: builder.query<any, VehicleScopedQuery>({
       query: (params) => {
-        const { vehicleId, academicMediumId, pageNumber = 1, pageSize = 10 } = params;
+        const { vehicleId, academicYearId, pageNumber = 1, pageSize = 10 } = params;
         return {
           url: `/transport/vehicles/${vehicleId}/route-history`,
           method: 'GET',
-          params: { pageNumber, pageSize, academicMediumId },
+          params: { pageNumber, pageSize, academicYearId },
         };
       },
       transformResponse: normalizePagedItems,
@@ -310,24 +310,21 @@ export const vehicleManagementApi = transportApi.injectEndpoints({
     }),
     getMaintenanceRecords: builder.query<any, VehicleScopedQuery>({
       query: (params) => {
-        const { vehicleId, academicMediumId, pageNumber = 1, pageSize = 10 } = params;
+        const { vehicleId, academicYearId, pageNumber = 1, pageSize = 10 } = params;
         return {
           url: `/transport/vehicles/${vehicleId}/maintenance-records`,
           method: 'GET',
-          params: { pageNumber, pageSize, academicMediumId },
+          params: { pageNumber, pageSize, academicYearId },
         };
       },
       transformResponse: normalizePagedItems,
       providesTags: [transportType.maintenanceHistory],
     }),
-    getVehicleDetails: builder.query<
-      IVehicleData,
-      { vehicleId: string; academicMediumId?: string }
-    >({
-      query: ({ vehicleId, academicMediumId }) => ({
+    getVehicleDetails: builder.query<IVehicleData, { vehicleId: string; academicYearId?: string }>({
+      query: ({ vehicleId, academicYearId }) => ({
         url: `/transport/vehicles/${vehicleId}`,
         method: 'GET',
-        params: { academicMediumId },
+        params: { academicYearId },
       }),
       transformResponse: unwrapResult,
       providesTags: (result, error, { vehicleId }) => [

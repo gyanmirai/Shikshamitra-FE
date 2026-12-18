@@ -60,7 +60,7 @@ export default function StudentReportHistoryPreview({
     savedScopeLabel(request.mediumId, academic?.mediums, 'Selected medium'),
     savedScopeLabel(request.standardId, academic?.standards, 'Selected class'),
     savedScopeLabel(request.divisionId, academic?.divisions, 'Selected division'),
-    request.ageAsOf && `Age as of ${formatDateOnly(request.ageAsOf, 'DD/MM/YYYY')}`,
+    request.ageAsOf && `Age as of ${formatDateOnly(request.ageAsOf)}`,
     job.reportType === 'BirthdayWishList' && `Birthday dates ${formatReportBirthdayDates(request)}`,
     job.reportType === 'LeftStudentList' && `Exit dates ${formatReportExitDates(request)}`,
     admissionDates && `Activation dates ${admissionDates}`,

@@ -27,6 +27,8 @@ export interface IDriverConductor {
 }
 
 export interface IDriverManagementTableProps {
-  academicMediumId: string;
+  academicYearId: string;
   onEdit: (staff: IDriverConductor) => void;
+  linkedStaffId?: string;
+  onCloseLinkedProfile?: () => void;
 }

@@ -2,6 +2,7 @@
 
 import type { RootState } from 'src/redux/store';
 import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions/types';
 import type {
   RecordsReportJob,
   RecordsReportType,
@@ -9,7 +10,7 @@ import type {
 } from 'src/redux/student/records/student-record-reports-api';
 
 import { useSelector } from 'react-redux';
-import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { RouterLink } from 'src/routes/components';
 import { useRef, useState, useEffect } from 'react';
@@ -17,24 +18,24 @@ import { CustomTabs } from 'src/components/custom-tabs';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import { studentPaths } from 'src/constants/student-menu';
-import { fDateTime, formatStr } from 'src/utils/format-time';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
-import { isAuthSessionOwnerCurrent, getAuthSessionCacheRevision } from 'src/redux/session-cache';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
+import { formatReportCellValue, formatReportColumnLabel } from 'src/utils/report-display';
 import {
   Box,
   Tab,
   Stack,
   Paper,
   Button,
-  Tooltip,
-  IconButton,
   Typography,
 } from '@mui/material';
+import { isAuthSessionOwnerCurrent, getAuthSessionCacheRevision } from 'src/redux/session-cache';
+import ReportHistoryFile, { formatReportHistoryDate } from 'src/components/common-report/ReportHistoryFile';
 import {
   useGetRecordsReportJobsQuery,
   useCreateRecordsReportMutation,
@@ -45,10 +46,9 @@ import {
 
 import RecordsStudentPicker from './records-student-picker';
 import { recordsQueryUrl, positivePageValue } from './records-url-state';
-import { downloadStudentReportFile } from '../reports/utils/student-report-file';
+import { studentReportJobFormat, downloadStudentReportFile } from '../reports/utils/student-report-file';
 import {
   studentReportTitle,
-  studentReportFormatLabel,
   studentReportSourceGrants,
 } from '../reports/utils/compliance-report-model';
 
@@ -186,34 +186,32 @@ export default function StudentRecordReports() {
   const jobColumns: IColumn[] = [
     {
       id: 'reportType',
-      label: 'Report',
+      label: 'Report type',
       render: (value) => studentReportTitle(value as RecordsReportType),
     },
     {
-      id: 'format',
-      label: 'Format',
-      render: (value) => studentReportFormatLabel(value as RecordsReportJob['format']),
+      id: 'fileName',
+      label: 'File name',
+      minWidth: 235,
+      render: (_, row) => {
+        const job = row as RecordsReportJob;
+        return (
+          <ReportHistoryFile
+            job={job}
+            reportTitle={studentReportTitle(job.reportType)}
+            format={studentReportJobFormat(job)}
+            canDownload={job.canDownload}
+          />
+        );
+      },
     },
-    {
-      id: 'status',
-      label: 'Status',
-      render: (value) => (
-        <Label color={value === 'Completed' ? 'success' : value === 'Failed' ? 'error' : 'default'}>
-          {value === 'Completed' ? 'Report ready' : value}
-        </Label>
-      ),
-    },
-    { id: 'rowCount', label: 'Rows', render: (value) => value ?? '—' },
     {
       id: 'creationTime',
       label: 'Created',
-      render: (value) => fDateTime(value, formatStr.split.dateTime),
+      minWidth: 175,
+      render: formatReportHistoryDate,
     },
-    {
-      id: 'expiresAt',
-      label: 'Expires',
-      render: (value) => fDateTime(value, formatStr.split.dateTime),
-    },
+    { id: 'rowCount', label: 'Rows', render: (value) => value?.toLocaleString() ?? '—' },
     {
       id: 'actions',
       label: 'Actions',
@@ -225,45 +223,40 @@ export default function StudentRecordReports() {
       excludeFromExport: true,
       render: (_value, row) => {
         const job = row as RecordsReportJob;
+        const title = studentReportTitle(job.reportType);
+        const actions: AdaptiveThreeDotsAction[] = [];
+        if (job.status === 'Completed' && job.canDownload) {
+          actions.push({
+            id: 'download',
+            label: 'Download report',
+            ariaLabel: `Download ${title} report`,
+            icon: GlobalIcons.download,
+            disabled: downloadState.isLoading,
+            onClick: () => downloadFile(job),
+          });
+        }
+        if (canGenerate && canRead(job.reportType) &&
+          ['Completed', 'Failed', 'Expired', 'Cancelled'].includes(job.status)) {
+          actions.push({
+            id: 'generate',
+            label: 'Generate again',
+            ariaLabel: `Generate ${title} again`,
+            icon: GlobalIcons.refresh,
+            disabled: createState.isLoading,
+            onClick: () => setGeneration(job.request),
+          });
+        }
+        if (canCancel && ['Queued', 'Generating'].includes(job.status)) {
+          actions.push({
+            id: 'cancel',
+            label: 'Cancel generation',
+            ariaLabel: `Cancel generation of ${title}`,
+            icon: GlobalIcons.cancel,
+            onClick: () => setCancelId(job.id),
+          });
+        }
         return (
-          <Stack direction="row" justifyContent="flex-end">
-            {job.canDownload ? (
-              <Tooltip title={`Download ${studentReportFormatLabel(job.format)} report`}>
-                <IconButton
-                  aria-label="Download report"
-                  disabled={downloadState.isLoading}
-                  onClick={() => downloadFile(job)}
-                >
-                  <Iconify icon="solar:download-minimalistic-bold" />
-                </IconButton>
-              </Tooltip>
-            ) : job.status === 'Completed' ? (
-              <Typography variant="caption">Access changed. Generate again.</Typography>
-            ) : null}
-            {canGenerate &&
-              canRead(job.reportType) &&
-              ['Completed', 'Failed', 'Expired', 'Cancelled'].includes(job.status) && (
-                <Tooltip title="Generate again">
-                  <IconButton
-                    aria-label="Generate report again"
-                    disabled={createState.isLoading}
-                    onClick={() => setGeneration(job.request)}
-                  >
-                    <Iconify icon="solar:restart-bold" />
-                  </IconButton>
-                </Tooltip>
-              )}
-            {canCancel && ['Queued', 'Generating'].includes(job.status) && (
-              <Tooltip title="Cancel generation">
-                <IconButton
-                  aria-label="Cancel report generation"
-                  onClick={() => setCancelId(job.id)}
-                >
-                  <Iconify icon="solar:close-circle-bold" />
-                </IconButton>
-              </Tooltip>
-            )}
-          </Stack>
+          <AdaptiveThreeDotsActions actions={actions} moreLabel={`Actions for ${title}`} />
         );
       },
     },
@@ -387,7 +380,7 @@ export default function StudentRecordReports() {
       {tab === 'preview' && preview.currentData && (
         <Typography variant="caption">
           {preview.currentData.totalCount} matching rows · Updated{' '}
-          {fDateTime(preview.currentData.asOf, formatStr.split.dateTime)} · Excel generation
+          {formatReportHistoryDate(preview.currentData.asOf)} · Excel generation
           includes every matching row.
         </Typography>
       )}
@@ -403,7 +396,13 @@ export default function StudentRecordReports() {
           tableTitle={tab === 'preview' ? 'Report preview' : 'Generated reports'}
           columns={
             tab === 'preview'
-              ? (preview.currentData?.columns.map((id) => ({ id, label: id, minWidth: 140 })) ?? [])
+              ? (preview.currentData?.columns.map((id) => ({
+                  id,
+                  label: formatReportColumnLabel(id) ?? id,
+                  minWidth: 140,
+                  render: (value: string | null, row: Record<string, string | null>) =>
+                    formatReportCellValue(id, value, row),
+                })) ?? [])
               : jobColumns
           }
           data={

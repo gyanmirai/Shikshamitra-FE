@@ -220,8 +220,8 @@ describe('Student Records reports', () => {
       totalCount: 1,
     };
     render(<StudentRecordReports />);
-    expect(screen.queryByRole('button', { name: 'Download report' })).not.toBeInTheDocument();
-    expect(screen.getByText('Access changed. Generate again.')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Generate report again' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Download Student directory report/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Unavailable')).toBeVisible();
+    expect(screen.getByRole('button', { name: /Generate Student Directory again/i })).toBeVisible();
   });
 });

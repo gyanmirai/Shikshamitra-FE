@@ -19,6 +19,7 @@ export default function GlobalAcademicSearch() {
     isYearOnly: data.isYearOnly,
     isStudentModule: data.isStudentModule,
     isCommunicationModule: data.isCommunicationModule,
+    isTransportModule: data.isTransportModule,
     options: data.options,
     selectedOption,
     applyAcademicOption,
@@ -51,7 +52,8 @@ export default function GlobalAcademicSearch() {
             arrow
             title={
               !selectedOption
-                ? (data.isStudentModule || data.isCommunicationModule) && data.isYearOnly
+                ? (data.isStudentModule || data.isCommunicationModule || data.isTransportModule) &&
+                  data.isYearOnly
                   ? 'Select academic year'
                   : 'Select Academic Year, Board and Medium'
                 : undefined
@@ -62,6 +64,7 @@ export default function GlobalAcademicSearch() {
               <AcademicContextInput
                 key={data.isYearOnly ? 'academic-year-only' : 'academic-year-board-medium'}
                 isYearOnly={data.isYearOnly}
+                noOptionsText={data.attendanceYearMessage}
                 options={data.isYearOnly ? data.yearOptions : data.options}
                 value={selectedOption}
                 open={isDropdownOpen}

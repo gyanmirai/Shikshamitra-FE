@@ -91,7 +91,7 @@ function initialWizard(vehicle?: IVehicleData): WizardValues {
 }
 
 type Props = {
-  academicMediumId: string;
+  academicYearId: string;
   schoolName?: string;
   editVehicle?: IVehicleData;
   onClose: () => void;
@@ -99,7 +99,7 @@ type Props = {
 };
 
 export function RegisterVehicleDrawer({
-  academicMediumId,
+  academicYearId,
   schoolName,
   editVehicle,
   onClose,
@@ -121,13 +121,13 @@ export function RegisterVehicleDrawer({
   );
   const savedCompliance = useRef(JSON.stringify(buildVehicleCompliance(initialValues)));
 
-  const scope = { academicMediumId };
+  const scope = { academicYearId };
   const vehicleTypes = useGetvehicleTypeOptionsQuery(scope, { skip: step !== 0 });
   const fuelTypes = useGetfuelTypeOptionsQuery(scope, { skip: step !== 0 });
   const [createVehicle] = useAddVehicleMutation();
   const [updateVehicle] = useUpdateVehicleMutation();
   const documents = useGetVehicleDocumentsQuery(
-    { vehicleId: vehicle?.id, academicMediumId },
+    { vehicleId: vehicle?.id, academicYearId },
     { skip: step !== 1 || !vehicle?.id }
   );
   const [saveCompliance] = useUpdateVehicleMaintenanceMutation();
@@ -215,7 +215,7 @@ export function RegisterVehicleDrawer({
     const saved = vehicle
       ? await updateVehicle({
           vehicleId: vehicle.id,
-          academicMediumId,
+          academicYearId,
           body: {
             registrationNo: body.registrationNo,
             vehicleNo: body.vehicleNo,
@@ -233,7 +233,7 @@ export function RegisterVehicleDrawer({
             isAc: body.isAc,
           },
         }).unwrap()
-      : await createVehicle({ academicMediumId, body }).unwrap();
+      : await createVehicle({ academicYearId, body }).unwrap();
     if (!vehicle && !saved?.id) {
       setCreationUnconfirmed(true);
       setSubmitError(
@@ -262,7 +262,7 @@ export function RegisterVehicleDrawer({
       } else if (step === 2) {
         const body = buildVehicleCompliance(form.values);
         if (changedCompliance) {
-          await saveCompliance({ vehicleId: vehicle.id, academicMediumId, body }).unwrap();
+          await saveCompliance({ vehicleId: vehicle.id, academicYearId, body }).unwrap();
           savedCompliance.current = JSON.stringify(body);
           markComplete(2);
         }
@@ -342,7 +342,7 @@ export function RegisterVehicleDrawer({
               )}
               {step === 0 && (
                 <VehicleRegistrationFields
-                  academicMediumId={academicMediumId}
+                  academicYearId={academicYearId}
                   schoolName={schoolName}
                   savedVehicle={vehicle}
                   form={form}
@@ -366,7 +366,7 @@ export function RegisterVehicleDrawer({
                   descriptionTooltip="Apply uploads the selected file."
                 >
                   <VehicleDocumentsPanel
-                    academicMediumId={academicMediumId}
+                    academicYearId={academicYearId}
                     vehicleId={vehicle.id}
                     documents={documents}
                     canUpdateVehicle

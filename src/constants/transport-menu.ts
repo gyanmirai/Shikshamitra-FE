@@ -61,6 +61,12 @@ export const transportNotificationPermissions = {
 export const transportAttendancePermissions = {
   view: `${transportPermissions.attendance}.View`,
   write: `${transportPermissions.attendance}.Add`,
+  officeScope: `${transportPermissions.attendance}.OfficeScope.View`,
+} as const;
+
+export const transportReportPermissions = {
+  view: `${defaultTransportPermissionName}Reports.View`,
+  generate: `${defaultTransportPermissionName}Reports.Add`,
 } as const;
 
 export const transportPricingModelPermissions = {
@@ -235,6 +241,19 @@ const transportModule = {
           _action: 'transport-attendance',
           permissionName: transportPermissions.attendance,
           requiredAllPermissions: [transportAttendancePermissions.view],
+          permissionChildren: [
+            {
+              title: 'Trip attendance',
+              permissionName: [
+                transportAttendancePermissions.view,
+                transportAttendancePermissions.write,
+              ],
+            },
+            {
+              title: 'Attendance office scope',
+              permissionName: [transportAttendancePermissions.officeScope],
+            },
+          ],
           icon: menuIconView('mdi:clipboard-check-outline'),
         },
         {
@@ -243,7 +262,9 @@ const transportModule = {
           _action: 'reports-analytics',
           shortcutKey: 'Alt+T+6',
           shortcutKeyName: 'Alt+T+6',
-          permissionName: transportPermissions.reports,
+          permissionName: transportReportPermissions.view,
+          visibilityPermissionName: transportPermissions.reports,
+          requiredAllPermissions: [transportPermissions.reports],
           icon: menuIconView('mdi:chart-box-outline'),
         },
         {

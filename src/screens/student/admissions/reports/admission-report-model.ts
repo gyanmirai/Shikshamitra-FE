@@ -51,10 +51,7 @@ const historySortColumns = [
   'reportType',
   'fileName',
   'creationTime',
-  'completedAt',
-  'expiresAt',
   'rowCount',
-  'status',
 ];
 
 export function readReportHistoryState(params: Pick<URLSearchParams, 'get'>) {

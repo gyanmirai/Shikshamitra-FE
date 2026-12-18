@@ -41,7 +41,7 @@ const ChangeStopStatusForm: React.FC<ChangeStopStatusProps> = ({
   routeData,
   onStatusChange,
 }) => {
-  const { currentMedium } = useSelector((state: RootState) => state.globalState);
+  const { currentYear } = useSelector((state: RootState) => state.globalState);
   const [changeRouteStatus, { isLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useChangeRouteStatusMutation,
@@ -51,7 +51,7 @@ const ChangeStopStatusForm: React.FC<ChangeStopStatusProps> = ({
     onSubmit: async (values) => {
       await changeRouteStatus({
         routeId: routeData?.id,
-        academicMediumId: currentMedium?.id,
+        academicYearId: currentYear?.id,
         body: {
           status: values.status,
           remarks: values.reason,

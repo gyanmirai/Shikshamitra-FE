@@ -118,7 +118,7 @@ describe('Student report lifecycle', () => {
       clientKey: 'previous',
     };
     expect(studentReportSourceGrants(request.reportType)).toEqual(['Students.Records.Birthdays.View']);
-    expect(formatReportBirthdayDates(request)).toBe('31/12/2026 – 07/01/2027');
+    expect(formatReportBirthdayDates(request)).toBe('31-12-2026 – 07-01-2027');
     expect(reportRegenerationInput(request)).toEqual({
       reportType: 'BirthdayWishList',
       academicYearId: 'year',
@@ -130,12 +130,13 @@ describe('Student report lifecycle', () => {
   });
 });
 
-it('shows report timestamps in slash format and uses a dash for a missing completion time', () => {
+it('shows the five report history columns and a 12-hour created timestamp', () => {
   const history = {} as Parameters<typeof studentReportHistoryColumns>[0];
   const columns = studentReportHistoryColumns(history, () => {});
-  ['creationTime', 'completedAt', 'expiresAt'].forEach((id) => {
-    const column = columns.find((item) => item.id === id)!;
-    expect(column.render?.('2026-10-13T06:07:00Z', {})).toBe('13/10/2026 11:37 am');
-    expect(column.render?.('-', {})).toBe('—');
-  });
+  expect(columns.map(({ label }) => label)).toEqual([
+    'Report type', 'File name', 'Created', 'Rows', 'Actions',
+  ]);
+  const created = columns.find((item) => item.id === 'creationTime')!;
+  expect(created.render?.('2026-10-13T06:07:00Z', {})).toBe('13-10-2026 11:37 AM');
+  expect(created.render?.('-', {})).toBe('—');
 });

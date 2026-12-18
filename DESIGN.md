@@ -215,6 +215,7 @@ Use a sticky right-side actions column when row actions would otherwise scroll o
 
 The shared table owns its toolbar, active filter chips, sticky header, body loading state, empty state, pagination, and scroll container.
 Keep selection in the table controls and operation-specific scope choices in the action form. Avoid a separate full-width row for selection prompts or counts when those controls already communicate the selection.
+The global academic selector already identifies the active academic year, board, and medium where applicable. Do not repeat those values as standalone text, badges, or summary rows above record tables or report history tables. Keep genuinely independent filters in their owning filter controls and show saved report scope when reviewing a specific generated report.
 Every table has a contextual accessible name that identifies its records.
 Initial table loading uses table-shaped skeleton rows through `isLoading`. Leave the pagination range blank until the current count is known.
 The animated character loader is retained in `src/assets/illustrations/table-loading-illustration.tsx` and `src/components/table-loading-state/` for future use. It is not wired into any active table or screen.
@@ -238,6 +239,14 @@ Missing values use one agreed neutral representation.
 Status chips use the same label and color for the same domain state.
 Row actions use specific accessible names such as `Edit Spring admission cycle`, not repeated generic names such as `Edit`.
 An interactive row must expose a real link or button and an equivalent keyboard action.
+
+### Generated report workspaces
+
+- Use the five-column history layout in this order: Report type, File name, Created, Rows, Actions. Put the readable file name and extension in the file cell, and show a compact status there when the file is pending, failed, cancelled, expired, or unavailable. Preserve the original download identity and backend lifecycle.
+- Use `GlobalIcons.eye` and `GlobalIcons.download` for permitted View and Download actions through the shared row action component. A real accessible row link or button may provide View instead of a separate icon. Order actions and overflow according to the shared table rules.
+- Render report calendar dates as `DD-MM-YYYY` and clock times as `h:mm A` in history, preview and newly generated report files. Preserve calendar-day and timezone semantics, and keep raw values for API inputs, sorting and calculations.
+- Keep Preview and Queue export in the bottom action area of the report configuration panel. Report filters own the scrollable content and the footer remains visible as the user scrolls. Use the shared `ReportConfigurationBody` and `ReportConfigurationFooter` for Common Report configuration screens, and reuse `ReportPreviewDrawer`, `CurriculumReportPreviewTable` and `ReportPreviewPagination` for the Student and Transport drawer layout.
+- Present the preview's selected academic scope through its header information control. Keep material warnings and totals visible in the preview itself.
 
 ## Tabs, views, and navigation state
 

@@ -15,7 +15,7 @@ import { StopEditorDrawer } from './AddStopComponents/stop-editor-drawer';
 
 import type { IStopData } from './Components/type';
 
-function StopsWorkspace({ mediumId }: { mediumId?: string }) {
+function StopsWorkspace({ yearId }: { yearId?: string }) {
   const [form, setForm] = useState<{ stop: IStopData | null }>();
 
   return (
@@ -34,7 +34,7 @@ function StopsWorkspace({ mediumId }: { mediumId?: string }) {
         description="Manage shared pickup and drop stops."
         links={[{ name: 'Transport', href: transportPaths.dashboard }, { name: 'Stops' }]}
         action={
-          mediumId && (
+          yearId && (
             <Button
               variant="contained"
               size="small"
@@ -47,7 +47,7 @@ function StopsWorkspace({ mediumId }: { mediumId?: string }) {
         }
       />
 
-      {mediumId ? (
+      {yearId ? (
         <Box
           sx={{
             flex: 1,
@@ -63,7 +63,7 @@ function StopsWorkspace({ mediumId }: { mediumId?: string }) {
       ) : (
         <Card role="status" sx={{ mt: 1, p: { xs: 2, sm: 3 } }}>
           <Typography variant="body2" color="text.secondary">
-            Select an academic medium to manage stops.
+            Select an academic year to manage stops.
           </Typography>
         </Card>
       )}
@@ -76,6 +76,6 @@ function StopsWorkspace({ mediumId }: { mediumId?: string }) {
 }
 
 export default function StopManagement() {
-  const mediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
-  return <StopsWorkspace key={mediumId} mediumId={mediumId} />;
+  const yearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
+  return <StopsWorkspace key={yearId} yearId={yearId} />;
 }

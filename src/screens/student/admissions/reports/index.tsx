@@ -218,6 +218,7 @@ function ReportWorkspace({
             <EmptyContent title="Report configuration unavailable." />
           ) : (
             <CommonReport
+              fitConfiguration
               key={`${yearId}-${savedJob?.id ?? 'new'}`}
               categories={permittedTypes.length > 0 ? categories : []}
               initialReportId={savedType}

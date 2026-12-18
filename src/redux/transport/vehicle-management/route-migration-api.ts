@@ -21,7 +21,7 @@ type MigrationReport = {
   reviewItems: MigrationReviewItem[];
 };
 
-type MigrationScope = { academicMediumId: string; routeId: string };
+type MigrationScope = { academicYearId: string; routeId: string };
 type ResolveInput = MigrationScope & { assignmentId: string; scheduledTripIds: string[] };
 const migrationUrl = (routeId: string) => `/transport/routes/${routeId}/legacy-migration`;
 
@@ -32,9 +32,9 @@ function unwrapReport(response: MigrationReport | { data: MigrationReport }) {
 const routeMigrationApi = transportApi.injectEndpoints({
   endpoints: (builder) => ({
     previewRouteMigration: builder.query<MigrationReport, MigrationScope>({
-      query: ({ routeId, academicMediumId }) => ({
+      query: ({ routeId, academicYearId }) => ({
         url: migrationUrl(routeId),
-        params: { academicMediumId },
+        params: { academicYearId },
       }),
       transformResponse: unwrapReport,
       providesTags: (_, __, { routeId }) => [
@@ -42,18 +42,18 @@ const routeMigrationApi = transportApi.injectEndpoints({
       ],
     }),
     applyRouteMigration: builder.mutation<MigrationReport, MigrationScope>({
-      query: ({ routeId, academicMediumId }) => ({
+      query: ({ routeId, academicYearId }) => ({
         url: migrationUrl(routeId),
-        params: { academicMediumId },
+        params: { academicYearId },
         method: 'POST',
       }),
       transformResponse: unwrapReport,
       invalidatesTags: [transportType.routeManagement],
     }),
     resolveRouteMigration: builder.mutation<void, ResolveInput>({
-      query: ({ routeId, academicMediumId, assignmentId, scheduledTripIds }) => ({
+      query: ({ routeId, academicYearId, assignmentId, scheduledTripIds }) => ({
         url: `${migrationUrl(routeId)}/assignments/${assignmentId}`,
-        params: { academicMediumId },
+        params: { academicYearId },
         method: 'PUT',
         body: { scheduledTripIds },
       }),

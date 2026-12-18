@@ -38,9 +38,9 @@ function includeSavedType(
 }
 
 const VehicleGeneralStep = ({ formik, savedVehicle }: VehicleGeneralStepProps) => {
-  const { currentMedium } = useSelector((state: RootState) => state.globalState);
-  const scope = { academicMediumId: currentMedium?.id };
-  const queryOptions = { skip: !currentMedium?.id };
+  const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const scope = { academicYearId: currentYear?.id };
+  const queryOptions = { skip: !currentYear?.id };
   const vehicleTypes = useGetvehicleTypeOptionsQuery(scope, queryOptions);
   const fuelTypes = useGetfuelTypeOptionsQuery(scope, queryOptions);
   const showOwner = !savedVehicle?.ownershipType || Boolean(savedVehicle.owner);

@@ -4,6 +4,10 @@
   "description": "Manage school transport routes, staff and setup.",
   "areas": [
     {
+      "id": "dashboard",
+      "title": "Dashboard"
+    },
+    {
       "id": "routes-stops",
       "title": "Routes & Stops"
     },
@@ -20,11 +24,57 @@
       "title": "Transport Requests"
     },
     {
+      "id": "reports",
+      "title": "Reports"
+    },
+    {
       "id": "setup",
       "title": "Settings"
     }
   ],
   "submodules": [
+    {
+      "id": "transport-dashboard",
+      "area": "dashboard",
+      "title": "Transport Dashboard",
+      "actions": [
+        {
+          "id": "review-transport-operations",
+          "title": "Review transport operations and attention items",
+          "location": "Transport › Dashboard",
+          "access": "Select the academic year in the global selector. Dashboard access, attendance data and available review actions depend on your permissions and academic scope.",
+          "steps": [
+            "Review Total Members, Total Staff, Total Vehicles and Total Routes across the boards and mediums you can access in the selected academic year. Select the available arrow to open the related workspace.",
+            "In Today's Operations, choose Both, Pickup or Drop. Open an available route link to inspect that service's attendance.",
+            "Review Needs Attention and choose an available arrow action to open the corresponding transport screen. Check Upcoming Reminders for service and document dates.",
+            "Choose Refresh to request the latest data. The dashboard also refreshes automatically every minute while the screen is active."
+          ],
+          "result": "The dashboard shows the latest available records, highlights action items and links to the existing transport workflows.",
+          "sources": [
+            "src/screens/transport/AdminDashboard/index.tsx",
+            "src/screens/transport/AdminDashboard/Components/TransportDashboardPanels.tsx",
+            "src/redux/transport/vehicle-management/dashboard-report-api.ts"
+          ]
+        },
+        {
+          "id": "review-transport-trends",
+          "title": "Review route capacity, attendance and student demand",
+          "location": "Transport › Dashboard",
+          "access": "View the dashboard in your permitted academic context. Attendance and full-route capacity require the appropriate scope.",
+          "steps": [
+            "Review Route Capacity percentages and Pickup / Drop Utilization member counts (assigned students and staff) to identify routes close to their configured limits. Open the information icon next to each chart for help.",
+            "In Recorded Attendance, choose Daily, Weekly or Monthly to review Started and Completed services over the corresponding period. Started includes services that have since completed.",
+            "Review Most Used Stops for distinct student counts at the five busiest stops. In Zone-wise Transport Demand, choose Pickup, Drop or Both. Both counts each student once per zone."
+          ],
+          "result": "You can identify capacity pressure, attendance recording activity and student demand within the selected academic context.",
+          "sources": [
+            "src/screens/transport/AdminDashboard/Components/TransportDashboardCharts.tsx",
+            "src/screens/transport/AdminDashboard/Components/TransportDashboardPanel.tsx",
+            "src/redux/transport/vehicle-management/dashboard-report-api.ts"
+          ]
+        }
+      ]
+    },
     {
       "id": "routes",
       "area": "routes-stops",
@@ -34,10 +84,10 @@
           "id": "create-and-publish",
           "title": "Create a route draft and publish it",
           "location": "Transport › Routes & Stops › Routes",
-          "access": "Select an academic medium. The route setup and publishing actions depend on your permissions and the validation for the selected route.",
+          "access": "Select an academic year. The route setup and publishing actions depend on your permissions and the validation for the selected route.",
           "steps": [
-            "Select the academic medium and choose Create route. Enter the route details and choose Service direction.",
-            "Choose Save & Next to save each step. Add the ordered stops and review the schedules and map where available. Choose Draft if you need to finish later.",
+            "Select the academic year and choose Create route. Enter the route details and choose Service direction.",
+            "Choose Save & Next to save each step. Add the ordered stops, select an eligible driver for each pickup or drop timing if available, and review the map where available. Choose Draft if you need to finish later.",
             "Review any incomplete setup or validation messages. When Publish route becomes available, choose it, check the confirmation and publish."
           ],
           "result": "Before publication, the list can show a Draft you can resume. After publication succeeds, the route summary opens.",
@@ -90,16 +140,16 @@
           "id": "record-riders",
           "title": "Record Boarding and Drop-Off",
           "location": "Transport › Transport Attendance",
-          "access": "Select an academic year and medium. Your role needs transport attendance access and scope covering the selected medium for that year. Recording requires the Record transport attendance permission.",
+          "access": "Select an academic year in the global selector. Drivers and conductors with Attendance View can open their assigned trips. Office staff need Attendance View and access to the whole selected year. Crew who also perform office duties need Attendance office scope to use that wider access. Recording and completing attendance require the Record transport attendance permission.",
           "steps": [
-            "Open Live attendance, choose Pickup or Drop, and select a published trip. Choose Start trip to save the rider list for that trip.",
-            "Select a stop and use Board or Drop off as each student gets on or off the bus.",
-            "Open the actions menu by a student and record Did not ride or Flag for review. Enter a reason and choose Submit. Use Clear flag after resolving an issue.",
-            "To correct a mark while the trip is open, use the actions menu at the relevant stop. Choose Undo boarding, Undo drop-off, or Undo did not ride and enter the reason.",
-            "Choose Review trip, resolve any unmarked riders, missing drop-offs, or open flags, and confirm that everyone has left the bus. Choose Close trip.",
-            "Open Trip history and select a date and trip to review saved attendance."
+            "Choose today’s Date, Pickup or Drop-off, and a Route.",
+            "Select a stop and use Board or Drop off as each student gets on or off the bus. Recording the first student automatically starts the route attendance.",
+            "Use Mark absent at the boarding stop if a student does not ride. Use Flag for review to record an issue. Enter a reason and choose Submit. Use Clear flag after resolving an issue.",
+            "Use the undo action at the relevant stop to correct boarding, drop-off, or absence while the trip is open. Enter a reason and choose Submit.",
+            "Resolve unmarked students, missing drop-offs, and open flags. Choose Complete, confirm that everyone has left the bus, and complete attendance.",
+            "Choose a previous Date, Direction and Route in the same card to review saved attendance. Previous dates and completed trips are read-only."
           ],
-          "result": "Attendance is saved for the selected trip and date. A completed trip opens as a read-only summary.",
+          "result": "Attendance is saved for the selected route and date. The route overview shows Expected, On board, Dropped off and Absent. Completed attendance remains available in the roster.",
           "sources": [
             "src/screens/transport/Attendance/index.tsx",
             "src/screens/transport/Attendance/attendance-roster.tsx",
@@ -108,9 +158,21 @@
           "statusGuide": {
             "title": "Trip Status",
             "entries": [
-              { "label": "Scheduled", "meaning": "The trip is published for today.", "next": "Choose Start trip to begin marking." },
-              { "label": "In progress", "meaning": "The trip is open for attendance.", "next": "Record each student's trip outcome and review any flags." },
-              { "label": "Completed", "meaning": "The trip passed the closing checks.", "next": "Choose View summary to review it." }
+              {
+                "label": "Scheduled",
+                "meaning": "The trip is published for today.",
+                "next": "Select a student and record attendance to begin."
+              },
+              {
+                "label": "In progress",
+                "meaning": "The trip is open for attendance.",
+                "next": "Record each student's trip outcome and review any flags."
+              },
+              {
+                "label": "Completed",
+                "meaning": "The trip passed the closing checks.",
+                "next": "Review the recorded attendance in the route stops and student roster."
+              }
             ]
           }
         }
@@ -125,7 +187,7 @@
           "id": "review-staff",
           "title": "Review and edit transport staff",
           "location": "Transport › Transport Staff",
-          "access": "Open Transport Staff for your selected academic medium. The list includes existing transport staff and eligible active drivers and conductors within your HR scope.",
+          "access": "Open Transport Staff for your selected academic year. The list includes existing transport staff and eligible active drivers and conductors within your HR scope.",
           "steps": [
             "Find the person by name or staff code. Select the row to open Staff Profile.",
             "Use the document’s preview action when available. Close the preview to return to the profile or edit drawer.",
@@ -171,7 +233,7 @@
           "id": "choose-request-route",
           "title": "Choose a route for a transport request",
           "location": "Transport › Transport Requests",
-          "access": "Select an academic medium. Attaching a stop requires route setup and publish permissions.",
+          "access": "Select an academic year. Attaching a stop requires route setup and publish permissions.",
           "steps": [
             "Open a request or choose Transport Application. Check the student's GR number, or application number if a GR number is unavailable. Verify their board, medium and standard. A standard marked intended comes from the admission application.",
             "Choose the service and stop or stops. Use Find stop to open Requested Location. On a wide screen it opens beside Request Details, and Estimated Fare sits beside Select Student.",
@@ -190,6 +252,33 @@
       ]
     },
     {
+      "id": "transport-reports",
+      "area": "reports",
+      "title": "Transport Reports",
+      "actions": [
+        {
+          "id": "generate-transport-report",
+          "title": "Preview and generate a transport report",
+          "location": "Transport › Reports",
+          "access": "Select the academic year in the global selector. Report choices depend on Transport Reports View, the associated feature permissions and academic scope. Generating a file requires Reports Add. Finance reports also follow the applicable Finance permissions.",
+          "steps": [
+            "Choose Generate report, or Preview report when you have view-only access.",
+            "Choose a report category and report. Configure its available filters for the selected academic context.",
+            "Choose PDF or Excel if you can generate reports. Select Preview at the bottom of the configuration to review matching rows and totals; use the table paging and sorting controls as needed.",
+            "Choose Queue export from the bottom of the configuration or preview. When the request is accepted, it appears in generated report history.",
+            "Check the File name column for a readable file name or the job status. When the download icon is available, use Open PDF or Download Excel. Use View report to preview the current matching records with the saved filters. Use Generate again for an expired or failed report."
+          ],
+          "result": "Generated PDF and Excel files use the saved report scope. Reports can be filtered and searched in history. If no records match, adjust the report filters. If access or availability changes, review the status and generate a new report when permitted.",
+          "sources": [
+            "src/screens/transport/reports/workspace/index.tsx",
+            "src/screens/transport/reports/workspace/report-filters.tsx",
+            "src/screens/transport/reports/workspace/report-history.tsx",
+            "src/redux/transport/report-workspace-api.ts"
+          ]
+        }
+      ]
+    },
+    {
       "id": "vehicle-setup",
       "area": "setup",
       "title": "Vehicle Setup",
@@ -198,7 +287,7 @@
           "id": "find-fleet-setup",
           "title": "Find vehicle types, documents and servicing settings",
           "location": "Transport › Settings › Vehicle Setup",
-          "access": "The available tabs and actions depend on your permissions for the selected academic medium.",
+          "access": "The available tabs and actions depend on your permissions for the selected academic year.",
           "steps": [
             "Open Vehicle Setup and choose Vehicle Types, Vehicle Documents, or Servicing Types as available.",
             "On Vehicle Types or Servicing Types, open the relevant entry or use the add control for that catalogue if you can edit it.",

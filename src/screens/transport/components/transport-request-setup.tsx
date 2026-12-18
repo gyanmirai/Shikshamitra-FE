@@ -47,12 +47,12 @@ function routeLabel(route: RouteChoice) {
 }
 
 export function TransportRequestRouteAttachment({
-  academicMediumId,
+  academicYearId,
   stop,
   onClose,
   onSaved,
 }: {
-  academicMediumId: string;
+  academicYearId: string;
   stop: NonNullable<ComponentProps<typeof RouteSetupScreen>['attachmentStop']>;
   onClose: () => void;
   onSaved: () => void;
@@ -60,7 +60,6 @@ export function TransportRequestRouteAttachment({
   const [route, setRoute] = useState<RouteChoice | null>(null);
   const [routeId, setRouteId] = useState('');
   const permissions = useSelector((state: RootState) => state.auth.permissions);
-  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
   const pricingPermission = transportPermissions.settings.feeConfiguration;
   const canViewPricing = hasGrantedPermission(permissions, `${pricingPermission}.View`);
   const canEditPricing =
@@ -71,7 +70,7 @@ export function TransportRequestRouteAttachment({
     async (search: string, pageNumber: number) => {
       const pageSize = 25;
       const result = await getRoutes(
-        { academicMediumId, search, pageNumber, pageSize },
+        { academicYearId, search, pageNumber, pageSize },
         true
       ).unwrap();
       return {
@@ -79,7 +78,7 @@ export function TransportRequestRouteAttachment({
         hasMore: pageNumber * pageSize < result.totalCount,
       };
     },
-    [academicMediumId, getRoutes]
+    [academicYearId, getRoutes]
   );
   const pricing = useGetPricingModelQuery(
     { academicYearId: academicYearId ?? '' },
@@ -92,7 +91,7 @@ export function TransportRequestRouteAttachment({
     return (
       <RouteSetupScreen
         key={routeId}
-        academicMediumId={academicMediumId}
+        academicYearId={academicYearId}
         canAddStop={hasGrantedPermission(permissions, transportPermissions.stopManagement)}
         pricing={getRouteStopPricing(pricing.currentData, canEditPricing)}
         existingId={routeId}

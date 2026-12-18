@@ -27,8 +27,7 @@ export type TransportAiReview = {
 };
 
 type AcademicContext = {
-  academicMediumId: string;
-  academicYearId?: string;
+  academicYearId: string;
 };
 
 const saveBlob = (blob: Blob, fileName: string) => {
@@ -76,7 +75,6 @@ export function useTransportAiReport(
     try {
       const response = await createPlan({
         prompt: nextPrompt,
-        academicMediumId: context.academicMediumId,
         academicYearId: context.academicYearId,
         clarificationAnswers: nextAnswers,
       }).unwrap();

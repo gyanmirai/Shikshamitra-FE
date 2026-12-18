@@ -51,7 +51,7 @@ type Decision = 'approve' | 'hold' | 'reject';
 type SaveAction = Decision | 'pending';
 
 type Props = {
-  academicMediumId: string;
+  academicYearId: string;
   request?: ITransportApplicationPayload;
   changeStop?: boolean;
   canAddStop: boolean;
@@ -90,7 +90,7 @@ const getChangeStopMember = (
 });
 
 export default function TransportRequestForm({
-  academicMediumId,
+  academicYearId,
   request,
   changeStop = false,
   canAddStop,
@@ -141,7 +141,7 @@ export default function TransportRequestForm({
       : undefined;
   const stops = getRequestStops(values);
   const routeArgs = {
-    academicMediumId,
+    academicYearId,
     pickupType: values.service,
     pickupStopId: stops.pickup?.id,
     dropStopId: stops.drop?.id,
@@ -176,8 +176,8 @@ export default function TransportRequestForm({
 
     const body = buildRequestBody(values, { holdReason });
     const saved = savedRequestId
-      ? await updateRequest({ applicationId: savedRequestId, academicMediumId, body }).unwrap()
-      : await addRequest({ academicMediumId, body }).unwrap();
+      ? await updateRequest({ applicationId: savedRequestId, academicYearId, body }).unwrap()
+      : await addRequest({ academicYearId, body }).unwrap();
     if (!saved?.id) throw new Error('The saved request could not be identified.');
     setSavedRequestId(saved.id);
     formik.resetForm({ values });
@@ -198,7 +198,7 @@ export default function TransportRequestForm({
         didSave = true;
         const approved = await updateStatus({
           applicationId,
-          academicMediumId,
+          academicYearId,
           body: {
             status: TransportStatus.Approve,
             routeId: approvalRoute.routeId,
@@ -227,7 +227,7 @@ export default function TransportRequestForm({
         } else if (savedRequestId) {
           await updateStatus({
             applicationId: savedRequestId,
-            academicMediumId,
+            academicYearId,
             body: { status: TransportStatus.Reject, remarks: decisionReason },
           }).unwrap();
           shikshaMitraToast.success({ message: 'Transport request rejected.' });
@@ -317,7 +317,7 @@ export default function TransportRequestForm({
                   >
                     <RequestMemberSelection
                       formik={formik}
-                      academicMediumId={academicMediumId}
+                      academicYearId={academicYearId}
                       canChangeMember={!request && !savedRequestId}
                       status={
                         existingRequest || savedRequestId ? (
@@ -358,7 +358,7 @@ export default function TransportRequestForm({
                 {values.member && (
                   <TransportApplicationForm
                     formik={formik}
-                    academicMediumId={academicMediumId}
+                    academicYearId={academicYearId}
                     academicStart={academicStart}
                     academicEnd={academicEnd}
                     routes={routes}

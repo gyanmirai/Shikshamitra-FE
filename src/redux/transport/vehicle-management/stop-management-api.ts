@@ -14,11 +14,11 @@ type StopListQuery = {
   search?: string;
   zoneId?: string;
   status?: number | string;
-  academicMediumId?: string;
+  academicYearId?: string;
 };
 
 type StopSave = {
-  academicMediumId: string;
+  academicYearId: string;
   body: ReturnType<typeof buildStopSaveBody>;
 };
 
@@ -38,12 +38,12 @@ const readSavedStop = (response: IStopData | { data: IStopData }) =>
   'data' in response ? response.data : response;
 
 export const buildStopListRequest = (params?: StopListQuery | void) => {
-  const { pageNumber = 1, pageSize = 10, search, zoneId, status, academicMediumId } = params ?? {};
+  const { pageNumber = 1, pageSize = 10, search, zoneId, status, academicYearId } = params ?? {};
 
   return {
     url: '/transport/stops',
     method: 'GET',
-    params: { pageNumber, pageSize, search, zoneId, status, academicMediumId },
+    params: { pageNumber, pageSize, search, zoneId, status, academicYearId },
   };
 };
 
@@ -59,7 +59,7 @@ export const stopManagementApi = transportApi.injectEndpoints({
   endpoints: (builder) => ({
     getStopPricingContext: builder.query<
       StopPricingContext,
-      { academicMediumId: string; stopId?: string }
+      { academicYearId: string; stopId?: string }
     >({
       query: (params) => ({ url: '/transport/stops/pricing-context', params }),
       transformResponse: (response: { data: StopPricingContext }) => response.data,
@@ -72,18 +72,18 @@ export const stopManagementApi = transportApi.injectEndpoints({
     }),
     getStopSchoolOrigin: builder.query<
       StopSchoolOrigin | null,
-      { academicMediumId: string; tenantId: string }
+      { academicYearId: string; tenantId: string }
     >({
-      query: ({ academicMediumId }) => ({
+      query: ({ academicYearId }) => ({
         url: '/transport/stops/school-origin',
-        params: { academicMediumId },
+        params: { academicYearId },
       }),
       transformResponse: (response: { data?: StopSchoolOrigin | null }) => response.data ?? null,
       providesTags: (_result, _error, { tenantId }) => [
         { type: transportType.locationOptions, id: tenantId },
       ],
     }),
-    getStopZoneOptions: builder.query<string[], { academicMediumId: string }>({
+    getStopZoneOptions: builder.query<string[], { academicYearId: string }>({
       query: (params) => ({ url: '/transport/stops/zone-options', params }),
       transformResponse: (response: { data: string[] }) => response.data,
       providesTags: [transportType.zoneAreaOptions],
@@ -97,10 +97,10 @@ export const stopManagementApi = transportApi.injectEndpoints({
 
     // Create stop
     createStop: builder.mutation<IStopData, StopSave>({
-      query: ({ body, academicMediumId }) => ({
+      query: ({ body, academicYearId }) => ({
         url: '/transport/stops',
         method: 'POST',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: readSavedStop,
@@ -115,10 +115,10 @@ export const stopManagementApi = transportApi.injectEndpoints({
 
     // Update stop
     updateStop: builder.mutation<IStopData, StopSave & { stopId: string }>({
-      query: ({ stopId, body, academicMediumId }) => ({
+      query: ({ stopId, body, academicYearId }) => ({
         url: `/transport/stops/${stopId}`,
         method: 'PUT',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: readSavedStop,
@@ -133,10 +133,10 @@ export const stopManagementApi = transportApi.injectEndpoints({
 
     // Change stop status
     changeStopStatus: builder.mutation({
-      query: ({ stopId, body, academicMediumId }) => ({
+      query: ({ stopId, body, academicYearId }) => ({
         url: `/transport/stops/${stopId}/status`,
         method: 'PUT',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       invalidatesTags: [transportType.stopManagement],

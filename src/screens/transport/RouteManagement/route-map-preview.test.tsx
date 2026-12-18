@@ -33,7 +33,7 @@ it('opens the route map on demand using route-scoped school data for a View-only
   schoolGate.mockReset().mockReturnValue({});
   render(
     <RouteMapPreview
-      academicMediumId="medium"
+      academicYearId="year"
       stops={[{ stopId: 'stop', stopName: 'Lake Road', order: 1, latitude: 21, longitude: 72 }]}
       trips={[]}
       routeEndpoints={{
@@ -79,7 +79,7 @@ it('shows the missing location instead of sending an incomplete route to Google'
   schoolGate.mockReset().mockReturnValue({});
   render(
     <RouteMapPreview
-      academicMediumId="medium"
+      academicYearId="year"
       stops={[{ stopId: 'stop', stopName: 'Lake Road', order: 1 }]}
       trips={[]}
       routeEndpoints={{
@@ -102,7 +102,7 @@ it('requests the scoped gate after Show map when the user has the route edit per
   try {
     render(
       <RouteMapPreview
-        academicMediumId="medium"
+        academicYearId="year"
         stops={[]}
         trips={[]}
         routeEndpoints={{
@@ -116,7 +116,7 @@ it('requests the scoped gate after Show map when the user has the route edit per
     fireEvent.click(screen.getByRole('button', { name: 'Show map' }));
 
     expect(schoolGate).toHaveBeenCalledWith({
-      academicMediumId: 'medium',
+      academicYearId: 'year',
       tenantId: 'school-tenant',
     });
     await waitFor(() => expect(mount).toHaveBeenCalled());

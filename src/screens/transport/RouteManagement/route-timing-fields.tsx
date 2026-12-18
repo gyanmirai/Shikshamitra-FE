@@ -1,5 +1,6 @@
 import type { FormikProps } from 'formik';
 import type { RootState } from 'src/redux/store';
+import type { StaffOption } from 'src/redux/transport/vehicle-management/driver-conductor-api';
 
 import dayjs from 'dayjs';
 import { getIn } from 'formik';
@@ -10,6 +11,7 @@ import { TimePicker } from '@mui/x-date-pickers/TimePicker';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { transportPermissions } from 'src/constants/transport-menu';
+import { useGetStaffOptionsQuery } from 'src/redux/transport/vehicle-management/driver-conductor-api';
 import { useGetVehicleOptionsQuery } from 'src/redux/transport/vehicle-management/vehicle-management-api';
 
 import { getPlanningError } from './route-planning-model';
@@ -69,14 +71,15 @@ export function TripTimeField<T>({
 }
 
 const emptyVehicleOptions: TripVehicleOption[] = [];
+const emptyDriverOptions: StaffOption[] = [];
 
-export function useTripVehicleOptions(academicMediumId: string, enabled = true) {
+export function useTripVehicleOptions(academicYearId: string, enabled = true) {
   const canView = useSelector((state: RootState) =>
     hasGrantedPermission(state.auth.permissions, transportPermissions.vehicleManagement)
   );
   const query = useGetVehicleOptionsQuery(
-    { academicMediumId, onlyAssignable: false },
-    { skip: !enabled || !academicMediumId || !canView }
+    { academicYearId, onlyAssignable: false },
+    { skip: !enabled || !academicYearId || !canView }
   );
   useEffect(() => {
     if (enabled && canView && query.error) {
@@ -87,5 +90,25 @@ export function useTripVehicleOptions(academicMediumId: string, enabled = true) 
     }
   }, [canView, enabled, query.error]);
   const options: TripVehicleOption[] = query.currentData ?? emptyVehicleOptions;
+  return { ...query, canView, options };
+}
+
+export function useTripDriverOptions(academicYearId: string, enabled = true) {
+  const canView = useSelector((state: RootState) =>
+    hasGrantedPermission(state.auth.permissions, transportPermissions.driverManagement)
+  );
+  const query = useGetStaffOptionsQuery(
+    { academicYearId, role: 0, onlyAssignable: false },
+    { skip: !enabled || !academicYearId || !canView }
+  );
+  useEffect(() => {
+    if (enabled && canView && query.error) {
+      shikshaMitraToast.error({
+        message: getPlanningError(query.error, 'Unable to load driver options. Try again.'),
+        dedupeKey: 'transport-schedule-driver-options',
+      });
+    }
+  }, [canView, enabled, query.error]);
+  const options: StaffOption[] = query.currentData ?? emptyDriverOptions;
   return { ...query, canView, options };
 }

@@ -1,7 +1,7 @@
 import { it, vi, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { screen, waitFor } from '@testing-library/react';
-import { renderWithProviders } from 'src/test/test-utils';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 
 import SchoolLocationSettings from './index';
 
@@ -72,7 +72,7 @@ beforeEach(() => {
 
 async function selectSavedAddress() {
   const user = userEvent.setup();
-  renderWithProviders(<SchoolLocationSettings />);
+  renderWithTransportYear(<SchoolLocationSettings />);
   const submit = screen.getByRole('button', { name: /save school location/i });
   expect(submit).toBeDisabled();
   await user.click(screen.getByRole('button', { name: 'Use saved address' }));
@@ -100,7 +100,7 @@ it('opens saved locations locked and restores the saved pin on discard', async (
   suggest.mockResolvedValueOnce([
     { id: schoolPin.placeId, label: 'Lakeview School entrance', resolve },
   ]);
-  renderWithProviders(<SchoolLocationSettings />);
+  renderWithTransportYear(<SchoolLocationSettings />);
 
   expect(screen.getByText('Locked')).toBeVisible();
   expect(await screen.findByText('Lakeview School, Surat')).toBeVisible();
@@ -127,7 +127,7 @@ it('opens saved locations locked and restores the saved pin on discard', async (
 it('keeps the saved pin visible to staff without edit permission', async () => {
   getSavedPin.mockReturnValue(schoolPin);
   canWrite.mockReturnValue(false);
-  renderWithProviders(<SchoolLocationSettings />);
+  renderWithTransportYear(<SchoolLocationSettings />);
 
   expect(screen.getByText('Locked')).toBeVisible();
   expect(await screen.findByText('Lakeview School, Surat')).toBeVisible();

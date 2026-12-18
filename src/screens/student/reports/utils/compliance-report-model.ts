@@ -160,19 +160,19 @@ export function studentReportPopulation(type: RecordsReportType) {
 
 export function formatReportExitDates({ exitFrom, exitTo }: RecordsReportInput) {
   if (exitFrom && exitTo)
-    return `${formatDateOnly(exitFrom, 'DD/MM/YYYY')} – ${formatDateOnly(exitTo, 'DD/MM/YYYY')}`;
-  if (exitFrom) return `From ${formatDateOnly(exitFrom, 'DD/MM/YYYY')}`;
-  if (exitTo) return `Through ${formatDateOnly(exitTo, 'DD/MM/YYYY')}`;
+    return `${formatDateOnly(exitFrom, 'DD-MM-YYYY')} – ${formatDateOnly(exitTo, 'DD-MM-YYYY')}`;
+  if (exitFrom) return `From ${formatDateOnly(exitFrom, 'DD-MM-YYYY')}`;
+  if (exitTo) return `Through ${formatDateOnly(exitTo, 'DD-MM-YYYY')}`;
   return 'All dates in the selected academic year';
 }
 
 export function formatReportBirthdayDates({ birthdayFrom, birthdayTo }: RecordsReportInput) {
-  return `${formatBirthdayDate(birthdayFrom, 'DD/MM/YYYY')} – ${formatBirthdayDate(birthdayTo, 'DD/MM/YYYY')}`;
+  return `${formatBirthdayDate(birthdayFrom, 'DD-MM-YYYY')} – ${formatBirthdayDate(birthdayTo, 'DD-MM-YYYY')}`;
 }
 
 export function formatReportAdmissionDates({ admissionFrom, admissionTo }: RecordsReportInput) {
   return admissionFrom && admissionTo
-    ? `${formatDateOnly(admissionFrom, 'DD/MM/YYYY')} – ${formatDateOnly(admissionTo, 'DD/MM/YYYY')}`
+    ? `${formatDateOnly(admissionFrom, 'DD-MM-YYYY')} – ${formatDateOnly(admissionTo, 'DD-MM-YYYY')}`
     : undefined;
 }
 

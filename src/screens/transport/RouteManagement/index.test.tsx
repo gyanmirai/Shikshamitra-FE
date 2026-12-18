@@ -18,7 +18,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('react-redux', () => ({
   useSelector: (select: (state: unknown) => unknown) =>
     select({
-      globalState: { currentMedium: { id: 'medium-1' } },
+      globalState: { currentYear: { id: 'year-1' } },
       auth: { permissions: permission.names.map((name) => ({ name, isGranted: true })) },
     }),
 }));
@@ -90,7 +90,7 @@ it.each(['details', 'legacy'])(
     render(<RouteManagement />);
 
     expect(getRouteById).toHaveBeenCalledWith(
-      { routeId: 'route-1', academicMediumId: 'medium-1' },
+      { routeId: 'route-1', academicYearId: 'year-1' },
       { skip: false }
     );
     expect(screen.getByText('Edit legacy route-1')).toBeInTheDocument();

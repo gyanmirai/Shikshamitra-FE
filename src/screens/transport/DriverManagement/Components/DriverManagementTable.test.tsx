@@ -67,9 +67,20 @@ vi.mock('src/components/adaptive-three-dots-actions', () => ({
 }));
 
 vi.mock('src/components/customDialog', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <div role="dialog">{children}</div>,
+  default: ({ children, handleClose }: { children: React.ReactNode; handleClose: () => void }) => (
+    <div role="dialog">
+      {children}
+      <button type="button" onClick={handleClose}>
+        Close profile
+      </button>
+    </div>
+  ),
 }));
-vi.mock('./DriverProfile', () => ({ default: () => <div>Staff profile details</div> }));
+vi.mock('./DriverProfile', () => ({
+  default: ({ staffId, academicYearId }: { staffId?: string; academicYearId: string }) => (
+    <div>{staffId ? `Staff ${staffId} in ${academicYearId}` : 'Staff profile details'}</div>
+  ),
+}));
 
 const record = {
   id: 'staff-1',
@@ -84,7 +95,7 @@ const record = {
 };
 
 const props = () => ({
-  academicMediumId: 'medium-1',
+  academicYearId: 'year-1',
   onEdit: vi.fn(),
 });
 
@@ -114,7 +125,7 @@ describe('Transport Staff table', () => {
     render(<DriverConductorTable {...props()} />);
     expect(useGetDriverConductorDataQuery).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
         includeDirectoryStaff: true,
         pageNumber: 1,
         pageSize: 10,
@@ -123,12 +134,26 @@ describe('Transport Staff table', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(useGetDriverConductorDataQuery).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
         includeDirectoryStaff: true,
         pageNumber: 2,
         pageSize: 25,
       })
     );
+  });
+
+  it('opens an exact linked staff profile independently of the current list page', () => {
+    const onCloseLinkedProfile = vi.fn();
+    render(
+      <DriverConductorTable
+        {...props()}
+        linkedStaffId="staff-outside-page"
+        onCloseLinkedProfile={onCloseLinkedProfile}
+      />
+    );
+    expect(screen.getByText('Staff staff-outside-page in year-1')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close profile' }));
+    expect(onCloseLinkedProfile).toHaveBeenCalledTimes(1);
   });
 
   it('keeps Edit as the only row action and labels uploaded and missing documents', () => {

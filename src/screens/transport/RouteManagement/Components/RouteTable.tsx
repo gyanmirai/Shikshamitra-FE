@@ -30,12 +30,12 @@ const statusOptions = [
 const pageSizes = [10, 25, 50];
 
 export default function RouteTable({
-  academicMediumId,
+  academicYearId,
   canEdit,
   canEditLegacy,
   onCreate,
 }: {
-  academicMediumId: string;
+  academicYearId: string;
   canEdit: boolean;
   canEditLegacy: boolean;
   onCreate: () => void;
@@ -68,7 +68,7 @@ export default function RouteTable({
   const query = useGetRoutesQuery({
     pageNumber,
     pageSize,
-    academicMediumId,
+    academicYearId,
     search,
     publicationStatus: isLegacyStatus ? 'Legacy' : selectedStatus,
     ...(isLegacyStatus ? { status: RouteStatus[selectedStatus] } : {}),

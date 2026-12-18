@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   options: [] as GlobalAcademicSearchOption[],
   selectedOption: null as GlobalAcademicSearchOption | null,
   currentYear: { id: 'year-a', name: '2026-2027' } as { id?: string; name?: string },
+  attendanceYearError: false,
+  attendanceYears: [] as { id: string; name: string }[],
   isLoading: false,
   years: {
     items: [
@@ -37,7 +39,7 @@ vi.mock('next-auth/react', () => ({
   useSession: () => ({
     data: {
       accessToken: 'test-session',
-      profile: { sub: 'staff-user' },
+      profile: { sub: 'staff-user', tenantid: 'school' },
     },
   }),
 }));
@@ -45,10 +47,19 @@ vi.mock('react-redux', () => ({
   useDispatch: () => mocks.dispatch,
   useSelector: (select: (state: unknown) => unknown) =>
     select({
+      auth: {
+        permissions: [{ name: 'ShikshaMitra.Module.Transport.Attendance.View', isGranted: true }],
+      },
       globalState: { currentYear: mocks.currentYear, currentBoard: {}, currentMedium: {} },
     }),
 }));
 vi.mock('src/hooks/use-confirm-dialog', () => ({ useConfirmDialog: () => [mocks.confirm, null] }));
+vi.mock('src/redux/transport/attendance-api', () => ({
+  useGetAttendanceYearsQuery: (_owner: string, { skip }: { skip: boolean }) => ({
+    currentData: skip ? undefined : mocks.attendanceYears,
+    isError: !skip && mocks.attendanceYearError,
+  }),
+}));
 vi.mock('src/redux/year/yearApi', () => ({ useGetYearQuery: 'years' }));
 vi.mock('src/redux/board/boardApi', () => ({ useGetBoardsQuery: 'boards' }));
 vi.mock('src/redux/userScope/userScopeApi', () => ({
@@ -72,12 +83,66 @@ vi.mock('src/utils/academicHierarchyUtils', () => ({
 describe('Global academic context confirmation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.attendanceYearError = false;
+    mocks.attendanceYears = [];
     mocks.scope.isAdmin = true;
     mocks.scope.accessibleHierarchy = [];
     mocks.options = [];
     mocks.selectedOption = null;
     mocks.currentYear = mocks.years.items[0];
     mocks.isLoading = false;
+  });
+
+  it('offers the assigned year only on the attendance route without academic access', async () => {
+    mocks.pathname = '/transport/attendance';
+    mocks.currentYear = {};
+    mocks.scope.isAdmin = false;
+    mocks.attendanceYears = [{ id: 'older-year', name: '2024-2025' }];
+    const view = render(<GlobalAcademicSearch />);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Academic Year' }));
+    expect(await screen.findByRole('option', { name: '2024-2025' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: '2026-2027' })).not.toBeInTheDocument();
+    mocks.pathname = '/transport/routeManagement';
+    view.rerender(<GlobalAcademicSearch />);
+    expect(screen.queryByRole('option', { name: '2024-2025' })).not.toBeInTheDocument();
+  });
+
+  it('keeps an empty attendance year list empty even with broad academic scope', async () => {
+    mocks.pathname = '/transport/attendance';
+    mocks.scope.isAdmin = true;
+    mocks.currentYear = {};
+    render(<GlobalAcademicSearch />);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Academic Year' }));
+    expect(
+      await screen.findByText(
+        'No attendance year is available. Check your assignment with the transport office.'
+      )
+    ).toBeVisible();
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+  });
+
+  it('shows an office year returned by attendance even when the general hierarchy omits it', async () => {
+    mocks.pathname = '/transport/attendance';
+    mocks.currentYear = {};
+    mocks.scope.isAdmin = false;
+    mocks.attendanceYears = [mocks.years.items[1]];
+    render(<GlobalAcademicSearch />);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Academic Year' }));
+    expect(await screen.findByRole('option', { name: '2027-2028' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: '2026-2027' })).not.toBeInTheDocument();
+  });
+
+  it('does not offer office years when the attendance year lookup fails', async () => {
+    mocks.pathname = '/transport/attendance';
+    mocks.currentYear = {};
+    mocks.attendanceYearError = true;
+    mocks.scope.isAdmin = true;
+    render(<GlobalAcademicSearch />);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Academic Year' }));
+    expect(
+      await screen.findByText('Attendance years could not be loaded. Refresh to try again.')
+    ).toBeVisible();
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
   });
 
   it('resolves a yearless Student context only after the academic lookups finish', () => {
@@ -238,6 +303,9 @@ describe('Global academic context confirmation', () => {
     '/communication',
     '/communication/settings/announcementType',
     '/communication/announcement',
+    '/transport',
+    '/transport/reports-analytics',
+    '/transport/settings/vehicle',
   ])('uses year-only copy on %s and preserves selection when cancelled', async (pathname) => {
     mocks.pathname = pathname;
     render(<GlobalAcademicSearch />);

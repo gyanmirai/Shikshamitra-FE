@@ -115,14 +115,16 @@ const columns: IColumn[] = [
 ];
 
 export default function DriverConductorTable({
-  academicMediumId,
+  academicYearId,
   onEdit,
+  linkedStaffId,
+  onCloseLinkedProfile,
 }: IDriverManagementTableProps) {
   const [criteria, setCriteria] = useState({ pageNumber: 1, pageSize: 10, search: '' });
   const [filters, setFilters] = useState<Filters>([]);
   const [profile, setProfile] = useState<IDriverConductor | null>(null);
   const query = useGetDriverConductorDataQuery({
-    academicMediumId,
+    academicYearId,
     includeDirectoryStaff: true,
     ...criteria,
     search: criteria.search || undefined,
@@ -208,7 +210,7 @@ export default function DriverConductorTable({
         exportScope="loaded"
         exportLabel="Export page"
       />
-      {profile && (
+      {(linkedStaffId || profile) && (
         <CustomDialog
           open
           hasForm={false}
@@ -216,9 +218,16 @@ export default function DriverConductorTable({
           maxWidth="sm"
           title="Staff Profile"
           titleInfo="View staff details, route assignment and document status."
-          handleClose={() => setProfile(null)}
+          handleClose={() => {
+            if (linkedStaffId) onCloseLinkedProfile?.();
+            else setProfile(null);
+          }}
         >
-          <DriverProfile driverData={profile} academicMediumId={academicMediumId} />
+          {linkedStaffId ? (
+            <DriverProfile staffId={linkedStaffId} academicYearId={academicYearId} />
+          ) : (
+            profile && <DriverProfile driverData={profile} academicYearId={academicYearId} />
+          )}
         </CustomDialog>
       )}
     </>

@@ -3,7 +3,7 @@ import { employeeType, transportType } from 'src/redux/tagTypes';
 import { transportApi } from '../transportApi';
 
 type StaffListQuery = {
-  academicMediumId?: string;
+  academicYearId?: string;
   pageNumber?: number;
   pageSize?: number;
   search?: string;
@@ -22,7 +22,7 @@ export type StaffOption = {
   code?: string;
 };
 type StaffEmployeeQuery = {
-  academicMediumId: string;
+  academicYearId: string;
   role: number;
   search?: string;
   staffId?: string;
@@ -31,7 +31,7 @@ type StaffEmployeeQuery = {
 };
 
 export type StaffDocumentScope = {
-  academicMediumId: string;
+  academicYearId: string;
   employeeId?: string;
   role?: number;
   staffId?: string;
@@ -57,7 +57,7 @@ type StaffDocumentsResult = {
 };
 
 type StaffOptionsQuery = {
-  academicMediumId?: string;
+  academicYearId?: string;
   role?: number | string;
   onlyAssignable?: boolean;
 };
@@ -84,11 +84,11 @@ export const buildStaffListRequest = (params?: StaffListQuery | void) => {
 };
 
 export const buildStaffOptionsRequest = (params?: StaffOptionsQuery | void) => {
-  const { academicMediumId, role, onlyAssignable = false } = params ?? {};
+  const { academicYearId, role, onlyAssignable = false } = params ?? {};
   return {
     url: '/transport/staff/options',
     method: 'GET',
-    params: { academicMediumId, role, onlyAssignable },
+    params: { academicYearId, role, onlyAssignable },
   };
 };
 
@@ -105,10 +105,10 @@ export const driverConductorApi = transportApi.injectEndpoints({
     }),
 
     getDriverConductorById: builder.query({
-      query: ({ staffId, academicMediumId }) => ({
+      query: ({ staffId, academicYearId }) => ({
         url: `/transport/staff/${staffId}`,
         method: 'GET',
-        params: { academicMediumId },
+        params: { academicYearId },
       }),
       transformResponse: unwrapResult,
       providesTags: [transportType.driverConductorData, employeeType.employeeDocument],
@@ -158,10 +158,10 @@ export const driverConductorApi = transportApi.injectEndpoints({
     }),
 
     addDriverConductor: builder.mutation({
-      query: ({ body, academicMediumId }) => ({
+      query: ({ body, academicYearId }) => ({
         url: '/transport/staff',
         method: 'POST',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
@@ -169,10 +169,10 @@ export const driverConductorApi = transportApi.injectEndpoints({
     }),
 
     updateDriverConductor: builder.mutation({
-      query: ({ staffId, body, academicMediumId }) => ({
+      query: ({ staffId, body, academicYearId }) => ({
         url: `/transport/staff/${staffId}`,
         method: 'PUT',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
@@ -180,10 +180,10 @@ export const driverConductorApi = transportApi.injectEndpoints({
     }),
 
     changeDriverConductorStatus: builder.mutation({
-      query: ({ staffId, body, academicMediumId }) => ({
+      query: ({ staffId, body, academicYearId }) => ({
         url: `/transport/staff/${staffId}/status`,
         method: 'PUT',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,

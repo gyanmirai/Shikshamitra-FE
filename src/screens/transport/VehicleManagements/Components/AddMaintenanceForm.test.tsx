@@ -2,7 +2,7 @@ import type { Dayjs } from 'dayjs';
 
 import dayjs from 'dayjs';
 import { it, vi, expect } from 'vitest';
-import { renderWithProviders } from 'src/test/test-utils';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { screen, waitFor, fireEvent } from '@testing-library/react';
 
 import AddMaintenanceForm from './AddMaintenanceForm';
@@ -77,7 +77,7 @@ it('suggests the earliest interval, then saves the staff-entered date', async ()
   save.mockReturnValue({ unwrap: () => Promise.resolve() });
   const serviceDate = dayjs().subtract(2, 'day');
   const manualDate = dayjs().add(45, 'day').format('YYYY-MM-DD');
-  renderWithProviders(<AddMaintenanceForm open vehicleId="vehicle-1" onClose={vi.fn()} />);
+  renderWithTransportYear(<AddMaintenanceForm open vehicleId="vehicle-1" onClose={vi.fn()} />);
 
   const servicePicker = screen.getByLabelText('Service Type *');
   const options = Array.from(servicePicker.querySelectorAll('option'));
@@ -112,7 +112,7 @@ it('suggests the earliest interval, then saves the staff-entered date', async ()
 it('keeps an explicitly cleared suggestion blank', async () => {
   save.mockClear().mockReturnValue({ unwrap: () => Promise.resolve() });
   const serviceDate = dayjs().subtract(2, 'day');
-  renderWithProviders(<AddMaintenanceForm open vehicleId="vehicle-1" onClose={vi.fn()} />);
+  renderWithTransportYear(<AddMaintenanceForm open vehicleId="vehicle-1" onClose={vi.fn()} />);
 
   const servicePicker = screen.getByLabelText('Service Type *');
   servicePicker.querySelectorAll('option')[0].selected = true;

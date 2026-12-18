@@ -4,6 +4,7 @@ import type { GlobalAcademicSearchOption } from './types';
 
 type Props = {
   isYearOnly: boolean;
+  noOptionsText?: string;
   options: GlobalAcademicSearchOption[];
   value: GlobalAcademicSearchOption | null;
   open: boolean;
@@ -14,6 +15,7 @@ type Props = {
 
 export function AcademicContextInput({
   isYearOnly,
+  noOptionsText,
   options,
   value,
   open,
@@ -27,6 +29,7 @@ export function AcademicContextInput({
       onOpen={onOpen}
       onClose={onClose}
       options={options}
+      noOptionsText={noOptionsText}
       getOptionLabel={(option) => (isYearOnly ? option.academicYear.name : option.label)}
       getOptionKey={(option) => option.value}
       isOptionEqualToValue={(option, selected) => option.value === selected.value}

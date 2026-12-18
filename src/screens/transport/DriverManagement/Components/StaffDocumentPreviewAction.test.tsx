@@ -1,6 +1,6 @@
 import { vi, it, expect } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { renderWithProviders } from 'src/test/test-utils';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { screen, within, waitFor } from '@testing-library/react';
 import { fetchProtectedPreview } from 'src/components/preview-document/fetch-protected-preview';
 
@@ -33,10 +33,10 @@ it.each([
     vi.mocked(fetchProtectedPreview).mockResolvedValue(new Blob(['image'], { type: 'image/png' }));
 
     try {
-      renderWithProviders(
+      renderWithTransportYear(
         <StaffDocumentPreviewAction
           document={document}
-          scope={{ academicMediumId: 'medium-1', ...scope }}
+          scope={{ academicYearId: 'year-1', ...scope }}
         />
       );
       const preview = screen.getByRole('button', { name: 'Preview Driver licence' });
@@ -50,7 +50,7 @@ it.each([
       });
       expect(image).toHaveAttribute('src', 'blob:transport-test');
       expect(fetchProtectedPreview).toHaveBeenLastCalledWith(
-        `/api/transport/staff/employee-documents/licence-type/file?academicMediumId=medium-1&${query}`,
+        `/api/transport/staff/employee-documents/licence-type/file?academicYearId=year-1&${query}`,
         expect.any(AbortSignal)
       );
       expect(openWindow).not.toHaveBeenCalled();

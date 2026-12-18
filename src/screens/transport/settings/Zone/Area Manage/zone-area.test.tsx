@@ -42,7 +42,7 @@ function setup(grants = [view, add, remove]) {
     reducer: {
       auth: () => ({ permissions: grants.map((name) => ({ name, isGranted: true })) }),
       confirmPopup: () => ({ isChanges: false }),
-      globalState: () => ({ currentMedium: { id: 'medium-1' } }),
+      globalState: () => ({ currentYear: { id: 'year-1' } }),
     },
   });
   return render(
@@ -79,7 +79,7 @@ describe('Zone/Area Configuration', () => {
     await waitFor(() =>
       expect(api.update).toHaveBeenCalledWith({
         zoneAreaId: 'zone-1',
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
         body: { name: 'North Zone', description: 'North of campus', isActive: false },
       })
     );

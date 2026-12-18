@@ -9,12 +9,17 @@ import type {
 import dayjs from 'dayjs';
 import { useRef } from 'react';
 import { useFormik } from 'formik';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { Box, Stack, Button, TextField, Typography } from '@mui/material';
 import { FormSectionHeader } from 'src/components/form-section-card/section-header';
+import {
+  ReportConfigurationBody,
+  ReportConfigurationFooter,
+} from 'src/components/common-report/ReportConfigurationLayout';
 
 import { admissionTrackLabels } from '../admission-offering-model';
 import { ADMISSION_APPLICATION_STATUS_LABELS } from '../application-status';
@@ -212,259 +217,271 @@ export default function AdmissionReportFilters({
     <Stack
       component="form"
       noValidate
-      spacing={2.5}
       onSubmit={(event) => {
         const { submitter } = event.nativeEvent as SubmitEvent;
         submitAction.current = submitter?.getAttribute('value') === 'queue' ? 'queue' : 'preview';
         form.handleSubmit(event);
       }}
-      sx={{ p: { xs: 2, lg: 3 } }}
+      sx={{ flex: 1, minHeight: 0, minWidth: 0 }}
     >
-      <Stack spacing={1.5}>
-        <FormSectionHeader icon="mdi:school-outline" title="Report Scope" />
-        <Typography variant="body2" color="text.secondary">
-          {yearName}
-        </Typography>
-        <Box sx={fieldsSx}>
-          {filter(
-            'cycleId',
-            'Admission period',
-            namedOptions(options.cycles),
-            'All permitted periods',
-            {
-              boardId: undefined,
-              mediumId: undefined,
-              standardId: undefined,
-              track: undefined,
-              offeringId: undefined,
-            },
-            true
-          )}
-          {filter(
-            'boardId',
-            'Board',
-            uniqueOptions(inCycle, (item) => ({
-              value: item.boardId,
-              label: item.boardName ?? 'Board',
-            })),
-            'All permitted boards',
-            { mediumId: undefined, standardId: undefined, offeringId: undefined, track: undefined }
-          )}
-          {filter(
-            'mediumId',
-            'Medium',
-            uniqueOptions(inBoard, (item) => ({
-              value: item.mediumId,
-              label: item.mediumName ?? 'Medium',
-            })),
-            'All permitted mediums',
-            { standardId: undefined, offeringId: undefined, track: undefined }
-          )}
-          {filter(
-            'standardId',
-            'Class',
-            uniqueOptions(inMedium, (item) => ({
-              value: item.standardId,
-              label: item.standardName ?? item.name,
-            })),
-            'All permitted classes',
-            { offeringId: undefined, track: undefined },
-            true
-          )}
-          {filter(
-            'track',
-            'Admission type',
-            [...new Set(inClass.map((offering) => offering.track))].map((value) => ({
-              value,
-              label: admissionTrackLabels[value] ?? String(value),
-            })),
-            'All admission types',
-            { offeringId: undefined }
-          )}
-          {filter(
-            'offeringId',
-            'Offering',
-            namedOptions(inTrack),
-            'All permitted offerings',
-            {},
-            true
-          )}
-        </Box>
-      </Stack>
-
-      <Stack spacing={1.5}>
-        <FormSectionHeader icon="mdi:filter-variant" title="Report Filters" />
-        <Box sx={fieldsSx}>
-          <ReportTextField form={form} field="search" label="Search report" />
-          {reportType === 'Applications' &&
-            filter(
-              'dateBy',
-              'Filter dates by',
-              choice({
-                started: 'Application started',
-                submitted: 'Application submitted',
-              }),
-              'Application started (default)'
-            )}
-          {reportType === 'Decisions' &&
-            filter(
-              'dateBy',
-              'Filter dates by',
-              choice({
-                decision: 'Decision date',
-                finalized: 'Finalized date',
-              }),
-              'Decision date (default)'
-            )}
-          <Box sx={{ gridColumn: { sm: '1 / -1' }, ...fieldsSx }}>
-            <ReportDateField
-              form={form}
-              field="from"
-              label={`${defaultDateLabel[reportType]} from`}
-            />
-            <ReportDateField form={form} field="to" label={`${defaultDateLabel[reportType]} to`} />
-          </Box>
-          {reportType === 'Inquiry' && (
-            <>
-              {filter('source', 'Source', INQUIRY_SOURCE_OPTIONS, 'All sources')}
-              {filter('inquiryStatus', 'Inquiry status', INQUIRY_STATUS_OPTIONS, 'All statuses')}
-              {filter(
-                'counsellorId',
-                'Counsellor',
-                namedOptions(options.counsellors),
-                'All counsellors',
-                {},
-                true
-              )}
-              {filter(
-                'followUp',
-                'Follow-up',
-                choice({
-                  due: 'Due today',
-                  overdue: 'Overdue',
-                  scheduled: 'Scheduled',
-                  none: 'None',
-                }),
-                'All follow-ups'
-              )}
-              {filter(
-                'isTransferred',
-                'Transferred to application',
-                choice({ true: 'Yes', false: 'No' }),
-                'All inquiries'
-              )}
-            </>
-          )}
-          {reportType === 'Applications' && (
-            <>
-              <ReportTextField form={form} field="stage" label="Stage" />
-              {filter(
-                'applicationStatus',
-                'Application status',
-                applicationStatuses,
-                'All statuses',
-                {},
-                true
-              )}
-              {filter(
-                'pendingWith',
-                'Pending with',
-                choice({ parent: 'Parent', staff: 'Staff' }),
-                'Anyone'
-              )}
-            </>
-          )}
-          {reportType === 'Decisions' && (
-            <>
-              {filter(
-                'decisionStatus',
-                'Decision status',
-                choice({
-                  pending: 'Pending',
-                  approved: 'Approved',
-                  waitlisted: 'Waitlisted',
-                  rejected: 'Rejected',
-                  withdrawn: 'Withdrawn',
-                }),
-                'All decisions'
-              )}
-              {filter(
-                'finalizationStatus',
-                'Finalization status',
-                choice({ pending: 'Pending', finalized: 'Finalized' }),
-                'All statuses'
-              )}
-              {filter(
-                'activationStatus',
-                'Student activation',
-                choice({ pending: 'Pending', activated: 'Activated' }),
-                'All statuses'
-              )}
-            </>
-          )}
-          {reportType === 'Documents' && (
-            <>
-              {filter(
-                'documentSection',
-                'Document section',
-                (options.documentSections ?? []).map((value) => ({
-                  value,
-                  label: documentSections[value],
-                })),
-                null,
-                { documentStatus: undefined }
-              )}
-              <ReportTextField form={form} field="documentType" label="Document type" />
-              {filter(
-                'documentStatus',
-                'Document status',
-                choice({
-                  ...documentStatuses,
-                  ...(values.documentSection !== 'setup' &&
-                  options.documentSections?.includes('admissions')
-                    ? { waived: 'Waived' }
-                    : {}),
-                }),
-                'All statuses'
-              )}
-              {filter(
-                'required',
-                'Requirement',
-                choice({ true: 'Required', false: 'Optional' }),
-                'All documents'
-              )}
-            </>
-          )}
-          {reportType === 'Overview' &&
-            filter(
-              'groupBy',
-              'Group activity by',
-              choice({ day: 'Day', month: 'Month' }),
-              'Month (default)'
-            )}
-        </Box>
-      </Stack>
-
-      {submitCount > 0 && Object.keys(errors).length > 0 && (
-        <Typography role="alert" variant="body2" color="error.main">
-          {errors.academicYearId || errors.reportType || 'Correct the highlighted report filters.'}
-        </Typography>
-      )}
-      {onQueue && (
+      <ReportConfigurationBody>
         <Stack spacing={1.5}>
-          <FormSectionHeader icon="mdi:file-document-outline" title="Export Format" />
+          <FormSectionHeader icon="mdi:school-outline" title="Report Scope" />
+          <Typography variant="body2" color="text.secondary">
+            {yearName}
+          </Typography>
           <Box sx={fieldsSx}>
-            {filter('format', 'Format', choice({ pdf: 'PDF', excel: 'Excel' }), null)}
+            {filter(
+              'cycleId',
+              'Admission period',
+              namedOptions(options.cycles),
+              'All permitted periods',
+              {
+                boardId: undefined,
+                mediumId: undefined,
+                standardId: undefined,
+                track: undefined,
+                offeringId: undefined,
+              },
+              true
+            )}
+            {filter(
+              'boardId',
+              'Board',
+              uniqueOptions(inCycle, (item) => ({
+                value: item.boardId,
+                label: item.boardName ?? 'Board',
+              })),
+              'All permitted boards',
+              {
+                mediumId: undefined,
+                standardId: undefined,
+                offeringId: undefined,
+                track: undefined,
+              }
+            )}
+            {filter(
+              'mediumId',
+              'Medium',
+              uniqueOptions(inBoard, (item) => ({
+                value: item.mediumId,
+                label: item.mediumName ?? 'Medium',
+              })),
+              'All permitted mediums',
+              { standardId: undefined, offeringId: undefined, track: undefined }
+            )}
+            {filter(
+              'standardId',
+              'Class',
+              uniqueOptions(inMedium, (item) => ({
+                value: item.standardId,
+                label: item.standardName ?? item.name,
+              })),
+              'All permitted classes',
+              { offeringId: undefined, track: undefined },
+              true
+            )}
+            {filter(
+              'track',
+              'Admission type',
+              [...new Set(inClass.map((offering) => offering.track))].map((value) => ({
+                value,
+                label: admissionTrackLabels[value] ?? String(value),
+              })),
+              'All admission types',
+              { offeringId: undefined }
+            )}
+            {filter(
+              'offeringId',
+              'Offering',
+              namedOptions(inTrack),
+              'All permitted offerings',
+              {},
+              true
+            )}
           </Box>
         </Stack>
-      )}
 
-      <Stack direction="row" spacing={1} justifyContent="flex-end">
+        <Stack spacing={1.5}>
+          <FormSectionHeader icon="mdi:filter-variant" title="Report Filters" />
+          <Box sx={fieldsSx}>
+            <ReportTextField form={form} field="search" label="Search report" />
+            {reportType === 'Applications' &&
+              filter(
+                'dateBy',
+                'Filter dates by',
+                choice({
+                  started: 'Application started',
+                  submitted: 'Application submitted',
+                }),
+                'Application started (default)'
+              )}
+            {reportType === 'Decisions' &&
+              filter(
+                'dateBy',
+                'Filter dates by',
+                choice({
+                  decision: 'Decision date',
+                  finalized: 'Finalized date',
+                }),
+                'Decision date (default)'
+              )}
+            <Box sx={{ gridColumn: { sm: '1 / -1' }, ...fieldsSx }}>
+              <ReportDateField
+                form={form}
+                field="from"
+                label={`${defaultDateLabel[reportType]} from`}
+              />
+              <ReportDateField
+                form={form}
+                field="to"
+                label={`${defaultDateLabel[reportType]} to`}
+              />
+            </Box>
+            {reportType === 'Inquiry' && (
+              <>
+                {filter('source', 'Source', INQUIRY_SOURCE_OPTIONS, 'All sources')}
+                {filter('inquiryStatus', 'Inquiry status', INQUIRY_STATUS_OPTIONS, 'All statuses')}
+                {filter(
+                  'counsellorId',
+                  'Counsellor',
+                  namedOptions(options.counsellors),
+                  'All counsellors',
+                  {},
+                  true
+                )}
+                {filter(
+                  'followUp',
+                  'Follow-up',
+                  choice({
+                    due: 'Due today',
+                    overdue: 'Overdue',
+                    scheduled: 'Scheduled',
+                    none: 'None',
+                  }),
+                  'All follow-ups'
+                )}
+                {filter(
+                  'isTransferred',
+                  'Transferred to application',
+                  choice({ true: 'Yes', false: 'No' }),
+                  'All inquiries'
+                )}
+              </>
+            )}
+            {reportType === 'Applications' && (
+              <>
+                <ReportTextField form={form} field="stage" label="Stage" />
+                {filter(
+                  'applicationStatus',
+                  'Application status',
+                  applicationStatuses,
+                  'All statuses',
+                  {},
+                  true
+                )}
+                {filter(
+                  'pendingWith',
+                  'Pending with',
+                  choice({ parent: 'Parent', staff: 'Staff' }),
+                  'Anyone'
+                )}
+              </>
+            )}
+            {reportType === 'Decisions' && (
+              <>
+                {filter(
+                  'decisionStatus',
+                  'Decision status',
+                  choice({
+                    pending: 'Pending',
+                    approved: 'Approved',
+                    waitlisted: 'Waitlisted',
+                    rejected: 'Rejected',
+                    withdrawn: 'Withdrawn',
+                  }),
+                  'All decisions'
+                )}
+                {filter(
+                  'finalizationStatus',
+                  'Finalization status',
+                  choice({ pending: 'Pending', finalized: 'Finalized' }),
+                  'All statuses'
+                )}
+                {filter(
+                  'activationStatus',
+                  'Student activation',
+                  choice({ pending: 'Pending', activated: 'Activated' }),
+                  'All statuses'
+                )}
+              </>
+            )}
+            {reportType === 'Documents' && (
+              <>
+                {filter(
+                  'documentSection',
+                  'Document section',
+                  (options.documentSections ?? []).map((value) => ({
+                    value,
+                    label: documentSections[value],
+                  })),
+                  null,
+                  { documentStatus: undefined }
+                )}
+                <ReportTextField form={form} field="documentType" label="Document type" />
+                {filter(
+                  'documentStatus',
+                  'Document status',
+                  choice({
+                    ...documentStatuses,
+                    ...(values.documentSection !== 'setup' &&
+                    options.documentSections?.includes('admissions')
+                      ? { waived: 'Waived' }
+                      : {}),
+                  }),
+                  'All statuses'
+                )}
+                {filter(
+                  'required',
+                  'Requirement',
+                  choice({ true: 'Required', false: 'Optional' }),
+                  'All documents'
+                )}
+              </>
+            )}
+            {reportType === 'Overview' &&
+              filter(
+                'groupBy',
+                'Group activity by',
+                choice({ day: 'Day', month: 'Month' }),
+                'Month (default)'
+              )}
+          </Box>
+        </Stack>
+
+        {submitCount > 0 && Object.keys(errors).length > 0 && (
+          <Typography role="alert" variant="body2" color="error.main">
+            {errors.academicYearId ||
+              errors.reportType ||
+              'Correct the highlighted report filters.'}
+          </Typography>
+        )}
+        {onQueue && (
+          <Stack spacing={1.5}>
+            <FormSectionHeader icon="mdi:file-document-outline" title="Export Format" />
+            <Box sx={fieldsSx}>
+              {filter('format', 'Format', choice({ pdf: 'PDF', excel: 'Excel' }), null)}
+            </Box>
+          </Stack>
+        )}
+      </ReportConfigurationBody>
+      <ReportConfigurationFooter>
         {form.dirty && (
           <Button
             size="small"
             variant="outlined"
-            disabled={form.isSubmitting}
+            startIcon={<Iconify icon={GlobalIcons.resetFilter} />}
+            disabled={form.isSubmitting || isQueueing}
             onClick={() => form.resetForm()}
           >
             Reset filters
@@ -474,8 +491,8 @@ export default function AdmissionReportFilters({
           type="submit"
           size="small"
           variant={onQueue ? 'outlined' : 'contained'}
-          disabled={form.isSubmitting}
-          startIcon={<Iconify icon="mdi:eye-outline" />}
+          disabled={form.isSubmitting || isQueueing}
+          startIcon={<Iconify icon={GlobalIcons.eye} />}
         >
           Preview
         </Button>
@@ -486,13 +503,13 @@ export default function AdmissionReportFilters({
             size="small"
             variant="contained"
             loading={isQueueing || (form.isSubmitting && submitAction.current === 'queue')}
-            disabled={form.isSubmitting}
+            disabled={form.isSubmitting || isQueueing}
             startIcon={<Iconify icon="mdi:tray-arrow-down" />}
           >
             Queue export
           </Button>
         )}
-      </Stack>
+      </ReportConfigurationFooter>
     </Stack>
   );
 }
@@ -533,7 +550,7 @@ function ReportDateField({
   return (
     <DatePicker
       label={label}
-      format="DD/MM/YYYY"
+      format="DD-MM-YYYY"
       value={date ? dayjs(date, 'YYYY-MM-DD', true) : null}
       onChange={(value) => {
         form.setFieldValue(field, value ? value.format('YYYY-MM-DD') : undefined);
