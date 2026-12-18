@@ -8,6 +8,7 @@ export enum DeliveryStatus {
   Replied = 6,
   Acknowledged = 7,
   Skipped = 8,
+  UnknownAcceptance = 9,
 }
 
 export const DeliveryStatusColor: Record<DeliveryStatus, string> = {
@@ -20,6 +21,7 @@ export const DeliveryStatusColor: Record<DeliveryStatus, string> = {
   [DeliveryStatus.Replied]: 'primary',
   [DeliveryStatus.Acknowledged]: 'success',
   [DeliveryStatus.Skipped]: 'warning',
+  [DeliveryStatus.UnknownAcceptance]: 'warning',
 };
 
 export const DeliveryStatusOptions = [
@@ -32,4 +34,5 @@ export const DeliveryStatusOptions = [
   { label: 'Replied', value: DeliveryStatus.Replied },
   { label: 'Acknowledged', value: DeliveryStatus.Acknowledged },
   { label: 'Skipped', value: DeliveryStatus.Skipped },
+  { label: 'Unknown acceptance', value: DeliveryStatus.UnknownAcceptance },
 ];

@@ -20,7 +20,6 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { DrawerHeader } from 'src/screens/hr/policies/components/HRPolicySharedUI';
@@ -53,6 +52,7 @@ import {
   DialogActions,
 } from '@mui/material';
 
+import { esiRequestError } from './esi-request-error';
 import { EsiPolicyArchiveDialog } from './esi-policy-archive-dialog';
 
 export default function EsiPolicies({ hasSchoolWideScope }: { hasSchoolWideScope: boolean }) {
@@ -467,7 +467,12 @@ export function EsiPolicyEditor({ policy, onClose }: { policy?: EsiPolicy; onClo
         });
         onClose();
       } catch (cause) {
-        setError(parseApiProblemDetail(cause).detail);
+        setError(
+          esiRequestError(
+            cause,
+            'We could not confirm the ESIC policy save. Your changes are preserved. Try submitting again.'
+          )
+        );
       }
     },
   });

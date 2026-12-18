@@ -4,11 +4,12 @@ import { useRef, useState } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { Alert, Stack, Button, Typography } from '@mui/material';
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import {
   useArchiveEsiPolicyMutation,
   useGetEsiPolicyArchiveReviewQuery,
 } from 'src/redux/hr/esi-policy-api';
+
+import { esiRequestError } from './esi-request-error';
 
 export function EsiPolicyArchiveDialog({
   policy,
@@ -119,7 +120,12 @@ export function EsiPolicyArchiveDialog({
               shikshaMitraToast.success({ message: 'ESIC policy archived.' });
               onClose();
             } catch (cause) {
-              setError(parseApiProblemDetail(cause).detail);
+              setError(
+                esiRequestError(
+                  cause,
+                  'We could not confirm the archive. Check the refreshed policy status before trying again.'
+                )
+              );
               review.refetch();
             } finally {
               submitting.current = false;

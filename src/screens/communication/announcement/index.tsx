@@ -4,10 +4,12 @@ import type { RootState } from 'src/redux/store';
 import type { TabComponentType } from 'src/screens/hr/leave-request';
 import type { AnnouncementWorklistQuery } from 'src/redux/communication/announcement/schoolWiseAnnouncement';
 
-import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Box, Card } from '@mui/material';
+import { useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { hasGrantedPermission } from 'src/utils/permissions';
+import { communicationPaths } from 'src/constants/comminication-menu';
 import { AnnouncementStatusOptions } from 'src/enums/communication_announcement_status_type';
 
 import AnnouncementForm from './components/AnnouncementForm';
@@ -24,6 +26,11 @@ const AnnouncementWorkspace = ({
   academicYearId?: string;
   academicYearName?: string;
 }) => {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const canCreate = useSelector((state: RootState) =>
+    hasGrantedPermission(state.auth.permissions, 'Communication.Announcements.Add')
+  );
   const canDelete = useSelector((state: RootState) =>
     hasGrantedPermission(state.auth.permissions, 'Communication.Announcements.Delete')
   );
@@ -34,6 +41,13 @@ const AnnouncementWorkspace = ({
     maxResultCount: 10,
   });
   const { state, dialogs, handlers } = useAnnouncementLogic(criteria);
+  const { handleCreate } = handlers;
+  const requestedCreate = searchParams.get('create') === '1';
+  useEffect(() => {
+    if (!requestedCreate || !academicYearId) return;
+    if (canCreate) handleCreate();
+    router.replace(communicationPaths.announcements, { scroll: false });
+  }, [requestedCreate, academicYearId, canCreate, handleCreate, router]);
   const totalCount = state.announcementData?.totalCount;
   const { skipCount, maxResultCount } = criteria;
   useEffect(() => {
@@ -82,7 +96,7 @@ const AnnouncementWorkspace = ({
           isLoading={state.isLoading}
           error={state.announcementError}
           onRetry={handlers.refetchAnnouncements}
-          onCreate={academicYearId ? handlers.handleCreate : undefined}
+          onCreate={academicYearId && canCreate ? handleCreate : undefined}
           onEdit={handlers.handleEdit}
           canDelete={canDelete}
           onDelete={handlers.handleDeleteClick}

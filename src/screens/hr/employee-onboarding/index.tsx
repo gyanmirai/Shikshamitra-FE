@@ -343,7 +343,7 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
               name="mobileNo"
               value={form.mobileNo || ''}
               onChange={(value) => updateField('mobileNo', value ?? '')}
-              label="Primary Contact No. *"
+              label="Primary Contact No. (optional)"
             />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>

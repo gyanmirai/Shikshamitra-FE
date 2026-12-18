@@ -10,6 +10,7 @@ import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { datePickerToDateTimeOffset } from 'src/utils/dateConvertor';
 import { useAddChapterMutation } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/Chapter-management-api';
 
+import { defaultChapterVisibility } from '../../syllabusPlanningData';
 import { getBulkChapterValidationSchema } from './validationSchema';
 
 import type { ChapterImportDraft } from './chapterImport';
@@ -87,7 +88,7 @@ export function useBulkChapterImportForm({
             lessonPlanStatus: 'Not Mapped',
             homeworkStatus: 'Not Mapped',
             assessmentStatus: 'Not Mapped',
-            visibility: 'Teacher',
+            visibility: defaultChapterVisibility,
             difficultyLevel: 'Medium',
             bloomLevel: 'Understand',
             healthScore: 20,

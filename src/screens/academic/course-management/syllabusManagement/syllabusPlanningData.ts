@@ -47,6 +47,7 @@ export const coverageStatusOptions = ['Not Started', 'In Progress', 'Completed',
 export const mappingStatusOptions = ['Not Mapped', 'Mapped', 'Partially Mapped'];
 export const resourceStatusOptions = ['Missing', 'Partial', 'Ready'];
 export const visibilityOptions = ['Teacher', 'Students', 'Parents', 'All'];
+export const defaultChapterVisibility = 'All';
 
 export const statusColor = (status?: string): LabelColor => {
   const normalized = (status || '').toLowerCase();

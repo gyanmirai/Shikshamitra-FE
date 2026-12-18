@@ -8,6 +8,12 @@ export function esiRequestError(error: unknown, fallback: string): string {
   if (status === 403)
     return 'You do not have access to this ESIC action. Ask your administrator to review your permissions and HR scope.';
   switch (parseApiProblemDetail(error).errorCode) {
+    case 'HR:Payroll:EsiPolicyCodeExists':
+      return 'This ESIC policy code is already in use. Enter a different code.';
+    case 'HR:Payroll:EsiPolicyVersionOverlap':
+      return 'These dates overlap another policy version. Check the effective dates before saving.';
+    case 'HR:Payroll:EsiPolicyInUse':
+      return 'This policy is still in use. Review the assignments before archiving it.';
     case 'HR:Payroll:EsiConfigurationPastMonth':
       return 'This server does not allow ESIC changes for a past month. Keep your draft and ask your administrator to review historical setup.';
     case 'HR:Payroll:EsiConfigurationLocked':

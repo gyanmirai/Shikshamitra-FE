@@ -27,6 +27,13 @@ export enum CommunicationDeliveryStatus {
   Replied = 6,
   Acknowledged = 7,
   Skipped = 8,
+  UnknownAcceptance = 9,
+}
+
+export enum CommunicationDeliveryOutcome {
+  Confirmed = 1,
+  Exception = 2,
+  Unconfirmed = 3,
 }
 
 export enum CommunicationReplyStatus {
@@ -185,6 +192,7 @@ export interface CommunicationDashboardDto {
   totalCampaigns: number;
   draftCampaigns: number;
   pendingApprovalCampaigns: number;
+  scheduledCampaigns: number;
   queuedCampaigns: number;
   sentCampaigns: number;
   failedCampaigns: number;
@@ -196,6 +204,43 @@ export interface CommunicationDashboardDto {
   deliveryFailureCount: number;
   estimatedCost: number;
   recentUsage: UsageLedgerEntryDto[];
+}
+
+export interface CommunicationDeliveryCounts {
+  attempts: number;
+  confirmed: number;
+  exceptions: number;
+  unconfirmed: number;
+}
+
+export interface CommunicationDailyDelivery extends CommunicationDeliveryCounts {
+  date: string;
+}
+
+export interface CommunicationChannelDelivery extends CommunicationDeliveryCounts {
+  channel: CommunicationChannelType;
+}
+
+export interface CommunicationDeliveryPerformance {
+  fromDate: string;
+  toDate: string;
+  timeZone: string;
+  generatedAt: string;
+  totals: CommunicationDeliveryCounts;
+  daily: CommunicationDailyDelivery[];
+  channels: CommunicationChannelDelivery[];
+}
+
+export interface CommunicationDeliveryHistoryQuery {
+  academicYearId: string;
+  search?: string;
+  fromDate?: string;
+  toDate?: string;
+  outcome?: CommunicationDeliveryOutcome;
+  channel?: CommunicationChannelType;
+  status?: CommunicationDeliveryStatus;
+  skipCount: number;
+  maxResultCount: number;
 }
 
 export interface ChannelProviderSettingDto {
@@ -235,6 +280,7 @@ export interface ProviderSettingFormValues {
 export interface DeliveryAttemptDto {
   id: string;
   campaignId: string;
+  creationTime?: string;
   recipientSnapshotId?: string | null;
   channel: CommunicationChannelType;
   destination: string;

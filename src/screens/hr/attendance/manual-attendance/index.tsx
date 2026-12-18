@@ -8,7 +8,6 @@ import dayjs from 'dayjs';
 import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
-import { hrPaths } from 'src/constants/hr-menus';
 import { RestartAlt } from '@mui/icons-material';
 import { Iconify } from 'src/components/iconify';
 import { useSearchParams } from 'next/navigation';
@@ -17,7 +16,9 @@ import { useSelector, useDispatch } from 'react-redux';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
@@ -26,6 +27,7 @@ import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { DatePicker, TimePicker, renderTimeViewClock } from '@mui/x-date-pickers';
+import { indiaToday } from 'src/screens/hr/hr-dashboard/operational-dashboard-state';
 import { Box, Stack, Button, TextField, Typography, IconButton } from '@mui/material';
 import {
   useGetDayAttendanceQuery,
@@ -75,6 +77,11 @@ const attendanceCacheFreshnessSeconds = 30;
 const toAttendanceDateParam = (value: Dayjs | null) => (value ? value.format('YYYY-MM-DD') : '');
 
 const ManualAttendanceScreen = () => {
+  const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const permission = hrPermissions.attendance.markAttendance;
+  const canMark = hasGrantedPermission(permissions, `${permission}.Add`);
+  const canLock = hasGrantedPermission(permissions, `${permission}.Delete`);
+  const today = indiaToday();
   const dashboardParams = useSearchParams();
   const [date, setDate] = useState<Dayjs | null>(() => {
     const requestedDate = dashboardParams.get('date');
@@ -82,7 +89,7 @@ const ManualAttendanceScreen = () => {
       dayjs(requestedDate).isValid() &&
       dayjs(requestedDate).format('YYYY-MM-DD') === requestedDate
       ? dayjs(requestedDate)
-      : dayjs();
+      : dayjs(today);
   });
   const [employeeData, setEmployeeData] = useState<any[]>([]);
   const [isLocked, setIsLocked] = useState(false);
@@ -180,18 +187,19 @@ const ManualAttendanceScreen = () => {
     })
   );
 
-  const canMutateCurrentDay = canMutateManualAttendanceDay({
+  const dayReady = canMutateManualAttendanceDay({
     hasDate: Boolean(date),
     hasCurrentData: dayAttendanceData !== undefined,
     isLoading: isLoading || isUpdating || isLocking || isUnlocking,
     isFetching,
     isError,
   });
+  const canMutateCurrentDay = canMark && dayReady;
   const isHoliday = Boolean(dayAttendanceData?.isHoliday);
   const holidayReason =
     dayAttendanceData?.holidayReason ||
     (dayAttendanceData?.holidayName ? `Holiday: ${dayAttendanceData.holidayName}` : null);
-  const isFutureDate = Boolean(date && dayjs(date).isAfter(dayjs(), 'day'));
+  const isFutureDate = toAttendanceDateParam(date) > today;
   const academicYearStart = currentYear?.startDate ? dayjs(currentYear.startDate) : null;
   const academicYearEnd = currentYear?.endDate ? dayjs(currentYear.endDate) : null;
   const isDateOutsideAcademicYear = useCallback(
@@ -398,8 +406,10 @@ const ManualAttendanceScreen = () => {
     });
   };
 
+  const lockDisabled = !dayReady || isHoliday || (!isLocked && isFutureDate);
   const handleLockToggle = async () => {
-    if (!canMutateCurrentDay) {
+    if (!canLock || (!isLocked && isFutureDate)) return;
+    if (!dayReady) {
       shikshaMitraToast.warning({
         message: 'Wait for attendance to finish loading for the selected date.',
       });
@@ -779,7 +789,7 @@ const ManualAttendanceScreen = () => {
                   employee={row}
                   dirty={isDirty}
                   disabled={
-                    !canMutateCurrentDay ||
+                    !dayReady ||
                     isUpdating ||
                     substitution.opening ||
                     isHoliday ||
@@ -812,6 +822,7 @@ const ManualAttendanceScreen = () => {
       updateRow,
       isBulkStatusDisabled,
       canMutateCurrentDay,
+      dayReady,
       isDirty,
       isUpdating,
       substitution.allowed,
@@ -995,7 +1006,7 @@ const ManualAttendanceScreen = () => {
             {/* Reset */}
             {isHoliday && <Label color="default">{holidayReason || 'Holiday'}</Label>}
 
-            {!isLocked && !isHoliday && !isFutureDate && !isOutsideAcademicYear && (
+            {canMark && !isLocked && !isHoliday && !isFutureDate && !isOutsideAcademicYear && (
               <Button
                 size="small"
                 variant="outlined"
@@ -1009,42 +1020,43 @@ const ManualAttendanceScreen = () => {
             )}
 
             {/* Lock / Unlock */}
-            <CustomTooltip
-              title={
-                !canMutateCurrentDay
-                  ? 'Wait for attendance to finish loading'
-                  : isHoliday
-                    ? holidayReason || 'Holiday dates cannot be locked'
-                    : isLocked
-                      ? 'Attendance is locked — click to unlock'
-                      : 'Click to lock attendance'
-              }
-              arrow
-              placement="top"
-            >
-              <span>
-                <Button
-                  size="small"
-                  variant={isLocked ? 'contained' : 'outlined'}
-                  color={isLocked ? 'error' : 'inherit'}
-                  startIcon={
-                    <Iconify
-                      icon={isLocked ? 'eva:lock-fill' : 'eva:unlock-fill'}
-                      sx={{ fontSize: '16px' }}
-                    />
-                  }
-                  onClick={() => lockConfirmDialog.onTrue()}
-                  disabled={
-                    !canMutateCurrentDay || isHoliday || isLocking || isUnlocking || isUpdating
-                  }
-                >
-                  {isLocked ? 'Locked' : 'Lock'}
-                </Button>
-              </span>
-            </CustomTooltip>
-
+            {canLock && (
+              <CustomTooltip
+                title={
+                  !dayReady
+                    ? 'Wait for attendance to finish loading'
+                    : isFutureDate && !isLocked
+                      ? 'Future dates cannot be locked'
+                      : isHoliday
+                        ? holidayReason || 'Holiday dates cannot be locked'
+                        : isLocked
+                          ? 'Attendance is locked — click to unlock'
+                          : 'Click to lock attendance'
+                }
+                arrow
+                placement="top"
+              >
+                <span>
+                  <Button
+                    size="small"
+                    variant={isLocked ? 'contained' : 'outlined'}
+                    color={isLocked ? 'error' : 'inherit'}
+                    startIcon={
+                      <Iconify
+                        icon={isLocked ? 'eva:lock-fill' : 'eva:unlock-fill'}
+                        sx={{ fontSize: '16px' }}
+                      />
+                    }
+                    onClick={() => lockConfirmDialog.onTrue()}
+                    disabled={lockDisabled}
+                  >
+                    {isLocked ? 'Locked' : 'Lock'}
+                  </Button>
+                </span>
+              </CustomTooltip>
+            )}
             {/* Save */}
-            {!isLocked && (
+            {canMark && !isLocked && (
               <Button
                 size="small"
                 variant="contained"
@@ -1137,7 +1149,7 @@ const ManualAttendanceScreen = () => {
 
       {/* ── Lock / Unlock confirmation ── */}
       <ConfirmDialog
-        open={lockConfirmDialog.value}
+        open={canLock && lockConfirmDialog.value}
         onClose={() => lockConfirmDialog.onFalse()}
         title={isLocked ? 'Unlock Attendance' : 'Lock Attendance'}
         content={
@@ -1157,7 +1169,7 @@ const ManualAttendanceScreen = () => {
             color={isLocked ? 'error' : 'primary'}
             size="small"
             loading={isLocking || isUnlocking}
-            disabled={!canMutateCurrentDay || isHoliday || isLocking || isUnlocking || isUpdating}
+            disabled={lockDisabled}
             onClick={handleLockToggle}
           >
             Yes, {isLocked ? 'Unlock' : 'Lock'}

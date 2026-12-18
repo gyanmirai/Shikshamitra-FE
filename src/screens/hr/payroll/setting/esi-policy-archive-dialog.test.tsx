@@ -163,7 +163,8 @@ it('keeps failure visible and refreshes dependencies before a retry', async () =
   });
   show();
   await userEvent.setup().click(screen.getByRole('button', { name: 'Archive policy' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Dependencies changed');
+  expect(await screen.findByRole('alert')).toHaveTextContent('We could not confirm the archive.');
+  expect(screen.queryByText('Dependencies changed')).not.toBeInTheDocument();
   expect(mocks.refetch).toHaveBeenCalledOnce();
   expect(mocks.close).not.toHaveBeenCalled();
 });

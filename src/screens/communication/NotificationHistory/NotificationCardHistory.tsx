@@ -43,7 +43,7 @@ const NotificationCard: React.FC<{ data: INotification | null }> = ({ data }) =>
               </Grid>
 
               <Grid size={6}>
-                <Typography color="text.secondary">Date</Typography>
+                <Typography color="text.secondary">Attempt created</Typography>
                 <Typography sx={{ fontWeight: 300 }} variant="body2">
                   {dayjs(data?.dateTime).format('DD-MM-YYYY hh:mm')}
                 </Typography>
@@ -66,15 +66,15 @@ const NotificationCard: React.FC<{ data: INotification | null }> = ({ data }) =>
                 <Paper sx={{ p: 2, textAlign: 'center', bgcolor: theme.palette.info.lighter }}>
                   <Typography variant="caption">TOTAL RECIPIENTS</Typography>
                   <Typography variant="h6" fontWeight="bold">
-                    {data?.totalRecipients || ''}
+                    {data?.totalRecipients ?? 'Unavailable'}
                   </Typography>
                 </Paper>
               </Grid>
               <Grid size={{ xs: 6 }}>
                 <Paper sx={{ p: 2, textAlign: 'center', bgcolor: theme.palette.success.lighter }}>
-                  <Typography variant="caption">DELIVERED</Typography>
+                  <Typography variant="caption">CONFIRMED</Typography>
                   <Typography variant="h6" fontWeight="bold">
-                    {data?.delivered || ''}
+                    {data?.delivered ?? 'Unavailable'}
                   </Typography>
                 </Paper>
               </Grid>
@@ -82,15 +82,15 @@ const NotificationCard: React.FC<{ data: INotification | null }> = ({ data }) =>
                 <Paper sx={{ p: 2, textAlign: 'center', bgcolor: theme.palette.success.lighter }}>
                   <Typography variant="caption">OPENED</Typography>
                   <Typography variant="h6" fontWeight="bold">
-                    {data?.opened}
+                    {data?.opened ?? 'Unavailable'}
                   </Typography>
                 </Paper>
               </Grid>
               <Grid size={{ xs: 6 }}>
                 <Paper sx={{ p: 2, textAlign: 'center', bgcolor: theme.palette.error.lighter }}>
-                  <Typography variant="caption">FAILED</Typography>
+                  <Typography variant="caption">EXCEPTIONS</Typography>
                   <Typography variant="h6" fontWeight="bold">
-                    {data?.failed || ''}
+                    {data?.failed ?? 'Unavailable'}
                   </Typography>
                 </Paper>
               </Grid>
@@ -103,11 +103,11 @@ const NotificationCard: React.FC<{ data: INotification | null }> = ({ data }) =>
         {/* MESSAGE CONTENT */}
         <Box sx={{ p: 2, border: '1px solid #e0e0e0', borderRadius: 2, mb: 2 }}>
           <Typography variant="h6" mb={2} color="primary.main">
-            Message Content
+            Delivery Details
           </Typography>
           <Paper sx={{ p: 2, bgcolor: theme.palette.secondary.lighter }}>
             <Typography variant="body2">
-              <strong>Subject:</strong> {data?.subject || ''}
+              <strong>Destination:</strong> {data?.subject || ''}
             </Typography>
             <Typography variant="body2" mt={1}>
               {data?.body || ''}

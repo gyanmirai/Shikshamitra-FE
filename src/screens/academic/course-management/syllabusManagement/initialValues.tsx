@@ -1,5 +1,7 @@
 import dayjs from 'dayjs';
 
+import { defaultChapterVisibility } from './syllabusPlanningData';
+
 import type { IChapter } from './type';
 
 export const getChapterInitialValues = (editData?: IChapter | null) => {
@@ -38,7 +40,7 @@ export const getChapterInitialValues = (editData?: IChapter | null) => {
     marksWeightage: editData?.marksWeightage ?? '',
     bloomCoverage: editData?.bloomCoverage || '',
     difficultyDistribution: editData?.difficultyDistribution || '',
-    visibility: editData?.visibility || 'Teacher',
+    visibility: editData?.visibility?.trim() || defaultChapterVisibility,
     publishStatus: editData?.publishStatus || 'Draft',
     reviewStatus: editData?.reviewStatus || 'Not Submitted',
     notifyOnPublish: Boolean(editData?.notifyOnPublish),
