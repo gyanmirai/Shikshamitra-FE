@@ -4,6 +4,20 @@ import type { IColumn } from 'src/components/customizabaleTable/types';
 export const staffDirectoryDataColumns: IColumn[] = [
   { id: 'fullName', label: 'Name', filterType: 'string' },
   { id: 'roleValue', label: 'Role', filterType: 'string' },
+  { id: 'organization', label: 'Organization', filterType: 'string' },
+  { id: 'shiftName', label: 'Shift', filterType: 'string' },
+  { id: 'mobileNo', label: 'Mobile', filterType: 'string' },
+  { id: 'email', label: 'Email', filterType: 'string' },
+  {
+    id: 'isTeaching',
+    label: 'Group',
+    filterType: 'enum',
+    enumOptions: [
+      { label: 'Teaching', value: true },
+      { label: 'Non-teaching', value: false },
+    ],
+  },
+  { id: 'doi', label: 'DOJ', filterType: 'date' },
   { id: 'dob', label: 'DOB', filterType: 'date' },
   {
     id: 'genderValue',
@@ -14,20 +28,6 @@ export const staffDirectoryDataColumns: IColumn[] = [
       { label: 'Female', value: 'Female' },
     ],
   },
-  { id: 'doi', label: 'DOJ', filterType: 'date' },
-  { id: 'email', label: 'Email', filterType: 'string' },
-  { id: 'mobileNo', label: 'Mobile', filterType: 'string' },
-  {
-    id: 'isTeaching',
-    label: 'Group',
-    filterType: 'enum',
-    enumOptions: [
-      { label: 'Teaching', value: true },
-      { label: 'Non-teaching', value: false },
-    ],
-  },
-  { id: 'shiftName', label: 'Shift', filterType: 'string' },
-  { id: 'organization', label: 'Organization', filterType: 'string' },
   {
     id: 'statusValue',
     label: 'Status',
