@@ -101,6 +101,11 @@ export const server = http.createServer(async (request, response) => {
   }
   const token = request.headers.authorization?.split('.')[1];
   const claims = token ? JSON.parse(Buffer.from(token, 'base64url').toString()) : {};
+  if (url.pathname === '/api/me/preferences' && request.method === 'GET') {
+    if (!claims.sub) { send(401, {}); return; }
+    send(200, { toast: { position: 'bottom-end', buttonMode: 'ok-and-cancel', displayTimeMs: 5000 } });
+    return;
+  }
   if (url.pathname === preferencePath || url.pathname === preferencePath + '/options') {
     if (!claims.sub) { send(401, {}); return; }
     const rows = fixture.state.preferenceWrites.filter(({ user }) => user === claims.sub);

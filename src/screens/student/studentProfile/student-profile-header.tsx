@@ -8,16 +8,18 @@ import { Label } from 'src/components/label';
 import { Box, Paper, Stack, Typography } from '@mui/material';
 import { formatStudentName } from 'src/utils/format-student-name';
 
-import StudentPhotoAvatar from '../components/student-photo-avatar';
+import { StudentProfilePhotoAction } from './student-profile-photo-action';
 
 export function StudentProfileHeader({
   student,
   grNumberAction,
-  photoAction,
+  canViewPhoto,
+  canChangePhoto,
 }: {
   student: StudentRecordProfile;
   grNumberAction?: ReactNode;
-  photoAction?: ReactNode;
+  canViewPhoto: boolean;
+  canChangePhoto: boolean;
 }) {
   const currentYear = useSelector((state: RootState) => state.globalState.currentYear);
   const board = currentYear?.boards?.find((item: Board) =>
@@ -27,6 +29,12 @@ export function StudentProfileHeader({
     formatStudentName(student.firstName, student.middleName, student.lastName) ||
     'Restricted student identity';
   const status = { 6: 'Active', 7: 'Inactive', 8: 'Left' }[student.status] ?? 'Unavailable';
+  const hasPhoto =
+    canViewPhoto &&
+    student.recordsAccess !== 'Summary' &&
+    !student.maskedFields?.includes('Identity')
+      ? student.hasPhoto
+      : false;
   const identity = [
     { label: 'Board', value: board?.name },
     { label: 'Medium', value: student.academicMediumName },
@@ -54,19 +62,14 @@ export function StudentProfileHeader({
         alignItems: 'center',
       }}
     >
-      <StudentPhotoAvatar
+      <StudentProfilePhotoAction
+        key={student.studentId}
         studentId={student.studentId}
-        hasPhoto={
-          student.hasPhoto === true &&
-          student.recordsAccess !== 'Summary' &&
-          !student.maskedFields?.includes('Identity')
-        }
-        alt={name}
-        sx={{ width: 40, height: 40, bgcolor: 'background.neutral', color: 'text.secondary' }}
-      >
-        {student.firstName?.[0]}
-        {student.lastName?.[0]}
-      </StudentPhotoAvatar>
+        hasPhoto={hasPhoto}
+        name={name}
+        initials={`${student.firstName?.[0] ?? ''}${student.lastName?.[0] ?? ''}`}
+        canChangePhoto={canChangePhoto}
+      />
       <Box sx={{ minWidth: 0 }}>
         <Typography component="h2" variant="h6" sx={{ overflowWrap: 'anywhere' }}>
           {name}
@@ -101,7 +104,6 @@ export function StudentProfileHeader({
         sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' }, justifyContent: { sm: 'flex-end' } }}
       >
         <Label color={student.status === 6 ? 'success' : 'default'}>{status}</Label>
-        {photoAction}
         {grNumberAction}
       </Stack>
     </Paper>

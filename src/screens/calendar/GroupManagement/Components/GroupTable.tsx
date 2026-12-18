@@ -2,11 +2,11 @@ import type { IColumn, ICustomizableTableProps } from 'src/components/customizab
 
 import { useMemo } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
-import { Button, Typography } from '@mui/material';
+import { Typography } from '@mui/material';
 import { sanitizeHtml } from 'src/utils/sanitize-html';
 import CustomizableTable from 'src/components/customizabaleTable';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
+import { CommunicationCreateButton } from 'src/screens/communication/components/CommunicationListControls';
 
 import type { IGroup } from './type';
 
@@ -18,6 +18,8 @@ type ServerPagination = Pick<
   | 'defaultSearchTerm'
   | 'onServerPagination'
   | 'onServerSearch'
+  | 'onServerFilter'
+  | 'filters'
 >;
 
 interface GroupTableProps {
@@ -25,8 +27,9 @@ interface GroupTableProps {
   isLoading: boolean;
   isRefreshing: boolean;
   error?: unknown;
-  onRetry: () => void;
+  onRetry?: () => void;
   serverPagination?: ServerPagination;
+  exportLabel?: string;
   onEdit: (row: IGroup) => void;
   onDelete: (row: IGroup) => void;
   onView: (row: IGroup) => void;
@@ -91,6 +94,7 @@ const GroupTable = ({
   error,
   onRetry,
   serverPagination,
+  exportLabel = serverPagination ? 'Export page' : 'Export',
   onEdit,
   onDelete,
   onView,
@@ -108,7 +112,7 @@ const GroupTable = ({
         stickyPosition: 'left',
         stickyOnMobile: false,
         rowHeader: true,
-        isFilter: canUseClientCriteria,
+        isFilter: true,
         isSort: canUseClientCriteria,
         filterType: 'string',
         render: (value) => (
@@ -117,12 +121,27 @@ const GroupTable = ({
           </Typography>
         ),
       },
+      ...audienceColumns.map(({ id, label, minWidth }): IColumn => ({
+        id,
+        label,
+        minWidth,
+        align: 'left',
+        cellSx: { textAlign: 'right', fontVariantNumeric: 'tabular-nums' },
+        isFilter: true,
+        isSort: canUseClientCriteria,
+        filterType: 'number',
+        filterStep: 1,
+        filterValue: (value) => value ?? 0,
+        sortValue: (_, row) => row[id] ?? 0,
+        exportValue: (_, row) => row[id] ?? 0,
+        render: (_, row) => row[id] ?? 0,
+      })),
       {
         id: 'description',
         label: 'Description',
         align: 'left',
         minWidth: 200,
-        isFilter: canUseClientCriteria,
+        isFilter: true,
         isSort: canUseClientCriteria,
         filterType: 'string',
         render: (_, row) => (
@@ -139,29 +158,12 @@ const GroupTable = ({
           />
         ),
       },
-      ...audienceColumns.map(
-        ({ id, label, minWidth }): IColumn => ({
-          id,
-          label,
-          minWidth,
-          align: 'left',
-          cellSx: { textAlign: 'right', fontVariantNumeric: 'tabular-nums' },
-          isFilter: canUseClientCriteria,
-          isSort: canUseClientCriteria,
-          filterType: 'number',
-          filterStep: 1,
-          filterValue: (value) => value ?? 0,
-          sortValue: (_, row) => row[id] ?? 0,
-          exportValue: (_, row) => row[id] ?? 0,
-          render: (_, row) => row[id] ?? 0,
-        })
-      ),
       {
         id: 'action',
         label: 'Actions',
         align: 'left',
-        width: 144,
-        minWidth: 144,
+        minWidth: 112,
+        disableRowAction: true,
         isSort: false,
         isFilter: false,
         excludeFromExport: true,
@@ -173,13 +175,6 @@ const GroupTable = ({
           return (
             <AdaptiveThreeDotsActions
               actions={[
-                {
-                  id: 'view',
-                  label: 'View',
-                  ariaLabel: `View ${group.name}`,
-                  icon: GlobalIcons.eye,
-                  onClick: () => onView(group),
-                },
                 {
                   id: 'edit',
                   label: 'Edit',
@@ -193,11 +188,11 @@ const GroupTable = ({
                   ariaLabel: `Delete ${group.name}`,
                   icon: GlobalIcons.delete,
                   color: 'error.main',
+                  disabled: group.canDelete === false,
+                  tooltip: group.canDelete === false ? 'This group is used by a communication record.' : undefined,
                   onClick: () => onDelete(group),
                 },
               ]}
-              directActionLimit={2}
-              collapseOnOverflow={false}
               moreLabel={`More actions for ${group.name}`}
               moreTooltip="More actions"
               sx={{ justifyContent: 'flex-end' }}
@@ -206,7 +201,7 @@ const GroupTable = ({
         },
       },
     ],
-    [canUseClientCriteria, onDelete, onEdit, onView]
+    [canUseClientCriteria, onDelete, onEdit]
   );
 
   return (
@@ -216,34 +211,24 @@ const GroupTable = ({
       columns={columns}
       data={data}
       getRowKey={(row) => row.id}
+      getRowAction={(row) => ({ label: `View ${row.name}`, onClick: () => onView(row as IGroup) })}
       rowProps={() => ({ 'data-testid': 'calendar-group-row' })}
       wrapperProps={{ sx: { flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' } }}
       tableContainerProps={{ sx: { height: 1 } }}
-      searchFieldProps={{ inputProps: { 'aria-label': 'Search groups' } }}
+      searchFieldProps={{ placeholder: 'Search', inputProps: { 'aria-label': 'Search groups' } }}
       searchableFields={['name', 'description']}
       isLoading={isLoading}
       isRefreshing={isRefreshing}
+      refreshIndicator="skeleton"
       error={error}
       onRetry={onRetry}
       serverSidePagination={Boolean(serverPagination)}
       serverSideSearch={Boolean(serverPagination)}
+      serverSideFilter={Boolean(serverPagination)}
       rowsPerPageOptions={serverPagination ? [10, 25, 50, 100] : undefined}
-      exportLabel={serverPagination ? 'Export page' : 'Export'}
+      exportLabel={exportLabel}
       noDataText={onAdd ? 'No groups yet' : 'Select an academic year to view groups'}
-      emptyAction={
-        onAdd && (
-          <Button
-            type="button"
-            size="small"
-            variant="contained"
-            color="inherit"
-            startIcon={<Iconify icon={GlobalIcons.addIcon} />}
-            onClick={onAdd}
-          >
-            Add group
-          </Button>
-        )
-      }
+      emptyAction={onAdd && <CommunicationCreateButton label="Group" onClick={onAdd} />}
       {...serverPagination}
     />
   );

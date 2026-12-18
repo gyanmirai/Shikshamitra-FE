@@ -29,9 +29,9 @@ export type CustomBreadcrumbsProps = BreadcrumbsProps & {
   backDisabled?: boolean;
   showDivider?: boolean;
   slotProps?: {
-    action: SxProps<Theme>;
-    heading: SxProps<Theme>;
-    moreLink: SxProps<Theme>;
-    breadcrumbs: SxProps<Theme>;
+    action?: SxProps<Theme>;
+    heading?: SxProps<Theme>;
+    moreLink?: SxProps<Theme>;
+    breadcrumbs?: SxProps<Theme>;
   };
 };

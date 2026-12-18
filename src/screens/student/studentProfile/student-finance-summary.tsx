@@ -2,13 +2,17 @@ import type { ComponentProps } from 'react';
 import type { StudentFeeDetailsDto } from 'src/redux/feeCollection/feeCollection';
 
 import { GlobalIcons } from 'src/utils/icons';
+import { parseDateOnly } from 'src/utils/date-only';
 import { getSemanticTextStyles } from 'src/theme/styles';
 import { EmptyContent } from 'src/components/empty-content';
 import { financePermissions } from 'src/constants/finance-menu';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { DetailField, DetailSection } from 'src/components/detail-view';
 import { Box, Alert, Stack, Button, Skeleton, Typography } from '@mui/material';
-import { useAssignmentDetailsQuery } from 'src/redux/finance/studentFeeAssignment';
+import {
+  useAssignmentDetailsQuery,
+  useAssignmentContextsQuery,
+} from 'src/redux/finance/studentFeeAssignment';
 import { useFinancePermissions } from 'src/screens/finance/hooks/useFinancePermissions';
 
 import { formatFeeDetailsAmount as money } from './student-fee-format';
@@ -52,6 +56,13 @@ function AssignedFeeStructure({
     skip: !access.canView || loading,
     refetchOnMountOrArgChange: true,
   });
+  const missingAssignment =
+    query.isError &&
+    parseApiProblemDetail(query.error).errorCode === 'Finance:Assignment:NotAssigned';
+  const { currentData: assignmentContexts } = useAssignmentContextsQuery(
+    { academicYearId: context.academicYearId, studentIds: [context.studentId] },
+    { skip: !access.canView || loading || !missingAssignment, refetchOnMountOrArgChange: true }
+  );
 
   if (!access.canView) return null;
 
@@ -62,16 +73,23 @@ function AssignedFeeStructure({
     assignment.studentId === context.studentId &&
     'academicYearId' in assignment &&
     assignment.academicYearId === context.academicYearId;
+  const savedJoiningDate = missingAssignment
+    ? assignmentContexts?.find(
+        (item) => item.studentId === context.studentId && item.academicYearId === context.academicYearId
+      )?.joiningDate
+    : belongsToStudent
+      ? assignment.assignment?.registrationJoiningDate
+      : undefined;
+  const joiningDate = parseDateOnly(savedJoiningDate);
   let content;
 
   if (loading || query.isFetching || query.isUninitialized) {
     content = <FeeCardLoading label="Loading assigned fee structure" rows={2} />;
   } else if (query.isError) {
-    const { errorCode } = parseApiProblemDetail(query.error);
     const status = 'status' in query.error ? query.error.status : undefined;
     if (status === 401 || status === 403) return null;
     content =
-      errorCode === 'Finance:Assignment:NotAssigned' ? (
+      missingAssignment ? (
         <Typography variant="body2" color="text.secondary">
           No fee structure assigned
         </Typography>
@@ -110,7 +128,12 @@ function AssignedFeeStructure({
 
   return (
     <DetailSection title="Assigned fee structure" icon={GlobalIcons.admissionDetails}>
-      {content}
+      <Stack spacing={0.5}>
+        {content}
+        {joiningDate && (
+          <FeeSummaryField label="Actual joining date" value={joiningDate.format('DD/MM/YYYY')} />
+        )}
+      </Stack>
     </DetailSection>
   );
 }

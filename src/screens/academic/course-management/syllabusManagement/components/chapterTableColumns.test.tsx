@@ -40,6 +40,7 @@ describe('syllabus chapter table columns', () => {
     ];
     expect(status).toMatchObject({
       label: 'Chapter Status',
+      align: 'center',
       sticky: true,
       stickyPosition: 'right',
       filterType: 'enum',

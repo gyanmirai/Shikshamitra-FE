@@ -16,10 +16,25 @@ vi.mock('src/redux/transport/vehicle-management/route-management-api', () => ({
   useAssignStopsToRouteMutation: () => [],
 }));
 
-function AssignStops({ pricesEnabled = true }: { pricesEnabled?: boolean }) {
+function AssignStops({
+  pricesEnabled = true,
+  canEditPrices = true,
+}: {
+  pricesEnabled?: boolean;
+  canEditPrices?: boolean;
+}) {
   const [stops, setStops] = useState<PlanningStop[]>([
     { stopId: 'a', stopName: 'Library Gate', order: 1 },
-    { stopId: 'b', stopName: 'School Circle', order: 2 },
+    {
+      stopId: 'b',
+      stopName: 'School Circle',
+      order: 2,
+      ...(!canEditPrices && {
+        stopFare: 825,
+        sharedStopFare: true,
+        stopFareEffectiveFrom: '2026-12-12',
+      }),
+    },
   ]);
 
   return (
@@ -28,6 +43,7 @@ function AssignStops({ pricesEnabled = true }: { pricesEnabled?: boolean }) {
         academicMediumId="medium"
         selected={stops}
         onChange={setStops}
+        onSharedFaresLoaded={setStops}
         pricing={
           pricesEnabled
             ? {
@@ -35,6 +51,7 @@ function AssignStops({ pricesEnabled = true }: { pricesEnabled?: boolean }) {
                 end: '2027-03-31',
                 today: '2026-12-12',
                 feePeriod: 'Quarterly',
+                canEdit: canEditPrices,
               }
             : undefined
         }
@@ -47,8 +64,9 @@ it('keeps the reorder handle keyboard accessible while editing a route stop fare
   const user = userEvent.setup();
   render(<AssignStops />);
 
-  const [first, second] = within(screen.getByRole('list', { name: 'Pickup stop order' }))
-    .getAllByRole('listitem');
+  const [first, second] = within(
+    screen.getByRole('list', { name: 'Pickup stop order' })
+  ).getAllByRole('listitem');
   const reorder = within(first).getByRole('button', { name: 'Reorder Library Gate' });
   reorder.focus();
   await user.keyboard('[Space]');
@@ -69,5 +87,13 @@ it('keeps the stop list usable when a stop-based pricing model does not apply', 
   render(<AssignStops pricesEnabled={false} />);
 
   expect(screen.getByRole('button', { name: 'Reorder School Circle' })).toBeEnabled();
+  expect(screen.queryByRole('textbox', { name: 'Quarterly fare (₹)' })).toBeNull();
+});
+
+it('shows the shared fare for users who can view prices and omits fare inputs', () => {
+  render(<AssignStops canEditPrices={false} />);
+
+  expect(screen.getByText('₹825')).toBeVisible();
+  expect(screen.getByText(/Applies to every route using this stop/)).toBeVisible();
   expect(screen.queryByRole('textbox', { name: 'Quarterly fare (₹)' })).toBeNull();
 });

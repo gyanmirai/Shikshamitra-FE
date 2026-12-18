@@ -2,16 +2,10 @@ import { Formik } from 'formik';
 import { vi, it, expect, describe } from 'vitest';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { render, screen, fireEvent, within } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 
 import ChannelFormats from './ChannelFormats';
-
-const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-
-vi.mock('src/redux/communication/announcement/schoolWiseAnnouncement', () => ({
-  usePreviewAnnouncementFormatsMutation: () => [request, { isLoading: false }],
-}));
 
 vi.mock('react-redux', () => ({
   useSelector: (select: (state: { confirmPopup: { isChanges: boolean } }) => unknown) =>
@@ -34,12 +28,33 @@ const renderFormats = (channels: string[]) =>
           channelFormats: [],
         }}
       >
-        <ChannelFormats academicYearId="school-year" />
+        <ChannelFormats />
       </Formik>
     </ThemeProvider>
   );
 
 describe('inline announcement formats', () => {
+  it('previews the document link when the In-App template includes the Document field', async () => {
+    renderFormats(['In-App', 'Email']);
+    const body = await screen.findByRole('textbox', { name: 'Message body' });
+    const preview = within(screen.getByRole('region', { name: 'Recipient preview' }));
+    expect(screen.queryByRole('group', { name: 'Attachments' })).not.toBeInTheDocument();
+    expect(preview.queryByText('View documents')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Document' }));
+    expect(within(body).getByText('Document')).toBeVisible();
+    expect(await preview.findByText('View documents')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Email' }));
+    expect(screen.queryByRole('button', { name: 'Document' })).not.toBeInTheDocument();
+    expect(preview.queryByText('View documents')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'In-App' }));
+    expect(await preview.findByText('View documents')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to default' }));
+    expect(preview.queryByText('View documents')).not.toBeInTheDocument();
+  });
+
   it('renders only the selected channels', () => {
     renderFormats(['In-App', 'Email']);
     expect(within(screen.getByRole('tablist')).getAllByRole('tab')).toHaveLength(2);
@@ -47,46 +62,46 @@ describe('inline announcement formats', () => {
     expect(screen.queryByRole('tab', { name: 'SMS' })).toBeNull();
   });
 
-  it('keeps independent layouts and can reset a customization', () => {
+  it('keeps independent layouts, inserts a labeled field and resets a customization', async () => {
     renderFormats(['In-App', 'Email']);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit format' }));
-    fireEvent.change(screen.getByLabelText('Body format'), {
-      target: { value: 'Hello {{message}}' },
-    });
+    const body = () => screen.getByRole('textbox', { name: 'Message body' });
+    const preview = within(screen.getByRole('region', { name: 'Recipient preview' }));
+    await screen.findByRole('textbox', { name: 'Message body' });
+    fireEvent.click(screen.getByRole('button', { name: 'Recipient name' }));
+    expect(await within(body()).findByText('Recipient name')).toBeVisible();
+    expect(await preview.findByText(/Bring your water bottle\.\s+Aarav Shah/)).toBeVisible();
     fireEvent.click(screen.getByRole('tab', { name: 'Email' }));
-    expect(screen.getByLabelText('Subject format')).toHaveValue('{{title}}');
-    expect(screen.getByLabelText('Body format')).toHaveValue(
-      'Hello {{recipient_name}},\n\n{{message}}\n\n{{action_link}}'
-    );
+    expect(await screen.findByRole('textbox', { name: 'Email subject' })).toBeVisible();
+    expect(body()).toHaveTextContent(/Hello Recipient name/);
     fireEvent.click(screen.getByRole('tab', { name: 'In-App' }));
-    expect(screen.getByLabelText('Body format')).toHaveValue('Hello {{message}}');
+    expect(await screen.findByRole('textbox', { name: 'Notification title' })).toBeVisible();
+    expect(body()).toHaveTextContent('Recipient name');
     fireEvent.click(screen.getByRole('button', { name: 'Reset to default' }));
-    expect(screen.getByLabelText('Body format')).toHaveValue('{{message}}\n{{action_link}}');
+    expect(body()).toHaveTextContent('Announcement message');
+    expect(body()).not.toHaveTextContent('Recipient name');
   });
 
-  it('uses the server preview and invalidates it after a format change', async () => {
-    request.mockReturnValue({
-      unwrap: async () => [
-        { channel: 'Email', subject: 'Sports day', body: 'Hello Aarav Shah', errors: [] },
-      ],
-    });
+  it('updates the recipient preview immediately after a format change', async () => {
     renderFormats(['Email']);
-    fireEvent.click(screen.getByRole('button', { name: 'Preview formats' }));
-    expect(await screen.findByText('Hello Aarav Shah')).toBeVisible();
-    expect(request).toHaveBeenCalledWith(
-      expect.objectContaining({
-        academicYearId: 'school-year',
-        message: '<p>Bring your water bottle.</p>',
-      })
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Edit format' }));
-    fireEvent.change(screen.getByLabelText('Body format'), { target: { value: '{{message}}' } });
-    expect(screen.queryByText('Hello Aarav Shah')).toBeNull();
+    expect(screen.getByText(/Bring your water bottle/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Check formats' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/\[Time pending\]/)).not.toBeInTheDocument();
+    await screen.findByRole('textbox', { name: 'Message body' });
+    fireEvent.click(screen.getByRole('button', { name: 'Due time' }));
+    expect(screen.getByText(/\[Time pending\]/)).toBeVisible();
+  });
+
+  it('uses the chosen sample recipient', async () => {
+    renderFormats(['Email']);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: /Sample recipient/ }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Diya Patel' }));
+    expect(screen.getByText(/Hello Diya Patel/)).toBeVisible();
   });
 
   it('explains the approved WhatsApp layout', () => {
     renderFormats(['WhatsApp']);
     expect(screen.getByText(/approved provider layout/)).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Edit format' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Message body' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: /Sample recipient/ })).toBeNull();
   });
 });

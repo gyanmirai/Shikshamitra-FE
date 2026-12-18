@@ -3,7 +3,7 @@ module: hr
 domain: routes
 content_type: Reference
 status: canonical
-updated_on: 2026-12-15
+updated_on: 2026-12-16
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -50,7 +50,8 @@ The route map is frontend integration truth, not backend product truth:
 | Leave policies            | `/hr/leave-policies`                                                                                    | `HR.LeaveManagement.Setting.LeavePolicy`                                   |
 | Policies & Rules overview | `/hr/policies` | Existing HR and Policies & Rules group grants. Each destination and review section also checks its owning access. |
 | Policies                  | `/hr/calendars`, `/hr/payrollPolicies`, `/hr/attendance`, `/hr/assignments`    | `HR.Policies.*`                                                            |
-| Teacher performance pilot | `/hr/professional-management/my-work`, `/hr/professional-management/cpd-verification`, `/hr/professional-management/pilot-setup` | Exact `HR.PerformanceManagement.Pilot.*` actions per destination |
+| Staff Appraisals | `/hr/professional-management/appraisals` | Any exact `HR.PerformanceManagement.Appraisal` action (Manage, Self, Review or Resolve) |
+| Staff development | `/hr/professional-management/my-work`, `/hr/professional-management/cpd-verification`, `/hr/professional-management/pilot-setup` | Exact `HR.PerformanceManagement.Pilot.*` actions per destination |
 | Reports                   | `/hr/reports`                                                                                           | `HR.Reports`                                                               |
 | Notifications             | `/hr/hr-notification`                                                                                   | `HR.Notification`                                                          |
 
@@ -75,7 +76,8 @@ unsaved forms; never expose record IDs, raw route segments, or duplicate destina
 | Leave detail / balance / approvals | Leave Center (`/hr/leave-center`) → Current page |
 | Report templates and designer | Reports → Report templates → Create / Edit template |
 | Report generation / result | Reports → Choose template (for options) → Current page |
-| Teacher performance pilot | Performance Management → My Work, CPD Verification, or Pilot Setup |
+| Staff Appraisals | Performance Management → Staff Appraisals |
+| Staff development | Performance Management → My Work, CPD Verification, or Development Setup |
 
 The former appraisal workspace routes redirect to Performance Management.
 The landing screen resolves the available destination from the current exact actions.
@@ -94,7 +96,7 @@ These routes require source verification before product claims:
 | Route                     | Status                                                             |
 | ------------------------- | ------------------------------------------------------------------ |
 | `/hr/events-holidays`     | Page exists, but HR menu visibility may be commented               |
-| `/hr/payroll/setting/tds` | Page exists, but menu activation is partial                        |
+| `/hr/payroll/setting/tds` | Inactive setup destination with no staff lookup or writes. The register link requires both payslip and report View. |
 | `/hr/training`            | Legacy or unconfirmed ownership                                    |
 | `/hr/performance`         | Prefer professional-management routes unless menu proves otherwise |
 
@@ -143,7 +145,7 @@ Keep reporting library, designer, generation and fixed result routes separate.
 ## ESIC policy settings
 
 `hrPaths.payroll.settings.esiPolicies` opens `/hr/payroll/setting/statutory-schemes?view=policies` in the existing Statutory Schemes area.
-School settings and ESIC Policies are URL-backed tabs gated by exact Statutory Schemes View permission.
+ESIC Setup and ESIC Policies are URL-backed tabs gated by exact Statutory Schemes View permission.
 Policy writes additionally require Edit, Activate, ConfigureCalculation and school-wide scope.
 Template and salary editors use the selection catalogue through their own permissions without exposing policy management.
 

@@ -20,12 +20,13 @@ export default function MyAttendance() {
 function AttendanceContent({ owner }: { owner: string }) {
   const today = indiaToday();
   const [date, setDate] = useState(today);
+  const invalidDate = !date || date > today;
   const { currentData, isFetching, isError, refetch } = useGetMyStaffAttendanceQuery(
     { owner, date },
-    { skip: !date, refetchOnMountOrArgChange: true }
+    { skip: invalidDate, refetchOnMountOrArgChange: true }
   );
 
-  const visible = date && !isFetching && !isError ? currentData : undefined;
+  const visible = !invalidDate && !isFetching && !isError ? currentData : undefined;
 
   return (
     <Stack gap={2} sx={{ p: { xs: 2, md: 3 } }}>
@@ -36,12 +37,14 @@ function AttendanceContent({ owner }: { owner: string }) {
         label="As of date"
         type="date"
         value={date}
+        error={invalidDate}
+        helperText={invalidDate ? 'Choose today or an earlier date.' : undefined}
         onChange={(event) => setDate(event.target.value)}
         slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: today } }}
         sx={{ maxWidth: 220 }}
       />
       {isFetching && <LinearProgress aria-label="Loading attendance" />}
-      {isError && (
+      {!invalidDate && isError && (
         <Alert severity="error" action={<Button onClick={() => refetch()}>Retry</Button>}>
           Your attendance could not be retrieved. Check that your staff account has access.
         </Alert>

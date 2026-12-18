@@ -135,7 +135,7 @@ export default function SalaryTemplateEditor({
   const reload = () =>
     requestNavigation(async () => {
       const result = await refetch();
-      if (result.data) {
+      if (!result.error && result.data) {
         changeDirty(false);
         setGeneration((value) => value + 1);
       } else

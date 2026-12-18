@@ -5,16 +5,19 @@ import { vi, it, expect, describe, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import GradeEntry from './gradeEntry';
+import { GradeEntryProgressRoute } from './GradeEntryProgressRoute';
 
 import type { IExamMarkItem } from './type';
 
 const fixture = vi.hoisted(() => ({
   permissions: [] as { name: string; isGranted: boolean }[],
   mutation: vi.fn(() => ({ unwrap: async () => ({}) })),
+  examParams: vi.fn(),
   medium: { id: 'medium', educationMediumStages: [{ standards: [
     { id: 'class', name: 'Class 6', divisions: [{ id: 'division', name: 'A' }] },
+    { id: 'linked-class', name: 'Class 7', divisions: [{ id: 'linked-division', name: 'B' }] },
   ] }] },
-  year: { name: '2026-2027' },
+  year: { id: 'year', name: '2026-2027' },
   rows: [] as IExamMarkItem[],
 }));
 
@@ -61,9 +64,14 @@ vi.mock('src/redux/academicAPI/ExaminationApi/RecordMarksApi/recordMarksApi', ()
   usePublishAndLockMarksMutation: 'publish', useSubmitMarksForVerificationMutation: 'submit',
 }));
 vi.mock('src/redux/customQueryAndMutation', () => ({
-  default: ({ type, currentQueryAndMutation: key }: { type: string; currentQueryAndMutation: string }) => {
+  default: ({ type, currentQueryAndMutation: key, params, options }: {
+    type: string; currentQueryAndMutation: string; params: unknown; options?: { skip?: boolean };
+  }) => {
     if (type === 'mutation') return [fixture.mutation, { isLoading: false }];
-    if (key === 'exams') return { currentData: { items: [{ examId: 'exam', examName: 'Term Exam' }] } };
+    if (key === 'exams') {
+      if (!options?.skip) fixture.examParams(params);
+      return { currentData: { items: [{ examId: 'exam', examName: 'Term Exam' }] } };
+    }
     if (key === 'subjects') return { currentData: [{ id: 'subject', name: 'Math' }] };
     return { data: null };
   },
@@ -80,9 +88,50 @@ beforeEach(() => {
   fixture.permissions = [];
   fixture.rows = [];
   fixture.mutation.mockClear();
+  fixture.examParams.mockClear();
 });
 
 describe('grade entry permissions', () => {
+  it.each([
+    { month: '2026-05', start: '2026-05-01T00:00:00.000', end: '2026-05-31T23:59:59.999' },
+    { month: 'all-months', start: '2026-04-01T00:00:00.000', end: '2027-03-31T23:59:59.999' },
+  ])('opens a linked subject and exam with month filter $month', async ({ month, start, end }) => {
+    render(<GradeEntryProgressRoute scope={{
+      academicYearId: 'year', academicMediumId: 'medium', classId: 'linked-class',
+      divisionId: 'linked-division', month, examId: 'exam', subjectId: 'subject',
+    }} />);
+
+    expect(await screen.findByRole('textbox', { name: 'Marks' })).toBeVisible();
+    expect(fixture.examParams).toHaveBeenCalledWith(expect.objectContaining({
+      AcademicMediumId: 'medium', StandardId: 'linked-class', DivisionId: 'linked-division',
+      SubjectId: 'subject', StartDate: start, EndDate: end,
+    }));
+    expect(screen.getByRole('combobox', { name: 'Exam title' })).toHaveValue('Term Exam');
+  });
+
+  it('preserves a linked exam when the same academic year rehydrates', async () => {
+    const scope = {
+      academicYearId: 'year', academicMediumId: 'medium', classId: 'linked-class',
+      divisionId: 'linked-division', month: '2026-05', examId: 'exam', subjectId: 'subject',
+    };
+    const { rerender } = render(<GradeEntryProgressRoute scope={scope} />);
+    expect(await screen.findByRole('textbox', { name: 'Marks' })).toBeVisible();
+
+    fixture.year = { ...fixture.year };
+    rerender(<GradeEntryProgressRoute scope={scope} />);
+    expect(screen.getByRole('textbox', { name: 'Marks' })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'Exam title' })).toHaveValue('Term Exam');
+  });
+
+  it('leaves the normal filters available without loading marks for a different academic year', () => {
+    render(<GradeEntryProgressRoute scope={{
+      academicYearId: 'different-year', academicMediumId: 'medium', classId: 'linked-class',
+      divisionId: 'linked-division', month: '2026-05', examId: 'exam', subjectId: 'subject',
+    }} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('outside your current academic selection');
+    expect(screen.queryByRole('textbox', { name: 'Marks' })).not.toBeInTheDocument();
+    expect(fixture.examParams).not.toHaveBeenCalled();
+  });
   it.each([
     ['Academics.Examination.RecordMarks.View', true],
     ['Academics.Examination.RecordMarks', true],

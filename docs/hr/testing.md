@@ -3,23 +3,42 @@ module: hr
 domain: testing
 content_type: Reference
 status: canonical
-updated_on: 2026-12-15
+updated_on: 2026-12-16
 owner: frontend-team
 audience: humans-and-agents
 ---
 
-## Teacher performance pilot
+## Staff Appraisals
 
-Run the HR menu and pilot permission tests with the frontend typecheck and `npm run docs:hr:check`.
+Run `npx vitest run src/screens/hr/professional-management/appraisals src/constants/hr-menus.prod.test.ts` for starter weights, assignment validation and exact grant separation.
+Run `e2e/hr/staff-appraisals.guest.spec.ts` with intercepted API responses for isolated UI checks.
+
+Run `npx playwright test --config=e2e/hr/staff-appraisals.config.ts` against a disposable loopback school for the authenticated workflow.
+The dedicated configuration keeps this write test out of ordinary test discovery and disables traces, screenshots and video.
+Set `E2E_BASE_URL` and `E2E_API_URL` to the matching frontend and API origins, and `E2E_TENANT` to the school code.
+Supply five distinct usernames in `E2E_APPRAISAL_MANAGER`, `E2E_APPRAISAL_STAFF`, `E2E_APPRAISAL_REVIEWER`, `E2E_APPRAISAL_ALTERNATE` and `E2E_APPRAISAL_RESOLVER`, plus their disposable `E2E_APPRAISAL_PASSWORD` through the test environment.
+Use a synthetic fixture with staff names matching their usernames, an active academic year, HR visibility and the appropriate Manage, Self, Review or Resolve grant per account.
+Complete the synthetic school setup before signing in.
+Grant the resolver Manage as well as Resolve for separate cycles and grant Review to both the regular and alternate reviewers.
+Each run persists three cycles and one school rubric.
+Exercise disputes, reviewer changes, stale revision rejection, acknowledgement, invited peer feedback, two-level publication, plan follow-up, deadline reminders and CSV download.
+
+Verify that role changes remove unavailable actions, account changes clear review details and a stale decision cannot overwrite a newer revision.
+Check reviewer reassignment and original versus corrected ratings with distinct accounts on the integrated API.
+
+## Staff development
+
+Run the HR menu and development permission tests with the frontend typecheck and `npm run docs:hr:check`.
 Run `e2e/hr/teacher-performance-pilot.guest.spec.ts` against a loopback frontend with the spec's synthetic session and API fixtures.
+The self-directed journey verifies first use without mentor setup and the handoff to My training.
 The duplicate-submit journey checks that a second form submission cannot start a concurrent command and that an unchanged retry reuses its request ID.
 Run `src/redux/hr/teacher-performance-pilot-api.test.ts` to check session ownership, pagination and refresh behavior after a failed write.
 The browser checks cover the retired review redirect, teacher goal proposal, Gujarati reflection guidance, open-view access revocation, a prescribed CPD contribution, and the exact cohort management entry point.
-The synthetic pilot journeys use phone, tablet and desktop viewport widths.
+The synthetic development journeys use phone, tablet and desktop viewport widths.
 For the PostgreSQL browser journey, start the [TeacherPerformancePilotBrowser project](https://github.com/gyanmirai/Shikshamitra-BE/tree/main/test/browser/teacher-performance-pilot) from the backend repository with `TEACHER_PILOT_TEST_POSTGRES` pointing at the migrated disposable loopback test database.
 Start a fresh fixture for each run and run the Chromium guest spec with `TEACHER_PILOT_REAL_API=1`.
-This connects the frontend to the real pilot APIs and current permission checker through the loopback bridge on port 4397, with synthetic browser authentication.
-Before school activation, verify mentor handover and teacher response, CPD credit and reversal, cohort reconciliation, permission revocation and pause with the backend pilot enabled for a disposable synthetic tenant.
+This connects the frontend to the real development APIs and current permission checker through the loopback bridge on port 4397, with synthetic browser authentication.
+Before school activation, verify mentor handover and teacher response, CPD credit and reversal, cohort reconciliation, permission revocation and pause for a disposable synthetic tenant.
 
 ## Configurable staff cards
 
@@ -137,10 +156,16 @@ They do not establish a tenant's deployed role metadata or authenticated browser
 
 ## Payroll overview workflow regression
 
+Use `salary-draft.test.ts` for template selection, statutory input handling, override signatures and policy-specific conflict recovery.
+The guided salary and onboarding Vite harnesses both substitute the queries in `use-salary-statutory.ts` to keep their browser journeys synthetic.
+Keep both harnesses aligned when moving a statutory query.
+
 Run the payroll overview, `use-payroll-month` and `use-payroll-preview-run` component suites alongside the affected monthly-payslip and salary-document suites.
 They cover month parsing and navigation, removal of obsolete preview/page context, read-only status refresh, failed reads, late refresh responses, safe blocker messages and existing document protections.
 
 Run `node node_modules/@playwright/test/cli.js test --config e2e/hr/payroll-overview.config.ts` for the synthetic local browser workflow.
+Verify one submission across a lost response and reload, isolation between operators and schools, and recovery when the register is current but no receipt exists.
+Run `payroll-lock-receipt.test.ts` for malformed, restricted and missing tab storage.
 The fixture mounts production overview, preview queries and monthly payslips with an isolated local API.
 It covers month-preserving links and breadcrumbs, reload/back navigation, no new calculation on status refresh, failed-read recovery, readable blockers, keyboard month changes and containment at 390, 768 and 1440 pixels in both themes.
 It does not establish authenticated tenant access, payroll locking, real payment or email delivery acceptance.
@@ -423,7 +448,7 @@ The replacement PDF.js viewer renders the stored revision 4 in the authenticated
 The print action reached copied document pages, but browser commands subsequently timed out during printing; full print acceptance remains unverified.
 The incoming unrelated package-lock.json changes were captured before installation and restored byte-for-byte after the archive-only lock proved machine-specific.
 The archive installation added PDF.js locally and removed eight installed test peer packages, which were restored from the existing local installation for verification.
-The current manifest pins pdfjs-dist 5.6.205, which supports the deployment's Node 20 runtime, and bundles its worker through the application build.
+The original qualification used pdfjs-dist 5.6.205 on Node 20 with the worker bundled through the application build.
 Preserve unrelated incoming lockfile changes when reconciling the intentional PDF.js dependency before publication.
 
 The independent settings/history probes reproduced four failures before the fix, with dirty-draft preservation already passing.
@@ -659,8 +684,10 @@ The final build, full typecheck, current source hashes and remaining browser/leg
 
 `src/test/payslip-artifact-qualification.test.ts` reads exact stored PDFs exported by the authenticated, capture-only backend payroll matrix and document-facts correction workflows.
 Its eighteen cases cover fourteen calculated scenarios and four issued original/replacement identity documents.
-It uses the installed PDF.js 5.6.205 Node 20 module without a mocked renderer, replacement layout or inferred payroll calculations.
+It checks the installed PDF.js version against the exact application manifest pin and extracts text from the real documents.
+Use a Node version supported by that package (Node 22.13 or newer for PDF.js 6.5.438).
 Each case verifies A4 size, recorded identity and amounts, employee-only ESI presentation, the India-local issue date, accessible text and headings matching recorded payment/statutory facts.
+The default fixtures omit zero deductions, retain zero earnings and display decimals only for fractional rupee amounts.
 The off-bank case requires preserved bank details without statutory presentation, and the off case rejects empty payment/statutory panels.
 Previously issued PDFs remain immutable.
 

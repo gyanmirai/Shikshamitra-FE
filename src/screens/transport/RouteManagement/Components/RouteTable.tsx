@@ -15,12 +15,7 @@ import { useGetRoutesQuery } from 'src/redux/transport/vehicle-management/route-
 
 import ChangeStopStatusForm from './ChangeStopStatusForm';
 import { getPlanningError } from '../route-planning-model';
-import {
-  routesHref,
-  routeSetupHref,
-  routeSummaryHref,
-  routeWorkspaceHref,
-} from '../route-planning-paths';
+import { routesHref, routeSetupHref, routeSummaryHref } from '../route-planning-paths';
 
 import type { IRoutesData } from './type';
 
@@ -37,14 +32,17 @@ const pageSizes = [10, 25, 50];
 export default function RouteTable({
   academicMediumId,
   canEdit,
+  canEditLegacy,
   onCreate,
 }: {
   academicMediumId: string;
   canEdit: boolean;
+  canEditLegacy: boolean;
   onCreate: () => void;
 }) {
   const router = useRouter();
   const params = useSearchParams();
+  const listQuery = params.toString();
   const [statusRoute, setStatusRoute] = useState<IRoutesData | null>(null);
   const [, syncStatusFilter] = useReducer((revision: number) => revision + 1, 0);
   const statusFilter = statusOptions.find(({ value }) => value === params.get('status'));
@@ -86,7 +84,7 @@ export default function RouteTable({
   }, [query.error]);
 
   function updateQuery(changes: Record<string, string>) {
-    const next = new URLSearchParams(params.toString());
+    const next = new URLSearchParams(listQuery);
     Object.entries(changes).forEach(([key, value]) => {
       if (value) next.set(key, value);
       else next.delete(key);
@@ -106,7 +104,8 @@ export default function RouteTable({
       render: (value, row) => (
         <MuiLink
           component={Link}
-          href={routeSummaryHref(row.id, params.toString())}
+          href={routeSummaryHref(row.id, listQuery)}
+          scroll={false}
           color="inherit"
         >
           {value}
@@ -115,13 +114,6 @@ export default function RouteTable({
     },
     { id: 'routeCode', label: 'Route code', minWidth: 115, isFilter: false },
     { id: 'stops', label: 'Stops', minWidth: 70, isFilter: false },
-    {
-      id: 'scheduledTripCount',
-      label: 'Scheduled trips',
-      minWidth: 120,
-      isFilter: false,
-      render: (value) => value ?? '—',
-    },
     { id: 'capacity', label: 'Capacity', minWidth: 90, isFilter: false },
     { id: 'students', label: 'Members', minWidth: 90, isFilter: false },
     {
@@ -155,17 +147,11 @@ export default function RouteTable({
       excludeFromExport: true,
       render: (_, row) => {
         const resumeSetup = canEdit && row.publicationStatus === 'Draft';
-        const canChangeLegacyStatus = !row.publicationStatus || row.publicationStatus === 'Legacy';
+        const isLegacy = !row.publicationStatus || row.publicationStatus === 'Legacy';
+        const canChangeLegacyStatus = canEditLegacy && isLegacy;
         return (
           <AdaptiveThreeDotsActions
             actions={[
-              {
-                id: 'view',
-                label: 'View',
-                ariaLabel: `View ${row.routeName}`,
-                icon: GlobalIcons.eye,
-                href: routeSummaryHref(row.id, params.toString()),
-              },
               ...(canEdit || canChangeLegacyStatus
                 ? [
                     {
@@ -173,9 +159,7 @@ export default function RouteTable({
                       label: resumeSetup ? 'Resume setup' : 'Edit',
                       ariaLabel: `${resumeSetup ? 'Resume setup for' : 'Edit'} ${row.routeName}`,
                       icon: GlobalIcons.edit,
-                      href: resumeSetup
-                        ? routeSetupHref(row.id, params.toString())
-                        : `${routeWorkspaceHref(row.id, 'stops', params.toString())}&edit=${canChangeLegacyStatus ? 'legacy' : 'details'}`,
+                      href: routeSetupHref(row.id, listQuery),
                     },
                   ]
                 : []),
@@ -192,7 +176,7 @@ export default function RouteTable({
                 : []),
             ]}
             directActionLimit={2}
-            sx={{ justifyContent: 'flex-end' }}
+            sx={{ justifyContent: 'flex-start' }}
             moreLabel={`More actions for ${row.routeName}`}
           />
         );
@@ -207,6 +191,10 @@ export default function RouteTable({
         tableTitle="Routes"
         columns={columns}
         data={data?.data ?? []}
+        getRowAction={(row) => ({
+          label: `View ${row.routeName}`,
+          onClick: () => router.push(routeSummaryHref(row.id, listQuery), { scroll: false }),
+        })}
         isLoading={query.isLoading || (query.isFetching && !data)}
         isRefreshing={query.isFetching && Boolean(data)}
         errorContent={

@@ -1,6 +1,7 @@
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useId, useRef, useState, useEffect } from 'react';
+import { searchInputFocus } from 'src/theme/styles/search-input-focus';
 import {
   Box,
   Alert,
@@ -15,6 +16,7 @@ import {
   FormHelperText,
 } from '@mui/material';
 
+import TransportMapPreview, { fullScreenMapLayout } from '../../components/transport-map-preview';
 import {
   loadGoogleStopMap,
   loadGoogleStopPlace,
@@ -26,6 +28,7 @@ import {
 
 import type {
   StopGooglePlace,
+  StopMapColorScheme,
   StopMapCoordinates,
   GoogleStopAutocomplete,
 } from './google-stop-maps';
@@ -37,11 +40,12 @@ type GoogleStopLocationProps = {
   existingPlaceId?: string | null;
   coordinates: StopMapCoordinates | null;
   previewId?: string;
-  expanded?: boolean;
   error?: string;
   disabled?: boolean;
+  pinLabel?: string;
+  onPinChange?: (coordinates: StopMapCoordinates) => void;
   onSelect: (place: StopGooglePlace) => void;
-  onResolve: (place: StopGooglePlace) => void;
+  onResolve?: (place: StopGooglePlace) => void;
   onClear: () => void;
   onSelectionLoadingChange?: (loading: boolean) => void;
 };
@@ -50,9 +54,10 @@ export function GoogleStopLocation({
   existingPlaceId,
   coordinates,
   previewId,
-  expanded = false,
   error,
   disabled,
+  pinLabel,
+  onPinChange,
   onSelect,
   onResolve,
   onClear,
@@ -154,7 +159,9 @@ export function GoogleStopLocation({
       .then((PlaceAutocompleteElement) => {
         if (!active || hasFailed) return;
         widget = new PlaceAutocompleteElement({
-          description: 'Search for the pickup or drop location.',
+          description: pinLabel
+            ? 'Search for the school.'
+            : 'Search for the pickup or drop location.',
           placeholder: searchPlaceholder,
           requestedRegion: 'in',
           disabled: Boolean(callbacks.current.disabled),
@@ -183,7 +190,7 @@ export function GoogleStopLocation({
       widget?.remove();
       widgetRef.current = null;
     };
-  }, [searchAttempt, searchId, searchErrorId]);
+  }, [searchAttempt, searchId, searchErrorId, pinLabel]);
 
   useEffect(() => {
     if (!existingPlaceId || !googleStopMapsConfigured || ignoreSavedPlace.current) return undefined;
@@ -205,7 +212,7 @@ export function GoogleStopLocation({
         linkedLabel.current = place.label;
         const widget = widgetRef.current;
         if (widget && !widget.value) widget.value = place.label;
-        callbacks.current.onResolve(place);
+        callbacks.current.onResolve?.(place);
         setRestoreStatus('idle');
       },
       () => {
@@ -273,147 +280,176 @@ export function GoogleStopLocation({
   }
 
   return (
-    <Stack spacing={1.5}>
-      <Stack
-        direction="row"
-        spacing={0.5}
-        alignItems="center"
-        sx={{
-          display: searchStatus === 'failed' && !selectedLocation ? 'none' : undefined,
-          position: 'relative',
-          zIndex: 1,
-        }}
-      >
-        <Box
-          ref={widgetHost}
-          hidden={searchStatus !== 'ready'}
-          sx={(theme) => ({
-            flex: 1,
-            minWidth: 0,
-            '& > gmp-place-autocomplete': {
-              display: 'block',
-              width: 1,
-              maxWidth: 1,
-              minWidth: 0,
-              minHeight: 0,
-              height: { xs: 44, sm: 38 },
-              boxSizing: 'border-box',
-              fontFamily: theme.typography.fontFamily,
-              fontSize: theme.typography.body2.fontSize,
-              borderColor: error ? theme.palette.error.main : undefined,
-              colorScheme: 'light',
-              borderRadius: 1,
-              ...theme.applyStyles('dark', { colorScheme: 'dark' }),
-            },
-            '& > gmp-place-autocomplete::part(input)': {
-              boxSizing: 'border-box',
-              minHeight: 0,
-              height: { xs: 42, sm: 36 },
-              py: 0,
-              ...(selectedLocation && { paddingInlineEnd: theme.spacing(5) }),
-            },
-          })}
-        />
-        {searchStatus === 'loading' && (
-          <Skeleton
-            variant="rounded"
-            aria-label="Loading Google Maps search"
-            sx={{ flex: 1, height: { xs: 44, sm: 38 } }}
-          />
-        )}
-        {clearSelection && (
+    <TransportMapPreview title="Stop Location" available={Boolean(coordinates)}>
+      <Stack spacing={1.5} sx={{ [fullScreenMapLayout]: { height: 1, p: 2 } }}>
+        <Stack
+          direction="row"
+          spacing={0.5}
+          alignItems="center"
+          sx={{
+            display: searchStatus === 'failed' && !selectedLocation ? 'none' : undefined,
+            position: 'relative',
+            zIndex: 2,
+          }}
+        >
           <Box
-            sx={
-              searchStatus === 'ready'
-                ? {
-                    position: 'absolute',
-                    insetInlineEnd: 0,
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                  }
-                : undefined
+            ref={widgetHost}
+            hidden={searchStatus !== 'ready'}
+            sx={(theme) => {
+              const focus = searchInputFocus(theme, Boolean(error));
+              return {
+                flex: 1,
+                minWidth: 0,
+                '& > gmp-place-autocomplete': {
+                  display: 'block',
+                  width: 1,
+                  maxWidth: 1,
+                  minWidth: 0,
+                  minHeight: 0,
+                  height: { xs: 44, sm: 38 },
+                  boxSizing: 'border-box',
+                  fontFamily: theme.typography.fontFamily,
+                  fontSize: theme.typography.body2.fontSize,
+                  borderColor: error ? 'error.main' : 'divider',
+                  colorScheme: 'light',
+                  borderRadius: 1,
+                  ...theme.applyStyles('dark', { colorScheme: 'dark' }),
+                },
+                '& > gmp-place-autocomplete::part(input)': {
+                  boxSizing: 'border-box',
+                  minHeight: 0,
+                  height: { xs: 42, sm: 36 },
+                  py: 0,
+                  ...(selectedLocation && { paddingInlineEnd: theme.spacing(5) }),
+                },
+                '& > gmp-place-autocomplete:focus-within': {
+                  ...focus,
+                },
+                '& > gmp-place-autocomplete::part(focus-ring)': {
+                  borderColor: focus.borderColor,
+                  outlineColor: focus.borderColor,
+                },
+              };
+            }}
+          />
+          {searchStatus === 'loading' && (
+            <Skeleton
+              variant="rounded"
+              aria-label="Loading Google Maps search"
+              sx={{ flex: 1, height: { xs: 44, sm: 38 } }}
+            />
+          )}
+          {clearSelection && (
+            <Box
+              sx={
+                searchStatus === 'ready'
+                  ? {
+                      position: 'absolute',
+                      insetInlineEnd: 0,
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                    }
+                  : undefined
+              }
+            >
+              {clearSelection}
+            </Box>
+          )}
+        </Stack>
+        {error && (
+          <FormHelperText id={searchErrorId} error>
+            {error}
+          </FormHelperText>
+        )}
+        {(selecting || restoreStatus === 'loading') && (
+          <Typography variant="caption" color="text.secondary" role="status">
+            Loading location details…
+          </Typography>
+        )}
+        {searchStatus === 'failed' && (
+          <Alert
+            severity="warning"
+            action={
+              <Button
+                type="button"
+                size="small"
+                color="inherit"
+                disabled={disabled || selecting}
+                onClick={() => {
+                  setSearchStatus('loading');
+                  setSearchAttempt((attempt) => attempt + 1);
+                }}
+              >
+                Retry
+              </Button>
             }
           >
-            {clearSelection}
+            Google Maps search is unavailable. Try again.
+          </Alert>
+        )}
+        {restoreStatus === 'failed' && (
+          <Alert
+            severity="warning"
+            action={
+              <Button
+                type="button"
+                size="small"
+                color="inherit"
+                disabled={disabled}
+                onClick={() => {
+                  setRestoreStatus('loading');
+                  setRestoreAttempt((attempt) => attempt + 1);
+                }}
+              >
+                Retry
+              </Button>
+            }
+          >
+            Could not load the saved Google Maps location. Search to choose another location.
+          </Alert>
+        )}
+        {selectionFailed && (
+          <Alert severity="warning">
+            Could not load that location. Search and select it again.
+          </Alert>
+        )}
+        {coordinates ? (
+          <GoogleStopMap
+            id={previewId}
+            coordinates={coordinates}
+            pinLabel={pinLabel}
+            onPinChange={onPinChange}
+            disabled={disabled}
+            allowFullScreen={false}
+          />
+        ) : (
+          <Box id={previewId} sx={{ p: 2, borderRadius: 1, bgcolor: 'background.neutral' }}>
+            <Typography variant="body2" color="text.secondary">
+              Select a location to preview it on the map.
+            </Typography>
           </Box>
         )}
       </Stack>
-      {error && (
-        <FormHelperText id={searchErrorId} error>
-          {error}
-        </FormHelperText>
-      )}
-      {(selecting || restoreStatus === 'loading') && (
-        <Typography variant="caption" color="text.secondary" role="status">
-          Loading location details…
-        </Typography>
-      )}
-      {searchStatus === 'failed' && (
-        <Alert
-          severity="warning"
-          action={
-            <Button
-              type="button"
-              size="small"
-              color="inherit"
-              disabled={disabled || selecting}
-              onClick={() => {
-                setSearchStatus('loading');
-                setSearchAttempt((attempt) => attempt + 1);
-              }}
-            >
-              Retry
-            </Button>
-          }
-        >
-          Google Maps search is unavailable. Try again.
-        </Alert>
-      )}
-      {restoreStatus === 'failed' && (
-        <Alert
-          severity="warning"
-          action={
-            <Button
-              type="button"
-              size="small"
-              color="inherit"
-              disabled={disabled}
-              onClick={() => {
-                setRestoreStatus('loading');
-                setRestoreAttempt((attempt) => attempt + 1);
-              }}
-            >
-              Retry
-            </Button>
-          }
-        >
-          Could not load the saved Google Maps location. Search to choose another location.
-        </Alert>
-      )}
-      {selectionFailed && (
-        <Alert severity="warning">Could not load that location. Search and select it again.</Alert>
-      )}
-      {coordinates ? (
-        <GoogleStopMap id={previewId} coordinates={coordinates} expanded={expanded} />
-      ) : (
-        <Box id={previewId} sx={{ p: 2, borderRadius: 1, bgcolor: 'background.neutral' }}>
-          <Typography variant="body2" color="text.secondary">
-            Select a location to preview it on the map.
-          </Typography>
-        </Box>
-      )}
-    </Stack>
+    </TransportMapPreview>
   );
 }
 
-function GoogleStopMap({
+export function GoogleStopMap({
   id,
   coordinates,
-  expanded,
+  pinLabel,
+  colorScheme,
+  onPinChange,
+  disabled,
+  allowFullScreen = true,
 }: {
   id?: string;
   coordinates: StopMapCoordinates;
-  expanded: boolean;
+  pinLabel?: string;
+  colorScheme?: StopMapColorScheme;
+  onPinChange?: GoogleStopLocationProps['onPinChange'];
+  disabled?: boolean;
+  allowFullScreen?: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const controls = useRef<ReturnType<Awaited<ReturnType<typeof loadGoogleStopMap>>> | null>(null);
@@ -421,6 +457,13 @@ function GoogleStopMap({
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const { latitude, longitude } = coordinates;
+  const pinChange = useRef(onPinChange);
+
+  useEffect(() => {
+    pinChange.current = disabled ? undefined : onPinChange;
+  }, [disabled, onPinChange]);
+
+  const canMovePin = Boolean(onPinChange);
 
   useEffect(() => {
     let cancelled = false;
@@ -432,7 +475,13 @@ function GoogleStopMap({
     loadGoogleStopMap()
       .then((mountMap) => {
         if (cancelled || failed || !container.current) return;
-        const mounted = mountMap(container.current, initialPosition);
+        const mounted = pinLabel
+          ? mountMap(container.current, initialPosition, {
+              pinLabel,
+              colorScheme,
+              onPinChange: canMovePin ? (point) => pinChange.current?.(point) : undefined,
+            })
+          : mountMap(container.current, initialPosition);
         if (failed) {
           mounted.dispose();
           return;
@@ -450,26 +499,31 @@ function GoogleStopMap({
       controls.current?.dispose();
       controls.current = null;
     };
-  }, [attempt, initialPosition]);
+  }, [attempt, initialPosition, pinLabel, colorScheme, canMovePin]);
 
   useEffect(() => {
     if (status === 'ready') controls.current?.moveTo({ latitude, longitude });
   }, [latitude, longitude, status]);
 
-  return (
+  useEffect(() => {
+    if (canMovePin && status === 'ready') controls.current?.setPinEnabled(!disabled);
+  }, [canMovePin, disabled, status]);
+
+  const preview = (
     <Box
       id={id}
       role="region"
-      aria-label="Google Maps stop preview"
+      aria-label={pinLabel ? 'Google Maps school preview' : 'Google Maps stop preview'}
       sx={{
         position: 'relative',
-        height: expanded
-          ? { xs: 260, sm: 320, md: 'clamp(235px, 36dvh, 340px)' }
+        height: pinLabel
+          ? { xs: 260, sm: 'clamp(320px, 47dvh, 540px)' }
           : { xs: 180, sm: 220, md: 'clamp(170px, 27dvh, 250px)' },
         borderRadius: 1,
         overflow: 'hidden',
         isolation: 'isolate',
         bgcolor: 'background.neutral',
+        [fullScreenMapLayout]: { flex: 1, height: 1, minHeight: 240 },
       }}
     >
       <Box ref={container} sx={{ position: 'absolute', inset: 0 }} />
@@ -501,5 +555,13 @@ function GoogleStopMap({
         </Alert>
       )}
     </Box>
+  );
+
+  return allowFullScreen ? (
+    <TransportMapPreview title={pinLabel ? 'School Map Location' : 'Stop Location'}>
+      {preview}
+    </TransportMapPreview>
+  ) : (
+    preview
   );
 }

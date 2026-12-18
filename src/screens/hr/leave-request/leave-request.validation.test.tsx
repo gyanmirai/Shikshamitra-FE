@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   fetching: false,
   previewError: undefined as any,
   balance: {} as any,
+  years: [] as { id: string; startDate: string; endDate: string }[],
 }));
 
 vi.mock('next-auth/react', () => ({
@@ -29,7 +30,9 @@ vi.mock('react-redux', () => ({
       auth: { employee: { id: 'employee-1' } },
     }),
 }));
-vi.mock('src/redux/year/yearApi', () => ({ useGetYearQuery: () => ({ data: { items: [] } }) }));
+vi.mock('src/redux/year/yearApi', () => ({
+  useGetYearQuery: () => ({ data: { items: mocks.years } }),
+}));
 vi.mock('src/redux/customQueryAndMutation', () => ({
   default: () => [mocks.create, { isLoading: false }],
 }));
@@ -45,7 +48,10 @@ vi.mock('src/redux/hr/hr-policy-api', () => ({
     },
 }));
 vi.mock('src/redux/hr/leaveApi', () => ({
-  useGetSelfLeaveBalanceQuery: () => ({ data: mocks.balance, isFetching: false }),
+  useGetSelfLeaveBalanceQuery: ({ academicYearId }: { academicYearId: string }) =>
+    academicYearId === 'year-2'
+      ? { data: mocks.balance, isFetching: false, isError: true, error: { status: 503 } }
+      : { currentData: mocks.balance, data: mocks.balance, isFetching: false },
   useGetMyLeaveBalanceQuery: () => ({ data: mocks.balance, isFetching: false }),
   useCreateLeaveRequestMutation: vi.fn(),
   useCreateMyLeaveRequestMutation: vi.fn(),
@@ -127,13 +133,6 @@ vi.mock('@mui/x-date-pickers', () => ({
     </label>
   ),
 }));
-vi.mock('@mui/lab', () => ({
-  LoadingButton: ({ children, disabled, type, onClick }: any) => (
-    <button type={type === 'submit' ? 'submit' : 'button'} disabled={disabled} onClick={onClick}>
-      {children}
-    </button>
-  ),
-}));
 vi.mock('@mui/material', () => {
   const Container = ({ children }: any) => <div>{children}</div>;
   return {
@@ -146,8 +145,8 @@ vi.mock('@mui/material', () => {
     Alert: Container,
     Backdrop: () => null,
     CircularProgress: () => null,
-    Button: ({ children, onClick, disabled }: any) => (
-      <button type="button" disabled={disabled} onClick={onClick}>
+    Button: ({ children, onClick, disabled, type }: any) => (
+      <button type={type === 'submit' ? 'submit' : 'button'} disabled={disabled} onClick={onClick}>
         {children}
       </button>
     ),
@@ -206,6 +205,7 @@ beforeEach(() => {
   mocks.previewError = undefined;
   mocks.stalePreview = undefined;
   mocks.previewForDate = undefined;
+  mocks.years = [];
   mocks.balance = { items: [{ paidType: 'Paid', remainingDays: 2 }] };
   setNoticeDays(0);
 });
@@ -216,6 +216,62 @@ afterEach(() => {
 });
 
 describe('Leave request policy-aware validation', () => {
+  it.each([
+    ['Morning', '1'],
+    ['Afternoon', '2'],
+  ])('requires a session and submits %s as half-day leave', async (session, value) => {
+    render(<AddLeaveRequest mode="self" />);
+    await fillRequest('2026-11-09');
+    fireEvent.click(screen.getByLabelText('Half day'));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(await screen.findByText('Select a half-day session.')).toBeVisible();
+    expect(mocks.create).not.toHaveBeenCalled();
+
+    const field = screen.getByLabelText('Half-day session');
+    expect(field).toHaveValue('');
+    expect(screen.getByRole('option', { name: session })).toHaveValue(value);
+    fireEvent.change(field, { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+    const { body }: { body: FormData } = mocks.create.mock.calls[0][0];
+    expect(body.get('halfDay')).toBe('true');
+    expect(body.get('halfDaySession')).toBe(value);
+    expect(body.get('endDate')).toBe('2026-11-09');
+  });
+
+  it('checks the reason without surrounding spaces and submits the corrected reason', async () => {
+    render(<AddLeaveRequest mode="self" />);
+    await fillRequest('2026-11-09');
+    const reason = screen.getByLabelText('Reason for leave *');
+    const submit = screen.getByRole('button', { name: 'Submit' });
+    fireEvent.change(reason, { target: { value: '   abc   ' } });
+    fireEvent.click(submit);
+    expect(await screen.findByText(/Enter at least 5 characters/)).toBeVisible();
+    expect(mocks.create).not.toHaveBeenCalled();
+    fireEvent.change(reason, { target: { value: '  Family appointment  ' } });
+    fireEvent.click(submit);
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+    expect(mocks.create.mock.calls[0][0].body.get('reason')).toBe('Family appointment');
+  });
+
+  it('clears the session when changing a request to full-day leave', async () => {
+    render(<AddLeaveRequest mode="self" />);
+    await fillRequest('2026-11-09');
+    const halfDay = screen.getByLabelText('Half day');
+    fireEvent.click(halfDay);
+    fireEvent.change(screen.getByLabelText('Half-day session'), { target: { value: '1' } });
+    fireEvent.click(halfDay);
+    expect(screen.queryByLabelText('Half-day session')).not.toBeInTheDocument();
+    fireEvent.click(halfDay);
+    expect(screen.getByLabelText('Half-day session')).toHaveValue('');
+    fireEvent.click(halfDay);
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+    const { body }: { body: FormData } = mocks.create.mock.calls[0][0];
+    expect(body.get('halfDay')).toBe('false');
+    expect(body.has('halfDaySession')).toBe(false);
+  });
+
   it.each([
     [0, '2026-11-08'],
     [1, '2026-11-09'],
@@ -311,6 +367,25 @@ describe('Leave request policy-aware validation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
     expect(mocks.create.mock.calls[0][0].body.get('startDate')).toBe('2026-11-13');
+  });
+
+  it('hides the previous balance when the next academic year balance fails to load', async () => {
+    mocks.years = [{ id: 'year-2', startDate: '2027-01-01', endDate: '2027-12-31' }];
+    render(<AddLeaveRequest mode="self" />);
+    await fillRequest('2026-11-13', '2026-11-16');
+    expect(screen.getByText(/leave balance is 2 day/)).toBeVisible();
+    await fillRequest('2027-01-04', '2027-01-07');
+    expect(screen.queryByText(/leave balance is 2 day/)).not.toBeInTheDocument();
+  });
+
+  it('reports an unmapped date when the academic year list has loaded empty', async () => {
+    render(<AddLeaveRequest mode="self" />);
+    await fillRequest('2027-01-04');
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled());
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Academic years are still loading/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Unable to resolve academic year/)).toBeVisible();
   });
 
   it('submits Friday-to-Monday despite the three-day estimate exceeding a two-day balance', async () => {

@@ -11,6 +11,7 @@ import { indiaToday } from '../hr-dashboard/operational-dashboard-state';
 const fixture = vi.hoisted(() => ({
   profile: { tenantid: 'one', sub: 'employee' } as { tenantid: string; sub: string } | null,
   offline: false,
+  totalCount: 13,
   request: vi.fn(),
 }));
 vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { profile: fixture.profile } }) }));
@@ -28,8 +29,10 @@ vi.mock('src/redux/service', async () => {
           };
         return {
           data: {
-            items: [{ monthYear: params.skipCount ? '2025-01' : '2026-01' }],
-            totalCount: 13,
+            items: params.skipCount >= fixture.totalCount
+              ? []
+              : [{ monthYear: params.skipCount ? '2025-01' : '2026-01' }],
+            totalCount: fixture.totalCount,
           },
         };
       },
@@ -43,6 +46,7 @@ vi.mock('../employee/profileDashboardComponent/ProfileDashboardAttendance', () =
 beforeEach(() => {
   fixture.profile = { tenantid: 'one', sub: 'employee' };
   fixture.offline = false;
+  fixture.totalCount = 13;
   fixture.request.mockClear();
 });
 
@@ -96,6 +100,18 @@ it('removes cached rows, calendar and PDF actions on a denied refresh and recove
   expect(download()).toBeInTheDocument();
 });
 
+it('returns to available payslips when the last page disappears during navigation', async () => {
+  mount();
+  const next = await screen.findByLabelText('Go to next page');
+  fixture.totalCount = 12;
+  fireEvent.click(next);
+  await waitFor(() => expect(fixture.request).toHaveBeenCalledWith(
+    '/staff/self/payslips',
+    { skipCount: 12, maxResultCount: 12 },
+    'one:employee'
+  ));
+  expect(await screen.findByRole('button', { name: 'Download January 2026 payslip' })).toBeVisible();
+});
 it('resets the selected date, page and PDF error before querying for another tenant', async () => {
   const { changeSession } = mount();
   fireEvent.click(await screen.findByLabelText('Go to next page'));
@@ -125,4 +141,17 @@ it('resets the selected date, page and PDF error before querying for another ten
   expect(screen.queryByText('Attendance calendar')).toBeNull();
   expect(screen.queryByText('January 2026')).toBeNull();
   expect(fixture.request).toHaveBeenCalledTimes(2);
+});
+it.each(['', '2999-01-01'])('explains invalid attendance date "%s" before requesting data', async (value) => {
+  mount();
+  await screen.findByText('Attendance calendar');
+  fixture.request.mockClear();
+  const input = screen.getByLabelText('As of date');
+  fireEvent.change(input, { target: { value } });
+  expect(input).toHaveAccessibleDescription('Choose today or an earlier date.');
+  expect(fixture.request).not.toHaveBeenCalled();
+  expect(screen.queryByText('Attendance calendar')).toBeNull();
+  fireEvent.change(input, { target: { value: '2025-04-15' } });
+  await screen.findByText('Attendance calendar');
+  expect(input).not.toHaveAttribute('aria-invalid', 'true');
 });

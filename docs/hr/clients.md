@@ -105,7 +105,8 @@ Use this table before searching `src/redux`:
 | `attendanceImportApi.ts`           | Automated attendance runs, rows, lock, unlock, save rows                                      | HR attendance imports           |
 | `leaveApi.ts`                      | Leave policies, leave requests, actions, balances                                             | HR attendance and leaves        |
 | `hr-policy-api.ts`                 | Work calendars, policies, assignments, impact, versions, audit                                | HR policies                     |
-| `teacher-performance-pilot-api.ts` | Cohort setup, coaching transitions, CPD claims and worksheet | HR teacher performance pilot |
+| `appraisals-api.ts` | Scoped year, staff lookup, reviews, cycle launch and revision-checked decisions | HR Staff Appraisals |
+| `teacher-performance-pilot-api.ts` | Personal start, development setup, coaching transitions, CPD claims and worksheet | HR staff development |
 | `hrReportsApi.ts`                  | Narrow existing payroll salary-document preview/export adapter                                  | HR reports                      |
 | Calendar clients                   | Event and holiday type APIs, event and holiday APIs, employee selection                       | HR calendar and Calendar module |
 
@@ -140,9 +141,10 @@ Use these expectations when reviewing client behavior:
 | Payroll review, adjustment, or lock                    | Run payroll rows and salary slips                                                            |
 | Leave create, approve, reject, or cancel               | Leave lists, balances, HR dashboard, and payroll impact                                      |
 | Policy create, update, assignment, restore, or archive | Policy workspace, impact, audit, effective preview, and dependent payroll or attendance data |
-| Teacher performance pilot mutation | Refresh the active account's pilot queries on success, loss of access or revision conflict. Keep an unconfirmed draft open on a transient failure. |
+| Staff appraisal mutation | Refresh active StaffAppraisals queries, retain no unused records and key requests by tenant and user. |
+| Staff development mutation | Refresh the active account's development queries on success, loss of access or revision conflict. Keep an unconfirmed draft open on a transient failure. |
 
-Pilot dialogs wait for their affected record or roster query to refresh after a successful save.
+Development dialogs wait for their affected record or roster query to refresh after a successful save.
 Dependent write actions stay disabled during a refresh so the next dialog opens with the latest revision.
 
 ## Contract rule

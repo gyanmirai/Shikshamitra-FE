@@ -32,6 +32,7 @@ export interface IFeeHeadCreateOrUpdateBody {
   feeCategoryId: string;
   incomeCategoryId: string;
   name: string;
+  module?: FeeHeadModule;
   isConcessionApplied: boolean;
   description?: string;
 }

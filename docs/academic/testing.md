@@ -167,6 +167,8 @@ Frontend regression sources cover query ownership and UI behavior:
 | Concern | Test source |
 | --- | --- |
 | Workspace page arguments, global options and complete filtered export | `src/screens/academic/course-management/lessonPlan/hooks/use-lesson-plan-workspace.test.tsx`, `src/screens/academic/course-management/lessonPlan/hooks/use-lesson-workspace-export.test.ts` |
+| Lesson Logs save, duplicate handling, eligibility, access and date changes | `src/screens/academic/course-management/lessonPlan/components/LessonLogsTab.test.tsx`, `src/screens/academic/course-management/lessonPlan/lessonPlanTabQueries.test.ts` |
+| Lesson Log Heatmap status and reason labels, stacked assignments, retry, and administrator and reporting manager access | `src/screens/academic/course-management/lessonPlan/components/LessonLogHeatmapTab.test.tsx`, `src/redux/auth/auth-permission-overrides.test.ts` |
 | Rubric server paging, on-demand detail and evaluation refresh | `src/screens/academic/homework-assignment-management/setting/rubricConfig/hooks/useRubricTemplateList.integration.test.tsx`, `src/screens/academic/homework-assignment-management/setting/rubricConfig/hooks/useRubricTemplateDetails.integration.test.tsx`, `src/screens/academic/homework-assignment-management/marksAndFeedback/useRubricEvaluationQueries.integration.test.tsx`, `src/screens/academic/homework-assignment-management/marksAndFeedback/rubricSaveRefresh.integration.test.tsx` |
 | Room page controls, tab/query ownership and summary reads | `src/screens/academic/timetable-schedule-management/roomAvailability/room-paging.integration.test.tsx`, `src/screens/academic/timetable-schedule-management/roomAvailability/room-query-ownership.test.tsx` |
 | Native file responses, polling cancellation and preview reopening | `src/redux/academicAPI/AcademicReportApi.download.test.ts`, `src/screens/academic/components/reports/useAcademicReportDownload.test.tsx`, `src/screens/academic/components/reports/report-preview-lifecycle.test.tsx` |
@@ -177,6 +179,7 @@ Frontend regression sources cover query ownership and UI behavior:
 Run these focused groups from `Shikshamitra-FE`:
 
 ```powershell
+node --require ./src/test/patch-vite-windows-net-use.cjs ./node_modules/vitest/vitest.mjs run src/screens/academic/course-management/lessonPlan/components/LessonLogsTab.test.tsx src/screens/academic/course-management/lessonPlan/lessonPlanTabQueries.test.ts --pool=threads
 node --require ./src/test/patch-vite-windows-net-use.cjs ./node_modules/vitest/vitest.mjs run src/screens/academic/course-management/lessonPlan/hooks/use-lesson-plan-workspace.test.tsx src/screens/academic/course-management/lessonPlan/hooks/use-lesson-workspace-export.test.ts src/screens/academic/timetable-schedule-management/roomAvailability/room-paging.integration.test.tsx src/screens/academic/timetable-schedule-management/roomAvailability/room-query-ownership.test.tsx --pool=threads
 node --require ./src/test/patch-vite-windows-net-use.cjs ./node_modules/vitest/vitest.mjs run src/redux/academicAPI/AcademicReportApi.download.test.ts src/screens/academic/components/reports src/redux/academicAPI/StudentAcademic360Api/studentAcademic360Api.test.ts src/screens/academic/student-academic-360/components/StudentAcademic360Drawer.test.tsx --pool=threads
 ```

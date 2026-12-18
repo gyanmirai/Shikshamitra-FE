@@ -1,4 +1,3 @@
-import type { HrFailure } from 'src/screens/hr/recovery/hr-failure';
 import type {
   PayrollPreviewPage,
   PayrollPreviewStatus,
@@ -6,9 +5,7 @@ import type {
 
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
-import { normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
-import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import {
   usePayrollRegisterQuery,
   usePayrollRegisterRowsQuery,
@@ -19,17 +16,25 @@ import {
   usePayrollPreviewEmployeesQuery,
 } from 'src/redux/runPayroll/payroll-preview-run-api';
 
+import { usePayrollPreviewLocation } from './use-payroll-preview-location';
+import {
+  type PreviewFailure,
+  getPayrollPreviewState,
+  normalizePreviewFailure,
+} from './payroll-preview-state';
+
 type PreviewRequest = { context: { key: string }; id: string; awaitingUrl: boolean };
-type PreviewFailure = HrFailure & { errorCode?: string };
-
-function normalizePreviewFailure(error: unknown): PreviewFailure {
-  return { ...normalizeHrFailure(error), errorCode: parseApiProblemDetail(error).errorCode };
-}
-
 export function usePayrollPreviewRun(month: string, academicYearId: string, useRegister = false) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
+  const {
+    urlRunId,
+    page,
+    pageSize,
+    search,
+    registerCriteria,
+    searchInput,
+    setSearchInput,
+    updateQuery,
+  } = usePayrollPreviewLocation(month);
   const key = `${academicYearId}:${month}`;
   const context = useRef({ key });
   if (context.current.key !== key) context.current = { key };
@@ -41,19 +46,6 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
       mounted.current = false;
     };
   }, []);
-  const urlRunId = params.get('month') === month ? params.get('previewRunId') || '' : '';
-  const page = Math.min(1000000, Math.max(0, Math.floor(Number(params.get('page')) || 0)));
-  const pageSize = [10, 25, 50].includes(Number(params.get('pageSize')))
-    ? Number(params.get('pageSize'))
-    : 25;
-  const search = params.get('search') || '';
-  const registerCriteria = {
-    sort: params.get('registerSort') || undefined,
-    descending: params.get('registerDirection') === 'desc',
-    reviewState: params.get('registerState') || undefined,
-    issueClass: params.get('registerIssue') || undefined,
-    issueCode: params.get('registerIssueCode') || undefined,
-  };
   const registerArgs = { month, academicYearId, page, pageSize, search, ...registerCriteria };
   const canReadRegister = Boolean(useRegister && month && academicYearId);
   const cachedRegister = usePayrollRegisterQueryState(registerArgs, { skip: !canReadRegister });
@@ -66,49 +58,18 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
   // A failed full read must still allow status and recovery controls to load.
   const waitingForOpeningRows =
     openWithRows && !openingRows.currentData && !openingRows.isError && !cachedRegister.isError;
-  const [searchInput, setSearchInput] = useState(search);
   const [display, setDisplay] = useState<{ key: string; data: PayrollPreviewPage } | null>(null);
   const [failure, setFailure] = useState<(PreviewFailure & { key: string }) | null>(null);
   const [request, setRequest] = useState<PreviewRequest | null>(null);
   const requestLock = useRef<{ key: string } | null>(null);
-  const pendingCommand = useRef<{ context: { key: string }; refresh: boolean; key: string } | null>(null);
+  const pendingCommand = useRef<{ context: { key: string }; refresh: boolean; key: string } | null>(
+    null
+  );
   const [pollingInterval, setPollingInterval] = useState(2000);
   const [refreshingContext, setRefreshingContext] = useState<{ key: string } | null>(null);
   const statusRefreshRequest = useRef<{ key: string } | null>(null);
   const refreshingStatus = refreshingContext === context.current;
   const [start, startState] = useStartPayrollPreviewMutation();
-  const serializedParams = params.toString();
-  const queryState = useRef({
-    observed: serializedParams,
-    pending: serializedParams,
-    writes: new Set<string>(),
-  });
-  if (queryState.current.observed !== serializedParams) {
-    const state = queryState.current;
-    state.observed = serializedParams;
-    // Preserve later writes when Next acknowledges an intermediate navigation.
-    // A navigation we did not issue (including Back/Forward) is authoritative.
-    if (!state.writes.has(serializedParams)) {
-      state.pending = serializedParams;
-      state.writes.clear();
-    } else if (state.pending === serializedParams) {
-      state.writes.clear();
-    } else {
-      state.writes.delete(serializedParams);
-    }
-  }
-  const updateQuery = useCallback(
-    (updates: Record<string, string | number | null>) => {
-      const next = new URLSearchParams(queryState.current.pending);
-      Object.entries(updates).forEach(([name, value]) =>
-        value === null ? next.delete(name) : next.set(name, String(value))
-      );
-      queryState.current.pending = next.toString();
-      queryState.current.writes.add(next.toString());
-      router.replace(`${pathname}?${next}`, { scroll: false });
-    },
-    [pathname, router]
-  );
   const activeRequest = request?.context === context.current ? request : null;
   const lookupQuery = usePayrollPreviewLookupQuery(
     { month, academicYearId },
@@ -134,7 +95,7 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
   });
   const status =
     statusQuery.currentData ||
-    (discoveredRun?.id === requestedRunId ? discoveredRun ?? undefined : undefined);
+    (discoveredRun?.id === requestedRunId ? (discoveredRun ?? undefined) : undefined);
   const matches = status?.month === month && status.academicYearId === academicYearId;
   const obsoleteUrlRun = Boolean(
     urlRunId &&
@@ -146,27 +107,24 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
   useEffect(() => {
     if (obsoleteUrlRun) updateQuery({ previewRunId: null });
   }, [obsoleteUrlRun, updateQuery]);
+  const matchingStatus = matches ? status : undefined;
+  const running = matchingStatus?.status === 'QUEUED' || matchingStatus?.status === 'RUNNING';
+  const succeeded = matchingStatus?.status === 'SUCCEEDED';
+  const startingRequest = Boolean(activeRequest && startState.isLoading);
   const busy =
-    Boolean(activeRequest && !activeRequest.id) ||
-    Boolean(activeRequest && startState.isLoading) ||
-    Boolean(
-      requestedRunId &&
-      !statusQuery.isError &&
-      (!status || (matches && ['QUEUED', 'RUNNING'].includes(status.status)))
-    );
-  const completedId =
-    matches && status.status === 'SUCCEEDED'
-      ? requestedRunId
-      : matches && status.lastCompletedRunId
-        ? status.lastCompletedRunId
-    : display?.key === key
-          ? display.data.previewRunId || ''
-          : '';
+    activeRequest?.id === '' ||
+    startingRequest ||
+    Boolean(requestedRunId && !statusQuery.isError && (!status || running));
+  const previousPage = display?.key === key ? display.data : undefined;
+  const completedId = succeeded
+    ? requestedRunId
+    : matchingStatus?.lastCompletedRunId || previousPage?.previewRunId || '';
   const registerKey = JSON.stringify(registerArgs);
-  const registerQuery = usePayrollRegisterQuery(
-    registerArgs,
-    { skip: !canReadRegister, refetchOnFocus: true, refetchOnMountOrArgChange: true }
-  );
+  const registerQuery = usePayrollRegisterQuery(registerArgs, {
+    skip: !canReadRegister,
+    refetchOnFocus: true,
+    refetchOnMountOrArgChange: true,
+  });
   const employeesQuery = usePayrollPreviewEmployeesQuery(
     { id: completedId, page, pageSize, search },
     { skip: useRegister || !completedId, refetchOnFocus: true, refetchOnMountOrArgChange: true }
@@ -187,91 +145,39 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
     useRegister || pageQuery.currentData?.previewRunId === completedId
       ? pageQuery.currentData
       : undefined;
-  useEffect(() => {
-    if (
-      useRegister && matches && status.status === 'SUCCEEDED' && !status.isCurrent &&
-      currentPage?.isCurrent && currentPage.previewRunId &&
-      currentPage.previewRunId !== requestedRunId
-    ) {
-      updateQuery({ month, previewRunId: currentPage.previewRunId });
-    }
-  }, [currentPage, matches, month, requestedRunId, status, updateQuery, useRegister]);
-  // The register resolves its own generation. Discovery alone must not re-read the
-  // same page, but an in-flight page can predate a newly completed current run.
-  const reconciledRegister = useRef<{ context: typeof renderedContext; signature: string } | null>(null);
-  const { refetch: refetchRegister } = registerQuery;
-  const needsReconciliation = Boolean(
-    useRegister && matches && status.status === 'SUCCEEDED' && status.isCurrent &&
-      !lookupFailed && !statusQuery.isError && !registerQuery.isError &&
-      !registerQuery.isFetching && currentPage && currentPage.previewRunId !== requestedRunId
-  );
-  useEffect(() => {
-    if (!needsReconciliation || statusRefreshRequest.current === renderedContext) return;
-    const signature = JSON.stringify([registerKey, requestedRunId]);
-    if (reconciledRegister.current?.context === renderedContext &&
-        reconciledRegister.current.signature === signature) return;
-    reconciledRegister.current = { context: renderedContext, signature };
-    refetchRegister();
-  }, [needsReconciliation, refetchRegister, registerKey, renderedContext, requestedRunId]);
-  const previousPage = display?.key === key ? display.data : undefined;
-  const data = (useRegister ? pageQuery.isError : lookupFailed) ? undefined : currentPage || previousPage;
+  useRegisterReconciliation({
+    month,
+    registerKey,
+    requestedRunId,
+    renderedContext,
+    statusRefreshRequest,
+    currentPage,
+    status: useRegister ? matchingStatus : undefined,
+    readFailed: lookupFailed || statusQuery.isError || registerQuery.isError,
+    fetching: registerQuery.isFetching,
+    refetchRegister: registerQuery.refetch,
+    updateQuery,
+  });
+  const data = (useRegister ? pageQuery.isError : lookupFailed)
+    ? undefined
+    : currentPage || previousPage;
   const queryError =
     (lookupFailed ? lookupQuery.error : undefined) ||
     (statusQuery.isError ? statusQuery.error : undefined) ||
-    ((useRegister || (matches && status.status === 'SUCCEEDED')) && pageQuery.isError
-      ? pageQuery.error
-      : undefined);
-  const isStarting = Boolean(activeRequest && !activeRequest.id);
-  const hasRequestedPage = currentPage?.previewRunId === requestedRunId;
-  const isStale: boolean =
-    !isStarting &&
-    Boolean(
-      matches &&
-      (status.status === 'SUPERSEDED' ||
-        (status.status === 'SUCCEEDED' &&
-          (status.isCurrent === false || (hasRequestedPage && currentPage?.isCurrent === false))))
-    );
-  const error = isStarting
-    ? null
-    : (failure?.key === key ? failure : null) ||
-      (queryError ? normalizePreviewFailure(queryError) : null) ||
-      (matches && status.status === 'FAILED'
-        ? normalizePreviewFailure({
-            // The status API uses this generic copy even for known business codes.
-            // Let the recovery contract explain those codes instead of hiding their reason.
-            message:
-              status.errorMessage ===
-              'Payroll calculation could not finish. Retry the calculation or contact support with the run reference.'
-                ? undefined
-                : status.errorMessage,
-            errorCode: status.errorCode || undefined,
-          })
-        : null);
-  const hasPreparedRun = display?.key === key && display.data.previewRunId === requestedRunId;
-  const awaitingResults =
-    matches &&
-    status.status === 'SUCCEEDED' &&
-    !error &&
-    !isStale &&
-    ((!hasPreparedRun && (!hasRequestedPage || pageQuery.isFetching)) ||
-      (activeRequest?.id === requestedRunId && pageQuery.isFetching));
-  const isPreparing: boolean = !error && !isStale && (busy || Boolean(awaitingResults));
-  const isCalculating =
-    isPreparing &&
-    Boolean(
-      isStarting ||
-      (activeRequest && startState.isLoading) ||
-      (matches && ['QUEUED', 'RUNNING'].includes(status.status))
-    );
-  const isCurrent =
-    !isPreparing &&
-    !isStale &&
-    !pageQuery.isFetching &&
-    !error &&
-    matches &&
-    status.isCurrent &&
-    hasRequestedPage &&
-    currentPage.isCurrent;
+    ((useRegister || succeeded) && pageQuery.isError ? pageQuery.error : undefined);
+  const { isStarting, isStale, error, isPreparing, isCalculating, isCurrent } =
+    getPayrollPreviewState({
+      status: matchingStatus,
+      requestedRunId,
+      currentPage,
+      previousPage,
+      busy,
+      fetching: pageQuery.isFetching,
+      activeRequestId: activeRequest?.id,
+      startingRequest,
+      failure: failure?.key === key ? failure : undefined,
+      queryError,
+    });
   const hasError = Boolean(error);
   const canRequestPreview =
     !waitingForOpeningRows &&
@@ -288,7 +194,7 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
         !academicYearId ||
         !canRequestPreview ||
         requestLock.current === context.current ||
-        (!hasError && matches && ['QUEUED', 'RUNNING'].includes(status.status))
+        (!hasError && running)
       )
         return null;
       const requestedContext = renderedContext;
@@ -297,9 +203,17 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
       setRequest({ context: requestedContext, id: '', awaitingUrl: true });
       setFailure(null);
       try {
-        if (pendingCommand.current?.context !== requestedContext || pendingCommand.current.refresh !== refresh)
+        if (
+          pendingCommand.current?.context !== requestedContext ||
+          pendingCommand.current.refresh !== refresh
+        )
           pendingCommand.current = { context: requestedContext, refresh, key: crypto.randomUUID() };
-        const result = await start({ month, academicYearId, refresh, commandKey: pendingCommand.current.key }).unwrap();
+        const result = await start({
+          month,
+          academicYearId,
+          refresh,
+          commandKey: pendingCommand.current.key,
+        }).unwrap();
         if (!stillCurrent()) return null;
         pendingCommand.current = null;
         setRequest({
@@ -328,12 +242,11 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
       completedId,
       hasError,
       key,
-      matches,
+      running,
       month,
       renderedContext,
       pageQuery,
       start,
-      status,
       statusQuery,
       updateQuery,
       urlRunId,
@@ -346,8 +259,8 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
   }, [currentPage, key, pageQuery.isFetching]);
   useEffect(() => {
     if (!matches) return;
-    setPollingInterval(['QUEUED', 'RUNNING'].includes(status.status) ? 5000 : 0);
-  }, [matches, status]);
+    setPollingInterval(running ? 5000 : 0);
+  }, [matches, running, status]);
   useEffect(() => {
     if (activeRequest?.awaitingUrl && activeRequest.id === urlRunId) {
       setRequest((previous) => (previous ? { ...previous, awaitingUrl: false } : null));
@@ -357,25 +270,8 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
       requestLock.current = null;
     }
   }, [activeRequest, isPreparing, urlRunId]);
-  useEffect(() => {
-    setSearchInput(search);
-  }, [search]);
-  useEffect(() => {
-    if (searchInput === search) return undefined;
-    const timer = setTimeout(
-      () => updateQuery({ search: searchInput.trim() || null, page: 0 }),
-      350
-    );
-    return () => clearTimeout(timer);
-  }, [search, searchInput, updateQuery]);
-
   const refreshStatus = async () => {
-    if (
-      !month ||
-      !academicYearId ||
-      busy ||
-      statusRefreshRequest.current === context.current
-    )
+    if (!month || !academicYearId || busy || statusRefreshRequest.current === context.current)
       return false;
     const requestedContext = context.current;
     statusRefreshRequest.current = requestedContext;
@@ -421,7 +317,8 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
 
   return {
     data,
-    openingRows: !data && !queryError && openWithRows ? openingRows.currentData?.registerRows : undefined,
+    openingRows:
+      !data && !queryError && openWithRows ? openingRows.currentData?.registerRows : undefined,
     waitingForOpeningRows,
     tableProps: useRegister ? { isFilter: false, serverSideSort: true } : pageQuery.tableProps,
     registerCriteria,
@@ -448,4 +345,75 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
     setSearchInput,
     updateQuery,
   };
+}
+
+type ReconciliationInputs = {
+  month: string;
+  registerKey: string;
+  requestedRunId: string;
+  renderedContext: { key: string };
+  statusRefreshRequest: { current: { key: string } | null };
+  currentPage?: PayrollPreviewPage;
+  status?: PayrollPreviewStatus;
+  readFailed: boolean;
+  fetching: boolean;
+  refetchRegister: () => void;
+  updateQuery: ReturnType<typeof usePayrollPreviewLocation>['updateQuery'];
+};
+
+function useRegisterReconciliation({
+  month,
+  registerKey,
+  requestedRunId,
+  renderedContext,
+  statusRefreshRequest,
+  currentPage,
+  status,
+  readFailed,
+  fetching,
+  refetchRegister,
+  updateQuery,
+}: ReconciliationInputs) {
+  useEffect(() => {
+    if (
+      status?.status === 'SUCCEEDED' &&
+      !status.isCurrent &&
+      currentPage?.isCurrent &&
+      currentPage.previewRunId &&
+      currentPage.previewRunId !== requestedRunId
+    ) {
+      updateQuery({ month, previewRunId: currentPage.previewRunId });
+    }
+  }, [currentPage, month, requestedRunId, status, updateQuery]);
+  // The register resolves its own generation. Discovery alone must not re-read the
+  // same page, but an in-flight page can predate a newly completed current run.
+  const reconciledRegister = useRef<{ context: typeof renderedContext; signature: string } | null>(
+    null
+  );
+  const needsReconciliation = Boolean(
+    status?.status === 'SUCCEEDED' &&
+    status.isCurrent &&
+    !readFailed &&
+    !fetching &&
+    currentPage &&
+    currentPage.previewRunId !== requestedRunId
+  );
+  useEffect(() => {
+    if (!needsReconciliation || statusRefreshRequest.current === renderedContext) return;
+    const signature = JSON.stringify([registerKey, requestedRunId]);
+    if (
+      reconciledRegister.current?.context === renderedContext &&
+      reconciledRegister.current.signature === signature
+    )
+      return;
+    reconciledRegister.current = { context: renderedContext, signature };
+    refetchRegister();
+  }, [
+    needsReconciliation,
+    refetchRegister,
+    registerKey,
+    renderedContext,
+    requestedRunId,
+    statusRefreshRequest,
+  ]);
 }

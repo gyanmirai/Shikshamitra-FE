@@ -4,6 +4,7 @@ export type RoomListParams = {
   filter?: string;
   buildingId?: string;
   floorId?: string;
+  useFloorRoomOrder?: boolean;
   roomTypeId?: string;
   skipCount?: number;
   maxResultCount?: number;
@@ -14,6 +15,14 @@ export type RoomListParams = {
 };
 
 export type RoomPage = { items: IRoom[]; totalCount: number };
+export const MAX_ROOMS_PER_FLOOR = 100;
+
+export type ReorderFloorRoomsInput = {
+  buildingId: string;
+  floorId: string;
+  roomIds: string[];
+  expectedRoomIds: string[];
+};
 export type RoomSaveInput = Partial<IRoom> & {
   roomName: string;
   image?: File | null;

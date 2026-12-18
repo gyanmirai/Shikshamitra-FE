@@ -6,24 +6,10 @@ import {
   type AcademicYearForMonthFilter,
 } from '../exam-month-filter';
 
-export const ALL_EXAM_MONTHS = 'all-months';
+export { ALL_EXAM_MONTHS } from '../exam-month-filter';
 
-export const buildResultExamMonthOptions = (
-  academicYear?: AcademicYearForMonthFilter | null
-): ExamMonthOption[] => {
-  const months = buildExamMonthOptions(academicYear);
-  if (months.length === 0) return [];
-
-  return [
-    {
-      value: ALL_EXAM_MONTHS,
-      label: 'All months',
-      startDate: months[0].startDate,
-      endDate: months[months.length - 1].endDate,
-    },
-    ...months,
-  ];
-};
+export const buildResultExamMonthOptions = (academicYear?: AcademicYearForMonthFilter | null) =>
+  buildExamMonthOptions(academicYear, true);
 
 export const buildResultExamQuery = (
   academicMediumId: string | undefined,

@@ -10,6 +10,12 @@ test('mobile salary receipt stays in the footer without covering navigation', as
   await amount.blur();
   await expect(next).toBeDisabled();
   await expect(footer).toContainText('Monthly amount must not exceed 100,000,000');
+  await amount.fill('18000.005');
+  await amount.blur();
+  await expect(next).toBeDisabled();
+  await expect(footer).toContainText('Use up to two decimal places');
+  await amount.fill('18000.01');
+  await expect(next).toBeEnabled();
   await amount.fill('18000');
   await next.click();
   await next.click();
@@ -208,4 +214,18 @@ test('staff salary finds an eligible PF rule by code', async ({ page }) => {
   await pfRule.fill('LATER');
   await page.getByRole('option', { name: /Later PF rule/ }).click();
   await expect(pfRule).toHaveValue('Later PF rule');
+});
+
+test('failed template reload preserves edits when the query returns cached data', async ({
+  page,
+}) => {
+  await page.goto('/?view=template&failTemplateReload');
+  const name = page.getByRole('textbox', { name: 'Template name' });
+  await name.fill('Revised salary');
+  await page.getByRole('button', { name: 'Preview salary', exact: true }).click();
+  await page.getByRole('button', { name: 'Save Changes', exact: true }).click();
+  await page.getByRole('button', { name: 'Reload', exact: true }).click();
+  await page.getByRole('button', { name: 'Discard changes' }).click();
+  await expect(page.getByText(/Another administrator changed this template/)).toBeVisible();
+  await expect(name).toHaveValue('Revised salary');
 });

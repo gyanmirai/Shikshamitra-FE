@@ -19,11 +19,15 @@ export default function ResultStudentsTable({
   divisionId,
   examName,
   schoolName,
+  canViewReportCard,
+  canPublishReportCard,
 }: {
   examId: string;
   divisionId: string;
   examName?: string;
   schoolName?: string;
+  canViewReportCard: boolean;
+  canPublishReportCard: boolean;
 }) {
   const [studentId, setStudentId] = useState<string | null>(null);
   const hasSelection = Boolean(examId && divisionId);
@@ -147,6 +151,7 @@ export default function ResultStudentsTable({
           divisionId={divisionId}
           examName={examName}
           schoolName={schoolName}
+          reportCardAccess={canViewReportCard ? { canPublish: canPublishReportCard } : undefined}
         />
       )}
     </>

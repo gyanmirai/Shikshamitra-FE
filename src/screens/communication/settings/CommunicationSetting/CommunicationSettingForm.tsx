@@ -1,7 +1,6 @@
 'use client';
 
 import type {
-  PriorityBadgeColor,
   CommunicationSetting,
   CommunicationSettingInput,
 } from 'src/redux/communication/setting/catalogSettingsApi';
@@ -14,20 +13,9 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { useFormikErrorFocus } from 'src/hooks/use-formik-error-focus';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
-import ColorPickerCircle from 'src/components/static-color/colorPickerCircle';
-import { priorityBadgeColors } from 'src/utils/communication-priority-colors';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
-import {
-  Box,
-  Alert,
-  Button,
-  Switch,
-  FormLabel,
-  TextField,
-  DialogActions,
-  FormControlLabel,
-} from '@mui/material';
+import { Alert, Button, TextField, DialogActions } from '@mui/material';
 
 import { getCommunicationSettingError } from './setting-errors';
 import {
@@ -40,52 +28,24 @@ import {
 interface Props {
   title: string;
   row?: CommunicationSetting;
-  isPriority: boolean;
   onClose: () => void;
-  onChangeActive: (row: CommunicationSetting) => void;
-  onSave: (data: CommunicationSettingInput, isActive: boolean) => Promise<void>;
+  onSave: (data: CommunicationSettingInput) => Promise<void>;
 }
 
-const swatchLabels = {
-  [priorityBadgeColors.neutral]: 'Neutral',
-  [priorityBadgeColors.blue]: 'Blue',
-  [priorityBadgeColors.green]: 'Green',
-  [priorityBadgeColors.amber]: 'Amber',
-  [priorityBadgeColors.red]: 'Red',
-};
-
-export function CommunicationSettingForm({
-  title,
-  row,
-  isPriority,
-  onClose,
-  onChangeActive,
-  onSave,
-}: Props) {
+export function CommunicationSettingForm({ title, row, onClose, onSave }: Props) {
   const [error, setError] = useState('');
   const schema = getCommunicationSettingSchema(row?.name);
   const form = useFormik({
     initialValues: {
       name: row?.name ?? '',
       description: row?.description ?? '',
-      isActive: row?.isActive ?? true,
-      badgeColor: row?.badgeColor ?? null,
     },
     validationSchema: schema,
     onSubmit: async (values, { setFieldError, setFieldTouched }) => {
       setError('');
       try {
         const validated = schema.validateSync(values);
-        await onSave(
-          {
-            name: validated.name,
-            description: validated.description || null,
-            ...(isPriority && {
-              badgeColor: (validated.badgeColor ?? null) as PriorityBadgeColor | null,
-            }),
-          },
-          validated.isActive
-        );
+        await onSave({ name: validated.name, description: validated.description ?? null });
       } catch (failure) {
         const { field, message } = getCommunicationSettingError(
           failure,
@@ -95,12 +55,12 @@ export function CommunicationSettingForm({
           setFieldTouched(field, true, false);
           setFieldError(field, message);
         }
-        if (!field || field === 'badgeColor') setError(message);
+        if (!field) setError(message);
       }
     },
   });
 
-  const { dirty, isSubmitting, errors, touched, values } = form;
+  const { dirty, isSubmitting, errors, touched } = form;
   const { requestNavigation, confirmation } = useUnsavedNavigation(dirty, {
     blockNavigation: isSubmitting,
     renderConfirmation: (keepEditing, discard) =>
@@ -109,7 +69,6 @@ export function CommunicationSettingForm({
   const requestClose = () => requestNavigation(onClose);
   useFormikErrorFocus(form);
 
-  const color = values.badgeColor ?? 'neutral';
   const nameError = touched.name ? errors.name : undefined;
 
   return (
@@ -117,7 +76,11 @@ export function CommunicationSettingForm({
       <CustomDialog
         open
         title={`${row ? 'Edit' : 'Add'} ${title}`}
-        titleInfo="Active settings are available when creating communication records."
+        titleInfo={
+          row
+            ? 'Use Status to archive or restore this type. Choose Set as default under Actions to change the default.'
+            : 'New types are active. The first type in this list becomes the default. Choose Set as default under Actions to change it.'
+        }
         handleClose={requestClose}
         disableClose={isSubmitting}
         guardUnsavedChanges={false}
@@ -132,9 +95,9 @@ export function CommunicationSettingForm({
       >
         <DialogScrollContent>
           <FormSectionCard
-            title={`${title} Details`}
+            title="Details"
             icon={GlobalIcons.academicFieldSettings}
-            descriptionTooltip="Use a unique name to identify this setting in lists and forms."
+            descriptionTooltip="Use a unique name that people will recognise when choosing this type."
           >
             {error && <Alert severity="error">{error}</Alert>}
             <ShakingTextField error={Boolean(nameError)}>
@@ -171,54 +134,6 @@ export function CommunicationSettingForm({
               error={Boolean(touched.description && errors.description)}
               helperText={touched.description && errors.description}
             />
-            {isPriority && (
-              <Box>
-                <FormLabel component="div" sx={{ mb: 1 }}>
-                  Badge color
-                </FormLabel>
-                <ColorPickerCircle
-                  colors={Object.values(priorityBadgeColors)}
-                  colorLabels={swatchLabels}
-                  value={priorityBadgeColors[color]}
-                  disabled={isSubmitting}
-                  ariaLabel="Badge color"
-                  onSelect={(hex) => {
-                    const badgeColor = (
-                      Object.keys(priorityBadgeColors) as PriorityBadgeColor[]
-                    ).find((key) => priorityBadgeColors[key] === hex);
-                    if (badgeColor) form.setFieldValue('badgeColor', badgeColor);
-                  }}
-                />
-                {values.badgeColor !== null && (
-                  <Button
-                    size="small"
-                    disabled={isSubmitting}
-                    onClick={() => {
-                      form.setFieldValue('badgeColor', null);
-                    }}
-                  >
-                    Clear badge color
-                  </Button>
-                )}
-              </Box>
-            )}
-            <FormControlLabel
-              label="Active"
-              control={
-                <Switch
-                  name="isActive"
-                  checked={values.isActive}
-                  disabled={isSubmitting || Boolean(row && dirty)}
-                  onChange={(_event, checked) => {
-                    if (row) onChangeActive(row);
-                    else form.setFieldValue('isActive', checked);
-                  }}
-                />
-              }
-            />
-            {row && dirty && (
-              <FormLabel>Save your edits before changing the active status.</FormLabel>
-            )}
           </FormSectionCard>
         </DialogScrollContent>
         <DialogActions>

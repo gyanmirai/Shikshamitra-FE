@@ -18,7 +18,7 @@ import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import { Box, Card, Stack, Button, MenuItem, MenuList, DialogActions } from '@mui/material';
+import { Box, Card, Stack, Button, MenuItem, MenuList } from '@mui/material';
 import { useGetSubjectAssignmentsQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/subject-assignment-api';
 import {
   useDeleteChapterMutation,
@@ -30,9 +30,7 @@ import { subjectTempData } from '../subjectsData';
 import ChapterTable from './components/chapterTable';
 import ChapterDocuments from './components/chapterDocuments';
 import BulkChapterForm from './components/bulkChapterForm/BulkChapterForm';
-import CreateQuestionDialog from '../../../examination/question-bank/components/CreateQuestionDialog';
 import { SubjectAssignmentStatus } from '../../curriculum-management/subjectAssignment/enum/subjectType';
-import ChapterQuestionsDialog from '../../../examination/question-bank/components/ChapterQuestionsDialog';
 import {
   resolveSyllabusSubject,
   buildSyllabusSubjectOptions,
@@ -62,14 +60,6 @@ const Subjects = () => {
     permissions,
     `${academicPermissions.curriculum.chaptersManagement}.Delete`
   );
-  const canCreateQuestion = hasGrantedPermission(
-    permissions,
-    `${academicPermissions.examination.questionBank}.Add`
-  );
-  const canViewQuestions = hasGrantedPermission(
-    permissions,
-    `${academicPermissions.examination.questionBank}.View`
-  );
 
   const [classes, setClasses] = useState<string>('');
   const [classId, setClassId] = useState<string>('');
@@ -89,8 +79,6 @@ const Subjects = () => {
   >([]);
   const [selectedChapter, setSelectedChapter] = useState<IChapter | null>(null);
   const [isEditMode, setIsEditMode] = useState<boolean>(false);
-  const [createQuestionChapter, setCreateQuestionChapter] = useState<IChapter | null>(null);
-  const [viewQuestionsChapter, setViewQuestionsChapter] = useState<IChapter | null>(null);
 
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
   const dispatch = useDispatch();
@@ -413,8 +401,6 @@ const Subjects = () => {
               setSelectedChapter(chapter as IChapter);
               viewDocumentDialog.onTrue();
             }}
-            onCreateQuestion={canCreateQuestion ? setCreateQuestionChapter : undefined}
-            onViewQuestions={canViewQuestions ? setViewQuestionsChapter : undefined}
             subjectId={subjectId}
             standardId={classId}
           />
@@ -483,39 +469,7 @@ const Subjects = () => {
         <DialogScrollContent>
           <ChapterDocuments chapter={selectedChapter} />
         </DialogScrollContent>
-        <DialogActions sx={{ flexShrink: 0 }}>
-          <Button
-            type="button"
-            variant="outlined"
-            color="inherit"
-            size="small"
-            startIcon={<Iconify icon={GlobalIcons.cancel} />}
-            onClick={closeDocumentsDialog}
-          >
-            Close
-          </Button>
-        </DialogActions>
       </CustomDialog>
-
-      {/* Create Question Dialog */}
-      <CreateQuestionDialog
-        open={canCreateQuestion && Boolean(createQuestionChapter)}
-        onClose={() => setCreateQuestionChapter(null)}
-        initialStandardId={createQuestionChapter?.standardId || ''}
-        initialSubjectId={createQuestionChapter?.subjectId || ''}
-        initialChapterId={createQuestionChapter?.id || ''}
-        chapterName={createQuestionChapter?.chapterName}
-      />
-
-      {/* View Chapter Questions Dialog */}
-      <ChapterQuestionsDialog
-        open={canViewQuestions && Boolean(viewQuestionsChapter)}
-        onClose={() => setViewQuestionsChapter(null)}
-        chapterId={viewQuestionsChapter?.id || ''}
-        subjectId={viewQuestionsChapter?.subjectId}
-        standardId={viewQuestionsChapter?.standardId}
-        chapterName={viewQuestionsChapter?.chapterName}
-      />
     </Box>
   );
 };

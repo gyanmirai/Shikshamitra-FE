@@ -13,6 +13,7 @@ export const transportPaths = {
   driverManagement: '/transport/driverManagement',
   applicationManagement: '/transport/application-management',
   reports: '/transport/reports-analytics',
+  attendance: '/transport/attendance',
   notification: '/transport/transport-notification',
   settings: {
     root: '/transport/settings',
@@ -23,6 +24,7 @@ export const transportPaths = {
     fuelType: '/transport/settings/fuelType',
     feeConfiguration: '/transport/settings/feeConfiguration',
     zoneAreaConfiguration: '/transport/settings/zoneAreaConfiguration',
+    schoolLocation: '/transport/settings/school-location',
   },
 };
 
@@ -35,6 +37,7 @@ export const transportPermissions = {
   driverManagement: `${defaultModulePermissionName}${defaultTransportPermissionName}TransportStaffManagement`,
   applicationManagement: `${defaultModulePermissionName}${defaultTransportPermissionName}ApplicationManagement`,
   reports: `${defaultModulePermissionName}${defaultTransportPermissionName}Reports`,
+  attendance: `${defaultModulePermissionName}${defaultTransportPermissionName}Attendance`,
   notification: `${defaultModulePermissionName}${defaultTransportPermissionName}Notification`,
   settings: {
     root: `${defaultModulePermissionName}${defaultTransportPermissionName}Settings`,
@@ -44,12 +47,23 @@ export const transportPermissions = {
     fuelType: `${defaultTransportPermissionName}Settings.FuelType`,
     feeConfiguration: `${defaultTransportPermissionName}Settings.FeeConfiguration`,
     zoneAreaConfiguration: `${defaultTransportPermissionName}Settings.ZoneAreaConfiguration`,
+    schoolLocation: `${defaultTransportPermissionName}Settings.SchoolLocation`,
   },
 };
+
+export const transportAttendancePermissions = {
+  view: `${transportPermissions.attendance}.View`,
+  write: `${transportPermissions.attendance}.Add`,
+} as const;
 
 export const transportPricingModelPermissions = {
   view: `${transportPermissions.settings.feeConfiguration}.View`,
   write: `${transportPermissions.settings.feeConfiguration}.Add`,
+} as const;
+
+export const transportSchoolLocationPermissions = {
+  view: `${transportPermissions.settings.schoolLocation}.View`,
+  write: `${transportPermissions.settings.schoolLocation}.Add`,
 } as const;
 
 export const registerVehiclePermission = `${defaultTransportPermissionName}VehicleManagement.Add`;
@@ -106,6 +120,13 @@ export const transportOtherSettingsTasks = [
     shortcutKeyName: 'Alt+T+S+6',
     permissionName: transportPermissions.settings.zoneAreaConfiguration,
     icon: menuIconView('mdi:map-legend'),
+  },
+  {
+    title: 'School Location',
+    path: transportPaths.settings.schoolLocation,
+    _action: 'school-location',
+    permissionName: transportSchoolLocationPermissions.view,
+    icon: menuIconView('mdi:map-marker-outline'),
   },
 ];
 
@@ -178,13 +199,21 @@ const transportModule = {
         //   shortcutKeyName: 'Alt+T+4',
         // },
         {
-          title: 'Application Management',
+          title: 'Transport Requests',
           path: transportPaths.applicationManagement,
           _action: 'application-management',
           shortcutKey: 'Alt+T+5',
           shortcutKeyName: 'Alt+T+5',
           permissionName: transportPermissions.applicationManagement,
           icon: menuIconView('mdi:file-document-edit-outline'),
+        },
+        {
+          title: 'Transport Attendance',
+          path: transportPaths.attendance,
+          _action: 'transport-attendance',
+          permissionName: transportPermissions.attendance,
+          requiredAllPermissions: [transportAttendancePermissions.view],
+          icon: menuIconView('mdi:clipboard-check-outline'),
         },
         {
           title: 'Reports',

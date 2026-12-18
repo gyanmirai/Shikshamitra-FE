@@ -145,6 +145,7 @@ it('shows the assigned structure and canonical fee statement for the profile yea
         studentId: student.studentId,
         academicYearId: year,
         structureName: 'Class 3 Regular Fees',
+        assignment: { registrationJoiningDate: '2026-08-17T00:00:00Z' },
       });
     })
   );
@@ -164,6 +165,7 @@ it('shows the assigned structure and canonical fee statement for the profile yea
     .getByRole('heading', { name: 'Assigned fee structure' })
     .closest('section');
   expect(structure).toHaveTextContent('Class 3 Regular Fees');
+  expect(structure).toHaveTextContent(/Actual joining date\s*17\/08\/2026/i);
   const charges = within(summary)
     .getByRole('heading', { name: 'Additional charges' })
     .closest('section');
@@ -211,7 +213,7 @@ it('labels an empty scoped record, and checks assignment access independently', 
   expect(readAssignment).not.toHaveBeenCalled();
 });
 
-it('retries a failed fee read and identifies a verified missing assignment', async () => {
+it('retries a failed fee read and shows the saved joining date before assignment', async () => {
   const read = vi
     .fn()
     .mockImplementationOnce(() => new HttpResponse(null, { status: 500 }))
@@ -220,13 +222,23 @@ it('retries a failed fee read and identifies a verified missing assignment', asy
     http.get(feesPath, read),
     http.get(assignmentPath, () =>
       HttpResponse.json({ error: { code: 'Finance:Assignment:NotAssigned' } }, { status: 400 })
-    )
+    ),
+    http.post('*/api/student-fee-structure/contexts', async ({ request }) => {
+      expect(await request.json()).toMatchObject({
+        studentIds: [student.studentId],
+        academicYearId: year,
+      });
+      return HttpResponse.json([
+        { studentId: student.studentId, academicYearId: year, joiningDate: '2026-08-17T00:00:00Z' },
+      ]);
+    })
   );
   renderProfileComponent(<Finance student={student} />, [collectionsView, structureView]);
   expect(await screen.findByRole('alert')).toHaveTextContent('Fee details could not be loaded');
   expect(screen.queryByRole('link', { name: 'Open fee collections' })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByText('No fee structure assigned')).toBeVisible();
+  expect(await screen.findByText('17/08/2026')).toBeVisible();
   expect(screen.getByText(/15,000/)).toBeVisible();
 });
 

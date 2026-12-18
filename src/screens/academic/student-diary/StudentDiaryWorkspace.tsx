@@ -12,6 +12,7 @@ import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useMemo, useState, useCallback } from 'react';
+import CancelButton from 'src/components/cancel-button';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -237,6 +238,8 @@ export default function StudentDiaryWorkspace() {
         render: (_value, row) => (
           <Button
             size="small"
+            variant="outlined"
+            color="inherit"
             onClick={(event) => {
               event.stopPropagation();
               openStudentDiary(row);
@@ -462,17 +465,24 @@ export default function StudentDiaryWorkspace() {
                   : ''}
               </Typography>
             </Box>
-            <Stack direction="row" spacing={1}>
+            <Stack direction="row" justifyContent="flex-end" spacing={1}>
+              <CancelButton
+                buttonText="Close"
+                startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
+                onClick={closeStudentDiary}
+              />
               {canAdd && (
                 <Button
+                  type="button"
+                  size="small"
                   variant="contained"
-                  startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+                  color="inherit"
+                  startIcon={<Iconify icon={GlobalIcons.addIcon} width={18} />}
                   onClick={() => openEditor('create')}
                 >
                   Remark
                 </Button>
               )}
-              <Button onClick={closeStudentDiary}>Close</Button>
             </Stack>
           </Stack>
           <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden', p: 1 }}>
@@ -560,7 +570,7 @@ export default function StudentDiaryWorkspace() {
           </Button>
           <Button
             variant="contained"
-            color={editor?.mode === 'withdraw' ? 'warning' : 'primary'}
+            color={editor?.mode === 'withdraw' ? 'warning' : 'inherit'}
             onClick={save}
             disabled={busy}
           >

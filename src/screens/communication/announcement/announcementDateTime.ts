@@ -3,11 +3,15 @@ import type { Dayjs, ConfigType } from 'dayjs';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
+import { formatStr } from 'src/utils/format-time';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
 export const ANNOUNCEMENT_TIME_ZONE = 'Asia/Kolkata';
+
+export const getAnnouncementCurrentMinute = () =>
+  dayjs().tz(ANNOUNCEMENT_TIME_ZONE).startOf('minute');
 
 export interface AnnouncementAcademicYearDates {
   startDate?: ConfigType;
@@ -46,8 +50,11 @@ export function getAnnouncementDueMinimum(
 }
 
 export const formatAnnouncementDateTime = (value: Dayjs | string | null) =>
-  value ? dayjs(value).tz(ANNOUNCEMENT_TIME_ZONE).format('DD/MM/YYYY HH:mm') : '—';
+  value ? dayjs(value).tz(ANNOUNCEMENT_TIME_ZONE).format(formatStr.split.dateTime) : '—';
 
 export function announcementInstant(value: Dayjs | string | null) {
-  return value && dayjs(value).isValid() ? dayjs(value).toISOString() : null;
+  const time = value ? dayjs(value) : null;
+  return time?.isValid()
+    ? time.tz(ANNOUNCEMENT_TIME_ZONE).format('YYYY-MM-DDTHH:mm:ss.SSSZ')
+    : null;
 }

@@ -74,6 +74,7 @@ export const academicPaths = {
       root: '',
       gradeScaling: '/academic/examinationSetting/gradeScaling',
       examTypes: '/academic/examinationSetting/examTypes',
+      reportCardTemplates: '/academic/examinationSetting/reportCardTemplates',
     },
   },
   groupManagement: {
@@ -169,6 +170,7 @@ export const academicPermissions = {
       root: `${defaultModulePermissionName}${defaultAcademicPermissionName}Examination.Settings`,
       gradeScaling: `${defaultAcademicPermissionName}Examination.Settings.GradeScaling`,
       examTypes: `${defaultAcademicPermissionName}Examination.Settings.ExamTypes`,
+      reportCardTemplates: `${defaultAcademicPermissionName}Examination.Settings.ReportCardTemplates`,
     },
   },
   groupManagement: {
@@ -698,6 +700,13 @@ const academicModule = () => ({
                   shortcutKeyName: 'Alt+E+1+6+2',
                   permissionName: academicPermissions.examination.settings.examTypes,
                   icon: menuIconView('mdi:file-document-multiple-outline'),
+                },
+                {
+                  title: 'Report Card Templates',
+                  path: academicPaths.examination.settings.reportCardTemplates,
+                  _action: 'examination-reportCardTemplates',
+                  permissionName: academicPermissions.examination.settings.reportCardTemplates,
+                  icon: menuIconView('mdi:file-certificate-outline'),
                 },
               ],
             },

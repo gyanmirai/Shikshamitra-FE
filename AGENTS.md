@@ -114,6 +114,7 @@ When creating or updating Academic module automation:
 ## Documentation practice
 
 - For user-facing guide creation, updates, or documentation impact reviews, use the [ERP Documentation Guardian](.agents/skills/erp-documentation-guardian/SKILL.md).
+- When implementing a new module or user-facing workflow, review the user guide in the same change. The guide build picks up registered menu pages automatically. Add verified steps and statuses to the owning guide chapter.
 - Frontend docs own routes, screen folders, client wiring, cache behavior, browser workflows, and frontend validation.
 - Backend docs own product rules, endpoint contracts, permissions, domain invariants, errors, and data integrity.
 - Link backend docs instead of copying backend behavior.
@@ -142,7 +143,7 @@ When creating or updating Academic module automation:
 
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 

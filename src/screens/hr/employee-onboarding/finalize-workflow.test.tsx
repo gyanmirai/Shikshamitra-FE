@@ -750,3 +750,22 @@ it('invalidates a server-rejected stale policy preview and preserves the staff a
   expect(screen.queryByText(/ESIC policy changed/)).not.toBeInTheDocument();
   expect(mocks.finalize).toHaveBeenCalledOnce();
 });
+it('keeps unresolved name errors visible when correcting another field', async () => {
+  const user = userEvent.setup();
+  render(content());
+  const confirm = await screen.findByRole('checkbox', { name: /I confirm this work assignment/ });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  await user.click(confirm);
+  await user.click(screen.getByRole('button', { name: 'Next' }));
+  const first = await screen.findByLabelText(/First Name/);
+  const last = screen.getByLabelText(/Last Name/);
+  fireEvent.change(first, { target: { value: '' } });
+  fireEvent.change(last, { target: { value: '' } });
+  await user.click(screen.getByRole('button', { name: 'Next' }));
+  await waitFor(() => expect(first).toHaveAttribute('aria-invalid', 'true'));
+  expect(last).toHaveAttribute('aria-invalid', 'true');
+  fireEvent.change(first, { target: { value: 'Synthetic' } });
+  await waitFor(() => expect(first).toHaveAttribute('aria-invalid', 'false'));
+  expect(last).toHaveAttribute('aria-invalid', 'true');
+  expect(mocks.finalize).not.toHaveBeenCalled();
+});

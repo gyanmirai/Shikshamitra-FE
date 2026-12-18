@@ -230,6 +230,22 @@ describe('HrDashboardContent', () => {
     );
   });
 
+  it('blocks confirmation if leave approval access is revoked during review', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderWithTheme(
+      <HrDashboardContent data={data} permissions={fullPermissions} />
+    );
+    await user.click(screen.getByRole('button', { name: 'Approve leave for Asha Patel' }));
+    expect(screen.getByRole('dialog')).toBeVisible();
+    rerender(
+      <ThemeProvider theme={theme}>
+        <HrDashboardContent data={data} permissions={{ ...fullPermissions, canApproveLeave: false }} />
+      </ThemeProvider>
+    );
+    const confirm = screen.queryByRole('button', { name: 'Approve' });
+    if (confirm) await user.click(confirm);
+    expect(mutationMocks.approveMutation).not.toHaveBeenCalled();
+  });
   it('submits leave approval after confirmation', async () => {
     const user = userEvent.setup();
     renderWithTheme(<HrDashboardContent data={data} permissions={fullPermissions} />);

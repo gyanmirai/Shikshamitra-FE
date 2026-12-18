@@ -31,7 +31,7 @@
     {
       "id": "performance",
       "title": "Performance Management",
-      "description": "Record training, review credit and use the teacher development pilot."
+      "description": "Set up staff appraisals, respond to reviews, record training and manage coaching."
     },
     {
       "id": "policies",
@@ -630,6 +630,7 @@
             "Confirm the reviewed rows, the payroll month and the approval mode your school uses.",
             "For payroll approval, use Send for approval. The designated approver opens Approval batches, reviews the exact staff and amounts, then uses the available confirmation or return action.",
             "For section review, use Send for section review and review Section review batches. The section reviewer can mark the batch reviewed or return it with a reason.",
+            "Wait for any batch refresh to finish. If the figures, approval settings or available actions change, close the confirmation and check the latest batch before deciding.",
             "Where HR locking applies, select eligible reviewed rows and use Lock Reviewed. Read each blocker before confirming. If you have authority to override an outstanding or returned section review, enter the required reason.",
             "Check the finalized staff count and investigate any rows still pending. Open Monthly Payslips to confirm the issued documents for successful rows."
           ],
@@ -637,6 +638,8 @@
           "sources": [
             "src/screens/hr/payroll/run-payroll/runPayroll.tsx",
             "src/screens/hr/payroll/run-payroll/payroll-approval-panel.tsx",
+            "src/screens/hr/payroll/run-payroll/payroll-approval-confirmations.tsx",
+            "src/screens/hr/payroll/run-payroll/payroll-approval-guards.ts",
             "src/screens/hr/payroll/setting/payroll-approval-workflow.tsx",
             "docs/hr/workflows.md"
           ],
@@ -680,8 +683,8 @@
           "steps": [
             "Open the selected month and select the affected staff member in the Payroll Register.",
             "Open the staff details and review the earning, deduction and payable-day breakdown. Use the available adjustments action for this month if you have the required grant.",
-            "Check the selected staff member and month, enter the approved adjustment details, then save. Recalculate payroll and review the result when the change makes the preview stale.",
-            "Use Payroll activity, if available, to review recorded review, unreview and lock events for the period."
+            "Check the staff member and month. Choose earning or deduction, enter a positive amount with up to two decimal places, add the name and reason, then save. Recalculate payroll and review the result when the change makes the preview stale.",
+            "To unmark other reviews, first deselect staff with adjustments. Use Payroll activity, if available, to check review, unreview and lock events for the period."
           ],
           "result": "You can verify how the one-time adjustment affects the current calculation before approval or locking.",
           "sources": [
@@ -732,7 +735,7 @@
                 "label": "Monthly amount",
                 "purpose": "Records the amount of the approved salary or CTC.",
                 "requirement": "Required",
-                "details": "Enter the monthly value, including any approved paise."
+                "details": "Enter a positive monthly amount with up to two decimal places for paise."
               },
               {
                 "label": "Effective period",
@@ -806,7 +809,7 @@
           "steps": [
             "Select the staff member, month and current document. Confirm the payment status, revision and recorded recipient.",
             "For an actual payment, choose Record payment and verify the payment date and reference before submitting.",
-            "For email, use Send or Resend after verifying the recipient. If needed and authorized, open Change account email, enter the verified address and reason, then confirm.",
+            "For email, use Send or Resend after verifying the recipient. If the response is lost, check delivery history before confirming another resend. If needed and authorized, open Change account email, enter the verified address and reason, then confirm.",
             "Review delivery history after sending. If a request was interrupted, check the current status before starting a new attempt."
           ],
           "result": "Payment details are recorded separately from the PDF. Delivery history records the outcome of each requested attempt.",
@@ -1066,7 +1069,9 @@
           "location": "HR › Payroll Management › Settings › Statutory Schemes",
           "access": "You need Statutory Schemes view access. Policy creation, activation and calculation settings require the applicable grants and school-wide scope.",
           "steps": [
-            "Open School settings to review ESIC coverage, the ESIC registration number and the effective dates that apply to your school.",
+            "Open ESIC Setup and check how your school handles contributions. Calculate in ShikshaMitra includes eligible staff in payroll calculations. Handle externally excludes ESIC contributions from payroll and payslips.",
+            "Check Changes effective from under Payroll details. For automatic calculation, review both shares and enter the optional registration number and coverage start date if available.",
+            "If you changed the setup, select Save. Locked payroll and issued payslips stay unchanged.",
             "Open ESIC Policies to inspect the effective policy version. Use the configured school defaults or eligible staff assignments when setting up salaries.",
             "If you need to change the rule, use the authorized policy-version action and check its effective date. For archive, review dependent assignments and follow the displayed guidance before confirming."
           ],
@@ -1707,19 +1712,159 @@
       ]
     },
     {
+      "id": "staff-appraisals",
+      "title": "Staff Appraisals",
+      "area": "performance",
+      "actions": [
+        {
+          "id": "launch-cycle",
+          "title": "Set criteria and assign reviewers",
+          "access": "You need permission to set up appraisal cycles. Confirm that staff members and reviewers have linked school accounts and the correct access. Arrange for a separate authorized person to publish the results.",
+          "steps": [
+            "Select the Academic year and choose New cycle. Enter the Cycle name and adjust the Start date and End date within that academic year.",
+            "Use Add criterion to start from scratch, or choose a Starter rubric for CBSE teachers, GSEB teachers, non-teaching staff or school leaders. The English and Gujarati examples are editable. Your school decides the weights.",
+            "Adapt the criteria and guidance to the role. Use Add criterion for another area of work. Check that the weights total 100%.",
+            "To reuse criteria, open School rubric library before adding criteria, pick a Saved rubric and choose Use rubric. To share the current criteria with managers, enter a New rubric name and choose Save rubric. Archive removes a saved rubric from the library without changing existing cycles.",
+            "Choose Approval levels. Arrange a different manager for each level, including the final publisher. Keep these managers outside the review pair and contributors.",
+            "Select the Staff member and a different Reviewer who can access that person. Choose Add assignment for each person. Assign up to 100 people once each.",
+            "For a group, select a reviewer and choose Assign in bulk. Review the names on each page before adding staff. You can remove individual assignments before launch.",
+            "For optional feedback, expand 360° feedback on an assignment, choose a Relationship and select Add contributor. Invite up to eight colleagues with review access, excluding the staff member and reviewer.",
+            "Check every assignment, date and weight. Choose Launch cycle and confirm. The dates, criteria and weights are fixed for this cycle."
+          ],
+          "result": "Each assigned staff member has a separate appraisal and can start a reflection.",
+          "fieldGuide": {
+            "title": "Set up the rubric",
+            "entries": [
+              {
+                "label": "Criterion",
+                "purpose": "Name the work to assess.",
+                "requirement": "Required",
+                "details": "Use 1 to 20 distinct names, each up to 160 characters."
+              },
+              {
+                "label": "Evidence guidance",
+                "purpose": "Explain what evidence to provide.",
+                "requirement": "Optional",
+                "details": "Use up to 500 characters. For example, ask how a class activity changed after a learning check."
+              },
+              {
+                "label": "Weight (%)",
+                "purpose": "Set how much the criterion contributes to the overall score.",
+                "requirement": "Required",
+                "details": "Use a positive whole percentage. A score of 4 at 60% and a score of 3 at 40% give 3.6 out of 5."
+              }
+            ]
+          },
+          "help": "If a name is missing, check the selected year and search again. Ask your administrator to confirm the active staff record, linked account and access.",
+          "location": "HR › Performance Management › Staff Appraisals",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/professional-management/appraisals/workspace.tsx",
+            "src/screens/hr/professional-management/appraisals/cycle-dialog.tsx",
+            "src/screens/hr/professional-management/appraisals/assignments.tsx",
+            "src/screens/hr/professional-management/appraisals/school-rubrics.tsx",
+            "src/redux/hr/appraisals-api.ts"
+          ]
+        },
+        {
+          "id": "submit-review",
+          "title": "Complete a reflection, review and publication",
+          "access": "Open your own appraisal, one assigned to you for review or one you can publish. The available action depends on your role and the current stage.",
+          "steps": [
+            "Choose the Academic year. Use Search staff or cycle and Status to find the record, then open the row.",
+            "If the reviewer changes before the review is submitted, a manager can select New reviewer, enter the Reason and confirm Reassign reviewer.",
+            "As the staff member, describe work you did, what changed and where you need support. Choose Submit reflection.",
+            "As the reviewer, read the reflection. Score every criterion from 1 to 5 and give evidence for each. Leave out student names and private coaching notes.",
+            "If invited as a contributor, enter Strengths and Suggestions before the reviewer submits. Choose Submit feedback. You will lose access to this review after sending your comments.",
+            "Enter feedback and a development plan. To arrange follow-ups, select Track an improvement plan and record the objective, success measure, school support and target date. Check the evidence and choose Submit review. Outstanding feedback invitations will close.",
+            "When an intermediate approval is due, check the assessment, enter an Approval note and choose Approve level.",
+            "As the publisher, check the submitted assessment before choosing Publish. This makes the outcome visible to the staff member.",
+            "For a published improvement plan, the reviewer or eligible manager can enter a Progress note and future Next check-in date or mark the plan complete. Choose Record follow-up. Resolve any open dispute first."
+          ],
+          "result": "The staff member can review the published outcome and respond.",
+          "help": "If the record has changed, reopen it and check the latest stage before trying again.",
+          "location": "HR › Performance Management › Staff Appraisals",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/professional-management/appraisals/workspace.tsx",
+            "src/screens/hr/professional-management/appraisals/review-dialog.tsx",
+            "src/redux/hr/appraisals-api.ts"
+          ]
+        },
+        {
+          "id": "respond",
+          "title": "Acknowledge a result or resolve a dispute",
+          "access": "The staff member can respond after publication. An authorized decision-maker who is separate from the staff member, reviewer and publisher can resolve a dispute.",
+          "steps": [
+            "Open your published appraisal and read the evidence, feedback and development plan.",
+            "To record receipt, choose Acknowledge. To request a correction, tick Dispute this appraisal, explain the issue in Response and choose Dispute instead. You cannot dispute the result here after acknowledging it.",
+            "As the decision-maker, explain your decision in Resolution. To change the score, tick Correct ratings and check the ratings and evidence for every criterion. Choose Resolve and confirm."
+          ],
+          "result": "An acknowledgement or resolution completes the appraisal. Corrected ratings recalculate the weighted score.",
+          "statusGuide": {
+            "title": "Who acts next?",
+            "entries": [
+              {
+                "label": "Awaiting reflection",
+                "meaning": "The cycle has started.",
+                "next": "The staff member submits a reflection."
+              },
+              {
+                "label": "Awaiting review",
+                "meaning": "The reflection is ready.",
+                "next": "The assigned reviewer supplies ratings and evidence."
+              },
+              {
+                "label": "Awaiting publication",
+                "meaning": "The reviewer has submitted an assessment.",
+                "next": "The publisher checks the assessment."
+              },
+              {
+                "label": "Published",
+                "meaning": "The outcome is available.",
+                "next": "The staff member acknowledges it or raises a dispute."
+              },
+              {
+                "label": "Acknowledged",
+                "meaning": "The staff member has recorded receipt.",
+                "next": "No further action is needed here."
+              },
+              {
+                "label": "Disputed",
+                "meaning": "The staff member has requested a correction.",
+                "next": "The decision-maker reviews the concern and records a decision."
+              },
+              {
+                "label": "Resolved",
+                "meaning": "A decision has been recorded.",
+                "next": "Read the resolution and check the final score."
+              }
+            ]
+          },
+          "location": "HR › Performance Management › Staff Appraisals",
+          "sources": [
+            "src/constants/hr-menus.ts",
+            "src/screens/hr/professional-management/appraisals/workspace.tsx",
+            "src/screens/hr/professional-management/appraisals/review-dialog.tsx",
+            "src/redux/hr/appraisals-api.ts"
+          ]
+        }
+      ]
+    },
+    {
       "id": "teacher-my-work",
       "title": "My Work",
       "area": "performance",
       "actions": [
         {
           "id": "use-teacher-pilot",
-          "title": "Open coaching goals and pilot CPD claims",
+          "title": "Manage growth goals, coaching and CPD claims",
           "location": "HR › Performance Management › My Work",
-          "access": "The school must enable the pilot and give you access to the relevant actions. Cohort and mentor assignments determine visible records.",
+          "access": "You need the relevant permission, active linked staff account and access to your school records. A mentor is optional.",
           "steps": [
-            "Open My Work. In Growth and Coaching, choose the relevant record to review goals, classroom follow-up and available actions.",
+            "Open My Work. Choose Start my plan if you have no record yet. In Growth and Coaching, set your growth goal and record a follow-up before completing it. If a mentor is assigned, propose a goal for agreement and review shared observations.",
             "Use the available action for your role. Enter the requested context, evidence or response for the selected record and save.",
-            "Use CPD Claims when your school still uses the pilot claim workflow. If School CPD owns new training for your school, use the applicable School CPD or My training workflow."
+            "Open CPD Claims. Submit a claim directly or follow My training when your school uses reporting periods."
           ],
           "result": "Your record page shows the saved coaching action or training claim and its current stage.",
           "sources": [
@@ -1739,9 +1884,9 @@
       "actions": [
         {
           "id": "verify-pilot-claims",
-          "title": "Review pilot CPD claims and the school worksheet",
+          "title": "Review CPD claims and the school worksheet",
           "location": "HR › Performance Management › CPD Verification",
-          "access": "You need the pilot verification or worksheet action that applies to the records in your scope.",
+          "access": "You need the verification or worksheet action that applies to the records in your scope.",
           "steps": [
             "Open CPD Verification and review eligible submitted claims.",
             "Open the record, check the activity and supporting minutes, then use the authorized decision action and provide the required reason.",
@@ -1759,21 +1904,21 @@
     },
     {
       "id": "pilot-setup",
-      "title": "Pilot Setup",
+      "title": "Development Setup",
       "area": "performance",
       "actions": [
         {
           "id": "configure-pilot-cohort",
-          "title": "Set up a pilot cohort and enroll a teacher",
-          "location": "HR › Performance Management › Pilot Setup",
-          "access": "You need pilot cohort management access. Worksheet actions depend on the school’s pilot configuration.",
+          "title": "Set up a development period and assign a mentor",
+          "location": "HR › Performance Management › Development Setup",
+          "access": "You need development setup access. Only the named worksheet officer with worksheet access can view worksheet totals.",
           "steps": [
-            "Open Pilot Setup and choose the cohort setup or edit action.",
-            "Enter Cohort name, Academic year, the coaching dates and CPD reporting dates. Enter the Approved worksheet reference where required.",
-            "Save the cohort, then choose Enroll Teacher. Find the eligible Teacher and Mentor and choose Enroll teacher.",
-            "Review enrollment status. Use Reassign Mentor when necessary and enter the required reason."
+            "Open Development Setup and choose Set up period or Edit period.",
+            "Enter Period name, Academic year, the coaching dates and CPD reporting dates. Enter the Approved worksheet reference where required.",
+            "Save the period, then choose Assign mentor. Find the eligible Teacher and Mentor and choose Assign mentor. For an existing personal record, select its row and choose Reassign mentor.",
+            "Review record status. Use Reassign Mentor when necessary and enter the required reason."
           ],
-          "result": "The enrolled teacher and assigned mentor appear in the pilot cohort.",
+          "result": "The staff member and mentor appear under Development records.",
           "sources": [
             "src/constants/hr-menus.ts",
             "src/screens/hr/professional-management/pilot/teacher-pilot-setup.tsx",

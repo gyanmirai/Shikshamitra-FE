@@ -27,6 +27,8 @@ export interface IColumn {
   filterOperators?: string[];
   /** Override filter data for computed cells; null excludes a value from numeric/date predicates. */
   filterValue?: (value: unknown, row: IData) => unknown;
+  /** Display and interpret date-time filter input in the same time zone as the column. */
+  dateTimeZone?: string;
   /** Explicit domain ordering for computed cells, independent of their display/export value. */
   sortValue?: (value: unknown, row: IData) => string | number | null;
   /** Numeric filters accept decimals unless a column explicitly requires an integer or other step. */
@@ -104,12 +106,14 @@ export interface ICustomizableTableProps {
   onExport?: (request: TableExportRequest) => Promise<void>;
   exportFormats?: TableExportFormat[];
   exportBusy?: boolean;
+  exportBusyIndicator?: 'spinner' | 'skeleton';
   exportDisabled?: boolean;
   showColumns?: boolean;
   columnsControl?: ReactNode;
   showExport?: boolean;
   showFullScreen?: boolean;
-  variant?: 'workspace' | 'embedded';
+  /** Compact tables flow with their host section and use tighter toolbar and cell spacing. */
+  variant?: 'workspace' | 'embedded' | 'compact';
   paginationMode?: 'known' | 'unknown';
   hasNextPage?: boolean;
   serverSide?: boolean;

@@ -622,7 +622,7 @@ const ApplyLeave = ({
               selfDetailHook={useGetMyLeaveRequestByIdQuery}
             />
           ) : (
-            <AddLeaveRequest editData={editData} mode={mode} handleClose={handleClose} />
+            <AddLeaveRequest mode={mode} handleClose={handleClose} />
           ))}
       </CustomDialog>
     </Box>

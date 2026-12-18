@@ -1,34 +1,48 @@
 'use client';
 
-import type { LabelColor } from 'src/components/label';
-import type { IColumn, TableExportRequest } from 'src/components/customizabaleTable/types';
+import type { CommunicationAcademicScope } from 'src/redux/communication/communicationTypes';
+import type { IColumn, IParams, TableExportRequest } from 'src/components/customizabaleTable/types';
+import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions';
 import type {
   ScheduleListItem,
   ScheduleListQuery,
   ScheduleState,
 } from 'src/redux/communication/schoolScheduleApi';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { skipToken } from '@reduxjs/toolkit/query';
-import { Box, Button, Tab, Tabs, Paper } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { exportTable } from 'src/components/customizabaleTable/table-export';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import {
   useGetSchoolSchedulesQuery,
   useLazyGetSchoolSchedulesQuery,
 } from 'src/redux/communication/schoolScheduleApi';
 
-import { scheduleError, formatScheduleDate } from './SchoolScheduleForm';
+import {
+  CommunicationAcademicFilters,
+  CommunicationCreateButton,
+  CommunicationListFilters,
+  CommunicationStatusTabs,
+} from '../components/CommunicationListControls';
+import { formatScheduleDate } from './SchoolScheduleForm';
+import { scheduleStatusColors } from './schedulePresentation';
 
-const statuses: Record<ScheduleState | 'All', LabelColor> = {
-  All: 'default',
-  Draft: 'default',
-  Scheduled: 'warning',
-  Ongoing: 'success',
-  Completed: 'info',
-  Cancelled: 'error',
-};
+const statusValues = Object.keys(scheduleStatusColors) as ScheduleState[];
+export type ScheduleRowAction = 'edit' | 'cancel' | 'photos';
+
+function canUploadEventPhotos(item: ScheduleListItem) {
+  return item.canManage && item.kind === 'Event' && item.state === 'Completed' && Boolean(item.date);
+}
+
+function scheduleAudience(item: ScheduleListItem) {
+  if (item.groupNames?.length) return item.groupNames.join(', ');
+  if (item.invitees == null) return '—';
+  return `${item.invitees} invitee${item.invitees === 1 ? '' : 's'}`;
+}
 
 function displayDate(item: ScheduleListItem, field: 'start' | 'end') {
   const date = item.date?.[field];
@@ -46,19 +60,34 @@ function displayDate(item: ScheduleListItem, field: 'start' | 'end') {
 
 export default function SchoolScheduleTable({
   academicYearId,
+  status,
+  initialStatus,
+  onStatusChange,
   canManage,
   onCreate,
   onOpen,
+  onRecordAction,
+  loadingAction,
+  scope,
+  onScopeChange,
 }: {
   academicYearId?: string;
+  status: ScheduleState;
+  initialStatus: ScheduleState;
+  onStatusChange: (status: ScheduleState) => void;
   canManage: boolean;
   onCreate: () => void;
-  onOpen: (id: string) => void;
+  onOpen: (id: string, occurrenceKey?: string) => void;
+  onRecordAction: (id: string, action: ScheduleRowAction, occurrenceKey?: string) => void;
+  loadingAction?: { id: string; action: ScheduleRowAction };
+  scope: CommunicationAcademicScope;
+  onScopeChange: (scope: CommunicationAcademicScope) => void;
 }) {
-  const [status, setStatus] = useState<ScheduleState | 'All'>('All');
   const [page, setPage] = useState(0);
+  useEffect(() => setPage(0), [status]);
   const [pageSize, setPageSize] = useState(10);
   const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState<IParams['filters']>([]);
   const [sort, setSort] = useState<{ column: string; direction: 'asc' | 'desc' }>();
   const params: ScheduleListQuery | undefined = academicYearId
     ? {
@@ -66,39 +95,93 @@ export default function SchoolScheduleTable({
         skipCount: page * pageSize,
         maxResultCount: pageSize,
         status,
+        scope,
+        columnFilters: filters,
         search: search || undefined,
         sort: sort?.column,
         descending: sort?.direction === 'desc',
       }
     : undefined;
-  const list = useGetSchoolSchedulesQuery(params ?? skipToken);
+  const list = useGetSchoolSchedulesQuery(params ?? skipToken, {
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+    pollingInterval: 30_000,
+    skipPollingIfUnfocused: true,
+  });
+  const countCriteria = JSON.stringify([academicYearId, scope, search, filters]);
+  const { currentData, fulfilledTimeStamp, isFetching } = list;
+  const [countSnapshot, setCountSnapshot] = useState<{
+    criteria: string;
+    fulfilledAt: number;
+    counts: NonNullable<typeof currentData>['counts'];
+  }>();
+  const recentCounts = countSnapshot?.criteria === countCriteria ? countSnapshot : undefined;
+  useEffect(() => {
+    if (!currentData || !fulfilledTimeStamp || isFetching) return;
+    setCountSnapshot((previous) =>
+      previous?.criteria === countCriteria && previous.fulfilledAt > fulfilledTimeStamp
+        ? previous
+        : { criteria: countCriteria, fulfilledAt: fulfilledTimeStamp, counts: currentData.counts }
+    );
+  }, [countCriteria, currentData, fulfilledTimeStamp, isFetching]);
+  const olderPage = Boolean(recentCounts && (fulfilledTimeStamp ?? 0) < recentCounts.fulfilledAt);
+  const activeData = isFetching && olderPage ? undefined : currentData;
+  const counts = olderPage ? recentCounts?.counts : (currentData?.counts ?? recentCounts?.counts);
+  const visibleRows = activeData?.items ?? [];
+  const hasActions = visibleRows.some(
+    (row) =>
+      (row.canManage && (row.state === 'Draft' || row.state === 'Scheduled')) ||
+      canUploadEventPhotos(row)
+  );
   const [getPage] = useLazyGetSchoolSchedulesQuery();
+  const totalCount = activeData?.totalCount;
+  const lastPage = Math.max(0, Math.ceil((totalCount ?? 0) / pageSize) - 1);
+  useEffect(() => {
+    if (totalCount !== undefined && page > lastPage) setPage(lastPage);
+  }, [totalCount, page, lastPage]);
+
   const columns: IColumn[] = [
     {
       id: 'title',
       label: 'Meeting or event',
       rowHeader: true,
+      sticky: true,
+      stickyPosition: 'left',
+      stickyOnMobile: false,
+      isFilter: true,
+      filterType: 'string',
       isSort: true,
       render: (value, row) => (
-        <Box>
-          {value}
-          {row.recurring && (
-            <Label color="info" sx={{ ml: 1 }}>
-              Repeats
-            </Label>
-          )}
+        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+          <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
+            {value}
+          </Typography>
+          {row.recurring && <Label color="info">Repeats</Label>}
         </Box>
       ),
     },
-    { id: 'kind', label: 'Type', isSort: true },
     {
-      id: 'invitees',
-      label: 'Audience',
+      id: 'kind',
+      label: 'Type',
       isSort: true,
-      render: (value) => (value == null ? '—' : `${value} invitee${value === 1 ? '' : 's'}`),
+      isFilter: true,
+      filterType: 'enum',
+      enumOptions: ['Meeting', 'Event'].map((value) => ({ label: value, value })),
+    },
+    {
+      id: 'audience',
+      label: 'Audience',
+      isFilter: true,
+      filterType: 'string',
+      isSort: true,
+      render: (_, row) => scheduleAudience(row as ScheduleListItem),
+      exportValue: (_, row) => scheduleAudience(row as ScheduleListItem),
     },
     {
       id: 'start',
+      isFilter: true,
+      filterType: 'dateTime',
       label: 'Start date and time',
       isSort: true,
       render: (_, row) => displayDate(row as ScheduleListItem, 'start'),
@@ -106,29 +189,79 @@ export default function SchoolScheduleTable({
     },
     {
       id: 'end',
+      isFilter: true,
+      filterType: 'dateTime',
       label: 'End date and time',
       isSort: true,
       render: (_, row) => displayDate(row as ScheduleListItem, 'end'),
       exportValue: (_, row) => displayDate(row as ScheduleListItem, 'end'),
     },
-    { id: 'location', label: 'Location', isSort: true, render: (value) => value || '—' },
+    {
+      id: 'location',
+      label: 'Location',
+      isSort: true,
+      isFilter: true,
+      filterType: 'string',
+      render: (value) => value || '—',
+    },
     {
       id: 'state',
+      isFilter: true,
+      filterType: 'enum',
+      enumOptions: statusValues.map((value) => ({ label: value, value })),
       label: 'Status',
       isSort: true,
-      render: (value: ScheduleState) => <Label color={statuses[value]}>{value}</Label>,
+      align: 'left',
+      sticky: true,
+      stickyPosition: 'right',
+      render: (value: ScheduleState) => <Label color={scheduleStatusColors[value]}>{value}</Label>,
     },
     {
       id: 'actions',
       label: 'Actions',
-      align: 'right',
+      align: 'left',
+      minWidth: 112,
+      isSort: false,
+      isFilter: false,
+      sticky: true,
+      stickyPosition: 'right',
       disableRowAction: true,
       excludeFromExport: true,
-      render: (_, row) => (
-        <Button size="small" onClick={() => onOpen(row.id)} aria-label={`View ${row.title}`}>
-          View
-        </Button>
-      ),
+      render: (_, row) => {
+        const item = row as ScheduleListItem;
+        const recordAction = (action: ScheduleRowAction, label: string, icon: string) => ({
+          id: action,
+          label,
+          ariaLabel: `${label} ${item.title}`,
+          icon,
+          disabled: Boolean(loadingAction),
+          loading: loadingAction?.id === item.id && loadingAction.action === action,
+          onClick: () =>
+            onRecordAction(item.id, action, action === 'photos' ? item.date?.key : undefined),
+        });
+        const actions: AdaptiveThreeDotsAction[] = [];
+        if (item.canManage && (item.state === 'Draft' || item.state === 'Scheduled')) {
+          const isDraft = item.state === 'Draft';
+          actions.push(recordAction('edit', 'Edit', GlobalIcons.edit), {
+            ...recordAction(
+              'cancel',
+              isDraft ? 'Delete draft' : 'Cancel schedule',
+              GlobalIcons.delete
+            ),
+            color: 'error.main',
+          });
+        }
+        if (canUploadEventPhotos(item)) {
+          actions.push(recordAction('photos', 'Upload event photos', GlobalIcons.image));
+        }
+        return (
+          <AdaptiveThreeDotsActions
+            actions={actions}
+            moreLabel={`More actions for ${item.title}`}
+            sx={{ justifyContent: 'flex-end' }}
+          />
+        );
+      },
     },
   ];
   const exportMatching = async (request: TableExportRequest) => {
@@ -138,6 +271,7 @@ export default function SchoolScheduleTable({
     const query = {
       ...params,
       search: request.searchTerm.trim() || undefined,
+      columnFilters: request.filters,
       sort: sorts?.column,
       descending: sorts?.direction === 'desc',
       maxResultCount: 100,
@@ -145,7 +279,14 @@ export default function SchoolScheduleTable({
     let total = 0;
     do {
       request.signal?.throwIfAborted();
-      const current = await getPage({ ...query, skipCount: rows.length }).unwrap();
+      const pageRequest = getPage({ ...query, skipCount: rows.length });
+      const cancelPage = () => pageRequest.abort();
+      request.signal?.addEventListener('abort', cancelPage, { once: true });
+      // Each offset depends on the rows returned by the preceding request.
+      // eslint-disable-next-line no-await-in-loop
+      const current = await pageRequest.unwrap().finally(() => {
+        request.signal?.removeEventListener('abort', cancelPage);
+      });
       if (current.items.length === 0) break;
       rows.push(...current.items);
       total = current.totalCount;
@@ -160,63 +301,82 @@ export default function SchoolScheduleTable({
     });
   };
   return (
-    <>
-      <Paper
-        sx={{ mt: '4px', display: 'flex', alignItems: 'center', px: 2, minHeight: 50 }}
-        elevation={2}
-      >
-        <Tabs
-          value={status}
-          variant="scrollable"
-          scrollButtons="auto"
-          aria-label="Meeting and event status"
-          onChange={(_, value: typeof status) => {
-            setStatus(value);
+    <Box
+      sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0, gap: 1 }}
+    >
+      <CommunicationListFilters label="Meeting and event filters">
+        <CommunicationAcademicFilters
+          academicYearId={academicYearId}
+          scope={scope}
+          onChange={(nextScope) => {
+            onScopeChange(nextScope);
             setPage(0);
           }}
-          sx={{ '& .MuiTabs-flexContainer': { gap: 2 }, flexGrow: 1, pb: 1 }}
-        >
-          {Object.entries(statuses).map(([value, color]) => (
-            <Tab
-              key={value}
-              value={value}
-              sx={{ fontSize: '12px' }}
-              label={
-                <Box display="flex" gap={1} alignItems="center">
-                  {value}
-                  <Label color={color}>
-                    {list.data?.counts?.[value as keyof typeof statuses] ?? 0}
-                  </Label>
-                </Box>
-              }
-            />
-          ))}
-        </Tabs>
-      </Paper>
+        />
+      </CommunicationListFilters>
+      <CommunicationStatusTabs
+        label="Meeting and event status"
+        loadingCounts={isFetching && !counts}
+        value={status}
+        onChange={(value) => {
+          onStatusChange(value);
+          setPage(0);
+        }}
+        options={statusValues.map((value) => ({
+          value,
+          label: value,
+          color: scheduleStatusColors[value],
+          count: counts ? (counts[value] ?? 0) : undefined,
+        }))}
+      />
       <CustomizableTable
         tableId="school-schedule-table"
-        columns={columns}
-        data={list.currentData?.items ?? []}
-        isLoading={list.isFetching}
+        tableTitle="Meetings and events"
+        wrapperProps={{ sx: { flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' } }}
+        tableContainerProps={{ sx: { height: 1 } }}
+        searchFieldProps={{
+          placeholder: 'Search',
+          inputProps: { 'aria-label': 'Search meetings and events', maxLength: 120 },
+        }}
+        columns={hasActions ? columns : columns.filter((column) => column.id !== 'actions')}
+        data={visibleRows}
+        isLoading={isFetching && !activeData}
+        isRefreshing={isFetching && Boolean(activeData)}
+        refreshIndicator="none"
         error={list.error}
-        errorContent={list.error ? scheduleError(list.error) : undefined}
         onRetry={academicYearId ? () => list.refetch() : undefined}
         noDataText={academicYearId ? 'No meetings or events found' : 'Select an academic year'}
         emptyAction={
-          canManage ? <Button onClick={onCreate}>Add meeting or event</Button> : undefined
+          canManage ? (
+            <CommunicationCreateButton label="Meeting/Event" onClick={onCreate} />
+          ) : undefined
         }
-        externalFiltersActive={status !== 'All'}
+        externalFiltersActive={status !== initialStatus || Boolean(scope.boardId)}
+        onClearCriteria={() => {
+          onScopeChange({});
+          onStatusChange(initialStatus);
+          setSearch('');
+          setPage(0);
+        }}
         exportScope="all"
         onExport={exportMatching}
         getRowKey={(row) => row.id}
-        getRowAction={(row) => ({ label: `View ${row.title}`, onClick: () => onOpen(row.id) })}
+        getRowAction={(row) => ({
+          label: `View ${row.title}`,
+          onClick: () => onOpen(row.id, row.state === 'Completed' ? row.date?.key : undefined),
+        })}
         serverSidePagination
+        serverSideFilter
+        filters={filters}
+        onServerFilter={(next) => {
+          setFilters(next);
+          setPage(0);
+        }}
         serverSideSearch
         serverSideSort
         serverSideSortMode="single"
-        isFilter={false}
-        totalCount={list.currentData?.totalCount ?? 0}
-        page={page}
+        totalCount={totalCount ?? 0}
+        page={totalCount === undefined ? page : Math.min(page, lastPage)}
         rowsPerPage={pageSize}
         rowsPerPageOptions={[10, 25, 50, 100]}
         onServerPagination={(nextPage, nextSize) => {
@@ -232,6 +392,6 @@ export default function SchoolScheduleTable({
           setPage(0);
         }}
       />
-    </>
+    </Box>
   );
 }

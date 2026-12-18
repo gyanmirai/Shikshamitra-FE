@@ -261,6 +261,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .directory-page { flex: 0 0 7mm; margin-left: auto; text-align: right; font: 700 8.5pt/1.3 "Source Sans 3", Arial, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 0; }
     .directory-label { padding: 1.1mm 0 .25mm 12mm; color: var(--muted); font-size: 8pt; font-weight: 700; }
     .directory-folder > .directory-topics { padding: 0; }
+    .guide-nav-list { padding-inline-start: 1.25rem; }
+    .guide-nav-screen { margin-block: .25rem; break-inside: avoid; }
     [data-print-ref]::before { content: attr(data-print-ref); flex: 0 0 10mm; color: var(--teal); font: 700 8.5pt/1.3 "Source Sans 3", Arial, sans-serif; font-variant-numeric: tabular-nums; }
     .directory-title [data-print-ref]::before { flex-basis: 5mm; color: var(--light-green); }
     :is(.section-title, .topic-title)[data-print-ref]::before { display: inline-block; margin-right: 2.5mm; }
@@ -416,7 +418,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <dialog class="guide-search" id="guide-search" aria-labelledby="guide-search-title">
     <div class="search-sheet">
       <div class="search-heading"><h2 id="guide-search-title">Search the guide</h2><form method="dialog"><button>Close</button></form></div>
-      <div class="search-box"><input id="guide-query" type="search" aria-label="Search tasks or app paths" placeholder="Try “roll number” or “attendance”" autocomplete="off" autofocus></div>
+    <div class="search-box"><input id="guide-query" type="search" aria-label="Search tasks or app paths" placeholder="Try “roll number” or “attendance”" autocomplete="off" autofocus></div>
       <p class="search-status" id="search-status" role="status"></p>
       <ul class="search-results" id="search-results"></ul>
     </div>
@@ -428,8 +430,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const status = document.getElementById('search-status');
     const results = document.getElementById('search-results');
     const normalize = (value) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-    const tasks = [...document.querySelectorAll('.action')].map((action) => {
-      const title = action.querySelector('.action-title').textContent;
+    const tasks = [...document.querySelectorAll('.action, .guide-nav-screen')].map((action) => {
+      const title = action.dataset.searchTitle ?? action.querySelector('.action-title').textContent;
       const path = action.dataset.searchPath;
       const referenceText = [...action.querySelectorAll('.action-location, :is(.status-guide, .field-guide) :is(caption, tbody th, tbody td), .worked-example :is(p, li), .walkthrough figcaption li, .faq-answer')]
         .map((cell) => cell.textContent).join(' ');
@@ -458,7 +460,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       const matches = tasks.filter((task) => words.every((word) => task.terms.includes(word)))
         .sort((left, right) => Number(right.label.includes(phrase)) - Number(left.label.includes(phrase)));
       const shown = matches.slice(0, 14);
-      status.textContent = matches.length ? `Showing ${shown.length} of ${matches.length} matching ${matches.length === 1 ? 'task' : 'tasks'}` : 'No tasks match your search.';
+      status.textContent = matches.length ? `Showing ${shown.length} of ${matches.length} ${matches.length === 1 ? 'result' : 'results'}` : 'No results match your search.';
       for (const task of shown) {
         const row = document.createElement('li');
         const link = document.createElement('a');

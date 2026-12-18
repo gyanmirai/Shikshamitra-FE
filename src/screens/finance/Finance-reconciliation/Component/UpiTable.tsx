@@ -112,13 +112,19 @@ const UpiTable = ({
       },
       {
         id: 'receiptNumber',
-        label: 'Receipt No.',
+        label: 'Provisional receipt no.',
         width: 180,
         minWidth: 150,
         maxWidth: 220,
         align: 'left',
         isFilter: true,
         filterType: 'string',
+      },
+      {
+        id: 'finalReceiptNumber',
+        label: 'Final receipt no.',
+        minWidth: 150,
+        render: (value) => (typeof value === 'string' && value ? value : '—'),
       },
       {
         id: 'board',

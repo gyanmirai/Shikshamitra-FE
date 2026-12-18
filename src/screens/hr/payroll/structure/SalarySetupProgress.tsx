@@ -79,7 +79,7 @@ export function SalarySetupProgress({
             {!hasVersion
               ? 'Choose an active template.'
               : amountInvalid
-                ? 'Enter a monthly amount greater than zero.'
+                ? readiness.amountPrecisionError || 'Enter a monthly amount greater than zero.'
                 : amountTooHigh
                   ? 'Enter a monthly amount up to 100,000,000.'
                   : 'Template and amount selected.'}

@@ -40,6 +40,11 @@ function modelFor(modules, idFor) {
           id: idFor(topicId, action.id),
           title: required(action.title, 'action title'),
         })),
+        navigation: topic.navigation?.map(({ id: screenId, title: screenTitle, location }) => ({
+          id: idFor(topicId, screenId),
+          title: required(screenTitle, 'menu title'),
+          location: required(location, 'menu path'),
+        })),
         faq: topic.faq?.map((item) => ({
           ...item,
           id: idFor(topicId, item.id),
@@ -222,6 +227,7 @@ function renderChapter(module) {
       const searchPath = [module.title, area.title, topic.folder, name === area.title ? '' : name].filter(Boolean).join(' › ');
       return `<section class="submodule" id="${topic.id}" tabindex="-1" data-topic="${name}"${topic.folder ? ` data-folder="${topic.folder}"` : ''}>
         ${simple ? '' : `<h3 class="topic-title" data-print-ref="${topic.printRef}">${name}</h3>`}
+        ${topic.navigation?.length ? renderNavigation(topic.navigation) : ''}
         ${topic.actions.length ? `<details class="topic-actions"><summary>In this topic</summary><ul>${actionLinks(topic)}</ul></details>` : ''}
         ${topic.actions.map((action) => renderAction(action, searchPath, simple ? 3 : 4)).join('\n')}
         ${topic.faq?.map((item) => renderFaq(item, searchPath, simple ? 3 : 4, module.id, actions)).join('\n') ?? ''}
@@ -240,6 +246,13 @@ function renderChapter(module) {
   return `<div class="chapter" id="${module.id}" tabindex="-1">${areas}</div>`;
 }
 
+function renderNavigation(entries) {
+  const rows = entries.map(({ id, title, location }) =>
+    `<li class="guide-nav-screen" id="${id}" tabindex="-1" data-search-path="${location}" data-search-title="${title}">${location}</li>`);
+  return `<p class="section-intro">Menu access depends on your school’s setup and permissions.</p>
+    <ul class="guide-nav-list">${rows.join('\n')}</ul>`;
+}
+
 export function renderGuide(template, modules, palette, pageNumbers = new Map()) {
   if (!modules.length) throw new Error('Add a guide module before rendering.');
   const ids = new Set([...template.matchAll(/\bid="([^"]+)"/g)].map(([, id]) => id));
@@ -254,8 +267,9 @@ export function renderGuide(template, modules, palette, pageNumbers = new Map())
   const model = modelFor(modules, idFor);
   const primary = model.length === 1 ? model[0] : null;
   const title = primary ? `${primary.title} User Guide` : 'ShikshaMitra User Guide';
-  const areas = model.flatMap((module) => module.areas).filter((area) => area.topics.some((topic) => topic.actions.length));
-  const topics = areas.flatMap((area) => area.topics).filter((topic) => topic.actions.length);
+  const documented = (topic) => topic.actions.length || topic.navigation?.length;
+  const areas = model.flatMap((module) => module.areas).filter((area) => area.topics.some(documented));
+  const topics = areas.flatMap((area) => area.topics).filter(documented);
   const actionCount = topics.reduce((total, topic) => total + topic.actions.length, 0);
   const logo = `data:image/png;base64,${readFileSync(new URL(brandLogoPath, sourceRoot)).toString('base64')}`;
   const variables = {

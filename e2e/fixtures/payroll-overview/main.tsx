@@ -6,13 +6,14 @@ import { Snackbar } from 'src/components/snackbar';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { hrPermissions } from 'src/constants/hr-menus';
+import { setupListeners } from '@reduxjs/toolkit/query';
 import { Box, Alert, CssBaseline } from '@mui/material';
 import { LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import RunPayroll from 'src/screens/hr/payroll/run-payroll/runPayroll';
 import { defaultSettings } from 'src/components/settings/config-settings';
-import PayrollOverviewPage from 'src/app/(auth-route)/hr/(Payroll-Management)/payroll/page';
 import PayrollSettings from 'src/screens/hr/payroll/setting/payroll-settings';
+import PayrollOverviewPage from 'src/app/(auth-route)/hr/(Payroll-Management)/payroll/page';
 import MonthlyPayslips from 'src/screens/hr/payroll/salarySlip-generate/salarySlipGenerate';
 import PayrollApprovalWorkflow from 'src/screens/hr/payroll/setting/payroll-approval-workflow';
 
@@ -45,6 +46,7 @@ const workbench = window.location.pathname.endsWith('/run-payroll');
 const store = configureStore({
   reducer: {
     auth: () => ({
+      user: { profile: { sub: actor || 'default', tenantid: params.get('school') || 'school' } },
       permissionsInitialized: true,
       permissions: permissions.map((name) => ({
         name,
@@ -57,6 +59,7 @@ const store = configureStore({
   },
   middleware: (getDefault) => getDefault().concat(api.middleware),
 });
+setupListeners(store.dispatch);
 const dark = params.get('theme') === 'dark';
 createRoot(document.getElementById('root')!).render(
   <Provider store={store}>

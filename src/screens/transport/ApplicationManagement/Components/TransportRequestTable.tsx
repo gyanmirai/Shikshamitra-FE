@@ -1,329 +1,264 @@
 'use client';
 
-import type { LabelColor } from 'src/components/label';
+import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions/types';
 
-import { useTabs } from 'src/hooks/use-tabs';
+import { useState } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
-import { RemoveCircle } from '@mui/icons-material';
-import React, { useMemo, useCallback } from 'react';
-import ThreeDotsActions from 'src/components/three-dots-actions';
+import { Box, Button, Typography } from '@mui/material';
+import { TransportStatus } from 'src/enums/trasnport-status';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { Box, Tab, Tabs, MenuList, MenuItem, Typography } from '@mui/material';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
+import { useGetTransportApplicationsQuery } from 'src/redux/transport/vehicle-management/member-manage-api';
+
 import {
-  TransportStatus,
-  TransportStatusColor,
-  TransportStatusOptions,
-} from 'src/enums/trasnport-status';
+  isReviewable,
+  requestStatuses,
+  requestStatusColor,
+  requestStatusLabel,
+} from '../request-workflow';
 
 import type { ITransportApplicationPayload } from '../type';
 
-interface ITransportRequestTableProps {
-  data: ITransportApplicationPayload[];
+type Props = {
+  academicMediumId?: string;
   onView: (row: ITransportApplicationPayload) => void;
-  onDelete?: (row: ITransportApplicationPayload) => void;
-  onChangeStop?: (row: ITransportApplicationPayload) => void;
-}
-
-const TransportRequestTable: React.FC<ITransportRequestTableProps> = ({
-  data: inputData,
-  onView,
-  onDelete,
-  onChangeStop,
-}) => {
-  // Tab management
-  const data = useMemo(() => inputData || [], [inputData]);
-  const tabs = useTabs('All');
-
-  const counts = useMemo(
-    () => ({
-      all: data.length,
-      pending: data.filter((d) => d.status === 0).length,
-      approve: data.filter((d) => d.status === 1).length,
-      reject: data.filter((d) => d.status === 2).length,
-      hold: data.filter((d) => d.status === 3).length,
-    }),
-    [data]
-  );
-
-  const TABS = [
-    { label: 'All', value: 'All', count: counts.all, color: 'default' },
-    { label: 'Pending', value: 0, count: counts.pending, color: 'warning' },
-    { label: 'Approve', value: 1, count: counts.approve, color: 'success' },
-    { label: 'Reject', value: 2, count: counts.reject, color: 'error' },
-    { label: 'Hold', value: 3, count: counts.hold, color: 'info' },
-  ];
-
-  // Filter data based on tab
-  const tableData = useMemo(
-    () => (tabs.value === 'All' ? data : data.filter((d) => d.status === tabs.value)),
-    [tabs.value, data]
-  );
-
-  // Actions menu (View only)
-  const actions = useCallback(
-    ({ popover: pop, row }: any) => (
-      <MenuList>
-        {onDelete && (
-          <MenuItem
-            onClick={() => {
-              onDelete(row);
-              pop.onClose();
-            }}
-            sx={{ color: 'error.main' }}
-          >
-            <RemoveCircle sx={{ width: 20, height: 20, mr: 1 }} />
-            Remove
-          </MenuItem>
-        )}
-
-        <MenuItem
-          onClick={() => {
-            onChangeStop?.(row);
-            pop.onClose();
-          }}
-        >
-          <Iconify icon={GlobalIcons.edit} width={18} height={18} />
-          Change Stop
-        </MenuItem>
-      </MenuList>
-    ),
-    [onDelete, onChangeStop]
-  );
-
-  return (
-    <>
-      {/* Tabs Header */}
-      <Box display="flex" justifyContent="space-between" sx={{ mt: 1, mb: 2, px: 2 }}>
-        <Tabs
-          value={tabs.value}
-          onChange={tabs.onChange}
-          sx={{ '& .MuiTabs-flexContainer': { gap: 2 }, flexGrow: 1 }}
-        >
-          {TABS.map((tab) => (
-            <Tab
-              key={tab.value}
-              sx={{ fontSize: '12px' }}
-              value={tab.value}
-              label={
-                <Box display="flex" alignItems="center" gap={1}>
-                  {tab.label}
-                  <Label color={tab.color as any}>{tab.count}</Label>
-                </Box>
-              }
-            />
-          ))}
-        </Tabs>
-      </Box>
-      {/* Table */}{' '}
-      {tabs.value === 'All' ? (
-        <CustomizableTable
-          tableId="transport-request-table"
-          data={tableData || []}
-          noDataText="No requests found"
-          columns={[
-            { id: 'name', label: 'Name', align: 'left', sticky: true },
-            { id: 'role', label: 'Role', align: 'left' },
-            {
-              id: 'class',
-              label: 'Class',
-              align: 'left',
-            },
-            {
-              id: 'division',
-              label: 'Division',
-              align: 'left',
-            },
-            {
-              id: 'grNo',
-              label: 'GR No.',
-              align: 'left',
-              minWidth: 120,
-            },
-            {
-              id: 'rollNo',
-              label: 'Roll No.',
-              align: 'left',
-              minWidth: 90,
-              filterType: 'number',
-            },
-            {
-              id: 'searchStop',
-              label: 'Preferred Stop',
-              align: 'left',
-              minWidth: 170,
-            },
-            {
-              id: 'areaLocality',
-              label: 'Area Locality',
-              minWidth: 160,
-              align: 'left',
-              render: (val) => (
-                <Typography variant="body2" noWrap sx={{ maxWidth: 220 }}>
-                  {val}
-                </Typography>
-              ),
-            },
-            {
-              id: 'status',
-              label: 'Status',
-              align: 'left',
-              filterType: 'enum',
-              minWidth: 100,
-              enumOptions: TransportStatusOptions,
-              sticky: true,
-              render: (val) => (
-                <Label
-                  variant="soft"
-                  color={TransportStatusColor[val as TransportStatus] as LabelColor}
-                >
-                  {TransportStatus[val as number]}
-                </Label>
-              ),
-            },
-            {
-              id: 'actions',
-              label: 'Actions',
-              align: 'left',
-              minWidth: 50,
-              sticky: true,
-              isSort: false,
-              isFilter: false,
-              render: (_, row) => (
-                <ThreeDotsActions
-                  placement="right-top"
-                  actions={(prop) => actions({ ...prop, row })}
-                  showViewIcon
-                  showThreeDots={false}
-                  handleViewClick={() => onView(row as ITransportApplicationPayload)}
-                />
-              ),
-            },
-          ]}
-        />
-      ) : tabs.value === 1 || tabs.value === 2 ? (
-        <CustomizableTable
-          tableId="transport-request-table"
-          data={tableData || []}
-          noDataText="No requests found"
-          columns={[
-            { id: 'name', label: 'Name', align: 'left', sticky: true },
-            { id: 'role', label: 'Role', align: 'left', minWidth: 80 },
-            {
-              id: 'class',
-              label: 'Class',
-              align: 'left',
-            },
-            {
-              id: 'division',
-              label: 'Division',
-              align: 'left',
-            },
-            {
-              id: 'grNo',
-              label: 'GR No.',
-              align: 'left',
-              minWidth: 140,
-            },
-            {
-              id: 'rollNo',
-              label: 'Roll No.',
-              align: 'left',
-              minWidth: 90,
-              filterType: 'number',
-            },
-            {
-              id: 'searchStop',
-              label: 'Preferred Stop',
-              minWidth: 170,
-              align: 'left',
-            },
-            {
-              id: 'areaLocality',
-              label: 'Area Locality',
-              align: 'left',
-              minWidth: 160,
-              render: (val) => (
-                <Typography variant="body2" noWrap sx={{ maxWidth: 220 }}>
-                  {val}
-                </Typography>
-              ),
-            },
-          ]}
-        />
-      ) : (
-        (tabs.value === 0 || tabs.value === 3) && (
-          <CustomizableTable
-            tableId="transport-request-table"
-            data={tableData || []}
-            noDataText="No requests found"
-            columns={[
-              { id: 'name', label: 'Name', align: 'left', sticky: true },
-              { id: 'role', label: 'Role', align: 'left' },
-              {
-                id: 'class',
-                label: 'Class',
-                align: 'left',
-              },
-              {
-                id: 'division',
-                label: 'Division',
-                align: 'left',
-              },
-              {
-                id: 'grNo',
-                label: 'GR No.',
-                align: 'left',
-                minWidth: 120,
-              },
-              {
-                id: 'rollNo',
-                label: 'Roll No.',
-                align: 'left',
-                minWidth: 90,
-                filterType: 'number',
-              },
-              {
-                id: 'searchStop',
-                label: 'Preferred Stop',
-                align: 'left',
-                minWidth: 140,
-              },
-              {
-                id: 'areaLocality',
-                label: 'Area Locality',
-                minWidth: 130,
-                align: 'left',
-                render: (val) => (
-                  <Typography variant="body2" noWrap sx={{ maxWidth: 220 }}>
-                    {val}
-                  </Typography>
-                ),
-              },
-              {
-                id: 'actions',
-                label: 'Actions',
-                align: 'left',
-                isSort: false,
-                sticky: true,
-                minWidth: 80,
-                isFilter: false,
-                render: (_, row) => (
-                  <ThreeDotsActions
-                    placement="right-top"
-                    actions={(prop) => actions({ ...prop, row })}
-                    showViewIcon
-                    handleViewClick={() => onView(row as ITransportApplicationPayload)}
-                  />
-                ),
-              },
-            ]}
-          />
-        )
-      )}
-    </>
-  );
+  onReview: (row: ITransportApplicationPayload) => void;
+  onCancel: (row: ITransportApplicationPayload) => void;
+  onChangeStop: (row: ITransportApplicationPayload) => void;
 };
 
-export default TransportRequestTable;
+const initialCriteria = {
+  page: 1,
+  pageSize: 10,
+  search: '',
+  status: undefined as TransportStatus | undefined,
+};
+
+export default function TransportRequestTable({
+  academicMediumId,
+  onView,
+  onReview,
+  onCancel,
+  onChangeStop,
+}: Props) {
+  const [criteria, setCriteria] = useState(initialCriteria);
+  const query = useGetTransportApplicationsQuery(
+    {
+      academicMediumId,
+      pageNumber: criteria.page,
+      pageSize: criteria.pageSize,
+      search: criteria.search || undefined,
+      status: criteria.status,
+    },
+    { skip: !academicMediumId }
+  );
+  const selectedStatus = requestStatuses.find(({ value }) => value === criteria.status);
+  const page = query.currentData;
+
+  const renderActions = (row: ITransportApplicationPayload) => {
+    const actions: AdaptiveThreeDotsAction[] = [
+      {
+        id: 'view',
+        label: 'View request',
+        ariaLabel: `View request for ${row.name}`,
+        icon: GlobalIcons.eye,
+        onClick: () => onView(row),
+      },
+    ];
+    if (isReviewable(row.status)) {
+      actions.push(
+        {
+          id: 'review',
+          label: 'Review request',
+          ariaLabel: `Review request for ${row.name}`,
+          icon: GlobalIcons.edit,
+          onClick: () => onReview(row),
+        },
+        {
+          id: 'cancel',
+          label: 'Cancel request',
+          ariaLabel: `Cancel request for ${row.name}`,
+          icon: GlobalIcons.cancel,
+          color: 'error.main',
+          onClick: () => onCancel(row),
+        }
+      );
+    } else if (row.status === TransportStatus.Approve && row.memberId) {
+      actions.push({
+        id: 'change-stop',
+        label: 'Request stop change',
+        ariaLabel: `Request a stop change for ${row.name}`,
+        icon: GlobalIcons.transportStops,
+        onClick: () => onChangeStop(row),
+      });
+    }
+
+    return (
+      <AdaptiveThreeDotsActions actions={actions} moreLabel={`More actions for ${row.name}`} />
+    );
+  };
+
+  return (
+    <Box sx={{ flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
+      <CustomizableTable
+        tableId="transport-requests"
+        tableTitle="Transport requests"
+        wrapperProps={{ sx: { height: 1, minWidth: 0, minHeight: 0 } }}
+        tableContainerProps={{ sx: { height: 1, minHeight: 0 } }}
+        data={page?.data ?? []}
+        serverSidePagination
+        onServerPagination={(pageNumber, pageSize) =>
+          setCriteria((previous) => ({ ...previous, page: pageNumber, pageSize }))
+        }
+        page={criteria.page - 1}
+        rowsPerPage={criteria.pageSize}
+        totalCount={page?.totalCount ?? 0}
+        maxServerRowsPerPage={100}
+        exportScope="loaded"
+        exportLabel="Export page"
+        serverSideSearch
+        searchFieldProps={{ placeholder: 'Search transport requests' }}
+        onServerSearch={(search) =>
+          setCriteria((previous) =>
+            previous.search === search.trim()
+              ? previous
+              : { ...previous, search: search.trim(), page: 1 }
+          )
+        }
+        serverSideFilter
+        filters={
+          selectedStatus
+            ? [
+                {
+                  column: 'status',
+                  type: 'equals',
+                  value: selectedStatus.value,
+                  valueType: 'enum',
+                  label: 'Status',
+                  displayValue: selectedStatus.label,
+                },
+              ]
+            : []
+        }
+        onServerFilter={(filters) => {
+          const status = filters.find(
+            ({ column, type }) => column === 'status' && type === 'equals'
+          );
+          setCriteria((previous) => ({
+            ...previous,
+            page: 1,
+            status: requestStatuses.find(({ value }) => String(value) === String(status?.value))
+              ?.value,
+          }));
+        }}
+        onClearCriteria={() => setCriteria(initialCriteria)}
+        isLoading={query.isFetching && !page}
+        isRefreshing={query.isFetching && Boolean(page)}
+        errorContent={
+          query.isError && !query.isFetching ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
+              <Button
+                color="inherit"
+                size="small"
+                variant="outlined"
+                onClick={() => query.refetch()}
+              >
+                Retry loading requests
+              </Button>
+            </Box>
+          ) : undefined
+        }
+        noDataText={
+          academicMediumId
+            ? 'No transport requests yet.'
+            : 'Select an academic context to view requests.'
+        }
+        columns={[
+          {
+            id: 'name',
+            label: 'Member',
+            minWidth: 150,
+            rowHeader: true,
+            sticky: true,
+            stickyPosition: 'left',
+            isFilter: false,
+            isSort: false,
+          },
+          { id: 'grNo', label: 'Member ID', minWidth: 105, isFilter: false, isSort: false },
+          {
+            id: 'class',
+            label: 'Class / role',
+            minWidth: 120,
+            isFilter: false,
+            isSort: false,
+            render: (_, raw) => {
+              const row = raw as ITransportApplicationPayload;
+              return [row.class, row.division].filter(Boolean).join(' ') || row.role || '—';
+            },
+          },
+          {
+            id: 'requestedStopName',
+            label: 'Stops',
+            minWidth: 160,
+            isFilter: false,
+            isSort: false,
+            render: (_, raw) => {
+              const row = raw as ITransportApplicationPayload;
+              const names = [
+                row.assignedPickupStopName ?? row.requestedPickupStopName,
+                row.assignedDropStopName ?? row.requestedDropStopName,
+              ].filter(Boolean);
+              const stops =
+                Array.from(new Set(names)).join(' / ') || row.assignedStopName || row.searchStop;
+              return (
+                <Typography variant="body2" noWrap title={stops}>
+                  {stops || '—'}
+                </Typography>
+              );
+            },
+          },
+          {
+            id: 'assignedRouteName',
+            label: 'Route',
+            minWidth: 140,
+            isFilter: false,
+            isSort: false,
+            render: (_, raw) => {
+              const row = raw as ITransportApplicationPayload;
+              return row.assignedRouteName || row.preferredRouteName || '—';
+            },
+          },
+          {
+            id: 'status',
+            label: 'Status',
+            minWidth: 105,
+            sticky: true,
+            stickyPosition: 'right',
+            stickyOnMobile: false,
+            filterType: 'enum',
+            filterOperators: ['equals'],
+            enumOptions: requestStatuses,
+            isSort: false,
+            render: (status) => (
+              <Label color={requestStatusColor(status as TransportStatus)}>
+                {requestStatusLabel(status as TransportStatus)}
+              </Label>
+            ),
+          },
+          {
+            id: 'actions',
+            label: 'Actions',
+            minWidth: 120,
+            sticky: true,
+            stickyPosition: 'right',
+            isSort: false,
+            isFilter: false,
+            excludeFromExport: true,
+            render: (_, row) => renderActions(row as ITransportApplicationPayload),
+          },
+        ]}
+      />
+    </Box>
+  );
+}

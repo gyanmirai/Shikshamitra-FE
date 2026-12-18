@@ -1,4 +1,3 @@
-import { useFormik } from 'formik';
 import { CSS } from '@dnd-kit/utilities';
 import { DndContext } from '@dnd-kit/core';
 import { useState, useEffect } from 'react';
@@ -8,7 +7,6 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { useDebounceEffect } from 'src/hooks/use-debounce';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { useGetRouteStopOptionsQuery } from 'src/redux/transport/vehicle-management/route-planning-api';
-import { useAssignStopsToRouteMutation } from 'src/redux/transport/vehicle-management/route-management-api';
 import {
   arrayMove,
   useSortable,
@@ -26,11 +24,9 @@ import {
   Autocomplete,
 } from '@mui/material';
 
-import { getPlanningError } from './route-planning-model';
-import { invalidStopFare, routeStopPayload } from './route-setup-model';
 import { useRouteStopSorting } from './route-stop-sorting';
 import { RouteStopFareFields } from './route-stop-fare-fields';
-import { RoutePlanningDrawer } from './route-planning-drawer';
+import { getPlanningError, mergeSharedStopFares } from './route-planning-model';
 
 import type { PlanningStop } from './route-planning-model';
 import type { RouteStopPricing } from './route-setup-model';
@@ -109,6 +105,7 @@ export function RouteStopOrderFields({
   academicMediumId,
   selected,
   onChange,
+  onSharedFaresLoaded,
   actions,
   error,
   pricing,
@@ -116,6 +113,7 @@ export function RouteStopOrderFields({
   academicMediumId: string;
   selected: PlanningStop[];
   onChange: (stops: PlanningStop[]) => void;
+  onSharedFaresLoaded: (stops: PlanningStop[]) => void;
   actions?: React.ReactNode;
   error?: string;
   pricing?: RouteStopPricing;
@@ -124,6 +122,11 @@ export function RouteStopOrderFields({
   const [search, setSearch] = useState('');
   useDebounceEffect(() => setSearch(input.trim()), 300);
   const optionsQuery = useGetRouteStopOptionsQuery({ academicMediumId, search });
+  useEffect(() => {
+    if (!pricing || !optionsQuery.currentData) return;
+    const refreshed = mergeSharedStopFares(selected, optionsQuery.currentData);
+    if (refreshed !== selected) onSharedFaresLoaded(refreshed);
+  }, [onSharedFaresLoaded, optionsQuery.currentData, pricing, selected]);
   useEffect(() => {
     if (optionsQuery.error) {
       shikshaMitraToast.error({
@@ -148,7 +151,7 @@ export function RouteStopOrderFields({
     <FormSectionCard
       title="Assigned Stops"
       icon={GlobalIcons.transportStops}
-      descriptionTooltip="Set the pickup order here. Review the drop order on the schedule step."
+      descriptionTooltip="Set the pickup order here. Review the drop order on the timings step."
     >
       <Stack direction={{ xs: 'column', sm: 'row' }} gap={1} alignItems={{ sm: 'flex-start' }}>
         <Autocomplete
@@ -170,6 +173,10 @@ export function RouteStopOrderFields({
                 order: selected.length + 1,
                 latitude: option.latitude,
                 longitude: option.longitude,
+                googlePlaceId: option.googlePlaceId,
+                stopFare: option.stopFare,
+                stopFareEffectiveFrom: option.stopFareEffectiveFrom,
+                sharedStopFare: option.sharedStopFare,
               },
             ]);
             setInput('');
@@ -251,57 +258,5 @@ export function RouteStopOrderFields({
         </>
       )}
     </FormSectionCard>
-  );
-}
-
-export function RouteStopsDrawer({
-  routeId,
-  academicMediumId,
-  stops,
-  onClose,
-  pricing,
-}: {
-  routeId: string;
-  academicMediumId: string;
-  stops: PlanningStop[];
-  onClose: () => void;
-  pricing?: RouteStopPricing;
-}) {
-  const [assignStops] = useAssignStopsToRouteMutation();
-  const form = useFormik({
-    initialValues: { stops },
-    onSubmit: async (values) => {
-      if (invalidStopFare(values.stops, pricing)) return;
-      try {
-        await assignStops({
-          routeId,
-          academicMediumId,
-          stops: routeStopPayload(values.stops),
-        }).unwrap();
-        onClose();
-      } catch (error) {
-        shikshaMitraToast.error({
-          message: getPlanningError(error, 'Unable to save route stops. Try again.'),
-        });
-      }
-    },
-  });
-  return (
-    <RoutePlanningDrawer
-      title="Edit Route Stops"
-      description="Add stops from the shared list and set the route order."
-      dirty={form.dirty}
-      busy={form.isSubmitting}
-      submitDisabled={!form.dirty || Boolean(invalidStopFare(form.values.stops, pricing))}
-      onClose={onClose}
-      onSubmit={form.handleSubmit}
-    >
-      <RouteStopOrderFields
-        academicMediumId={academicMediumId}
-        selected={form.values.stops}
-        pricing={pricing}
-        onChange={(selected) => form.setFieldValue('stops', selected)}
-      />
-    </RoutePlanningDrawer>
   );
 }

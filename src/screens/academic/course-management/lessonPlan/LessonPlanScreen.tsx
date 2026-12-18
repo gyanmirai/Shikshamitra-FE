@@ -12,17 +12,19 @@ import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { academicPermissions } from 'src/constants/academic-menu';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { FormSectionCard } from 'src/components/form-section-card';
+import { parseDateOnly, formatDateOnly } from 'src/utils/date-only';
 import { datePickerToDateTimeOffset } from 'src/utils/dateConvertor';
 import { useId, useRef, useMemo, useState, useCallback } from 'react';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { useGetMyEmployeesUnderManagerQuery } from 'src/redux/hr/employeeApi';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import { academicPaths, academicPermissions } from 'src/constants/academic-menu';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { AcademicDateTimePicker as DateTimePicker } from 'src/components/academic-date-picker';
 import { useGetHomeworkTypesQuery } from 'src/redux/academicAPI/HomeworkAssignmentApi/Settings/HomeworkTypesApi';
@@ -54,6 +56,7 @@ import {
 } from 'src/redux/academicAPI/CurriculumManagementApi/LessonPlanApi/lesson-plan-api';
 
 import { toPlanStatus } from './lessonPlanStatuses';
+import { LessonLogsTab } from './components/LessonLogsTab';
 import { ReviewQueueTab } from './components/ReviewQueueTab';
 import DailyTimelineTab from './components/DailyTimelineTab';
 import TeachingKpiCards from './components/TeachingKpiCards';
@@ -62,18 +65,20 @@ import AddLessonPlanModal from './components/AddLessonPlanModal';
 import { reconcileTimelineSlots } from './reconcileTimelineSlots';
 import { canRoleReviewLessonPlans } from './lessonPlanReviewAccess';
 import { getLessonPlanTableActions } from './lessonPlanTableActions';
+import { LessonLogHeatmapTab } from './components/LessonLogHeatmapTab';
 import AiLessonBuilderDrawer from './components/AiLessonBuilderDrawer';
 import { usePendingReviewCount } from './hooks/use-pending-review-count';
 import { useLessonPlanWorkspace } from './hooks/use-lesson-plan-workspace';
 import LessonDiaryDetailsDrawer from './components/LessonDiaryDetailsDrawer';
 import { initialReviewWorkspaceCriteria } from './hooks/use-review-queue-filters';
 import { canEditLessonPlan, getLessonPlanEditLockMessage } from './lessonPlanEditability';
-import { LESSON_PLAN_TABS, LessonPlanNavigationTabs } from './components/LessonPlanNavigationTabs';
+import { readLessonPlanClassScope, readWeeklyLessonPlanScope, readOverdueLessonPlanScope } from './lesson-plan-class-links';
 import {
   getLessonPlanTabQueryState,
   getLessonPlanTabLoadingState,
   shouldSkipLessonPlanListQuery,
 } from './lessonPlanTabQueries';
+import { LESSON_PLAN_TABS, canShowLessonPlanTab, canViewLessonLogHeatmap, LessonPlanNavigationTabs } from './components/LessonPlanNavigationTabs';
 import {
   todayIso,
   weekStartIso,
@@ -396,33 +401,65 @@ const renderDiaryStatus = (status: DiaryStatus) => {
 
 const LessonPlanScreen = () => {
   const tabIds = useId();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { currentYear, currentMedium } = useSelector((state: RootState) => state.globalState);
   const { employee, user, permissions } = useSelector((state: RootState) => state.auth);
   const lessonPlanPermission = academicPermissions.curriculum.lessonPlan;
   const canView = hasGrantedPermission(permissions, `${lessonPlanPermission}.View`);
   const canAdd = hasGrantedPermission(permissions, `${lessonPlanPermission}.Add`);
-
-  const { data: mySubordinates } = useGetMyEmployeesUnderManagerQuery(undefined, {
-    skip: !employee?.id,
+  const { currentData: mySubordinates } = useGetMyEmployeesUnderManagerQuery(undefined, {
+    skip: !(employee?.id || employee?.employeeId),
+    refetchOnMountOrArgChange: true,
   });
 
-  const hasSubordinates = useMemo(
-    () => mySubordinates?.employees && mySubordinates.employees.length > 0,
-    [mySubordinates]
-  );
+  const hasSubordinates = Boolean(mySubordinates?.employees?.length);
+  const canViewHeatmap = canViewLessonLogHeatmap(permissions, hasSubordinates);
 
   const canReviewSubmissions = useMemo(() => {
     const roleBasedCheck = readRoleNames(employee, user).some(canRoleReviewLessonPlans);
-    return roleBasedCheck || Boolean(hasSubordinates);
+    return roleBasedCheck || hasSubordinates;
   }, [employee, user, hasSubordinates]);
   const pendingReviewCount = usePendingReviewCount({
     academicYearId: currentYear?.id,
     enabled: canReviewSubmissions,
   });
-  const [selectedTab, setActiveTab] = useState<TabValue>('dailyTimeline');
-  const activeTab = selectedTab === 'reviewQueue' && !canReviewSubmissions
-    ? 'dailyTimeline'
-    : selectedTab;
+  const requestedTab = LESSON_PLAN_TABS.find(({ value }) => value === searchParams.get('view'))?.value;
+  const activeTab = requestedTab && canShowLessonPlanTab(requestedTab, canView, canReviewSubmissions, canViewHeatmap)
+    ? requestedTab
+    : 'dailyTimeline';
+  const wantsOverduePlans = activeTab === 'lessonList' && searchParams.get('overdue') === '1';
+  const overdueScope = wantsOverduePlans ? readOverdueLessonPlanScope(searchParams) : undefined;
+  const wantsWeeklyPlans = activeTab === 'lessonList' && searchParams.has('weekOf');
+  const weeklyScope = wantsWeeklyPlans ? readWeeklyLessonPlanScope(searchParams) : undefined;
+  const classPlanScope = wantsOverduePlans && wantsWeeklyPlans ? undefined : overdueScope ?? weeklyScope;
+  const hasClassPlanLink = wantsOverduePlans || wantsWeeklyPlans;
+  const wantsClassLogs = activeTab === 'lessonLogHeatmap' && searchParams.has('standardId');
+  const linkedLogScope = wantsClassLogs ? readLessonPlanClassScope(searchParams) : undefined;
+  const classLogScope = linkedLogScope &&
+    linkedLogScope.academicYearId === currentYear?.id &&
+    linkedLogScope.academicMediumId === currentMedium?.id ? linkedLogScope : undefined;
+  const planYearId = classPlanScope?.academicYearId ?? currentYear?.id;
+  const isLessonLogTab = activeTab === 'lessonLogs' || activeTab === 'lessonLogHeatmap';
+  const logDateParam = searchParams.get('logDate');
+  const parsedLogDate = parseDateOnly(logDateParam);
+  const logDate = parsedLogDate && parsedLogDate.format('YYYY-MM-DD') === logDateParam
+    ? parsedLogDate
+    : dayjs().startOf('day');
+
+  const getWorkspaceHref = (tab: TabValue, nextLogDate?: Dayjs) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (tab === 'dailyTimeline') params.delete('view');
+    else params.set('view', tab);
+    if (nextLogDate) params.set('logDate', nextLogDate.format('YYYY-MM-DD'));
+    const query = params.toString();
+    const path = academicPaths.curriculum.lessonPlan;
+    return query ? `${path}?${query}` : path;
+  };
+
+  const setActiveTab = (tab: TabValue) => router.push(getWorkspaceHref(tab), { scroll: false });
+  const clearClassPlanFilter = () => router.push(`${academicPaths.curriculum.lessonPlan}?view=lessonList`, { scroll: false });
+  const clearClassLogFilter = () => router.push(`${academicPaths.curriculum.lessonPlan}?view=lessonLogHeatmap&logDate=${logDate.format('YYYY-MM-DD')}`, { scroll: false });
   const activeTabQueries = getLessonPlanTabQueryState(activeTab);
   const [reviewStatusFilter, setReviewStatusFilter] = useState<ReviewStatusFilter>('pending');
   const [reviewCriteria, setReviewCriteria] = useState(initialReviewWorkspaceCriteria);
@@ -484,7 +521,10 @@ const LessonPlanScreen = () => {
   const [toDate, setToDate] = useState<Dayjs | null>(null);
   const [quickFilter, setQuickFilter] = useState<string | null>(null);
 
-  const workspace = useLessonPlanWorkspace({
+  const workspace = useLessonPlanWorkspace(classPlanScope ? {
+    ...classPlanScope, view: 'lessonList', overdueOnly: wantsOverduePlans || undefined,
+    uiCriteria: JSON.stringify({ todayIso, weekStartIso }),
+  } : {
     academicYearId: currentYear?.id,
     academicMediumId: currentMedium?.id,
     teacherId: !canReviewSubmissions && currentTeacherId ? currentTeacherId : undefined,
@@ -496,9 +536,12 @@ const LessonPlanScreen = () => {
       planStatusFilter, diaryStatusFilter, approvalStatusFilter, fromDate: fromDate?.format('YYYY-MM-DD'),
       toDate: toDate?.format('YYYY-MM-DD'), quickFilter, todayIso, weekStartIso,
     }),
-  }, !shouldSkipLessonPlanListQuery(activeTab, { academicYearId: currentYear?.id, academicMediumId: currentMedium?.id }));
+  }, hasClassPlanLink ? Boolean(classPlanScope) :
+    !shouldSkipLessonPlanListQuery(activeTab, { academicYearId: currentYear?.id, academicMediumId: currentMedium?.id }));
   const isPlansLoading = workspace.isLoading;
   const isPlansFetching = workspace.isFetching;
+  const linkedClassName = classPlanScope ? workspace.summary?.options?.classes?.[0] : undefined;
+  const classPlanLabel = weeklyScope ? `Week of ${formatDateOnly(weeklyScope.weekOf, 'D MMM YYYY')}` : 'Overdue lesson plans';
   const tabLoadingState = getLessonPlanTabLoadingState({
     timeline: { isLoading: isTimelineLoading, isFetching: isTimelineFetching },
     lessonPlans: { isLoading: isPlansLoading, isFetching: isPlansFetching },
@@ -936,7 +979,7 @@ const LessonPlanScreen = () => {
   const handleSaveLesson = useCallback(
     async (form: LessonFormState, submitAfterSave: boolean) => {
       const missingFields = [
-        !currentYear?.id && 'academic year',
+        !planYearId && 'academic year',
         !form.teacherId && 'teacher',
         !form.standardId && 'class',
         !form.divisionId && 'division',
@@ -963,7 +1006,7 @@ const LessonPlanScreen = () => {
       };
 
       const createPayload = {
-        academicYearId: currentYear?.id,
+        academicYearId: planYearId,
         // Teachers must submit their HR employee ID, never the identity-user ID
         // or a stale value retained by the modal form.
         teacherId: !canReviewSubmissions && currentTeacherId ? currentTeacherId : form.teacherId,
@@ -1010,7 +1053,7 @@ const LessonPlanScreen = () => {
     [
       createLessonPlan,
       canReviewSubmissions,
-      currentYear?.id,
+      planYearId,
       currentTeacherId,
       updateLessonPlan,
       submitLessonPlan,
@@ -1625,12 +1668,14 @@ const LessonPlanScreen = () => {
           <LessonPlanNavigationTabs
             value={activeTab}
             idPrefix={tabIds}
+            canView={canView}
+            canViewHeatmap={canViewHeatmap}
             canReviewSubmissions={canReviewSubmissions}
             pendingReviewCount={pendingReviewCount}
-            onChange={setActiveTab}
+            getHref={getWorkspaceHref}
           />
 
-          <TeachingKpiCards
+          {!isLessonLogTab && !hasClassPlanLink && <TeachingKpiCards
             lessonPlans={lessonPlans}
             diaryEntries={diaryEntries}
             counts={workspace.summary?.quickCounts}
@@ -1651,7 +1696,7 @@ const LessonPlanScreen = () => {
                 setActiveTab('lessonList');
               }
             }}
-          />
+          />}
         </Paper>
       </Box>
 
@@ -1667,7 +1712,7 @@ const LessonPlanScreen = () => {
             flexDirection: 'column',
             minHeight: 0,
             minWidth: 0,
-            overflow: { md: activeTab === 'dailyTimeline' ? 'auto' : 'hidden' },
+            overflow: { md: activeTab === 'dailyTimeline' || activeTab === 'lessonLogs' ? 'auto' : 'hidden' },
           }}
         >
           {activeTab === 'dailyTimeline' && (
@@ -1746,7 +1791,18 @@ const LessonPlanScreen = () => {
             />
           )}
 
-          {activeTab === 'lessonList' && quickFilter && (
+          {hasClassPlanLink && (
+            <Box sx={{ px: 1, pb: 1 }}>
+              <Chip
+                label={linkedClassName ? `${classPlanLabel} · ${linkedClassName}` : classPlanLabel}
+                size="small"
+                aria-label={wantsOverduePlans ? 'Clear overdue lesson plan filter' : 'Clear weekly lesson plan filter'}
+                onDelete={clearClassPlanFilter}
+              />
+            </Box>
+          )}
+
+          {activeTab === 'lessonList' && !hasClassPlanLink && quickFilter && (
             <Box sx={{ px: 1, pb: 1 }}>
               <Chip
                 label={QUICK_FILTER_LABELS[quickFilter]}
@@ -1756,7 +1812,9 @@ const LessonPlanScreen = () => {
             </Box>
           )}
 
-          {activeTab === 'lessonList' && (
+          {hasClassPlanLink && !classPlanScope && <Alert severity="error">This lesson plan link has an invalid academic scope or date.</Alert>}
+
+          {activeTab === 'lessonList' && (!hasClassPlanLink || classPlanScope) && (
             <CustomizableTable
               {...workspace.tableProps}
               wrapperProps={{ sx: { flex: 1, minHeight: 0, overflow: 'hidden' } }}
@@ -1766,7 +1824,8 @@ const LessonPlanScreen = () => {
               data={filteredPlans}
               columns={visibleLessonColumns}
               isLoading={tabLoadingState.lessonList}
-              noDataText="No lesson plans match the current filters. Try adjusting or clearing filters, or add a new lesson plan."
+              noDataText={wantsOverduePlans ? 'No overdue lesson plans match the current filters.' :
+                'No lesson plans match the current filters. Try adjusting or clearing filters, or add a new lesson plan.'}
             />
           )}
 
@@ -1781,6 +1840,38 @@ const LessonPlanScreen = () => {
               columns={visibleDiaryColumns}
               isLoading={tabLoadingState.teacherDiary}
               noDataText="No past or today lessons available for diary."
+            />
+          )}
+
+          {activeTab === 'lessonLogs' && (
+            <LessonLogsTab
+              key={`${currentYear?.id}:${currentMedium?.id}:${logDate.format('YYYY-MM-DD')}`}
+              academicYearId={currentYear?.id}
+              academicMediumId={currentMedium?.id}
+              selectedDate={logDate}
+              onDateChange={(day) => router.push(getWorkspaceHref('lessonLogs', day), { scroll: false })}
+              canAdd={canAdd}
+              navigate={router.push}
+            />
+          )}
+
+          {classLogScope && (
+            <Box sx={{ px: 1, pb: 1 }}>
+              <Chip label="Selected class" size="small" aria-label="Clear lesson log class filter" onDelete={clearClassLogFilter} />
+            </Box>
+          )}
+
+          {wantsClassLogs && !linkedLogScope && <Alert severity="error">This lesson log link has an invalid academic scope.</Alert>}
+
+          {activeTab === 'lessonLogHeatmap' && (!wantsClassLogs || linkedLogScope) && (
+            <LessonLogHeatmapTab
+              academicYearId={currentYear?.id}
+              academicMediumId={currentMedium?.id}
+              standardId={classLogScope?.standardId}
+              divisionId={classLogScope?.divisionId}
+              selectedDate={logDate}
+              onDateChange={(day) => router.push(getWorkspaceHref('lessonLogHeatmap', day), { scroll: false })}
+              canView={canView && canViewHeatmap}
             />
           )}
 
@@ -1808,7 +1899,7 @@ const LessonPlanScreen = () => {
           )}
         </Box>
         {LESSON_PLAN_TABS.filter(({ value }) =>
-          value !== activeTab && (value !== 'reviewQueue' || canReviewSubmissions)
+          value !== activeTab && canShowLessonPlanTab(value, canView, canReviewSubmissions, canViewHeatmap)
         ).map(({ value }) => (
           <Box
             key={value}
@@ -1829,7 +1920,7 @@ const LessonPlanScreen = () => {
           'new-lesson-plan'
         }
         open={lessonModalOpen}
-        academicYearId={currentYear?.id}
+        academicYearId={planYearId}
         editData={editPlan}
         prefillDate={prefillDate}
         timelinePrefill={timelinePrefill}

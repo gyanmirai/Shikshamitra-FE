@@ -62,6 +62,7 @@ const permissions = [
   'HR.PayrollManagement.Settings.SalaryTemplates.Add',
 ].flatMap((name) => [name, `${name}.View`, `${name}.Add`, `${name}.Edit`]);
 permissions.push(
+  'HR.PayrollManagement.RunPayroll.Adjustments',
   'HR.PayrollManagement.RunPayroll.Lock',
   'HR.PayrollManagement.RunPayroll.ViewAudit'
 );
@@ -91,6 +92,7 @@ async function mockPayroll(
     zeroTaxRange?: boolean;
     missingPfBasis?: boolean;
     pendingReview?: boolean;
+    withAdjustment?: boolean;
     esiEnabled?: boolean;
     denyCalculation?: boolean;
     academicYearResponse?: Promise<void>;
@@ -253,6 +255,9 @@ async function mockPayroll(
             ? [
                 {
                   employeeId: 'ready-staff',
+                  payrollAdjustments: options.withAdjustment
+                    ? [{ id: 'bonus', name: 'Bonus', amount: 100, isEarning: true, reason: 'Shift' }]
+                    : [],
                   employeeName: 'Ready Test Staff',
                   employeeIdentifier: 'READY001',
                   totalWorkingDays: 22,
@@ -458,8 +463,8 @@ test.describe('Payroll interface consistency', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await mockPayroll(page, { esiEnabled: true, denyCalculation: true });
     await page.goto(statutorySettings);
-    const school = page.getByRole('tabpanel', { name: 'School settings' });
-    await expect(school.getByRole('switch', { name: 'Calculate ESIC in ShikshaMitra' })).toBeDisabled();
+    const school = page.getByRole('tabpanel', { name: 'ESIC Setup' });
+    await expect(school.getByRole('radio', { name: 'Calculate in ShikshaMitra' })).toBeDisabled();
     await expect(school.getByLabel('Changes effective from')).toBeDisabled();
     await expect(school.getByLabel('ESIC registration number')).toBeDisabled();
     await expect(school.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
@@ -477,16 +482,16 @@ test.describe('Payroll interface consistency', () => {
       await page.setViewportSize({ width, height: 900 });
       await mockPayroll(page, { esiEnabled: true });
       await page.goto(statutorySettings);
-      const enabled = page.getByRole('switch', { name: 'Calculate ESIC in ShikshaMitra' });
+      const enabled = page.getByRole('radio', { name: 'Calculate in ShikshaMitra' });
       await expect(enabled).toHaveAccessibleDescription(
         'Automatically calculate contributions for eligible staff.'
       );
       await expect(enabled).toBeChecked();
-      await expect(
-        page.getByText(/Calculated automatically.*Employee 0\.75%.*School\s+3\.25%/)
-      ).toBeVisible();
+      await expect(page.getByText('Employee share 0.75%')).toBeVisible();
+      await expect(page.getByText('School share 3.25%')).toBeVisible();
       await expect(page.getByLabel('ESIC registration number')).toBeVisible();
-      await enabled.uncheck();
+      const external = page.getByRole('radio', { name: 'Handle externally' });
+      await external.check();
       await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible();
       await expect(page.getByLabel('ESIC registration number')).toHaveCount(0);
       const saved = page.waitForRequest(
@@ -502,10 +507,10 @@ test.describe('Payroll interface consistency', () => {
         eligibilityBasis: 'CLASSIFIED_EARNINGS',
         calculationBasis: 'CLASSIFIED_EARNINGS',
       });
-      await expect(page.getByText('Handled externally', { exact: true })).toBeVisible();
+      await expect(page.getByText('Unsaved changes', { exact: true })).toHaveCount(0);
       await page.reload();
       await expect(enabled).not.toBeChecked();
-      await expect(page.getByText('Handled externally', { exact: true })).toBeVisible();
+      await expect(external).toBeChecked();
       await expectCompactActions(page);
     });
   }
@@ -677,6 +682,94 @@ test.describe('Payroll interface consistency', () => {
       });
     }
   }
+
+  test('payroll adjustments reject sub-paise amounts and preserve the corrected value', async ({
+    page,
+  }) => {
+    await mockPayroll(page, { missingPfBasis: true });
+    const writes: unknown[] = [];
+    await page.route('**/payroll/run/adjustments', async (route) => {
+      writes.push(route.request().postDataJSON());
+      await route.fulfill({ json: { id: 'adjustment' } });
+    });
+    await page.goto('/hr/payroll/run-payroll?month=2026-10&previewRunId=ui-preview');
+    await page
+      .getByRole('row', { name: /Ready Test Staff/ })
+      .getByRole('button', { name: 'View', exact: true })
+      .click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByLabel('Name', { exact: true }).fill('Bonus');
+    await drawer.getByLabel('Reason').fill('Extra shift');
+    const amount = drawer.getByLabel(/^Amount/);
+    const add = drawer.getByRole('button', { name: 'Add adjustment' });
+    for (const invalid of ['0.001', '10.123', '-50']) {
+      await amount.fill(invalid);
+      await add.click();
+      await expect(drawer.getByText(/Enter a positive amount/)).toBeVisible();
+      expect(writes).toHaveLength(0);
+    }
+    await amount.fill('1234.56');
+    await add.click();
+    await expect
+      .poll(() => writes)
+      .toEqual([
+        expect.objectContaining({
+          employeeId: 'ready-staff',
+          amount: 1234.56,
+          name: 'Bonus',
+          reason: 'Extra shift',
+        }),
+      ]);
+  });
+
+  test('an interrupted payroll lock checks its receipt and retries the exact request', async ({
+    page,
+  }) => {
+    await mockPayroll(page, { missingPfBasis: true });
+    const writes: { operationId: string; employeeIds: string[] }[] = [];
+    const lookups: string[] = [];
+    await page.route('**/payroll/run', async (route) => {
+      writes.push(route.request().postDataJSON());
+      if (writes.length === 1) await route.fulfill({ status: 503, json: {} });
+      else await route.fulfill({ json: { employeesProcessed: 1, employeesFailed: 0 } });
+    });
+    await page.route('**/payroll/run/locks/*', async (route) => {
+      lookups.push(new URL(route.request().url()).pathname);
+      await route.fulfill({ status: 404, json: {} });
+    });
+    await page.goto('/hr/payroll/run-payroll?month=2026-10&previewRunId=ui-preview');
+    const ready = page.getByRole('checkbox', { name: 'Select payroll for Ready Test Staff' });
+    await ready.check();
+    await page.getByRole('button', { name: 'Lock Reviewed', exact: true }).click();
+    await page.getByRole('button', { name: 'Yes, lock reviewed' }).click();
+    await page.getByRole('button', { name: 'Dismiss error' }).click();
+    const retry = page.getByRole('button', { name: 'Retry same lock' });
+    await expect(retry).toBeEnabled();
+    expect(writes).toHaveLength(1);
+    expect(writes[0].employeeIds).toEqual(['ready-staff']);
+    expect(lookups).toEqual([
+      expect.stringContaining(`/payroll/run/locks/${writes[0].operationId}`),
+    ]);
+    await ready.uncheck();
+    await retry.click();
+    await expect(retry).toBeHidden();
+    expect(writes).toEqual([writes[0], writes[0]]);
+  });
+
+  test('an adjusted row blocks Unmark without blocking lock or other reviews', async ({ page }) => {
+    await mockPayroll(page, { missingPfBasis: true, withAdjustment: true });
+    await page.goto('/hr/payroll/run-payroll?month=2026-10&previewRunId=ui-preview');
+    const adjusted = page.getByRole('checkbox', { name: 'Select payroll for Ready Test Staff' });
+    const unmark = page.getByRole('button', { name: 'Unmark', exact: true });
+    await adjusted.check();
+    await expect(unmark).toBeDisabled();
+    await expect(page.getByText(/Deselect rows with payroll adjustments/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Lock Reviewed', exact: true })).toBeEnabled();
+    await page.getByRole('checkbox', { name: 'Select payroll for PF Test Staff' }).check();
+    await expect(unmark).toBeDisabled();
+    await adjusted.uncheck();
+    await expect(unmark).toBeEnabled();
+  });
 
   test('missing PF basis stays critical and fully readable in a narrow staff drawer', async ({
     page,

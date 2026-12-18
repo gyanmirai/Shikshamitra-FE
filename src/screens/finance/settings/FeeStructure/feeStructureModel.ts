@@ -235,10 +235,10 @@ export const amountError = (value: number | string | null | undefined) => {
   if (typeof value === 'string' && !value.trim()) return 'Enter the total fee for this Fee Head.';
   const amount = Number(value);
   return !Number.isFinite(amount) ||
-    amount < 0 ||
+    amount <= 0 ||
     amount > 9999999999.99 ||
     (typeof value === 'string' && !/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value.trim())) ||
     Math.abs(amount * 100 - Math.round(amount * 100)) > 0.0001
-    ? 'Enter an amount from 0 to 9,999,999,999.99 with up to 2 decimal places.'
+    ? 'Enter an amount greater than zero and at most 9,999,999,999.99, with up to 2 decimal places.'
     : '';
 };

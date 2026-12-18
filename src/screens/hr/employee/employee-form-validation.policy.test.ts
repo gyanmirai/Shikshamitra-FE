@@ -70,7 +70,7 @@ describe('staff form contract validation', () => {
       personalInformationValidationSchema.validateAt('photo', {
         photo: `data:image/png;base64,${'a'.repeat(4 * 1024 * 1024 + 8)}`,
       })
-    ).rejects.toThrow('Photo size must be less than 3MB');
+    ).rejects.toThrow('Choose a photo of 3 MB or less');
   });
 
   it('still requires a profile photo for new staff', async () => {
@@ -94,7 +94,7 @@ describe('staff form contract validation', () => {
       getPersonalInformationValidationSchema({ requirePhoto: false }).validateAt('photo', {
         photo: `data:image/png;base64,${'a'.repeat(4 * 1024 * 1024 + 8)}`,
       })
-    ).rejects.toThrow('Photo size must be less than 3MB');
+    ).rejects.toThrow('Choose a photo of 3 MB or less');
   });
 
   it('compares primary and secondary mobile after normalization', async () => {
@@ -103,7 +103,7 @@ describe('staff form contract validation', () => {
         mobileNo: '9876543210',
         secondaryMobileNo: '+91 9876543210',
       })
-    ).rejects.toThrow('Secondary Contact No. cannot be same as primary contact no.');
+    ).rejects.toThrow('Enter a different mobile number or leave the secondary number blank');
   });
 
   it('allows date of joining up to one year in the future', async () => {
@@ -117,7 +117,7 @@ describe('staff form contract validation', () => {
       personalInformationValidationSchema.validateAt('dateOfJoining', {
         dateOfJoining: dayjs().add(1, 'year').add(1, 'day'),
       })
-    ).rejects.toThrow('Date of Joining cannot be more than 1 year in the future');
+    ).rejects.toThrow('Date of joining cannot be more than 1 year in the future');
   });
 
   it('keeps pincode as a string so leading zeroes remain valid', async () => {

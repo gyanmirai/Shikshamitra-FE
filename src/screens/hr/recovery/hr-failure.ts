@@ -1,3 +1,4 @@
+import { containsCredential } from 'src/utils/contains-credential';
 import { salaryPreviewError } from 'src/utils/salary-preview-error';
 
 /** User-facing HR recovery contract. Never keep request bodies, files or raw exceptions here. */
@@ -12,7 +13,7 @@ export type HrSetup =
   | 'staffPayroll'
   | 'attendance';
 export type HrFailure = {
-  kind?: 'salaryPreview';
+  kind?: 'salaryPreview' | 'unconfirmed';
   title: string;
   message: string;
   guidance: string;
@@ -44,7 +45,8 @@ export function safeHrText(value: unknown): string | undefined {
     !text ||
     text.length > 700 ||
     generic.test(text) ||
-    /(?:stack\s*trace|\bat\s+[\w.]+\([^)]*\)|(?:System|Microsoft|Npgsql|SqlClient|ShikshaMitra)\.[A-Z]\w*|exception\b|sqlstate|connection\s*string|access[_ -]?token|bearer\s|password\s*[:=]|[A-Z]:\\|\/home\/|https?:\/\/)/i.test(
+    containsCredential(text) ||
+    /(?:stack\s*trace|\bat\s+[\w.]+\([^)]*\)|(?:System|Microsoft|Npgsql|SqlClient|ShikshaMitra)\.[A-Z]\w*|exception\b|sqlstate|connection\s*string|[A-Z]:\\|\/home\/|https?:\/\/)/i.test(
       text
     )
   )
@@ -132,6 +134,39 @@ const known: Record<string, { message: string; setup?: HrSetup }> = {
     message:
       'This manager still has active direct reports. Reassign those staff before changing the manager’s status.',
   },
+  'HR:Reports:TemplateConflict': {
+    message: 'This template changed. Reload the latest version before saving or generating.',
+  },
+  'HR:Reports:ResultExpired': {
+    message: 'This result expired. Generate a new report to capture current data.',
+  },
+  'HR:Reports:RunTransitionInvalid': {
+    message: 'This report changed state. Reload it before trying that action again.',
+  },
+  'HR:Reports:PopulationTooLarge': {
+    message: 'The report exceeds 500,000 source rows. Narrow the period or staff selection.',
+  },
+  'HR:Payroll:030022': {
+    message: 'Enter a name for the payroll adjustment.',
+  },
+  'HR:Payroll:030023': {
+    message: 'Enter an adjustment amount greater than zero.',
+  },
+  'HR:Payroll:030024': {
+    message: 'Enter a reason for the payroll adjustment.',
+  },
+  'HR:Payroll:030025': {
+    message: 'This adjustment is no longer available. Refresh payroll to check the latest adjustments.',
+  },
+  'HR:Payroll:030027': {
+    message: 'Adjustments require a reviewed, unlocked payroll row. Check the row status.',
+  },
+  'HR:Payroll:030028': {
+    message: 'Remove payroll adjustments from this row before removing its review.',
+  },
+  'HR:Payroll:030034': {
+    message: 'System-generated adjustments cannot be edited or removed.',
+  },
   'HR:Payroll:030039': {
     message: 'The statutory establishment setup is not ready.',
     setup: 'statutory',
@@ -193,7 +228,7 @@ const record = (value: unknown): Record<string, any> =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, any>) : {};
 
 const fieldName = (value: unknown) =>
-  typeof value === 'string' && /^[\w.[\]]{1,100}$/.test(value)
+  typeof value === 'string' && /^(?:\$\.)?[\w.[\]]{1,100}$/.test(value)
     ? value
         .replace(/^\$\.?/, '')
         .replace(/([a-z])([A-Z])/g, '$1 $2')
@@ -205,7 +240,10 @@ export function normalizeHrFailure(error: unknown): HrFailure {
   const body = record(outer.response?.data ?? outer.data ?? error);
   const business = record(body.error);
   const code = body.errorCode ?? business.code ?? body.code;
-  const status = outer.status ?? body.status;
+  const rawStatus = outer.status ?? outer.response?.status ?? body.status;
+  const status = typeof rawStatus === 'string' && /^\d{3}$/.test(rawStatus)
+    ? Number(rawStatus)
+    : rawStatus;
   const fields: HrFailure['fields'] = [];
   const add = (name: unknown, message: unknown) => {
     const text = safeHrText(message);
@@ -244,6 +282,7 @@ export function normalizeHrFailure(error: unknown): HrFailure {
     Number(status) >= 500
   )
     return {
+      kind: 'unconfirmed',
       title: 'Request Could Not Be Confirmed',
       fields: [],
       message: 'The request did not finish with a confirmed result.',
@@ -267,12 +306,15 @@ export function normalizeHrFailure(error: unknown): HrFailure {
   const message =
     preview?.message ??
     fields[0]?.message ??
+    safeHrText(business.data?.errors) ??
+    safeHrText(body.data?.errors) ??
     safeHrText(business.data?.Reason) ??
     safeHrText(body.data?.Reason) ??
     safeHrText(business.data?.Message) ??
     safeHrText(body.data?.Message) ??
     safeHrText(business.data?.message) ??
     safeHrText(business.data?.detail) ??
+    (typeof code === 'string' && code.startsWith('HR:Reports:') ? mapped?.message : undefined) ??
     safeHrText(body.detail) ??
     safeHrText(business.message) ??
     safeHrText(body.message) ??

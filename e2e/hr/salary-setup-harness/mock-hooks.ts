@@ -179,9 +179,14 @@ const catalog = {
     { componentId: 'professional-tax', name: 'Professional Tax', lineKind: 'DEDUCTION' },
   ],
 };
+const failTemplateReload = new URLSearchParams(window.location.search).has('failTemplateReload');
+
 export const useGetSalaryTemplateQuery = () => ({
   data: salaryTemplate,
-  refetch: async () => ({ data: salaryTemplate }),
+  refetch: async () => ({
+    data: salaryTemplate,
+    error: failTemplateReload ? { status: 503 } : undefined,
+  }),
 });
 export const useGetSalaryTemplateVersionsQuery = () => ({ data: { items: [] } });
 export const useGetSalaryTemplateComponentCatalogQuery = () => ({
@@ -192,7 +197,15 @@ export const useCreateSalaryTemplateMutation = () => [
   () => ({ unwrap: async () => salaryTemplate }),
   {},
 ];
-export const useUpdateSalaryTemplateMutation = useCreateSalaryTemplateMutation;
+export const useUpdateSalaryTemplateMutation = () => [
+  () => ({
+    unwrap: async () => {
+      if (failTemplateReload) throw Object.assign(new Error('Conflict'), { status: 409 });
+      return salaryTemplate;
+    },
+  }),
+  {},
+];
 function templatePreview(input: {
   monthlyAmount: number;
   salaryBasis: 'GROSS' | 'EMPLOYER_COST';

@@ -5,7 +5,12 @@ import { boardType, classType, divisionType, instituteSetupType } from 'src/redu
 import { roomFormData } from './room-contracts';
 import { instituteSetupApi } from '../instituteSetupApi';
 
-import type { RoomPage, RoomSaveInput, RoomListParams } from './room-contracts';
+import type {
+  RoomPage,
+  RoomSaveInput,
+  RoomListParams,
+  ReorderFloorRoomsInput,
+} from './room-contracts';
 
 export type RoomFeature = { id: string; name: string };
 
@@ -55,6 +60,14 @@ export const roomsApi = instituteSetupApi.injectEndpoints({
         params: params || undefined,
       }),
       providesTags: [instituteSetupType.rooms],
+    }),
+    reorderFloorRooms: builder.mutation<void, ReorderFloorRoomsInput>({
+      query: ({ buildingId, floorId, ...body }) => ({
+        url: `/institute-setup/rooms/buildings/${buildingId}/floors/${floorId}/order`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: (_result, error) => (error ? [] : [instituteSetupType.rooms]),
     }),
 
     addRoom: builder.mutation<IRoom, RoomSaveInput>({
@@ -122,6 +135,7 @@ export const {
   useDeleteRoomFeatureMutation,
   useGetRoomsQuery,
   useLazyGetRoomsQuery,
+  useReorderFloorRoomsMutation,
   useAddRoomMutation,
   useGetRoomByIdQuery,
   useUpdateRoomMutation,

@@ -33,6 +33,8 @@ describe('ESIC salary-preview recovery', () => {
   });
   it.each([
     'Bearer synthetic-value',
+    'refresh_token=synthetic-value',
+    'X-Api-Key: synthetic-value',
     'https://example.invalid/private',
     'HRA\ninternal',
     'x'.repeat(101),

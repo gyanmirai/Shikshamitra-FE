@@ -14,6 +14,7 @@ import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { TimePicker, renderTimeViewClock } from '@mui/x-date-pickers';
+import { normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
@@ -301,6 +302,7 @@ export const AttendanceImportDetail = ({
   const [saveAttendanceImportRows] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useSaveAttendanceImportRowsMutation,
+    popupConfig: { error: false },
   });
 
   // API call 2: fetch detail by id
@@ -351,7 +353,7 @@ export const AttendanceImportDetail = ({
 
   // Incoming/background requests must not replace a draft or its open editor.
   React.useEffect(() => {
-    if (rowsData?.items) {
+    if (!rowsError && rowsData?.items) {
       receiveRows(
         rowsData.items.map((r: any) => ({
           ...r,
@@ -361,7 +363,7 @@ export const AttendanceImportDetail = ({
         rowsData.totalCount || 0
       );
     }
-  }, [rowsData, receiveRows]);
+  }, [rowsData, rowsError, receiveRows]);
 
   const handleSubmitAttendance = async () => {
     if (isReadOnly || draft.isSaving || rowsLoading || rowsFetching) return;
@@ -393,16 +395,25 @@ export const AttendanceImportDetail = ({
         entries,
       }).unwrap();
       draft.markSaved(submitReadyRows);
-      const refreshed = await refetchImportRows?.();
-      if (refreshed?.data?.items) {
-        draft.receiveSavedRows(
-          refreshed.data.items.map((row: any) => ({
-            ...row,
-            attendanceStatus: mapImportRowStatusToUi(row.statusCode, row.status),
-          })),
-          refreshed.data.totalCount || 0
-        );
+      let refreshed;
+      try {
+        refreshed = await refetchImportRows?.();
+      } catch {
+        // The write succeeded. Keep its acknowledged values if the read fails.
       }
+      if (refreshed?.isError || refreshed?.error || !refreshed?.data?.items) {
+        shikshaMitraToast.warning({
+          message: 'Attendance was saved, but the latest rows could not be loaded. Refresh before making more changes.',
+        });
+        return;
+      }
+      draft.receiveSavedRows(
+        refreshed.data.items.map((row: any) => ({
+          ...row,
+          attendanceStatus: mapImportRowStatusToUi(row.statusCode, row.status),
+        })),
+        refreshed.data.totalCount || 0
+      );
       const unresolvedCount = nonPendingRows.length - submitReadyRows.length;
       shikshaMitraToast.success({
         message:
@@ -410,11 +421,8 @@ export const AttendanceImportDetail = ({
             ? `Attendance saved for ${submitReadyRows.length} staff members. Skipped ${unresolvedCount} unresolved row(s).`
             : `Attendance saved successfully for ${submitReadyRows.length} staff members.`,
       });
-    } catch (error: any) {
-      console.error('Failed to save attendance:', error);
-      shikshaMitraToast.error({
-        message: `Failed to save attendance: ${error?.data?.error?.message || 'Unknown error'}`,
-      });
+    } catch (error) {
+      shikshaMitraToast.error({ message: normalizeHrFailure(error).message });
     } finally {
       draft.endSave();
     }

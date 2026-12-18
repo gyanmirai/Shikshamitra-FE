@@ -1,88 +1,67 @@
 import { useFormikContext } from 'formik';
 import { GlobalIcons } from 'src/utils/icons';
 import { Editor } from 'src/components/editor';
-import FileUploader from 'src/components/custom-upload';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { Checkbox, FormControlLabel, Stack, TextField, Typography } from '@mui/material';
+import ShakingTextField from 'src/components/shaking-text-field';
+import { Grid, FormControl, FormHelperText, FormLabel } from '@mui/material';
 
-import ChannelFormats from './ChannelFormats';
+import { AnnouncementAttachments } from './AnnouncementAttachments';
 
 import type { ISchoolWiseAnnouncement } from '../../type';
 
-export default function MessageSection({ academicYearId }: { academicYearId?: string }) {
-  const { values, errors, touched, setFieldValue, setFieldTouched, isSubmitting } =
+export default function MessageSection() {
+  const { values, errors, touched, setFieldValue, setFieldTouched, isSubmitting, submitCount } =
     useFormikContext<ISchoolWiseAnnouncement>();
-  const canAcknowledge = values.notification_preferences.includes('In-App');
-  const file = Array.isArray(values.attachment) ? values.attachment[0] : values.attachment;
+  const messageError = touched.description || submitCount > 0 ? errors.description : undefined;
 
   return (
     <FormSectionCard
       title="Message"
       icon={GlobalIcons.doc}
-      descriptionTooltip="Write the shared message, then customize and preview each selected channel."
+      descriptionTooltip="Write the shared message for the selected delivery channels."
     >
-      <Stack spacing={2}>
-        <Stack spacing={1}>
-          <Typography variant="body2" fontWeight={600}>
-            Message
-          </Typography>
-          <Editor
-            editable={!isSubmitting}
-            value={values.description}
-            onChange={(value) => setFieldValue('description', value)}
-            placeholder="Write the announcement"
-            editorProps={{
-              attributes: {
-                role: 'textbox',
-                'aria-label': 'Announcement message',
-                'aria-multiline': 'true',
-              },
-            }}
-          />
-          {touched.description && errors.description && (
-            <Typography color="error" variant="caption">
-              {errors.description}
-            </Typography>
-          )}
-        </Stack>
-        <FileUploader
-          value={
-            file instanceof File
-              ? file
-              : file
-                ? { name: values.attachments?.[0]?.name ?? 'Attachment', url: file, filePath: file }
-                : undefined
-          }
-          multiple={false}
-          disabled={isSubmitting}
-          maxFileSizeMb={5}
-          onChange={(value) => setFieldValue('attachment', value ?? null)}
-          primaryText="Add an attachment"
-          secondaryText="Maximum file size is 5 MB"
-        />
-        <TextField
-          fullWidth
-          size="small"
-          label="Action link"
-          name="link"
-          value={values.link}
-          onChange={(event) => setFieldValue('link', event.target.value)}
-          onBlur={() => setFieldTouched('link', true)}
-          error={Boolean(touched.link && errors.link)}
-          helperText={touched.link ? errors.link : undefined}
-        />
-        <FormControlLabel
-          control={
-            <Checkbox
-              checked={values.isAllowAcknoledgement && canAcknowledge}
-              onChange={(event) => setFieldValue('isAllowAcknoledgement', event.target.checked)}
-            />
-          }
-          disabled={!canAcknowledge}
-          label="Require acknowledgement"
-        />
-        <ChannelFormats academicYearId={academicYearId} />
-      </Stack>
+      <Grid container spacing={2}>
+        <Grid size={12}>
+          <ShakingTextField error={Boolean(messageError)}>
+            <FormControl
+              required
+              fullWidth
+              error={Boolean(messageError)}
+              data-announcement-invalid={Boolean(messageError)}
+              tabIndex={messageError ? -1 : undefined}
+              onBlur={() => setFieldTouched('description', true)}
+            >
+              <FormLabel id="announcement-message-label" sx={{ mb: 1 }}>
+                Message
+              </FormLabel>
+              <Editor
+                editable={!isSubmitting}
+                error={Boolean(messageError)}
+                value={values.description}
+                onChange={(value) => setFieldValue('description', value)}
+                placeholder="Write the announcement"
+                sx={{ minHeight: 128, '& .tiptap': { minHeight: 80 } }}
+                editorProps={{
+                  attributes: {
+                    role: 'textbox',
+                    'aria-label': 'Announcement message',
+                    'aria-multiline': 'true',
+                    'aria-required': 'true',
+                    'aria-invalid': String(Boolean(messageError)),
+                    ...(messageError ? { 'aria-describedby': 'announcement-message-error' } : {}),
+                  },
+                }}
+              />
+              {messageError && (
+                <FormHelperText id="announcement-message-error">{messageError}</FormHelperText>
+              )}
+            </FormControl>
+          </ShakingTextField>
+        </Grid>
+        <Grid size={12}>
+          <AnnouncementAttachments />
+        </Grid>
+      </Grid>
     </FormSectionCard>
   );
 }

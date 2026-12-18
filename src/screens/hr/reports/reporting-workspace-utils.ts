@@ -5,7 +5,7 @@ import type {
   ReportConditionGroup,
 } from 'src/redux/hr/hrReportingWorkspaceApi';
 
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
+import { normalizeHrFailure } from '../recovery/hr-failure';
 
 export const isMonthlyRegister = (design: ReportDesign) =>
   design.layout === 'attendanceMatrix' || design.dataSource === 'payroll_register';
@@ -71,39 +71,8 @@ export const emptyReportDesign = (dataset: ReportDataset): ReportDesign => ({
   paperSize: 'A4',
   orientation: 'landscape',
 });
-export const reportError = (error: unknown) => {
-  const e = error as {
-    status?: string | number;
-    data?: {
-      data?: { errors?: string };
-      error?: { message?: string; details?: string; data?: { errors?: string } };
-    };
-    message?: string;
-  };
-  if (e?.status === 'FETCH_ERROR' || e?.status === 'TIMEOUT_ERROR')
-    return 'The request could not be confirmed. Check your connection and try again.';
-  if (e?.status === 'PARSING_ERROR')
-    return 'The server response could not be read. Reload the page and try again.';
-  const problem = parseApiProblemDetail(error);
-  const messages: Record<string, string> = {
-    'HR:Reports:TemplateConflict':
-      'This template changed. Reload the latest version before saving or generating.',
-    'HR:Reports:ResultExpired':
-      'This result expired. Generate a new report to capture current data.',
-    'HR:Reports:RunTransitionInvalid':
-      'This report changed state. Reload it before trying that action again.',
-    'HR:Reports:PopulationTooLarge':
-      'The report exceeds 500,000 source rows. Narrow the period or staff selection.',
-  };
-  return (
-    e?.data?.data?.errors ||
-    e?.data?.error?.data?.errors ||
-    messages[problem.errorCode || ''] ||
-    (problem.detail !== 'Something went wrong' ? problem.detail : undefined) ||
-    e?.message ||
-    'The request failed. Try again.'
-  );
-};
+export const reportError = (error: unknown) => normalizeHrFailure(error).message;
+
 export const displayReportValue = (value: unknown, type: string, timezone = 'Asia/Kolkata') => {
   if (value === null || value === undefined) return 'Unavailable';
   if (type === 'money' && typeof value === 'number')

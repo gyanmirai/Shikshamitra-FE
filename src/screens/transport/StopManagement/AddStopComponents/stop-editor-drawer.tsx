@@ -1,58 +1,113 @@
+import type { RootState } from 'src/redux/store';
+
 import { useState } from 'react';
+import { useSelector } from 'react-redux';
+import { skipToken } from '@reduxjs/toolkit/query';
+import { hasGrantedPermission } from 'src/utils/permissions';
+import { transportPermissions } from 'src/constants/transport-menu';
+import { useGetStopSchoolOriginQuery } from 'src/redux/transport/vehicle-management/stop-management-api';
 
 import { useStopEditor } from './use-stop-editor';
 import StopInformation from './StopManagementForm';
+import { StopFareSection } from './stop-fare-section';
+import { googleStopMapsConfigured } from './google-stop-maps';
 import { TransportFormDrawer } from '../../components/transport-form-drawer';
+import ZoneAreaForm from '../../settings/Zone/Area Manage/Components/ZoneForm';
 
 import type { IStopData } from '../Components/type';
 
 export function StopEditorDrawer({
   stop,
+  stopName,
+  googlePlaceId,
+  manualLandmark,
   googleSearch = false,
   onClose,
   onSaved,
 }: {
   stop?: IStopData | null;
+  stopName?: string;
+  googlePlaceId?: string;
+  manualLandmark?: string;
   googleSearch?: boolean;
   onClose: () => void;
   onSaved?: (saved: IStopData) => void;
 }) {
   const [loadingLocation, setLoadingLocation] = useState(false);
-  const { form, mediumId } = useStopEditor({
+  const [zoneEditorMedium, setZoneEditorMedium] = useState<string>();
+  const tenantId = useSelector((state: RootState) => state.auth.sessionContext?.tenantId);
+  const canAddZone = useSelector((state: RootState) =>
+    hasGrantedPermission(
+      state.auth.permissions,
+      `${transportPermissions.settings.zoneAreaConfiguration}.Add`
+    )
+  );
+  const { form, mediumId, zones, pricing, pricingBlocked } = useStopEditor({
     stop,
+    stopName,
+    googlePlaceId,
+    manualLandmark,
     googleSearch,
     onSaved: (saved) => {
       onSaved?.(saved);
       onClose();
     },
   });
+  const schoolOrigin = useGetStopSchoolOriginQuery(
+    googleSearch && googleStopMapsConfigured && mediumId && tenantId
+      ? { academicMediumId: mediumId, tenantId }
+      : skipToken
+  );
 
   return (
-    <TransportFormDrawer
-      title={stop ? 'Edit Stop' : 'Add Stop'}
-      description="Save a pickup or drop location that can be reused across routes."
-      dirty={form.dirty}
-      busy={form.isSubmitting}
-      wide={googleSearch}
-      submitDisabled={!mediumId || loadingLocation}
-      onClose={onClose}
-      onSubmit={(event) => {
-        if (loadingLocation) {
-          event.preventDefault();
-          return;
-        }
-        form.handleSubmit(event);
-      }}
-    >
-      <StopInformation
-        formik={form}
-        previewLocation
-        googleLocation={
-          googleSearch
-            ? { existingPlaceId: stop?.googlePlaceId, onSelectionLoadingChange: setLoadingLocation }
-            : undefined
-        }
-      />
-    </TransportFormDrawer>
+    <>
+      <TransportFormDrawer
+        title={stop ? 'Edit Stop' : 'Add Stop'}
+        description="Save a pickup or drop location that can be reused across routes."
+        dirty={form.dirty}
+        busy={form.isSubmitting}
+        wide={googleSearch}
+        submitDisabled={!mediumId || loadingLocation || pricingBlocked}
+        onClose={onClose}
+        onSubmit={(event) => {
+          if (loadingLocation || pricingBlocked) {
+            event.preventDefault();
+            return;
+          }
+          form.handleSubmit(event);
+        }}
+      >
+        <StopInformation
+          formik={form}
+          zones={zones}
+          onAddZone={
+            canAddZone && mediumId && !form.isSubmitting
+              ? () => setZoneEditorMedium(mediumId)
+              : undefined
+          }
+          previewLocation
+          googleLocation={
+            googleSearch
+              ? {
+                  existingPlaceId: stop?.googlePlaceId ?? googlePlaceId,
+                  calculateInitialDistance: !stop && Boolean(googlePlaceId),
+                  onSelectionLoadingChange: setLoadingLocation,
+                  schoolOrigin: schoolOrigin.currentData,
+                  schoolOriginUnavailable: schoolOrigin.isError,
+                }
+              : undefined
+          }
+        />
+        {mediumId && (
+          <StopFareSection form={form} pricing={pricing} locationLoading={loadingLocation} />
+        )}
+      </TransportFormDrawer>
+      {canAddZone && zoneEditorMedium && zoneEditorMedium === mediumId && (
+        <ZoneAreaForm
+          academicMediumId={zoneEditorMedium}
+          onClose={() => setZoneEditorMedium(undefined)}
+        />
+      )}
+    </>
   );
 }

@@ -28,6 +28,7 @@ export interface TeacherDiaryReadDto {
 
 export interface LessonWorkspaceInput {
   academicYearId?: string; academicMediumId?: string; teacherId?: string;
+  boardId?: string; standardId?: string; divisionId?: string; overdueOnly?: boolean; weekOf?: string;
   view: string; status?: number; uiCriteria?: string; searchTerm?: string;
   searchColumns?: string[]; filters?: string; sorts?: string;
   skipCount: number; maxResultCount: number;

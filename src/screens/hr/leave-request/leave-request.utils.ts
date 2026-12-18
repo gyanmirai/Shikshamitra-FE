@@ -18,6 +18,20 @@ export const SELF_EMPLOYEE_ID = 'self';
 export const SELF_OPTION = { id: SELF_EMPLOYEE_ID, label: 'Self' } as const;
 export const APPLY_LEAVE_ROW_ACTION_LABELS = ['View', 'Cancel'] as const;
 
+export type HalfDayLeaveSession = 1 | 2;
+
+export const HALF_DAY_SESSION_OPTIONS: { id: HalfDayLeaveSession; name: string }[] = [
+  { id: 1, name: 'Morning' },
+  { id: 2, name: 'Afternoon' },
+];
+
+export function getLeaveRequestSessionLabel(halfDay?: boolean, session?: number | null): string {
+  if (!halfDay) return 'Full day';
+
+  const sessionName = HALF_DAY_SESSION_OPTIONS.find(({ id }) => id === session)?.name;
+  return `Half day (${sessionName ?? 'session unspecified'})`;
+}
+
 export type LeaveCenterContext = 'hr' | 'self';
 export type LeaveCenterTab = 'my-requests' | 'approvals' | 'balance';
 export type LeaveAttachmentMode = 'hr' | 'self';
@@ -78,6 +92,7 @@ export interface LeaveRequestFormValuesForPayload {
   startDate: dayjs.Dayjs | null;
   endDate: dayjs.Dayjs | null;
   halfDay: boolean;
+  halfDaySession?: HalfDayLeaveSession | null;
   reason: string;
   docs: unknown;
 }
@@ -307,7 +322,10 @@ export function buildCreateLeaveRequestFormData(
   formData.append('startDate', formatLeaveCalendarDateForPayload(values.startDate));
   formData.append('endDate', formatLeaveCalendarDateForPayload(values.endDate));
   formData.append('halfDay', String(values.halfDay));
-  formData.append('reason', values.reason);
+  if (values.halfDay && values.halfDaySession != null) {
+    formData.append('halfDaySession', String(values.halfDaySession));
+  }
+  formData.append('reason', values.reason.trim());
 
   const docs = values.docs as any;
   if (docs instanceof File) {

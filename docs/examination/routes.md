@@ -22,3 +22,7 @@ TL;DR: the seating list launches the guided setup route; allocate and review rou
 The list stores optional `standardId` and `status` in its query string. The guided route carries these filters along with `step` and optional `planId`. Header/breadcrumb return navigation and successful save/publish completion return to the list with its previous class and status filters.
 After examination-wide publication, the same route ignores the draft step and opens the final room seating directly.
 The page displays missing Add, Auto Allocate, Delete, or Publish permission at the action that needs it. Finalize is performed inside the atomic examination publish and is not a separate user step.
+
+## Report card templates
+
+**Examinations → Settings → Report Card Templates** opens `/academic/examinationSetting/reportCardTemplates`. The route requires Report Card Templates View. Draft and activation controls also require Manage and server-confirmed class access. The editor loads one template after staff select a class. [Workflow](./workflows.md#configure-a-class-report-card-template)

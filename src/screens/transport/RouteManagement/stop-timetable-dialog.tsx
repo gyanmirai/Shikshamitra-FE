@@ -31,7 +31,7 @@ import {
 } from '@mui/material';
 
 import { formatScheduleTimes } from './route-summary';
-import { TripTimeField } from './scheduled-trip-drawer';
+import { TripTimeField } from './route-timing-fields';
 import { useRouteStopSorting } from './route-stop-sorting';
 import { scheduledTripSchema } from './route-planning-model';
 
@@ -41,10 +41,12 @@ function TimetableRow({
   form,
   index,
   filtered,
+  showDeparture,
 }: {
   form: FormikProps<SetupTrip>;
   index: number;
   filtered: boolean;
+  showDeparture: boolean;
 }) {
   const stop = form.values.stops[index];
   const path = `stops[${index}]`;
@@ -105,7 +107,12 @@ function TimetableRow({
           }
         />
       </Stack>
-      <Box role="group" aria-label={`Expected arrival at ${stop.stopName}`} sx={{ minWidth: 0 }}>
+      <Stack
+        spacing={1}
+        role="group"
+        aria-label={`${showDeparture ? 'Timings' : 'Expected arrival'} at ${stop.stopName}`}
+        sx={{ minWidth: 0 }}
+      >
         <TripTimeField
           form={form}
           name={`${path}.arrivalTime`}
@@ -113,22 +120,35 @@ function TimetableRow({
           disabled={!stop.selected}
           ampm
         />
-        {historicalTimeError && (form.submitCount > 0 || getIn(form.touched, path)) && (
-          <FormHelperText error>
-            A previously saved stop time conflicts with this timetable.
-          </FormHelperText>
+        {showDeparture && (
+          <TripTimeField
+            form={form}
+            name={`${path}.departureTime`}
+            label="Expected departure"
+            disabled={!stop.selected}
+            ampm
+          />
         )}
-      </Box>
+        {!showDeparture &&
+          historicalTimeError &&
+          (form.submitCount > 0 || getIn(form.touched, path)) && (
+            <FormHelperText error>
+              A previously saved stop time conflicts with this timetable.
+            </FormHelperText>
+          )}
+      </Stack>
     </Box>
   );
 }
 
 export function StopTimetableDialog({
   trip,
+  showDeparture = false,
   onApply,
   onClose,
 }: {
   trip: SetupTrip;
+  showDeparture?: boolean;
   onApply: (trip: SetupTrip) => void;
   onClose: () => void;
 }) {
@@ -243,6 +263,7 @@ export function StopTimetableDialog({
                         key={stop.stopId}
                         {...{ form, index }}
                         filtered={Boolean(term)}
+                        showDeparture={showDeparture}
                       />
                     ))}
                   </Box>

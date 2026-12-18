@@ -1,12 +1,31 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
+import { discoverGuideNavigation, withGuideNavigation } from './navigation-guide.mjs';
 import { classifyChanges, renderGuide } from './user-guide.mjs';
 
 const template = readFileSync(new URL('../assets/documentation.html', import.meta.url), 'utf8');
 const student = JSON.parse(readFileSync(new URL('../references/content/student.json', import.meta.url), 'utf8'));
 const academic = JSON.parse(readFileSync(new URL('../references/content/academic.json', import.meta.url), 'utf8'));
+
+test('web packaging renders navigable HTML without a browser or print page numbers', (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'guide-web-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const output = join(directory, 'documentation.html');
+  const script = fileURLToPath(new URL('./user-guide.mjs', import.meta.url));
+  execFileSync(process.execPath, [script, 'web', output], {
+    env: { ...process.env, USER_GUIDE_BROWSER_CHANNEL: 'no-browser' },
+  });
+  const html = readFileSync(output, 'utf8');
+  assert.match(html, /App navigation/);
+  assert.match(html, /class="directory-name">Admissions<\/span>/);
+  assert.doesNotMatch(html, /class="directory-page" aria-hidden="true">\d/);
+});
 
 test('rebuilds for guide edits while reporting unrelated workflow changes for review', () => {
   const result = classifyChanges([
@@ -29,6 +48,24 @@ test('distinguishes test-only pushes, palette updates and workflow detection', (
   assert.deepEqual(classifyChanges(['src/theme/core/colors.json'], [student]), { rebuild: true, review: [] });
   assert.equal(classifyChanges(['docs/student/workflows.md'], [student]).review.length, 1);
   assert.equal(classifyChanges(['src/constants/student-menu.ts'], [student]).review.length, 1);
+});
+
+test('adds live navigation for modules without guide content and for existing chapters', () => {
+  const repo = fileURLToPath(new URL('../../../../', import.meta.url));
+  const navigation = discoverGuideNavigation(repo);
+  const models = withGuideNavigation([student, academic], navigation);
+  const transport = models.find(({ id }) => id === 'transport');
+  const screens = transport.submodules[0].navigation;
+  for (const title of ['Routes', 'Stops', 'Transport Staff', 'Vehicle Setup', 'Pricing Model', 'Zone/Area Configuration']) {
+    assert(screens.some((screen) => screen.title === title), title);
+  }
+  assert(!screens.some(({ title }) => title === 'Route Allocation'));
+  assert(!models.some(({ id }) => id === 'calendar'));
+  assert.equal(models.find(({ id }) => id === 'student').submodules.length, student.submodules.length + 1);
+  const html = renderGuide(template, models);
+  assert.match(html, /href="#transport--area-app-navigation"/);
+  assert.match(html, /data-search-path="Transport › Settings › Vehicle Setup"/);
+  assert.doesNotMatch(html, /data-search-path="Transport[^"]*Route Allocation"/);
 });
 
 test('keeps the same index destinations after title edits and escapes all imported text', () => {

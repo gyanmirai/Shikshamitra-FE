@@ -1,0 +1,284 @@
+import { it, vi, expect, beforeEach } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { ThemeProvider } from '@mui/material/styles';
+import { createTheme } from 'src/theme/create-theme';
+import { screen, within } from '@testing-library/react';
+import { renderWithProviders } from 'src/test/test-utils';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { defaultSettings } from 'src/components/settings/config-settings';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+
+import { RouteSetupScreen } from './route-setup-screen';
+
+const mocked = vi.hoisted(() => ({
+  route: {
+    routeName: 'School Express',
+    routeCode: 'SE-101',
+    serviceDirection: 'Pickup',
+    routeEndpoints: {
+      pickupStart: { source: 'Stop', stopId: 'stop-1', label: 'Library' },
+      pickupEnd: { source: 'School', label: 'School bus gate' },
+    },
+    stopData: [{ stopId: 'stop-1', stopName: 'Library', order: 1 }],
+  },
+  plan: {
+    publicationStatus: 'Published',
+    canPublish: true,
+    scheduledTrips: [
+      {
+        id: 'trip-1',
+        name: 'Morning',
+        direction: 'Pickup',
+        operatingDays: [1],
+        startTime: '07:00',
+        endTime: '08:00',
+        seatCapacity: 24,
+        needsReview: false,
+        publishedAt: '2026-01-01',
+        stops: [{ stopId: 'stop-1', order: 1, arrivalTime: null, departureTime: null }],
+      },
+    ],
+  },
+  publish: vi.fn(),
+  persist: vi.fn(),
+  getPlan: vi.fn(),
+  getRoute: vi.fn(),
+}));
+
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ push: vi.fn() }),
+}));
+vi.mock('src/redux/transport/vehicle-management/route-management-api', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('src/redux/transport/vehicle-management/route-management-api')
+  >()),
+  useGetRouteByIdQuery: () => ({ currentData: mocked.getRoute() ?? mocked.route }),
+}));
+vi.mock('src/redux/transport/vehicle-management/route-planning-api', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('src/redux/transport/vehicle-management/route-planning-api')
+  >()),
+  useGetRoutePlanQuery: () => ({ currentData: mocked.getPlan() ?? mocked.plan }),
+  useGetRouteStopOptionsQuery: () => ({ currentData: [] }),
+  usePublishRouteMutation: () => [mocked.publish],
+}));
+vi.mock('./route-endpoint-fields', () => ({ RouteEndpointFields: () => null }));
+vi.mock('./route-timing-fields', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./route-timing-fields')>()),
+  useTripVehicleOptions: () => ({ options: [] }),
+}));
+vi.mock('./use-route-setup-save', () => ({
+  useRouteSetupSave: () => ({ routeId: 'route-1', persistStep: mocked.persist }),
+}));
+vi.mock('./route-map-preview', () => ({ RouteMapPreview: () => <div>Route Map Preview</div> }));
+
+beforeEach(() => {
+  mocked.getPlan.mockReset();
+  mocked.getRoute.mockReset();
+  mocked.persist.mockReset();
+  mocked.publish.mockReset();
+});
+
+function openRouteSetup(onPublished = vi.fn()) {
+  return renderWithProviders(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+        <RouteSetupScreen
+          academicMediumId="medium-1"
+          existingId="route-1"
+          canAddStop={false}
+          onClose={vi.fn()}
+          onDraftCreated={vi.fn()}
+          onPublished={onPublished}
+        />
+      </LocalizationProvider>
+    </ThemeProvider>
+  );
+}
+
+it('opens a published route on Route Details and finishes after reviewing the existing schedule', async () => {
+  const user = userEvent.setup();
+  const onClose = vi.fn();
+  renderWithProviders(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+        <RouteSetupScreen
+          academicMediumId="medium-1"
+          existingId="route-1"
+          canAddStop={false}
+          onClose={onClose}
+          onDraftCreated={vi.fn()}
+          onPublished={vi.fn()}
+        />
+      </LocalizationProvider>
+    </ThemeProvider>
+  );
+
+  const drawer = await screen.findByRole('dialog', { name: 'Edit Route' });
+  expect(within(drawer).getByRole('textbox', { name: /route name/i })).toHaveValue(
+    'School Express'
+  );
+  const next = () => within(drawer).getByRole('button', { name: 'Save & Next' });
+  await user.click(next());
+  await user.click(next());
+  expect(within(drawer).getByText('Pickup Timings')).toBeVisible();
+  expect(within(drawer).queryByText('Scheduled Trips')).not.toBeInTheDocument();
+  await user.click(next());
+  expect(within(drawer).getByText('7:00 AM–8:00 AM')).toBeVisible();
+  await user.click(within(drawer).getByRole('button', { name: 'Done' }));
+
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(mocked.publish).not.toHaveBeenCalled();
+  expect(mocked.persist).not.toHaveBeenCalled();
+});
+
+it('stages a request stop in Assign Stops and only saves it when the user continues', async () => {
+  const user = userEvent.setup();
+  renderWithProviders(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+        <RouteSetupScreen
+          academicMediumId="medium-1"
+          existingId="route-1"
+          attachmentStop={{
+            id: 'stop-2',
+            stopName: 'Market Gate',
+            stopFare: 1200,
+            stopFareEffectiveFrom: '2026-12-12',
+          }}
+          pricing={{
+            feePeriod: 'Monthly',
+            start: '2026-04-01',
+            today: '2026-12-12',
+            end: '2027-03-31',
+          }}
+          canAddStop={false}
+          onClose={vi.fn()}
+          onDraftCreated={vi.fn()}
+          onPublished={vi.fn()}
+        />
+      </LocalizationProvider>
+    </ThemeProvider>
+  );
+  const drawer = await screen.findByRole('dialog', { name: 'Edit Route' });
+  expect(within(drawer).getByText('Market Gate')).toBeVisible();
+  expect(within(drawer).getByText('₹1,200')).toBeVisible();
+  expect(within(drawer).getByText(/Applies to every route using this stop/)).toBeVisible();
+  expect(within(drawer).getAllByRole('textbox', { name: /Monthly fare/i })).toHaveLength(1);
+  expect(mocked.persist).not.toHaveBeenCalled();
+  await user.click(within(drawer).getByRole('button', { name: 'Save & Next' }));
+  expect(mocked.persist).toHaveBeenCalledWith(
+    1,
+    expect.objectContaining({
+      stops: [
+        expect.objectContaining({ stopId: 'stop-1', order: 1 }),
+        expect.objectContaining({
+          stopId: 'stop-2',
+          order: 2,
+          stopFare: 1200,
+          sharedStopFare: true,
+        }),
+      ],
+    })
+  );
+  expect(within(drawer).getByText('Pickup Timings')).toBeVisible();
+});
+
+it('saves only the changed direction from the timing step', async () => {
+  const user = userEvent.setup();
+  openRouteSetup();
+
+  const drawer = within(await screen.findByRole('dialog', { name: 'Edit Route' }));
+  const next = () => drawer.getByRole('button', { name: 'Save & Next' });
+  await user.click(next());
+  await user.click(next());
+  await user.click(drawer.getByRole('button', { name: 'Tue' }));
+  await user.click(next());
+
+  expect(mocked.persist).toHaveBeenCalledExactlyOnceWith(
+    2,
+    expect.objectContaining({ pickup: expect.objectContaining({ operatingDays: [1, 2] }) }),
+    ['Pickup']
+  );
+  expect(drawer.getByRole('button', { name: 'Done' })).toBeVisible();
+  expect(mocked.publish).not.toHaveBeenCalled();
+});
+
+it('leaves multiple saved timings for the same direction read-only', async () => {
+  const user = userEvent.setup();
+  mocked.getPlan.mockReturnValue({
+    ...mocked.plan,
+    scheduledTrips: [
+      ...mocked.plan.scheduledTrips,
+      { ...mocked.plan.scheduledTrips[0], id: 'trip-2' },
+    ],
+  });
+  openRouteSetup();
+
+  const drawer = within(await screen.findByRole('dialog', { name: 'Edit Route' }));
+  const next = () => drawer.getByRole('button', { name: 'Save & Next' });
+  await user.click(next());
+  await user.click(next());
+  expect(drawer.getByText(/Multiple timings are saved for this direction/)).toBeVisible();
+  expect(drawer.queryByRole('button', { name: 'Edit stop timetable' })).not.toBeInTheDocument();
+  await user.click(next());
+  expect(mocked.persist).not.toHaveBeenCalled();
+});
+
+it('publishes a complete draft from the final review using the existing endpoint', async () => {
+  const user = userEvent.setup();
+  const onPublished = vi.fn();
+  mocked.getPlan.mockReturnValue({
+    ...mocked.plan,
+    publicationStatus: 'Draft',
+    scheduledTrips: [{ ...mocked.plan.scheduledTrips[0], publishedAt: null }],
+  });
+  mocked.publish.mockReturnValue({ unwrap: async () => ({}) });
+  openRouteSetup(onPublished);
+
+  const drawer = within(await screen.findByRole('dialog', { name: 'Resume Route Setup' }));
+  await user.click(drawer.getByRole('button', { name: 'Publish' }));
+  const confirmation = within(await screen.findByRole('dialog', { name: 'Publish route?' }));
+  await user.click(confirmation.getByRole('button', { name: 'Publish' }));
+
+  expect(mocked.publish).toHaveBeenCalledExactlyOnceWith({
+    routeId: 'route-1',
+    academicMediumId: 'medium-1',
+  });
+  expect(onPublished).toHaveBeenCalledWith('route-1');
+});
+
+it('blocks Publish when a required direction is incomplete and links back to timings', async () => {
+  const user = userEvent.setup();
+  mocked.getRoute.mockReturnValue({
+    ...mocked.route,
+    serviceDirection: 'Both',
+    routeEndpoints: {
+      ...mocked.route.routeEndpoints,
+      dropStart: { source: 'School', label: 'School bus gate' },
+      dropEnd: { source: 'Stop', stopId: 'stop-1', label: 'Library' },
+    },
+  });
+  const pickup = { ...mocked.plan.scheduledTrips[0], publishedAt: null };
+  mocked.getPlan.mockReturnValue({
+    ...mocked.plan,
+    scheduledTrips: [
+      pickup,
+      { ...pickup, id: 'trip-2', direction: 'Drop', startTime: null, endTime: null },
+    ],
+  });
+  openRouteSetup();
+
+  const drawer = within(await screen.findByRole('dialog', { name: 'Edit Route' }));
+  const next = () => drawer.getByRole('button', { name: 'Save & Next' });
+  await user.click(next());
+  await user.click(next());
+  await user.click(next());
+
+  expect(drawer.getByText('Complete and save drop timings before publishing.')).toBeVisible();
+  expect(drawer.getByRole('button', { name: 'Publish' })).toBeDisabled();
+  await user.click(drawer.getByRole('button', { name: 'Edit timings' }));
+  expect(drawer.getByText('Drop Timings')).toBeVisible();
+  expect(mocked.publish).not.toHaveBeenCalled();
+});

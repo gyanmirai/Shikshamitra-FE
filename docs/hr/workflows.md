@@ -3,7 +3,7 @@ module: hr
 domain: workflows
 content_type: Reference
 status: canonical
-updated_on: 2026-12-15
+updated_on: 2026-12-17
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -15,6 +15,13 @@ Open Archive from an eligible ESIC policy. The confirmation loads a fresh depend
 # Trace HR frontend workflows
 
 TL;DR: use this page to connect HR screens, clients, and browser tests.
+
+## Recover from HR validation errors
+
+Staff Directory and onboarding share [staff contact and date checks](../../src/screens/hr/employee/staff-personal-validation.ts).
+Keep correctable errors beside the relevant controls and preserve the draft when a save fails.
+The [HR recovery dialog](../../src/screens/hr/recovery/hr-recovery-provider.tsx) groups server validation by field and suppresses repeated field and message pairs.
+Use [HR failure handling](../../src/screens/hr/recovery/hr-failure.ts) for report failures and payroll adjustments to keep technical diagnostics out of user guidance.
 
 ## Attendance import history
 
@@ -69,8 +76,36 @@ Use this map to find the first screen and client:
 | Leave policy setup         | `/hr/leave-policies`                                                        | `leaveApi.ts`                                |
 | Leave request and approval | `/hr/apply-leave`, `/hr/leave-approvals`, `/hr/leave-center`                | `leaveApi.ts`                                |
 | Policy management          | `/hr/calendars`, `/hr/payrollPolicies`, `/hr/attendance`, `/hr/assignments` | `hr-policy-api.ts`                           |
-| Teacher performance pilot | `/hr/professional-management/**` | `teacher-performance-pilot-api.ts` |
+| Staff Appraisals | `/hr/professional-management/appraisals` | `appraisals-api.ts` |
+| Staff development | `/hr/professional-management/**` | `teacher-performance-pilot-api.ts` |
 | HR reports                 | `/hr/reports`                                                               | `hrReportingWorkspaceApi.ts`                 |
+
+## Staff development
+
+Open My Work with the applicable personal growth or CPD permission and one active linked employee record in scope.
+Select Start my plan to create the current academic year's record when the school has not assigned a mentor.
+Record a personal goal, follow up and close it, or defer it with a reason.
+For coached goals, the assigned mentor agrees the proposal, saves a private observation and explicitly shares it before follow-up.
+Development Setup lets authorized managers configure the current period, assign mentors and close records.
+A replacement mentor needs a shared handover to see the summary of the previous observation.
+Once the school has CPD reporting periods, follow My training for personal submissions and School CPD for review.
+Only the school's configured period participants and reporting rules apply there.
+
+## Staff Appraisals
+
+See [approval, feedback and improvement workflows](references/appraisal-workflows.md).
+
+Choose an academic year, then search by cycle or staff and filter by status.
+Open a row to fetch its current review, next permitted action and history.
+The review table uses server paging and keeps confidential data out of exports.
+Managers select New cycle to configure dates, adapt an English or Gujarati example or build their own criteria, and add staff assignments.
+Confirm the launch only after checking the fixed criteria, weights and review period.
+Use Reassign reviewer with a reason if responsibility changes before assessment.
+Staff submit reflections and reviewers record evidence, scores, feedback and development plans.
+A separate manager publishes the assessment.
+Staff acknowledge or dispute published reviews.
+An independent resolver records a decision and can correct ratings, preserving the originals.
+Coaching notes and CPD records remain separate.
 
 ## Staff card designs
 
@@ -101,6 +136,8 @@ My Balance uses compact leave-type cards with the shared section header, context
 Finite leave cards reveal accrued days through Balance details; unlimited types explain their unbounded tracking in the same disclosure.
 Apply Leave and the active panel actions share the contained tab row, with actions wrapping below the tabs on narrow screens.
 Apply Leave from My Balance opens the existing request dialog in My Requests.
+For half-day leave, turn on **Half day** and select **Morning** or **Afternoon** in **Half-day session**.
+The session appears in **View Leave Request** for staff and approvers.
 A missing allocation shows one scoped message, while loading, failed reads, and missing academic-year or employee context remain distinct states.
 My Requests owns the single searchable request/history table, including applied date, reason, status, existing request actions, and export.
 Submitted By, Organization, and Remarks remain available through Columns without crowding the default request view.
@@ -274,6 +311,14 @@ Review, adjustment, lock and preview completions belong to the month/year and mo
 Navigating away and back does not authorize an earlier completion to reload payroll, clear a new selection or replace a later adjustment draft.
 Ignoring an obsolete UI completion does not cancel an already submitted server operation; reopening reads current server state.
 
+Before locking reviewed rows, the workbench records the operation ID and selected row count in tab storage for the operator, school, year and month.
+It does not persist employee IDs, amounts or override reasons.
+After a reload, **Check lock result** reads the saved receipt and refreshes the register without submitting payroll.
+Only the original in-memory request supports **Retry same lock**.
+When the receipt is missing and the current register refresh succeeds, verify issued payslips before clearing the local reminder.
+Clearing a reminder never cancels a submitted operation.
+Blocked storage or closing the tab can prevent automatic recovery of the reference.
+
 Opening a payroll month checks for a saved run and resumes existing progress.
 Generate payroll starts the first calculation, and Recalculate payroll requests a replacement after a run exists.
 Retry lookup and Reconnect repeat reads after a loading or polling error.
@@ -305,6 +350,9 @@ Search and pagination show table progress without labelling payroll outdated.
 Server-confirmed stale or superseded results show a bottom-right warning toast that instructs the operator to recalculate payroll before continuing.
 The toast clears when the state resolves or the operator leaves the month or academic year.
 Review, adjustment mutations, and locking require a current loaded preview.
+Enter a positive adjustment amount with up to two decimal places and choose earning or deduction separately.
+Unmark stays disabled when a selected review eligible for removal has adjustments.
+Deselect those staff to unmark the other reviews.
 An explicit generate, refresh, or retry shows one completion toast after the requested run and its rows are ready, including empty results.
 Failures retain a Retry action, and navigation or changing month/year clears pending notifications.
 
@@ -322,6 +370,10 @@ Search, filters and sorting apply before pagination and carry through to the reg
 HR selects reviewed staff who are ready and uses Send for approval to hand the selection to the school's designated principal or admin.
 Approval batches shows incoming and outgoing batches, exact staff, earnings, deductions and net pay.
 An authorized approver confirms the whole batch from its details.
+Open confirmations wait while the list or selected batch refreshes.
+Changed figures, versions or permissions require the reviewer to close the confirmation and review the latest batch.
+Within one confirmation, a retry of the same request reuses its command key.
+Changing the trimmed reason or previous batch starts a new command.
 While blocked employees remain pending, the register header shows Partially finalized and the finalized staff count.
 If evidence changed, the full pending batch returns to HR for fresh review.
 A school-wide workflow manager can update the approver or activate, pause and resume approval in Payroll Settings → Approval Workflow.
@@ -355,6 +407,7 @@ The salary-template editor keeps failed-preview guidance beside the sample contr
 Known target/allocation failures highlight the monthly amount and offer correction actions for the amount and earning rules; reviewing earning rules expands the first earning's controls before focusing them.
 PF rule failures direct the operator to the selected rule or preview month. The shared salary-error mapper handles exact known codes in both ProblemDetails and ABP responses, including older generic responses; it never renders arbitrary diagnostic data.
 Changing rules or sample inputs invalidates any previous preview, and saving still requires a fresh successful signed preview.
+After a save conflict, a failed Reload keeps the edited template even if the last successful query returned cached data.
 The backend owns the rejection rules and safe error metadata; see its [salary template contract](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/api.md).
 
 ## Policy, dashboard, and report behavior
@@ -665,6 +718,8 @@ Recording payment keeps the PDF unchanged and stores a payment reference separat
 Replacing document details requires a reason and uses current employee/school facts while retaining frozen monetary and attendance evidence.
 Payment and replacement forms preserve drafts and idempotency keys after failed writes.
 Deliberate resend uses the shared confirmation and shows the employee recipient.
+Each attempt closes the confirmation even when the response is lost.
+Check delivery history before confirming another resend.
 Provider acceptance is not labelled as inbox delivery.
 Failed document-history loading blocks a draft fallback; HR retries the failed request.
 Pending or failed document-status refreshes do not establish current revision, payment or recipient facts and disable payment, replacement, correction and send actions.
@@ -733,6 +788,7 @@ Staff Salaries and Staff Directory share the Set Up Staff Salary page.
 The staff payroll salary link and return link use client-side navigation to preserve the application shell.
 Hovering or focusing the salary link preloads the editor's independent reads through RTK Query, reusing data fetched within the last 30 seconds.
 Salary deep links start reads from the employee ID immediately; employee details still gate form initialization, and failed staff reads offer a retry.
+Monthly salary and CTC entries with fractions of a paise block preview and save until corrected.
 The standalone editor guides Salary Details, Statutory Setup, and Review & Save while keeping salary and statutory drafts mounted across stage changes.
 Forward navigation validates the preceding requirements; correction links reveal the owning stage before focusing it.
 Preview salary belongs to the review stage, and the persistent footer offers stage navigation and Save salary.
@@ -789,11 +845,11 @@ The PF rule workspace uses the shared table, status labels, and permission-filte
 Create and edit share Rule Details, Contribution Rules, and Effective Dates sections with numeric controls that preserve decimal drafts and zero rates.
 Saving locks fields and close controls; failed saves retain the draft and show an inline error.
 
-ESIC school settings use automatic statutory calculation, an effective payroll month, and an optional registration number.
+In ESIC Setup, choose Calculate in ShikshaMitra or Handle externally and select the effective payroll month.
+Automatic calculation shows the employee and school shares, optional registration number and coverage start date.
 The settings panel owns one scrollable content region and a separate bottom action footer.
 Save and Cancel remain compact, content-width and right-aligned at every breakpoint.
 The footer reserves safe-area space and does not cover form fields or expanded details.
-Coverage start date is available under Registration details.
 The page displays server-provided rates as one read-only summary, with calculation help and history available on demand.
 School administrators cannot enter contribution-rate overrides or choose wage bases in this form.
 Earning Component row actions open ESIC treatment for one earning, with an effective month and explicit statutory classification.

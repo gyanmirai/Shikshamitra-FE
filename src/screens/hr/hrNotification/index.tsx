@@ -1,7 +1,7 @@
 'use client';
 
+import React, { useState } from 'react';
 import { Box, Tab, Paper } from '@mui/material';
-import React, { useMemo, useState } from 'react';
 import { hrPaths } from 'src/constants/hr-menus';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { CustomTabs } from 'src/components/custom-tabs';
@@ -38,15 +38,8 @@ const HRNotificationScreen = () => {
   const [searchParams, setSearchParams] = useSearchParam({ tab: 'employee' });
   const dialog = useBoolean(false);
 
-  const currentActiveComponent = useMemo(
-    () => TABS.find((tab) => tab.value === searchParams?.tab),
-    [searchParams?.tab]
-  );
-
-  const currentIndex = useMemo(
-    () => TABS.findIndex((tab) => tab.value === searchParams?.tab),
-    [searchParams.tab]
-  );
+  const currentIndex = Math.max(0, TABS.findIndex((tab) => tab.value === searchParams.tab));
+  const activeTab = TABS[currentIndex];
 
   const [isViewMode, setIsViewMode] = useState(false);
   const [isBackClick, setIsBackClick] = useState(false);
@@ -86,7 +79,7 @@ const HRNotificationScreen = () => {
       <Paper sx={{ flexShrink: 0 }}>
         {!dialog.value && (
           <CustomTabs
-            value={searchParams.tab}
+            value={activeTab.value}
             onChange={(e, value) => {
               const newIndex = TABS.findIndex((tab) => tab.value === value);
               setIsBackClick(currentIndex > newIndex);
@@ -125,12 +118,10 @@ const HRNotificationScreen = () => {
         <Paper
           id="hr-notification-panel"
           role="tabpanel"
-          aria-labelledby={`hr-notification-tab-${searchParams.tab}`}
+          aria-labelledby={`hr-notification-tab-${activeTab.value}`}
           sx={{ height: '100%', minHeight: 0, minWidth: 0 }}
         >
-          {currentActiveComponent?.component && (
-            <currentActiveComponent.component dialog={dialog} setIsViewMode={setIsViewMode} />
-          )}
+          <activeTab.component dialog={dialog} setIsViewMode={setIsViewMode} />
         </Paper>
       </FormSlider>
     </Box>

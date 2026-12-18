@@ -719,7 +719,7 @@ const AddNewMeeting: React.FC<AddNewMeetingProps> = ({
                           }
                           helperText={
                             formik.touched.repeatFrequency &&
-                            typeof formik.errors.repeatFrequency === 'string'
+                              typeof formik.errors.repeatFrequency === 'string'
                               ? formik.errors.repeatFrequency
                               : undefined
                           }
@@ -750,7 +750,7 @@ const AddNewMeeting: React.FC<AddNewMeetingProps> = ({
                                 formik.touched.meetingDate && Boolean(formik.errors.meetingDate),
                               helperText:
                                 formik.touched.meetingDate &&
-                                typeof formik.errors.meetingDate === 'string'
+                                  typeof formik.errors.meetingDate === 'string'
                                   ? formik.errors.meetingDate
                                   : undefined,
                             },
@@ -778,7 +778,7 @@ const AddNewMeeting: React.FC<AddNewMeetingProps> = ({
                                 formik.touched.meetingTime && Boolean(formik.errors.meetingTime),
                               helperText:
                                 formik.touched.meetingTime &&
-                                typeof formik.errors.meetingTime === 'string'
+                                  typeof formik.errors.meetingTime === 'string'
                                   ? formik.errors.meetingTime
                                   : undefined,
                             },

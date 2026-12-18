@@ -60,6 +60,7 @@ import {
 
 import AssignmentReview from './AssignmentReview';
 import AssignmentPolicies from './AssignmentPolicies';
+import AssignmentJoiningDate from './AssignmentJoiningDate';
 import AssignedPolicyEditor from './AssignedPolicyEditor';
 import AssignmentStudentInputs from './AssignmentStudentInputs';
 import { optionalServiceStatus } from './optionalServiceStatus';
@@ -197,6 +198,10 @@ export default function AssignmentWorkflow({
     permissions,
     `${financePermissions.fees.structureAssign}.Add`
   );
+  const canViewJoiningDate = hasGrantedPermission(
+    permissions,
+    `${financePermissions.fees.collections}.View`
+  );
   const contextQuery = useAssignmentContextsQuery(
     {
       academicYearId,
@@ -222,6 +227,19 @@ export default function AssignmentWorkflow({
     selectedStudents.length === 1
       ? contexts?.find((item) => item.studentId === selectedStudents[0].studentId)
       : undefined;
+  const joiningDateEditor =
+    canAssign &&
+    canViewJoiningDate &&
+    selectedStudents[0]?.isActive !== false &&
+    single?.source === 'Admission' &&
+    single.applicationId &&
+    !single.joiningDate ? (
+      <AssignmentJoiningDate
+        key={single.applicationId}
+        applicationId={single.applicationId}
+        onSaved={() => contextQuery.refetch()}
+      />
+    ) : undefined;
   useEffect(() => {
     if (single?.status) onContextResolved?.(single.status);
   }, [single?.status, onContextResolved]);
@@ -258,13 +276,15 @@ export default function AssignmentWorkflow({
     );
   if (single?.status === 'NeedsAttention')
     return (
-      <Alert
-        severity="warning"
-        sx={{ m: 2 }}
-        action={<Button onClick={() => contextQuery.refetch()}>Refresh</Button>}
-      >
-        {single.blocker || 'Review this student’s admission facts before assigning fees.'}
-      </Alert>
+      <Stack spacing={2} sx={{ m: 2 }}>
+        <Alert
+          severity="warning"
+          action={<Button onClick={() => contextQuery.refetch()}>Refresh</Button>}
+        >
+          {single.blocker || 'Review this student’s admission facts before assigning fees.'}
+        </Alert>
+        {single.errorCode?.endsWith('JoiningDateRequired') && joiningDateEditor}
+      </Stack>
     );
   const editingContexts =
     selectedStudents.length > 1 ? (initialBatchContexts.current ?? contexts) : contexts;
@@ -349,6 +369,7 @@ export default function AssignmentWorkflow({
           editAssignedStructure={editingStructure}
           onBusyChange={onBusyChange}
           students={students}
+          joiningDateEditor={joiningDateEditor}
           contexts={(editingStructure ? editingContexts : contexts) ?? []}
           onAssignedConflict={() => contextQuery.refetch()}
         />
@@ -418,6 +439,7 @@ function AssignmentDefaults({
 
 function AssignmentEditor({
   students,
+  joiningDateEditor,
   academicYearId,
   academicYearName,
   editAssignedPolicies = false,
@@ -430,6 +452,7 @@ function AssignmentEditor({
   contexts,
   onAssignedConflict,
 }: Omit<AssignmentWorkflowProps, 'onContextResolved'> & {
+  joiningDateEditor?: ReactNode;
   editAssignedStructure?: boolean;
   contexts: AssignmentContext[];
   onAssignedConflict: () => void;
@@ -1329,17 +1352,19 @@ function AssignmentEditor({
                   (admissionContext?.source === 'Admission' || prorationPolicy) && (
                     <AssignmentProrationSection>
                       <DetailGrid desktopColumns={2}>
-                        <DetailField
-                          label="Joining date"
-                          value={
-                            admissionContext?.joiningDate
-                              ? fDate(admissionContext.joiningDate)
-                              : 'Not recorded'
-                          }
-                          secondary={
-                            admissionContext?.joiningDate ? 'Student Applications' : undefined
-                          }
-                        />
+                        {joiningDateEditor ?? (
+                          <DetailField
+                            label="Joining date"
+                            value={
+                              admissionContext?.joiningDate
+                                ? fDate(admissionContext.joiningDate)
+                                : 'Not recorded'
+                            }
+                            secondary={
+                              admissionContext?.joiningDate ? 'Student Applications' : undefined
+                            }
+                          />
+                        )}
                         <DetailField
                           label={
                             editAssignedStructure && !hasPendingAssignmentChanges

@@ -5,7 +5,10 @@ description: Use when reviewing a ShikshaMitra change for user-guide impact, upd
 
 # Maintain the ShikshaMitra user guide
 
-Use `references/content/*.json` for verified user instructions and `assets/documentation.html` for the approved document layout. The frontend push check reports potentially affected actions and rebuilds the guide when its content, template, palette, or renderer changes.
+Use `references/content/*.json` for verified user instructions and `assets/documentation.html` for the approved document layout.
+Run the local impact check below to identify potentially affected actions.
+
+When starting a user-facing module or submodule, register its menu entry and corresponding authenticated App Router page. The guide build adds an **App navigation** section from these sources, including modules that do not yet have task guides. In the feature change, add or update the module JSON with verified tasks, fields, statuses and next steps as each workflow is implemented.
 
 ## Review a change
 
@@ -27,4 +30,9 @@ node .agents/skills/shikshamitra-user-guide/scripts/user-guide.mjs build output/
 
 The build writes one offline HTML guide with all module chapters. It checks the contents page numbers against a temporary A4 print. Readers can use **Print / Save as PDF** in the guide for a printable copy. Review navigation, search, narrow-screen layout, and print output for design changes. Use the existing module-docs skill and validators when editing the developer docs that support the guide.
 
-The frontend Actions summary shows whether a push requires documentation review. Each deployment builds the guide from that commit, uploads it as a workflow artifact, and packages it as `public/documentation.html`. Readers can open `/documentation.html` on the deployed frontend without signing in. To test it from the local frontend, build to `public/documentation.html` before starting Next.js. Keep generated copies out of Git and review rewritten procedures in the normal repository review flow.
+Deployment packages the web guide directly in the standalone app without running the separate guide review or print checks.
+The web guide has linked contents without print page numbers.
+If rendering fails, deployment continues and the guide may be unavailable.
+To reproduce the deployed version locally, run `node .agents/skills/shikshamitra-user-guide/scripts/user-guide.mjs web public/documentation.html` before starting Next.js.
+Readers can open `/documentation.html` without signing in.
+Keep generated copies out of Git and review rewritten procedures in the normal repository review flow.

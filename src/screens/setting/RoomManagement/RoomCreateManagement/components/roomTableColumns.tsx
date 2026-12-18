@@ -9,23 +9,46 @@ import type { RoomTableActions } from '../types/room-table';
 export function getRoomTableColumns({
   onEdit,
   onDelete,
-}: Omit<RoomTableActions, 'onDelete'> & { onDelete?: (room: IRoom) => void }): IColumn[] {
+  floorScoped = false,
+  compact = false,
+  prioritizeFeatures = false,
+}: Omit<RoomTableActions, 'onDelete'> & {
+  onDelete?: (room: IRoom) => void;
+  floorScoped?: boolean;
+  compact?: boolean;
+  prioritizeFeatures?: boolean;
+}): IColumn[] {
   const textCell = { typography: 'body2', whiteSpace: 'normal', overflowWrap: 'anywhere' } as const;
+  const compactRoomNameWidth = prioritizeFeatures ? 136 : 114;
+  const features: IColumn = {
+    id: 'features',
+    isSort: false,
+    label: 'Features',
+    filterType: 'string',
+    width: compact && !prioritizeFeatures ? '24%' : undefined,
+    minWidth: prioritizeFeatures ? 112 : compact ? 160 : 220,
+    maxWidth: prioritizeFeatures ? 112 : 320,
+    cellSx: textCell,
+    render: (value: IRoom['features'] | null) =>
+      Array.isArray(value) ? value.join(', ') || '-' : value || '-',
+  };
   const columns: IColumn[] = [
     {
       id: 'roomName',
       label: 'Room Name/No.',
       filterType: 'string',
-      minWidth: 150,
+      minWidth: compact ? compactRoomNameWidth : 150,
+      maxWidth: prioritizeFeatures ? compactRoomNameWidth : undefined,
       cellSx: textCell,
     },
+    ...(prioritizeFeatures ? [features] : []),
     {
       id: 'capacity',
       label: 'Capacity',
       filterType: 'number',
       filterStep: 1,
       align: 'right',
-      minWidth: 100,
+      minWidth: compact ? 76 : 100,
       cellSx: { typography: 'body2' },
       render: (value: number | null) => (value == null ? '-' : fNumber(value)),
     },
@@ -33,16 +56,24 @@ export function getRoomTableColumns({
       id: 'buildingName',
       label: 'Building',
       filterType: 'string',
-      minWidth: 200,
+      minWidth: compact ? 104 : 200,
       maxWidth: 280,
       cellSx: textCell,
+      defaultHidden: floorScoped,
     },
-    { id: 'floorName', label: 'Floor', filterType: 'string', minWidth: 140, cellSx: textCell },
+    {
+      id: 'floorName',
+      label: 'Floor',
+      filterType: 'string',
+      minWidth: compact ? 88 : 140,
+      cellSx: textCell,
+      defaultHidden: floorScoped,
+    },
     {
       id: 'roomTypeName',
       label: 'Room Type',
       filterType: 'string',
-      minWidth: 130,
+      minWidth: compact ? 94 : 130,
       cellSx: textCell,
     },
     {
@@ -51,27 +82,17 @@ export function getRoomTableColumns({
       filterType: 'number',
       filterStep: 1,
       align: 'right',
-      minWidth: 140,
+      minWidth: compact ? 90 : 140,
       cellSx: { typography: 'body2' },
       render: (value: number | null) => (value == null ? '-' : fNumber(value)),
     },
-    {
-      id: 'features',
-      isSort: false,
-      label: 'Features',
-      filterType: 'string',
-      minWidth: 220,
-      maxWidth: 320,
-      cellSx: textCell,
-      render: (value: IRoom['features'] | null) =>
-        Array.isArray(value) ? value.join(', ') || '-' : value || '-',
-    },
+    ...(!prioritizeFeatures ? [features] : []),
   ];
   if (onEdit || onDelete) {
     columns.push({
       id: 'action',
       label: 'Actions',
-      minWidth: 100,
+      minWidth: compact ? 88 : 100,
       align: 'right',
       isSort: false,
       isFilter: false,
@@ -93,5 +114,10 @@ export function getRoomTableColumns({
       ),
     });
   }
-  return columns;
+  return compact
+    ? columns.map((column) => ({
+        ...column,
+        headerSx: { whiteSpace: 'normal' },
+      }))
+    : columns;
 }

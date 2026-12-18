@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import {
   useLazyGetRoutesQuery,
+  useUpdateRouteMutation,
   useAssignStopsToRouteMutation,
 } from 'src/redux/transport/vehicle-management/route-management-api';
 import {
@@ -11,35 +12,49 @@ import {
   useRemoveScheduledDraftTripMutation,
 } from 'src/redux/transport/vehicle-management/route-planning-api';
 
+import { sameRouteEndpoints, restoreRouteEndpoints } from './route-endpoints-model';
 import {
   setupTripKey,
   sameSetupTrip,
+  setupDirections,
   routeStopPayload,
-  setupDetailsSchema,
   getSetupDirections,
   buildSetupTripPayload,
   isUncertainRouteWrite,
+  setupRouteDetailsPayload,
 } from './route-setup-model';
 
 import type { RoutePlan } from './route-planning-model';
-import type { SetupDetails, SetupDirection, RouteSetupValues } from './route-setup-model';
+import type {
+  SetupDirection,
+  RouteSetupValues,
+  StoredSetupRoute,
+  ExistingRouteEditMode,
+} from './route-setup-model';
 
-type DetailsPayload = Pick<
-  SetupDetails,
-  'routeName' | 'routeCode' | 'startPoint' | 'endPoint' | 'description'
-> & { serviceDirection: RouteSetupValues['direction'] };
+type DetailsPayload = ReturnType<typeof setupRouteDetailsPayload>;
 type TripPayload = ReturnType<typeof buildSetupTripPayload>;
 type DraftMatch = Partial<DetailsPayload> & { id: string; publicationStatus?: string };
 
 export function useRouteSetupSave(
   academicMediumId: string,
   existingId?: string,
-  initialPlan?: RoutePlan
+  initialPlan?: RoutePlan,
+  edit?: {
+    mode: ExistingRouteEditMode;
+    route: StoredSetupRoute;
+    initialDirection?: RouteSetupValues['direction'];
+  }
 ) {
   const [createdId, setCreatedId] = useState(existingId);
   const routeIdRef = useRef(existingId);
   const storedTrips = useRef(
-    new Map(initialPlan?.scheduledTrips.map((trip) => [trip.direction, trip] as const))
+    new Map(
+      setupDirections.flatMap((direction) => {
+        const matches = initialPlan?.scheduledTrips.filter((trip) => trip.direction === direction);
+        return matches?.length === 1 ? [[direction, matches[0]] as const] : [];
+      })
+    )
   );
   const pendingDetails = useRef<DetailsPayload | undefined>(undefined);
   const pendingTrips = useRef(new Map<SetupDirection, TripPayload>());
@@ -47,6 +62,7 @@ export function useRouteSetupSave(
   const [getPlan] = useLazyGetRoutePlanQuery();
   const [createDetails] = useCreateRouteDraftMutation();
   const [updateDetails] = useUpdateRouteDraftMutation();
+  const [updateLegacyRoute] = useUpdateRouteMutation();
   const [assignStops] = useAssignStopsToRouteMutation();
   const [saveTrip] = useSaveScheduledTripMutation();
   const [removeTrip] = useRemoveScheduledDraftTripMutation();
@@ -72,10 +88,9 @@ export function useRouteSetupSave(
       const [match] = matches;
       if (
         match.routeName === body.routeName &&
-        match.startPoint === body.startPoint &&
-        match.endPoint === body.endPoint &&
         (match.description ?? '') === body.description &&
-        match.serviceDirection === body.serviceDirection
+        match.serviceDirection === body.serviceDirection &&
+        sameRouteEndpoints(body.serviceDirection, body.routeEndpoints, match.routeEndpoints)
       ) {
         recordRoute(match.id);
         return;
@@ -89,22 +104,37 @@ export function useRouteSetupSave(
   }
 
   async function persistDetails(values: RouteSetupValues) {
-    const { routeName, routeCode, startPoint, endPoint, description } =
-      setupDetailsSchema.cast(values);
-    const body = {
-      routeName,
-      routeCode,
-      startPoint,
-      endPoint,
-      description,
-      serviceDirection: values.direction,
-    };
+    const body = setupRouteDetailsPayload(values);
     if (pendingDetails.current) {
       await recoverDraft(pendingDetails.current);
       pendingDetails.current = undefined;
     }
     if (routeIdRef.current) {
-      await updateDetails({ routeId: routeIdRef.current, academicMediumId, body }).unwrap();
+      const scope = { routeId: routeIdRef.current, academicMediumId };
+      const { routeName, routeCode, description, serviceDirection, routeEndpoints } = body;
+      const identity = { routeName, routeCode, description };
+      if (edit?.mode === 'legacy-edit') {
+        const { routeType, distance, duration, pickupSchedule, dropoffSchedule } = edit.route;
+        await updateLegacyRoute({
+          ...scope,
+          body: {
+            ...identity,
+            startPoint: values.startPoint.trim(),
+            endPoint: values.endPoint.trim(),
+            routeType,
+            distance,
+            duration,
+            ...(pickupSchedule && { pickupSchedule }),
+            ...(dropoffSchedule && { dropoffSchedule }),
+          },
+        }).unwrap();
+        return;
+      }
+      const unchangedEndpoints =
+        edit &&
+        (edit.initialDirection ?? edit.route.serviceDirection) === serviceDirection &&
+        sameRouteEndpoints(serviceDirection, routeEndpoints, restoreRouteEndpoints(edit.route));
+      await updateDetails({ ...scope, body: unchangedEndpoints ? identity : body }).unwrap();
       return;
     }
     try {
@@ -141,9 +171,13 @@ export function useRouteSetupSave(
     }
   }
 
-  async function persistSchedules(routeId: string, values: RouteSetupValues) {
+  async function persistSchedules(
+    routeId: string,
+    values: RouteSetupValues,
+    editedDirections: readonly SetupDirection[]
+  ) {
     const scope = { academicMediumId, routeId };
-    const selected = getSetupDirections(values.direction);
+    const selected = edit ? editedDirections : getSetupDirections(values.direction);
     // Keep writes sequential so a retry can resume after the last acknowledged trip.
     // eslint-disable-next-line no-restricted-syntax
     for (const [direction, body] of pendingTrips.current) {
@@ -160,6 +194,9 @@ export function useRouteSetupSave(
       .filter(
         ({ body, existing }) => !existing || existing.needsReview || !sameSetupTrip(existing, body)
       );
+    if (edit && writes.some(({ existing }) => !existing)) {
+      throw new Error('The saved timings could not be found. Reopen the route and try again.');
+    }
     // eslint-disable-next-line no-restricted-syntax
     for (const { direction, body, existing } of writes) {
       try {
@@ -179,6 +216,7 @@ export function useRouteSetupSave(
         pendingTrips.current.delete(direction);
       }
     }
+    if (edit) return;
     const removed = Array.from(storedTrips.current).filter(
       ([direction]) => !selected.includes(direction)
     );
@@ -190,7 +228,11 @@ export function useRouteSetupSave(
     }
   }
 
-  async function persistStep(step: number, values: RouteSetupValues) {
+  async function persistStep(
+    step: number,
+    values: RouteSetupValues,
+    editedDirections: readonly SetupDirection[] = []
+  ) {
     if (step === 0) {
       await persistDetails(values);
       return routeIdRef.current;
@@ -203,8 +245,8 @@ export function useRouteSetupSave(
         academicMediumId,
         stops: routeStopPayload(values.stops),
       }).unwrap();
-    } else if (step === 2) {
-      await persistSchedules(routeId, values);
+    } else if (step === 2 && edit?.mode !== 'legacy-edit') {
+      await persistSchedules(routeId, values, editedDirections);
     }
     return routeId;
   }

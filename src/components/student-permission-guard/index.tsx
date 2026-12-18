@@ -11,15 +11,16 @@ import { hasNavigationPermission } from 'src/utils/permissions';
 interface Props {
   children: React.ReactNode;
   permissionKey: PermissionName;
+  loadingFallback?: React.ReactNode;
 }
 
-const StudentPermissionGuard = ({ children, permissionKey }: Props) => {
+const StudentPermissionGuard = ({ children, permissionKey, loadingFallback }: Props) => {
   const { permissions, loading, permissionsInitialized } = useSelector(
     (state: RootState) => state.auth
   );
 
   const hasPermission = hasNavigationPermission(permissions, permissionKey);
-  if (loading || !permissionsInitialized) return <SplashScreen />;
+  if (loading || !permissionsInitialized) return loadingFallback ?? <SplashScreen />;
   return hasPermission ? children : <View403 />;
 };
 

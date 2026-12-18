@@ -48,6 +48,8 @@ import {
   useGetResultReadinessQuery,
 } from 'src/redux/academicAPI/ExaminationApi/ResultApi/resultApi';
 
+import { ReportCardDialog } from './ReportCardDialog';
+import { ExamProgressDialog } from './ExamProgressDialog';
 import ResultStudentsTable from './ResultStudentsTable';
 import { getExamMonthRange, getDefaultExamMonth } from '../exam-month-filter';
 import { buildResultExamQuery, buildResultExamMonthOptions } from './result-exam-filter';
@@ -318,10 +320,17 @@ function AnalyticsCards({
 const ResultCreation = (_props: TabComponentType) => {
   const { permissions } = useSelector((state: RootState) => state.auth);
   const resultPermission = academicPermissions.examination.resultCreation;
+  const canViewReportCard = hasGrantedPermission(permissions, `${resultPermission}.View`);
   const canGenerate = hasGrantedPermission(permissions, `${resultPermission}.Generate`);
   const canPublish = hasGrantedPermission(permissions, `${resultPermission}.Publish`);
   const canFreeze = hasGrantedPermission(permissions, `${resultPermission}.Freeze`);
+  const canViewMarks = hasGrantedPermission(
+    permissions,
+    `${academicPermissions.examination.recordMarks}.View`
+  );
   const insightsDrawer = useBoolean();
+  const examProgress = useBoolean();
+  const reportCardDemo = useBoolean();
   const { currentMedium: medium, currentYear } = useSelector(
     (state: RootState) => state.globalState
   );
@@ -376,7 +385,7 @@ const ResultCreation = (_props: TabComponentType) => {
 
   // ─── Exams dropdown ────────────────────────────────────────────────────
   const {
-    data: examData,
+    currentData: examData,
     isLoading: isExamLoading,
     isFetching: isExamFetching,
   } = useQueryAndMutation({
@@ -394,7 +403,10 @@ const ResultCreation = (_props: TabComponentType) => {
     }));
   }, [examData]);
 
-  const allFiltersSet = !!(classes && division && examId);
+  const allFiltersSet = Boolean(
+    medium?.id && classes && division && examId && selectedMonthRange &&
+      examOptions.some((option) => option.examId === examId)
+  );
 
   // ─── Result header & analytics ─────────────────────────────────────────
   const { currentData: rawResultHeaderData } = useQueryAndMutation({
@@ -405,10 +417,15 @@ const ResultCreation = (_props: TabComponentType) => {
     popupConfig: { error: false },
   });
 
-  const { currentData: rawReadinessData } = useQueryAndMutation({
+  const {
+    currentData: rawReadinessData,
+    isFetching: isReadinessFetching,
+    error: readinessError,
+    refetch: refetchReadiness,
+  } = useQueryAndMutation<typeof useGetResultReadinessQuery>({
     type: 'query',
     currentQueryAndMutation: useGetResultReadinessQuery,
-    params: { examId, divisionId: division },
+    params: { examId, divisionId: division, includeSubjectProgress: true },
     options: { skip: !allFiltersSet },
     popupConfig: { error: false },
   });
@@ -480,6 +497,16 @@ const ResultCreation = (_props: TabComponentType) => {
   const selectedExamName = examOptions.find((o) => o.examId === examId)?.examName || '';
   const selectedClassName = allClass.find((c: any) => c?.id === classes)?.name || '';
   const selectedDivisionName = allDivision.find((d: any) => d?.id === division)?.name || '';
+  const progressSelection = useMemo(() => ({
+    academicYearId: currentYear?.id ?? '',
+    academicMediumId: medium?.id ?? '',
+    classId: classes,
+    divisionId: division,
+    examId,
+    month: selectedMonth,
+  }), [currentYear?.id, medium?.id, classes, division, examId, selectedMonth]);
+  const selectedGroup = [selectedClassName, selectedDivisionName].filter(Boolean).join(' / ');
+  const progressContext = [selectedExamName, selectedGroup].filter(Boolean).join(' · ');
 
   const statusChipColor = (
     code: number | undefined
@@ -528,6 +555,17 @@ const ResultCreation = (_props: TabComponentType) => {
         ]}
         action={
           <Box display="flex" gap={1} flexWrap="wrap" alignItems="center">
+            {canViewReportCard && (
+              <Button
+                variant="outlined"
+                size="small"
+                color="inherit"
+                startIcon={<Iconify icon="mdi:file-document-outline" />}
+                onClick={reportCardDemo.onTrue}
+              >
+                Report card demo
+              </Button>
+            )}
             {resultHeaderData && (
               <Label variant="soft" color={statusChipColor(resultHeaderData.statusCode)}>
                 <Iconify
@@ -612,6 +650,7 @@ const ResultCreation = (_props: TabComponentType) => {
         <Box
           display="flex"
           flexWrap="wrap"
+          alignItems="center"
           sx={{
             borderRadius: '8px',
             bgcolor: 'background.paper',
@@ -628,7 +667,7 @@ const ResultCreation = (_props: TabComponentType) => {
             onChange={(val) => setClass(val as string)}
             labelKey="name"
             valueKey="id"
-            formControlProps={{ sx: { maxWidth: '248px', width: '100%' } }}
+            formControlProps={{ sx: { width: { xs: '100%', sm: 176 } } }}
           />
           <CustomSelect
             options={allDivision}
@@ -637,7 +676,7 @@ const ResultCreation = (_props: TabComponentType) => {
             onChange={(val) => setDivision(val as string)}
             labelKey="name"
             valueKey="id"
-            formControlProps={{ sx: { maxWidth: '248px', width: '100%' } }}
+            formControlProps={{ sx: { width: { xs: '100%', sm: 112 } } }}
             disabled={!classes}
           />
           <CustomSelect
@@ -650,10 +689,11 @@ const ResultCreation = (_props: TabComponentType) => {
             }}
             labelKey="label"
             valueKey="value"
-            formControlProps={{ sx: { maxWidth: '248px', width: '100%' } }}
+            formControlProps={{ sx: { width: { xs: '100%', sm: 164 } } }}
             disabled={!division || monthOptions.length === 0}
           />
           <Autocomplete
+            sx={{ width: { xs: '100%', sm: 224 } }}
             disabled={!division || !selectedMonth}
             loading={isExamLoading || isExamFetching}
             options={examOptions}
@@ -663,29 +703,45 @@ const ResultCreation = (_props: TabComponentType) => {
             onChange={(_event, newValue: any) => {
               setExamId(newValue?.examId || '');
             }}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Exam"
-                size="small"
-                fullWidth
-                sx={{ minWidth: '248px', width: '100%' }}
-              />
-            )}
+            renderInput={(params) => <TextField {...params} label="Exam" size="small" fullWidth />}
           />
-          <Button
-            size="small"
-            variant="outlined"
-            color="inherit"
-            startIcon={<Iconify icon="solar:chart-2-outline" width={18} />}
-            onClick={insightsDrawer.onTrue}
-            disabled={!allFiltersSet || !readinessData?.checks?.length}
-            sx={{ ml: 'auto', alignSelf: 'center', whiteSpace: 'nowrap' }}
-          >
-            View all insights
-          </Button>
+          <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ ml: 'auto' }}>
+            <Button
+              size="small"
+              variant="outlined"
+              color="inherit"
+              startIcon={<Iconify icon="solar:checklist-outline" width={18} />}
+              onClick={examProgress.onTrue}
+              disabled={!allFiltersSet}
+            >
+              Exam Progress
+            </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              color="inherit"
+              startIcon={<Iconify icon="solar:chart-2-outline" width={18} />}
+              onClick={insightsDrawer.onTrue}
+              disabled={!allFiltersSet || !readinessData?.checks?.length}
+              sx={{ whiteSpace: 'nowrap' }}
+            >
+              View all insights
+            </Button>
+          </Stack>
         </Box>
       </motion.div>
+
+      <ExamProgressDialog
+        open={allFiltersSet && examProgress.value}
+        onClose={examProgress.onFalse}
+        progress={readinessData?.subjectProgress}
+        isLoading={isReadinessFetching}
+        error={readinessError}
+        onRetry={refetchReadiness}
+        canViewMarks={canViewMarks}
+        selection={progressSelection}
+        contextLabel={progressContext}
+      />
 
       <AcademicInsights
         title="Result creation insights"
@@ -739,11 +795,16 @@ const ResultCreation = (_props: TabComponentType) => {
 
       <ResultStudentsTable
         key={`${classes}-${division}-${examId}`}
-        examId={examId}
+        examId={allFiltersSet ? examId : ''}
         divisionId={division}
         examName={selectedExamName}
         schoolName={schoolName}
+        canViewReportCard={canViewReportCard}
+        canPublishReportCard={canPublish}
       />
+      {canViewReportCard && reportCardDemo.value && (
+        <ReportCardDialog mode="demo" onClose={reportCardDemo.onFalse} />
+      )}
     </Box>
   );
 };

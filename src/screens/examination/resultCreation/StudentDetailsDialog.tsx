@@ -2,12 +2,14 @@
 
 import { useRef } from 'react';
 import { Iconify } from 'src/components/iconify';
+import { useBoolean } from 'src/hooks/use-boolean';
 import { useReactToPrint } from 'react-to-print';
 import CancelButton from 'src/components/cancel-button';
 import { Box, Alert, Button, DialogActions } from '@mui/material';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { useGetStudentResultDetailsQuery } from 'src/redux/academicAPI/ExaminationApi/ResultApi/resultApi';
 
+import { ReportCardDialog } from './ReportCardDialog';
 import StudentResultSections from './StudentResultSections';
 import { buildStudentResultDocumentTitle } from './resultPrintUtils';
 import StudentResultPrintReport, {
@@ -21,6 +23,7 @@ type StudentDetailsDialogProps = {
   divisionId?: string;
   examName?: string;
   schoolName?: string;
+  reportCardAccess?: { canPublish: boolean };
 };
 
 export default function StudentDetailsDialog({
@@ -30,7 +33,11 @@ export default function StudentDetailsDialog({
   divisionId,
   examName,
   schoolName,
+  reportCardAccess,
 }: StudentDetailsDialogProps) {
+  const reportCard = useBoolean();
+  const reportCardScope =
+    reportCardAccess && divisionId ? { examId, divisionId, studentId } : null;
   const printRef = useRef<HTMLDivElement>(null);
   const { currentData, isFetching, isError, error, refetch } = useGetStudentResultDetailsQuery(
     { examId, studentId, divisionId },
@@ -81,6 +88,16 @@ export default function StudentDetailsDialog({
       </DialogScrollContent>
       <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         <CancelButton buttonText="Close" onClick={onClose} />
+        {reportCardScope && (
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<Iconify icon="mdi:file-document-outline" />}
+            onClick={reportCard.onTrue}
+          >
+            Report card
+          </Button>
+        )}
         <Button
           onClick={printResult}
           disabled={!data}
@@ -113,6 +130,14 @@ export default function StudentDetailsDialog({
             schoolName={schoolName === 'DDVS' ? '' : schoolName}
           />
         </Box>
+      )}
+      {reportCard.value && reportCardScope && (
+        <ReportCardDialog
+          mode="student"
+          scope={reportCardScope}
+          canPublish={Boolean(reportCardAccess?.canPublish)}
+          onClose={reportCard.onFalse}
+        />
       )}
     </CustomDialog>
   );

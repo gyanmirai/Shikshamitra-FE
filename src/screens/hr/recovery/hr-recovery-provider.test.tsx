@@ -116,6 +116,49 @@ describe('HR recovery presentation and source form lifetime', () => {
     expect(screen.getByRole('listitem')).toHaveTextContent('Earning rules: Choose an earning basis.');
   });
 
+  it.each(['401', '403'])('ignores reason and setup for access status %s', (status) => {
+    mount();
+    report(normalizeHrFailure({
+      status,
+      data: { errorCode: 'HR:Payroll:SalaryTemplateAllocationMismatch', detail: 'private' },
+    }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveAccessibleName('Access Required');
+    expect(dialog).not.toHaveTextContent('private');
+    expect(within(dialog).queryByRole('link')).toBeNull();
+  });
+  it.each(['refresh_token=synthetic-value', 'X-Api-Key: synthetic-value'])(
+    'hides credential-like validation details (%s) and retains safe corrections',
+    (diagnostic) => {
+      mount();
+      report(normalizeHrFailure({
+        status: 400,
+        data: { errors: { Amount: [diagnostic, 'Enter a positive amount.'] } },
+      }));
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toHaveTextContent('Enter a positive amount.');
+      expect(dialog).not.toHaveTextContent('synthetic-value');
+    }
+  );
+  it('shows a single labeled correction for duplicated validation entries', () => {
+    mount();
+    report(normalizeHrFailure({ status: 400, data: {
+      errors: { '$.BankName': ['Enter the bank name.', 'Enter the bank name.'] },
+    } }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Bank Name: Enter the bank name.');
+    expect(screen.getAllByText(/Enter the bank name/)).toHaveLength(1);
+  });
+
+  it.each([
+    [{ status: 400, data: { error: { code: 'HR:Payroll:030023' } } }, 'Enter an adjustment amount greater than zero.'],
+    [{ status: 400, data: { error: { data: { errors: 'Choose one staff member.' } } } }, 'Choose one staff member.'],
+    [{ response: { status: 403, data: { detail: 'secret' } } }, 'You do not have access'],
+  ])('explains the rejected request without showing diagnostics', (error, message) => {
+    mount();
+    report(normalizeHrFailure(error));
+    expect(screen.getByRole('dialog')).toHaveTextContent(message);
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('secret');
+  });
   it('preserves mounted values and clears feedback on Keep editing without leaking it to another record', () => {
     mount();
     report();

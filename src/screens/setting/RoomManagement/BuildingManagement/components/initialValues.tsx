@@ -1,4 +1,8 @@
-import type { IBuilding, IBuildingFloorValue, IBuildingFormValues } from '../types';
+import type { IFloor, IBuilding, IBuildingFloorValue, IBuildingFormValues } from '../types';
+
+const maxFloorNumber = 2_147_483_647;
+const byFloorNumber = (first: IFloor, second: IFloor) =>
+  first.floorNo - second.floorNo || first.id.localeCompare(second.id);
 
 export const createBuildingFloor = (floorNo: number): IBuildingFloorValue => ({
   rowKey: crypto.randomUUID(),
@@ -24,24 +28,67 @@ export const getBuildingInitialValues = (editData?: IBuilding | null): IBuilding
   description: plainBuildingDescription(editData?.description ?? ''),
   floors: editData
     ? [...(editData.floors ?? [])]
-        .sort((first, second) => first.floorNo - second.floorNo || first.id.localeCompare(second.id))
+        .sort(byFloorNumber)
         .map((floor) => ({ ...floor, rowKey: floor.id }))
     : [createBuildingFloor(1)],
 });
 
-export function buildingPayload(values: IBuildingFormValues, editData?: IBuilding | null) {
-  const savedFloors = new Map(editData?.floors.map((floor) => [floor.id, floor]));
-  // Keep gaps after deletion so removing an earlier floor doesn't renumber an occupied floor.
-  const floorNumbers = values.floors
+function orderedFloorNumbers(floors: IBuildingFloorValue[], savedFloors: Map<string, IFloor>) {
+  const savedNumbers = floors
     .flatMap(({ id }) => {
       const saved = savedFloors.get(id);
       return saved ? [saved.floorNo] : [];
     })
     .sort((first, second) => first - second);
-  const nextFloorNumber = (floorNumbers.at(-1) ?? 0) + 1;
+  const nextNumber = (savedNumbers.at(-1) ?? 0) + 1;
+
+  // Saved floors may share a number when their IDs already break the tie in the requested order.
+  const minimumSteps = floors.map((floor, index) => {
+    const before = floors[index - 1];
+    return before?.id && floor.id && before.id.localeCompare(floor.id) < 0 ? 0 : 1;
+  });
+  const bounds = floors.map(({ id }) => {
+    const saved = savedFloors.get(id);
+    return saved?.roomCount ? saved.floorNo : maxFloorNumber;
+  });
+  // Reserve enough positions before each occupied floor to keep its saved number.
+  for (let index = bounds.length - 2; index >= 0; index -= 1) {
+    bounds[index] = Math.min(bounds[index], bounds[index + 1] - minimumSteps[index + 1]);
+  }
+  let previous = -1;
+  return floors.map(({ id }, index) => {
+    const saved = savedFloors.get(id);
+    const minimum = previous + minimumSteps[index];
+    const preferred = savedNumbers[index] ?? nextNumber + index - savedNumbers.length;
+    const floorNo = saved?.roomCount
+      ? saved.floorNo
+      : Math.min(bounds[index], Math.max(preferred, minimum));
+    if (floorNo < minimum || floorNo > bounds[index]) {
+      throw new RangeError(
+        'The saved floor numbers and assigned rooms prevent this order. Change the floor order and try again.'
+      );
+    }
+    previous = floorNo;
+    return floorNo;
+  });
+}
+
+export function buildingPayload(
+  values: IBuildingFormValues,
+  editData?: IBuilding | null,
+  latestFloors = editData?.floors
+) {
+  const roomCounts = new Map(latestFloors?.map((floor) => [floor.id, floor.roomCount]));
+  const savedFloors = new Map(
+    editData?.floors.map((floor) => [
+      floor.id,
+      { ...floor, roomCount: roomCounts.get(floor.id) ?? floor.roomCount },
+    ])
+  );
+  const floorNumbers = orderedFloorNumbers(values.floors, savedFloors);
   const floors = values.floors.map((floor, index) => ({
     id: floor.id,
-    floorNo: floorNumbers[index] ?? nextFloorNumber + index - floorNumbers.length,
+    floorNo: floorNumbers[index],
     floorName:
       floor.floorName === savedFloors.get(floor.id)?.floorName ? floor.floorName : floor.floorName.trim(),
     totalRoom: Number(floor.totalRoom),

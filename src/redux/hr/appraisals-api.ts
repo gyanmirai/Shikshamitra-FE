@@ -1,0 +1,186 @@
+import { api } from 'src/redux/service';
+
+const root = '/hr/professional-management/appraisals';
+const tag = (id: string) => ({ type: 'StaffAppraisals' as const, id });
+
+export type Year = { id: string; name: string; startsOn: string; endsOn: string };
+export type Staff = { id: string; userId: string; code: string; name: string };
+export type Criterion = { name: string; guidance: string; weight: number };
+export type Rating = { score: number; evidence: string };
+export type Rubric = { id: string; name: string; criteria: Criterion[] };
+export type Relationship = 'Peer' | 'DirectReport' | 'Supervisor' | 'Colleague';
+export type ImprovementPlan = {
+  objective: string;
+  successMeasure: string;
+  support: string;
+  dueDate: string;
+};
+export type Cycle = {
+  approvalLevels?: number;
+  name: string;
+  academicYearId: string;
+  startsOn: string;
+  endsOn: string;
+  criteria: Criterion[];
+  assignments: {
+    employeeId: string;
+    reviewerId: string;
+    contributors?: { employeeId: string; relationship: Relationship }[];
+  }[];
+};
+export type Review = {
+  id: string;
+  cycleId: string;
+  cycleName: string;
+  employeeName: string;
+  reviewerName: string;
+  startsOn: string;
+  endsOn: string;
+  status: string;
+  revision: number;
+  canReflect: boolean;
+  canReview: boolean;
+  canPublish: boolean;
+  canRespond: boolean;
+  employeeId: string;
+  reviewerId: string;
+  canReassign: boolean;
+  canResolve: boolean;
+  canApprove: boolean;
+  canContribute: boolean;
+  canFollowUp: boolean;
+  approvalLevels: number;
+  approvalsCompleted: number;
+};
+export type Detail = Review & {
+  criteria: Criterion[];
+  reflection?: string;
+  improvementPlan?: ImprovementPlan;
+  followUps: { note: string; completed: boolean; nextDate?: string; at: string }[];
+  approvals: { note: string; at: string }[];
+  contributions: { relationship: Relationship; strengths: string; suggestions: string }[];
+  invitedCount: number;
+  isContributorOnly: boolean;
+  originalRatings?: Rating[];
+  ratings?: Rating[];
+  feedback?: string;
+  developmentPlan?: string;
+  weightedScore?: number;
+  response?: string;
+  resolution?: string;
+  history: { action: string; at: string }[];
+};
+type Transition =
+  | { action: 'reassign'; body: { reviewerId: string; reason: string } }
+  | { action: 'reflect'; body: { reflection: string } }
+  | {
+      action: 'review';
+      body: {
+        ratings: Rating[];
+        feedback: string;
+        developmentPlan: string;
+        improvementPlan?: ImprovementPlan;
+      };
+    }
+  | { action: 'approve'; body: { note: string } }
+  | { action: 'contribute'; body: { strengths: string; suggestions: string } }
+  | { action: 'follow-up'; body: { note: string; completed: boolean; nextDate?: string } }
+  | { action: 'publish'; body: object }
+  | { action: 'respond'; body: { dispute: boolean; response: string } }
+  | { action: 'resolve'; body: { resolution: string; ratings?: Rating[] } };
+
+type Lookup = { owner: string; academicYearId: string; search?: string };
+type Page<T> = { items: T[]; totalCount: number };
+type Change = { owner: string; id: string; expectedRevision: number } & Transition;
+
+export const appraisalsApi = api.injectEndpoints({
+  endpoints: (builder) => ({
+    appraisalRubrics: builder.query<Rubric[], string>({
+      query: (expectedSessionOwner) => ({ url: `${root}/rubrics`, expectedSessionOwner }),
+      keepUnusedDataFor: 0,
+      providesTags: (_result, _error, owner) => [tag(`rubrics:${owner}`)],
+    }),
+    saveRubric: builder.mutation<Rubric, { owner: string; body: Omit<Rubric, 'id'> }>({
+      query: ({ owner, body }) => ({
+        url: `${root}/rubrics`,
+        method: 'POST',
+        body,
+        expectedSessionOwner: owner,
+      }),
+      invalidatesTags: (_result, _error, { owner }) => [tag(`rubrics:${owner}`)],
+    }),
+    archiveRubric: builder.mutation<void, { owner: string; id: string }>({
+      query: ({ owner, id }) => ({
+        url: `${root}/rubrics/${id}`,
+        method: 'DELETE',
+        expectedSessionOwner: owner,
+      }),
+      invalidatesTags: (_result, _error, { owner }) => [tag(`rubrics:${owner}`)],
+    }),
+    appraisalYears: builder.query<Year[], string>({
+      query: (expectedSessionOwner) => ({ url: `${root}/years`, expectedSessionOwner }),
+      keepUnusedDataFor: 0,
+    }),
+    appraisalStaff: builder.query<Page<Staff>, Lookup & { skipCount?: number }>({
+      query: ({ owner, ...query }) => ({
+        url: `${root}/staff`,
+        params: { skipCount: 0, ...query, maxResultCount: 25 },
+        expectedSessionOwner: owner,
+      }),
+      keepUnusedDataFor: 0,
+    }),
+    appraisalReviews: builder.query<
+      Page<Review>,
+      Lookup & { skipCount: number; maxResultCount: number; status?: string }
+    >({
+      query: ({ owner, ...params }) => ({
+        url: `${root}/reviews`,
+        params,
+        expectedSessionOwner: owner,
+      }),
+      keepUnusedDataFor: 0,
+      providesTags: (_result, _error, { owner }) => [tag(owner)],
+    }),
+    appraisalDetail: builder.query<Detail, { owner: string; id: string }>({
+      query: ({ owner, id }) => ({ url: `${root}/reviews/${id}`, expectedSessionOwner: owner }),
+      keepUnusedDataFor: 0,
+      providesTags: (_result, _error, { owner }) => [tag(owner)],
+    }),
+    launchAppraisals: builder.mutation<{ id: string }, { owner: string; body: Cycle }>({
+      query: ({ owner, body }) => ({
+        url: `${root}/cycles`,
+        expectedSessionOwner: owner,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (_result, error, { owner }) =>
+        !error || error.status === 403 || error.status === 404 || error.status === 409
+          ? [tag(owner)]
+          : [],
+    }),
+    changeAppraisal: builder.mutation<{ id: string }, Change>({
+      query: ({ owner, id, action, expectedRevision, body }) => ({
+        url: `${root}/reviews/${id}/${action}`,
+        method: 'POST',
+        body: { ...body, expectedRevision },
+        expectedSessionOwner: owner,
+      }),
+      invalidatesTags: (_result, error, { owner }) =>
+        !error || error.status === 403 || error.status === 404 || error.status === 409
+          ? [tag(owner)]
+          : [],
+    }),
+  }),
+});
+
+export const {
+  useAppraisalRubricsQuery,
+  useSaveRubricMutation,
+  useArchiveRubricMutation,
+  useAppraisalYearsQuery,
+  useAppraisalStaffQuery,
+  useAppraisalReviewsQuery,
+  useAppraisalDetailQuery,
+  useLaunchAppraisalsMutation,
+  useChangeAppraisalMutation,
+} = appraisalsApi;

@@ -6,12 +6,16 @@ import { screen, fireEvent } from '@testing-library/react';
 
 import RouteTable from './RouteTable';
 
-const { replace, listQuery, getRouteList, refetch } = vi.hoisted(() => ({
+const { push, replace, listQuery, getRouteList, refetch } = vi.hoisted(() => ({
+  push: vi.fn(),
   replace: vi.fn(),
   listQuery: { value: '' },
   getRouteList: vi.fn<
     () => {
-      currentData?: { data: Array<{ id: string }>; totalCount: number };
+      currentData?: {
+        data: Array<{ id: string; routeName?: string; publicationStatus?: string }>;
+        totalCount: number;
+      };
       isFetching?: boolean;
       error?: unknown;
       refetch?: () => void;
@@ -21,7 +25,7 @@ const { replace, listQuery, getRouteList, refetch } = vi.hoisted(() => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace }),
+  useRouter: () => ({ push, replace }),
   useSearchParams: () => new URLSearchParams(listQuery.value),
 }));
 vi.mock('src/redux/transport/vehicle-management/route-management-api', () => ({
@@ -31,7 +35,9 @@ vi.mock('./ChangeStopStatusForm', () => ({ default: () => null }));
 vi.mock('src/components/customizabaleTable', () => ({
   default: ({
     onServerFilter,
+    columns,
     data,
+    getRowAction,
     isLoading,
     isRefreshing,
     errorContent,
@@ -52,6 +58,19 @@ vi.mock('src/components/customizabaleTable', () => ({
       >
         Filter inactive routes
       </button>
+      {data
+        .filter((row) => row.routeName)
+        .map((row, index) => {
+          const action = getRowAction?.(row, index);
+          return (
+            <div key={row.id}>
+              <button type="button" onClick={action?.onClick}>
+                {action?.label}
+              </button>
+              {columns.find(({ id }) => id === 'actions')?.render?.(undefined, row)}
+            </div>
+          );
+        })}
       {errorContent}
     </div>
   ),
@@ -59,7 +78,9 @@ vi.mock('src/components/customizabaleTable', () => ({
 
 it('maps Active to legacy active records and resets the page on a new status filter', () => {
   listQuery.value = 'search=school&page=2&status=Active';
-  renderWithProviders(<RouteTable academicMediumId="medium-1" canEdit onCreate={vi.fn()} />);
+  renderWithProviders(
+    <RouteTable academicMediumId="medium-1" canEdit canEditLegacy onCreate={vi.fn()} />
+  );
 
   expect(getRouteList).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -80,7 +101,7 @@ it('keeps the loading, refresh, and retry states distinct', () => {
   listQuery.value = '';
   getRouteList.mockReturnValue({ isFetching: true });
   const screenView = renderWithProviders(
-    <RouteTable academicMediumId="medium-1" canEdit onCreate={vi.fn()} />
+    <RouteTable academicMediumId="medium-1" canEdit canEditLegacy onCreate={vi.fn()} />
   );
   const state = screen.getByTestId('routes-state');
   expect(state).toHaveAttribute('data-loading', 'true');
@@ -90,13 +111,59 @@ it('keeps the loading, refresh, and retry states distinct', () => {
     currentData: { data: [{ id: 'route-1' }], totalCount: 1 },
     isFetching: true,
   });
-  screenView.rerender(<RouteTable academicMediumId="medium-1" canEdit onCreate={vi.fn()} />);
+  screenView.rerender(
+    <RouteTable academicMediumId="medium-1" canEdit canEditLegacy onCreate={vi.fn()} />
+  );
   expect(state).toHaveAttribute('data-loading', 'false');
   expect(state).toHaveAttribute('data-refreshing', 'true');
   expect(state).toHaveAttribute('data-count', '1');
 
   getRouteList.mockReturnValue({ error: { status: 500 }, refetch });
-  screenView.rerender(<RouteTable academicMediumId="medium-1" canEdit onCreate={vi.fn()} />);
+  screenView.rerender(
+    <RouteTable academicMediumId="medium-1" canEdit canEditLegacy onCreate={vi.fn()} />
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Retry loading routes' }));
   expect(refetch).toHaveBeenCalledOnce();
+});
+
+it('opens the summary from the row and sends each permitted edit to the setup drawer', () => {
+  listQuery.value = 'search=school&page=2&size=25';
+  getRouteList.mockReturnValue({
+    currentData: {
+      data: [
+        { id: 'published-1', routeName: 'North', publicationStatus: 'Published' },
+        { id: 'draft-1', routeName: 'South', publicationStatus: 'Draft' },
+        { id: 'legacy-1', routeName: 'West', publicationStatus: 'Legacy' },
+      ],
+      totalCount: 3,
+    },
+  });
+  const routeTable = renderWithProviders(
+    <RouteTable academicMediumId="medium-1" canEdit canEditLegacy onCreate={vi.fn()} />
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'View North' }));
+  expect(push).toHaveBeenCalledWith(
+    '/transport/routeManagement?search=school&page=2&size=25&routeId=published-1&view=summary',
+    { scroll: false }
+  );
+  expect(screen.queryByRole('link', { name: 'View North' })).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Edit North' })).toHaveAttribute(
+    'href',
+    '/transport/routeManagement?search=school&page=2&size=25&setup=published-1'
+  );
+  expect(screen.getByRole('link', { name: 'Resume setup for South' })).toHaveAttribute(
+    'href',
+    '/transport/routeManagement?search=school&page=2&size=25&setup=draft-1'
+  );
+
+  routeTable.rerender(
+    <RouteTable academicMediumId="medium-1" canEdit={false} canEditLegacy onCreate={vi.fn()} />
+  );
+  expect(screen.queryByRole('link', { name: 'Edit North' })).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Edit West' })).toHaveAttribute(
+    'href',
+    '/transport/routeManagement?search=school&page=2&size=25&setup=legacy-1'
+  );
+  expect(screen.getByRole('button', { name: 'Change status for West' })).toBeInTheDocument();
 });

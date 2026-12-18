@@ -2,9 +2,13 @@
 
 import { communicationPermissions } from 'src/constants/comminication-menu';
 import StudentPermissionGuard from 'src/components/student-permission-guard';
+import AnnouncementWorkspaceSkeleton from 'src/screens/communication/announcement/components/AnnouncementSkeletons';
 
 const AnnouncementLayout = ({ children }: { children: React.ReactNode }) => (
-  <StudentPermissionGuard permissionKey={communicationPermissions.announcement}>
+  <StudentPermissionGuard
+    permissionKey={communicationPermissions.announcement}
+    loadingFallback={<AnnouncementWorkspaceSkeleton />}
+  >
     {children}
   </StudentPermissionGuard>
 );

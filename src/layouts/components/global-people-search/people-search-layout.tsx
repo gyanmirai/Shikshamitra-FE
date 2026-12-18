@@ -45,9 +45,28 @@ export function PeopleSearchLayout({
             aria-haspopup="dialog"
             onClick={onOpen}
             data-slot="people-search"
-            sx={{ width: 44, height: 44, flexShrink: 0 }}
+            sx={{
+              width: 44,
+              height: 44,
+              flexShrink: 0,
+              borderRadius: 1.5,
+              '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main' },
+            }}
           >
-            <Iconify icon={GlobalIcons.search} />
+            <Box
+              component="span"
+              sx={{
+                display: 'grid',
+                placeItems: 'center',
+                width: 32,
+                height: 32,
+                flexShrink: 0,
+                borderRadius: 1,
+                bgcolor: 'action.hover',
+              }}
+            >
+              <Iconify icon={GlobalIcons.search} width={18} aria-hidden />
+            </Box>
           </IconButton>
         </Tooltip>
         <Dialog
@@ -86,7 +105,7 @@ export function PeopleSearchLayout({
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) onClose();
         }}
-        sx={{ width: 240, flexShrink: 0 }}
+        sx={{ width: 'clamp(240px, 18vw, 272px)', flexShrink: 0 }}
       >
         {searchField}
         <Popper

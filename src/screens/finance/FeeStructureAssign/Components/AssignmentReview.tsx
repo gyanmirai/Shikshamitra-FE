@@ -257,7 +257,8 @@ function FeeHeadReview({
     lines.some((line) => (line.optionalServiceCancellationAmount ?? 0) > 0)
   );
   const chosen = head.included;
-  const { startDate, endDate } = head.servicePeriod ?? {};
+  const transportPeriod = status.latestPeriod?.feePeriod ? status.latestPeriod : undefined;
+  const { startDate, endDate } = transportPeriod ?? head.servicePeriod ?? {};
   const serviceDates =
     chosen && startDate ? `${fDate(startDate)} – ${endDate ? fDate(endDate) : '—'}` : '—';
   const serviceDatesId = `${detailsId}-service-dates`;
@@ -289,7 +290,7 @@ function FeeHeadReview({
           overflowWrap: 'anywhere',
         }}
       >
-        {chosen ? head.paymentTermName || '—' : '—'}
+        {chosen ? head.paymentTermName || transportPeriod?.feePeriod || '—' : '—'}
       </Typography>
       <Typography
         id={serviceDatesId}
@@ -384,6 +385,18 @@ function FeeHeadInstallments({
         <DetailField
           label="Latest service period"
           value={`${date(latestPeriod.startDate)} – ${date(latestPeriod.endDate)}`}
+        />
+      )}
+      {latestPeriod?.ratePerPeriod != null && latestPeriod.feePeriod && (
+        <DetailField
+          label="Approved transport rate"
+          value={`${money(latestPeriod.ratePerPeriod)} / ${
+            {
+              Monthly: 'month',
+              Quarterly: 'quarter',
+              Yearly: 'year',
+            }[latestPeriod.feePeriod]
+          }`}
         />
       )}
       {stopped && head.optionalServiceEndDate && (

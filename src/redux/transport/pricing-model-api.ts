@@ -6,6 +6,7 @@ export type PricingModelKind = 'SchoolFixed' | 'StopBased' | 'DistanceBased';
 export type PricingFeePeriod = 'Monthly' | 'Quarterly' | 'Yearly';
 
 export type PricingVersion = {
+  id?: string;
   model: PricingModelKind;
   feePeriod: PricingFeePeriod;
   effectiveFrom: string;
@@ -16,6 +17,9 @@ export type PricingVersion = {
 export type PricingModel = {
   canManage: boolean;
   isLocked: boolean;
+  canUnlock?: boolean;
+  unlockRequiresWarning?: boolean;
+  editId?: string | null;
   academicYearStart: string;
   academicYearEnd: string;
   today: string;
@@ -29,7 +33,8 @@ type PriceInput = {
   amount?: number;
   ratePerKm?: number;
 };
-export type PricingModelInput = PriceInput & Pick<PricingVersion, 'model' | 'feePeriod'>;
+export type PricingModelInput = PriceInput &
+  Pick<PricingVersion, 'model' | 'feePeriod'> & { editId?: string };
 
 const pricingUrl = '/transport/pricing-model';
 const pricingTag = ({ academicYearId }: PricingScope) => ({
@@ -62,6 +67,27 @@ const pricingModelApi = transportApi.injectEndpoints({
         }
       },
     }),
+    unlockPricingModel: builder.mutation<
+      PricingModel,
+      { scope: PricingScope; body: { expectedVersionId: string; acknowledgeUsage: boolean } }
+    >({
+      query: ({ scope: params, body }) => ({
+        url: `${pricingUrl}/unlock`,
+        method: 'POST',
+        params,
+        body,
+      }),
+      transformResponse: unwrap,
+      invalidatesTags: (_result, error, { scope }) => (error ? [] : [pricingTag(scope)]),
+      async onQueryStarted({ scope }, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(pricingModelApi.util.updateQueryData('getPricingModel', scope, () => data));
+        } catch {
+          // The workspace handles failed confirmation and stale pricing.
+        }
+      },
+    }),
     schedulePricingModelRate: builder.mutation<
       PricingModel,
       { scope: PricingScope; body: PriceInput }
@@ -89,5 +115,6 @@ const pricingModelApi = transportApi.injectEndpoints({
 export const {
   useGetPricingModelQuery,
   useLockPricingModelMutation,
+  useUnlockPricingModelMutation,
   useSchedulePricingModelRateMutation,
 } = pricingModelApi;

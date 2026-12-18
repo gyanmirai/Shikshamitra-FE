@@ -84,6 +84,7 @@ const TimetableSlot: React.FC<TimetableSlotProps> = ({
     .map((s) => s.roomName)
     .filter(Boolean)
     .join(' | ');
+  const className = displaySubjects[0]?.className;
   const theme = useTheme();
 
   const [{ isDragging }, drag] = useDrag({
@@ -316,7 +317,7 @@ const TimetableSlot: React.FC<TimetableSlotProps> = ({
               flexShrink: 0,
             }}
           />
-          <Box>
+          <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
             {displaySubjects.map((s) => (
               <Typography
                 key={s.subjectId}
@@ -327,6 +328,11 @@ const TimetableSlot: React.FC<TimetableSlotProps> = ({
                 {s.name}
               </Typography>
             ))}
+            {className && (
+              <Typography variant="caption" sx={{ color: 'common.white', opacity: 0.85 }}>
+                {className}
+              </Typography>
+            )}
           </Box>
         </Box>
 
@@ -340,8 +346,7 @@ const TimetableSlot: React.FC<TimetableSlotProps> = ({
             />
             <Typography
               variant="caption"
-              sx={{ color: 'rgba(255,255,255,0.85)', fontSize: '0.68rem' }}
-              noWrap
+              sx={{ color: 'rgba(255,255,255,0.85)', fontSize: '0.68rem', overflowWrap: 'anywhere' }}
             >
               {displaySubjects.map((s) => s.teacherName || (s as any).teacher || '—').join(' | ')}
             </Typography>
@@ -358,8 +363,7 @@ const TimetableSlot: React.FC<TimetableSlotProps> = ({
             />
             <Typography
               variant="caption"
-              sx={{ color: 'rgba(255,255,255,0.85)', fontSize: '0.68rem' }}
-              noWrap
+              sx={{ color: 'rgba(255,255,255,0.85)', fontSize: '0.68rem', overflowWrap: 'anywhere' }}
             >
               {displaySubjects.map((s) => s.roomName || (s as any).room || '—').join(' | ')}
             </Typography>
@@ -393,13 +397,15 @@ const TimetableSlot: React.FC<TimetableSlotProps> = ({
     );
   };
 
-  const COMPACT_SLOT_HEIGHT = 45; // px
-  const isCompactSlot = height <= COMPACT_SLOT_HEIGHT;
-  const isUltraCompact = height < 50;
-  const subjectNames = displaySubjects.map((s) => s.name);
-  const fullText = subjectNames.join(' | ');
-  const firstSubject = displaySubjects[0]?.name;
-  const extraCount = displaySubjects.length - 1;
+  const isCompactSlot = height < 50;
+  const hasSlotActions = isFilled && !isBreak && !readOnly;
+  const subjectText = displaySubjects.map((subject) => subject.name).join(' | ');
+  const teacherText = allTeachersAssigned
+    ? displaySubjects.length === 1
+      ? displaySubjects[0].teacherName
+      : 'Assigned'
+    : undefined;
+  const breakTitle = isCompactSlot ? slot.breakType : `${slot.breakType} BREAK`;
   return (
     <Box ref={attachRef} sx={getSx()}>
       <Tooltip
@@ -434,200 +440,110 @@ const TimetableSlot: React.FC<TimetableSlotProps> = ({
           sx={{
             width: '100%',
             height: '100%',
+            minWidth: 0,
             display: 'flex',
             flexDirection: 'column',
-            overflow: 'hidden',
+            justifyContent: 'center',
+            gap: 0.25,
+            px: 0.5,
+            pr: isCompactSlot && hasSlotActions ? 3.5 : 0.5,
           }}
         >
-          {(isFilled || isBreak) && !isUltraCompact && (
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                pl: '20px',
-                pr: '20px',
-                minHeight: '18px',
-                flexShrink: 0,
-              }}
-            >
-              <Typography
-                variant="caption"
-                noWrap
-                sx={{ fontSize: '0.65rem', color: 'text.secondary', lineHeight: 1 }}
-              >
-                {renderTime(slot.startTime)} - {renderTime(slot.endTime)}
-              </Typography>
-            </Box>
-          )}
-
-          <Box
-            sx={{
-              flex: 1,
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center',
-              textAlign: 'center',
-              overflow: 'hidden',
-              p: isUltraCompact ? '2px' : 0,
-            }}
-          >
-            {isUltraCompact ? (
-              <Typography
-                variant="caption"
-                fontWeight="bold"
-                noWrap
-                sx={{
-                  fontSize: '0.72rem',
-                  lineHeight: 1.1,
-                  px: 0.5,
-                }}
-              >
-                {isBreak ? slot.breakType : firstSubject}
-              </Typography>
-            ) : !isCompactSlot ? (
-              <Box>
-                <Typography variant="body2" fontWeight="bold" sx={{ lineHeight: 1.3 }}>
-                  {isBreak ? `${slot.breakType} BREAK` : subjectNames.join(' | ')}
+          {(isFilled || isBreak) && (
+            <>
+              {!isCompactSlot && (
+                <Typography
+                  variant="caption"
+                  noWrap
+                  sx={{
+                    color: 'text.secondary',
+                    fontSize: '0.65rem',
+                    lineHeight: 1.2,
+                    mx: hasSlotActions ? 3 : 0,
+                  }}
+                >
+                  {renderTime(slot.startTime)} - {renderTime(slot.endTime)}
                 </Typography>
-                {!isBreak && displaySubjects[0]?.className && (
-                  <Typography
-                    variant="caption"
-                    display="block"
-                    sx={{ color: 'text.secondary', lineHeight: 1.2 }}
-                  >
-                    {displaySubjects[0].className}
-                  </Typography>
-                )}
-                {!isBreak && isFilled && (
-                  <Box
-                    sx={{
-                      mt: 0.5,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 1,
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    {/* Room Name */}
-                    {roomText && (
-                      <Box
-                        sx={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 0.25,
-                          color: 'text.secondary',
-                        }}
-                      >
-                        <Iconify icon="solar:home-bold-duotone" width={11} />
-                        <Typography variant="caption" sx={{ fontSize: '0.65rem', fontWeight: 500 }}>
-                          {roomText}
-                        </Typography>
-                      </Box>
-                    )}
-
-                    {/* Divider dot */}
-                    {roomText && allTeachersAssigned && (
-                      <Box component="span" sx={{ fontSize: '0.65rem', color: 'text.disabled' }}>
-                        •
-                      </Box>
-                    )}
-
-                    {/* Teacher status */}
-                    {allTeachersAssigned && (
-                      <Box
-                        sx={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 0.5,
-                          color: 'text.secondary',
-                        }}
-                      >
-                        <Box
-                          sx={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            bgcolor: 'action.selected',
-                            color: 'text.secondary',
-                            borderRadius: '50%',
-                            p: 0.3,
-                          }}
-                        >
-                          <Iconify icon="solar:user-bold" width={11} />
-                        </Box>
-                        <Typography variant="caption" sx={{ fontSize: '0.65rem', fontWeight: 500 }}>
-                          {displaySubjects.length === 1
-                            ? displaySubjects[0].teacherName
-                            : 'Assigned'}
-                        </Typography>
-                      </Box>
-                    )}
-                  </Box>
-                )}
-              </Box>
-            ) : (
-              <Tooltip title={fullText}>
-                <Box>
-                  <Typography
-                    variant="body2"
-                    fontWeight="bold"
-                    sx={{
-                      lineHeight: 1.3,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 0.5,
-                      justifyContent: 'center',
-                    }}
-                  >
-                    {isBreak ? slot.breakType : firstSubject}
-                    {!isBreak && isFilled && allTeachersAssigned && (
-                      <Tooltip title="Teacher assigned" arrow>
-                        <Box
-                          component="span"
-                          sx={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            bgcolor: 'action.selected',
-                            color: 'text.secondary',
-                            borderRadius: '50%',
-                            p: 0.25,
-                            verticalAlign: 'middle',
-                          }}
-                        >
-                          <Iconify icon="solar:user-bold" width={11} />
-                        </Box>
-                      </Tooltip>
-                    )}
-                  </Typography>
-                  {!isBreak && displaySubjects[0]?.className && (
-                    <Typography
-                      variant="caption"
-                      display="block"
-                      sx={{ color: 'text.secondary', lineHeight: 1.2 }}
+              )}
+              <Typography
+                variant="body2"
+                fontWeight={700}
+                noWrap
+                sx={{ fontSize: isCompactSlot ? '0.72rem' : '0.8rem', lineHeight: 1.2 }}
+              >
+                {isBreak ? breakTitle : subjectText}
+              </Typography>
+              {!isBreak && className && height >= 65 && (
+                <Typography
+                  variant="caption"
+                  noWrap
+                  sx={{ color: 'text.secondary', fontSize: '0.65rem', lineHeight: 1.2 }}
+                >
+                  {className}
+                </Typography>
+              )}
+              {!isCompactSlot && !isBreak && (roomText || teacherText) && (
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minWidth: 0,
+                    gap: 0.75,
+                    color: 'text.secondary',
+                  }}
+                >
+                  {roomText && (
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        flexShrink: 0,
+                        minWidth: 0,
+                        maxWidth: teacherText ? '42%' : '100%',
+                        gap: 0.25,
+                      }}
                     >
-                      {displaySubjects[0].className}
-                      {displaySubjects[0].division ? `-${displaySubjects[0].division}` : ''}
-                    </Typography>
+                      <Iconify icon="solar:home-bold-duotone" width={11} sx={{ flexShrink: 0 }} />
+                      <Typography
+                        variant="caption"
+                        noWrap
+                        sx={{ fontSize: '0.65rem', lineHeight: 1.2 }}
+                      >
+                        {roomText}
+                      </Typography>
+                    </Box>
                   )}
-                  {!isBreak && extraCount > 0 && (
-                    <Typography variant="caption">+{extraCount}</Typography>
+                  {roomText && teacherText && (
+                    <Box component="span" aria-hidden sx={{ fontSize: '0.65rem', lineHeight: 1 }}>
+                      •
+                    </Box>
+                  )}
+                  {teacherText && (
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, minWidth: 0 }}>
+                      <Iconify icon="solar:user-bold" width={11} sx={{ flexShrink: 0 }} />
+                      <Typography
+                        variant="caption"
+                        noWrap
+                        sx={{ fontSize: '0.65rem', lineHeight: 1.2 }}
+                      >
+                        {teacherText}
+                      </Typography>
+                    </Box>
                   )}
                 </Box>
-              </Tooltip>
-            )}
-          </Box>
+              )}
+            </>
+          )}
         </Box>
       </Tooltip>
 
-      {isFilled && !isBreak && !readOnly && (
+      {hasSlotActions && (
         <Box
           sx={{
             position: 'absolute',
-            right: -4,
-            top: 0.5,
+            right: 0,
+            top: 0,
             zIndex: 10,
           }}
           onClick={(e) => e.stopPropagation()}

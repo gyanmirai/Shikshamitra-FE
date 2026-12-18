@@ -12,6 +12,7 @@ type Props = {
   hasPhoto?: boolean;
   avatarFallback?: string;
   metadata?: string;
+  titleAction?: ReactNode;
   actions?: ReactNode;
   ariaLabel?: string;
   titleId?: string;
@@ -24,6 +25,7 @@ export default function StudentIdentityCard({
   hasPhoto,
   avatarFallback,
   metadata,
+  titleAction,
   actions,
   ariaLabel,
   titleId,
@@ -65,7 +67,17 @@ export default function StudentIdentityCard({
       >
         {(avatarFallback ?? initials) || '—'}
       </StudentPhotoAvatar>
-      <Box sx={{ minWidth: 0 }}>
+      <Box
+        sx={{
+          minWidth: 0,
+          ...(titleAction && {
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1fr) auto',
+            alignItems: 'start',
+            columnGap: 1,
+          }),
+        }}
+      >
         <Typography
           ref={titleRef}
           tabIndex={titleRef ? -1 : undefined}
@@ -76,11 +88,12 @@ export default function StudentIdentityCard({
         >
           {name}
         </Typography>
+        {titleAction}
         {metadata && (
           <Typography
             variant="caption"
             color="text.secondary"
-            sx={{ display: 'block', overflowWrap: 'anywhere' }}
+            sx={{ display: 'block', overflowWrap: 'anywhere', gridColumn: '1 / -1' }}
           >
             {metadata}
           </Typography>

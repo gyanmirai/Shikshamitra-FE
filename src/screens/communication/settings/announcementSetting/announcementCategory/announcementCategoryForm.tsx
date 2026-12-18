@@ -210,6 +210,7 @@ const AnnouncementCategory = () => {
 
       <CustomDialog
         title={isEdit ? 'Edit Category' : 'Create Category'}
+        titleInfo="Use a clear name so people can recognise this category when organising announcements."
         open={dialog.value}
         handleClose={handleCloseDialog}
       >
@@ -218,6 +219,7 @@ const AnnouncementCategory = () => {
 
       <CustomDialog
         title="Confirm Publication"
+        titleInfo="Publishing makes this category available for use. Unpublishing hides it from new selections."
         open={confirmPublishDialog.value}
         handleClose={confirmPublishDialog.onFalse}
         maxWidth="sm"
@@ -240,6 +242,7 @@ const AnnouncementCategory = () => {
 
       <CustomDialog
         title="Confirm Delete"
+        titleInfo="Deleting removes the selected announcement category from the settings list."
         open={confirmDeleteDialog.value}
         handleClose={handleCloseDialog}
         maxWidth="sm"

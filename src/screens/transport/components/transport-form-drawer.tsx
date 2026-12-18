@@ -4,6 +4,7 @@ import { useId } from 'react';
 import { useRouter } from 'next/navigation';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { Scrollbar } from 'src/components/scrollbar';
 import SubmitButton from 'src/components/submit-button';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
@@ -13,6 +14,8 @@ import { Box, Stack, Button, Drawer, IconButton, Typography } from '@mui/materia
 export function TransportDrawer({
   title,
   description,
+  titleBadge,
+  subtitle,
   busy = false,
   wide = false,
   desktopMaxWidth,
@@ -21,6 +24,8 @@ export function TransportDrawer({
 }: {
   title: string;
   description: string;
+  titleBadge?: ReactNode;
+  subtitle?: string;
   busy?: boolean;
   wide?: boolean;
   desktopMaxWidth?: number;
@@ -28,6 +33,7 @@ export function TransportDrawer({
   children: ReactNode;
 }) {
   const titleId = useId();
+  const recordHeader = Boolean(titleBadge || subtitle);
 
   return (
     <Drawer
@@ -50,20 +56,30 @@ export function TransportDrawer({
     >
       <Stack
         direction="row"
-        alignItems="center"
+        alignItems={recordHeader ? 'flex-start' : 'center'}
         gap={0.5}
         sx={{
           px: { xs: 2, sm: 3 },
-          py: 1.25,
+          py: recordHeader ? 2 : 1.25,
           flexShrink: 0,
           borderBottom: 1,
           borderColor: 'divider',
         }}
       >
-        <Typography component="h2" variant="h6" id={titleId}>
-          {title}
-        </Typography>
-        <InfoTooltipIcon title={description} label={`${title} information`} compact />
+        <Box sx={{ minWidth: 0 }}>
+          <Stack direction="row" alignItems="center" gap={0.5} flexWrap="wrap">
+            <Typography component="h2" variant="h6" id={titleId} sx={{ overflowWrap: 'anywhere' }}>
+              {title}
+            </Typography>
+            {titleBadge}
+            <InfoTooltipIcon title={description} label={`${title} information`} compact />
+          </Stack>
+          {subtitle && (
+            <Typography variant="body2" color="text.secondary">
+              {subtitle}
+            </Typography>
+          )}
+        </Box>
         <IconButton
           aria-label={`Close ${title}`}
           sx={{ ml: 'auto' }}
@@ -130,11 +146,13 @@ export function TransportFormDrawer({
           onSubmit={onSubmit}
           sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
         >
-          <Box sx={{ px: { xs: 2, sm: 3 }, py: 2, flex: 1, minHeight: 0, overflow: 'auto' }}>
-            <FormBusyRegion busy={busy} showOverlay={false}>
-              <Stack spacing={2}>{children}</Stack>
-            </FormBusyRegion>
-          </Box>
+          <Scrollbar sx={{ flex: 1, minHeight: 0 }}>
+            <Box sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
+              <FormBusyRegion busy={busy} showOverlay={false}>
+                <Stack spacing={2}>{children}</Stack>
+              </FormBusyRegion>
+            </Box>
+          </Scrollbar>
           <Stack
             direction="row"
             spacing={1}

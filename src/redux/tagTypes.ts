@@ -47,6 +47,7 @@ export const academicType = {
   curriculumFile: 'CurriculumFile',
   examinationType: 'ExaminationType',
   gradeScaling: 'GradeScaling',
+  reportCardTemplate: 'ReportCardTemplate',
   seatAllocation: 'SeatAllocation',
   recordMarks: 'RecordMarks',
   quiz: 'Quiz',
@@ -71,6 +72,7 @@ export const academicType = {
   questionPaper: 'QuestionPaper',
   // Lesson Plan / Teacher Diary
   lessonPlan: 'LessonPlan',
+  lessonLogPeriods: 'LessonLogPeriods',
   teacherDiary: 'TeacherDiary',
   diaryEvidence: 'DiaryEvidence',
   lessonPlanReview: 'LessonPlanReview',
@@ -85,6 +87,22 @@ export const academicType = {
   coverageTracker: 'CoverageTracker',
   academicAudit: 'AcademicAudit',
 } as const;
+
+export const dailyTimetableTags = [
+  academicType.timetableManagement,
+  academicType.lectureSlot,
+  academicType.substitutionList,
+  academicType.substitutionAvailability,
+  academicCalendarType.calendar,
+  academicCalendarType.calendarDay,
+] as const;
+
+export const lessonLogPeriodsTag = ({ academicYearId, academicMediumId, date }: {
+  academicYearId: string; academicMediumId: string; date: string;
+}) => ({
+  type: academicType.lessonLogPeriods,
+  id: `${academicYearId}:${academicMediumId}:${date}`,
+} as const);
 
 // ===== Quiz Management API (reducerPath: quizManagementApi) =====
 export const quizManagementType = {
@@ -653,6 +671,7 @@ export const tenantType = {
 
 // ===== Transport API (reducerPath: transportApi) =====
 export const transportType = {
+  transportAttendance: 'TransportAttendance',
   vehicleManagement: 'VehicleManagement',
   documentRows: 'DocumentRows',
   vehicleTypeOptions: 'VehicleTypeOptions',
@@ -794,6 +813,7 @@ export const allTagTypes = {
   ...transportType,
   ...yearType,
   ...permissionType,
+  staffAppraisals: 'StaffAppraisals',
   schoolCpd: 'SchoolCpd',
 } as const;
 

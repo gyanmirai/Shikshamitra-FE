@@ -1,44 +1,33 @@
 'use client';
 
-import type { Dayjs } from 'dayjs';
 import type { RootState } from 'src/redux/store';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 
-import dayjs from 'dayjs';
 import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
-import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import { useResponsive } from 'src/hooks/use-responsive';
-import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { HrSetupLink } from 'src/screens/hr/recovery/hr-setup-controls';
-import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
-import { PAYROLL_ISSUE_LABELS as ISSUE_LABELS } from 'src/constants/payroll-issues';
+import { Box, Alert, Stack, Button, Typography, LinearProgress } from '@mui/material';
 import { usePayrollApprovalSettingsQuery } from 'src/redux/runPayroll/payroll-approval-api';
-import {
-  Box,
-  Chip,
-  Alert,
-  Stack,
-  Button,
-  Typography,
-  LinearProgress,
-} from '@mui/material';
 
 import { PayrollActivity } from './payroll-activity';
+import { usePayrollPeriod } from './use-payroll-period';
 import { toPayrollRow } from './payroll-register-mapping';
 import { usePayrollCommands } from './use-payroll-commands';
 import { PayrollStaffDrawer } from './payroll-staff-drawer';
 import { PayrollApprovalPanel } from './payroll-approval-panel';
 import { usePayrollPreviewRun } from './use-payroll-preview-run';
+import { PayrollRegisterHeader } from './payroll-register-header';
+import { getRegisterGuidance } from './payroll-register-guidance';
 import { isAttendanceReviewBlocked } from './payroll-register-row';
 import { buildPayrollRegisterColumns } from './payroll-register-columns';
 import { PayrollLockNotice, PayrollLockDialog } from './payroll-lock-controls';
@@ -50,9 +39,6 @@ import {
 } from './register-table-criteria';
 
 import type { PayrollRow } from './payroll-register-row';
-
-dayjs.extend(isSameOrAfter);
-dayjs.extend(isSameOrBefore);
 
 const EMPTY_PREVIEW_ITEMS: Record<string, unknown>[] = [];
 
@@ -70,19 +56,35 @@ const RunPayroll = () => {
 };
 
 function PayrollWorkbench() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const pathname = usePathname();
+  const {
+    month,
+    setMonth,
+    academicYearId,
+    currentYear,
+    academicYearStart,
+    academicYearEnd,
+    selectedMonthKey,
+    isMonthInAcademicYear,
+    canInspectPayroll,
+  } = usePayrollPeriod();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canReviewPayroll = hasGrantedPermission(
     permissions,
     `${hrPermissions.payroll.runPayroll}.Add`
   );
-  const { currentYear } = useSelector((state: RootState) => state.globalState);
   const canLockPayroll = hasGrantedPermission(permissions, hrPermissions.payroll.runPayrollLock);
-  const canSubmitPayroll = hasGrantedPermission(permissions, hrPermissions.payroll.runPayrollSubmit);
-  const canExportReviewSheet = hasGrantedPermission(permissions, hrPermissions.payroll.runPayrollExportReview);
-  const canManagePayrollWorkflow = hasGrantedPermission(permissions, hrPermissions.payroll.runPayrollManageWorkflow);
+  const canSubmitPayroll = hasGrantedPermission(
+    permissions,
+    hrPermissions.payroll.runPayrollSubmit
+  );
+  const canExportReviewSheet = hasGrantedPermission(
+    permissions,
+    hrPermissions.payroll.runPayrollExportReview
+  );
+  const canManagePayrollWorkflow = hasGrantedPermission(
+    permissions,
+    hrPermissions.payroll.runPayrollManageWorkflow
+  );
   const canAdjustPayroll = hasGrantedPermission(
     permissions,
     hrPermissions.payroll.runPayrollAdjustments
@@ -91,25 +93,11 @@ function PayrollWorkbench() {
     permissions,
     hrPermissions.payroll.runPayrollViewAudit
   );
-  const month = dayjs(searchParams.get('month') || undefined);
-  const setMonth = useCallback(
-    (value: Dayjs | null) => {
-      if (!value?.isValid()) return;
-      const next = new URLSearchParams(searchParams.toString());
-      next.set('month', value.format('YYYY-MM'));
-      next.delete('previewRunId');
-      next.delete('page');
-      router.replace(`${pathname}?${next}`, { scroll: false });
-    },
-    [pathname, router, searchParams]
-  );
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<string[]>([]);
   const [activeRow, setActiveRow] = useState<PayrollRow | null>(null);
   const mutationPending = useRef(false);
   const [readinessDrawerContext, setReadinessDrawerContext] = useState<string | null>(null);
 
-  const selectedMonthKey = month?.format('YYYY-MM') ?? '';
-  const academicYearId = currentYear?.id || '';
   const preview = usePayrollPreviewRun(selectedMonthKey, academicYearId, true);
   const approval = usePayrollApprovalSettingsQuery(undefined, {
     skip: !academicYearId || preview.waitingForOpeningRows,
@@ -121,14 +109,13 @@ function PayrollWorkbench() {
   const sectionReview = approvalSettings?.mode === 'SectionReview';
   const directLockAvailable = approvalSettings?.mode === 'Legacy' || sectionReview;
   const isDesktop = useResponsive('up', 'md');
-  const academicYearStart = currentYear?.startDate ? dayjs(currentYear.startDate) : null;
-  const academicYearEnd = currentYear?.endDate ? dayjs(currentYear.endDate) : null;
   const openingTableRows = useMemo(
-    () => preview.openingRows?.map((row) => ({
-      id: row.employeeId,
-      employeeName: row.employeeName,
-      employeeIdentifier: row.employeeIdentifier,
-    })) ?? [],
+    () =>
+      preview.openingRows?.map((row) => ({
+        id: row.employeeId,
+        employeeName: row.employeeName,
+        employeeIdentifier: row.employeeIdentifier,
+      })) ?? [],
     [preview.openingRows]
   );
   const showingOpeningRows = openingTableRows.length > 0;
@@ -140,7 +127,7 @@ function PayrollWorkbench() {
   });
   const previewItems = preview.data?.items || EMPTY_PREVIEW_ITEMS;
   const checks = getPayrollChecks(preview, selectedMonthKey);
-  const { previewReadiness, monthStatus } = checks;
+  const { previewReadiness } = checks;
   const previewError = preview.error;
   const previewBusy = preview.isPreparing;
   const isDataForSelectedMonth = Boolean(
@@ -182,27 +169,6 @@ function PayrollWorkbench() {
     explicitRequest.current = false;
     setReadinessDrawerContext(null);
   }, [previewContextKey]);
-  const isMonthInAcademicYear = useCallback(
-    (value: Dayjs | null) => {
-      if (!value || !academicYearStart?.isValid() || !academicYearEnd?.isValid()) return true;
-      const monthStart = value.startOf('month');
-      const monthEnd = value.endOf('month');
-      return (
-        monthStart.isSameOrBefore(academicYearEnd.endOf('day')) &&
-        monthEnd.isSameOrAfter(academicYearStart.startOf('day'))
-      );
-    },
-    [academicYearEnd, academicYearStart]
-  );
-  const canInspectPayroll = Boolean(academicYearId && month.isValid() && isMonthInAcademicYear(month));
-
-  useEffect(() => {
-    if (!academicYearId || !academicYearStart?.isValid() || !academicYearEnd?.isValid()) return;
-    if (isMonthInAcademicYear(month)) return;
-
-    const today = dayjs();
-    setMonth(isMonthInAcademicYear(today) ? today : academicYearStart.startOf('month'));
-  }, [academicYearEnd, academicYearId, academicYearStart, isMonthInAcademicYear, month, setMonth]);
 
   const tableData = useMemo(
     () => (isDataForSelectedMonth ? previewItems.map(toPayrollRow) : []),
@@ -237,23 +203,43 @@ function PayrollWorkbench() {
     (row) => row.status === 'REVIEWED' && row.issueSeverity !== 'CRITICAL'
   );
   const lockableIds = lockableRows.map((row) => row.id);
-  const unmarkableIds = selectedRows
-    .filter((row) => row.status === 'REVIEWED' && !row.hasPendingSectionReview)
-    .map((row) => row.id);
+  const reviewRemovalRows = selectedRows.filter(
+    (row) => row.status === 'REVIEWED' && !row.hasPendingSectionReview
+  );
+  // The server rejects the complete review removal if any staff member has adjustments.
+  const unmarkBlocked = reviewRemovalRows.some((row) => row.payrollAdjustments.length > 0);
   const sendableRows = lockableRows.filter((row) => !row.hasPendingSectionReview);
   const activeRowIsCurrent = Boolean(
     activeRow && tableData.includes(activeRow) && preview.isCurrent
   );
-  const {
-    reviewAction, markLoading, unmarkLoading, runReviewMutation, reviewRefreshFailed, setReviewRefreshFailed,
-    payrollActionBusy, lock, adjustments,
-  } = usePayrollCommands({
-    activeRow, activeRowIsCurrent, academicYearId, selectedMonthKey, previewContextKey, preview, previewContext,
-    previewMounted, mutationPending, canReviewPayroll, canLockPayroll, canAdjustPayroll, directLockAvailable,
-    approvalMode: approvalSettings?.mode, sectionReview, lockableIds,
+  const commands = usePayrollCommands({
+    activeRow,
+    activeRowIsCurrent,
+    academicYearId,
+    selectedMonthKey,
+    previewContextKey,
+    preview,
+    previewContext,
+    previewMounted,
+    mutationPending,
+    canReviewPayroll,
+    canLockPayroll,
+    canAdjustPayroll,
+    directLockAvailable,
+    approvalMode: approvalSettings?.mode,
+    sectionReview,
+    lockableIds,
     hasPendingSectionReview: lockableRows.some((row) => row.hasPendingSectionReview),
     clearSelection: () => setSelectedEmployeeIds([]),
   });
+  const {
+    reviewAction,
+    reviewRefreshFailed,
+    setReviewRefreshFailed,
+    payrollActionBusy,
+    lock,
+    adjustments,
+  } = commands;
   const requestPreview = useCallback(async () => {
     if (explicitRequest.current || previewBusy || mutationPending.current) return;
     const requestedContext = previewContext.current;
@@ -299,48 +285,6 @@ function PayrollWorkbench() {
     previewError,
   ]);
 
-  const lockExplanation = (() => {
-    if (!canLockPayroll && !canReviewPayroll)
-      return 'You do not have permission to lock payroll. Contact an HR administrator to review your access.';
-    if (payrollActionBusy)
-      return 'A payroll action is in progress. Wait for it to finish before locking.';
-    if (!preview.isCurrent) {
-      if (preview.isPreparing)
-        return 'Payroll preview is being prepared. Wait for the current rows before locking.';
-      if (preview.fetching)
-        return 'Payroll rows are loading. Wait for the current page before locking.';
-      if (preview.error)
-        return 'Payroll preview is unavailable. Retry the preview before reviewing or locking.';
-      return 'Load a current payroll preview before reviewing or locking.';
-    }
-    if (!selectableRows.length)
-      return tableData.length
-        ? 'These payroll rows are already locked.'
-        : 'No staff rows are available on this page. Check the month and filters.';
-    if (!selectedRows.length)
-      return 'Check staff salaries and issues, then select the rows to review or finalize.';
-    if (!selectedReviewedIds.length)
-      return canReviewPayroll
-        ? 'Mark the selected pending rows reviewed after checking their amounts and issues.'
-        : 'The selected rows need review. Ask an authorized payroll reviewer to review them first.';
-    if (!canLockPayroll)
-      return 'A user with payroll lock access can finalize reviewed rows.';
-    if (!lockableIds.length) {
-      const labels = [
-        ...new Set(
-          selectedRows
-            .filter((row) => row.status === 'REVIEWED')
-            .flatMap((row) =>
-              row.issueCodes
-                .filter((code) => ISSUE_LABELS[code]?.severity === 'CRITICAL')
-                .map((code) => ISSUE_LABELS[code].label)
-            )
-        ),
-      ];
-      return `Locking is blocked: ${labels.join(' ')} Marking reviewed does not resolve these issues. Open staff details to review the blockers.`;
-    }
-    return `Ready to lock: ${lockableIds.length} row(s) from your selection of ${selectedRows.length}. Pending rows and rows with critical issues will remain unlocked.`;
-  })();
   useEffect(() => {
     setSelectedEmployeeIds([]);
     setActiveRow(null);
@@ -362,7 +306,13 @@ function PayrollWorkbench() {
   }, [activeRow, tableData]);
 
   const columns = useMemo(
-    () => buildPayrollRegisterColumns(selectableRows, selectedIds, setSelectedEmployeeIds, setActiveRow),
+    () =>
+      buildPayrollRegisterColumns(
+        selectableRows,
+        selectedIds,
+        setSelectedEmployeeIds,
+        setActiveRow
+      ),
     [selectableRows, selectedIds]
   );
 
@@ -378,10 +328,11 @@ function PayrollWorkbench() {
     [columns, isDesktop]
   );
   const openingColumns = useMemo(
-    () => pagedColumns.map((column): IColumn => {
-      if (column.id === 'employeeName') return column;
-      return { ...column, render: () => null };
-    }),
+    () =>
+      pagedColumns.map((column): IColumn => {
+        if (column.id === 'employeeName') return column;
+        return { ...column, render: () => null };
+      }),
     [pagedColumns]
   );
   const registerSort = preview.registerCriteria?.sort;
@@ -412,29 +363,23 @@ function PayrollWorkbench() {
     : previewBusy
       ? 'Preparing payroll preview'
       : 'Loading payroll rows';
-  const registerGuidance = (() => {
-    if (registerBusy || previewError || preview.isStale || !isDataForSelectedMonth) return null;
-    if (!selectableRows.length && tableData.some(isAttendanceReviewBlocked)) return null;
-    if (sectionReview && canSubmitPayroll && sendableRows.length && preview.isCurrent && !payrollActionBusy) {
-      return 'Send reviewed staff for section review. Check the section batches before locking payroll.';
-    }
-    if (!usesApproval) return lockExplanation;
-    if (!canReviewPayroll && !canSubmitPayroll)
-      return canLockPayroll
-        ? 'Open Approval batches to review staff and salary amounts before finalizing.'
-        : 'Open Approval batches to view submitted payroll.';
-    if (!selectedRows.length) return 'Check salary amounts and issues, then select staff to review.';
-    if (!preview.isCurrent || payrollActionBusy) return 'Wait for the current payroll rows.';
-    if (lockableIds.length && canSubmitPayroll && approvalSettings?.mode === 'Active') {
-      const remaining = selectedRows.length - lockableIds.length;
-      return `${lockableIds.length} of ${selectedRows.length} selected staff ready for approval.${
-        remaining ? ' The other staff will stay pending.' : ''
-      }`;
-    }
-    if (selectedPendingIds.length) return 'Mark the selected staff reviewed after checking their amounts.';
-    if (!lockableIds.length) return 'Resolve the blocking issues before sending these staff for approval.';
-    return 'The selected staff are reviewed and ready for approval.';
-  })();
+  const registerGuidance = getRegisterGuidance({
+    preview,
+    registerBusy,
+    isDataForSelectedMonth,
+    selectableRows,
+    tableData,
+    approvalMode: approvalSettings?.mode,
+    canSubmitPayroll,
+    sendableRows,
+    payrollActionBusy,
+    canReviewPayroll,
+    canLockPayroll,
+    selectedRows,
+    lockableIds,
+    selectedPendingIds,
+    selectedReviewedIds,
+  });
 
   return (
     <Box
@@ -458,8 +403,8 @@ function PayrollWorkbench() {
           sectionReview
             ? 'Generate payroll, send ready rows for section review, and lock payroll.'
             : usesApproval
-            ? 'Generate payroll, review staff, then send ready rows for finalization.'
-            : 'Generate, review, and lock monthly payroll from one workbench.'
+              ? 'Generate payroll, review staff, then send ready rows for finalization.'
+              : 'Generate, review, and lock monthly payroll from one workbench.'
         }
         sx={{ flexWrap: 'wrap', mb: 1 }}
       />
@@ -549,7 +494,9 @@ function PayrollWorkbench() {
                 !month.isValid() ||
                 !academicYearId
               }
-              startIcon={<Iconify icon={isDataForSelectedMonth ? 'mdi:refresh' : 'mdi:calculator'} />}
+              startIcon={
+                <Iconify icon={isDataForSelectedMonth ? 'mdi:refresh' : 'mdi:calculator'} />
+              }
               onClick={requestPreview}
             >
               {previewButtonLabel}
@@ -636,103 +583,21 @@ function PayrollWorkbench() {
               overflow: 'hidden',
             }}
           >
-            <Stack
-              direction="row"
-              alignItems="center"
-              spacing={1}
-              flexWrap="wrap"
-              useFlexGap
-              sx={{ px: 1, py: 0.75 }}
-            >
-              <Box>
-                <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
-                  <Typography id="payroll-register-title" variant="subtitle1" fontWeight={700}>
-                    Payroll Register
-                  </Typography>
-                  {usesApproval && previewReadiness && !preview.isStale && (
-                    <Chip
-                      size="small"
-                      variant="outlined"
-                      label={monthStatus.label}
-                      color={monthStatus.color}
-                    />
-                  )}
-                </Stack>
-                {(previewReadiness || selectedEmployeeIds.length > 0) && (
-                  <Typography variant="caption" color="text.secondary">
-                    {[
-                      previewReadiness &&
-                        (usesApproval
-                          ? `${previewReadiness.lockedCount} of ${previewReadiness.employeeCount} staff finalized`
-                          : `${previewReadiness.employeeCount} staff`),
-                      selectedEmployeeIds.length > 0 &&
-                        `${selectedEmployeeIds.length} selected on this page`,
-                    ].filter(Boolean).join(' • ')}
-                  </Typography>
-                )}
-              </Box>
-              {selectedRows.length > 0 && (!usesApproval || canReviewPayroll) && (
-                <Stack
-                  direction="row"
-                  spacing={1}
-                  flexWrap="wrap"
-                  useFlexGap
-                  justifyContent="flex-end"
-                  sx={{ ml: 'auto' }}
-                  role="group"
-                  aria-label={
-                    usesApproval
-                      ? 'Review selected payroll rows'
-                      : 'Review and lock selected payroll rows'
-                  }
-                >
-                  <LoadingButton
-                    size="small"
-                    variant="outlined"
-                    loading={markLoading}
-                    disabled={
-                      payrollActionBusy ||
-                      !canReviewPayroll ||
-                      !preview.isCurrent ||
-                      !selectedPendingIds.length
-                    }
-                    startIcon={<Iconify icon="solar:check-circle-bold" />}
-                    title="Acknowledges the displayed payroll warnings for these rows."
-                    onClick={() => runReviewMutation('mark', selectedPendingIds)}
-                  >
-                    Mark Reviewed
-                  </LoadingButton>
-                  <LoadingButton
-                    size="small"
-                    variant="outlined"
-                    startIcon={<Iconify icon="mdi:undo" />}
-                    loading={unmarkLoading}
-                    disabled={
-                      payrollActionBusy ||
-                      !canReviewPayroll ||
-                      !preview.isCurrent ||
-                      !unmarkableIds.length
-                    }
-                    onClick={() => runReviewMutation('unmark', unmarkableIds)}
-                  >
-                    Unmark
-                  </LoadingButton>
-                  {directLockAvailable && (
-                    <LoadingButton
-                      size="small"
-                      variant="contained"
-                      color="success"
-                      disabled={!lock.canOpen}
-                      aria-describedby={registerGuidance ? 'payroll-lock-explanation' : undefined}
-                      startIcon={<Iconify icon="solar:lock-bold" />}
-                      onClick={lock.openLockConfirmation}
-                    >
-                      Lock Reviewed
-                    </LoadingButton>
-                  )}
-                </Stack>
-              )}
-            </Stack>
+            <PayrollRegisterHeader
+              checks={checks}
+              commands={commands}
+              usesApproval={usesApproval}
+              isStale={preview.isStale}
+              isCurrent={preview.isCurrent}
+              selectedCount={selectedEmployeeIds.length}
+              hasSelection={selectedRows.length > 0}
+              canReviewPayroll={canReviewPayroll}
+              selectedPendingIds={selectedPendingIds}
+              unmarkableIds={unmarkBlocked ? [] : reviewRemovalRows.map((row) => row.id)}
+              unmarkBlocked={unmarkBlocked}
+              directLockAvailable={directLockAvailable}
+              registerGuidance={registerGuidance}
+            />
             {approvalSettings && selectedMonthKey && academicYearId && (
               <Box sx={{ px: 1, pb: 0.5 }}>
                 <PayrollApprovalPanel
@@ -781,9 +646,7 @@ function PayrollWorkbench() {
             <PayrollLockNotice lock={lock} />
             <Box sx={{ display: 'grid', alignItems: 'center', height: 16, flexShrink: 0, mx: 1 }}>
               {registerBusy && !registerBodyLoading ? (
-                <LinearProgress
-                  aria-label={reviewAction || registerProgressLabel}
-                />
+                <LinearProgress aria-label={reviewAction || registerProgressLabel} />
               ) : null}
             </Box>
             <CustomizableTable

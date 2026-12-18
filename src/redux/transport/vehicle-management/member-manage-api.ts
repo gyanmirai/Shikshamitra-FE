@@ -98,7 +98,15 @@ export const buildTransportApplicationListRequest = (params?: ApplicationListQue
   return {
     url: '/transport/applications',
     method: 'GET',
-    params: { academicMediumId, pageNumber, pageSize, search, memberType, status, applicationType },
+    params: {
+      academicMediumId,
+      pageNumber,
+      pageSize,
+      search,
+      memberType,
+      applicationStatus: status,
+      applicationType,
+    },
   };
 };
 
@@ -226,6 +234,7 @@ export const {
   useGetTransportMembersQuery,
   useGetTransportApplicationsQuery,
   useGetTransportMemberCandidatesQuery,
+  useLazyGetTransportMemberCandidatesQuery,
   useGetTransportMembersListQuery,
   useGetTransportMemberAssignmentsQuery,
   useAddTransportMemberMutation,

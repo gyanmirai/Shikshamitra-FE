@@ -19,6 +19,7 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import ArrowForwardIosIcon from '@mui/icons-material/ArrowForwardIos';
 import { usePopover, CustomPopover } from 'src/components/custom-popover';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import { leaveRemarksSchema } from 'src/screens/hr/leave-request/leave-decision-validation';
 import {
   useGetLeaveRequestsQuery,
   useRejectLeaveRequestMutation,
@@ -585,17 +586,19 @@ export const LeaveApproveRejectForm = ({
       remarks: '',
     },
     validationSchema: Yup.object({
-      remarks:
-        editData?.type === 'reject' ? Yup.string().required('Remarks is required') : Yup.string(),
+      remarks: leaveRemarksSchema(editData?.type === 'reject'),
     }),
     onSubmit: async () => {
       try {
         if (editData?.type === 'reject') {
-          await rejectLeaveRequest({ id: editData.id, body: { remarks: values.remarks } }).unwrap();
+          await rejectLeaveRequest({
+            id: editData.id,
+            body: { remarks: values.remarks.trim() },
+          }).unwrap();
         } else {
           await approveLeaveRequest({
             id: editData.id,
-            body: { remarks: values.remarks },
+            body: { remarks: values.remarks.trim() },
           }).unwrap();
         }
         handleClose(null, true);

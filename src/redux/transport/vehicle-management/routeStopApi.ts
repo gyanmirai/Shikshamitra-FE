@@ -1,6 +1,57 @@
+import type { RouteType } from 'src/enums/route-type-options';
+
 import { transportType } from 'src/redux/tagTypes';
 
 import { transportApi } from '../transportApi';
+
+type RequestScope = { academicMediumId: string };
+type RequestStopFilter = RequestScope & { search?: string; pageNumber?: number; pageSize?: number };
+type NearbyStopFilter = RequestScope & {
+  latitude?: number;
+  longitude?: number;
+  googlePlaceId?: string;
+};
+type RequestRouteFilter = RequestScope & {
+  pickupType: RouteType;
+  pickupStopId?: string;
+  dropStopId?: string;
+  effectiveDate?: string;
+  includeLinkedRoutes?: boolean;
+};
+
+export type RequestStopOption = {
+  id: string;
+  stopId: string;
+  stopName: string;
+  landmark: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  googlePlaceId?: string | null;
+  approxKmFromSchool?: number | null;
+};
+
+type NearbyStop = Pick<
+  RequestStopOption,
+  'stopId' | 'stopName' | 'landmark' | 'approxKmFromSchool'
+> & {
+  distanceKm: number;
+};
+
+export type RequestRouteOption = {
+  routeId: string;
+  routeName: string;
+  routeCode: string;
+  canAssign?: boolean | null;
+  serviceCoverage?: 'Both' | 'Pickup' | 'Drop' | null;
+  capacity: number;
+  occupiedSeats: number;
+  remainingSeats: number;
+  estimatedFeeAmount?: number | null;
+  feePeriod?: string | null;
+  pricingModel?: string | null;
+};
+
+type Envelope<T> = { data: T };
 
 const unwrapResult = (response: any) => response?.data ?? response;
 
@@ -81,6 +132,29 @@ export const buildSuggestedRoutesRequest = ({
 
 export const routeStopApi = transportApi.injectEndpoints({
   endpoints: (builder) => ({
+    getTransportRequestStopOptions: builder.query<
+      { data: RequestStopOption[]; totalCount: number },
+      RequestStopFilter
+    >({
+      query: (params) => ({ url: '/transport/applications/stop-options', params }),
+      transformResponse: ({
+        data,
+      }: Envelope<{ items: Omit<RequestStopOption, 'stopId'>[]; totalCount: number }>) => ({
+        data: data.items.map((stop) => ({ ...stop, stopId: stop.id })),
+        totalCount: data.totalCount,
+      }),
+      providesTags: [transportType.stopManagement],
+    }),
+    getTransportRequestNearbyStops: builder.query<NearbyStop[], NearbyStopFilter>({
+      query: (params) => ({ url: '/transport/applications/nearby-stops', params }),
+      transformResponse: (response: Envelope<NearbyStop[]>) => response.data,
+      providesTags: [transportType.stopManagement],
+    }),
+    getTransportRequestRouteOptions: builder.query<RequestRouteOption[], RequestRouteFilter>({
+      query: (params) => ({ url: '/transport/applications/route-options', params }),
+      transformResponse: (response: Envelope<RequestRouteOption[]>) => response.data,
+      providesTags: [transportType.routeStop, transportType.routeManagement],
+    }),
     getRouteStopData: builder.query({
       query: buildRouteStopDetailRequest,
       transformResponse: unwrapResult,
@@ -96,6 +170,15 @@ export const routeStopApi = transportApi.injectEndpoints({
       transformResponse: unwrapResult,
       invalidatesTags: [transportType.routeStop, transportType.member],
     }),
+    retryTransportRequestFinance: builder.mutation({
+      query: ({ applicationId, academicMediumId }: RequestScope & { applicationId: string }) => ({
+        url: `/transport/applications/${applicationId}/retry-finance`,
+        method: 'POST',
+        params: { academicMediumId },
+      }),
+      transformResponse: unwrapResult,
+      invalidatesTags: [transportType.routeStop, transportType.member],
+    }),
     getSuggestedRouteData: builder.query({
       query: buildSuggestedRoutesRequest,
       transformResponse: normalizeSuggestedRoutes,
@@ -106,6 +189,11 @@ export const routeStopApi = transportApi.injectEndpoints({
 });
 
 export const {
+  useGetTransportRequestStopOptionsQuery,
+  useLazyGetTransportRequestStopOptionsQuery,
+  useGetTransportRequestNearbyStopsQuery,
+  useGetTransportRequestRouteOptionsQuery,
+  useRetryTransportRequestFinanceMutation,
   useGetRouteStopDataQuery,
   usePostRouteStopDataMutation,
   useStatusRouteStopDataMutation,

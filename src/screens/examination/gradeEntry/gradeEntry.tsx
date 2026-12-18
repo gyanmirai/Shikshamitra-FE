@@ -39,6 +39,7 @@ import {
   Chip,
   Paper,
   Stack,
+  Alert,
   Button,
   ListItem,
   TextField,
@@ -71,12 +72,13 @@ import { useExaminationDiscardGuard } from '../use-examination-discard-guard';
 import { GradeEntryToolbarActions } from './components/GradeEntryToolbarActions';
 import { ImportMarksPreviewDialog } from './components/ImportMarksPreviewDialog';
 import {
+  ALL_EXAM_MONTHS,
   getExamMonthRange,
   getDefaultExamMonth,
   buildExamMonthOptions,
 } from '../exam-month-filter';
 
-import type { TabComponentType } from '../../hr/leave-request';
+import type { GradeEntryProgressScope } from './grade-entry-progress-link';
 import type {
   IExamMarkItem,
   IExamAnalyticsStats,
@@ -84,22 +86,25 @@ import type {
   IExamMarksWorkflowFlags,
 } from './type';
 
-const GradeEntry = (props: TabComponentType) => {
+type GradeEntryProps = {
+  searchParams?: { subject?: string; assignmentType?: string; examId?: string };
+  progressScope?: GradeEntryProgressScope;
+};
+
+const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
   const { permissions } = useSelector((state: RootState) => state.auth);
   const canManageMarks = hasGrantedPermission(
     permissions,
     `${academicPermissions.examination.recordMarks}.Add`
   );
-  const { searchParams } = props;
-
-  const [subject, setSubject] = useState(searchParams?.subject ? searchParams?.subject : '');
+  const [subject, setSubject] = useState(progressScope?.subjectId ?? searchParams?.subject ?? '');
   const [assignmentType] = useState(
     searchParams?.assignmentType ? searchParams?.assignmentType : ''
   );
-  const [examId, setExamId] = useState(searchParams?.examId ? searchParams?.examId : '');
-  const [selectedClass, setClass] = useState('');
-  const [selectedDivision, setDivision] = useState('');
-  const [selectedMonth, setSelectedMonth] = useState<string>('');
+  const [examId, setExamId] = useState(progressScope?.examId ?? searchParams?.examId ?? '');
+  const [selectedClass, setClass] = useState(progressScope?.classId ?? '');
+  const [selectedDivision, setDivision] = useState(progressScope?.divisionId ?? '');
+  const [selectedMonth, setSelectedMonth] = useState(progressScope?.month ?? '');
 
   const { currentMedium: medium, currentYear } = useSelector(
     (state: RootState) => state.globalState
@@ -111,7 +116,8 @@ const GradeEntry = (props: TabComponentType) => {
   const allDivision = currentClass?.divisions ?? [];
   const division =
     (allDivision.find((item) => item.id === selectedDivision) ?? allDivision[0])?.id ?? '';
-  const monthOptions = useMemo(() => buildExamMonthOptions(currentYear), [currentYear]);
+  const includeAllMonths = progressScope?.month === ALL_EXAM_MONTHS;
+  const monthOptions = useMemo(() => buildExamMonthOptions(currentYear, includeAllMonths), [currentYear, includeAllMonths]);
   const selectedMonthRange = useMemo(
     () => getExamMonthRange(monthOptions, selectedMonth),
     [monthOptions, selectedMonth]
@@ -139,9 +145,10 @@ const GradeEntry = (props: TabComponentType) => {
   } | null>(null);
 
   useEffect(() => {
+    if (progressScope) return;
     setSelectedMonth(getDefaultExamMonth(monthOptions));
     setExamId('');
-  }, [monthOptions]);
+  }, [monthOptions, progressScope]);
 
   // Dependent dropdown loading
   const handleFilterChange = (
@@ -216,6 +223,8 @@ const GradeEntry = (props: TabComponentType) => {
       name: s.subjectName ?? s.name ?? '',
     }));
   }, [subjectData]);
+  const isLinkedSubjectAvailable =
+    !progressScope || subject !== progressScope.subjectId || subjectOptions.some(({ id }) => id === subject);
 
   const {
     currentData: examData,
@@ -236,7 +245,7 @@ const GradeEntry = (props: TabComponentType) => {
       ...(assignmentType ? { ExamType: assignmentType } : {}),
     },
     options: {
-      skip: !(medium?.id && classes && division && subject && selectedMonthRange),
+      skip: !(medium?.id && classes && division && subject && selectedMonthRange && isLinkedSubjectAvailable),
     },
   });
 
@@ -247,7 +256,9 @@ const GradeEntry = (props: TabComponentType) => {
       examName: e.examName ?? e.name ?? '',
     }));
   }, [examData]);
-  const selectedExam = examOptions.find((option) => option.examId === examId);
+  const selectedExam = isLinkedSubjectAvailable ? examOptions.find((option) => option.examId === examId) : undefined;
+  const linkedExamUnavailable = progressScope?.examId === examId &&
+    ((Boolean(subjectData) && !isLinkedSubjectAvailable) || (Boolean(examData) && !selectedExam));
 
   const [selectedStudent, setSelectedStudent] = useState<IStudentExamGradeEntry | null>(null);
   const [selectedStudents, setSelectedStudents] = useState<string[]>([]);
@@ -861,6 +872,10 @@ const GradeEntry = (props: TabComponentType) => {
             />
           </CustomTooltip>
         </Box>
+
+        {linkedExamUnavailable && (
+          <Alert severity="warning" sx={{ mb: 1 }}>This Marks Entry selection is unavailable. Choose the subject and exam from the filters.</Alert>
+        )}
 
         {selectedExam && (
           <Paper

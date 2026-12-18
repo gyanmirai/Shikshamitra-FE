@@ -38,6 +38,7 @@ const activeRoutes: RouteCase[] = [
   route('curriculumSubjects', 'Academics.CurriculumManagement.SubjectAssignment.View', CURRICULUM),
   route('assign-elective-subject', 'ClassManagement.StudentElectiveAssignment.View', CURRICULUM),
   route('courseSubjects', 'Academics.CurriculumManagement.ChapterManagement.View', CURRICULUM),
+  route('student-diary', 'Academics.StudentDiary.View', CURRICULUM),
   route('lesson-plan', 'Academics.CurriculumManagement.LessonPlan.View', CURRICULUM),
   route('curriculumReports', 'Academics.CurriculumManagement.Reports.View', CURRICULUM),
   route(
@@ -103,6 +104,12 @@ const activeRoutes: RouteCase[] = [
   route(
     'examinationSetting/examTypes',
     'Academics.Examination.Settings.ExamTypes.View',
+    EXAMINATION,
+    `${EXAMINATION}.Settings`
+  ),
+  route(
+    'examinationSetting/reportCardTemplates',
+    'Academics.Examination.Settings.ReportCardTemplates.View',
     EXAMINATION,
     `${EXAMINATION}.Settings`
   ),

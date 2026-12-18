@@ -3,10 +3,10 @@
 import type { RootState } from 'src/redux/store';
 
 import { useSelector } from 'react-redux';
-import { hrPilotPermissions } from 'src/constants/hr-menus';
 import { hasGrantedPermission } from 'src/utils/permissions';
+import { hrPaths, hrPilotPermissions } from 'src/constants/hr-menus';
 import { useGetTeacherCpdWorksheetQuery } from 'src/redux/hr/teacher-performance-pilot-api';
-import { Card, Alert, Stack, Typography, CardContent, LinearProgress } from '@mui/material';
+import { Card, Alert, Stack, Button, Typography, CardContent, LinearProgress } from '@mui/material';
 
 import { PilotFacts, PilotPageFrame, PilotQueryError, freshPilotQuery } from './teacher-pilot-ui';
 import { domainNames, channelNames, deliveryNames, TeacherPilotClaims } from './teacher-pilot-cpd';
@@ -44,12 +44,16 @@ export default function TeacherCpdVerification() {
   const worksheet = hasGrantedPermission(granted, hrPilotPermissions.cpdWorksheetView);
   return (
     <PilotPageFrame title="CPD Verification" description="Review submissions and reconcile credits with the school worksheet.">
-      {(context, owner) => context.cpd ? (
+      {(context, owner) => context.schoolCpd ? (
+        <Alert severity="info" action={<Button color="inherit" href={hrPaths.professionalManagement.schoolCpd}>School CPD</Button>}>
+          Your school tracks training by reporting period. Review submissions and progress in School CPD.
+        </Alert>
+      ) : context.cpd ? (
         <Stack spacing={3}>
           {verify && <TeacherPilotClaims owner={owner} verify paused={context.paused} />}
           {worksheet && context.cohortName && <Worksheet owner={owner} />}
         </Stack>
-      ) : <Alert severity="info">CPD verification is unavailable for this pilot.</Alert>}
+      ) : <Alert severity="info">CPD verification is unavailable for this school.</Alert>}
     </PilotPageFrame>
   );
 }

@@ -6,9 +6,9 @@ import { useSelector } from 'react-redux';
 import { Iconify } from 'src/components/iconify';
 import { useSearchParams } from 'next/navigation';
 import { RouterLink } from 'src/routes/components';
-import { Box, Tab, Alert, Button } from '@mui/material';
 import { CustomTabs } from 'src/components/custom-tabs';
 import { hasGrantedPermission } from 'src/utils/permissions';
+import { Box, Tab, Alert, Paper, Button } from '@mui/material';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import EsiPolicies from 'src/screens/hr/payroll/setting/esi-policies';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
@@ -40,33 +40,46 @@ export default function StatutorySchemesPage() {
       />
       {canView ? (
         <>
-          <CustomTabs
-            density="compact"
-            value={view}
-            guardUnsavedChanges={false}
-            aria-label="ESIC settings areas"
-            sx={{ mb: 2, borderRadius: 2 }}
-            slotProps={{ tab: { borderRadius: 2 }, indicator: { borderRadius: 2 } }}
+          <Paper
+            variant="outlined"
+            sx={{ mb: 1, borderRadius: 2, overflow: 'hidden', flexShrink: 0 }}
           >
-            <Tab
-              value="configuration"
-              id="esi-configuration-tab"
-              aria-controls="esi-configuration-panel"
-              label="School settings"
-              icon={<Iconify icon="solar:settings-bold" />}
-              component={RouterLink}
-              href={hrPaths.payroll.settings.statutorySchemes}
-            />
-            <Tab
-              value="policies"
-              id="esi-policies-tab"
-              aria-controls="esi-policies-panel"
-              label="ESIC Policies"
-              icon={<Iconify icon="solar:document-text-bold" />}
-              component={RouterLink}
-              href={hrPaths.payroll.settings.esiPolicies}
-            />
-          </CustomTabs>
+            <CustomTabs
+              variant="scrollable"
+              scrollButtons="auto"
+              density="compact"
+              value={view}
+              guardUnsavedChanges={false}
+              aria-label="ESIC settings areas"
+              sx={{ minWidth: 0, '& .MuiTabs-indicator': { display: 'none' } }}
+              slotProps={{
+                flexContainer: { gap: 1 },
+                tab: { gap: 0.75, minWidth: 'auto', borderRadius: 1, color: 'text.secondary' },
+                selected: { color: 'text.primary', bgcolor: 'action.selected' },
+              }}
+            >
+              <Tab
+                value="configuration"
+                id="esi-configuration-tab"
+                aria-controls="esi-configuration-panel"
+                label="ESIC Setup"
+                iconPosition="start"
+                icon={<Iconify width={20} icon="mdi:cog-outline" />}
+                component={RouterLink}
+                href={hrPaths.payroll.settings.statutorySchemes}
+              />
+              <Tab
+                value="policies"
+                id="esi-policies-tab"
+                aria-controls="esi-policies-panel"
+                label="ESIC Policies"
+                iconPosition="start"
+                icon={<Iconify width={20} icon="mdi:file-document-outline" />}
+                component={RouterLink}
+                href={hrPaths.payroll.settings.esiPolicies}
+              />
+            </CustomTabs>
+          </Paper>
           <Box
             role="tabpanel"
             id={`esi-${view}-panel`}

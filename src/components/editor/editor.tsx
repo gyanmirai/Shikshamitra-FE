@@ -71,6 +71,7 @@ export const Editor = forwardRef<HTMLDivElement, EditorProps>(
             HTMLAttributes: { class: editorClasses.content.bulletList },
           },
           codeBlock: false,
+          link: false,
           listItem: {
             HTMLAttributes: { class: editorClasses.content.listItem },
           },
@@ -82,7 +83,6 @@ export const Editor = forwardRef<HTMLDivElement, EditorProps>(
             code: false as const,
             heading: false as const,
             horizontalRule: false as const,
-            link: false as const,
             strike: false as const,
           }),
         }),
