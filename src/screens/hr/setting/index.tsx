@@ -6,11 +6,11 @@ import type { IColumn } from 'src/components/customizabaleTable/types';
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { LoadingButton } from '@mui/lab';
+import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
 import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
-import { useDispatch, useSelector } from 'react-redux';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
@@ -47,11 +47,11 @@ import {
 const HrSetting = () => {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
 
-  const dispatch = useDispatch();
-  const dialog = useBoolean();
+  const [editor, setEditor] = useState<{ record?: any } | null>(null);
+  const editData = editor?.record;
+  const closeEditor = () => setEditor((current) => (current === editor ? null : current));
   const confirm = useBoolean();
   const [deleteInformation, setDeleteInformation] = useState<any>(null);
-  const [editData, setEditData] = useState<any>(null);
   const { confirmWithUndo } = useConfirmWithUndo();
   // Fetch all student document types
   const [query, setQuery] = useState({
@@ -145,14 +145,13 @@ const HrSetting = () => {
               confirm.onTrue();
             }}
             handleEditClick={() => {
-              setEditData(data);
-              dialog.onTrue();
+              setEditor({ record: data });
             }}
           />
         ),
       },
     ],
-    [confirm, dialog]
+    [confirm]
   );
   return (
     <Box
@@ -206,7 +205,6 @@ const HrSetting = () => {
                 onCommit: () => deleteDocumentConfiguration(deleteInformation?.id || ''),
               });
               confirm.onFalse();
-              setEditData(null);
             }}
           >
             Yes
@@ -225,7 +223,7 @@ const HrSetting = () => {
         sx={{ px: 1 }}
         description="Add, update or delete documents associated with a staff member."
         action={
-          <Button startIcon={<Add />} variant="contained" onClick={dialog.onTrue} size="small">
+          <Button startIcon={<Add />} variant="contained" onClick={() => setEditor({})} size="small">
             Add Document
           </Button>
         }
@@ -244,7 +242,7 @@ const HrSetting = () => {
               variant="outlined"
               color="primary"
               sx={{ display: 'flex', mx: 'auto', mt: 1 }}
-              onClick={dialog.onTrue}
+              onClick={() => setEditor({})}
             >
               Add Document
             </Button>
@@ -275,11 +273,8 @@ const HrSetting = () => {
         {...operationalTableProps}
       />
       <CustomDialog
-        open={dialog.value}
-        handleClose={() => {
-          setEditData(null);
-          dialog.onFalse();
-        }}
+        open={Boolean(editor)}
+        handleClose={closeEditor}
         title={
           <Box display="flex" flexDirection="row" gap={1} alignItems="center">
             <Typography variant="h5">{editData ? 'Update Document' : 'Add Document'}</Typography>
@@ -298,15 +293,7 @@ const HrSetting = () => {
           </Box>
         }
       >
-        <DocumentForm
-          handleClose={() => {
-            setEditData(null);
-            dialog.onFalse();
-          }}
-          editData={editData}
-          queryParams={queryParams}
-          dispatch={dispatch}
-        />
+        {editor && <DocumentForm handleClose={closeEditor} editData={editData} />}
       </CustomDialog>
     </Box>
   );
@@ -319,13 +306,9 @@ const documentSizeMessage = 'Enter a whole number from 1 to 20 MB';
 const DocumentForm = ({
   handleClose,
   editData,
-  queryParams,
-  dispatch,
 }: {
   handleClose?: () => void;
   editData?: any;
-  queryParams: { page: number; pageSize: number; academicYearId: string | undefined };
-  dispatch: any;
 }) => {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const [createDocumentConfiguration, { isLoading }] = useQueryAndMutation({

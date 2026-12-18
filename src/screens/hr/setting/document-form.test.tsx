@@ -1,5 +1,5 @@
 import { vi, it, expect } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import HrSetting from './index';
 
@@ -67,4 +67,26 @@ it('keeps the document draft after rejection and closes only after a successful 
     academicYearId: 'year',
     body: { title: 'Certificate', documentTypes: [4], documentSize: 5 },
   });
+});
+
+it('does not close a new document draft when an earlier save finishes', async () => {
+  save.mockClear();
+  let finish!: (value: object) => void;
+  const pending = new Promise<object>((resolve) => {
+    finish = resolve;
+  });
+  save.mockReturnValueOnce({ unwrap: () => pending });
+  render(<HrSetting />);
+  const add = screen.getByRole('button', { name: 'Add Document' });
+  fireEvent.click(add);
+  fireEvent.change(screen.getByLabelText(/Document Name/), { target: { value: 'Certificate' } });
+  fireEvent.mouseDown(screen.getByRole('combobox'));
+  fireEvent.click(await screen.findByRole('option', { name: 'Pdf' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  fireEvent.click(add);
+  fireEvent.change(screen.getByLabelText(/Document Name/), { target: { value: 'Passport' } });
+  await act(async () => finish({}));
+  expect(screen.getByLabelText(/Document Name/)).toHaveValue('Passport');
 });

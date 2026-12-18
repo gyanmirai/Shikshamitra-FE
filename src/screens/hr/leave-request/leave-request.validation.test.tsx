@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   fetching: false,
   previewError: undefined as any,
   balance: {} as any,
+  years: [] as { id: string; startDate: string; endDate: string }[],
 }));
 
 vi.mock('next-auth/react', () => ({
@@ -29,7 +30,9 @@ vi.mock('react-redux', () => ({
       auth: { employee: { id: 'employee-1' } },
     }),
 }));
-vi.mock('src/redux/year/yearApi', () => ({ useGetYearQuery: () => ({ data: { items: [] } }) }));
+vi.mock('src/redux/year/yearApi', () => ({
+  useGetYearQuery: () => ({ data: { items: mocks.years } }),
+}));
 vi.mock('src/redux/customQueryAndMutation', () => ({
   default: () => [mocks.create, { isLoading: false }],
 }));
@@ -45,7 +48,10 @@ vi.mock('src/redux/hr/hr-policy-api', () => ({
     },
 }));
 vi.mock('src/redux/hr/leaveApi', () => ({
-  useGetSelfLeaveBalanceQuery: () => ({ data: mocks.balance, isFetching: false }),
+  useGetSelfLeaveBalanceQuery: ({ academicYearId }: { academicYearId: string }) =>
+    academicYearId === 'year-2'
+      ? { data: mocks.balance, isFetching: false, isError: true, error: { status: 503 } }
+      : { currentData: mocks.balance, data: mocks.balance, isFetching: false },
   useGetMyLeaveBalanceQuery: () => ({ data: mocks.balance, isFetching: false }),
   useCreateLeaveRequestMutation: vi.fn(),
   useCreateMyLeaveRequestMutation: vi.fn(),
@@ -199,6 +205,7 @@ beforeEach(() => {
   mocks.previewError = undefined;
   mocks.stalePreview = undefined;
   mocks.previewForDate = undefined;
+  mocks.years = [];
   mocks.balance = { items: [{ paidType: 'Paid', remainingDays: 2 }] };
   setNoticeDays(0);
 });
@@ -360,6 +367,25 @@ describe('Leave request policy-aware validation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
     expect(mocks.create.mock.calls[0][0].body.get('startDate')).toBe('2026-11-13');
+  });
+
+  it('hides the previous balance when the next academic year balance fails to load', async () => {
+    mocks.years = [{ id: 'year-2', startDate: '2027-01-01', endDate: '2027-12-31' }];
+    render(<AddLeaveRequest mode="self" />);
+    await fillRequest('2026-11-13', '2026-11-16');
+    expect(screen.getByText(/leave balance is 2 day/)).toBeVisible();
+    await fillRequest('2027-01-04', '2027-01-07');
+    expect(screen.queryByText(/leave balance is 2 day/)).not.toBeInTheDocument();
+  });
+
+  it('reports an unmapped date when the academic year list has loaded empty', async () => {
+    render(<AddLeaveRequest mode="self" />);
+    await fillRequest('2027-01-04');
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled());
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Academic years are still loading/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Unable to resolve academic year/)).toBeVisible();
   });
 
   it('submits Friday-to-Monday despite the three-day estimate exceeding a two-day balance', async () => {

@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   table: {} as any,
   operational: {} as any,
   request: {} as any,
+  toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
   save: vi.fn(),
   refetch: vi.fn(),
   close: vi.fn(),
@@ -19,7 +20,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('src/components/toast', () => ({
-  shikshaMitraToast: { success: vi.fn(), error: vi.fn() },
+  shikshaMitraToast: state.toast,
 }));
 vi.mock(
   'src/screens/academic/homework-assignment-management/homeworkCreation/component/viewHomeworkDetails',
@@ -148,6 +149,7 @@ const mount = () =>
 beforeEach(() => {
   state.rows = originalRows();
   state.operational = { isFetching: false, currentData: undefined };
+  vi.clearAllMocks();
   state.save.mockReset();
   state.refetch.mockReset();
   state.close.mockReset();
@@ -300,4 +302,47 @@ it('keeps edits after a rejected save, and only explicit confirmed discard resto
   expect(state.table.paginationDisabled).toBe(false);
   act(() => state.closeHandler?.());
   expect(state.close).toHaveBeenCalledOnce();
+});
+
+it.each(['cached error', 'rejection'])(
+  'keeps the acknowledged status and warns when a refresh fails with %s',
+  async (failure) => {
+    state.save.mockReturnValue({ unwrap: async () => ({ upsertedCount: 1 }) });
+    if (failure === 'rejection') {
+      state.refetch.mockRejectedValue(new Error('Synthetic refresh failed'));
+    } else {
+      state.refetch.mockResolvedValue({
+        data: originalRows(),
+        isError: true,
+        error: { status: 'FETCH_ERROR' },
+      });
+    }
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark Absent for Synthetic staff' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+    expect(state.save).toHaveBeenCalledOnce();
+    expect(state.refetch).toHaveBeenCalledOnce();
+    expect(screen.getByTestId('row-1')).toHaveTextContent('09:00Absent');
+    expect(state.table.paginationDisabled).toBe(false);
+    expect(state.toast.error).not.toHaveBeenCalled();
+    expect(state.toast.warning).toHaveBeenCalledOnce();
+  }
+);
+
+it('hides server diagnostics after a rejected save and keeps the edited status for retry', async () => {
+  state.save.mockReturnValue({
+    unwrap: vi.fn().mockRejectedValue({
+      status: 500,
+      data: { error: { message: 'System.InvalidOperationException: synthetic diagnostic' } },
+    }),
+  });
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Mark Absent for Synthetic staff' }));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+  expect(screen.getByTestId('row-1')).toHaveTextContent('09:00Absent');
+  expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
+  expect(state.toast.error).toHaveBeenCalledOnce();
+  expect(state.toast.error.mock.calls[0][0].message).not.toMatch(
+    /InvalidOperationException|diagnostic/
+  );
 });

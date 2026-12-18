@@ -1,7 +1,7 @@
 'use client';
 
 import dayjs from 'dayjs';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Alert, Stack, Button, Typography, LinearProgress, TablePagination } from '@mui/material';
 import {
   useGetMyIssuedPayslipsQuery,
@@ -30,14 +30,20 @@ function PayslipsContent({ owner }: { owner: string }) {
   const [download, { isLoading: downloading, isError: downloadError }] =
     useDownloadMyIssuedPayslipMutation();
 
-  const visible = !isFetching && !isError ? currentData : undefined;
+  const total = currentData?.totalCount;
+  const lastPage = total === undefined ? page : Math.max(0, Math.ceil(total / pageSize) - 1);
+  const outOfRange = !isFetching && !isError && page > lastPage;
+  useEffect(() => {
+    if (outOfRange) setPage(lastPage);
+  }, [outOfRange, lastPage]);
+  const visible = !isFetching && !isError && !outOfRange ? currentData : undefined;
 
   return (
     <Stack gap={2} sx={{ p: { xs: 2, md: 3 }, maxWidth: 840 }}>
       <Typography variant="h4" component="h1">
         My payslips
       </Typography>
-      {isFetching && <LinearProgress aria-label="Loading payslips" />}
+      {(isFetching || outOfRange) && <LinearProgress aria-label="Loading payslips" />}
       {isError && (
         <Alert severity="error" action={<Button onClick={() => refetch()}>Retry</Button>}>
           Your issued payslips could not be retrieved.

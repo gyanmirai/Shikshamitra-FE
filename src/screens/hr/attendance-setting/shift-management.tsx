@@ -418,13 +418,14 @@ export const ShiftManagementForm = ({
     },
   });
 
+  const busy = isAdding || isUpdating || formik.isSubmitting;
   React.useEffect(() => {
-    onStateChange?.({ dirty: formik.dirty, busy: isAdding || isUpdating });
-  }, [onStateChange, formik.dirty, isAdding, isUpdating]);
+    onStateChange?.({ dirty: formik.dirty, busy });
+  }, [onStateChange, formik.dirty, busy]);
 
   useHrSetupEditorState({
     dirty: formik.dirty,
-    busy: isAdding || isUpdating || formik.isSubmitting,
+    busy,
     save: formik.submitForm,
   });
 
@@ -445,6 +446,7 @@ export const ShiftManagementForm = ({
             <TextField
               label="Shift Name *"
               name="shiftName"
+              disabled={busy}
               value={formik.values.shiftName}
               onChange={formik.handleChange}
               onBlur={formik.handleBlur}
@@ -462,7 +464,7 @@ export const ShiftManagementForm = ({
               >
                 <TimePicker
                   label="Start Time"
-                  disabled={editData?.isAssigned}
+                  disabled={busy || editData?.isAssigned}
                   value={formik.values.startTime}
                   format="hh:mm A"
                   onChange={(date) => formik.setFieldValue('startTime', date)}
@@ -484,7 +486,7 @@ export const ShiftManagementForm = ({
               <ShakingTextField error={formik.touched.endTime && Boolean(formik.errors.endTime)}>
                 <TimePicker
                   label="End Time"
-                  disabled={editData?.isAssigned}
+                  disabled={busy || editData?.isAssigned}
                   value={formik.values.endTime}
                   format="hh:mm A"
                   onChange={(date) => formik.setFieldValue('endTime', date)}
@@ -506,6 +508,7 @@ export const ShiftManagementForm = ({
           <FormControlLabel
             control={
               <Switch
+                disabled={busy}
                 checked={formik.values.isActive}
                 onChange={(_, checked) => formik.setFieldValue('isActive', checked)}
               />
@@ -520,12 +523,13 @@ export const ShiftManagementForm = ({
             variant="outlined"
             startIcon={<Iconify icon="eva:close-fill" />}
             size="small"
+            disabled={busy}
             onClick={handleClose}
           >
             Cancel
           </Button>
           <LoadingButton
-            loading={isAdding || isUpdating}
+            loading={busy}
             type="submit"
             variant="contained"
             size="small"

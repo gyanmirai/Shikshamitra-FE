@@ -13,11 +13,11 @@ import { ConfirmDialog } from 'src/components/confirm-dialog';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { dateFormat, dateConvertor } from 'src/utils/dateConvertor';
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
+import { normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import { CustomStepperWithFormik } from 'src/components/custom-stepper';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { Box, Grid, Slide, Button, TextField, Typography } from '@mui/material';
+import { Box, Grid, Alert, Slide, Button, TextField, Typography } from '@mui/material';
 import { buildUserScopeBulkAssignPayload } from 'src/utils/userScopeBulkAssignPayload';
 import {
   expandAccessibleHierarchy,
@@ -296,6 +296,8 @@ const EmployeeFrom = ({ editData, handleClose, onCreated, initialStep = 0, onBus
   const payrollBusy = payrollState.busy || statutoryState.busy;
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
   const [pendingStep, setPendingStep] = useState<number | null>(null);
+  const [saveError, setSaveError] = useState('');
+  useEffect(() => setSaveError(''), [activeStep, editData?.id]);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [academicPermissionSubmitReady, setAcademicPermissionSubmitReady] = useState(false);
   const formikRef = React.useRef<any>(null);
@@ -654,6 +656,7 @@ const EmployeeFrom = ({ editData, handleClose, onCreated, initialStep = 0, onBus
         }
         return;
       }
+      setSaveError('');
       let saveSucceeded = false;
       let resolvedEmployeeId = values.employeeId;
       let resolvedUserId = getEmployeeUserId(values, editData);
@@ -745,10 +748,12 @@ const EmployeeFrom = ({ editData, handleClose, onCreated, initialStep = 0, onBus
           setActiveStep(activeStep + 1);
         }
       } catch (error) {
-        const parsedError = parseApiProblemDetail(error);
-        shikshaMitraToast.error({
-          message: parsedError.detail || 'Failed to save staff details',
-        });
+        const failure = normalizeHrFailure(error);
+        setSaveError(
+          failure.kind === 'unconfirmed'
+            ? 'We could not confirm the save. Check the staff directory before retrying to avoid a duplicate.'
+            : failure.message
+        );
         setIsLoading(false);
         return;
       }
@@ -901,6 +906,15 @@ const EmployeeFrom = ({ editData, handleClose, onCreated, initialStep = 0, onBus
                     onAcademicPermissionReadyChange={setAcademicPermissionSubmitReady}
                   />
                 )
+              )}
+              {saveError && (
+                <Alert
+                  severity="error"
+                  onClose={() => setSaveError('')}
+                  sx={{ position: 'sticky', bottom: 0, zIndex: 1, overflowWrap: 'anywhere' }}
+                >
+                  {saveError}
+                </Alert>
               )}
             </>
           );

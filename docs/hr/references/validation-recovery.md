@@ -3,12 +3,22 @@ module: hr
 domain: reference
 content_type: Reference
 status: active
-updated_on: 2026-10-31
+updated_on: 2026-12-17
 owner: frontend-team
 audience: humans-and-agents
 ---
 
 # HR validation and setup recovery
+
+## Handling failed or late responses
+
+- Staff step saves show a dismissible error inside the form so the footer stays usable.
+  Check the directory before retrying an unconfirmed creation.
+- A late document save can close only the editor that submitted it.
+- After a successful biometric save, a failed refresh keeps the acknowledged rows and warns the user to reload.
+  Never replace them with cached rows from an unsuccessful query.
+- Only show a leave balance for the current staff member and academic year after a successful read.
+- Filter credential-like text from validation messages and salary preview names, including refresh tokens and API keys.
 
 ## Audit and decision
 

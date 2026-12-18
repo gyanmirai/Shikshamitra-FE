@@ -116,6 +116,30 @@ describe('HR recovery presentation and source form lifetime', () => {
     expect(screen.getByRole('listitem')).toHaveTextContent('Earning rules: Choose an earning basis.');
   });
 
+  it.each(['401', '403'])('ignores reason and setup for access status %s', (status) => {
+    mount();
+    report(normalizeHrFailure({
+      status,
+      data: { errorCode: 'HR:Payroll:SalaryTemplateAllocationMismatch', detail: 'private' },
+    }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveAccessibleName('Access Required');
+    expect(dialog).not.toHaveTextContent('private');
+    expect(within(dialog).queryByRole('link')).toBeNull();
+  });
+  it.each(['refresh_token=synthetic-value', 'X-Api-Key: synthetic-value'])(
+    'hides credential-like validation details (%s) and retains safe corrections',
+    (diagnostic) => {
+      mount();
+      report(normalizeHrFailure({
+        status: 400,
+        data: { errors: { Amount: [diagnostic, 'Enter a positive amount.'] } },
+      }));
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toHaveTextContent('Enter a positive amount.');
+      expect(dialog).not.toHaveTextContent('synthetic-value');
+    }
+  );
   it('shows a single labeled correction for duplicated validation entries', () => {
     mount();
     report(normalizeHrFailure({ status: 400, data: {
