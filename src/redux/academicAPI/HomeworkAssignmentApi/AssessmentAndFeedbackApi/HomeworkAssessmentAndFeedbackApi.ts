@@ -34,7 +34,7 @@ export const homeworkAssessmentAndFeedbackApi = academicApi.injectEndpoints({
     }),
 
     // Bulk update assessment status and feedback
-    bulkUpdateAssessment: builder.mutation({
+    bulkUpdateHomeworkAssessment: builder.mutation({
       query: ({ studentIds, feedback, homeworkId }) => ({
         url: `academics/assessments/bulk-update`,
         method: 'PUT',
@@ -89,7 +89,7 @@ export const homeworkAssessmentAndFeedbackApi = academicApi.injectEndpoints({
 export const {
   useGetHomeworkSubmissionsQuery,
   useGetHomeworkSubmissionQuery,
-  useBulkUpdateAssessmentMutation,
+  useBulkUpdateHomeworkAssessmentMutation,
   useUpdateHomeworkSubmissionFeedbackMutation,
   useUpdateHomeworkSubmissionStatusMutation,
   useUploadHomeworkSubmissionFileMutation,
