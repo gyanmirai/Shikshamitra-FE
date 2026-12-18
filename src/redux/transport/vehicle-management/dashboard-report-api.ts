@@ -3,8 +3,75 @@ import { transportType } from 'src/redux/tagTypes';
 import { transportApi } from '../transportApi';
 
 export type TransportDashboardQuery = {
-  academicMediumId?: string;
   academicYearId?: string;
+};
+
+export type TransportDashboardOverview = {
+  asOf: string;
+  serviceDate: string;
+  holidayName?: string | null;
+  attendanceAvailable: boolean;
+  totals: {
+    members: number;
+    studentMembers: number;
+    employeeMembers: number;
+    staff: number;
+    assignedDrivers: number;
+    vehicles: number;
+    activeVehicles: number;
+    maintenanceVehicles: number;
+    routes: number;
+    publishedRoutes: number;
+    draftRoutes: number;
+  };
+  operations: {
+    id: string;
+    scheduledTripId: string;
+    routeId: string | null;
+    routeName: string;
+    direction: 'Pickup' | 'Drop';
+    startTime: string | null;
+    endTime: string | null;
+    vehicle: string | null;
+    driver: string | null;
+    status: 'Scheduled' | 'InProgress' | 'Completed' | null;
+    unmarkedStudentCount: number | null;
+    flaggedRiderCount: number | null;
+    hasAssignmentGap: boolean;
+  }[];
+  attention: {
+    flaggedRiders: number | null;
+    unmarkedStudents: number | null;
+    assignmentGaps: number;
+    pendingRequests: number;
+    expiringDocuments: number;
+    farePending: number;
+  };
+  routeCapacity: {
+    routeId: string;
+    routeName: string;
+    occupiedSeats: number;
+    capacity: number;
+    usagePercent: number | null;
+    pickupUsagePercent: number | null;
+    dropUsagePercent: number | null;
+    pickupOccupiedSeats: number | null;
+    dropOccupiedSeats: number | null;
+  }[];
+  attendance: Record<
+    'daily' | 'weekly' | 'monthly',
+    { label: string; started: number; completed: number }[]
+  >;
+  mostUsedStops: { stopId: string; stopName: string; studentCount: number }[];
+  zoneDemand: Record<'pickup' | 'drop' | 'both', { zoneName: string; studentCount: number }[]>;
+  reminders: {
+    id: string;
+    type: 'ServiceDue' | 'LicenceExpiry' | 'DocumentExpiry';
+    entityId: string;
+    entityName: string;
+    dueDate: string;
+    description: string;
+  }[];
 };
 
 export type TransportDashboardAlertsQuery = TransportDashboardQuery & {
@@ -135,8 +202,8 @@ export type TransportAiClarificationQuestion = {
 export type TransportAiReportExecutionPlan = {
   reportKey: string;
   format: 'csv';
-  query: Required<Pick<TransportReportQuery, 'academicMediumId' | 'pageNumber' | 'pageSize'>> &
-    Omit<TransportReportQuery, 'reportKey' | 'academicMediumId' | 'pageNumber' | 'pageSize'>;
+  query: Required<Pick<TransportReportQuery, 'academicYearId' | 'pageNumber' | 'pageSize'>> &
+    Omit<TransportReportQuery, 'reportKey' | 'academicYearId' | 'pageNumber' | 'pageSize'>;
 };
 
 export type TransportAiReportPlanResponse = {
@@ -152,8 +219,7 @@ export type TransportAiReportPlanResponse = {
 
 export type TransportAiReportPlanRequest = {
   prompt: string;
-  academicMediumId: string;
-  academicYearId?: string;
+  academicYearId: string;
   clarificationAnswers: TransportAiClarificationAnswer[];
 };
 
@@ -163,7 +229,6 @@ const unwrapResult = (response: any) =>
     : (response ?? []);
 
 const reportParams = (params?: TransportReportQuery | void) => ({
-  academicMediumId: params?.academicMediumId,
   academicYearId: params?.academicYearId,
   pageNumber: params?.pageNumber ?? 1,
   pageSize: params?.pageSize ?? 10,
@@ -181,8 +246,15 @@ export const buildTransportDashboardSummaryRequest = (params?: TransportDashboar
   url: '/transport/dashboard/summary',
   method: 'GET',
   params: {
-    academicMediumId: params?.academicMediumId,
     academicYearId: params?.academicYearId,
+  },
+});
+
+export const buildTransportDashboardOverviewRequest = (params: TransportDashboardQuery) => ({
+  url: '/transport/dashboard/overview',
+  method: 'GET',
+  params: {
+    academicYearId: params.academicYearId,
   },
 });
 
@@ -192,7 +264,6 @@ export const buildTransportDashboardAlertsRequest = (
   url: '/transport/dashboard/alerts',
   method: 'GET',
   params: {
-    academicMediumId: params?.academicMediumId,
     academicYearId: params?.academicYearId,
     pageNumber: params?.pageNumber ?? 1,
     pageSize: params?.pageSize ?? 10,
@@ -204,9 +275,7 @@ export const buildTransportDashboardAlertsRequest = (
 export const buildTransportReportCatalogRequest = (params?: TransportDashboardQuery | void) => ({
   url: '/transport/reports/catalog',
   method: 'GET',
-  params: {
-    academicMediumId: params?.academicMediumId,
-  },
+  params: { academicYearId: params?.academicYearId },
 });
 
 export const buildTransportReportRowsRequest = (params?: TransportReportQuery | void) => ({
@@ -241,6 +310,14 @@ export const normalizeTransportPagedResponse = (response: any) => {
 
 export const dashboardReportApi = transportApi.injectEndpoints({
   endpoints: (builder) => ({
+    getTransportDashboardOverview: builder.query<
+      TransportDashboardOverview,
+      TransportDashboardQuery
+    >({
+      query: buildTransportDashboardOverviewRequest,
+      transformResponse: unwrapResult,
+      providesTags: [transportType.transportDashboard],
+    }),
     getTransportDashboardSummary: builder.query<
       TransportDashboardSummary,
       TransportDashboardQuery | void
@@ -282,6 +359,7 @@ export const dashboardReportApi = transportApi.injectEndpoints({
 });
 
 export const {
+  useGetTransportDashboardOverviewQuery,
   useGetTransportDashboardSummaryQuery,
   useGetTransportDashboardAlertsQuery,
   useGetTransportReportCatalogQuery,

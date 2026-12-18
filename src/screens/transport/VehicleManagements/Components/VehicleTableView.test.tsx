@@ -2,7 +2,7 @@ import { it, vi, expect } from 'vitest';
 import { screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { renderWithProviders } from 'src/test/test-utils';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
 import { VehicleStatusType } from './type';
@@ -24,7 +24,7 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
 }));
 
 it('left-aligns the vehicle actions and uses status-specific icons', () => {
-  renderWithProviders(
+  renderWithTransportYear(
     <ThemeProvider theme={createTheme(defaultSettings)}>
       <VehicleTableView onEdit={vi.fn()} onView={vi.fn()} />
     </ThemeProvider>

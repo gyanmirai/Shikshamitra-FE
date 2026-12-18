@@ -2,14 +2,14 @@ import { transportType } from 'src/redux/tagTypes';
 
 import { transportApi } from '../transportApi';
 
-type AcademicMediumQuery = {
-  academicMediumId?: string;
+type AcademicYearQuery = {
+  academicYearId?: string;
 };
 
 const unwrapResult = (response: any) => response?.data ?? response ?? [];
 
-const academicParams = (params?: AcademicMediumQuery | void) => ({
-  academicMediumId: params?.academicMediumId,
+const academicParams = (params?: AcademicYearQuery | void) => ({
+  academicYearId: params?.academicYearId,
 });
 
 export const normalizeRequiredDocumentRows = (response: any) =>
@@ -24,7 +24,7 @@ export const normalizeRequiredDocumentRows = (response: any) =>
 export const vehicleDocumentDataApi = transportApi.injectEndpoints({
   endpoints: (builder) => ({
     getDocumentRows: builder.query({
-      query: (params?: AcademicMediumQuery | void) => ({
+      query: (params?: AcademicYearQuery | void) => ({
         url: '/transport/required-vehicle-documents',
         method: 'GET',
         params: academicParams(params),
@@ -33,7 +33,7 @@ export const vehicleDocumentDataApi = transportApi.injectEndpoints({
       providesTags: [transportType.documentRows],
     }),
     getvehicleTypeOptions: builder.query({
-      query: (params?: AcademicMediumQuery | void) => ({
+      query: (params?: AcademicYearQuery | void) => ({
         url: '/transport/vehicle-types/options',
         method: 'GET',
         params: academicParams(params),
@@ -42,7 +42,7 @@ export const vehicleDocumentDataApi = transportApi.injectEndpoints({
       providesTags: [transportType.vehicleTypeOptions],
     }),
     getfuelTypeOptions: builder.query({
-      query: (params?: AcademicMediumQuery | void) => ({
+      query: (params?: AcademicYearQuery | void) => ({
         url: '/transport/fuel-types/options',
         method: 'GET',
         params: academicParams(params),

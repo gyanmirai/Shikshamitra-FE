@@ -15,7 +15,7 @@ import VehicleDocumentsPanel from './vehicle-documents-panel';
 import { VehicleCompliancePanel } from './vehicle-compliance-panel';
 import { RouteHistory, DriverHistory, MaintenanceHistoryTable } from './MaintenanceHistory';
 
-type VehicleScope = { vehicleId: string; academicMediumId: string };
+type VehicleScope = { vehicleId: string; academicYearId: string };
 
 function VehicleDocuments(scope: VehicleScope) {
   const documents = useGetVehicleDocumentsQuery(scope);
@@ -27,14 +27,16 @@ function VehicleRecordSection({
   title,
   icon,
   helpText,
+  defaultExpanded = false,
   children,
 }: {
   title: string;
   icon: string;
   helpText: string;
+  defaultExpanded?: boolean;
   children: ReactNode;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
 
   return (
     <DetailSection
@@ -42,7 +44,7 @@ function VehicleRecordSection({
       icon={icon}
       helpText={helpText}
       collapsible
-      defaultExpanded={false}
+      defaultExpanded={defaultExpanded}
       onExpandedChange={setExpanded}
     >
       {expanded && children}
@@ -52,10 +54,11 @@ function VehicleRecordSection({
 
 export default function VehicleViewDetails({
   vehicleId,
-  academicMediumId,
+  academicYearId,
+  initialSection,
   onClose,
-}: VehicleScope & { onClose: () => void }) {
-  const details = useGetVehicleDetailsQuery({ vehicleId, academicMediumId });
+}: VehicleScope & { initialSection?: string; onClose: () => void }) {
+  const details = useGetVehicleDetailsQuery({ vehicleId, academicYearId });
   const vehicle = details.currentData;
 
   return (
@@ -88,13 +91,15 @@ export default function VehicleViewDetails({
             <VehicleInformationCard vehicle={vehicle} />
             <VehicleRecordSection
               title="Documents"
+              defaultExpanded={initialSection === 'documents'}
               icon={GlobalIcons.documentIcon}
               helpText="Review the document status and open or download saved files."
             >
-              <VehicleDocuments vehicleId={vehicleId} academicMediumId={academicMediumId} />
+              <VehicleDocuments vehicleId={vehicleId} academicYearId={academicYearId} />
             </VehicleRecordSection>
             <VehicleRecordSection
               title="Compliance"
+              defaultExpanded={initialSection === 'compliance'}
               icon="mdi:shield-check-outline"
               helpText="Review saved insurance, certificates, and road tax information."
             >
@@ -116,6 +121,7 @@ export default function VehicleViewDetails({
             </VehicleRecordSection>
             <VehicleRecordSection
               title="Maintenance Records"
+              defaultExpanded={initialSection === 'maintenance'}
               icon={GlobalIcons.maintenanceIcon}
               helpText="Review past vehicle servicing and upcoming service dates."
             >

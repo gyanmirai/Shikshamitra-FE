@@ -6,7 +6,7 @@ import dayjs from 'dayjs';
 import { it, vi, expect, beforeEach } from 'vitest';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { renderWithProviders } from 'src/test/test-utils';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import { act, within, screen, waitFor, fireEvent } from '@testing-library/react';
 
@@ -125,10 +125,10 @@ beforeEach(() => {
 function openRegistration(editVehicle?: IVehicleData) {
   const onClose = vi.fn();
 
-  renderWithProviders(
+  renderWithTransportYear(
     <ThemeProvider theme={theme}>
       <RegisterVehicleDrawer
-        academicMediumId="medium-1"
+        academicYearId="year-1"
         schoolName="Greenfield School"
         editVehicle={editVehicle}
         onClose={onClose}
@@ -174,7 +174,7 @@ it('registers a school-owned vehicle with additional details collapsed and schoo
 
   expect(await screen.findByRole('heading', { name: 'Vehicle Documents' })).toBeVisible();
   expect(addVehicle).toHaveBeenCalledWith({
-    academicMediumId: 'medium-1',
+    academicYearId: 'year-1',
     body: {
       registrationNo: 'GJ 05 XX 0123',
       vehicleNo: 'V-027',
@@ -203,7 +203,7 @@ it('requires a provider for third-party vehicles and can select an existing one'
     () =>
       expect(findProviders).toHaveBeenCalledWith(
         {
-          academicMediumId: 'medium-1',
+          academicYearId: 'year-1',
           search: 'Patel',
           pageNumber: 1,
           pageSize: 20,

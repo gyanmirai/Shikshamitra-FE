@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ICustomizableTableProps } from 'src/components/customizabaleTable/types';
 
-import { renderWithProviders } from 'src/test/test-utils';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { screen, fireEvent } from '@testing-library/react';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
@@ -82,21 +82,21 @@ describe('StopManagementTable', () => {
   });
 
   it('renders fetched stop rows instead of an empty table', () => {
-    renderWithProviders(<StopManagementTable onEdit={vi.fn()} />);
+    renderWithTransportYear(<StopManagementTable onEdit={vi.fn()} />);
 
     expect(screen.getByTestId('stop-table')).toHaveAttribute('data-loading', 'false');
     expect(screen.getByText('Central Stop')).toBeInTheDocument();
     expect(screen.getAllByTestId('stop-row')).toHaveLength(1);
   });
 
-  it('queries stops with the current academic medium and default table page size', () => {
-    renderWithProviders(<StopManagementTable onEdit={vi.fn()} />);
+  it('queries stops with the current academic year and default table page size', () => {
+    renderWithTransportYear(<StopManagementTable onEdit={vi.fn()} />);
 
     expect(mockedUseQueryAndMutation).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'query',
         params: {
-          academicMediumId: 'medium-1',
+          academicYearId: 'year-1',
           pageNumber: 1,
           pageSize: 10,
         },
@@ -106,13 +106,13 @@ describe('StopManagementTable', () => {
   });
 
   it('sends supported column filters to the server and clears one at a time', () => {
-    renderWithProviders(<StopManagementTable onEdit={vi.fn()} />);
+    renderWithTransportYear(<StopManagementTable onEdit={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
     expect(mockedUseQueryAndMutation).toHaveBeenLastCalledWith(
       expect.objectContaining({
         params: {
-          academicMediumId: 'medium-1',
+          academicYearId: 'year-1',
           pageNumber: 1,
           pageSize: 10,
           status: 0,
@@ -124,18 +124,18 @@ describe('StopManagementTable', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove zone filter' }));
     expect(mockedUseQueryAndMutation).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        params: { academicMediumId: 'medium-1', pageNumber: 1, pageSize: 10, status: 0 },
+        params: { academicYearId: 'year-1', pageNumber: 1, pageSize: 10, status: 0 },
       })
     );
   });
 
-  it('prompts for an academic medium before offering Add stop or querying records', () => {
-    renderWithProviders(<StopManagement />, {
-      preloadedState: { globalState: { currentMedium: null } },
+  it('prompts for an academic year before offering Add stop or querying records', () => {
+    renderWithTransportYear(<StopManagement />, {
+      preloadedState: { globalState: { currentYear: null } },
     });
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Select an academic medium to manage stops.'
+      'Select an academic year to manage stops.'
     );
     expect(screen.queryByRole('button', { name: 'Add stop' })).not.toBeInTheDocument();
     expect(mockedUseQueryAndMutation).not.toHaveBeenCalled();

@@ -16,8 +16,11 @@ authorization; retain backend tenant/UserScope enforcement and existing permissi
 
 ## Rules
 
-- Display the active context near the data it controls, with persistent labels. Distinguish global
-  shell context from a local report/form filter; do not mutate one merely to satisfy the other.
+- The global context selector is the visible label for the academic year, board and medium it
+  controls. Never duplicate those global values as standalone text, badges or summary rows above
+  tables, including report history. Show genuinely independent local filters in their labeled
+  controls and disclose a saved report's distinct scope when reviewing it. Keep global and local
+  scope state separate.
 - Keep parent-to-child order where dependencies apply. A parent change invalidates only affected
   descendants, requests, and cached display. Do not retain a subject or division from another class.
 - Resolve values by stable IDs, including the full compound board/medium/stage identity. Names

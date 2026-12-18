@@ -3,7 +3,7 @@ import { transportType } from 'src/redux/tagTypes';
 import { transportApi } from '../transportApi';
 
 type PagedQuery = {
-  academicMediumId?: string;
+  academicYearId?: string;
   pageNumber?: number;
   pageSize?: number;
   search?: string;
@@ -86,7 +86,7 @@ const normalizeCandidateRow = (row: any) => ({
 
 export const buildTransportApplicationListRequest = (params?: ApplicationListQuery | void) => {
   const {
-    academicMediumId,
+    academicYearId,
     pageNumber = 1,
     pageSize = 10,
     search,
@@ -99,7 +99,7 @@ export const buildTransportApplicationListRequest = (params?: ApplicationListQue
     url: '/transport/applications',
     method: 'GET',
     params: {
-      academicMediumId,
+      academicYearId,
       pageNumber,
       pageSize,
       search,
@@ -112,7 +112,7 @@ export const buildTransportApplicationListRequest = (params?: ApplicationListQue
 
 export const buildTransportMemberCandidateRequest = (params?: CandidateListQuery | void) => {
   const {
-    academicMediumId,
+    academicYearId,
     pageNumber = 1,
     pageSize = 10,
     search,
@@ -123,7 +123,7 @@ export const buildTransportMemberCandidateRequest = (params?: CandidateListQuery
   return {
     url: '/transport/member-candidates',
     method: 'GET',
-    params: { academicMediumId, memberType, search, pageNumber, pageSize, excludeExisting },
+    params: { academicYearId, memberType, search, pageNumber, pageSize, excludeExisting },
   };
 };
 
@@ -131,7 +131,7 @@ export const buildTransportCandidateRequest = buildTransportMemberCandidateReque
 
 export const buildTransportMemberListRequest = (params?: MemberListQuery | void) => {
   const {
-    academicMediumId,
+    academicYearId,
     pageNumber = 1,
     pageSize = 10,
     search,
@@ -144,7 +144,7 @@ export const buildTransportMemberListRequest = (params?: MemberListQuery | void)
   return {
     url: '/transport/members',
     method: 'GET',
-    params: { academicMediumId, pageNumber, pageSize, search, memberType, status, routeId, stopId },
+    params: { academicYearId, pageNumber, pageSize, search, memberType, status, routeId, stopId },
   };
 };
 
@@ -188,39 +188,39 @@ export const memberManageApi = transportApi.injectEndpoints({
       providesTags: [transportType.member],
     }),
     getTransportMemberAssignments: builder.query({
-      query: ({ memberId, academicMediumId, pageNumber = 1, pageSize = 10 }) => ({
+      query: ({ memberId, academicYearId, pageNumber = 1, pageSize = 10 }) => ({
         url: `/transport/members/${memberId}/assignments`,
         method: 'GET',
-        params: { academicMediumId, pageNumber, pageSize },
+        params: { academicYearId, pageNumber, pageSize },
       }),
       transformResponse: normalizePagedPayload,
       providesTags: [transportType.member],
     }),
     addTransportMember: builder.mutation({
-      query: ({ body, academicMediumId }) => ({
+      query: ({ body, academicYearId }) => ({
         url: '/transport/applications',
         method: 'POST',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: (response: any) => normalizeApplicationRow(unwrapResult(response)),
       invalidatesTags: [transportType.member],
     }),
     updateTransportApplication: builder.mutation({
-      query: ({ applicationId, body, academicMediumId }) => ({
+      query: ({ applicationId, body, academicYearId }) => ({
         url: `/transport/applications/${applicationId}`,
         method: 'PUT',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: (response: any) => normalizeApplicationRow(unwrapResult(response)),
       invalidatesTags: [transportType.member, transportType.routeStop],
     }),
     changeTransportMemberStatus: builder.mutation({
-      query: ({ memberId, body, academicMediumId }) => ({
+      query: ({ memberId, body, academicYearId }) => ({
         url: `/transport/members/${memberId}/status`,
         method: 'PUT',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,

@@ -30,7 +30,7 @@ export default function StudentReportHistoryActions({
   const actions: AdaptiveThreeDotsAction[] = [
     {
       id: canOpenPreview ? 'view' : 'scope',
-      icon: 'mdi:eye-outline',
+      icon: GlobalIcons.eye,
       label: viewLabel,
       ariaLabel: `${viewLabel} for ${title}`,
       onClick: () => history.openJob(job, canOpenPreview ? 'preview' : 'scope'),
@@ -39,7 +39,7 @@ export default function StudentReportHistoryActions({
   if (allowed.regenerate)
     actions.push({
       id: 'generate-again',
-      icon: 'mdi:refresh',
+      icon: GlobalIcons.refresh,
       label: 'Generate again',
       ariaLabel: `Generate again for ${title}`,
       disabled: history.busy,
@@ -52,7 +52,7 @@ export default function StudentReportHistoryActions({
     const label = isPdf ? 'Open PDF' : 'Download Excel';
     actions.push({
       id: 'download',
-      icon: isPdf ? 'mdi:file-pdf-box' : 'mdi:download-outline',
+      icon: GlobalIcons.download,
       label,
       ariaLabel: `${label} for ${title}`,
       disabled: !isPdf && history.busy,
@@ -69,5 +69,11 @@ export default function StudentReportHistoryActions({
       disabled: history.busy,
       onClick: () => history.openDecision('cancel', job),
     });
-  return <AdaptiveThreeDotsActions actions={actions} moreLabel={`Actions for ${title}`} />;
+  return (
+    <AdaptiveThreeDotsActions
+      actions={actions}
+      moreLabel={`Actions for ${title}`}
+      sx={{ justifyContent: 'flex-end' }}
+    />
+  );
 }

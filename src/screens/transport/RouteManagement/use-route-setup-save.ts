@@ -37,7 +37,7 @@ type TripPayload = ReturnType<typeof buildSetupTripPayload>;
 type DraftMatch = Partial<DetailsPayload> & { id: string; publicationStatus?: string };
 
 export function useRouteSetupSave(
-  academicMediumId: string,
+  academicYearId: string,
   existingId?: string,
   initialPlan?: RoutePlan,
   edit?: {
@@ -74,7 +74,7 @@ export function useRouteSetupSave(
 
   async function recoverDraft(body: DetailsPayload) {
     const page = await getRoutes({
-      academicMediumId,
+      academicYearId,
       search: body.routeCode,
       publicationStatus: 'Draft',
       pageSize: 50,
@@ -110,7 +110,7 @@ export function useRouteSetupSave(
       pendingDetails.current = undefined;
     }
     if (routeIdRef.current) {
-      const scope = { routeId: routeIdRef.current, academicMediumId };
+      const scope = { routeId: routeIdRef.current, academicYearId };
       const { routeName, routeCode, description, serviceDirection, routeEndpoints } = body;
       const identity = { routeName, routeCode, description };
       if (edit?.mode === 'legacy-edit') {
@@ -138,7 +138,7 @@ export function useRouteSetupSave(
       return;
     }
     try {
-      const draft = await createDetails({ academicMediumId, body }).unwrap();
+      const draft = await createDetails({ academicYearId, body }).unwrap();
       recordRoute(draft.id);
     } catch (error) {
       if (!isUncertainRouteWrite(error)) throw error;
@@ -150,7 +150,7 @@ export function useRouteSetupSave(
   }
 
   async function recoverTrip(
-    scope: { routeId: string; academicMediumId: string },
+    scope: { routeId: string; academicYearId: string },
     body: TripPayload
   ) {
     const plan = await getPlan(scope).unwrap();
@@ -176,7 +176,7 @@ export function useRouteSetupSave(
     values: RouteSetupValues,
     editedDirections: readonly SetupDirection[]
   ) {
-    const scope = { academicMediumId, routeId };
+    const scope = { academicYearId, routeId };
     const selected = edit ? editedDirections : getSetupDirections(values.direction);
     // Keep writes sequential so a retry can resume after the last acknowledged trip.
     // eslint-disable-next-line no-restricted-syntax
@@ -242,7 +242,7 @@ export function useRouteSetupSave(
     if (step === 1) {
       await assignStops({
         routeId,
-        academicMediumId,
+        academicYearId,
         stops: routeStopPayload(values.stops),
       }).unwrap();
     } else if (step === 2 && edit?.mode !== 'legacy-edit') {

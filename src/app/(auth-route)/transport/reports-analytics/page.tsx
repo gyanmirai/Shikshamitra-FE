@@ -1,5 +1,10 @@
-import React from 'react';
-import TransportReportList from 'src/screens/transport/TransportReport/TransportReportList';
+import { Suspense } from 'react';
+import TransportReportWorkspace from 'src/screens/transport/reports/workspace';
 
-const TransportReports = () => <TransportReportList />;
-export default TransportReports;
+export default function TransportReportsPage() {
+  return (
+    <Suspense>
+      <TransportReportWorkspace />
+    </Suspense>
+  );
+}

@@ -32,23 +32,44 @@ function StaffFact({ label, children }: { label: string; children: ReactNode }) 
 
 export default function DriverProfile({
   driverData,
-  academicMediumId,
-}: {
-  driverData: IDriverConductor;
-  academicMediumId: string;
-}) {
-  const staffScope = driverData.isDirectoryOnly
-    ? skipToken
-    : { staffId: driverData.id, academicMediumId };
-  const documentScope =
-    driverData.isDirectoryOnly && driverData.employeeGuid && driverData.roleId !== undefined
-      ? { academicMediumId, employeeId: driverData.employeeGuid, role: driverData.roleId }
-      : staffScope;
+  staffId,
+  academicYearId,
+}: { academicYearId: string } & (
+  { driverData: IDriverConductor; staffId?: never } | { driverData?: never; staffId: string }
+)) {
+  const profileId = staffId ?? driverData?.id;
+  const staffScope =
+    driverData?.isDirectoryOnly || !profileId ? skipToken : { staffId: profileId, academicYearId };
   const profileQuery = useGetDriverConductorByIdQuery(staffScope);
-  const documentQuery = useGetTransportStaffEmployeeDocumentsQuery(documentScope);
   const profile = profileQuery.currentData
     ? normalizeStaffRow(profileQuery.currentData)
     : driverData;
+  const documentScope =
+    driverData?.isDirectoryOnly && driverData.employeeGuid && driverData.roleId !== undefined
+      ? { academicYearId, employeeId: driverData.employeeGuid, role: driverData.roleId }
+      : profile
+        ? staffScope
+        : skipToken;
+  const documentQuery = useGetTransportStaffEmployeeDocumentsQuery(documentScope);
+
+  if (!profile) {
+    return (
+      <DialogScrollContent>
+        {profileQuery.isError ? (
+          <Stack spacing={1} alignItems="flex-start">
+            <Typography variant="body2" color="text.secondary">
+              Staff details could not load.
+            </Typography>
+            <Button size="small" color="inherit" onClick={() => profileQuery.refetch()}>
+              Retry
+            </Button>
+          </Stack>
+        ) : (
+          <Skeleton variant="rounded" height={160} aria-label="Loading staff details" />
+        )}
+      </DialogScrollContent>
+    );
+  }
 
   return (
     <DialogScrollContent>

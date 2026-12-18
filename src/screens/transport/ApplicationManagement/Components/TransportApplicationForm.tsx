@@ -67,7 +67,7 @@ const RouteAttachment = dynamic(() =>
 
 type Props = {
   formik: FormikProps<RequestValues>;
-  academicMediumId: string;
+  academicYearId: string;
   academicStart: string;
   academicEnd: string;
   routes: RequestRoute[];
@@ -114,7 +114,7 @@ function routeHelp(routes: RequestRoute[], sameStop: boolean) {
 
 export default function TransportApplicationForm({
   formik,
-  academicMediumId,
+  academicYearId,
   academicStart,
   academicEnd,
   routes,
@@ -139,7 +139,7 @@ export default function TransportApplicationForm({
   const fetchStops = useCallback(
     async (search: string, page: number) => {
       const result = await searchStops(
-        { academicMediumId, search: search.trim(), pageNumber: page, pageSize: SELECT_PAGE_SIZE },
+        { academicYearId, search: search.trim(), pageNumber: page, pageSize: SELECT_PAGE_SIZE },
         true
       ).unwrap();
       return {
@@ -147,7 +147,7 @@ export default function TransportApplicationForm({
         hasMore: page * SELECT_PAGE_SIZE < result.totalCount,
       };
     },
-    [academicMediumId, searchStops]
+    [academicYearId, searchStops]
   );
   const coordinates = values.locationPlaceId
     ? resolvedPlace?.id === values.locationPlaceId
@@ -163,7 +163,7 @@ export default function TransportApplicationForm({
   const hasLookupLocation = Boolean(coordinates || values.locationPlaceId);
   const nearby = useGetTransportRequestNearbyStopsQuery(
     {
-      academicMediumId,
+      academicYearId,
       latitude: coordinates?.latitude,
       longitude: coordinates?.longitude,
       googlePlaceId: values.locationPlaceId ?? undefined,
@@ -683,7 +683,7 @@ export default function TransportApplicationForm({
       )}
       {attachment && (
         <RouteAttachment
-          academicMediumId={academicMediumId}
+          academicYearId={academicYearId}
           stop={attachment}
           onClose={() => setAttachment(null)}
           onSaved={() => {

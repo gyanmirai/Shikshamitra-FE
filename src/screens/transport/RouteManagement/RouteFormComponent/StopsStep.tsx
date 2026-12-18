@@ -37,7 +37,7 @@ type AvailableStop = {
 
 const StopsStep = ({ formik }: StopsStepProps) => {
   const theme = useTheme();
-  const { currentMedium } = useSelector((state: RootState) => state.globalState);
+  const { currentYear } = useSelector((state: RootState) => state.globalState);
 
   const [searchInput, setSearchInput] = useState('');
   const [draggedStop, setDraggedStop] = useState<IStopPayload | null>(null);
@@ -45,14 +45,14 @@ const StopsStep = ({ formik }: StopsStepProps) => {
   const { data: zoneAreaData } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetZoneAreaOptionsQuery,
-    params: { academicMediumId: currentMedium?.id },
-    options: { skip: !currentMedium?.id },
+    params: { academicYearId: currentYear?.id },
+    options: { skip: !currentYear?.id },
   });
   const { data: stopsData } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetStopsQuery,
-    params: { academicMediumId: currentMedium?.id, pageNumber: 1, pageSize: 100, status: 0 },
-    options: { skip: !currentMedium?.id },
+    params: { academicYearId: currentYear?.id, pageNumber: 1, pageSize: 100, status: 0 },
+    options: { skip: !currentYear?.id },
   });
 
   const [debouncedSearch, setDebouncedSearch] = useState(searchInput);

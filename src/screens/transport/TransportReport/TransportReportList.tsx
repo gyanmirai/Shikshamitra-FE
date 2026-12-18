@@ -50,7 +50,7 @@ const saveBlob = (blob: Blob, fileName: string) => {
 };
 
 const TransportReportList = () => {
-  const { currentMedium, currentYear } = useSelector((state: RootState) => state.globalState);
+  const { currentYear } = useSelector((state: RootState) => state.globalState);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedReportKey, setSelectedReportKey] = useState('');
   const [pageNumber, setPageNumber] = useState(1);
@@ -61,12 +61,11 @@ const TransportReportList = () => {
   const [aiPlan, setAiPlan] = useState<TransportAiReportExecutionPlan | null>(null);
 
   const catalogQuery = {
-    academicMediumId: currentMedium?.id,
     academicYearId: currentYear?.id,
   };
   const { data: catalog = [], isLoading: isCatalogLoading } = useGetTransportReportCatalogQuery(
     catalogQuery,
-    { skip: !currentMedium?.id }
+    { skip: !currentYear?.id }
   );
   const [exportReport, { isFetching: isExporting }] = useLazyExportTransportReportQuery();
 
@@ -112,7 +111,6 @@ const TransportReportList = () => {
   const reportArgs = {
     ...activeAiQuery,
     reportKey: selectedReportKey,
-    academicMediumId: currentMedium?.id,
     academicYearId: currentYear?.id,
     pageNumber,
     pageSize,
@@ -121,14 +119,14 @@ const TransportReportList = () => {
     status: status || activeAiQuery?.status || undefined,
   };
   const { data: reportData, isFetching: isReportLoading } = useGetTransportReportQuery(reportArgs, {
-    skip: !currentMedium?.id || !selectedReportKey,
+    skip: !currentYear?.id || !selectedReportKey,
   });
 
   const totalCount = reportData?.totalCount ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   const handleExport = async () => {
-    if (!selectedReportKey || !currentMedium?.id) {
+    if (!selectedReportKey || !currentYear?.id) {
       return;
     }
 
@@ -148,12 +146,12 @@ const TransportReportList = () => {
 
   const clearAiPlan = () => setAiPlan(null);
 
-  if (!currentMedium?.id) {
+  if (!currentYear?.id) {
     return (
       <Card sx={{ p: 3 }}>
         <Typography variant="h6">Transport reports unavailable</Typography>
         <Typography variant="body2" color="text.secondary">
-          Select an academic medium to view transport reports.
+          Select an academic year to view transport reports.
         </Typography>
       </Card>
     );
@@ -356,9 +354,8 @@ const TransportReportList = () => {
 
       <TransportAiReportDrawer
         open={aiDrawerOpen}
-        academicMediumId={currentMedium.id}
-        academicYearId={currentYear?.id}
-        contextLabel={`${currentYear?.name || 'Current year'} / ${currentMedium?.name || 'Current medium'}`}
+        academicYearId={currentYear.id}
+        contextLabel={currentYear?.name || 'Current year'}
         onClose={() => setAiDrawerOpen(false)}
         onGenerated={handleAiGenerated}
       />

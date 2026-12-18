@@ -18,7 +18,7 @@ type Props = {
   label: string;
   name?: string;
   value: RouteEndpoint | null;
-  academicMediumId: string;
+  academicYearId: string;
   error?: string;
   onChange: (value: RouteEndpoint | null) => void;
   onBlur?: () => void;
@@ -84,7 +84,7 @@ export function RouteEndpointPicker({
   label,
   name,
   value,
-  academicMediumId,
+  academicYearId,
   error,
   onChange,
   onBlur,
@@ -102,9 +102,9 @@ export function RouteEndpointPicker({
 
   useDebounceEffect(() => setSearch(query), 300);
   const stopQuery = useGetRouteStopOptionsQuery(
-    { academicMediumId, search },
+    { academicYearId, search },
     {
-      skip: !open || maps || !academicMediumId || Boolean(disabled),
+      skip: !open || maps || !academicYearId || Boolean(disabled),
     }
   );
 

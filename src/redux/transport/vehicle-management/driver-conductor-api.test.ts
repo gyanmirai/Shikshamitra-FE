@@ -18,10 +18,10 @@ it('refreshes the staff list after creation without rechecking the applicant as 
     reducer: { [api.reducerPath]: api.reducer },
     middleware: (defaults) => defaults().concat(api.middleware),
   });
-  const academicMediumId = 'medium-1';
+  const academicYearId = 'year-1';
   const employeeId = 'employee-1';
   const staffId = 'staff-1';
-  const draft = { academicMediumId, employeeId, role: 0 };
+  const draft = { academicYearId, employeeId, role: 0 };
   let saved = false;
   let listReads = 0;
   const documentReads: Array<string | null> = [];
@@ -44,7 +44,7 @@ it('refreshes the staff list after creation without rechecking the applicant as 
     })
   );
 
-  const list = store.dispatch(api.endpoints.getDriverConductorData.initiate({ academicMediumId }));
+  const list = store.dispatch(api.endpoints.getDriverConductorData.initiate({ academicYearId }));
   const draftChecklist = store.dispatch(
     api.endpoints.getTransportStaffEmployeeDocuments.initiate(draft)
   );
@@ -54,7 +54,7 @@ it('refreshes the staff list after creation without rechecking the applicant as 
     await store
       .dispatch(
         api.endpoints.addDriverConductor.initiate({
-          academicMediumId,
+          academicYearId,
           body: { employeeId, role: 0 },
         })
       )
@@ -62,7 +62,7 @@ it('refreshes the staff list after creation without rechecking the applicant as 
     await waitFor(() => expect(listReads).toBe(2));
     await store
       .dispatch(
-        api.endpoints.getTransportStaffEmployeeDocuments.initiate({ academicMediumId, staffId })
+        api.endpoints.getTransportStaffEmployeeDocuments.initiate({ academicYearId, staffId })
       )
       .unwrap();
 
@@ -71,7 +71,7 @@ it('refreshes the staff list after creation without rechecking the applicant as 
       api.util.selectInvalidatedBy(store.getState(), [transportType.driverConductorData])
     ).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ originalArgs: { academicMediumId, staffId } }),
+        expect.objectContaining({ originalArgs: { academicYearId, staffId } }),
       ])
     );
   } finally {

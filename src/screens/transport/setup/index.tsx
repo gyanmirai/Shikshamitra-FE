@@ -61,12 +61,12 @@ function TransportSetupWorkspace({ tenantId, userId, identity, yearId, boardId, 
   }, [storageKey]);
 
   const options = { refetchOnMountOrArgChange: true, refetchOnFocus: true };
-  const scope = { academicMediumId: mediumId };
+  const scope = { academicYearId: yearId };
   const location = useGetSchoolLocationQuery(tenantId, { ...options, skip: !allowed('location') });
-  const vehicles = useGetVehicleTypesQuery(scope, { ...options, skip: !mediumId || !allowed('vehicle') });
-  const documents = useGetRequiredVehicleDocumentsQuery(scope, { ...options, skip: !mediumId || !allowed('documents') });
-  const servicing = useGetServiceTypesQuery(scope, { ...options, skip: !mediumId || !allowed('servicing') });
-  const zones = useGetZoneAreaOptionsQuery(scope, { ...options, skip: !mediumId || !allowed('zones') });
+  const vehicles = useGetVehicleTypesQuery(scope, { ...options, skip: !yearId || !allowed('vehicle') });
+  const documents = useGetRequiredVehicleDocumentsQuery(scope, { ...options, skip: !yearId || !allowed('documents') });
+  const servicing = useGetServiceTypesQuery(scope, { ...options, skip: !yearId || !allowed('servicing') });
+  const zones = useGetZoneAreaOptionsQuery(scope, { ...options, skip: !yearId || !allowed('zones') });
   const pricing = useGetPricingModelQuery({ academicYearId: yearId }, { ...options, skip: !yearId || !allowed('pricing') });
   const notificationIdentity = { tenantCacheKey: tenantId, userCacheKey: userId };
   const catalogue = useTransportNotificationCatalogueQuery(notificationIdentity, { ...options, skip: !allowed('notifications') });
@@ -78,10 +78,10 @@ function TransportSetupWorkspace({ tenantId, userId, identity, yearId, boardId, 
     { ...options, skip: !allowed('notifications') || !notificationScopeReady });
   const checks: Record<Task['key'], Check> = {
     location: check(location, Boolean(location.currentData?.location), allowed('location')),
-    vehicle: check(vehicles, hasEntries(vehicles.currentData), Boolean(mediumId && allowed('vehicle'))),
-    documents: check(documents, hasEntries(documents.currentData), Boolean(mediumId && allowed('documents'))),
-    servicing: check(servicing, hasEntries(servicing.currentData), Boolean(mediumId && allowed('servicing'))),
-    zones: check(zones, hasEntries(zones.currentData), Boolean(mediumId && allowed('zones'))),
+    vehicle: check(vehicles, hasEntries(vehicles.currentData), Boolean(yearId && allowed('vehicle'))),
+    documents: check(documents, hasEntries(documents.currentData), Boolean(yearId && allowed('documents'))),
+    servicing: check(servicing, hasEntries(servicing.currentData), Boolean(yearId && allowed('servicing'))),
+    zones: check(zones, hasEntries(zones.currentData), Boolean(yearId && allowed('zones'))),
     pricing: check(pricing, Boolean(pricing.currentData?.isLocked && pricing.currentData?.current), Boolean(yearId && allowed('pricing'))),
     notifications: catalogue.isError ? { status: 'error', retry: catalogue.refetch }
       : catalogue.isFetching ? { status: 'loading' }

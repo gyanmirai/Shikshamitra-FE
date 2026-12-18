@@ -23,7 +23,7 @@ export function AttendanceReportFilters({
             label={period === 'month' ? 'Month' : 'Attendance date'}
             views={period === 'month' ? ['year', 'month'] : undefined}
             openTo={period === 'month' ? 'month' : undefined}
-            format={period === 'month' ? 'MMMM YYYY' : 'DD/MM/YYYY'}
+            format={period === 'month' ? 'MMMM YYYY' : 'DD-MM-YYYY'}
             slotProps={{ textField: { size: 'small', fullWidth: true } }}
             value={range.fromValue}
             onChange={range.changeFrom}
@@ -49,14 +49,14 @@ export function AttendanceReportFilters({
       >
         <DatePicker
           label="From"
-          format="DD/MM/YYYY"
+          format="DD-MM-YYYY"
           slotProps={{ textField: { size: 'small', fullWidth: true } }}
           value={range.fromValue}
           onChange={range.changeFrom}
         />
         <DatePicker
           label="To"
-          format="DD/MM/YYYY"
+          format="DD-MM-YYYY"
           slotProps={{ textField: { size: 'small', fullWidth: true } }}
           value={range.toValue}
           onChange={range.changeTo}

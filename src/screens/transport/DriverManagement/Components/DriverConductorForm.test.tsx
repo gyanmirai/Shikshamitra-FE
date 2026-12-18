@@ -3,7 +3,7 @@ import type { StaffOption } from 'src/redux/transport/vehicle-management/driver-
 
 import dayjs from 'dayjs';
 import { it, vi, expect, beforeEach } from 'vitest';
-import { renderWithProviders } from 'src/test/test-utils';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { screen, waitFor, fireEvent } from '@testing-library/react';
 
 import DriverConductorForm from './DriverConductorForm';
@@ -162,7 +162,7 @@ it('uses the saved licence date without interpreting day-first display text as m
 
 it('saves an existing conductor with missing documents and skips driver-only fields', async () => {
   const onClose = vi.fn();
-  renderWithProviders(
+  renderWithTransportYear(
     <DriverConductorForm onClose={onClose} editData={{ ...editData, role: 'Conductor' }} />
   );
   expect(screen.queryByLabelText('Licence number')).not.toBeInTheDocument();
@@ -181,7 +181,7 @@ it('saves an existing conductor with missing documents and skips driver-only fie
 });
 
 it('clears the employee and documents when the role changes and searches within the new role', async () => {
-  renderWithProviders(<DriverConductorForm onClose={vi.fn()} editData={editData} />);
+  renderWithTransportYear(<DriverConductorForm onClose={vi.fn()} editData={editData} />);
 
   const role = screen.getByRole('combobox', { name: /role/i });
   const chooseEmployee = () =>
@@ -214,7 +214,7 @@ it('clears the employee and documents when the role changes and searches within 
 });
 
 it('blocks a manually entered expiry before the school date', async () => {
-  renderWithProviders(<DriverConductorForm onClose={vi.fn()} editData={directoryStaff} />);
+  renderWithTransportYear(<DriverConductorForm onClose={vi.fn()} editData={directoryStaff} />);
   await screen.findByText('Uploaded');
   fireEvent.change(screen.getByLabelText(/Licence number/), { target: { value: 'DL-128' } });
   const expiry = screen.getByLabelText('Licence expiry');
@@ -228,7 +228,7 @@ it('blocks a manually entered expiry before the school date', async () => {
 
 it('lets staff edit notes on an existing driver whose licence has expired', async () => {
   const onClose = vi.fn();
-  renderWithProviders(
+  renderWithTransportYear(
     <DriverConductorForm
       onClose={onClose}
       editData={{ ...editData, licenceNo: 'DL-128', licenceExpiryDate: '2026-12-14T00:00:00Z' }}
@@ -254,7 +254,7 @@ it('shows a duplicate licence response on the licence field and keeps the drawer
       });
     },
   });
-  renderWithProviders(<DriverConductorForm onClose={onClose} editData={directoryStaff} />);
+  renderWithTransportYear(<DriverConductorForm onClose={onClose} editData={directoryStaff} />);
   await screen.findByText('Uploaded');
   fireEvent.change(screen.getByLabelText(/Licence number/), { target: { value: 'DL-128' } });
   fireEvent.change(screen.getByLabelText('Licence expiry'), { target: { value: '2026-12-15' } });
@@ -277,13 +277,13 @@ it('uploads only the missing file and retries with the saved staff ID after an u
       },
     })
     .mockReturnValueOnce({ unwrap: async () => ({ documents }) });
-  renderWithProviders(<DriverConductorForm onClose={onClose} editData={directoryStaff} />);
+  renderWithTransportYear(<DriverConductorForm onClose={onClose} editData={directoryStaff} />);
 
   await screen.findByText('Uploaded');
   expect(screen.getByRole('button', { name: 'Choose Arjun' })).toBeDisabled();
   expect(requests.search).not.toHaveBeenCalled();
   expect(requests.documentsScope).toHaveBeenLastCalledWith({
-    academicMediumId: 'medium-1',
+    academicYearId: 'year-1',
     employeeId: 'employee-1',
     role: 0,
     staffId: undefined,
@@ -297,7 +297,7 @@ it('uploads only the missing file and retries with the saved staff ID after an u
   const retry = await screen.findByRole('button', { name: 'Retry upload' });
   await waitFor(() => expect(retry).toBeEnabled());
   expect(requests.documentsScope).toHaveBeenLastCalledWith({
-    academicMediumId: 'medium-1',
+    academicYearId: 'year-1',
     staffId: 'staff-1',
   });
   expect(onClose).not.toHaveBeenCalled();
@@ -312,7 +312,7 @@ it('uploads only the missing file and retries with the saved staff ID after an u
   expect(requests.create).toHaveBeenCalledTimes(1);
   expect(requests.update).not.toHaveBeenCalled();
   expect(requests.upload.mock.calls).toEqual([
-    [{ academicMediumId: 'medium-1', staffId: 'staff-1', documentTypeId: 'licence', file }],
-    [{ academicMediumId: 'medium-1', staffId: 'staff-1', documentTypeId: 'licence', file }],
+    [{ academicYearId: 'year-1', staffId: 'staff-1', documentTypeId: 'licence', file }],
+    [{ academicYearId: 'year-1', staffId: 'staff-1', documentTypeId: 'licence', file }],
   ]);
 });

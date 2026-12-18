@@ -1,7 +1,7 @@
 import { useFormik } from 'formik';
 import { it, vi, expect } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { renderWithProviders } from 'src/test/test-utils';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { act, screen, waitFor } from '@testing-library/react';
 
 import StopInformation from './StopManagementForm';
@@ -88,7 +88,7 @@ function StopForm() {
 
 it('marks the zone as required and enables map preview only for a valid coordinate pair', async () => {
   const user = userEvent.setup();
-  renderWithProviders(<StopForm />);
+  renderWithTransportYear(<StopForm />);
 
   expect(screen.getByRole('combobox', { name: /zone \/ area/i })).toHaveAttribute(
     'aria-required',
@@ -110,7 +110,7 @@ it('marks the zone as required and enables map preview only for a valid coordina
 
 it('shows address errors beside the fields and keeps the required distance visible', async () => {
   const user = userEvent.setup();
-  renderWithProviders(<StopForm />);
+  renderWithTransportYear(<StopForm />);
 
   expect(
     screen.getByRole('textbox', { name: /distance from school/i }).closest('section')
@@ -158,7 +158,7 @@ function GoogleStopForm({
 it('offers zone creation inside the empty dropdown and leaves the stop draft intact', async () => {
   const user = userEvent.setup();
   const onAddZone = vi.fn();
-  renderWithProviders(<GoogleStopForm onSave={vi.fn()} onAddZone={onAddZone} />);
+  renderWithTransportYear(<GoogleStopForm onSave={vi.fn()} onAddZone={onAddZone} />);
 
   expect(screen.queryByRole('option', { name: 'Add zone / area' })).not.toBeInTheDocument();
   await user.click(screen.getByRole('combobox', { name: /zone \/ area/i }));
@@ -170,7 +170,7 @@ it('offers zone creation inside the empty dropdown and leaves the stop draft int
 it('keeps the road distance disabled and automatically replaces it when the stop changes', async () => {
   const user = userEvent.setup();
   getRoadDistance.mockResolvedValueOnce(4.8).mockResolvedValueOnce(6.7);
-  renderWithProviders(
+  renderWithTransportYear(
     <GoogleStopForm onSave={vi.fn()} initialDistance={null} schoolOrigin={schoolGate} />
   );
 
@@ -195,7 +195,7 @@ it('ignores an earlier route response and leaves a failed road distance blank', 
     resolveEarlier = resolve;
   });
   getRoadDistance.mockReturnValueOnce(earlier).mockRejectedValueOnce(new Error('No route'));
-  renderWithProviders(
+  renderWithTransportYear(
     <GoogleStopForm onSave={vi.fn()} initialDistance={null} schoolOrigin={schoolGate} />
   );
 
@@ -213,7 +213,7 @@ it('ignores an earlier route response and leaves a failed road distance blank', 
 
 it('uses configured zones and keeps the existing zone available when editing an old stop', async () => {
   const user = userEvent.setup();
-  renderWithProviders(<GoogleStopForm onSave={vi.fn()} />);
+  renderWithTransportYear(<GoogleStopForm onSave={vi.fn()} />);
   await user.click(screen.getByRole('combobox', { name: /zone \/ area/i }));
   expect(screen.getByRole('option', { name: 'Lake Road' })).toBeVisible();
   expect(screen.getByRole('option', { name: 'West' })).toBeVisible();
@@ -223,7 +223,7 @@ it('uses configured zones and keeps the existing zone available when editing an 
 it('requires a place selection when there is no saved location', async () => {
   const user = userEvent.setup();
   const save = vi.fn();
-  renderWithProviders(<GoogleStopForm onSave={save} />);
+  renderWithTransportYear(<GoogleStopForm onSave={save} />);
 
   await user.click(screen.getByRole('button', { name: 'Submit' }));
   expect(await screen.findByText('Select a location from Google Maps.')).toBeVisible();
@@ -236,7 +236,7 @@ it('auto-fills read-only details while saving the independent school name', asyn
   const user = userEvent.setup();
   const save = vi.fn();
   getRoadDistance.mockResolvedValueOnce(3);
-  renderWithProviders(<GoogleStopForm onSave={save} schoolOrigin={schoolGate} />);
+  renderWithTransportYear(<GoogleStopForm onSave={save} schoolOrigin={schoolGate} />);
 
   await user.click(await screen.findByRole('button', { name: 'Select Lakeview Circle' }));
   expect(screen.getByRole('textbox', { name: /stop name/i })).toHaveValue('Main Gate Pickup');
@@ -280,7 +280,7 @@ it('auto-fills read-only details while saving the independent school name', asyn
 it('rehydrates an Edit Stop location without replacing saved school details', async () => {
   const user = userEvent.setup();
   const save = vi.fn();
-  renderWithProviders(
+  renderWithTransportYear(
     <GoogleStopForm
       stop={
         {
@@ -318,7 +318,7 @@ it('rehydrates an Edit Stop location without replacing saved school details', as
 it('can save an existing manually located stop without selecting a Google place', async () => {
   const user = userEvent.setup();
   const save = vi.fn();
-  renderWithProviders(
+  renderWithTransportYear(
     <GoogleStopForm
       stop={
         {

@@ -32,7 +32,7 @@ const RouteFormStepper = ({
 }) => {
   const [activeStep, setActiveStep] = useState(0);
   const [routeId, setRouteId] = useState<string | null>(selectedRoute?.id || null);
-  const { currentMedium } = useSelector((state: RootState) => state.globalState);
+  const { currentYear } = useSelector((state: RootState) => state.globalState);
   const [createRoute] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useCreateRouteMutation,
@@ -115,12 +115,12 @@ const RouteFormStepper = ({
           if (routeId) {
             await updateRoute({
               routeId,
-              academicMediumId: currentMedium?.id,
+              academicYearId: currentYear?.id,
               body,
             }).unwrap();
           } else {
             const response = await createRoute({
-              academicMediumId: currentMedium?.id,
+              academicYearId: currentYear?.id,
               body,
             }).unwrap();
             setRouteId(response?.id || response?.data?.id || null);
@@ -135,7 +135,7 @@ const RouteFormStepper = ({
           }
           await assignStopsToRoute({
             routeId: persistedRouteId,
-            academicMediumId: currentMedium?.id,
+            academicYearId: currentYear?.id,
             stops: buildRouteStopsPayload(values),
           }).unwrap();
           shikshaMitraToast.success({
@@ -148,7 +148,7 @@ const RouteFormStepper = ({
           }
           await assignVehicleToRoute({
             routeId: persistedRouteId,
-            academicMediumId: currentMedium?.id,
+            academicYearId: currentYear?.id,
             body: buildVehicleAssignmentPayload(values),
           }).unwrap();
           shikshaMitraToast.success({
@@ -184,7 +184,7 @@ const RouteFormStepper = ({
       buildRouteStopsPayload,
       buildVehicleAssignmentPayload,
       createRoute,
-      currentMedium?.id,
+      currentYear?.id,
       onClose,
       routeId,
       selectedRoute,

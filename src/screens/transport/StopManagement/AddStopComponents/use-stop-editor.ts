@@ -35,10 +35,10 @@ export function useStopEditor({
   googleSearch?: boolean;
   onSaved: (saved: IStopData) => void;
 }) {
-  const mediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
-  const zones = useGetStopZoneOptionsQuery(mediumId ? { academicMediumId: mediumId } : skipToken);
+  const yearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
+  const zones = useGetStopZoneOptionsQuery(yearId ? { academicYearId: yearId } : skipToken);
   const pricing = useGetStopPricingContextQuery(
-    mediumId ? { academicMediumId: mediumId, stopId: stop?.id } : skipToken
+    yearId ? { academicYearId: yearId, stopId: stop?.id } : skipToken
   );
   const context = pricing.currentData;
   const canEnterFare = Boolean(
@@ -63,7 +63,7 @@ export function useStopEditor({
       canEnterFare ? (context?.stopFare ?? null) : undefined
     ),
     onSubmit: async (values, helpers) => {
-      if (!mediumId || isPricingBlocked(values) || saving.current) return;
+      if (!yearId || isPricingBlocked(values) || saving.current) return;
       const savedZone = stop ? initialValues.zone : '';
       const zone = values.zone ?? '';
       if (!zone || (zone !== savedZone && !zones.currentData?.includes(zone))) {
@@ -82,8 +82,8 @@ export function useStopEditor({
       let saved: IStopData;
       try {
         saved = stop
-          ? await updateStop({ academicMediumId: mediumId, stopId: stop.id, body }).unwrap()
-          : await createStop({ academicMediumId: mediumId, body }).unwrap();
+          ? await updateStop({ academicYearId: yearId, stopId: stop.id, body }).unwrap()
+          : await createStop({ academicYearId: yearId, body }).unwrap();
       } catch (failure) {
         const { detail } = parseApiProblemDetail(failure);
         shikshaMitraToast.error({
@@ -101,5 +101,5 @@ export function useStopEditor({
   });
   useFormikErrorFocus(form);
 
-  return { form, mediumId, zones, pricing, pricingBlocked: isPricingBlocked(form.values) };
+  return { form, yearId, zones, pricing, pricingBlocked: isPricingBlocked(form.values) };
 }

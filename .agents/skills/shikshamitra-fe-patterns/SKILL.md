@@ -58,6 +58,9 @@ example, a table page normally requires `page-headers.md`, `tables.md`, and
 - Use `CustomBreadcrumbs` for the established page header and breadcrumb pattern.
 - Use `CustomizableTable` for record tables; do not hand-roll a MUI table when it satisfies the
   requirement.
+- Do not display standalone academic year, board, or medium text above a table when the global
+  academic selector already supplies that context. Follow the compact history and bottom action
+  layout in [reports-and-exports.md](references/reports-and-exports.md) for generated reports.
 - Use `CustomDialog` and `DialogScrollContent` for dialog forms, and `ConfirmDialog` for focused
   confirmations.
 - Use Formik and Yup for new forms unless the existing owning feature has a more specific current

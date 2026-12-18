@@ -38,12 +38,12 @@ function memberMetadata(member: ITransportApplicationPayload) {
 }
 
 export function RequestMemberSelection({
-  academicMediumId,
+  academicYearId,
   formik,
   canChangeMember,
   status,
 }: {
-  academicMediumId: string;
+  academicYearId: string;
   formik: FormikProps<RequestValues>;
   canChangeMember: boolean;
   status?: ReactNode;
@@ -59,7 +59,7 @@ export function RequestMemberSelection({
       const pageSize = 15;
       const result = await searchMembers(
         {
-          academicMediumId,
+          academicYearId,
           memberType: 0,
           search: query,
           pageNumber,
@@ -73,7 +73,7 @@ export function RequestMemberSelection({
         hasMore: pageNumber * pageSize < result.totalCount,
       };
     },
-    [academicMediumId, searchMembers]
+    [academicYearId, searchMembers]
   );
 
   return (

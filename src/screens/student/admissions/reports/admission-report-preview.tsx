@@ -1,6 +1,7 @@
 import type { AdmissionReportRequest } from 'src/redux/student/admissions/admission-reports-api';
 
-import { useEffect, useState } from 'react';
+import { useState, useEffect } from 'react';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Box, Stack, Button, Typography } from '@mui/material';
 import { StudentFeedback } from 'src/components/student-feedback';
@@ -8,8 +9,8 @@ import { usePreviewAdmissionReportQuery } from 'src/redux/student/admissions/adm
 import { CurriculumReportPreviewTable } from 'src/screens/academic/curriculum-management/reports/CurriculumReportPreviewTable';
 import {
   ReportPreviewDrawer,
-  ReportPreviewPagination,
   reportPreviewPageSizes,
+  ReportPreviewPagination,
 } from 'src/components/report-preview-drawer';
 
 import {
@@ -98,7 +99,7 @@ export default function AdmissionReportPreview({
                 variant="contained"
                 loading={isQueueing}
                 disabled={preview.isFetching || !hasExportData}
-                startIcon={<Iconify icon="mdi:tray-arrow-down" />}
+                startIcon={<Iconify icon={GlobalIcons.download} />}
                 onClick={() => onQueue(reportExportInput(input))}
               >
                 Queue export
@@ -108,11 +109,7 @@ export default function AdmissionReportPreview({
                 size="small"
                 variant="contained"
                 loading={isDownloading}
-                startIcon={
-                  <Iconify
-                    icon={request.format === 'pdf' ? 'mdi:file-pdf-box' : 'mdi:download-outline'}
-                  />
-                }
+                startIcon={<Iconify icon={GlobalIcons.download} />}
                 onClick={onDownload}
               >
                 {request.format === 'pdf' ? 'Open PDF' : 'Download Excel'}

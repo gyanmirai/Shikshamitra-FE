@@ -101,19 +101,16 @@ it('opens the scoped preview with saved criteria and only offers the direct view
 
   expect(screen.getAllByRole('columnheader').map(({ textContent }) => textContent)).toEqual([
     'Report type',
-    'Format',
     'File name',
     'Created',
-    'Completed',
-    'Expires',
     'Rows',
-    'Status',
     'Actions',
   ]);
-  expect(screen.getByText('address-labels.pdf')).toBeInTheDocument();
-  expect(screen.getByRole('columnheader', { name: 'Actions' })).toHaveStyle('text-align: center');
+  const readableFileName = screen.getByText('Address Label Report - 08-12-2026.pdf');
+  expect(readableFileName).toHaveAttribute('title', 'address-labels.pdf');
+  expect(screen.getByText(/08-12-2026 \d{1,2}:\d{2} [AP]M/)).toBeInTheDocument();
   expect(
-    within(screen.getByText('address-labels.pdf').closest('tr')!)
+    within(readableFileName.closest('tr')!)
       .getAllByRole('button')
       .map((button) => button.getAttribute('aria-label'))
   ).toEqual(['View report for Address Label Report', 'Open PDF for Address Label Report']);
@@ -134,7 +131,7 @@ it('uses the saved request format when the history row omits the file format', (
   mocks.jobs.mockReturnValue({ currentData: { items: [job], totalCount: 1 } });
   render(<StudentReportHistory onOpenFilters={vi.fn()} />);
 
-  expect(screen.getByText('PDF')).toBeInTheDocument();
+  expect(screen.getByText(/ - 08-12-2026\.pdf$/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /^Open PDF for/ })).toBeInTheDocument();
 });
 

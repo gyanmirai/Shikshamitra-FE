@@ -32,7 +32,7 @@ import type { RouteEndpoint, RouteEndpoints, RouteEndpointKey } from './route-en
 
 type FieldsProps = {
   form: FormikProps<RouteSetupValues>;
-  academicMediumId: string;
+  academicYearId: string;
   disabled?: boolean;
 };
 type SchoolGate = ReturnType<typeof useGetRouteSchoolGateQuery>;
@@ -41,7 +41,7 @@ function EndpointField({
   form,
   fieldKey,
   pairedKey,
-  academicMediumId,
+  academicYearId,
   disabled,
   schoolGate,
   previousLocations,
@@ -152,7 +152,7 @@ function EndpointField({
           name={name}
           label={label}
           value={value}
-          academicMediumId={academicMediumId}
+          academicYearId={academicYearId}
           disabled={disabled}
           error={fieldError}
           onBlur={() => form.setFieldTouched(name, true, false)}
@@ -164,11 +164,11 @@ function EndpointField({
 }
 
 export function RouteEndpointFields(props: FieldsProps) {
-  const { form, academicMediumId } = props;
+  const { form, academicYearId } = props;
   const tenantId = useSelector((state: RootState) => state.auth.sessionContext?.tenantId);
   const previousLocations = useRef<RouteEndpoints>({});
   const schoolGate = useGetRouteSchoolGateQuery(
-    academicMediumId && tenantId ? { academicMediumId, tenantId } : skipToken
+    academicYearId && tenantId ? { academicYearId, tenantId } : skipToken
   );
 
   return (

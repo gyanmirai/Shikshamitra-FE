@@ -97,12 +97,12 @@ function setup(ui: React.ReactElement, grants = permissions) {
       }),
       confirmPopup: () => ({ isChanges: false }),
       globalState: (
-        state: { currentMedium: { id: string; name: string } } | undefined,
+        state: { currentYear: { id: string; name: string } } | undefined,
         action: { type: string }
       ) =>
-        action.type === 'change-medium'
-          ? { currentMedium: { id: 'medium-2', name: 'Gujarati' } }
-          : (state ?? { currentMedium: { id: 'medium-1', name: 'English' } }),
+        action.type === 'change-year'
+          ? { currentYear: { id: 'year-2', name: '2027-28' } }
+          : (state ?? { currentYear: { id: 'year-1', name: '2026-27' } }),
     },
   });
   const wrapper = ({ children }: PropsWithChildren) => (
@@ -169,7 +169,7 @@ describe('Transport Vehicle Settings', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
       await waitFor(() => expect(dialog).not.toBeInTheDocument());
       expect(api.remove).toHaveBeenCalledWith({
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
         [idField]: {
           vehicle: oldVehicle.id,
           documents: vehicleDocument.id,
@@ -345,7 +345,7 @@ describe('Transport Vehicle Settings', () => {
     fireEvent.click(await within(form).findByRole('button', { name: 'Submit' }));
     await waitFor(() =>
       expect(api.add).toHaveBeenCalledWith({
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
         body: {
           name: 'Vehicle permit',
           maxSizeMb: 5,
@@ -435,7 +435,7 @@ describe('Transport Vehicle Settings', () => {
     await waitFor(() =>
       expect(api.update).toHaveBeenCalledWith({
         vehicleTypeId: 'vehicle-1',
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
         body: {
           name: 'Minibus',
           description: 'Updated description',
@@ -535,7 +535,7 @@ describe('Transport Vehicle Settings', () => {
     await waitFor(() => expect(api.add).toHaveBeenCalledTimes(1));
     submit();
     expect(api.add).toHaveBeenCalledWith({
-      academicMediumId: 'medium-1',
+      academicYearId: 'year-1',
       body: {
         name: 'Oil change',
         description: null,
@@ -611,23 +611,23 @@ describe('Transport Vehicle Settings', () => {
     await waitFor(() =>
       expect(api.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          academicMediumId: 'medium-1',
+          academicYearId: 'year-1',
           body: expect.objectContaining({ isActive: true, concurrencyStamp: 'version-one' }),
         })
       )
     );
   });
 
-  it('removes the previous medium rows and offers retry for a current-medium failure', async () => {
-    api.vehicleTypes.mockImplementation(({ academicMediumId }) =>
-      academicMediumId === 'medium-1'
+  it('removes the previous year rows and offers retry for a current-year failure', async () => {
+    api.vehicleTypes.mockImplementation(({ academicYearId }) =>
+      academicYearId === 'year-1'
         ? result([oldVehicle])
         : result(undefined, { data: [oldVehicle], isError: true, error: { status: 500 } })
     );
     const { store } = setupCatalog('vehicle');
     expect(screen.getByText('Minibus')).toBeInTheDocument();
     act(() => {
-      store.dispatch({ type: 'change-medium' });
+      store.dispatch({ type: 'change-year' });
     });
     expect(screen.queryByText('Minibus')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -652,25 +652,25 @@ describe('Transport Vehicle Settings', () => {
     expect(new URLSearchParams(window.location.search).get('page')).toBe('2');
   });
 
-  it('guards an academic-medium change while a draft is open', async () => {
-    api.servicingTypes.mockImplementation(({ academicMediumId }) =>
-      result(academicMediumId === 'medium-1' ? [servicingType] : [])
+  it('guards an academic-year change while a draft is open', async () => {
+    api.servicingTypes.mockImplementation(({ academicYearId }) =>
+      result(academicYearId === 'year-1' ? [servicingType] : [])
     );
     const { store } = setupCatalog('servicing');
     fireEvent.click(screen.getByRole('button', { name: /add servicing type/i }));
     change(/servicing type name/i, 'Unsubmitted service');
-    const changeMedium = () => {
-      store.dispatch({ type: 'change-medium' });
+    const changeYear = () => {
+      store.dispatch({ type: 'change-year' });
     };
     act(() => {
-      expect(guardAcademicContextChange(changeMedium)).toBe(true);
+      expect(guardAcademicContextChange(changeYear)).toBe(true);
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
     expect(await screen.findByRole('textbox', { name: /servicing type name/i })).toHaveValue(
       'Unsubmitted service'
     );
     act(() => {
-      expect(guardAcademicContextChange(changeMedium)).toBe(true);
+      expect(guardAcademicContextChange(changeYear)).toBe(true);
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
     expect(screen.queryByRole('textbox', { name: /servicing type name/i })).not.toBeInTheDocument();

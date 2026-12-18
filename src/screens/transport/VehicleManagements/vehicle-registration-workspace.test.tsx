@@ -28,11 +28,13 @@ const document = {
   isRequired: true,
 };
 const theme = createTheme(defaultSettings);
+let linkedVehicle = '';
+const replaceRoute = vi.fn();
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: replaceRoute }),
   usePathname: () => '/transport/vehicle-management',
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(linkedVehicle),
 }));
 vi.mock('src/components/custom-breadcrumbs', () => ({
   CustomBreadcrumbs: ({
@@ -103,7 +105,7 @@ function openFleet(isGranted = true, canManage = true) {
         ],
       }),
       confirmPopup: () => ({ isChanges: false }),
-      globalState: () => ({ currentMedium: { id: 'medium-1' } }),
+      globalState: () => ({ currentYear: { id: 'year-1' } }),
     },
   });
   render(
@@ -119,6 +121,7 @@ function openFleet(isGranted = true, canManage = true) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  linkedVehicle = '';
   loadDetails.mockReturnValue({ currentData: savedVehicle });
   loadRouteHistory.mockReturnValue({
     currentData: {
@@ -133,6 +136,16 @@ beforeEach(() => {
     },
   });
   loadDocuments.mockReturnValue({ currentData: [document] });
+});
+
+it('opens the linked vehicle document section and clears the dashboard link on close', () => {
+  linkedVehicle = 'vehicleId=vehicle-1&section=documents';
+  openFleet();
+  const view = within(screen.getByRole('dialog', { name: 'View Vehicle' }));
+  expect(view.getByText(savedVehicle.registrationNo)).toBeVisible();
+  expect(view.getByRole('table', { name: 'Vehicle documents table' })).toBeVisible();
+  fireEvent.click(view.getByRole('button', { name: 'Close Vehicle View' }));
+  expect(replaceRoute).toHaveBeenCalledWith('/transport/vehicle-management', { scroll: false });
 });
 
 const getVehicleRow = () =>

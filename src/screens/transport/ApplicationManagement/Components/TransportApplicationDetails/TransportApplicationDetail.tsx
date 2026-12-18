@@ -22,7 +22,7 @@ import {
 
 import type { ITransportApplicationPayload } from '../../type';
 
-type Props = { academicMediumId: string; request: ITransportApplicationPayload };
+type Props = { academicYearId: string; request: ITransportApplicationPayload };
 
 const displayDate = (value?: string | null) =>
   value ? dayjs(value).format('DD/MM/YYYY') : undefined;
@@ -55,9 +55,9 @@ function Details({ items }: { items: [string, string | null | undefined][] }) {
   );
 }
 
-export default function TransportApplicationDetail({ academicMediumId, request }: Props) {
+export default function TransportApplicationDetail({ academicYearId, request }: Props) {
   const query = useGetRouteStopDataQuery(
-    { applicationId: request.id, academicMediumId },
+    { applicationId: request.id, academicYearId },
     { skip: !request.id }
   );
   const [retryFinance, financeMutation] = useRetryTransportRequestFinanceMutation();
@@ -71,7 +71,7 @@ export default function TransportApplicationDetail({ academicMediumId, request }
   const retry = async () => {
     if (!request.id) return;
     try {
-      const result = await retryFinance({ applicationId: request.id, academicMediumId }).unwrap();
+      const result = await retryFinance({ applicationId: request.id, academicYearId }).unwrap();
       const status = String(result?.financeSyncStatus ?? '').toLowerCase();
       if (status === 'applied')
         shikshaMitraToast.success({ message: 'The transport fee was applied to Finance.' });

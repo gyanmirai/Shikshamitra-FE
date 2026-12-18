@@ -4,11 +4,16 @@ import type {
 } from 'src/redux/student/attendance-management/report-api';
 
 import { useState } from 'react';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { Box, Stack, Button, Typography, LinearProgress } from '@mui/material';
 import { FormSectionHeader } from 'src/components/form-section-card/section-header';
+import {
+  ReportConfigurationBody,
+  ReportConfigurationFooter,
+} from 'src/components/common-report/ReportConfigurationLayout';
 
 import { AttendanceReportFilters } from './AttendanceReportFilters';
 import AttendanceRegisterPreview from './attendance-register-preview';
@@ -73,7 +78,7 @@ export default function AttendanceRegisterConfiguration({
 
   return (
     <Stack sx={{ flex: 1, minHeight: 0 }}>
-      <Stack spacing={2} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: { xs: 2, lg: 3 } }}>
+      <ReportConfigurationBody spacing={2}>
         <FormSectionHeader title="Report Scope" icon="mdi:school-outline" />
         {context.currentYear && (
           <Typography variant="body2" color="text.secondary">
@@ -152,19 +157,12 @@ export default function AttendanceRegisterConfiguration({
             </Box>
           </>
         )}
-      </Stack>
-      <Stack
-        component="footer"
-        direction="row"
-        flexWrap="wrap"
-        justifyContent="flex-end"
-        gap={1}
-        sx={{ flexShrink: 0, px: { xs: 2, lg: 3 }, py: 1.5, borderTop: 1, borderColor: 'divider' }}
-      >
+      </ReportConfigurationBody>
+      <ReportConfigurationFooter>
         <Button
           size="small"
           variant={onQueue ? 'outlined' : 'contained'}
-          startIcon={<Iconify icon="mdi:eye-outline" />}
+          startIcon={<Iconify icon={GlobalIcons.eye} />}
           disabled={!canPreview || busy}
           onClick={() => setPreviewRequest(request)}
         >
@@ -175,14 +173,14 @@ export default function AttendanceRegisterConfiguration({
             size="small"
             variant="contained"
             loading={busy}
-            disabled={!canPreview}
+            disabled={!canPreview || busy}
             startIcon={<Iconify icon="mdi:tray-arrow-down" />}
             onClick={() => onQueue(request)}
           >
             Queue export
           </Button>
         )}
-      </Stack>
+      </ReportConfigurationFooter>
       {previewRequest && (
         <AttendanceRegisterPreview
           owner={owner}

@@ -51,7 +51,13 @@ it('uses inclusive From and To and never sends an Attendance Type in the Date Ra
   expect(screen.getByRole('group', { name: 'To' })).toBeVisible();
   expect(screen.getByRole('combobox', { name: 'Gender' })).toHaveTextContent('Not recorded');
   expect(screen.queryByRole('combobox', { name: 'Attendance Type' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Queue export' }));
+  const settings = screen.getByRole('region', { name: 'Report settings' });
+  const preview = screen.getByRole('button', { name: 'Preview' });
+  const queueAction = screen.getByRole('button', { name: 'Queue export' });
+  expect(settings).toContainElement(screen.getByRole('combobox', { name: 'Format' }));
+  expect(settings).not.toContainElement(preview);
+  expect(settings).not.toContainElement(queueAction);
+  fireEvent.click(queueAction);
   expect(queue).toHaveBeenCalledWith({
     academicYearId: 'year',
     reportType: 'MonthlyStrengthSummaryDateRange',

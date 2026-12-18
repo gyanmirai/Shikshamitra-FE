@@ -1,4 +1,4 @@
-import { renderWithProviders } from 'src/test/test-utils';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { screen, waitFor, fireEvent } from '@testing-library/react';
@@ -143,13 +143,13 @@ describe('RouteFormStepper', () => {
   it('creates a route, assigns selected stops, and assigns a vehicle on the final step', async () => {
     const onClose = vi.fn();
 
-    renderWithProviders(<RouteFormStepper onClose={onClose} />);
+    renderWithTransportYear(<RouteFormStepper onClose={onClose} />);
 
     fireEvent.click(screen.getByRole('button', { name: /save route info/i }));
 
     await waitFor(() =>
       expect(createRoute).toHaveBeenCalledWith({
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
         body: expect.objectContaining({
           routeName: 'North Route',
           routeCode: 'NR-1',
@@ -168,7 +168,7 @@ describe('RouteFormStepper', () => {
     await waitFor(() =>
       expect(assignStopsToRoute).toHaveBeenCalledWith({
         routeId: 'route-1',
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
         stops: [
           expect.objectContaining({
             stopId: 'stop-1',
@@ -188,7 +188,7 @@ describe('RouteFormStepper', () => {
     await waitFor(() =>
       expect(assignVehicleToRoute).toHaveBeenCalledWith({
         routeId: 'route-1',
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
         body: {
           vehicleId: 'vehicle-1',
           driverStaffId: 'driver-1',
@@ -200,7 +200,7 @@ describe('RouteFormStepper', () => {
   });
 
   it('updates an existing route before stop assignment', async () => {
-    renderWithProviders(
+    renderWithTransportYear(
       <RouteFormStepper onClose={vi.fn()} selectedRoute={{ id: 'route-2' } as any} />
     );
 
@@ -209,7 +209,7 @@ describe('RouteFormStepper', () => {
     await waitFor(() =>
       expect(updateRoute).toHaveBeenCalledWith({
         routeId: 'route-2',
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
         body: expect.objectContaining({
           routeName: 'North Route',
           routeCode: 'NR-1',

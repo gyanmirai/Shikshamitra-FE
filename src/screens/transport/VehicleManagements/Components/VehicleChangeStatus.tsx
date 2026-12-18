@@ -53,7 +53,7 @@ const ChangeVehicleStatusForm: React.FC<ChangeVehicleStatusProps> = ({
   vehicleId,
 }) => {
   const [changeVehicleStatus, { isLoading }] = useChangeVehicleStatusMutation();
-  const { currentMedium } = useSelector((state: RootState) => state.globalState);
+  const { currentYear } = useSelector((state: RootState) => state.globalState);
 
   const formik = useFormik({
     initialValues: getInitialVehicleStatusData(vehicleData),
@@ -64,16 +64,16 @@ const ChangeVehicleStatusForm: React.FC<ChangeVehicleStatusProps> = ({
           shikshaMitraToast.error({ message: 'Vehicle ID is required' });
           return;
         }
-        if (!currentMedium?.id) {
+        if (!currentYear?.id) {
           shikshaMitraToast.error({
-            message: 'Please select an academic medium before changing vehicle status',
+            message: 'Please select an academic year before changing vehicle status',
           });
           return;
         }
 
         await changeVehicleStatus({
           vehicleId: vehicleIdToUse,
-          academicMediumId: currentMedium.id,
+          academicYearId: currentYear.id,
           body: {
             status: values.status,
             remarks: values.reason || undefined,

@@ -4,7 +4,7 @@ import { transportType } from 'src/redux/tagTypes';
 
 import { transportApi } from '../transportApi';
 
-type RequestScope = { academicMediumId: string };
+type RequestScope = { academicYearId: string };
 type RequestStopFilter = RequestScope & { search?: string; pageNumber?: number; pageSize?: number };
 type NearbyStopFilter = RequestScope & {
   latitude?: number;
@@ -78,56 +78,56 @@ const normalizeSuggestedRoutes = (response: any) => {
 
 export const buildRouteStopDetailRequest = ({
   applicationId,
-  academicMediumId,
+  academicYearId,
 }: {
   applicationId?: string;
-  academicMediumId?: string;
+  academicYearId?: string;
 }) => ({
   url: `/transport/applications/${applicationId}`,
   method: 'GET',
-  params: { academicMediumId },
+  params: { academicYearId },
 });
 
 export const buildRouteStopAssignRequest = ({
   applicationId,
   body,
-  academicMediumId,
+  academicYearId,
 }: {
   applicationId: string;
   body: any;
-  academicMediumId?: string;
+  academicYearId?: string;
 }) => ({
   url: `/transport/applications/${applicationId}/route-stop`,
   method: 'PUT',
-  params: { academicMediumId },
+  params: { academicYearId },
   body,
 });
 
 export const buildApplicationStatusRequest = ({
   applicationId,
   body,
-  academicMediumId,
+  academicYearId,
 }: {
   applicationId: string;
   body: any;
-  academicMediumId?: string;
+  academicYearId?: string;
 }) => ({
   url: `/transport/applications/${applicationId}/status`,
   method: 'PUT',
-  params: { academicMediumId },
+  params: { academicYearId },
   body,
 });
 
 export const buildSuggestedRoutesRequest = ({
   applicationId,
-  academicMediumId,
+  academicYearId,
 }: {
   applicationId?: string;
-  academicMediumId?: string;
+  academicYearId?: string;
 }) => ({
   url: `/transport/applications/${applicationId}/suggested-routes`,
   method: 'GET',
-  params: { academicMediumId },
+  params: { academicYearId },
 });
 
 export const routeStopApi = transportApi.injectEndpoints({
@@ -171,10 +171,10 @@ export const routeStopApi = transportApi.injectEndpoints({
       invalidatesTags: [transportType.routeStop, transportType.member],
     }),
     retryTransportRequestFinance: builder.mutation({
-      query: ({ applicationId, academicMediumId }: RequestScope & { applicationId: string }) => ({
+      query: ({ applicationId, academicYearId }: RequestScope & { applicationId: string }) => ({
         url: `/transport/applications/${applicationId}/retry-finance`,
         method: 'POST',
-        params: { academicMediumId },
+        params: { academicYearId },
       }),
       transformResponse: unwrapResult,
       invalidatesTags: [transportType.routeStop, transportType.member],

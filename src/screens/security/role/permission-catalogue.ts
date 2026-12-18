@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import { transportAttendancePermissions } from 'src/constants/transport-menu';
+
 export type GrantProvider = { providerName: string; providerKey: string };
 export type CataloguePermission = {
   name: string;
@@ -46,7 +48,10 @@ export type NavigationPermission = {
   children?: NavigationPermission[];
   permissionChildren?: NavigationPermission[];
 };
-export const isVisibilityPermission = (name: string) => name.startsWith('ShikshaMitra.Module.');
+// These attendance action leaves share the visibility namespace in the backend catalogue.
+const attendanceActions = new Set<string>(Object.values(transportAttendancePermissions));
+export const isVisibilityPermission = (name: string) =>
+  name.startsWith('ShikshaMitra.Module.') && !attendanceActions.has(name);
 export type VisibilityPanel = {
   title: string;
   permissionName: string;

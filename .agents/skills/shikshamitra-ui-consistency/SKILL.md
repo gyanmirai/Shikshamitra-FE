@@ -87,6 +87,9 @@ rulebooks. Do not force those workspaces into a CRUD-table or form-dialog layout
   and button actions use sentence case, including `Keep editing`, `Discard changes`, and `Save draft`.
   Preserve entered names/acronyms and explicitly required wording. Historical screenshot casing
   does not override this contract; see [shared copy precedence](references/shared-rules.md#copy-and-rule-precedence).
+- Do not duplicate the global academic selector's year, board or medium as standalone text above
+  any table. Use the five-column generated-report history and persistent report actions from
+  [operational workspaces](references/operational-workspaces.md).
 - If governing documents contain an unresolved contradiction, name the exact conflict. Preserve
   unaffected current behavior and resolve only the affected choice with the user when needed.
 - Images illustrate the written contract and provide visual evidence for the depicted state.

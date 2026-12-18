@@ -2,8 +2,8 @@ import { transportType } from 'src/redux/tagTypes';
 
 import { transportApi } from '../transportApi';
 
-type AcademicMediumQuery = {
-  academicMediumId?: string;
+type AcademicYearQuery = {
+  academicYearId?: string;
 };
 
 export type RequiredVehicleDocumentBody = {
@@ -22,8 +22,8 @@ export type RequiredVehicleDocument = Partial<RequiredVehicleDocumentBody> & {
   required?: boolean;
 };
 
-type RequiredVehicleDocumentWrite = AcademicMediumQuery & { body: RequiredVehicleDocumentBody };
-type RequiredVehicleDocumentKey = AcademicMediumQuery & { documentId: string };
+type RequiredVehicleDocumentWrite = AcademicYearQuery & { body: RequiredVehicleDocumentBody };
+type RequiredVehicleDocumentKey = AcademicYearQuery & { documentId: string };
 
 export type TransportServiceTypeOption = {
   id: string;
@@ -33,7 +33,8 @@ export type TransportServiceTypeOption = {
   defaultServiceIntervalDays?: number | null;
 };
 
-type FeeDueListQuery = AcademicMediumQuery & {
+type FeeDueListQuery = {
+  academicMediumId?: string;
   academicYearId?: string;
   pageNumber?: number;
   pageSize?: number;
@@ -44,7 +45,8 @@ type FeeDueListQuery = AcademicMediumQuery & {
   runId?: string;
 };
 
-type TransportMemberDueQuery = AcademicMediumQuery & {
+type TransportMemberDueQuery = {
+  academicMediumId?: string;
   memberId?: string;
   pageNumber?: number;
   pageSize?: number;
@@ -55,29 +57,29 @@ const unwrapResult = (response: any) =>
     ? response.data
     : (response ?? []);
 
-const academicParams = (params?: AcademicMediumQuery | void) => ({
-  academicMediumId: params?.academicMediumId,
+const academicParams = (params?: AcademicYearQuery | void) => ({
+  academicYearId: params?.academicYearId,
 });
 
-export const buildVehicleTypeListRequest = (params?: AcademicMediumQuery | void) => ({
+export const buildVehicleTypeListRequest = (params?: AcademicYearQuery | void) => ({
   url: '/transport/vehicle-types',
   method: 'GET',
   params: academicParams(params),
 });
 
-export const buildFuelTypeListRequest = (params?: AcademicMediumQuery | void) => ({
+export const buildFuelTypeListRequest = (params?: AcademicYearQuery | void) => ({
   url: '/transport/fuel-types',
   method: 'GET',
   params: academicParams(params),
 });
 
-export const buildServiceTypeOptionsRequest = (params: AcademicMediumQuery) => ({
+export const buildServiceTypeOptionsRequest = (params: AcademicYearQuery) => ({
   url: '/transport/servicing-types/options',
   method: 'GET',
   params: academicParams(params),
 });
 
-export const buildZoneAreaListRequest = (params?: AcademicMediumQuery | void) => ({
+export const buildZoneAreaListRequest = (params?: AcademicYearQuery | void) => ({
   url: '/transport/zones-areas',
   method: 'GET',
   params: academicParams(params),
@@ -118,10 +120,10 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
     }),
 
     addVehicleType: builder.mutation({
-      query: ({ body, academicMediumId }) => ({
+      query: ({ body, academicYearId }) => ({
         url: '/transport/vehicle-types',
         method: 'POST',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
@@ -129,10 +131,10 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
     }),
 
     updateVehicleType: builder.mutation({
-      query: ({ vehicleTypeId, body, academicMediumId }) => ({
+      query: ({ vehicleTypeId, body, academicYearId }) => ({
         url: `/transport/vehicle-types/${vehicleTypeId}`,
         method: 'PUT',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
@@ -140,16 +142,16 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
     }),
 
     deleteVehicleType: builder.mutation({
-      query: ({ vehicleTypeId, academicMediumId }) => ({
+      query: ({ vehicleTypeId, academicYearId }) => ({
         url: `/transport/vehicle-types/${vehicleTypeId}`,
         method: 'DELETE',
-        params: { academicMediumId },
+        params: { academicYearId },
       }),
       invalidatesTags: [transportType.vehicleTypes, transportType.vehicleTypeOptions],
     }),
 
-    getRequiredVehicleDocuments: builder.query<RequiredVehicleDocument[], AcademicMediumQuery>({
-      query: (params?: AcademicMediumQuery | void) => ({
+    getRequiredVehicleDocuments: builder.query<RequiredVehicleDocument[], AcademicYearQuery>({
+      query: (params?: AcademicYearQuery | void) => ({
         url: '/transport/required-vehicle-documents',
         method: 'GET',
         params: academicParams(params),
@@ -162,10 +164,10 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
       RequiredVehicleDocument,
       RequiredVehicleDocumentWrite
     >({
-      query: ({ body, academicMediumId }) => ({
+      query: ({ body, academicYearId }) => ({
         url: '/transport/required-vehicle-documents',
         method: 'POST',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
@@ -176,10 +178,10 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
       RequiredVehicleDocument,
       RequiredVehicleDocumentKey & RequiredVehicleDocumentWrite
     >({
-      query: ({ documentId, body, academicMediumId }) => ({
+      query: ({ documentId, body, academicYearId }) => ({
         url: `/transport/required-vehicle-documents/${documentId}`,
         method: 'PUT',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
@@ -187,16 +189,16 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
     }),
 
     deleteRequiredVehicleDocument: builder.mutation<void, RequiredVehicleDocumentKey>({
-      query: ({ documentId, academicMediumId }) => ({
+      query: ({ documentId, academicYearId }) => ({
         url: `/transport/required-vehicle-documents/${documentId}`,
         method: 'DELETE',
-        params: { academicMediumId },
+        params: { academicYearId },
       }),
       invalidatesTags: [transportType.vehicleDocuments, transportType.documentRows],
     }),
 
     getServiceTypes: builder.query({
-      query: (params?: AcademicMediumQuery | void) => ({
+      query: (params?: AcademicYearQuery | void) => ({
         url: '/transport/servicing-types',
         method: 'GET',
         params: academicParams(params),
@@ -204,36 +206,36 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
       transformResponse: unwrapResult,
       providesTags: [transportType.serviceTypes],
     }),
-    getServiceTypeOptions: builder.query<TransportServiceTypeOption[], AcademicMediumQuery>({
+    getServiceTypeOptions: builder.query<TransportServiceTypeOption[], AcademicYearQuery>({
       query: buildServiceTypeOptionsRequest,
       transformResponse: unwrapResult,
       providesTags: [transportType.serviceTypes],
     }),
     addServiceType: builder.mutation({
-      query: ({ body, academicMediumId }) => ({
+      query: ({ body, academicYearId }) => ({
         url: '/transport/servicing-types',
         method: 'POST',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
       invalidatesTags: [transportType.serviceTypes],
     }),
     updateServiceType: builder.mutation({
-      query: ({ servicingTypeId, body, academicMediumId }) => ({
+      query: ({ servicingTypeId, body, academicYearId }) => ({
         url: `/transport/servicing-types/${servicingTypeId}`,
         method: 'PUT',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
       invalidatesTags: [transportType.serviceTypes],
     }),
     deleteServiceType: builder.mutation({
-      query: ({ servicingTypeId, academicMediumId }) => ({
+      query: ({ servicingTypeId, academicYearId }) => ({
         url: `/transport/servicing-types/${servicingTypeId}`,
         method: 'DELETE',
-        params: { academicMediumId },
+        params: { academicYearId },
       }),
       invalidatesTags: [transportType.serviceTypes],
     }),
@@ -250,30 +252,30 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
       providesTags: [transportType.fuelTypes, transportType.fuelTypeOptions],
     }),
     addFuelType: builder.mutation({
-      query: ({ body, academicMediumId }) => ({
+      query: ({ body, academicYearId }) => ({
         url: '/transport/fuel-types',
         method: 'POST',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
       invalidatesTags: [transportType.fuelTypes, transportType.fuelTypeOptions],
     }),
     updateFuelType: builder.mutation({
-      query: ({ fuelTypeId, body, academicMediumId }) => ({
+      query: ({ fuelTypeId, body, academicYearId }) => ({
         url: `/transport/fuel-types/${fuelTypeId}`,
         method: 'PUT',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
       invalidatesTags: [transportType.fuelTypes, transportType.fuelTypeOptions],
     }),
     deleteFuelType: builder.mutation({
-      query: ({ fuelTypeId, academicMediumId }) => ({
+      query: ({ fuelTypeId, academicYearId }) => ({
         url: `/transport/fuel-types/${fuelTypeId}`,
         method: 'DELETE',
-        params: { academicMediumId },
+        params: { academicYearId },
       }),
       invalidatesTags: [transportType.fuelTypes, transportType.fuelTypeOptions],
     }),
@@ -284,30 +286,30 @@ export const vehicleSettingsApi = transportApi.injectEndpoints({
       providesTags: [transportType.zoneAreaOptions],
     }),
     addZoneAreaOptions: builder.mutation({
-      query: ({ academicMediumId, body }) => ({
+      query: ({ academicYearId, body }) => ({
         url: '/transport/zones-areas',
         method: 'POST',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
       invalidatesTags: [transportType.zoneAreaOptions],
     }),
     updateZoneAreaOptions: builder.mutation({
-      query: ({ zoneAreaId, academicMediumId, body }) => ({
+      query: ({ zoneAreaId, academicYearId, body }) => ({
         url: `/transport/zones-areas/${zoneAreaId}`,
         method: 'PUT',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
       invalidatesTags: [transportType.zoneAreaOptions],
     }),
     deleteZoneAreaOptions: builder.mutation({
-      query: ({ zoneAreaId, academicMediumId }) => ({
+      query: ({ zoneAreaId, academicYearId }) => ({
         url: `/transport/zones-areas/${zoneAreaId}`,
         method: 'DELETE',
-        params: { academicMediumId },
+        params: { academicYearId },
       }),
       invalidatesTags: [transportType.zoneAreaOptions],
     }),

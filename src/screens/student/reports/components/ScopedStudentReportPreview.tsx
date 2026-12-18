@@ -5,10 +5,9 @@ import type {
 } from 'src/redux/student/records/student-record-reports-api';
 
 import { useEffect } from 'react';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { fNumber } from 'src/utils/format-number';
-import { formatDateOnly } from 'src/utils/date-only';
-import { fDateTime, formatStr } from 'src/utils/format-time';
 import { Box, Stack, Button, Typography } from '@mui/material';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { ReportPreviewDrawer, ReportPreviewPagination } from 'src/components/report-preview-drawer';
@@ -68,12 +67,6 @@ export default function ScopedStudentReportPreview({
 }: Props) {
   const { preview, page, setPage, size, setSize } = useScopedStudentReportPreview(request);
   const { boardId, mediumId, standardId, divisionId, exitFrom, exitTo, admissionTrack } = request;
-  const dateColumn =
-    request.reportType === 'LeftStudentList'
-      ? 'Exit date'
-      : request.reportType === 'NewStudentAdmissions'
-        ? 'Activation date'
-        : undefined;
   const isCompliance = Object.hasOwn(complianceReportDefinitions, request.reportType);
   const canQueue = !readOnly && canGenerate && onQueue;
   const canDownload = readOnly && onDownload;
@@ -89,6 +82,9 @@ export default function ScopedStudentReportPreview({
   const maxPage = Math.max(0, Math.ceil(totalCount / size) - 1);
   const isLoading = preview.isFetching && !data && !preview.isError;
   const empty = data?.totalCount === 0;
+  const skippedAddressCount =
+    request.reportType === 'AddressLabels' ? (scopeSummary?.skippedCount ?? 0) : 0;
+  const showPreviewNotice = readOnly || isCompliance || !canGenerate || skippedAddressCount > 0;
   const columns = (data?.columns ?? []).map((label) => ({
     id: label,
     label,
@@ -99,20 +95,10 @@ export default function ScopedStudentReportPreview({
   const visibleRows = isCompliance
     ? rows.map((row) =>
         Object.fromEntries(
-          Object.entries(row).map(([column, value]) => [
-            column,
-            column === 'Last UDISE export' && value
-              ? fDateTime(value, formatStr.split.dateTime)
-              : reportCellValue(column, value),
-          ])
+          Object.entries(row).map(([column, value]) => [column, reportCellValue(column, value)])
         )
       )
-    : dateColumn
-      ? rows.map((row) => {
-          const value = row[dateColumn];
-          return value ? { ...row, [dateColumn]: formatDateOnly(value, 'DD/MM/YYYY') } : row;
-        })
-      : rows;
+    : rows;
 
   useEffect(() => {
     if (data && page > maxPage) setPage(maxPage);
@@ -122,6 +108,7 @@ export default function ScopedStudentReportPreview({
     <ReportPreviewDrawer
       open
       title={title}
+      scopeText={scopeLabel}
       totalCount={totalCount}
       isLoading={isLoading}
       closeDisabled={busy}
@@ -136,7 +123,7 @@ export default function ScopedStudentReportPreview({
                 variant="contained"
                 loading={isQueueing}
                 disabled={!data || empty || preview.isFetching}
-                startIcon={<Iconify icon="mdi:tray-arrow-down" />}
+                startIcon={<Iconify icon={GlobalIcons.download} />}
                 onClick={() => canQueue(reportRegenerationInput(request))}
               >
                 Queue export
@@ -146,9 +133,7 @@ export default function ScopedStudentReportPreview({
                 size="small"
                 variant="contained"
                 loading={isDownloading}
-                startIcon={
-                  <Iconify icon={format === 'pdf' ? 'mdi:file-pdf-box' : 'mdi:download-outline'} />
-                }
+                startIcon={<Iconify icon={GlobalIcons.download} />}
                 onClick={onDownload}
               >
                 {format === 'pdf' ? 'Open PDF' : 'Download Excel'}
@@ -158,36 +143,33 @@ export default function ScopedStudentReportPreview({
         )
       }
     >
-      <Stack spacing={0.5} sx={{ px: { xs: 2, sm: 3 }, py: 1.5, flexShrink: 0 }}>
-        <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-          {scopeLabel}
-        </Typography>
-        {readOnly && (
-          <Typography variant="caption" color="text.secondary">
-            Showing current records with the saved filters.
-          </Typography>
-        )}
-        {isCompliance && (
-          <Typography variant="caption" color="text.secondary">
-            Current saved statuses for active eligible Student Records. Policy masks apply to
-            preview and exports.
-          </Typography>
-        )}
-        {!readOnly && !canGenerate && (
-          <Typography variant="caption" color="text.secondary">
-            {studentReportFormatLabel(format)} export requires permission to generate reports.
-          </Typography>
-        )}
-        {request.reportType === 'AddressLabels' &&
-          scopeSummary?.skippedCount != null &&
-          scopeSummary.skippedCount > 0 && (
-            <Typography variant="body2" color="text.secondary">
-              {scopeSummary.skippedCount === 1
-                ? '1 student skipped because an address label was unavailable.'
-                : `${fNumber(scopeSummary.skippedCount)} students skipped because an address label was unavailable.`}
+      {showPreviewNotice && (
+        <Stack spacing={0.5} sx={{ px: { xs: 2, sm: 3 }, py: 1.5, flexShrink: 0 }}>
+          {readOnly && (
+            <Typography variant="caption" color="text.secondary">
+              Showing current records with the saved filters.
             </Typography>
           )}
-      </Stack>
+          {isCompliance && (
+            <Typography variant="caption" color="text.secondary">
+              Current saved statuses for active eligible Student Records. Policy masks apply to
+              preview and exports.
+            </Typography>
+          )}
+          {!readOnly && !canGenerate && (
+            <Typography variant="caption" color="text.secondary">
+              {studentReportFormatLabel(format)} export requires permission to generate reports.
+            </Typography>
+          )}
+          {skippedAddressCount > 0 && (
+            <Typography variant="body2" color="text.secondary">
+              {skippedAddressCount === 1
+                ? '1 student skipped because an address label was unavailable.'
+                : `${fNumber(skippedAddressCount)} students skipped because an address label was unavailable.`}
+            </Typography>
+          )}
+        </Stack>
+      )}
       {preview.isError ? (
         <Stack sx={{ p: 2, flex: 1 }} spacing={1} alignItems="flex-start">
           <StudentFeedback

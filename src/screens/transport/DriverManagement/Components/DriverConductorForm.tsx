@@ -68,7 +68,7 @@ export default function DriverConductorForm({
   onClose: () => void;
   editData: IDriverConductor;
 }) {
-  const academicMediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
+  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
   const persistedStaffId = editData.isDirectoryOnly ? undefined : editData.id;
   const [searchEmployees] = useLazyGetTransportStaffEmployeeOptionsQuery();
   const [createStaff] = useAddDriverConductorMutation();
@@ -92,7 +92,7 @@ export default function DriverConductorForm({
     initialValues: getDriverConductorInitialValues(editData),
     validationSchema: driverConductorValidationSchema,
     onSubmit: async (values, helpers): Promise<void> => {
-      if (!academicMediumId) return;
+      if (!academicYearId) return;
 
       if (
         !savedStaffId &&
@@ -166,10 +166,10 @@ export default function DriverConductorForm({
             remarks: values.remarks.trim() || null,
           };
           if (persistedStaffId) {
-            await updateStaff({ staffId: persistedStaffId, academicMediumId, body }).unwrap();
+            await updateStaff({ staffId: persistedStaffId, academicYearId, body }).unwrap();
             staffId = persistedStaffId;
           } else {
-            const created = await createStaff({ academicMediumId, body }).unwrap();
+            const created = await createStaff({ academicYearId, body }).unwrap();
             staffId = created.id;
           }
         } catch (error) {
@@ -202,7 +202,7 @@ export default function DriverConductorForm({
           if (item?.status === 'Missing') {
             try {
               // eslint-disable-next-line no-await-in-loop
-              await uploadDocument({ academicMediumId, staffId, documentTypeId, file }).unwrap();
+              await uploadDocument({ academicYearId, staffId, documentTypeId, file }).unwrap();
             } catch (error) {
               // eslint-disable-next-line no-await-in-loop
               await helpers.setFieldValue('files', remainingFiles, false);
@@ -228,11 +228,11 @@ export default function DriverConductorForm({
     values.employeeId === initialValues.employeeId && values.role === initialValues.role;
   const checklistStaffId = savedStaffId ?? (matchesSavedSelection ? persistedStaffId : undefined);
   const scope =
-    academicMediumId && (checklistStaffId || values.employeeId)
+    academicYearId && (checklistStaffId || values.employeeId)
       ? checklistStaffId
-        ? { academicMediumId, staffId: checklistStaffId }
+        ? { academicYearId, staffId: checklistStaffId }
         : {
-            academicMediumId,
+            academicYearId,
             employeeId: values.employeeId,
             role: values.role,
             staffId: persistedStaffId,
@@ -242,10 +242,10 @@ export default function DriverConductorForm({
   const licenceMinDate = dayjs(documents.currentData?.schoolDate).startOf('day');
   const fetchEmployees = useCallback(
     async (search: string, pageNumber: number) => {
-      if (!academicMediumId) return { data: [], hasMore: false };
+      if (!academicYearId) return { data: [], hasMore: false };
       return searchEmployees(
         {
-          academicMediumId,
+          academicYearId,
           role: values.role,
           staffId: persistedStaffId,
           search,
@@ -255,7 +255,7 @@ export default function DriverConductorForm({
         true
       ).unwrap();
     },
-    [academicMediumId, persistedStaffId, searchEmployees, values.role]
+    [academicYearId, persistedStaffId, searchEmployees, values.role]
   );
   const hasFiles = Object.values(values.files).some(Boolean);
   const dirty = savedStaffId ? hasFiles : form.dirty;
@@ -321,13 +321,13 @@ export default function DriverConductorForm({
       busy={isSubmitting}
       wide
       desktopMaxWidth={820}
-      submitDisabled={!academicMediumId || (hasFiles && documents.isFetching)}
+      submitDisabled={!academicYearId || (hasFiles && documents.isFetching)}
       submitLabel={savedStaffId && hasFiles ? 'Retry upload' : undefined}
       onClose={onClose}
       onSubmit={form.handleSubmit}
     >
-      {!academicMediumId && (
-        <Alert severity="info">Select an academic medium to edit transport staff.</Alert>
+      {!academicYearId && (
+        <Alert severity="info">Select an academic year to edit transport staff.</Alert>
       )}
       <FormSectionCard
         icon={GlobalIcons.studentProfile}
@@ -359,7 +359,7 @@ export default function DriverConductorForm({
           <Grid size={pairSize}>
             <ShakingTextField error={Boolean(errorFor('employeeId'))}>
               <PaginatedSearchSelect<StaffOption>
-                key={`${academicMediumId}:${values.role}`}
+                key={`${academicYearId}:${values.role}`}
                 name="employeeId"
                 fullWidth
                 required
@@ -367,7 +367,7 @@ export default function DriverConductorForm({
                 label="Employee"
                 placeholder="Search by name or staff code"
                 noOptionsText={showDriverLicence ? 'No drivers found.' : 'No conductors found.'}
-                disabled={!academicMediumId || staffIdentityLocked}
+                disabled={!academicYearId || staffIdentityLocked}
                 value={selectedEmployee}
                 fetchOptions={fetchEmployees}
                 filterOptions={(options) => options}

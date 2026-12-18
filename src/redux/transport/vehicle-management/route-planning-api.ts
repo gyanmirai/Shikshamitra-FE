@@ -12,9 +12,9 @@ import { transportType } from 'src/redux/tagTypes';
 
 import { transportApi } from '../transportApi';
 
-type MediumScope = { academicMediumId: string };
-type RouteScope = MediumScope & { routeId: string };
-type PricingDistanceTarget = RouteScope & { academicYearId: string; stopId: string };
+type YearScope = { academicYearId: string };
+type RouteScope = YearScope & { routeId: string };
+type PricingDistanceTarget = RouteScope & { stopId: string };
 type PricingDistance = { distanceKm: number; source: 'Manual' | 'Map' };
 type TripWrite = RouteScope & {
   tripId?: string;
@@ -75,18 +75,18 @@ const routePlanningApi = transportApi.injectEndpoints({
             ],
     }),
     getRoutePlan: builder.query<RoutePlan, RouteScope>({
-      query: ({ routeId, academicMediumId }) => ({
+      query: ({ routeId, academicYearId }) => ({
         url: `${root}/${routeId}/planning`,
-        params: { academicMediumId },
+        params: { academicYearId },
       }),
       transformResponse: unwrapResult<RoutePlan>,
       providesTags: (_, __, { routeId }) => [{ type: transportType.routeManagement, id: routeId }],
     }),
-    createRouteDraft: builder.mutation<DraftResult, MediumScope & { body: DraftRouteDetails }>({
-      query: ({ academicMediumId, body }) => ({
+    createRouteDraft: builder.mutation<DraftResult, YearScope & { body: DraftRouteDetails }>({
+      query: ({ academicYearId, body }) => ({
         url: `${root}/drafts`,
         method: 'POST',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult<DraftResult>,
@@ -96,27 +96,27 @@ const routePlanningApi = transportApi.injectEndpoints({
       DraftResult,
       RouteScope & { body: RouteDetailsValues & Partial<DraftRouteDetails> }
     >({
-      query: ({ routeId, academicMediumId, body }) => ({
+      query: ({ routeId, academicYearId, body }) => ({
         url: `${root}/${routeId}/draft-details`,
         method: 'PUT',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult<DraftResult>,
       invalidatesTags: [transportType.routeManagement],
     }),
-    getRouteStopOptions: builder.query<StopOption[], MediumScope & { search?: string }>({
-      query: ({ academicMediumId, search }) => ({
+    getRouteStopOptions: builder.query<StopOption[], YearScope & { search?: string }>({
+      query: ({ academicYearId, search }) => ({
         url: `${root}/stop-options`,
-        params: { academicMediumId, search },
+        params: { academicYearId, search },
       }),
       transformResponse: unwrapResult<StopOption[]>,
       providesTags: [transportType.stopManagement],
     }),
-    getRouteSchoolGate: builder.query<RouteSchoolGate | null, MediumScope & { tenantId: string }>({
-      query: ({ academicMediumId }) => ({
+    getRouteSchoolGate: builder.query<RouteSchoolGate | null, YearScope & { tenantId: string }>({
+      query: ({ academicYearId }) => ({
         url: `${root}/school-location`,
-        params: { academicMediumId },
+        params: { academicYearId },
       }),
       transformResponse: (response: { data?: RouteSchoolGate | null }) => response.data ?? null,
       providesTags: (_result, _error, { tenantId }) => [
@@ -124,27 +124,27 @@ const routePlanningApi = transportApi.injectEndpoints({
       ],
     }),
     publishRoute: builder.mutation<RoutePlan, RouteScope>({
-      query: ({ routeId, academicMediumId }) => ({
+      query: ({ routeId, academicYearId }) => ({
         url: `${root}/${routeId}/publish`,
         method: 'POST',
-        params: { academicMediumId },
+        params: { academicYearId },
       }),
       transformResponse: unwrapResult<RoutePlan>,
       invalidatesTags: [transportType.routeManagement],
     }),
     removeScheduledDraftTrip: builder.mutation<void, RouteScope & { tripId: string }>({
-      query: ({ routeId, tripId, academicMediumId }) => ({
+      query: ({ routeId, tripId, academicYearId }) => ({
         url: `${root}/${routeId}/scheduled-trips/${tripId}`,
         method: 'DELETE',
-        params: { academicMediumId },
+        params: { academicYearId },
       }),
       invalidatesTags: [transportType.routeManagement],
     }),
     saveScheduledTrip: builder.mutation<ScheduledTrip, TripWrite>({
-      query: ({ routeId, academicMediumId, tripId, body }) => ({
+      query: ({ routeId, academicYearId, tripId, body }) => ({
         url: `${root}/${routeId}/scheduled-trips${tripId ? `/${tripId}` : ''}`,
         method: tripId ? 'PUT' : 'POST',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult<ScheduledTrip>,

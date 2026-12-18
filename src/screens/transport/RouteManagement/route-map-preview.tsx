@@ -24,7 +24,7 @@ import type { RouteMapTrip, RouteMapDetails } from './route-map-preview-model';
 import type { GoogleDrivingWaypoint } from '../StopManagement/AddStopComponents/google-stop-maps';
 
 type RouteMapPreviewProps = RouteMapDetails & {
-  academicMediumId: string;
+  academicYearId: string;
   serviceDirection?: RouteServiceDirection | null;
   trips: readonly RouteMapTrip[];
 };
@@ -145,7 +145,7 @@ function GoogleRouteCanvas({ waypoints }: { waypoints: GoogleDrivingWaypoint[] }
 }
 
 function OpenRouteMapPreview({
-  academicMediumId,
+  academicYearId,
   serviceDirection,
   trips,
   ...details
@@ -160,8 +160,8 @@ function OpenRouteMapPreview({
   const initial = getRouteMapWaypoints(selected, details);
   const needsSchoolGate = initial.some((point) => point.needsSchoolGate);
   const gateScope =
-    needsSchoolGate && canReadSchoolGate && academicMediumId && tenantId
-      ? { academicMediumId, tenantId }
+    needsSchoolGate && canReadSchoolGate && academicYearId && tenantId
+      ? { academicYearId, tenantId }
       : skipToken;
   const gate = useGetRouteSchoolGateQuery(gateScope);
   const ordered =
@@ -213,7 +213,7 @@ function OpenRouteMapPreview({
         </Alert>
       ) : (
         <GoogleRouteCanvas
-          key={JSON.stringify([academicMediumId, tenantId, selected.value, waypoints])}
+          key={JSON.stringify([academicYearId, tenantId, selected.value, waypoints])}
           waypoints={waypoints}
         />
       )}

@@ -102,7 +102,7 @@ function AssignedStopRow({
 }
 
 export function RouteStopOrderFields({
-  academicMediumId,
+  academicYearId,
   selected,
   onChange,
   onSharedFaresLoaded,
@@ -110,7 +110,7 @@ export function RouteStopOrderFields({
   error,
   pricing,
 }: {
-  academicMediumId: string;
+  academicYearId: string;
   selected: PlanningStop[];
   onChange: (stops: PlanningStop[]) => void;
   onSharedFaresLoaded: (stops: PlanningStop[]) => void;
@@ -121,7 +121,7 @@ export function RouteStopOrderFields({
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
   useDebounceEffect(() => setSearch(input.trim()), 300);
-  const optionsQuery = useGetRouteStopOptionsQuery({ academicMediumId, search });
+  const optionsQuery = useGetRouteStopOptionsQuery({ academicYearId, search });
   useEffect(() => {
     if (!pricing || !optionsQuery.currentData) return;
     const refreshed = mergeSharedStopFares(selected, optionsQuery.currentData);

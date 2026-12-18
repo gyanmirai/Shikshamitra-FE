@@ -61,7 +61,7 @@ const RouteMap = dynamic(() => import('../components/transport-stop-map'), {
 });
 
 type RouteSetupFormProps = {
-  academicMediumId: string;
+  academicYearId: string;
   canAddStop: boolean;
   pricing?: RouteStopPricing;
   existingId?: string;
@@ -167,7 +167,7 @@ function savedValues(
 }
 
 function RouteSetupForm({
-  academicMediumId,
+  academicYearId,
   canAddStop,
   pricing,
   existingId,
@@ -208,14 +208,14 @@ function RouteSetupForm({
   const [confirmPublish, setConfirmPublish] = useState(false);
   const writeInProgress = useRef(false);
   const { routeId, persistStep } = useRouteSetupSave(
-    academicMediumId,
+    academicYearId,
     existingId,
     plan,
     editMode && route ? { mode: editMode, route, initialDirection: initial.direction } : undefined
   );
   const [publish] = usePublishRouteMutation();
   const planQuery = useGetRoutePlanQuery(
-    { routeId: routeId ?? '', academicMediumId },
+    { routeId: routeId ?? '', academicYearId },
     { skip: !routeId || (!editMode ? step !== 3 : step < 2) }
   );
   const readyPlan = planQuery.currentData ?? plan;
@@ -411,7 +411,7 @@ function RouteSetupForm({
     writeInProgress.current = true;
     setSaving(true);
     try {
-      await publish({ routeId, academicMediumId }).unwrap();
+      await publish({ routeId, academicYearId }).unwrap();
       shikshaMitraToast.success({
         message:
           readyPlan?.publicationStatus === 'Published'
@@ -451,11 +451,7 @@ function RouteSetupForm({
           legacyEndpointsReadOnly={editMode === 'legacy-edit' && Boolean(route?.routeEndpoints)}
           endpoints={
             editMode !== 'legacy-edit' && (
-              <RouteEndpointFields
-                form={form}
-                academicMediumId={academicMediumId}
-                disabled={saving}
-              />
+              <RouteEndpointFields form={form} academicYearId={academicYearId} disabled={saving} />
             )
           }
           serviceDirection={
@@ -490,7 +486,7 @@ function RouteSetupForm({
       return (
         <Stack spacing={2}>
           <RouteStopOrderFields
-            academicMediumId={academicMediumId}
+            academicYearId={academicYearId}
             selected={form.values.stops}
             pricing={pricing}
             error={
@@ -544,7 +540,7 @@ function RouteSetupForm({
       return (
         <RouteSetupSchedules
           form={form}
-          academicMediumId={academicMediumId}
+          academicYearId={academicYearId}
           restrictions={restrictions}
         />
       );
@@ -579,7 +575,7 @@ function RouteSetupForm({
           onEdit={(section) => setStep({ details: 0, stops: 1, timings: 2 }[section])}
         />
         <RouteMapPreview
-          academicMediumId={academicMediumId}
+          academicYearId={academicYearId}
           stops={form.values.stops}
           routeEndpoints={
             editMode === 'legacy-edit' ? route?.routeEndpoints : form.values.routeEndpoints
@@ -701,7 +697,7 @@ function appendStop(
 }
 
 export function RouteSetupScreen({
-  academicMediumId,
+  academicYearId,
   canAddStop,
   pricing,
   canEditPlanning = true,
@@ -711,7 +707,7 @@ export function RouteSetupScreen({
   onDraftCreated,
   onPublished,
 }: RouteSetupProps) {
-  const scope = { routeId: existingId ?? '', academicMediumId };
+  const scope = { routeId: existingId ?? '', academicYearId };
   const detailQuery = useGetRouteByIdQuery(scope, { skip: !existingId });
   const planQuery = useGetRoutePlanQuery(scope, { skip: !existingId });
   const route = detailQuery.currentData;
@@ -733,7 +729,7 @@ export function RouteSetupScreen({
   if (!existingId || (route && plan)) {
     return (
       <RouteSetupForm
-        academicMediumId={academicMediumId}
+        academicYearId={academicYearId}
         canAddStop={canAddStop}
         pricing={pricing}
         existingId={existingId}

@@ -1,23 +1,22 @@
 import type { ReactNode } from 'react';
 import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { AttendanceReportJob } from 'src/redux/student/attendance-management/report-api';
 import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions/types';
-import type {
-  AttendanceReportJob,
-  AttendanceReportStatus,
-} from 'src/redux/student/attendance-management/report-api';
 
 import { useState, useEffect } from 'react';
-import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
+import { Box, Stack, Button } from '@mui/material';
 import { shikshaMitraToast } from 'src/components/toast';
 import { studentPaths } from 'src/constants/student-menu';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { fDateTime, formatStr } from 'src/utils/format-time';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { Box, Stack, Button, CircularProgress } from '@mui/material';
 import { attendanceError } from 'src/redux/student/attendance-management/types';
 import { attendanceReportPdfPath } from 'src/constants/attendance-report-paths';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
+import ReportHistoryFile, {
+  formatReportHistoryDate,
+} from 'src/components/common-report/ReportHistoryFile';
 import {
   useCancelAttendanceReportMutation,
   useGetAttendanceReportHistoryQuery,
@@ -34,20 +33,9 @@ import {
   attendanceReportDefinitions,
 } from '../attendance-report-model';
 
-const statuses = {
-  Queued: { label: 'Queued', color: 'default' },
-  Generating: { label: 'Generating', color: 'info' },
-  Completed: { label: 'Report ready', color: 'success' },
-  Failed: { label: 'Failed', color: 'error' },
-  Expired: { label: 'Expired', color: 'default' },
-  Cancelled: { label: 'Cancelled', color: 'default' },
-} as const satisfies Record<AttendanceReportStatus, { label: string; color: string }>;
-
 const pageSizes = [10, 25, 50, 100];
 const defaultSize = 25;
-const sortColumns = ['fileName', 'creationTime', 'completedAt', 'expiresAt', 'rowCount', 'status'];
-const date = (value?: string | null) =>
-  value && Number.isFinite(Date.parse(value)) ? fDateTime(value, formatStr.split.dateTime) : '—';
+const sortColumns = ['fileName', 'creationTime', 'rowCount'];
 const pending = ({ status }: AttendanceReportJob) => status === 'Queued' || status === 'Generating';
 const downloadable = (job: AttendanceReportJob) => job.status === 'Completed' && job.canDownload;
 const reportTypeOptions = attendanceReportTypes.map((value) => ({
@@ -189,50 +177,36 @@ export default function AttendanceReportHistory({
         attendanceReportDefinitions[value]?.name ?? value,
     },
     {
-      id: 'format',
-      label: 'Format',
-      minWidth: 85,
-      render: (value) => (value === 'pdf' ? 'PDF' : 'Excel'),
+      id: 'fileName',
+      label: 'File name',
+      minWidth: 235,
+      render: (_, row) => {
+        const job = row as AttendanceReportJob;
+        return (
+          <ReportHistoryFile
+            job={job}
+            reportTitle={attendanceReportDefinitions[job.reportType]?.name ?? job.reportType}
+            format={job.format}
+            canDownload={downloadable(job)}
+          />
+        );
+      },
     },
-    { id: 'fileName', label: 'File name', minWidth: 185, render: (value) => value || '—' },
-    { id: 'creationTime', label: 'Created', minWidth: 155, render: date },
-    { id: 'completedAt', label: 'Completed', minWidth: 155, render: date },
-    { id: 'expiresAt', label: 'Expires', minWidth: 155, render: date },
+    { id: 'creationTime', label: 'Created', minWidth: 175, render: formatReportHistoryDate },
     {
       id: 'rowCount',
       label: 'Rows',
       minWidth: 65,
+      cellSx: { textAlign: 'right' },
       render: (value) => value?.toLocaleString() ?? '—',
-    },
-    {
-      id: 'status',
-      label: 'Status',
-      minWidth: 120,
-      sticky: true,
-      stickyPosition: 'right',
-      stickyOnMobile: false,
-      render: (status: AttendanceReportStatus, row) => (
-        <Stack direction="row" gap={0.75} alignItems="center">
-          {pending(row as AttendanceReportJob) && (
-            <CircularProgress size={14} aria-label={statuses[status].label} />
-          )}
-          <Label
-            color={status === 'Completed' && !row.canDownload ? 'default' : statuses[status]?.color}
-          >
-            {status === 'Completed' && !row.canDownload
-              ? 'Unavailable'
-              : (statuses[status]?.label ?? status)}
-          </Label>
-        </Stack>
-      ),
     },
     {
       id: 'actions',
       label: 'Actions',
       minWidth: 100,
-      align: 'center',
       sticky: true,
       stickyPosition: 'right',
+      excludeFromExport: true,
       render: (_, row) => {
         const job = row as AttendanceReportJob;
         const definition = attendanceReportDefinitions[job.reportType];
@@ -243,7 +217,7 @@ export default function AttendanceReportHistory({
             id: 'preview',
             label: 'View report',
             ariaLabel: `View report for ${reportTitle}`,
-            icon: 'mdi:eye-outline',
+            icon: GlobalIcons.eye,
             onClick: () => setPreviewId(job.id),
           });
         }
@@ -253,7 +227,7 @@ export default function AttendanceReportHistory({
             id: 'download',
             label,
             ariaLabel: `${label} for ${reportTitle}`,
-            icon: job.format === 'pdf' ? 'mdi:file-pdf-box' : 'mdi:download-outline',
+            icon: GlobalIcons.download,
             onClick: () => downloadFile(job),
             loading: downloadState.isLoading && downloadState.originalArgs?.id === job.id,
             disabled: job.format === 'excel' && downloadState.isLoading,
@@ -263,7 +237,8 @@ export default function AttendanceReportHistory({
           rowActions.push({
             id: 'retry',
             label: 'Generate again',
-            icon: 'mdi:refresh',
+            icon: GlobalIcons.refresh,
+            ariaLabel: `Generate again for ${reportTitle}`,
             onClick: () =>
               router.push(
                 attendancePickerHref(
@@ -282,12 +257,17 @@ export default function AttendanceReportHistory({
           rowActions.push({
             id: 'cancel',
             label: 'Cancel generation',
-            icon: 'mdi:cancel',
+            icon: GlobalIcons.cancel,
+            ariaLabel: `Cancel generation of ${reportTitle}`,
             onClick: () => setCancelId(job.id),
           });
         }
         return rowActions.length ? (
-          <AdaptiveThreeDotsActions actions={rowActions} moreLabel={`Actions for ${reportTitle}`} />
+          <AdaptiveThreeDotsActions
+            actions={rowActions}
+            moreLabel={`Actions for ${reportTitle}`}
+            sx={{ justifyContent: 'flex-end' }}
+          />
         ) : (
           '—'
         );

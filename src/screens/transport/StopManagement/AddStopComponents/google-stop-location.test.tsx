@@ -1,7 +1,7 @@
 import { useState, StrictMode } from 'react';
 import { it, vi, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { renderWithProviders } from 'src/test/test-utils';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { screen, waitFor, fireEvent } from '@testing-library/react';
 
 import { GoogleStopLocation } from './google-stop-location';
@@ -76,7 +76,7 @@ it('mounts the Google widget and fetches details when it emits a selected predic
   const onClear = vi.fn();
   const onSelectionLoadingChange = vi.fn();
   const { event, toPlace, fetchFields } = predictionEvent();
-  renderWithProviders(
+  renderWithTransportYear(
     <GoogleStopLocation
       coordinates={null}
       onSelect={onSelect}
@@ -129,7 +129,7 @@ it('resolves the saved Place ID just once and mounts its map preview', async () 
     );
   }
 
-  renderWithProviders(
+  renderWithTransportYear(
     <StrictMode>
       <EditStopLocation />
     </StrictMode>
@@ -162,7 +162,7 @@ it('resolves the saved Place ID just once and mounts its map preview', async () 
 
 it('restores search after the widget reports a provider error', async () => {
   const user = userEvent.setup();
-  renderWithProviders(
+  renderWithTransportYear(
     <GoogleStopLocation
       coordinates={null}
       onSelect={vi.fn()}

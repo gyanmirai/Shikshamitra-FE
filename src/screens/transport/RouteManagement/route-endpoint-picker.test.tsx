@@ -1,7 +1,7 @@
 import { it, vi, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { screen, within } from '@testing-library/react';
-import { renderWithProviders } from 'src/test/test-utils';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 
 import { RouteEndpointPicker } from './route-endpoint-picker';
 
@@ -41,22 +41,22 @@ beforeEach(() => {
 it('loads stops on open and passes the selected stop identity to the route form', async () => {
   const user = userEvent.setup();
   const onChange = vi.fn();
-  renderWithProviders(
+  renderWithTransportYear(
     <RouteEndpointPicker
       label="Drop start point"
-      academicMediumId="medium-1"
+      academicYearId="year-1"
       value={null}
       onChange={onChange}
     />
   );
 
   expect(provider.useStops).toHaveBeenLastCalledWith(
-    { academicMediumId: 'medium-1', search: '' },
+    { academicYearId: 'year-1', search: '' },
     { skip: true }
   );
   await user.click(screen.getByRole('combobox', { name: /drop start point/i }));
   expect(provider.useStops).toHaveBeenLastCalledWith(
-    { academicMediumId: 'medium-1', search: '' },
+    { academicYearId: 'year-1', search: '' },
     { skip: false }
   );
   await user.click(
@@ -77,10 +77,10 @@ it('searches Maps from the open dropdown and returns the Google location to the 
   const place = { id: 'maps-1', label: 'Library Junction', latitude: 21.131, longitude: 72.85 };
   provider.searchMaps.mockResolvedValue([{ ...place, resolve: provider.resolvePlace }]);
   provider.resolvePlace.mockResolvedValue(place);
-  renderWithProviders(
+  renderWithTransportYear(
     <RouteEndpointPicker
       label="Drop start point"
-      academicMediumId="medium-1"
+      academicYearId="year-1"
       value={null}
       onChange={onChange}
     />
@@ -112,10 +112,10 @@ it('keeps a selected endpoint visible on stop lookup failure and offers a retry'
     error: { status: 503 },
     refetch: provider.refetchStops,
   });
-  renderWithProviders(
+  renderWithTransportYear(
     <RouteEndpointPicker
       label="Pickup end point"
-      academicMediumId="medium-1"
+      academicYearId="year-1"
       value={{ source: 'Legacy', label: 'Previous route endpoint' }}
       onChange={onChange}
     />
@@ -140,18 +140,18 @@ it('restores a saved Google place label once for two endpoints sharing the place
     placeId: 'library',
     label: 'Google Maps location',
   } as const;
-  renderWithProviders(
+  renderWithTransportYear(
     <>
       <RouteEndpointPicker
         label="Pickup start point"
         value={value}
-        academicMediumId="medium-1"
+        academicYearId="year-1"
         onChange={vi.fn()}
       />
       <RouteEndpointPicker
         label="Drop end point"
         value={value}
-        academicMediumId="medium-1"
+        academicYearId="year-1"
         onChange={vi.fn()}
       />
     </>

@@ -1,4 +1,7 @@
 import { it, expect, describe } from 'vitest';
+import transportModule, { transportPaths, transportAttendancePermissions } from 'src/constants/transport-menu';
+
+import { actionMatrixRows } from './permission-matrix-model';
 
 import {
   canManageGrant,
@@ -51,6 +54,25 @@ const navigation = [
 ];
 
 describe('server-driven permissions in the existing panels', () => {
+  it('edits attendance office scope independently of recording and excludes it from visibility', () => {
+    const node = Object.values(transportModule)[0][0].items.find((item) => item.path === transportPaths.attendance)!;
+    const actions = transportAttendancePermissions;
+    const model = {
+      catalogue: { groups: [{ name: 'Transport', displayName: 'Transport',
+        permissions: Object.values(actions).map((name) => entry(name)) }] },
+      provider: { providerName: 'R', providerKey: 'transport-office' },
+      states: {},
+    };
+    expect(actionMatrixRows(node, model).map((row) =>
+      [row.title, row.actions.flatMap((action) => action.names)]
+    )).toEqual([
+      ['Trip attendance', [actions.view, actions.write]],
+      ['Attendance office scope', [actions.officeScope]],
+    ]);
+    expect(buildVisibilityPanels([{ title: 'Transport', submodule: [node] }])[0].submodule)
+      .toEqual([{ title: 'Transport Attendance', permissionName: 'ShikshaMitra.Module.Transport.Attendance' }]);
+  });
+
   it('keeps unmapped feature context in untranslated action labels', () => {
     const permission = { ...entry('HR.Future.Payroll.Lock'), displayName: 'Permission:HR.Future.Payroll.Lock' };
     expect(permissionLabel(permission, 'HR')).toBe('Future / Payroll / Lock');

@@ -4,19 +4,20 @@ import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots
 import type {
   AdmissionReportJob,
   AdmissionReportType,
-  AdmissionReportStatus,
 } from 'src/redux/student/admissions/admission-reports-api';
 
-import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
+import { Box, Stack, Button } from '@mui/material';
 import { useRef, useState, useEffect } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
-import { fDateTime, formatStr } from 'src/utils/format-time';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { Box, Stack, Button, CircularProgress } from '@mui/material';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { admissionReportPdfPath } from 'src/constants/admission-report-paths';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
+import ReportHistoryFile, {
+  formatReportHistoryDate,
+} from 'src/components/common-report/ReportHistoryFile';
 import {
   useGetAdmissionReportHistoryQuery,
   useDownloadAdmissionReportMutation,
@@ -39,25 +40,6 @@ const reportTypeOptions = reportTypes.map((value) => ({
   value,
   label: reportDefinitions[value].name,
 }));
-
-const historyStatus: Record<
-  AdmissionReportStatus,
-  {
-    label: string;
-    color: 'default' | 'info' | 'success' | 'error';
-  }
-> = {
-  Queued: { label: 'Queued', color: 'default' },
-  Generating: { label: 'Generating', color: 'info' },
-  Completed: { label: 'Report ready', color: 'success' },
-  Failed: { label: 'Failed', color: 'error' },
-  Expired: { label: 'Expired', color: 'default' },
-  Cancelled: { label: 'Cancelled', color: 'default' },
-};
-
-function formatHistoryDate(value?: string | null) {
-  return value ? fDateTime(value, formatStr.split.dateTime) : '—';
-}
 
 export default function AdmissionReportHistory({
   owner,
@@ -198,54 +180,34 @@ export default function AdmissionReportHistory({
       render: (value: AdmissionReportType) => reportDefinitions[value]?.name ?? value,
     },
     {
-      id: 'format',
-      label: 'Format',
-      minWidth: 80,
-      isSort: false,
+      id: 'fileName',
+      label: 'File name',
+      minWidth: 235,
       isFilter: false,
-      render: (format: AdmissionReportJob['format']) => (format === 'pdf' ? 'PDF' : 'Excel'),
+      render: (_, row) => {
+        const job = row as AdmissionReportJob;
+        return (
+          <ReportHistoryFile
+            job={job}
+            reportTitle={reportDefinitions[job.reportType]?.name ?? job.reportType}
+            format={job.format ?? job.request.format ?? 'excel'}
+            canDownload={job.canDownload}
+          />
+        );
+      },
     },
-    { id: 'fileName', label: 'File name', minWidth: 185, render: (value) => value ?? '—' },
-    { id: 'creationTime', label: 'Created', minWidth: 155, render: formatHistoryDate },
-    { id: 'completedAt', label: 'Completed', minWidth: 155, render: formatHistoryDate },
-    { id: 'expiresAt', label: 'Expires', minWidth: 155, render: formatHistoryDate },
+    { id: 'creationTime', label: 'Created', minWidth: 175, render: formatReportHistoryDate },
     {
       id: 'rowCount',
       label: 'Rows',
       minWidth: 65,
-      align: 'right',
+      cellSx: { textAlign: 'right' },
       render: (value) => value?.toLocaleString() ?? '—',
-    },
-    {
-      id: 'status',
-      label: 'Status',
-      minWidth: 105,
-      sticky: true,
-      stickyPosition: 'right',
-      stickyOnMobile: false,
-      render: (status: AdmissionReportStatus, row) => {
-        const item = historyStatus[status];
-        const blocked = status === 'Completed' && !row.canDownload;
-        return (
-          <Stack direction="row" alignItems="center" spacing={0.75}>
-            {(status === 'Queued' || status === 'Generating') && (
-              <CircularProgress
-                size={14}
-                aria-label={status === 'Queued' ? 'Report queued' : 'Generating report'}
-              />
-            )}
-            <Label color={blocked ? 'default' : item?.color}>
-              {blocked ? 'Unavailable' : (item?.label ?? status)}
-            </Label>
-          </Stack>
-        );
-      },
     },
     {
       id: 'actions',
       label: 'Actions',
       minWidth: 100,
-      align: 'center',
       isSort: false,
       isFilter: false,
       sticky: true,
@@ -259,7 +221,7 @@ export default function AdmissionReportHistory({
             id: 'view',
             label: 'View report',
             ariaLabel: `View report for ${  reportName}`,
-            icon: 'mdi:eye-outline',
+            icon: GlobalIcons.eye,
             onClick: () => setPreviewJobId(job.id),
           },
         ];
@@ -268,7 +230,7 @@ export default function AdmissionReportHistory({
             id: 'generate-again',
             label: 'Generate again',
             ariaLabel: `Generate again for ${  reportName}`,
-            icon: 'mdi:refresh',
+            icon: GlobalIcons.refresh,
             onClick: () => onOpenFilters(job),
           });
         }
@@ -279,14 +241,18 @@ export default function AdmissionReportHistory({
             id: 'download',
             label,
             ariaLabel: `${label  } for ${  reportName}`,
-            icon: isPdf ? 'mdi:file-pdf-box' : 'mdi:download-outline',
+            icon: GlobalIcons.download,
             onClick: () => downloadFile(job),
             disabled: !isPdf && downloadState.isLoading,
             loading: !isPdf && downloadState.isLoading && downloadState.originalArgs?.id === job.id,
           });
         }
         return (
-          <AdaptiveThreeDotsActions actions={rowActions} moreLabel={`Actions for ${reportName}`} />
+          <AdaptiveThreeDotsActions
+            actions={rowActions}
+            moreLabel={`Actions for ${reportName}`}
+            sx={{ justifyContent: 'flex-end' }}
+          />
         );
       },
     },
@@ -357,6 +323,8 @@ export default function AdmissionReportHistory({
           inputProps: { 'aria-label': 'Search generated reports', maxLength: 128 },
         }}
         isFilter={false}
+        showColumns
+        showFullScreen
         showExport={false}
         refreshIndicator="none"
         isLoading={history.isFetching && !jobs}

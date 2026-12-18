@@ -39,7 +39,7 @@ const VehicleFormStepper = ({
 }) => {
   const [activeStep, setActiveStep] = useState(0);
   const [vehicleId, setVehicleId] = useState<string | null>(editData?.id || null);
-  const { currentMedium } = useSelector((state: RootState) => state.globalState);
+  const { currentYear } = useSelector((state: RootState) => state.globalState);
 
   const steps = basicDetailsOnly
     ? ['Basic Information']
@@ -64,9 +64,9 @@ const VehicleFormStepper = ({
     ) => {
       setIsLoading(true);
       try {
-        const academicMediumId = currentMedium?.id;
-        if (!academicMediumId) {
-          throw new Error('Please select an academic medium before saving vehicle details.');
+        const academicYearId = currentYear?.id;
+        if (!academicYearId) {
+          throw new Error('Please select an academic year before saving vehicle details.');
         }
 
         // Step 1: Basic Information
@@ -92,7 +92,7 @@ const VehicleFormStepper = ({
             // Update existing vehicle
             await updateVehicle({
               vehicleId: editData.id,
-              academicMediumId,
+              academicYearId,
               body: step1Data,
             }).unwrap();
             shikshaMitraToast.success({
@@ -100,7 +100,7 @@ const VehicleFormStepper = ({
             });
           } else {
             // Create new vehicle
-            const response = await addVehicle({ academicMediumId, body: step1Data }).unwrap();
+            const response = await addVehicle({ academicYearId, body: step1Data }).unwrap();
             setVehicleId(response.id || response.vehicleId);
             shikshaMitraToast.success({
               message: `Vehicle "${values.registrationNo}" registered successfully.`,
@@ -114,7 +114,7 @@ const VehicleFormStepper = ({
           }
 
           const drafts = values.documents ?? [];
-          const scope = { vehicleId, academicMediumId };
+          const scope = { vehicleId, academicYearId };
           const documentErrors: NonNullable<VehicleDocumentStepStatus['documentErrors']> = {};
           if (drafts.length > 0) {
             const outcomes = await Promise.allSettled(
@@ -159,13 +159,13 @@ const VehicleFormStepper = ({
           if (editData?.id) {
             await updateVehicleMaintenance({
               vehicleId,
-              academicMediumId,
+              academicYearId,
               body: complianceData,
             }).unwrap();
           } else {
             await vehicleMantenceDetails({
               vehicleId,
-              academicMediumId,
+              academicYearId,
               body: complianceData,
             }).unwrap();
           }
@@ -203,7 +203,7 @@ const VehicleFormStepper = ({
       updateVehicleDocument,
       vehicleMantenceDetails,
       updateVehicleMaintenance,
-      currentMedium?.id,
+      currentYear?.id,
     ]
   );
 

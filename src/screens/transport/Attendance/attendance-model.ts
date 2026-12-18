@@ -1,8 +1,13 @@
-import type { AttendanceTrip, AttendanceRider } from 'src/redux/transport/attendance-api';
+import type {
+  AttendanceMark,
+  AttendanceTrip,
+  AttendanceRider,
+} from 'src/redux/transport/attendance-api';
 
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
+import { formatWallClockTime } from 'src/utils/time-of-day';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 
 dayjs.extend(utc);
@@ -32,7 +37,7 @@ export function attendanceError(error: unknown, readFallback?: string) {
   if (errorCode === 'TR:Attendance:110004') {
     return {
       refresh: false,
-      message: 'Select an academic medium that belongs to the selected academic year.',
+      message: 'Select an valid academic year.',
     };
   }
   if (status === 409) {
@@ -72,20 +77,64 @@ export function attendanceCounts(riders: AttendanceRider[]) {
 export function riderStatus(rider: AttendanceRider, isBoarding: boolean) {
   if (rider.droppedAt) return 'Dropped off';
   if (rider.boardedAt) return 'Boarded';
-  if (rider.didNotRideReason) return 'Did not ride';
+  if (rider.didNotRideReason) return 'Absent';
   return isBoarding ? 'Unmarked' : 'Awaiting boarding';
 }
 
 export const riderStatusColors = {
   'Dropped off': 'success',
   Boarded: 'info',
-  'Did not ride': 'default',
+  Absent: 'error',
   Unmarked: 'default',
   'Awaiting boarding': 'default',
 } as const;
 
+type AttendanceActionState = {
+  mark: AttendanceMark;
+  disabledReason?: string;
+};
+
+function primaryAttendanceAction(
+  rider: AttendanceRider,
+  isBoarding: boolean
+): AttendanceActionState {
+  if (isBoarding) {
+    if (rider.didNotRideReason) return { mark: 'UndoDidNotRide' };
+    if (rider.boardedAt) {
+      return {
+        mark: 'UndoBoarding',
+        disabledReason: rider.droppedAt ? 'Undo drop-off before undoing boarding.' : undefined,
+      };
+    }
+    return { mark: 'Board' };
+  }
+
+  if (rider.droppedAt) return { mark: 'UndoDropOff' };
+  if (rider.didNotRideReason) {
+    return { mark: 'DropOff', disabledReason: 'Student is marked absent.' };
+  }
+  return {
+    mark: 'DropOff',
+    disabledReason: !rider.boardedAt ? 'Mark boarding before drop-off.' : undefined,
+  };
+}
+
+export function attendanceRowActions(rider: AttendanceRider, isBoarding: boolean) {
+  let absentDisabledReason: string | undefined;
+  if (rider.boardedAt) absentDisabledReason = 'Mark absent unavailable after boarding.';
+  else if (rider.didNotRideReason) absentDisabledReason = 'Student is already marked absent.';
+  else if (!isBoarding) absentDisabledReason = 'Mark absent at the boarding stop.';
+
+  const actions: (AttendanceActionState & { id: string })[] = [
+    { id: 'attendance-primary', ...primaryAttendanceAction(rider, isBoarding) },
+    { id: 'attendance-absent', mark: 'DidNotRide', disabledReason: absentDisabledReason },
+    { id: 'attendance-exceptions', mark: rider.flagReason ? 'ClearFlag' : 'Flag' },
+  ];
+  return actions;
+}
+
 export function attendanceTime(value?: string | null) {
-  return value?.slice(0, 5);
+  return value ? formatWallClockTime(value) : undefined;
 }
 
 export function attendanceTimeZone(timeZone: string) {

@@ -36,8 +36,8 @@ export type VehicleDocumentStepStatus = {
 };
 
 const VehicleDocumentsStep = ({ formik, vehicleId }: Props) => {
-  const academicMediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
-  const scope = academicMediumId && vehicleId ? { academicMediumId, vehicleId } : undefined;
+  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
+  const scope = academicYearId && vehicleId ? { academicYearId, vehicleId } : undefined;
   const { currentData, isLoading, isFetching, isError, refetch } = useGetVehicleDocumentsQuery(
     scope ?? skipToken
   );

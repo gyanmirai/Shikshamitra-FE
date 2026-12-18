@@ -36,12 +36,8 @@ const options = allowedStatuses.map((status) => ({
         : 'Stop has been reported as lost.',
 }));
 
-const ChangeStopStatusForm: React.FC<ChangeStopStatusProps> = ({
-  isOpen,
-  onClose,
-  stopData,
-}) => {
-  const { currentMedium } = useSelector((state: RootState) => state.globalState);
+const ChangeStopStatusForm: React.FC<ChangeStopStatusProps> = ({ isOpen, onClose, stopData }) => {
+  const { currentYear } = useSelector((state: RootState) => state.globalState);
   const [changeStopStatus, { isLoading: isChangeStopStatusLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useChangeStopStatusMutation,
@@ -53,7 +49,7 @@ const ChangeStopStatusForm: React.FC<ChangeStopStatusProps> = ({
       try {
         await changeStopStatus({
           stopId: stopData?.id,
-          academicMediumId: currentMedium?.id,
+          academicYearId: currentYear?.id,
           body: {
             status: values.status,
             remarks: values.reason,

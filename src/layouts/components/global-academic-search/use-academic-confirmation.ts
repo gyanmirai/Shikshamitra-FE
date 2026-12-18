@@ -8,6 +8,7 @@ type Props = {
   isYearOnly: boolean;
   isStudentModule: boolean;
   isCommunicationModule?: boolean;
+  isTransportModule?: boolean;
   options: GlobalAcademicSearchOption[];
   selectedOption: GlobalAcademicSearchOption | null;
   applyAcademicOption: (option: GlobalAcademicSearchOption | null) => void;
@@ -17,6 +18,7 @@ export function useAcademicConfirmation({
   isYearOnly,
   isStudentModule,
   isCommunicationModule,
+  isTransportModule,
   options,
   selectedOption,
   applyAcademicOption,
@@ -38,7 +40,8 @@ export function useAcademicConfirmation({
     const subject = isYearOnly ? 'academic year' : 'academic year, board and medium';
     const from = isYearOnly ? selectedOption?.academicYear.name : selectedOption?.label;
     const to = isYearOnly ? newOption.academicYear.name : newOption.label;
-    const usesYearOnlyCopy = isYearOnly && (isStudentModule || isCommunicationModule);
+    const usesYearOnlyCopy =
+      isYearOnly && (isStudentModule || isCommunicationModule || isTransportModule);
     const confirmed = await showConfirm({
       title: usesYearOnlyCopy ? 'Change academic year' : 'Change Academic Year, Board and Medium',
       confirmText: usesYearOnlyCopy ? 'Change year' : undefined,
