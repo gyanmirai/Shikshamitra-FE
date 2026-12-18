@@ -13,6 +13,10 @@ audience: humans-and-agents
 TL;DR: `src/redux/academic-setup/api.ts` persists guide position and reads configuration status; existing module clients continue to save the actual settings.
 Use the [backend API reference](../../../Shikshamitra-BE/docs/modules/academic/api.md) for endpoint semantics and authorization.
 
+## Student Diary client
+
+`src/redux/academicAPI/StudentDiaryApi/student-diary-api.ts` owns the staff roster, remark history, categories, and role-derived capability query. Roster and history use server paging; mutations invalidate the affected student's history. The client derives no access scope: the API enforces school, class/subject assignment, role capabilities, and existing Academic grants. Family/mobile clients are maintained in Gyanmirai-Mobile and retain compatibility with optional paging fields.
+
 ## Notification rules client
 
 `src/redux/academic-notifications/api.ts` supplies the Rules workspace with the event catalogue, paged effective rules, published template choices, and scoped rule saves. The Rules table and drawer read the optional `availabilityDetail` from the catalogue. Template choices use a metadata endpoint that also finds published versions when a newer draft exists.

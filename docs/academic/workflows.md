@@ -13,6 +13,10 @@ audience: humans-and-agents
 TL;DR: the guide takes an authorized user through the visible configuration families and reuses each manager's real forms.
 Saving guide progress records navigation and deferred choices; configuration is saved through the owning form.
 
+## Post and review a Student Diary remark
+
+Staff search the paged student roster by name, then use the row's **+** action to compose a remark or **eye** to review its history. A remark records incident date, category, title, and description. **Save draft** stores it for staff only; **Post remark** publishes it immediately to linked parent/guardian and student accounts. Staff do not choose a recipient or subject. A saved draft can be posted directly from history. The API enforces employee view, draft, publish, edit, withdraw, and category capabilities. The author may edit before family action; after acknowledgement or reply, staff withdraw and repost so the history remains traceable. Category edits archive used categories instead of deleting them.
+
 ## Use the Insights dashboard
 
 Select the academic year, board and medium with the shared global selector, then open Academic Dashboard.
