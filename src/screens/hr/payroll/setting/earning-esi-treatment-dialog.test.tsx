@@ -1,5 +1,6 @@
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
+import dayjs from 'dayjs';
 
 import { EarningEsiTreatmentDialog } from './earning-esi-treatment-dialog';
 
@@ -72,6 +73,11 @@ function changeTreatment() {
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'ESIC wage treatment' }));
   fireEvent.click(screen.getByRole('option', { name: 'Included in ESIC wages' }));
 }
+function expectSelectedMonth(month: string) {
+  expect(screen.getByRole('group', { name: 'Changes effective from' })).toHaveTextContent(
+    dayjs(`${month}-01`).format('MMMM YYYY')
+  );
+}
 describe('ESIC treatment at the earning component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -91,7 +97,7 @@ describe('ESIC treatment at the earning component', () => {
     changeTreatment();
     fireEvent.click(screen.getByRole('button', { name: 'Save treatment' }));
     await screen.findByText(/This change would affect locked, finalized, or paid payroll/);
-    expect(screen.getByLabelText('Changes effective from')).toHaveValue('2026-06');
+    expectSelectedMonth('2026-06');
     expect(screen.getByRole('combobox', { name: 'ESIC wage treatment' })).toHaveTextContent(
       'Included in ESIC wages'
     );
@@ -117,7 +123,7 @@ describe('ESIC treatment at the earning component', () => {
     async (initialMonth) => {
       const saved = vi.fn();
       render(<EarningEsiTreatmentDialog {...props} initialMonth={initialMonth} onSaved={saved} />);
-      expect(screen.getByLabelText('Changes effective from')).toHaveValue(initialMonth);
+      expectSelectedMonth(initialMonth);
       expect(mocks.treatmentQuery).toHaveBeenLastCalledWith(`${initialMonth}-01`);
       changeTreatment();
       fireEvent.click(screen.getByRole('button', { name: 'Save treatment' }));
@@ -183,9 +189,10 @@ describe('ESIC treatment at the earning component', () => {
   });
   it('preserves scheduled school settings when classifying for a future month', async () => {
     render(<EarningEsiTreatmentDialog {...props} />);
-    fireEvent.change(screen.getByLabelText('Changes effective from'), {
-      target: { value: '2026-12' },
-    });
+    const monthField = screen.getByRole('spinbutton', { name: 'Month' });
+    fireEvent.focus(monthField);
+    fireEvent.keyDown(monthField, { key: 'ArrowUp' });
+    expectSelectedMonth('2026-12');
     changeTreatment();
     fireEvent.click(screen.getByRole('button', { name: 'Save treatment' }));
     await waitFor(() =>

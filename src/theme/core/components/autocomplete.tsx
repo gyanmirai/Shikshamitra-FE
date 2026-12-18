@@ -5,7 +5,7 @@ import SvgIcon, { svgIconClasses } from '@mui/material/SvgIcon';
 import { autocompleteClasses } from '@mui/material/Autocomplete';
 import { handleAutocompleteKeyDown } from 'src/utils/dropdown-autocomplete-keyboard';
 
-import { paper, varAlpha, menuItem } from '../../styles';
+import { paper, varAlpha, menuItem, dropdownScrollbar } from '../../styles';
 
 // ----------------------------------------------------------------------
 
@@ -50,6 +50,7 @@ const MuiAutocomplete: Components<Theme>['MuiAutocomplete'] = {
     paper: ({ theme }) => ({ ...paper({ theme, dropdown: true }) }),
     listbox: ({ theme }) => ({
       padding: 0,
+      ...dropdownScrollbar(theme),
       [`& .${autocompleteClasses.option}`]: { ...menuItem(theme) },
     }),
     endAdornment: { [`& .${svgIconClasses.root}`]: { width: 18, height: 18 } },

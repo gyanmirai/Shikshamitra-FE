@@ -65,9 +65,6 @@ function DailyAttendanceWorkspace({
   const showPending =
     v.editable && !v.needsCreditCorrection && v.submissionAvailable && pending > 0;
   const showBulkHint = v.editable && !v.canBulkMark && v.counts.expected > 0 && !registerNotice;
-  const correctionHint = v.leaveConflict
-    ? 'Explain why the student was present during approved leave.'
-    : 'Explain the change to the submitted attendance.';
   const registerActions = (
     <Stack
       direction="row"
@@ -231,28 +228,30 @@ function DailyAttendanceWorkspace({
         variant="outlined"
         sx={{ p: 1, borderRadius: 2, flexShrink: 0 }}
       >
-        {v.reasonRequired && (
-          <ShakingTextField error={!v.reasonValid} animateOnError={false} sx={{ mb: 1 }}>
-            <TextField
-              size="small"
-              fullWidth
-              required
-              error={!v.reasonValid}
-              label="Correction reason"
-              value={v.correctionReason}
-              disabled={v.busy}
-              onChange={(event) => v.changeReason(event.target.value)}
-              helperText={correctionHint}
-              slotProps={{ htmlInput: { maxLength: 2000 } }}
-            />
-          </ShakingTextField>
-        )}
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
           alignItems={{ xs: 'stretch', sm: 'center' }}
-          justifyContent="flex-end"
           spacing={1}
         >
+          {v.reasonRequired && (
+            <ShakingTextField
+              error={!v.reasonValid}
+              animateOnError={false}
+              sx={{ width: { xs: 1, sm: '50%' }, flexShrink: 0 }}
+            >
+              <TextField
+                size="small"
+                fullWidth
+                required
+                error={!v.reasonValid}
+                label="Correction reason"
+                value={v.correctionReason}
+                disabled={v.busy}
+                onChange={(event) => v.changeReason(event.target.value)}
+                slotProps={{ htmlInput: { maxLength: 2000 } }}
+              />
+            </ShakingTextField>
+          )}
           {(registerNotice || showPending || showBulkHint) && (
             <Stack spacing={0.5} alignItems="flex-start" sx={{ minWidth: 0, flex: { sm: 1 } }}>
               <Stack role="status" spacing={0.5} alignItems="flex-start">
