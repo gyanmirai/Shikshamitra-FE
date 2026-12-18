@@ -1,3 +1,4 @@
+import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Select from '@mui/material/Select';
 import Switch from '@mui/material/Switch';
@@ -5,7 +6,7 @@ import MenuItem from '@mui/material/MenuItem';
 import InputLabel from '@mui/material/InputLabel';
 import FormControl from '@mui/material/FormControl';
 import FormControlLabel from '@mui/material/FormControlLabel';
-import { FormSectionCard } from 'src/components/form-section-card';
+import { FormSectionHeader } from 'src/components/form-section-card';
 
 import type { FillDirection, GuidedStepProps, AllocationStrategy } from '../types';
 
@@ -17,13 +18,24 @@ export function AllocationStep({ workflow }: GuidedStepProps) {
   };
 
   return (
-    <FormSectionCard
-      icon="mdi:tune"
-      title="Allocation rules"
-      descriptionTooltip="Choose the student order and direction for filling seats. You can mix divisions, leave an empty seat between students, and prioritize accessibility requirements. These rules generate a preview; assignments are saved only when you apply the seating."
-    >
+    <Stack spacing={2} sx={{ minWidth: 0 }}>
+      <FormSectionHeader
+        icon="mdi:tune"
+        title="Allocation rules"
+        descriptionTooltip="Choose the student order and direction for filling seats. You can mix divisions, leave an empty seat between students, and prioritize accessibility requirements. These rules generate a preview; assignments are saved only when you apply the seating."
+      />
       <Stack spacing={1}>
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={1}>
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1fr)',
+            gap: 1,
+            minWidth: 0,
+            '@container (min-width: 680px)': {
+              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+            },
+          }}
+        >
           <FormControl fullWidth size="small">
             <InputLabel id="allocation-strategy-label">Student order</InputLabel>
             <Select
@@ -52,9 +64,23 @@ export function AllocationStep({ workflow }: GuidedStepProps) {
               <MenuItem value="column-wise">Column-wise</MenuItem>
             </Select>
           </FormControl>
-        </Stack>
+        </Box>
 
-        <Stack>
+        <Stack
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1fr)',
+            columnGap: 1.5,
+            '@container (min-width: 680px)': {
+              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+            },
+            '@container (min-width: 1500px)': {
+              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            },
+            '& .MuiFormControlLabel-root': { m: 0, minWidth: 0 },
+            '& .MuiFormControlLabel-label': { overflowWrap: 'anywhere' },
+          }}
+        >
           <FormControlLabel
             control={
               <Switch
@@ -87,6 +113,6 @@ export function AllocationStep({ workflow }: GuidedStepProps) {
           />
         </Stack>
       </Stack>
-    </FormSectionCard>
+    </Stack>
   );
 }

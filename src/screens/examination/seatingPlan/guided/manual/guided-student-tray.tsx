@@ -71,6 +71,16 @@ export function GuidedStudentTray({
         value={showAssigned ? 'all' : 'unassigned'}
         onChange={(_, value) => setShowAssigned(value === 'all')}
         aria-label="Student list"
+        sx={{
+          minHeight: 36,
+          border: '1px solid',
+          borderColor: 'divider',
+          borderRadius: 1,
+          p: 0.25,
+          '& .MuiTabs-indicator': { display: 'none' },
+          '& .MuiTab-root': { minHeight: 30, minWidth: 0, p: 0.5, borderRadius: 0.75 },
+          '& .MuiTab-root.Mui-selected': { bgcolor: 'action.selected', color: 'text.primary' },
+        }}
       >
         <Tab id={`${id}-unassigned`} aria-controls={`${id}-students`} value="unassigned" label="Unassigned" />
         <Tab id={`${id}-all`} aria-controls={`${id}-students`} value="all" label="All students" />

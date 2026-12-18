@@ -45,6 +45,7 @@ export function ExamReviewAccordion({
         border: '1px solid',
         borderColor: 'divider',
         borderRadius: 2,
+        overflow: 'hidden',
         '&.Mui-expanded': { boxShadow: 'none', borderRadius: 2 },
         '&:before': { display: 'none' },
       }}
@@ -70,7 +71,8 @@ export function ExamReviewAccordion({
           id={sectionId}
           aria-controls={`${sectionId}-content`}
           sx={{
-            flex: 1,
+            flex: '0 1 auto',
+            width: 'auto',
             minWidth: 0,
             px: 0,
             py: 0,
@@ -105,20 +107,20 @@ export function ExamReviewAccordion({
             {status}
           </Box>
         </AccordionSummary>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
-          <HelpTooltip
-            label={`${title} information`}
-            title={`Review the saved ${title.toLowerCase()} before completing the exam setup.`}
-          >
-            <Iconify icon={GlobalIcons.info} width={16} />
-          </HelpTooltip>
+        <HelpTooltip
+          label={`${title} information`}
+          title={`Review the saved ${title.toLowerCase()} before completing the exam setup.`}
+        >
+          <Iconify icon={GlobalIcons.info} width={16} />
+        </HelpTooltip>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0, ml: 'auto' }}>
           {onEdit && (
             <Tooltip title={`Edit ${title}`}>
               <IconButton
                 size="small"
                 aria-label={`Edit ${title}`}
                 onClick={onEdit}
-                sx={{ width: 44, height: 44, borderRadius: 1 }}
+                sx={{ width: 44, height: 44, borderRadius: 1, border: 1, borderColor: 'divider' }}
               >
                 <Iconify icon={GlobalIcons.edit} width={18} />
               </IconButton>

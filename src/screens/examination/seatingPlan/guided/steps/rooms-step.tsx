@@ -27,7 +27,7 @@ export function RoomsStep({ workflow }: GuidedStepProps) {
         {plan.availableRooms.length === 0 ? (
           <Alert severity="error">No rooms are assigned to the subjects in this plan.</Alert>
         ) : (
-          <Stack spacing={1}>
+          <Stack direction="row" flexWrap="wrap" gap={1} useFlexGap>
             {plan.availableRooms.map((room) => {
               const checked = workflow.formik.values.selectedRoomIds.includes(room.roomId);
               return (
@@ -63,6 +63,7 @@ export function RoomsStep({ workflow }: GuidedStepProps) {
                   }
                   sx={{
                     m: 0,
+                    width: { xs: '100%', sm: 260 },
                     px: 1,
                     py: 0.5,
                     border: '1px solid',

@@ -97,6 +97,7 @@ export function RoomStudioHarness({ readOnly = false }: { readOnly?: boolean }) 
         <ManualEditorToolbar
           assigned={editor.draft.assignments.length}
           total={studioStudents.length}
+          unallocated={0}
           canUndo={editor.canUndo}
           canRedo={editor.canRedo}
           isReadOnly={readOnly}

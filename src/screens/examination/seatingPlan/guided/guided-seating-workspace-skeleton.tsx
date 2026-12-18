@@ -2,8 +2,6 @@ import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Skeleton from '@mui/material/Skeleton';
-import Typography from '@mui/material/Typography';
-import LinearProgress from '@mui/material/LinearProgress';
 
 const STEP_WIDTHS = ['72%', '58%', '66%', '54%'];
 
@@ -23,7 +21,6 @@ export function GuidedSeatingWorkspaceSkeleton() {
         flexDirection: 'column',
       }}
     >
-      <LinearProgress aria-label="Loading seating plan data" />
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
         <Stack spacing={2.5} sx={{ flex: 1, minWidth: 0, p: { xs: 2, md: 2.5 } }}>
           <Stack direction="row" spacing={1}>
@@ -34,12 +31,7 @@ export function GuidedSeatingWorkspaceSkeleton() {
               </Stack>
             ))}
           </Stack>
-          <Box>
-            <Typography variant="subtitle1" fontWeight={700} color="text.secondary">
-              Loading seating plan workspace…
-            </Typography>
-            <Skeleton variant="text" width="68%" height={24} animation="wave" />
-          </Box>
+          <Skeleton variant="text" width="68%" height={24} animation="wave" />
           <Skeleton variant="rounded" height={48} animation="wave" />
           <Stack spacing={1.25}>
             {[0, 1, 2].map((item) => (

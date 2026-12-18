@@ -25,6 +25,7 @@ interface GuidedClassroomPanelProps {
   readOnlyDescription?: string;
   includeProtectedAssignmentsInCount?: boolean;
   presentation?: 'standard' | 'studio';
+  onPreview?: () => void;
   onSwitchRoom: (roomId: string) => void;
   onAssign: (student: SeatingStudent, roomId: string, seat: SeatingSeat) => void;
   onUnassign: (studentId: string) => void;
@@ -42,6 +43,7 @@ export function GuidedClassroomPanel({
   readOnlyDescription = 'Published seating is read-only. Seats from simultaneous plans are combined and labelled in this room view.',
   includeProtectedAssignmentsInCount = false,
   presentation = 'standard',
+  onPreview,
   onSwitchRoom,
   onAssign,
   onUnassign,
@@ -111,6 +113,7 @@ export function GuidedClassroomPanel({
           onUnassign={onUnassign}
           onToggleReserve={onToggleReserve}
           isReadOnly={isReadOnly}
+          {...(presentation === 'studio' ? { onPreview } : {})}
         />
       </Box>
       <Typography variant="caption" color="text.secondary" sx={{ px: 1.5, pb: 1.5 }}>
