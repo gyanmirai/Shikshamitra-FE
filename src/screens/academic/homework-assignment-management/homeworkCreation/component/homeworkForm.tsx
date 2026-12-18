@@ -1,7 +1,7 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
-import type { Medium, Organization } from 'src/types/school';
+import type { Medium, Standards, Organization } from 'src/types/school';
 
 import dayjs from 'dayjs';
 import { useFormik } from 'formik';
@@ -165,7 +165,7 @@ const HomeworkForm: React.FC<IHomeWorkCreationFormProps> = ({
   const { assignedRubricTemplateId, selectedRubricTemplateId, setSelectedRubricTemplateId } =
     useHomeworkRubricTemplateSelection(editData?.id, homeworkRubrics);
 
-  const allClass = useMemo(
+  const allClass = useMemo<Standards[]>(
     () =>
       medium?.educationMediumStages?.flatMap((stage: Organization) => stage.standards || []) || [],
     [medium?.educationMediumStages]
