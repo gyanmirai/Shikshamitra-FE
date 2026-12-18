@@ -14,13 +14,15 @@ const fixture = vi.hoisted(() => {
   return {
     studentQuery,
     remarkQuery,
-    mutation: [mutate, { isLoading: false }],
+    // Keep the mutation pair as a tuple so TypeScript does not widen index 0
+    // to `Mock | mutation state` in the hoisted Vitest fixture.
+    mutation: [mutate, { isLoading: false }] as const,
     access: {
       currentData: { canCreateDraft: true, canSend: true, canEditOwn: false, canWithdraw: false },
     },
     options: { currentData: { boards: [], mediums: [], standards: [], divisions: [] } },
     subjects: { currentData: { items: [], canPostGeneralRemark: true } },
-    categories: { currentData: [] },
+    categories: { currentData: [] as { id: string; name: string }[] },
     permissions: [] as { name: string; isGranted: boolean }[],
   };
 });
