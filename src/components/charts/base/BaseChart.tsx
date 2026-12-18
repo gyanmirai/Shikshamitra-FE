@@ -17,7 +17,10 @@ import { ChartEmptyState } from './ChartEmptyState';
 
 const HighchartsClient = dynamic(
   () => import('./HighchartsClient').then((m) => m.HighchartsClient),
-  { ssr: false }
+  {
+    ssr: false,
+    loading: () => <ChartLoader role="status" aria-label="Loading chart" />,
+  }
 );
 
 // ----------------------------------------------------------------------

@@ -1,6 +1,11 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import AnnouncementScreen from 'src/screens/communication/announcement';
+import AnnouncementWorkspaceSkeleton from 'src/screens/communication/announcement/components/AnnouncementSkeletons';
 
-const Announcement = () => <AnnouncementScreen />;
+const Announcement = () => (
+  <Suspense fallback={<AnnouncementWorkspaceSkeleton />}>
+    <AnnouncementScreen />
+  </Suspense>
+);
 
 export default Announcement;
