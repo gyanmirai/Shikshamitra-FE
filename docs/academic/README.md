@@ -26,6 +26,7 @@ Operational Academic routes remain mapped in the module constants and test inven
 | First visit, resume, real form saves, and review | [Workflows](workflows.md) |
 | Focused checks and browser scenarios | [Testing](testing.md) |
 | Operational workspace paging, report downloads and lazy queries | [Clients](clients.md#operational-read-clients) |
+| Student Diary routes, clients, and staff workflow | [Routes](routes.md#student-diary), [Clients](clients.md#student-diary-client), [Workflows](workflows.md#post-and-review-a-student-diary-remark) |
 | Examination workflows outside this guide | [Examination](../examination/README.md) |
 
 ## Source of truth

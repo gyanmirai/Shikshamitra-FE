@@ -65,6 +65,12 @@ Existing Calendar operations, operational Academic pages, and their own route gu
 
 ## Academic notifications
 
+## Student Diary
+
+`/academic/student-diary` is the staff-only Student Diary workspace under Curriculum. The page lists students in the caller's backend-authorized scope; row actions open the remark history or create a remark. `/academic/curriculumSetting/remarkCategories` manages categories. Staff access comes from role permissions and assigned class or subject scope; principals and school administrators have school-wide scope. Parents and students use the mobile app; there is no staff mobile route.
+
+## Academic notifications
+
 `/academic/notification` opens the Rules workspace under **Academics → Notifications**. It requires `Academics.Notification.View`, and the Configure action requires `Academics.Notification.Add`. The category filter accepts older links using `tab=curriculumManagement`, `tab=timetable`, `tab=homeworkAssignment`, or `tab=examination`.
 
 `/academic/notification?view=templates` opens Templates on the same route. The event and template list scope are stored as `templateEvent` and `templateScope`. The View permission allows inspection and sample preview. Draft creation, editing, publishing, restoration, and test send require Add. Deleting a draft requires `Academics.Notification.Delete`. Actions also require write access to the template's medium or the whole school.
