@@ -29,14 +29,15 @@ it.each([
   expect(request.mock.calls[1]).toEqual(request.mock.calls[0]);
 });
 
-it('shows a terminal message for an invalid application token', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi
-      .fn()
-      .mockResolvedValue(Response.json({ error: { code: 'HR:Employee:010402' } }, { status: 403 }))
-  );
-  render(<PublicEmployeeApplicationScreen token="invalid" />);
-  expect((await screen.findByRole('alert')).textContent).toContain('link is invalid');
-  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
-});
+it.each([
+  [400, { errorCode: 'HR:Employee:010402' }],
+  [403, { error: { code: 'HR:Employee:010402' } }],
+] as const)(
+  'shows a terminal message for an invalid application token (HTTP %i)',
+  async (status, body) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(body, { status })));
+    render(<PublicEmployeeApplicationScreen token="invalid" />);
+    expect((await screen.findByRole('alert')).textContent).toContain('link is invalid');
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  }
+);

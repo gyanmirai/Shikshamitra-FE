@@ -1718,7 +1718,7 @@ function EmployeeApplicationForm({ token }: { token: string }) {
             const invalid =
               response.status === 404 ||
               response.status === 410 ||
-              problem?.error?.code === invalidTokenCode;
+              (problem?.errorCode ?? problem?.error?.code) === invalidTokenCode;
             setLoadFailure(invalid ? 'invalid' : 'unavailable');
           }
           return;
