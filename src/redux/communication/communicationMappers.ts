@@ -7,6 +7,7 @@ import type {
 
 import {
   CommunicationChannelType,
+  CommunicationDeliveryStatus,
   CommunicationProviderStatus,
   CommunicationImportanceLevel,
   CommunicationTemplateApprovalStatus,
@@ -317,7 +318,8 @@ export function mapProviderFormToPayload(
 
 export function mapDeliveryAttemptToHistoryRow(attempt: DeliveryAttemptDto): INotification {
   const shortCampaignId = attempt.campaignId?.slice(0, 8) || '--';
-  const dateTime = attempt.deliveredAt || attempt.sentAt || attempt.queuedAt || '';
+  const dateTime =
+    attempt.creationTime || attempt.queuedAt || attempt.sentAt || attempt.deliveredAt || '';
 
   return {
     id: attempt.id,
@@ -329,10 +331,23 @@ export function mapDeliveryAttemptToHistoryRow(attempt: DeliveryAttemptDto): INo
     channels: [channelLabel(attempt.channel)],
     status: attempt.status,
     totalRecipients: 1,
-    delivered: attempt.deliveredAt ? 1 : 0,
-    opened: attempt.readAt ? 1 : 0,
-    failed: attempt.errorCode || attempt.errorMessage ? 1 : 0,
+    delivered: [
+      CommunicationDeliveryStatus.Delivered,
+      CommunicationDeliveryStatus.Read,
+      CommunicationDeliveryStatus.Replied,
+      CommunicationDeliveryStatus.Acknowledged,
+    ].includes(attempt.status)
+      ? 1
+      : 0,
+    opened: attempt.readAt || attempt.status === CommunicationDeliveryStatus.Read ? 1 : 0,
+    failed: [
+      CommunicationDeliveryStatus.Failed,
+      CommunicationDeliveryStatus.Bounced,
+      CommunicationDeliveryStatus.Skipped,
+    ].includes(attempt.status)
+      ? 1
+      : 0,
     subject: attempt.destination || channelLabel(attempt.channel),
-    body: attempt.errorMessage || attempt.providerMessageId || 'Queued by Communication',
+    body: attempt.errorMessage || attempt.providerMessageId || 'No provider detail recorded',
   };
 }
