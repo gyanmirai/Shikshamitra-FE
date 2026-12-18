@@ -231,10 +231,8 @@ const SubjectPalette: React.FC<PaletteProps> = ({
   return (
     <Card
       sx={{
-        width: '290px',
+        width: '100%',
         height: '100%',
-        ml: 1,
-        mt: 1,
         display: 'flex',
         flexDirection: 'column',
         zIndex: 10,

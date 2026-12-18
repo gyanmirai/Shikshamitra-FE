@@ -1,9 +1,10 @@
 import confetti from 'canvas-confetti';
 import { DndProvider } from 'react-dnd';
 import { Add } from '@mui/icons-material';
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { HTML5Backend } from 'react-dnd-html5-backend';
+import { Iconify } from 'src/components/iconify';
 import { Box, Paper, Alert, Button, AlertTitle, Typography } from '@mui/material';
 import CreateSlotsForm from 'src/screens/academic/timetable-schedule-management/settings/components/lectureSlots/createSlotsForm';
 
@@ -98,6 +99,8 @@ const TimetableBoard: React.FC<TimetableBoardProps> = ({
   const [teacherDialog, setTeacherDialog] = useState<TeacherAssignment | null>(null);
   const [roomDialog, setRoomDialog] = useState<RoomAssignment | null>(null);
   const [isWarningDismissed, setIsWarningDismissed] = useState(false);
+  const [paletteExpanded, setPaletteExpanded] = useState(false);
+  const paletteId = useId();
 
   // --- Actions ---
 
@@ -644,40 +647,77 @@ const TimetableBoard: React.FC<TimetableBoardProps> = ({
     <Box
       sx={{
         display: 'flex',
-        height: '100%',
+        flexDirection: { xs: 'column', md: 'row' },
+        flex: '1 1 auto',
+        minHeight: 0,
+        minWidth: 0,
+        gap: 1,
         overflow: 'hidden',
         bgcolor: 'background.default',
       }}
     >
       {/* Left Panel: Palette */}
       {!readOnly && (
-        <SubjectPalette
-          placedCounts={subjectCounts}
-          selectedClass={selectedClass}
-          selectedDivision={selectedDivision}
-          subjects={subjects}
-          conflicts={conflicts}
-        />
+        <Box sx={{ flexShrink: 0, minHeight: 0, width: { xs: '100%', md: 240, xl: 290 } }}>
+          <Button
+            variant="outlined"
+            color="inherit"
+            size="small"
+            aria-expanded={paletteExpanded}
+            aria-controls={paletteId}
+            endIcon={
+              <Iconify icon={paletteExpanded ? 'eva:chevron-up-fill' : 'eva:chevron-down-fill'} />
+            }
+            onClick={() => setPaletteExpanded((expanded) => !expanded)}
+            sx={{ display: { xs: 'inline-flex', md: 'none' } }}
+          >
+            Subjects and issues
+          </Button>
+          <Box
+            id={paletteId}
+            sx={{
+              display: { xs: paletteExpanded ? 'block' : 'none', md: 'block' },
+              height: { xs: 'min(320px, 40dvh)', md: '100%' },
+              mt: { xs: 1, md: 0 },
+            }}
+          >
+            <SubjectPalette
+              placedCounts={subjectCounts}
+              selectedClass={selectedClass}
+              selectedDivision={selectedDivision}
+              subjects={subjects}
+              conflicts={conflicts}
+            />
+          </Box>
+        </Box>
       )}
 
       {/* Main Area */}
       {slots ? (
         <Box
+          role="region"
+          aria-label="Weekly timetable grid"
+          tabIndex={0}
           sx={{
             flex: 1,
             display: 'flex',
+            minWidth: 0,
+            minHeight: 0,
             overflow: 'auto',
             position: 'relative',
             bgcolor: 'background.paper',
-            height: '100%',
-            mt: 1,
+            '&:focus-visible': {
+              outline: '2px solid',
+              outlineColor: 'primary.main',
+              outlineOffset: -2,
+            },
           }}
         >
           {/* Time Column (Sticky) */}
           <Paper
             elevation={0}
             sx={{
-              width: '72px',
+              width: { xs: 52, sm: 64, md: 72 },
               flexShrink: 0,
               bgcolor: 'background.paper',
               borderRight: 1,
@@ -685,11 +725,13 @@ const TimetableBoard: React.FC<TimetableBoardProps> = ({
               position: 'sticky',
               left: 0,
               zIndex: 5,
-              pt: '40px', // Header offset
               borderRadius: 0,
-              height: '100%',
+              height: 'max-content',
             }}
           >
+            <Box
+              sx={{ height: 40, position: 'sticky', top: 0, bgcolor: 'background.paper', zIndex: 1 }}
+            />
             {timelineStamps.map((time) => {
               const isHour = time.endsWith(':00');
               return (
@@ -700,7 +742,7 @@ const TimetableBoard: React.FC<TimetableBoardProps> = ({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'flex-end',
-                    pr: 1.5,
+                    pr: { xs: 1, sm: 1.5 },
                     position: 'relative',
                     '&::after': {
                       content: '""',
@@ -730,7 +772,7 @@ const TimetableBoard: React.FC<TimetableBoardProps> = ({
           </Paper>
 
           {/* Days Grid */}
-          <Box sx={{ display: 'flex', flex: 1, width: '100%', gap: 0.5 }}>
+          <Box sx={{ display: 'flex', flex: 1, minWidth: 0, gap: 0.5 }}>
             {(Object.keys(slots) as DayOfWeek[]).map((day) => (
               <DayColumn
                 key={day}
@@ -805,23 +847,27 @@ const TimetableBoard: React.FC<TimetableBoardProps> = ({
 
   return (
     <DndProvider backend={HTML5Backend}>
-      {conflicts.length > 0 && !readOnly && !isWarningDismissed && (
-        <Alert
-          severity="warning"
-          sx={{ mb: 1, borderRadius: 1 }}
-          onClose={() => {
-            setIsWarningDismissed(true);
-          }}
-        >
-          <AlertTitle sx={{ fontWeight: 700 }}>Scheduling Conflicts Detected</AlertTitle>
-          {conflicts.map((msg, i) => (
-            <Typography key={i} variant="body2" sx={{ lineHeight: 1.8 }}>
-              • {msg}
-            </Typography>
-          ))}
-        </Alert>
-      )}
-      {content}
+      <Box
+        sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0 }}
+      >
+        {conflicts.length > 0 && !readOnly && !isWarningDismissed && (
+          <Alert
+            severity="warning"
+            sx={{ mb: 1, borderRadius: 1, flexShrink: 0, maxHeight: '26%', overflow: 'auto' }}
+            onClose={() => {
+              setIsWarningDismissed(true);
+            }}
+          >
+            <AlertTitle sx={{ fontWeight: 700 }}>Scheduling Conflicts Detected</AlertTitle>
+            {conflicts.map((msg, i) => (
+              <Typography key={i} variant="body2" sx={{ lineHeight: 1.8 }}>
+                • {msg}
+              </Typography>
+            ))}
+          </Alert>
+        )}
+        {content}
+      </Box>
     </DndProvider>
   );
 };
