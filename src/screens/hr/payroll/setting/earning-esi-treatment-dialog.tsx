@@ -1,10 +1,15 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
+import type { Dayjs } from 'dayjs';
 import type { EsiComponentTreatment } from 'src/redux/hr/statutory-scheme-api';
 import type { EsiConfigurationSettings } from 'src/redux/hr/esi-configuration-api';
 
 import { useRef, useState } from 'react';
+import dayjs from 'dayjs';
+import { DatePicker } from '@mui/x-date-pickers/DatePicker';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { useSelector } from 'react-redux';
 import { hrPermissions } from 'src/constants/hr-menus';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -93,11 +98,14 @@ function TreatmentForm({
 }: Props & { settings: EsiConfigurationSettings }) {
   // Keep the reviewed version while edits or a background refetch are in progress.
   const [reviewedSettings] = useState(settings);
-  const [month, setMonth] = useState(
+  const initialEffectiveMonth =
     initialMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(initialMonth)
       ? initialMonth
-      : settings.suggestedEffectiveMonth
+      : settings.suggestedEffectiveMonth;
+  const [selectedMonth, setSelectedMonth] = useState<Dayjs | null>(() =>
+    dayjs(`${initialEffectiveMonth}-01`)
   );
+  const month = selectedMonth?.isValid() ? selectedMonth.format('YYYY-MM') : '';
   const [componentId, setComponentId] = useState(component?.id ?? initialComponentId ?? '');
   const [treatment, setTreatment] = useState<EsiComponentTreatment['treatment'] | null>(null);
   const [error, setError] = useState('');
@@ -172,22 +180,30 @@ function TreatmentForm({
               School-wide HR scope and ESIC editing access are required.
             </HrNotice>
           )}
-          <TextField
-            label="Changes effective from"
-            type="month"
-            size="small"
-            fullWidth
-            value={month}
-            disabled={!canEdit || state.isLoading}
-            error={!validMonth}
-            helperText={!validMonth ? 'Choose an effective month.' : undefined}
-            slotProps={{ inputLabel: { shrink: true } }}
-            onChange={(event) => {
-              setMonth(event.target.value);
-              setTreatment(null);
-              setError('');
-            }}
-          />
+          <LocalizationProvider dateAdapter={AdapterDayjs}>
+            <DatePicker
+              label="Changes effective from"
+              views={['year', 'month']}
+              openTo="month"
+              closeOnSelect
+              format="MMMM YYYY"
+              value={selectedMonth}
+              disabled={!canEdit || state.isLoading}
+              slotProps={{
+                textField: {
+                  size: 'small',
+                  fullWidth: true,
+                  error: !validMonth,
+                  helperText: !validMonth ? 'Choose an effective month.' : undefined,
+                },
+              }}
+              onChange={(value) => {
+                setSelectedMonth(value);
+                setTreatment(null);
+                setError('');
+              }}
+            />
+          </LocalizationProvider>
           {!component && query.currentData && (
             <TextField
               select

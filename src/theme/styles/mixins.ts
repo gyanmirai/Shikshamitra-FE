@@ -29,6 +29,25 @@ export const hideScrollY: CSSObject = {
   '&::-webkit-scrollbar': { display: 'none' },
 };
 
+/** Theme-matched native scrolling for MUI dropdown option containers. */
+export function dropdownScrollbar(theme: Theme): CSSObject {
+  const channel = theme.vars.palette.text.disabledChannel;
+
+  return {
+    scrollbarWidth: 'thin',
+    scrollbarColor: `${varAlpha(channel, 0.4)} ${varAlpha(channel, 0.08)}`,
+    '&::-webkit-scrollbar': { width: 8 },
+    '&::-webkit-scrollbar-track': { backgroundColor: varAlpha(channel, 0.08) },
+    '&::-webkit-scrollbar-thumb': {
+      borderRadius: 8,
+      backgroundColor: varAlpha(channel, 0.4),
+    },
+    '&::-webkit-scrollbar-thumb:hover': {
+      backgroundColor: varAlpha(channel, 0.6),
+    },
+  };
+}
+
 /**
  * Usage:
  * ...textGradient(`to right, ${theme.vars.palette.text.primary}, ${alpha(theme.vars.palette.text.primary, 0.2)}`

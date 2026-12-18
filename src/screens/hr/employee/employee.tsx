@@ -370,6 +370,57 @@ const HrEmployee = () => {
           },
         },
         {
+          id: 'organization',
+          label: 'Organization',
+          align: 'left',
+          width: 180,
+          minWidth: 160,
+          cellSx: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+        },
+        {
+          id: 'shiftName',
+          label: 'Shift',
+          align: 'left',
+          width: 240,
+          minWidth: 200,
+          maxWidth: 280,
+          cellSx: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+        },
+        { id: 'mobileNo', label: 'Mobile', width: 128, minWidth: 120, align: 'left' },
+        {
+          id: 'email',
+          label: 'Email',
+          align: 'left',
+          width: 220,
+          minWidth: 180,
+          maxWidth: 260,
+          cellSx: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+        },
+        {
+          id: 'isTeaching',
+          filterType: 'enum',
+          enumOptions: [
+            { label: 'Teaching', value: true },
+            { label: 'Non-teaching', value: false },
+          ],
+          label: 'Group',
+          width: 120,
+          minWidth: 110,
+          align: 'left',
+          isFilter: false,
+          render(value, row) {
+            return EmployeeGroupType[value === true ? 0 : 1];
+          },
+        },
+        {
+          id: 'doi',
+          label: 'DOJ',
+          width: 120,
+          minWidth: 110,
+          filterType: 'date',
+          align: 'left',
+        },
+        {
           id: 'dob',
           label: 'DOB',
           width: 120,
@@ -390,58 +441,6 @@ const HrEmployee = () => {
           ],
         },
         {
-          id: 'doi',
-          label: 'DOJ',
-          width: 120,
-          minWidth: 110,
-          filterType: 'date',
-          align: 'left',
-        },
-        {
-          id: 'email',
-          label: 'Email',
-          align: 'left',
-          width: 220,
-          minWidth: 180,
-          maxWidth: 260,
-          cellSx: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-        },
-        { id: 'mobileNo', label: 'Mobile', width: 128, minWidth: 120, align: 'left' },
-        {
-          id: 'isTeaching',
-          filterType: 'enum',
-          enumOptions: [
-            { label: 'Teaching', value: true },
-            { label: 'Non-teaching', value: false },
-          ],
-          label: 'Group',
-          width: 120,
-          minWidth: 110,
-          align: 'left',
-          isFilter: false,
-          render(value, row) {
-            return EmployeeGroupType[value === true ? 0 : 1];
-          },
-        },
-        {
-          id: 'shiftName',
-          label: 'Shift',
-          align: 'left',
-          width: 240,
-          minWidth: 200,
-          maxWidth: 280,
-          cellSx: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-        },
-        // { id: 'organization', label: 'Organization', align: 'left' },
-        {
-          id: 'organization',
-          label: 'Organization',
-          align: 'left',
-          width: 180,
-          minWidth: 160,
-          cellSx: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-        },
-        {
           id: 'statusValue',
           filterType: 'enum',
           enumOptions: ['Active', 'Upcoming', 'Inactive', 'Left', 'Retired'].map((value) => ({
@@ -450,6 +449,8 @@ const HrEmployee = () => {
           })),
           label: 'Status',
           isFilter: false,
+          sticky: true,
+          stickyPosition: 'right' as const,
           width: 92,
           minWidth: 84,
           align: 'left',
@@ -558,26 +559,18 @@ const HrEmployee = () => {
             links={[
               { name: 'Staff Directory' },
             ]}
-            action={
-              <Stack direction="row" spacing={1}>
-                {hasGrantedPermission(permissions, `${hrPermissions.employee.list}.View`) && (
-                  <Button size="small" variant="outlined" onClick={probationDialog.onTrue}>
-                    Probation decisions
-                  </Button>
-                )}
-                {canOpenAdd && (
-                  <Button
-                    data-testid="hr-employee-add-button"
-                    variant="contained"
-                    size="small"
-                    startIcon={<Add />}
-                    onClick={() => setOpen(true)}
-                  >
-                    Add Staff
-                  </Button>
-                )}
-              </Stack>
-            }
+            action={canOpenAdd ? (
+              <Button
+                data-testid="hr-employee-add-button"
+                aria-label="Add Staff"
+                variant="contained"
+                size="small"
+                startIcon={<Add />}
+                onClick={() => setOpen(true)}
+              >
+                Staff
+              </Button>
+            ) : undefined}
             description="This section displays the staff list. Click 'View' to see their detailed profile information."
           />
           {probationDialog.value && (
@@ -591,29 +584,32 @@ const HrEmployee = () => {
             sx={{
               mb: 1,
               p: 1,
-              display: 'grid',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
               gap: 1,
-              gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(180px, 280px))' },
             }}
           >
-            <CustomSelect
-              fullWidth
-              label="Organization"
-              options={[{ id: 'All', name: 'All Organizations' }, ...organizationOptions]}
-              value={employeeParams.mediumStageId || 'All'}
-              valueKey="id"
-              labelKey="name"
-              isLoading={organizationOptionsLoading}
-              onChange={(value) => {
-                const nextValue = Array.isArray(value) ? value[0] : value;
-                setEmployeeParams((pre) => ({
-                  ...pre,
-                  page: 1,
-                  mediumStageId: nextValue == null ? 'All' : String(nextValue),
-                }));
-              }}
-            />
-            <FormControl size="small" fullWidth>
+            <Box sx={{ width: { xs: '100%', sm: 280 }, maxWidth: '100%' }}>
+              <CustomSelect
+                fullWidth
+                label="Organization"
+                options={[{ id: 'All', name: 'All Organizations' }, ...organizationOptions]}
+                value={employeeParams.mediumStageId || 'All'}
+                valueKey="id"
+                labelKey="name"
+                isLoading={organizationOptionsLoading}
+                onChange={(value) => {
+                  const nextValue = Array.isArray(value) ? value[0] : value;
+                  setEmployeeParams((pre) => ({
+                    ...pre,
+                    page: 1,
+                    mediumStageId: nextValue == null ? 'All' : String(nextValue),
+                  }));
+                }}
+              />
+            </Box>
+            <FormControl size="small" fullWidth sx={{ width: { xs: '100%', sm: 280 }, maxWidth: '100%' }}>
               <InputLabel>Group</InputLabel>
               <Select
                 label="Group"
@@ -635,7 +631,7 @@ const HrEmployee = () => {
                 ))}
               </Select>
             </FormControl>
-            <FormControl size="small" fullWidth>
+            <FormControl size="small" fullWidth sx={{ width: { xs: '100%', sm: 280 }, maxWidth: '100%' }}>
               <InputLabel>Status</InputLabel>
               <Select
                 label="Status"
@@ -656,6 +652,11 @@ const HrEmployee = () => {
                 ))}
               </Select>
             </FormControl>
+            {hasGrantedPermission(permissions, `${hrPermissions.employee.list}.View`) && (
+              <Button size="small" variant="outlined" onClick={probationDialog.onTrue} sx={{ ml: 'auto' }}>
+                Probation decisions
+              </Button>
+            )}
           </Card>
           <Box sx={{ height: 4, flexShrink: 0 }}>
             {isFetching && Boolean(employee) && (
