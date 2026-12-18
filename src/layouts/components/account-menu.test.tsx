@@ -159,8 +159,13 @@ it('wraps account content and lets action rows grow while keeping consistent min
   menuItems.forEach((item) =>
     expect(item).toHaveStyle({ height: 'auto', minHeight: '48px', whiteSpace: 'normal' })
   );
+  const menu = within(dialog).getByRole('menu', { name: 'Account actions' });
+  const logout = within(dialog).getByRole('button', { name: 'Logout' });
+  expect(menu).toHaveStyle({ maxHeight: 'none' });
+  expect(menu.parentElement).toHaveStyle({ overflowY: 'auto' });
+  expect(menu.parentElement).not.toContainElement(logout);
   expect(within(dialog).getByRole('separator', { name: 'Account sign out' })).toBeVisible();
-  expect(within(dialog).getByRole('button', { name: 'Logout' })).toHaveStyle({
+  expect(logout).toHaveStyle({
     height: 'auto',
     minHeight: '48px',
     whiteSpace: 'normal',

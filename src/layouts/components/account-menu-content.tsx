@@ -53,7 +53,7 @@ export function AccountMenuContent({
         direction="row"
         alignItems="center"
         justifyContent="space-between"
-        sx={{ pl: 3, pr: 1, pt: 1 }}
+        sx={{ pl: 3, pr: 1, pt: 1, flexShrink: 0 }}
       >
         <Typography id={titleId} component="h2" variant="subtitle1">
           My Account
@@ -67,72 +67,83 @@ export function AccountMenuContent({
           <Iconify icon="mingcute:close-line" width={20} />
         </IconButton>
       </Stack>
-      <AccountSummary identity={identity} institutionName={institutionName} />
-      <Divider />
-      <MenuList
-        aria-label="Account actions"
+      <Box
         sx={{
-          p: 1,
-          '& .MuiMenuItem-root': {
-            boxSizing: 'border-box',
-            height: 'auto',
-            minHeight: 48,
-            gap: 1.5,
-            py: 1,
-            borderRadius: 1,
-            alignItems: 'center',
-            whiteSpace: 'normal',
-            overflowWrap: 'anywhere',
-            lineHeight: 1.35,
-          },
+          flex: '1 1 auto',
+          minHeight: 0,
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          overscrollBehavior: 'contain',
         }}
       >
-        {onMyLibrary && (
-          <MenuItem onClick={onMyLibrary}>
-            <Iconify icon="mdi:bookshelf" width={20} />
-            My Library
-          </MenuItem>
-        )}
-        {canUseLibraryInbox && onLibraryInbox && (
-          <MenuItem onClick={onLibraryInbox}>
-            <Iconify icon={GlobalIcons.bell} width={20} />
-            Library Inbox
-          </MenuItem>
-        )}
-        {canUseSelfLeaveCenter &&
-          [
-            { label: 'Leave Center', icon: 'mdi:calendar-account', onClick: onLeaveCenter },
-            { label: 'Profile', icon: 'mdi:user-box', onClick: onProfile },
-          ].map((action) => (
-            <MenuItem key={action.label} onClick={action.onClick}>
-              <Iconify icon={action.icon} width={20} />
-              {action.label}
+        <AccountSummary identity={identity} institutionName={institutionName} />
+        <Divider />
+        <MenuList
+          aria-label="Account actions"
+          sx={{
+            p: 1,
+            maxHeight: 'none',
+            '& .MuiMenuItem-root': {
+              boxSizing: 'border-box',
+              height: 'auto',
+              minHeight: 48,
+              gap: 1.5,
+              py: 1,
+              borderRadius: 1,
+              alignItems: 'center',
+              whiteSpace: 'normal',
+              overflowWrap: 'anywhere',
+              lineHeight: 1.35,
+            },
+          }}
+        >
+          {onMyLibrary && (
+            <MenuItem onClick={onMyLibrary}>
+              <Iconify icon="mdi:bookshelf" width={20} />
+              My Library
             </MenuItem>
-          ))}
-        {onMyAttendance && (
-          <MenuItem onClick={onMyAttendance}>
-            <Iconify icon="mdi:calendar-check-outline" width={20} />
-            My attendance
+          )}
+          {canUseLibraryInbox && onLibraryInbox && (
+            <MenuItem onClick={onLibraryInbox}>
+              <Iconify icon={GlobalIcons.bell} width={20} />
+              Library Inbox
+            </MenuItem>
+          )}
+          {canUseSelfLeaveCenter &&
+            [
+              { label: 'Leave Center', icon: 'mdi:calendar-account', onClick: onLeaveCenter },
+              { label: 'Profile', icon: 'mdi:user-box', onClick: onProfile },
+            ].map((action) => (
+              <MenuItem key={action.label} onClick={action.onClick}>
+                <Iconify icon={action.icon} width={20} />
+                {action.label}
+              </MenuItem>
+            ))}
+          {onMyAttendance && (
+            <MenuItem onClick={onMyAttendance}>
+              <Iconify icon="mdi:calendar-check-outline" width={20} />
+              My attendance
+            </MenuItem>
+          )}
+          {onMyPayslips && (
+            <MenuItem onClick={onMyPayslips}>
+              <Iconify icon="mdi:file-document-outline" width={20} />
+              My payslips
+            </MenuItem>
+          )}
+          {onMyTraining && (
+            <MenuItem onClick={onMyTraining}>
+              <Iconify icon="mdi:certificate-outline" width={20} />
+              My training
+            </MenuItem>
+          )}
+          <MenuItem onClick={onPassword}>
+            <Iconify icon="solar:key-minimalistic-outline" width={20} />
+            Change Password
           </MenuItem>
-        )}
-        {onMyPayslips && (
-          <MenuItem onClick={onMyPayslips}>
-            <Iconify icon="mdi:file-document-outline" width={20} />
-            My payslips
-          </MenuItem>
-        )}
-        {onMyTraining && (
-          <MenuItem onClick={onMyTraining}>
-            <Iconify icon="mdi:certificate-outline" width={20} />
-            My training
-          </MenuItem>
-        )}
-        <MenuItem onClick={onPassword}>
-          <Iconify icon="solar:key-minimalistic-outline" width={20} />
-          Change Password
-        </MenuItem>
-      </MenuList>
-      <Divider aria-label="Account sign out" sx={{ mx: 2 }} />
+        </MenuList>
+      </Box>
+      <Divider aria-label="Account sign out" sx={{ mx: 2, flexShrink: 0 }} />
       <Box
         sx={{
           display: 'flex',
