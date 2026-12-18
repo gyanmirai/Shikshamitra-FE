@@ -24,8 +24,10 @@ describe('stop drafts', () => {
     } as IStopData;
     const manual = getStopManagementInitialValues(undefined, existing);
     const linked = selectStopGooglePlace(manual, 'selected-place-id');
+    expect(linked.approxKmFromSchool).toBeNull();
 
-    expect(buildStopSaveBody(linked, existing)).toMatchObject({
+    const calculated = { ...linked, approxKmFromSchool: 4.5 };
+    expect(buildStopSaveBody(calculated, existing)).toMatchObject({
       stopName: 'Main Gate Pickup',
       googlePlaceId: 'selected-place-id',
       landmark: '',
@@ -34,10 +36,10 @@ describe('stop drafts', () => {
       latitude: null,
       longitude: null,
       zoneId: 'East',
-      approxKmFromSchool: 5,
+      approxKmFromSchool: 4.5,
       description: 'Wait at the gate.',
     });
-    await expect(stopManagementValidationSchema.isValid(linked)).resolves.toBe(true);
+    await expect(stopManagementValidationSchema.isValid(calculated)).resolves.toBe(true);
     expect(buildStopSaveBody(manual, existing)).not.toHaveProperty('googlePlaceId');
     expect(buildStopSaveBody({ ...manual, googlePlaceId: null }, existing)).toHaveProperty(
       'googlePlaceId',

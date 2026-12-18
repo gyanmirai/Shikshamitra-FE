@@ -20,6 +20,11 @@ import { useGetFeeCategoryOptionsQuery } from 'src/redux/feeCategory/feeCategory
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { useGetFinanceRoutingOptionsQuery } from 'src/redux/finance/financeRoutingApi';
 import FinancePrerequisiteState from 'src/screens/finance/components/FinancePrerequisiteState';
+import {
+  FeeHeadModule,
+  useGetFeeHeadModulesQuery,
+  getFeeHeadModuleDisplayName,
+} from 'src/redux/feeHeadModule/feeHeadModuleApi';
 import { Grid, Switch, Button, TextField, DialogActions, FormControlLabel } from '@mui/material';
 import DownstreamUsageWarning from 'src/screens/finance/settings/components/DownstreamUsageWarning';
 import { setupOptionsMissing } from 'src/screens/finance/settings/components/financeSetupPrerequisites';
@@ -41,6 +46,22 @@ const FeeHeadForm: React.FC<IFeeHeadFormProps> = ({ open, onClose, editData }) =
 
   const [showDownstreamWarning, setShowDownstreamWarning] = useState(false);
   const [pendingFormValues, setPendingFormValues] = useState<any>(null);
+
+  const savedModule = editData?.module;
+  const {
+    data: modules,
+    isLoading: modulesLoading,
+    isError: modulesError,
+  } = useGetFeeHeadModulesQuery(undefined, {
+    skip: !open?.value || !access.canAdd || savedModule != null,
+  });
+  const moduleOptions =
+    savedModule != null
+      ? [{ value: savedModule, displayName: getFeeHeadModuleDisplayName(savedModule) }]
+      : [
+          { value: 'none', displayName: 'None' },
+          ...(modules ?? []).filter((option) => option.value === FeeHeadModule.Transport),
+        ];
 
   // Custom hook to fetch fee category data
   const feeCategoryQuery = useQueryAndMutation({
@@ -149,6 +170,9 @@ const FeeHeadForm: React.FC<IFeeHeadFormProps> = ({ open, onClose, editData }) =
       const payload = {
         feeCategoryId: values.feeCategoryId,
         name: values.name,
+        ...(savedModule == null && values.module === FeeHeadModule.Transport
+          ? { module: FeeHeadModule.Transport }
+          : {}),
         isConcessionApplied: values.isConcessionApplied,
         description: values.description || '',
         incomeCategoryId: values.incomeCategoryId,
@@ -247,6 +271,29 @@ const FeeHeadForm: React.FC<IFeeHeadFormProps> = ({ open, onClose, editData }) =
                   inputProps={{ maxLength: 40 }}
                 />
               </ShakingTextField>
+            </Grid>
+
+            <Grid size={{ xs: 12 }}>
+              <CustomSelect
+                name="module"
+                label="Module"
+                size="small"
+                fullWidth
+                value={formik.values.module}
+                options={moduleOptions}
+                labelKey="displayName"
+                valueKey="value"
+                isLoading={modulesLoading}
+                disabled={!access.canAdd || savedModule != null || modulesError}
+                onChange={(value) => formik.setFieldValue('module', value)}
+                helperText={
+                  modulesError
+                    ? 'Could not load modules. Reopen this form to try again.'
+                    : savedModule != null
+                      ? 'This fee head already has a module.'
+                      : 'Choose Transport to use this fee head for approved transport requests.'
+                }
+              />
             </Grid>
 
             {/* Concession Applicable Switch */}

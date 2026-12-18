@@ -32,6 +32,8 @@ export interface IStopData {
   zoneId: string;
   zone?: string | null;
   amount: string | number | null;
+  stopFare?: number | null;
+  stopFareEffectiveFrom?: string | null;
   assignedStudents: number;
   status: StopStatusType;
   updatedDate?: string;
@@ -59,6 +61,7 @@ export interface IStopPayload {
   zone?: string | null;
   status?: StopStatusType;
   description?: string | null;
+  stopFare?: string | null;
   coordinates?: {
     latitude?: string | number | null;
     longitude?: string | number | null;

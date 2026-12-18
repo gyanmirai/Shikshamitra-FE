@@ -50,15 +50,14 @@ export function getRouteMapSelections(
   const previewDirections: Direction[] = availableDirections.length
     ? availableDirections
     : ['Pickup'];
-  return previewDirections.flatMap<RouteMapSelection>((direction) => {
+  return previewDirections.map((direction) => {
     const matchingTrips = trips.filter((trip) => trip.direction === direction);
-    if (!matchingTrips.length) return [{ value: direction, label: direction, direction }];
-    return matchingTrips.map((trip, index) => ({
-      value: `trip:${trip.id}`,
-      label: `${direction} · ${trip.name?.trim() || `Trip ${index + 1}`}`,
+    return {
+      value: direction,
+      label: direction,
       direction,
-      trip,
-    }));
+      trip: matchingTrips.length === 1 ? matchingTrips[0] : undefined,
+    };
   });
 }
 

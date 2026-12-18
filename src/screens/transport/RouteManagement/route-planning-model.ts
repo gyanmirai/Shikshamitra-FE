@@ -19,7 +19,13 @@ export type RoutePlan = {
   scheduledTrips: ScheduledTrip[];
 };
 
-export type PlanningStop = {
+export type StopFareSnapshot = {
+  stopFare?: number | null;
+  stopFareEffectiveFrom?: string | null;
+  sharedStopFare?: boolean;
+};
+
+export type PlanningStop = StopFareSnapshot & {
   stopId: string;
   stopName: string;
   order: number;
@@ -29,10 +35,45 @@ export type PlanningStop = {
   expectedArrivalTime?: string | null;
   expectedDepartureTime?: string | null;
   distanceFromPrevious?: number | null;
-  stopFare?: number | null;
-  stopFareEffectiveFrom?: string | null;
   stopFareDraft?: { amount: string; effectiveFrom: string };
 };
+
+export function mergeSharedStopFares(
+  stops: PlanningStop[],
+  prices: readonly (StopFareSnapshot & { id: string })[]
+): PlanningStop[] {
+  const sharedPrices = new Map(
+    prices.filter((price) => price.sharedStopFare).map((price) => [price.id, price])
+  );
+  if (!sharedPrices.size) return stops;
+  let changed = false;
+  const updated = stops.map((stop) => {
+    const price = sharedPrices.get(stop.stopId);
+    if (!price) return stop;
+    if (
+      stop.sharedStopFare &&
+      (stop.stopFareEffectiveFrom ?? '') > (price.stopFareEffectiveFrom ?? '')
+    )
+      return stop;
+    if (
+      stop.sharedStopFare &&
+      !stop.stopFareDraft &&
+      stop.stopFare === price.stopFare &&
+      stop.stopFareEffectiveFrom === price.stopFareEffectiveFrom
+    )
+      return stop;
+
+    changed = true;
+    const { stopFareDraft, ...details } = stop;
+    return {
+      ...details,
+      sharedStopFare: true,
+      stopFare: price.stopFare,
+      stopFareEffectiveFrom: price.stopFareEffectiveFrom,
+    };
+  });
+  return changed ? updated : stops;
+}
 
 type TripStop = {
   stopId: string;

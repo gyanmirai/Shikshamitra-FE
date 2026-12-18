@@ -2,6 +2,7 @@ import type { RouteEndpoints } from 'src/screens/transport/RouteManagement/route
 import type {
   RoutePlan,
   ScheduledTrip,
+  StopFareSnapshot,
   buildTripPayload,
   RouteDetailsValues,
   RouteServiceDirection,
@@ -27,7 +28,7 @@ type DraftRouteDetails = RouteDetailsValues & {
   routeEndpoints?: RouteEndpoints;
 };
 type RouteSchoolGate = { latitude: number; longitude: number };
-type StopOption = {
+type StopOption = StopFareSnapshot & {
   id: string;
   stopName: string;
   latitude?: number | null;

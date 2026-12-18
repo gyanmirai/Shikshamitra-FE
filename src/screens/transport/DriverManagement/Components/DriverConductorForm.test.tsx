@@ -73,14 +73,17 @@ vi.mock('@mui/x-date-pickers', () => ({
 }));
 vi.mock('src/components/paginated-search-select', () => ({
   PaginatedSearchSelect: ({
+    disabled,
     onChange,
     fetchOptions,
   }: {
+    disabled?: boolean;
     onChange: (event: React.MouseEvent, option: StaffOption) => void;
     fetchOptions: (query: string, page: number) => Promise<{ data: StaffOption[] }>;
   }) => (
     <button
       type="button"
+      disabled={disabled}
       onClick={async (event) => {
         const results = await fetchOptions('Arjun', 2);
         if (results.data[0]) onChange(event, results.data[0]);
@@ -114,7 +117,6 @@ vi.mock('src/redux/transport/vehicle-management/driver-conductor-api', () => ({
       refetch: requests.refetch,
     };
   },
-  useLazyGetTransportStaffEmployeeDocumentFileQuery: () => [vi.fn(), {}],
 }));
 
 const editData: IDriverConductor = {
@@ -129,6 +131,14 @@ const editData: IDriverConductor = {
   experience: '',
   phoneNo: '',
   status: 'Active',
+};
+
+const directoryStaff: IDriverConductor = {
+  ...editData,
+  id: 'employee-1',
+  isDirectoryOnly: true,
+  licenceExpiry: '',
+  licenceExpiryDate: undefined,
 };
 
 beforeEach(() => {
@@ -157,7 +167,7 @@ it('saves an existing conductor with missing documents and skips driver-only fie
   );
   expect(screen.queryByLabelText('Licence number')).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Licence expiry')).not.toBeInTheDocument();
-  expect(screen.getByText('Missing')).toBeInTheDocument();
+  expect(screen.getByText('Pending')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
@@ -171,23 +181,23 @@ it('saves an existing conductor with missing documents and skips driver-only fie
 });
 
 it('clears the employee and documents when the role changes and searches within the new role', async () => {
-  renderWithProviders(<DriverConductorForm onClose={vi.fn()} />);
+  renderWithProviders(<DriverConductorForm onClose={vi.fn()} editData={editData} />);
 
   const role = screen.getByRole('combobox', { name: /role/i });
   const chooseEmployee = () =>
     fireEvent.click(screen.getByRole('button', { name: 'Choose Arjun' }));
   chooseEmployee();
-  await screen.findByText('On file');
+  await screen.findByText('Uploaded');
   expect(requests.search).toHaveBeenLastCalledWith(expect.objectContaining({ role: 0 }), true);
   expect(requests.documentsScope).toHaveBeenLastCalledWith(
-    expect.objectContaining({ employeeId: employee.id, role: 0 })
+    expect.objectContaining({ staffId: editData.id })
   );
   fireEvent.change(screen.getByLabelText(/Licence number/), { target: { value: 'DL-128' } });
 
   fireEvent.mouseDown(role);
   fireEvent.click(await screen.findByRole('option', { name: 'Conductor' }));
 
-  await waitFor(() => expect(screen.queryByText('On file')).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByText('Uploaded')).not.toBeInTheDocument());
   expect(screen.queryByLabelText(/Licence number/)).not.toBeInTheDocument();
   expect(requests.documentsScope).toHaveBeenLastCalledWith(expect.any(Symbol));
   requests.search.mockReturnValue({
@@ -196,7 +206,7 @@ it('clears the employee and documents when the role changes and searches within 
     }),
   });
   chooseEmployee();
-  await screen.findByText('On file');
+  await screen.findByText('Uploaded');
   expect(requests.search).toHaveBeenLastCalledWith(expect.objectContaining({ role: 1 }), true);
   expect(requests.documentsScope).toHaveBeenLastCalledWith(
     expect.objectContaining({ employeeId: 'conductor-1', role: 1 })
@@ -204,9 +214,8 @@ it('clears the employee and documents when the role changes and searches within 
 });
 
 it('blocks a manually entered expiry before the school date', async () => {
-  renderWithProviders(<DriverConductorForm onClose={vi.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Choose Arjun' }));
-  await screen.findByText('On file');
+  renderWithProviders(<DriverConductorForm onClose={vi.fn()} editData={directoryStaff} />);
+  await screen.findByText('Uploaded');
   fireEvent.change(screen.getByLabelText(/Licence number/), { target: { value: 'DL-128' } });
   const expiry = screen.getByLabelText('Licence expiry');
   expect(expiry).toHaveAttribute('min', '2026-12-15');
@@ -245,9 +254,8 @@ it('shows a duplicate licence response on the licence field and keeps the drawer
       });
     },
   });
-  renderWithProviders(<DriverConductorForm onClose={onClose} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Choose Arjun' }));
-  await screen.findByText('On file');
+  renderWithProviders(<DriverConductorForm onClose={onClose} editData={directoryStaff} />);
+  await screen.findByText('Uploaded');
   fireEvent.change(screen.getByLabelText(/Licence number/), { target: { value: 'DL-128' } });
   fireEvent.change(screen.getByLabelText('Licence expiry'), { target: { value: '2026-12-15' } });
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
@@ -269,15 +277,17 @@ it('uploads only the missing file and retries with the saved staff ID after an u
       },
     })
     .mockReturnValueOnce({ unwrap: async () => ({ documents }) });
-  renderWithProviders(<DriverConductorForm onClose={onClose} />);
+  renderWithProviders(<DriverConductorForm onClose={onClose} editData={directoryStaff} />);
 
-  expect(screen.queryByLabelText('Select staff document')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Choose Arjun' }));
-  await screen.findByText('On file');
-  expect(requests.search).toHaveBeenCalledWith(
-    expect.objectContaining({ academicMediumId: 'medium-1', search: 'Arjun', pageNumber: 2 }),
-    true
-  );
+  await screen.findByText('Uploaded');
+  expect(screen.getByRole('button', { name: 'Choose Arjun' })).toBeDisabled();
+  expect(requests.search).not.toHaveBeenCalled();
+  expect(requests.documentsScope).toHaveBeenLastCalledWith({
+    academicMediumId: 'medium-1',
+    employeeId: 'employee-1',
+    role: 0,
+    staffId: undefined,
+  });
   expect(screen.getAllByLabelText('Select staff document')).toHaveLength(1);
   fireEvent.change(screen.getByLabelText(/Licence number/), { target: { value: 'DL-SAMPLE-128' } });
   fireEvent.change(screen.getByLabelText('Licence expiry'), { target: { value: '2027-06-04' } });
@@ -300,6 +310,7 @@ it('uploads only the missing file and retries with the saved staff ID after an u
 
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   expect(requests.create).toHaveBeenCalledTimes(1);
+  expect(requests.update).not.toHaveBeenCalled();
   expect(requests.upload.mock.calls).toEqual([
     [{ academicMediumId: 'medium-1', staffId: 'staff-1', documentTypeId: 'licence', file }],
     [{ academicMediumId: 'medium-1', staffId: 'staff-1', documentTypeId: 'licence', file }],

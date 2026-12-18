@@ -1,5 +1,6 @@
 import { it, expect, describe } from 'vitest';
 
+import { mergeSharedStopFares } from './route-planning-model';
 import {
   invalidStopFare,
   routeSetupSchema,
@@ -8,12 +9,43 @@ import {
   applySavedStopFares,
   buildRouteSetupValues,
   buildSetupTripPayload,
+  getTimingPublicationIssue,
 } from './route-setup-model';
+
+import type { ScheduledTrip } from './route-planning-model';
 
 const stops = [
   { stopId: 'a', stopName: 'Adajan Circle', order: 1 },
   { stopId: 'b', stopName: 'Library Gate', order: 2 },
 ];
+
+describe('publication timing requirements', () => {
+  const pickup: ScheduledTrip = {
+    id: 'pickup',
+    name: 'Pickup',
+    direction: 'Pickup',
+    operatingDays: [1],
+    startTime: '07:00',
+    endTime: '08:00',
+    seatCapacity: 20,
+    needsReview: false,
+    stops: [{ stopId: 'a', order: 1, arrivalTime: null, departureTime: null }],
+  };
+  const drop: ScheduledTrip = { ...pickup, id: 'drop', name: 'Drop', direction: 'Drop' };
+
+  it('allows complete Pickup, Drop and Both schedules and explains missing or incomplete timings', () => {
+    expect(getTimingPublicationIssue([pickup], 'Pickup')).toBeUndefined();
+    expect(getTimingPublicationIssue([drop], 'Drop')).toBeUndefined();
+    expect(getTimingPublicationIssue([pickup, drop], 'Both')).toBeUndefined();
+    expect(getTimingPublicationIssue([pickup], 'Both')).toMatch(/save drop timings/);
+    expect(getTimingPublicationIssue([{ ...drop, operatingDays: [] }], 'Drop')).toMatch(
+      /save drop timings/
+    );
+    expect(getTimingPublicationIssue([pickup, { ...pickup, id: 'duplicate' }], 'Pickup')).toMatch(
+      /Review/
+    );
+  });
+});
 
 describe('create route setup', () => {
   it('preserves route order and distinguishes an omitted fare, zero and a pending edit', () => {
@@ -54,6 +86,34 @@ describe('create route setup', () => {
         pricing
       )
     ).toBeUndefined();
+  });
+
+  it('refreshes a shared fare without changing stop order or an unrelated draft', () => {
+    const effectiveFrom = '2026-12-15';
+    const first = { ...stops[1], stopFareDraft: { amount: '10', effectiveFrom } };
+    const second = { ...stops[0], stopFareDraft: { amount: '20', effectiveFrom } };
+    const shared = {
+      id: first.stopId,
+      stopFare: 0,
+      stopFareEffectiveFrom: effectiveFrom,
+      sharedStopFare: true,
+    };
+    const refreshed = mergeSharedStopFares([first, second], [shared]);
+
+    expect(refreshed[0]).toMatchObject({ stopId: first.stopId, order: first.order, stopFare: 0 });
+    expect(refreshed[0]).not.toHaveProperty('stopFareDraft');
+    expect(refreshed[1]).toBe(second);
+    expect(mergeSharedStopFares(refreshed, [shared])).toBe(refreshed);
+    expect(
+      mergeSharedStopFares(refreshed, [{ ...shared, stopFareEffectiveFrom: '2026-12-14' }])
+    ).toBe(refreshed);
+
+    const staleDraft = { ...refreshed[0], stopFareDraft: { amount: '20', effectiveFrom } };
+    expect(routeStopPayload([staleDraft])[0]).not.toHaveProperty('pricing');
+    expect(applySavedStopFares([staleDraft])[0]).toMatchObject({
+      stopFare: 0,
+      sharedStopFare: true,
+    });
   });
 
   it('requires the selected direction’s endpoints and accepts an omitted description', async () => {

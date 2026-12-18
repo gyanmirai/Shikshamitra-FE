@@ -1,7 +1,5 @@
-import Link from 'next/link';
 import { useEffect } from 'react';
 import { Label } from 'src/components/label';
-import { useSearchParams } from 'next/navigation';
 import { Stack, Button, Skeleton } from '@mui/material';
 import { shikshaMitraToast } from 'src/components/toast';
 import { useGetRoutePlanQuery } from 'src/redux/transport/vehicle-management/route-planning-api';
@@ -11,8 +9,6 @@ import { RouteSummary } from './route-summary';
 import { RouteMapPreview } from './route-map-preview';
 import { canResumeRouteSetup } from './route-setup-model';
 import { getPlanningError } from './route-planning-model';
-import { routeWorkspaceHref } from './route-planning-paths';
-import { useTripVehicleOptions } from './scheduled-trip-drawer';
 import { TransportDrawer } from '../components/transport-form-drawer';
 
 import type { PlanningStop } from './route-planning-model';
@@ -22,32 +18,23 @@ export function RouteSummaryDrawer({
   academicMediumId,
   canEdit,
   canEditLegacy,
-  canManage,
   onClose,
   onEdit,
-  onManage,
 }: {
   routeId: string;
   academicMediumId: string;
   canEdit: boolean;
   canEditLegacy: boolean;
-  canManage: boolean;
   onClose: () => void;
   onEdit: () => void;
-  onManage: () => void;
 }) {
   const scope = { routeId, academicMediumId };
-  const query = useSearchParams().toString();
   const detail = useGetRouteByIdQuery(scope);
   const plan = useGetRoutePlanQuery(scope);
   const route = detail.currentData;
   const planning = plan.currentData;
   const error = detail.error || plan.error;
   const trips = planning?.scheduledTrips ?? [];
-  const vehicles = useTripVehicleOptions(
-    academicMediumId,
-    trips.some((trip) => Boolean(trip.vehicleId))
-  );
 
   useEffect(() => {
     if (error) {
@@ -72,7 +59,7 @@ export function RouteSummaryDrawer({
     <TransportDrawer
       wide
       title="View Route"
-      description="Review the route, its ordered stops and scheduled services."
+      description="Review the route, its ordered stops and pickup or drop timings."
       onClose={onClose}
     >
       <Stack sx={{ p: { xs: 2, sm: 3 }, flex: 1, minHeight: 0, overflow: 'auto' }} spacing={2}>
@@ -103,27 +90,11 @@ export function RouteSummaryDrawer({
               <Label color={publication === 'Draft' ? 'warning' : 'default'}>
                 {publication === 'Legacy' ? 'Existing route' : publication}
               </Label>
-              <Stack direction="row" flexWrap="wrap" gap={1}>
-                {canManage || planning.canPublish ? (
-                  <Button size="small" variant="outlined" onClick={onManage}>
-                    Manage route
-                  </Button>
-                ) : trips.length > 0 ? (
-                  <Button
-                    component={Link}
-                    href={routeWorkspaceHref(routeId, 'trips', query)}
-                    scroll={false}
-                    size="small"
-                  >
-                    View schedules
-                  </Button>
-                ) : null}
-                {canEditRoute && (
-                  <Button size="small" variant="contained" onClick={onEdit}>
-                    {canResume ? 'Resume setup' : 'Edit route'}
-                  </Button>
-                )}
-              </Stack>
+              {canEditRoute && (
+                <Button size="small" variant="contained" onClick={onEdit}>
+                  {canResume ? 'Resume setup' : 'Edit route'}
+                </Button>
+              )}
             </Stack>
             <RouteSummary
               details={{
@@ -134,15 +105,13 @@ export function RouteSummaryDrawer({
                 routeEndpoints: route.routeEndpoints,
                 serviceDirection: route.serviceDirection,
                 description: route.description,
+                pickupSchedule: route.pickupSchedule,
+                dropoffSchedule: route.dropoffSchedule,
               }}
               stops={[...stops]
                 .sort((first, second) => first.order - second.order)
                 .map(({ stopId, stopName }) => ({ id: stopId, name: stopName }))}
-              trips={trips.map((trip) => ({
-                ...trip,
-                vehicleAssigned: Boolean(trip.vehicleId),
-                vehicleName: vehicles.options.find(({ value }) => value === trip.vehicleId)?.label,
-              }))}
+              trips={trips}
               farePending={planning.farePending}
             />
             <RouteMapPreview

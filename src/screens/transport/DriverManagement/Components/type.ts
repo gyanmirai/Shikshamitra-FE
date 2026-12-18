@@ -2,6 +2,7 @@ export interface IDriverConductor {
   avatarUrl: string;
   id: string;
   staffId?: string;
+  isDirectoryOnly?: boolean;
   employeeId: string;
   employeeGuid?: string;
   employeeCode?: string;
@@ -27,22 +28,5 @@ export interface IDriverConductor {
 
 export interface IDriverManagementTableProps {
   academicMediumId: string;
-  canAssignRoute: boolean;
-  onAdd: () => void;
   onEdit: (staff: IDriverConductor) => void;
-}
-
-export interface IAssignRouteFormProps {
-  onClose: () => void;
-  driverData: IDriverConductor;
-  academicMediumId: string;
-}
-
-export interface IAssignRouteValues {
-  driverId: string;
-  driverName: string;
-  currentRoute: string;
-  selectedRoute: string;
-  selectedVehicle: string;
-  selectedConductor: string;
 }

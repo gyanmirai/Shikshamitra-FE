@@ -21,7 +21,7 @@ export const modelChoices = [
     value: 'StopBased',
     label: 'Stop-Based',
     icon: GlobalIcons.transportStops,
-    description: 'Set the fare in Assign Stops.',
+    description: 'One fare per stop.',
   },
   {
     value: 'DistanceBased',
@@ -76,12 +76,16 @@ export function getPricingDates(config: PricingModel, latest?: PricingVersion | 
   };
 }
 
-export const initialValues = (date: Dayjs, latest?: PricingVersion | null): PricingFormValues => ({
+export const initialValues = (
+  date: Dayjs,
+  latest?: PricingVersion | null,
+  prefillRate = false
+): PricingFormValues => ({
   model: latest?.model ?? 'SchoolFixed',
   feePeriod: latest?.feePeriod ?? '',
   effectiveFrom: date,
-  amount: '',
-  ratePerKm: '',
+  amount: prefillRate && latest?.amount != null ? String(latest.amount) : '',
+  ratePerKm: prefillRate && latest?.ratePerKm != null ? String(latest.ratePerKm) : '',
 });
 
 export const getPricingSchema = (minDate: Dayjs, maxDate: Dayjs) => {

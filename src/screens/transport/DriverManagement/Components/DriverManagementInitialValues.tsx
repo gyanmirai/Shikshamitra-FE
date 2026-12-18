@@ -40,12 +40,3 @@ export const getDriverConductorInitialValues = (
   remarks: editData?.remarks || '',
   files: {},
 });
-
-export const getAssignRouteInitialValues = (driverData?: IDriverConductor | null) => ({
-  driverId: driverData?.employeeId || '',
-  driverName: driverData?.name || '',
-  currentRoute: driverData?.assignedRoute || '',
-  selectedRoute: '',
-  selectedVehicle: '',
-  selectedConductor: '',
-});
