@@ -65,7 +65,7 @@ export function ConfigureStep(props: GuidedStepProps) {
       {workflow.formik.values.allocationMode === 'manual' && (
         <FormSectionCard
           icon="mdi:seat"
-          title="Classroom seating"
+          title="Classroom Seating"
           descriptionTooltip="Arrange students on the classroom layout by dragging, selecting, moving or swapping them. Review the proposal before applying it to save the assignments."
         >
           <GuidedManualEditor {...props} />

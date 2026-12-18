@@ -14,7 +14,7 @@ export function AutomaticSeatingPreview({ workspace, workflow }: GuidedStepProps
   return (
     <FormSectionCard
       icon="mdi:seat"
-      title="Automatic seating preview"
+      title="Automatic Seating Preview"
       contentSpacing={1}
       descriptionTooltip="This proposal follows the selected rooms and rules. Seats are read-only. Review and apply the proposal to save it."
     >
@@ -25,9 +25,15 @@ export function AutomaticSeatingPreview({ workspace, workflow }: GuidedStepProps
       ) : (
         <>
           {preview && preview.unallocatedStudentIds.length > 0 && (
-            <Alert severity="warning" sx={{ mb: 1 }}>
-              {preview.unallocatedStudentIds.length} students still need a seat. Add rooms or adjust
-              the rules.
+            <Alert severity="error">
+              {preview.unallocatedStudentIds.length} of {preview.totalStudents} students still{' '}
+              {preview.unallocatedStudentIds.length === 1 ? 'needs' : 'need'} a seat.
+              {workflow.formik.values.mixDivisions
+                ? ' Select more rooms or adjust the allocation rules.'
+                : ' Select rooms assigned to their divisions or adjust the exam room assignments.'}
+              {!workflow.formik.values.mixDivisions &&
+                workflow.formik.values.leaveGap &&
+                ' Turning off seat gaps may also make more seats available.'}
             </Alert>
           )}
           <SeatingClassroomPreview

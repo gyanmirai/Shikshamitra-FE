@@ -13,6 +13,7 @@ export interface SeatingRoomOptionDto {
   capacity: number;
   usableCapacity: number;
   disabledSeats: number;
+  divisionIds?: string[];
 }
 
 export interface SeatingWorkspaceIssueDto {
@@ -35,6 +36,7 @@ export interface SeatingSessionDto {
   divisions: Array<{ id: string; name: string }>;
   availableRooms: SeatingRoomOptionDto[];
   selectedRoomIds: string[];
+  allocationRulesJson?: string | null;
   seatingPlanId?: string | null;
   seatingPlanName?: string | null;
   status: number;
@@ -64,6 +66,7 @@ export interface SeatingPlanGroupDto {
   divisions: Array<{ id: string; name: string }>;
   availableRooms: SeatingRoomOptionDto[];
   selectedRoomIds: string[];
+  allocationRulesJson?: string | null;
   totalStudents: number;
   allocatedStudents: number;
   pendingStudents: number;

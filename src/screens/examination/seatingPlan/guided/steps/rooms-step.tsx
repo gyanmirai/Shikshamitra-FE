@@ -7,7 +7,7 @@ import { FormSectionCard } from 'src/components/form-section-card';
 
 import type { GuidedStepProps } from '../types';
 
-export function RoomsStep({ workflow }: GuidedStepProps) {
+export function RoomsStep({ workflow, workspace }: GuidedStepProps) {
   const plan = workflow.selectedPlan;
   if (!plan) return <Alert severity="warning">Choose a seating plan before selecting rooms.</Alert>;
 
@@ -15,21 +15,44 @@ export function RoomsStep({ workflow }: GuidedStepProps) {
     .filter((room) => workflow.formik.values.selectedRoomIds.includes(room.roomId))
     .reduce((total, room) => total + room.usableCapacity, 0);
   const remaining = Math.max(0, plan.totalStudents - selectedCapacity);
-  const capacitySummary = `${plan.totalStudents} students · ${selectedCapacity} usable seats · ${remaining === 0 ? `${selectedCapacity - plan.totalStudents} spare` : `${remaining} more needed`}`;
+  const capacitySummary = `${plan.totalStudents} students · ${selectedCapacity} usable seats selected`;
+  const divisionNames = new Map(plan.divisions.map((division) => [division.id, division.name]));
 
   return (
     <FormSectionCard
       icon="mdi:door"
       title="Rooms"
-      descriptionTooltip={`${capacitySummary}. Select enough usable seats for all students in this plan. Disabled seats are already excluded from usable capacity. Seat gaps and other allocation rules can reduce the number of students a room can accommodate.`}
+      descriptionTooltip="Select rooms for this plan. Disabled seats are excluded from usable capacity. Seat gaps and division assignments can reduce the number of students the selected rooms can accommodate."
     >
       <Stack spacing={1}>
+        <Typography variant="body2" color="text.secondary">
+          {[
+            workspace.standardName,
+            plan.name,
+            plan.divisions.map((division) => division.name).join(', '),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </Typography>
+        {remaining > 0 ? (
+          <Alert severity="warning">
+            {capacitySummary} · {remaining} more needed. Select more rooms to continue.
+          </Alert>
+        ) : (
+          <Typography variant="body2" color="text.secondary">
+            {capacitySummary}
+          </Typography>
+        )}
         {plan.availableRooms.length === 0 ? (
           <Alert severity="error">No rooms are assigned to the subjects in this plan.</Alert>
         ) : (
           <Stack direction="row" flexWrap="wrap" gap={1} useFlexGap>
             {plan.availableRooms.map((room) => {
               const checked = workflow.formik.values.selectedRoomIds.includes(room.roomId);
+              const assignedDivisions = (room.divisionIds ?? [])
+                .map((id) => divisionNames.get(id))
+                .filter(Boolean)
+                .join(', ');
               return (
                 <FormControlLabel
                   key={room.roomId}
@@ -37,6 +60,7 @@ export function RoomsStep({ workflow }: GuidedStepProps) {
                     <Checkbox
                       size="small"
                       checked={checked}
+                      name="selectedRoomIds"
                       onChange={() => {
                         const roomIds = checked
                           ? workflow.formik.values.selectedRoomIds.filter(
@@ -52,6 +76,11 @@ export function RoomsStep({ workflow }: GuidedStepProps) {
                   label={
                     <Stack>
                       <Typography variant="subtitle2">{room.roomName}</Typography>
+                      {assignedDivisions && (
+                        <Typography variant="caption" color="text.secondary">
+                          Assigned to {assignedDivisions}
+                        </Typography>
+                      )}
                       <Typography
                         variant="caption"
                         color={checked ? 'text.primary' : 'text.secondary'}
@@ -64,6 +93,7 @@ export function RoomsStep({ workflow }: GuidedStepProps) {
                   sx={{
                     m: 0,
                     width: { xs: '100%', sm: 260 },
+                    maxWidth: '100%',
                     px: 1,
                     py: 0.5,
                     border: '1px solid',

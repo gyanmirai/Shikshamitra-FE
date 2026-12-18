@@ -50,7 +50,7 @@ export function getNextLabel(
   if (activeStep === 0 && isExaminationReady) return 'Review examination & publish';
   if (activeStep === 0) return hasPlan ? 'Edit selected plan' : 'Create seating plan';
   if (activeStep === 1)
-    return allocationMode === 'manual' ? 'Review manual seating' : 'Generate seating preview';
+    return allocationMode === 'manual' ? 'Review manual seating' : 'Review automatic seating';
   if (activeStep === 2 && !hasPreview) return 'Generate preview';
   if (activeStep === 2 && !hasValidation) return 'Apply seating & validate';
   if (activeStep === 2) return 'Save plan & return to list';
@@ -79,13 +79,44 @@ export function getInitialValues(plan?: SeatingPlanGroupDto): GuidedSeatingValue
     selectedExamSubjectIds: [],
     selectedRoomIds: plan?.selectedRoomIds ?? [],
     allocationMode: 'automatic',
-    ...DEFAULT_RULES,
+    ...getSavedRules(plan?.allocationRulesJson),
     acknowledgeWarnings: false,
     notifyStudents: false,
     notifyParents: false,
     notifyTeachers: false,
     sendEmail: false,
   };
+}
+
+function getSavedRules(
+  json?: string | null
+): Pick<
+  GuidedSeatingValues,
+  'strategy' | 'fillDirection' | 'leaveGap' | 'mixDivisions' | 'specialRequirementPriority'
+> {
+  const rules: ReturnType<typeof getSavedRules> = { ...DEFAULT_RULES };
+  if (!json) return rules;
+  try {
+    const saved = JSON.parse(json) as Partial<GuidedSeatingValues> | null;
+    if (!saved) return rules;
+    if (
+      saved.strategy &&
+      ['roll-number', 'alphabetical', 'random', 'alternate-division'].includes(saved.strategy)
+    )
+      rules.strategy = saved.strategy;
+    if (
+      saved.fillDirection &&
+      ['front-to-back', 'back-to-front', 'row-wise', 'column-wise'].includes(saved.fillDirection)
+    )
+      rules.fillDirection = saved.fillDirection;
+    if (typeof saved.leaveGap === 'boolean') rules.leaveGap = saved.leaveGap;
+    if (typeof saved.mixDivisions === 'boolean') rules.mixDivisions = saved.mixDivisions;
+    if (typeof saved.specialRequirementPriority === 'boolean')
+      rules.specialRequirementPriority = saved.specialRequirementPriority;
+  } catch {
+    return rules;
+  }
+  return rules;
 }
 
 export function getWorkflowValidationSchema(activeStep: number) {
@@ -134,7 +165,9 @@ export function getNextDisabled(args: {
       (!args.permissions.canAdd ||
         !args.seatingPlanId ||
         capacity < (args.plan?.totalStudents ?? 0) ||
-        (args.allocationMode === 'manual' && (!args.hasPreview || args.hasUnallocatedPreview)))) ||
+        args.hasUnallocatedPreview ||
+        (args.allocationMode !== 'manual' && !args.permissions.canAutoAllocate) ||
+        (args.allocationMode === 'manual' && !args.hasPreview))) ||
     (args.activeStep === 2 &&
       args.allocationMode !== 'manual' &&
       !args.permissions.canAutoAllocate) ||

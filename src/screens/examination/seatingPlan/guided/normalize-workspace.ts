@@ -28,6 +28,7 @@ export function normalizeWorkspace(workspace: SeatingPlanWorkspaceDto): SeatingP
       divisions: session.divisions,
       availableRooms: session.availableRooms,
       selectedRoomIds: session.selectedRoomIds,
+      allocationRulesJson: session.allocationRulesJson,
       totalStudents: session.totalStudents,
       allocatedStudents: session.allocatedStudents,
       pendingStudents: session.pendingStudents,
@@ -42,8 +43,7 @@ export function normalizeWorkspace(workspace: SeatingPlanWorkspaceDto): SeatingP
   const plannedSubjectIds = new Set(
     plans.flatMap((plan) => plan.subjects.map((subject) => subject.examSubjectId))
   );
-  const allSubjectsPlanned =
-    subjectsById.size > 0 && plannedSubjectIds.size === subjectsById.size;
+  const allSubjectsPlanned = subjectsById.size > 0 && plannedSubjectIds.size === subjectsById.size;
   const legacyPublished =
     allSubjectsPlanned && plans.length > 0 && plans.every((plan) => plan.status === 5);
   const fallbackReadiness = {
