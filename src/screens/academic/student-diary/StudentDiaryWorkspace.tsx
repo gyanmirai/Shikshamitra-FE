@@ -9,19 +9,21 @@ import type {
 
 import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
-import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { useMemo, useState, useCallback } from 'react';
-import CancelButton from 'src/components/cancel-button';
+import { fDateTime } from 'src/utils/format-time';
+import { formatDateOnly } from 'src/utils/date-only';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
+import { useId, useMemo, useState, useCallback } from 'react';
 import CustomizableTable from 'src/components/customizabaleTable';
 import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { academicPermissions } from 'src/constants/academic-menu';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import { directoryScope } from 'src/screens/student/records/student-directory-scope';
+import { TableOverflowText } from 'src/components/customizabaleTable/components/TableOverflowText';
 import { useGetStudentRecordsDirectoryOptionsQuery } from 'src/redux/student/records/student-records-api';
 import StudentDirectoryAcademicFilters from 'src/screens/student/records/student-directory-academic-filters';
 import {
@@ -40,6 +42,7 @@ import {
   DialogTitle,
   DialogActions,
   DialogContent,
+  useMediaQuery,
 } from '@mui/material';
 import {
   useGetStudentDiaryRemarksQuery,
@@ -52,14 +55,14 @@ import {
   useGetMyStudentDiaryCapabilitiesQuery,
 } from 'src/redux/academicAPI/StudentDiaryApi/student-diary-api';
 
+import StudentDiaryRemarkDetails, { RemarkStatus } from './StudentDiaryRemarkDetails';
+
 type Editor = { mode: 'create' | 'edit' | 'withdraw'; remark?: StudentDiaryRemark } | null;
 
-const dateLabel = (value?: string | null) =>
-  value
-    ? new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-    : '—';
-
 export default function StudentDiaryWorkspace() {
+  const drawerTitleId = useId();
+  const drawerStudentId = useId();
+  const pinHistoryColumns = useMediaQuery('(min-width: 1280px)');
   const permissions = useSelector((state: any) => state.auth.permissions);
   const capabilitiesQuery = useGetMyStudentDiaryCapabilitiesQuery();
   const canSend = capabilitiesQuery.currentData?.canSend === true && hasGrantedPermission(permissions, `${academicPermissions.studentDiary}.Add`);
@@ -365,43 +368,67 @@ export default function StudentDiaryWorkspace() {
 
   const columns = useMemo<IColumn[]>(
     () => [
-      { id: 'incidentDate', label: 'Incident date', minWidth: 135, render: (v, row) => v || dateLabel(row.creationTime) },
-      { id: 'categoryLabel', label: 'Category', minWidth: 150, render: (v) => v || 'Legacy' },
-      { id: 'subjectName', label: 'Subject', minWidth: 125, render: (v) => v || 'Class remark' },
       {
         id: 'text',
         label: 'Remark',
-        minWidth: 240,
-        render: (v, row) => (
-          <Stack spacing={0.5}>
-            <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-              {row.title || v}
-            </Typography>
-            {row.isWithdrawn && <Label color="warning">Withdrawn · replacement posted</Label>}
+        minWidth: 220,
+        rowHeader: true,
+        render: (_value, row) => (
+          <Stack spacing={0.5} sx={{ maxWidth: 240 }}>
+            <TableOverflowText variant="body2" fontWeight={600} lines={2}>
+              {row.title?.trim() || 'Legacy remark'}
+            </TableOverflowText>
+            {row.text?.trim() && row.text.trim() !== row.title?.trim() && (
+              <TableOverflowText variant="body2" color="text.secondary" lines={2}>
+                {row.text}
+              </TableOverflowText>
+            )}
           </Stack>
         ),
       },
-      { id: 'creationTime', label: 'Posted', minWidth: 165, render: (v) => dateLabel(v) },
       {
-        id: 'isAcknowledged',
-        label: 'Parent review',
-        minWidth: 145,
-        render: (_v, row) => (
-          <Label color={row.status === 'Acknowledged' || row.status === 'Replied' ? 'success' : row.status === 'Withdrawn' ? 'default' : row.status === 'Draft' ? 'info' : 'warning'}>{row.status || 'Legacy'}</Label>
-        ),
+        id: 'incidentDate',
+        label: 'Incident date',
+        minWidth: 115,
+        render: (_value, row) =>
+          row.incidentDate ? formatDateOnly(row.incidentDate, 'DD MMM YYYY') : '—',
+      },
+      {
+        id: 'categoryLabel',
+        label: 'Category',
+        minWidth: 130,
+        cellSx: { overflowWrap: 'anywhere' },
+        render: (_value, row) => row.categoryLabel?.trim() || '—',
+      },
+      {
+        id: 'subjectName',
+        label: 'Subject',
+        minWidth: 117,
+        cellSx: { overflowWrap: 'anywhere' },
+        render: (_value, row) =>
+          row.subjectName?.trim() || (row.subjectId ? '—' : 'Class remark'),
+      },
+      {
+        id: 'creationTime',
+        label: 'Created',
+        minWidth: 150,
+        cellSx: { whiteSpace: 'nowrap' },
+        render: (_value, row) => fDateTime(row.creationTime) ?? '—',
       },
       {
         id: 'parentComment',
         label: 'Parent comment',
-        minWidth: 220,
-        render: (v, row) =>
-          v ? (
-            <Stack>
-              <Typography variant="body2" noWrap title={v}>
-                {v}
-              </Typography>
+        minWidth: 175,
+        render: (_value, row) =>
+          row.parentComment?.trim() ? (
+            <Stack spacing={0.5} sx={{ maxWidth: 240 }}>
+              <TableOverflowText variant="body2" lines={2}>
+                {row.parentComment}
+              </TableOverflowText>
               <Typography variant="caption" color="text.secondary">
-                {row.parentCommentByName || 'Parent'} · {dateLabel(row.parentCommentAt)}
+                {[row.parentCommentByName || 'Parent', fDateTime(row.parentCommentAt)]
+                  .filter(Boolean)
+                  .join(' · ')}
               </Typography>
             </Stack>
           ) : (
@@ -411,10 +438,24 @@ export default function StudentDiaryWorkspace() {
           ),
       },
       {
+        id: 'isAcknowledged',
+        label: 'Status',
+        minWidth: 124,
+        sticky: pinHistoryColumns,
+        stickyPosition: 'right',
+        render: (_value, row) => <RemarkStatus status={row.status} />,
+        exportValue: (_value, row) => row.status ?? 'Legacy',
+      },
+      {
         id: 'actions',
         label: 'Actions',
-        minWidth: 125,
-        sticky: true,
+        minWidth: 138,
+        headerAlign: 'right',
+        align: 'right',
+        isFilter: false,
+        isSort: false,
+        excludeFromExport: true,
+        sticky: pinHistoryColumns,
         stickyPosition: 'right',
         render: (_v, row) => {
           const remark = row as unknown as StudentDiaryRemark;
@@ -445,16 +486,22 @@ export default function StudentDiaryWorkspace() {
               id: 'withdraw-remark',
               label: 'Withdraw remark',
               ariaLabel: `Withdraw remark for ${studentName}`,
-              icon: GlobalIcons.cancel,
+              icon: GlobalIcons.newversion,
               color: 'warning.main',
               onClick: () => openEditor('withdraw', remark),
             });
           }
-          return <AdaptiveThreeDotsActions actions={actions} moreLabel={`Actions for ${studentName}`} />;
+          return (
+            <AdaptiveThreeDotsActions
+              actions={actions}
+              moreLabel={`Actions for ${studentName}`}
+              sx={{ justifyContent: 'flex-end' }}
+            />
+          );
         },
       },
     ],
-    [openEditor, canEditOwn, canWithdraw, canSend, publishDraft, sendState.isLoading]
+    [openEditor, canEditOwn, canWithdraw, canSend, pinHistoryColumns, publishDraft, sendState.isLoading]
   );
 
   const closeStudentDiary = () => setStudent(null);
@@ -587,37 +634,52 @@ export default function StudentDiaryWorkspace() {
         anchor="right"
         open={Boolean(student)}
         onClose={closeStudentDiary}
-        PaperProps={{
-          role: 'dialog',
-          'aria-modal': true,
-          'aria-label': student ? `Student Diary for ${student.name}` : 'Student Diary',
-          sx: { width: { xs: '100%', md: '88vw', lg: 1180 }, maxWidth: '100%' },
+        slotProps={{
+          paper: {
+            role: 'dialog',
+            'aria-modal': true,
+            'aria-labelledby': drawerTitleId,
+            'aria-describedby': drawerStudentId,
+            sx: { width: { xs: '100%', sm: 'min(1280px, 96vw)' }, maxWidth: '100%' },
+          },
         }}
       >
         <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           <Stack
-            direction={{ xs: 'column', sm: 'row' }}
+            direction="row"
             spacing={1.5}
-            alignItems={{ sm: 'center' }}
-            justifyContent="space-between"
-            sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider' }}
+            alignItems="flex-start"
+            sx={{
+              px: { xs: 2, sm: 3 },
+              py: 2,
+              borderBottom: 1,
+              borderColor: 'divider',
+              flexShrink: 0,
+            }}
           >
-            <Box>
-              <Typography variant="h6">Student Diary</Typography>
-              <Typography variant="body2" color="text.secondary">
-                {student?.name}
-                {student?.admissionNumber ? ` · ${student.admissionNumber}` : ''}
-                {[student?.standardName, student?.divisionName].filter(Boolean).length
-                  ? ` · ${[student?.standardName, student?.divisionName].filter(Boolean).join(' · ')}`
-                  : ''}
+            <Stack spacing={0.5} sx={{ flex: 1, minWidth: 0 }}>
+              <Stack direction="row" alignItems="center" flexWrap="wrap" spacing={1} useFlexGap>
+                <Typography id={drawerTitleId} component="h2" variant="h6">
+                  Student Diary
+                </Typography>
+                <InfoTooltipIcon
+                  compact
+                  label="About Student Diary"
+                  title="Review this student's remarks and parent replies. Search matches remark descriptions and parent comments. Times use your device's time zone."
+                />
+              </Stack>
+              <Typography
+                id={drawerStudentId}
+                variant="body2"
+                color="text.secondary"
+                sx={{ overflowWrap: 'anywhere' }}
+              >
+                {[student?.name, student?.admissionNumber, student?.standardName, student?.divisionName]
+                  .filter(Boolean)
+                  .join(' · ')}
               </Typography>
-            </Box>
-            <Stack direction="row" justifyContent="flex-end" spacing={1}>
-              <CancelButton
-                buttonText="Close"
-                startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
-                onClick={closeStudentDiary}
-              />
+            </Stack>
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
               {canAdd && (
                 <Button
                   type="button"
@@ -627,9 +689,14 @@ export default function StudentDiaryWorkspace() {
                   startIcon={<Iconify icon={GlobalIcons.addIcon} width={18} />}
                   onClick={() => openEditor('create')}
                 >
-                  Remark
+                  Add remark
                 </Button>
               )}
+              <Tooltip title="Close student diary">
+                <IconButton size="small" aria-label="Close student diary" onClick={closeStudentDiary}>
+                  <Iconify icon={GlobalIcons.cancel} width={20} />
+                </IconButton>
+              </Tooltip>
             </Stack>
           </Stack>
           <Box
@@ -639,22 +706,31 @@ export default function StudentDiaryWorkspace() {
               flex: 1,
               minHeight: 0,
               overflow: 'hidden',
-              p: 1,
+              px: { xs: 2, sm: 3 },
+              py: 2,
             }}
           >
             <CustomizableTable
               tableId="student-diary-remarks-table"
-              wrapperProps={{ sx: { height: 1 } }}
+              wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
               tableContainerProps={{ sx: { height: 1 } }}
               tableTitle={`Remarks · ${student?.name ?? ''}`}
               data={rows}
               columns={columns}
-              handleRowClick={(_row) => setHistoryRemark(_row as unknown as StudentDiaryRemark)}
+              getRowAction={(row) => ({
+                label: `View remark: ${row.title?.trim() || 'Legacy remark'}`,
+                onClick: () => setHistoryRemark(row as StudentDiaryRemark),
+              })}
               isLoading={query.isLoading}
               isRefreshing={query.isFetching && !query.isLoading}
               error={query.error}
               onRetry={() => query.refetch()}
               searchTerm={filter}
+              searchFieldProps={{
+                placeholder: 'Search remarks and comments',
+                inputProps: { 'aria-label': 'Search remarks and comments' },
+              }}
+              exportLabel="Export page"
               noDataText="No remarks have been recorded for this student yet."
               serverSidePagination
               serverSideSearch
@@ -676,21 +752,9 @@ export default function StudentDiaryWorkspace() {
           </Box>
         </Box>
       </Drawer>
-      <Dialog open={Boolean(historyRemark)} onClose={() => setHistoryRemark(null)} fullWidth maxWidth="md">
-        <DialogTitle>{historyRemark?.title || 'Legacy remark'}</DialogTitle>
-        <DialogContent dividers>
-          {historyRemark && <Stack spacing={2}>
-            <Stack direction="row" spacing={1} alignItems="center"><Label color={historyRemark.status === 'Replied' || historyRemark.status === 'Acknowledged' ? 'success' : historyRemark.status === 'Withdrawn' ? 'default' : 'warning'}>{historyRemark.status}</Label><Typography variant="body2" color="text.secondary">{historyRemark.categoryLabel || 'Legacy'} · {dateLabel(historyRemark.incidentDate || historyRemark.creationTime)}</Typography></Stack>
-            {historyRemark.isWithdrawn ? <Alert severity="warning">Withdrawn. {historyRemark.replacementRemarkId ? `Replacement remark: ${historyRemark.replacementRemarkId}` : ''}</Alert> : <Typography sx={{ whiteSpace: 'pre-wrap' }}>{historyRemark.text}</Typography>}
-            <Typography variant="subtitle2">Guardian follow-up</Typography>
-            <Typography variant="body2">{historyRemark.isAcknowledged ? `Acknowledged by ${historyRemark.acknowledgedByName || 'guardian'} · ${dateLabel(historyRemark.acknowledgedAt)}` : historyRemark.status === 'Draft' ? 'Draft · not yet posted to the student and family apps' : 'Awaiting acknowledgment'}</Typography>
-            {historyRemark.parentComment && <Paper variant="outlined" sx={{ p: 1.5 }}><Typography variant="caption" color="text.secondary">{historyRemark.parentCommentByName || 'Guardian'} · {dateLabel(historyRemark.parentCommentAt)}</Typography><Typography>{historyRemark.parentComment}</Typography></Paper>}
-            <Typography variant="subtitle2">History</Typography>
-            {historyRemark.timeline?.length ? historyRemark.timeline.map((item, index) => <Stack key={`${item.action}-${index}`} direction="row" spacing={1.5} alignItems="baseline"><Typography variant="caption" color="text.secondary" sx={{ minWidth: 150 }}>{dateLabel(item.time)}</Typography><Typography variant="body2"><b>{item.action}</b>{item.actorName ? ` · ${item.actorName}` : ''}{item.details ? ` · ${item.details}` : ''}</Typography></Stack>) : <Typography variant="body2" color="text.secondary">No recorded activity yet.</Typography>}
-          </Stack>}
-        </DialogContent>
-        <DialogActions><Button onClick={() => setHistoryRemark(null)}>Close</Button></DialogActions>
-      </Dialog>
+      {historyRemark && (
+        <StudentDiaryRemarkDetails remark={historyRemark} onClose={() => setHistoryRemark(null)} />
+      )}
       <Dialog open={Boolean(editor)} onClose={closeEditor} fullWidth maxWidth="sm">
         <DialogTitle>
           {editor?.mode === 'create'
