@@ -66,6 +66,9 @@ example, a table page normally requires `page-headers.md`, `tables.md`, and
 - Use Formik and Yup for new forms unless the existing owning feature has a more specific current
   pattern that must be preserved.
 - Use `shikshaMitraToast` rather than calling a third-party toast API directly.
+- Show overall API request failures through the shared error toast, including inside upload,
+  review and form dialogs. Preserve drafts and field-level validation. Read the
+  [feedback rules](../shikshamitra-ui-consistency/references/feedback.md) before rendering request errors.
 - Use the shared `api` plus the owning module's RTK Query injection pattern; do not create another
   base API for the same backend.
 - Use theme tokens instead of hardcoded colors and preserve keyboard, focus, and responsive

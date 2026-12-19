@@ -3,6 +3,32 @@ import { it, expect, describe } from 'vitest';
 import { parseApiProblemDetail } from './api-problem-details';
 
 describe('parseApiProblemDetail', () => {
+  it.each([
+    [
+      200,
+      'The server returned an unexpected response. Refresh and check whether your changes were saved before trying again.',
+    ],
+    [401, 'Your session may have expired. Sign in again and retry.'],
+    [413, 'The request exceeds the server size limit. Reduce the size and try again.'],
+    [
+      502,
+      'The server is temporarily unavailable. Refresh and check whether your changes were saved before trying again.',
+    ],
+    [
+      503,
+      'The server is temporarily unavailable. Refresh and check whether your changes were saved before trying again.',
+    ],
+  ])('handles non-JSON HTTP %s without exposing the parser error', (originalStatus, detail) => {
+    expect(
+      parseApiProblemDetail({
+        status: 'PARSING_ERROR',
+        originalStatus,
+        data: '<html lang="en"><body>Server page</body></html>',
+        error: 'SyntaxError: Unexpected token \'<\', "<html lang"... is not valid JSON',
+      })
+    ).toEqual({ detail });
+  });
+
   it('explains an actual duplicate student without treating a shared parent mobile as a duplicate', () => {
     expect(
       parseApiProblemDetail({

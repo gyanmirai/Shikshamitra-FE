@@ -86,8 +86,11 @@ problem.
 - Do not show errors before the user has had a reasonable opportunity to
   interact with the form, unless submission is attempted or the invalid state
   is returned from the server.
-- When a server error cannot be tied to one field, show a clear form-level
-  message near the form actions and explain what the user can do next.
+- Show an overall API request failure (including upload, save, submit, delete,
+  approve or reject) once through the shared error toast. Keep the form open,
+  preserve its draft and allow the existing retry action. Keep field-specific
+  errors beside their fields. Follow the [feedback rules](../../shikshamitra-ui-consistency/references/feedback.md)
+  for persistent prerequisites and explicit module-level exceptions.
 - Error styling must use the system error color and must not rely on color
   alone; include text and an accessible association with the field.
 - Do not show contradictory success and error states at the same time.

@@ -7,6 +7,7 @@ import { createTheme } from 'src/theme/create-theme';
 import { setPermissions } from 'src/redux/auth/authSlice';
 import { ThemeProvider, useColorScheme } from '@mui/material/styles';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { Snackbar } from 'src/components/snackbar';
 import { Box, Stack, Button, Drawer, Typography, CssBaseline } from '@mui/material';
 import { ApplicationDocumentsPanel } from 'src/screens/student/admissions/document-verification/application-documents-panel';
 import {
@@ -71,6 +72,7 @@ if (checklistState) {
 }
 const reviews: unknown[] = [];
 const uploads: string[] = [];
+let uploadAttempts = 0;
 
 async function holdDocumentWrite() {
   if (new URLSearchParams(window.location.search).has('holdWrites')) {
@@ -145,6 +147,13 @@ window.fetch = async (input, init) => {
   if (path.endsWith('/upload')) {
     const body = await request.formData();
     await holdDocumentWrite();
+    uploadAttempts += 1;
+    if (uploadAttempts === 1 && new URLSearchParams(window.location.search).has('uploadHtmlError')) {
+      return new Response('<html lang="en"><body>Service unavailable</body></html>', {
+        status: 503,
+        headers: { 'Content-Type': 'text/html' },
+      });
+    }
     uploads.push((body.get('file') as File).name);
     window.dispatchEvent(new Event('fixture-document-command'));
     return Response.json(summary);
@@ -182,6 +191,7 @@ function Fixture() {
     <Provider store={store}>
       <ThemeProvider theme={createTheme(defaultSettings)} defaultMode="light">
         <CssBaseline />
+        <Snackbar />
         <Drawer
           open
           anchor="right"

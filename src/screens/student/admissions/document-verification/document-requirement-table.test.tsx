@@ -91,7 +91,14 @@ function reviewedSummary(): ApplicationDocumentVerification {
 }
 
 async function openHistory() {
-  await userEvent.click(screen.getByRole('button', { name: 'History for Birth certificate' }));
+  const name = 'History for Birth certificate';
+  const direct = screen.queryByRole('button', { name });
+  if (direct) {
+    await userEvent.click(direct);
+  } else {
+    await userEvent.click(screen.getByRole('button', { name: 'More Actions For Birth certificate' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name }));
+  }
 }
 
 describe('admission document table', { timeout: 15000 }, () => {
@@ -125,8 +132,7 @@ describe('admission document table', { timeout: 15000 }, () => {
       })
     );
     await screen.findByText('Not received');
-    fireEvent.click(screen.getByRole('button', { name: 'More Actions For Birth certificate' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark physical copy received' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mark physical copy received' }));
     const confirm = await screen.findByRole('dialog', { name: 'Mark Physical Copy Received' });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Mark received' }));
     const table = await screen.findByRole('table', { name: 'Document Requirements table' });
@@ -402,10 +408,7 @@ describe('admission document table', { timeout: 15000 }, () => {
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: /^close$/i })
     );
-    await userEvent.click(
-      screen.getByRole('button', { name: 'More Actions For Birth certificate' })
-    );
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Download Birth certificate' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Download Birth certificate' }));
     await waitFor(() => expect(click).toHaveBeenCalledOnce());
     expect(evidenceRequests).toBe(2);
   });

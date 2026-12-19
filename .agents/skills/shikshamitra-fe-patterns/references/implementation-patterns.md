@@ -172,7 +172,7 @@ Table usage:
    edit id — always do all three together so stale values don't leak into the next "Add".
 5. `formik.onSubmit` branches on the edit id to call the create vs update mutation, then on success:
    `shikshaMitraToast.success(...)`, `helpers.resetForm()`, clear edit id, close dialog. On failure:
-   `shikshaMitraToast.error({ message: err?.data?.detail || 'Failed to ...' })`.
+   `shikshaMitraToast.error({ message: parseApiProblemDetail(err).detail })`.
 6. The submit button is a `LoadingButton` wired to the mutation's `isLoading`, and calls
    `formik.handleSubmit(e)` on click (buttons live in `DialogActions`, outside the scrollable
    content, so they can't submit via native form `onSubmit`).
@@ -208,16 +208,21 @@ button.
 
 ```tsx
 import { shikshaMitraToast } from 'src/components/toast';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 
 shikshaMitraToast.success({ message: 'Emergency closure declared successfully' });
-shikshaMitraToast.error({ message: err?.data?.detail || 'Failed to save emergency closure' });
+shikshaMitraToast.error({ message: parseApiProblemDetail(err).detail });
 shikshaMitraToast.warning({ message: '...' });
 shikshaMitraToast.info({ message: '...' });
 shikshaMitraToast.promise(promise, { pending: 'Saving...', success: 'Saved', error: 'Failed' });
 ```
-Always read the error message off the RTK error shape (`err?.data?.detail`) with a fallback
-string — never surface a raw thrown error object. Don't call `sonner`'s `toast` directly in screen
-code; go through this wrapper so styling stays consistent.
+Use `parseApiProblemDetail` from `src/utils/api-problem-details` with an action-specific fallback
+for failed API requests. Keep the original diagnostic response available through the developer's
+Network tools. Show only the user-facing message through the shared toast for overall request
+failures, including upload and document review, preserving the entered values and retry action.
+Use field helpers for field-specific validation and follow the shared feedback rules for explicit
+persistent blockers. Use `StudentFeedback presentation="toast"` when rendering request feedback
+in Student components. The shared wrapper owns toast styling and behavior.
 
 ## 7. Forms — Formik + Yup
 
@@ -244,7 +249,8 @@ const formik = useFormik({
       helpers.resetForm();
       addDialog.onFalse();
     } catch (err: any) {
-      shikshaMitraToast.error({ message: err?.data?.detail || 'Failed to save' });
+      const { detail } = parseApiProblemDetail(err);
+      shikshaMitraToast.error({ message: detail === 'Something went wrong' ? 'Failed to save. Try again.' : detail });
     }
   },
 });

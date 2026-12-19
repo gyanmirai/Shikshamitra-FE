@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
 import userEvent from '@testing-library/user-event';
 import { screen, within, waitFor, fireEvent } from '@testing-library/react';
+import { expectStudentErrorToast } from 'src/test/student-toast-test-fixture';
 import {
   documentSummary,
   documentStagePath,
@@ -180,10 +181,52 @@ it('retains the chosen file and notes after an upload failure and allows retry',
   });
   await userEvent.type(dialog.getByLabelText('Notes'), 'Retain this note');
   await userEvent.click(dialog.getByRole('button', { name: 'Upload Document' }));
-  expect(await dialog.findByText('Upload unavailable. Please retry.')).toBeVisible();
+  await expectStudentErrorToast('Upload unavailable. Please retry.');
+  expect(dialog.queryByText('Upload unavailable. Please retry.')).not.toBeInTheDocument();
   expect(dialog.getByText('retry.pdf')).toBeVisible();
   expect(dialog.getByLabelText('Notes')).toHaveValue('Retain this note');
   expect(dialog.queryByRole('status', { name: 'Uploading document…' })).not.toBeInTheDocument();
+  await userEvent.click(dialog.getByRole('button', { name: 'Upload Document' }));
+  await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+  expect(uploads).toBe(2);
+}, 15000);
+
+it('handles an HTML gateway response during upload and retains the file for recovery', async () => {
+  let uploads = 0;
+  mswServer.use(
+    http.post(`${documentStagePath}/requirements/BIRTH_CERTIFICATE/upload`, () => {
+      uploads += 1;
+      return uploads === 1
+        ? HttpResponse.html('<html lang="en"><body>Service unavailable</body></html>', {
+            status: 503,
+          })
+        : HttpResponse.json(documentSummary);
+    })
+  );
+  const onSuccess = vi.fn();
+  renderDocumentUi(
+    <DocumentActionDialog
+      action="upload"
+      summary={documentSummary}
+      requirement={documentSummary.requirements[0]}
+      onClose={vi.fn()}
+      onSuccess={onSuccess}
+    />
+  );
+  const dialog = within(screen.getByRole('dialog'));
+  fireEvent.change(dialog.getByRole('group', { name: 'Document' }).querySelector('input')!, {
+    target: { files: [new File(['pdf'], 'qa-retry.pdf', { type: 'application/pdf' })] },
+  });
+  await userEvent.type(dialog.getByLabelText('Notes'), 'QA upload');
+  await userEvent.click(dialog.getByRole('button', { name: 'Upload Document' }));
+  const message =
+    'The server is temporarily unavailable. Refresh and check whether your changes were saved before trying again.';
+  await expectStudentErrorToast(message);
+  expect(dialog.queryByText(message)).not.toBeInTheDocument();
+  expect(dialog.queryByText(/SyntaxError|Unexpected token|<html/i)).not.toBeInTheDocument();
+  expect(dialog.getByText('qa-retry.pdf')).toBeVisible();
+  expect(dialog.getByLabelText('Notes')).toHaveValue('QA upload');
+  expect(onSuccess).not.toHaveBeenCalled();
   await userEvent.click(dialog.getByRole('button', { name: 'Upload Document' }));
   await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
   expect(uploads).toBe(2);

@@ -9,7 +9,7 @@ directly in feature screens or create feature-specific notification styles.
 | Situation | Presentation |
 | --- | --- |
 | Brief result after a completed action | Shared success/info toast; identify the outcome or record where useful |
-| Save, Submit, or Finish request rejected and the form stays open for retry | One shared error toast for the overall request. Keep the draft and the existing retry action. Use the field helper for a server error that maps to a field. |
+| Save, Submit, Finish, Upload, Approve, Reject, Delete or other API mutation rejected | One shared error toast for the overall request. Keep the draft and the existing retry action. Use the field helper for a server error that maps to a field. |
 | Field validation | Associated field error and helper; retain entered values |
 | Blocking prerequisite, failed region, or persistent recovery task | MUI Alert inside the affected region, visible explanation and an actual recovery action |
 | One consequential decision before acting | [ConfirmDialog](confirmations.md), with the named outcome and safe alternative |
@@ -34,6 +34,15 @@ Use polite status announcements for refreshed summaries and retain alert announc
   successful save. Keep a durable inline error when an unresolved problem must remain visible.
 - Do not announce one failed request through repeated field, inline, and toast messages. Prefer
   the owning field/region for actionable detail and one concise overall result when needed.
+- For Student API request failures, use `shikshaMitraToast.error` or `StudentFeedback` with
+  `presentation="toast"`. This applies inside dialogs, drawers, steppers and page workspaces.
+  `presentation="persistent"` also renders inline content, so reserve it for genuine persistent
+  prerequisites or recovery states. A rejected upload or review request uses the shared toast
+  and retains its file, notes and existing action controls.
+- Use `parseApiProblemDetail` to translate API failures into readable text. Handle transport and
+  non-JSON responses through the shared parser so HTML, `PARSING_ERROR`, `SyntaxError`, stack
+  traces and raw response bodies never appear in staff feedback. Test failure feedback by
+  asserting the toast, absence of a duplicate inline message, retained values and successful retry.
 - For drawer and stepper saves, use the toast for an overall rejection even when the server calls it
   a validation error. Reserve a step-level banner for a prerequisite or recovery state that needs
   to remain visible. Check that a rejected save preserves the current step and values and can be retried.

@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
 import userEvent from '@testing-library/user-event';
 import { act, screen, within, waitFor } from '@testing-library/react';
+import { expectStudentErrorToast } from 'src/test/student-toast-test-fixture';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import {
   documentPath,
@@ -41,9 +42,9 @@ it('retains reviewer notes after a conflict and preserves the underlying dirty a
   const dialog = within(screen.getByRole('dialog'));
   await userEvent.type(dialog.getByLabelText(/^Rejection Reason/), 'Replace the blurred scan');
   await userEvent.click(dialog.getByRole('button', { name: 'Request Replacement' }));
-  expect(
-    await dialog.findByText('The application changed. Reopen this document before reviewing it.')
-  ).toBeInTheDocument();
+  const message = 'The application changed. Reopen this document before reviewing it.';
+  await expectStudentErrorToast(message);
+  expect(dialog.queryByText(message)).not.toBeInTheDocument();
   expect(dialog.getByLabelText(/^Rejection Reason/)).toHaveValue('Replace the blurred scan');
   expect(close).not.toHaveBeenCalled();
   vi.stubGlobal(
