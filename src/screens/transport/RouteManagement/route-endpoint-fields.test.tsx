@@ -30,7 +30,7 @@ function EndpointForm() {
     }),
     onSubmit: vi.fn(),
   });
-  return <RouteEndpointFields form={form} academicMediumId="medium-1" />;
+  return <RouteEndpointFields form={form} academicYearId="year-1" />;
 }
 
 beforeEach(() => schoolGate.mockReset());
@@ -73,7 +73,7 @@ it('keeps one school checkbox checked per direction and restores the replaced cu
     'School bus gate'
   );
   expect(screen.getByRole('textbox', { name: 'Drop end point' })).toHaveValue('School bus gate');
-  expect(schoolGate).toHaveBeenCalledWith({ tenantId: 'tenant-1', academicMediumId: 'medium-1' });
+  expect(schoolGate).toHaveBeenCalledWith({ tenantId: 'tenant-1', academicYearId: 'year-1' });
 });
 
 it('shows how to continue when a school gate is missing and keeps the selected stop', async () => {

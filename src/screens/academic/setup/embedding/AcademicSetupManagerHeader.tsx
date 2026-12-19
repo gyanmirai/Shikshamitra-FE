@@ -6,6 +6,8 @@ import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 
 import { useAcademicSetupEmbedding } from './AcademicSetupEmbeddingProvider';
@@ -25,7 +27,8 @@ export function AcademicSetupManagerHeader(props: CustomBreadcrumbsProps) {
     >
       {isBack && (
         <>
-          <Button size="small" variant="outlined" color="inherit" onClick={onBack}>
+          <Button size="small" variant="outlined" color="inherit" onClick={onBack}
+            startIcon={<Iconify icon={GlobalIcons.back} width={18} />}>
             Back to settings
           </Button>
           <Typography variant="subtitle1" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>

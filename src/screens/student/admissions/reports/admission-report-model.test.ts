@@ -59,7 +59,7 @@ describe('admission report requests', () => {
     expect(
       readReportHistoryState(
         new URLSearchParams(
-          'view=picker&type=Documents&search=ready&page=2&size=50&sort=expiresAt&direction=asc'
+          'view=picker&type=Documents&search=ready&page=2&size=50&sort=creationTime&direction=asc'
         )
       )
     ).toEqual({
@@ -67,8 +67,11 @@ describe('admission report requests', () => {
       search: 'ready',
       page: 2,
       pageSize: 50,
-      sorts: [{ column: 'expiresAt', direction: 'asc' }],
+      sorts: [{ column: 'creationTime', direction: 'asc' }],
     });
+  });
+  it('ignores old history sorts for removed columns', () => {
+    expect(readReportHistoryState(new URLSearchParams('sort=expiresAt')).sorts).toEqual([]);
   });
 
   it('permits an overview workbook with current queue counts and no dated activity', () => {

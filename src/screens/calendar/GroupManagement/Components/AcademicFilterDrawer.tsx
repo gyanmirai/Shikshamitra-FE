@@ -5,6 +5,7 @@ import { Stack, Drawer, Tooltip, IconButton, Typography } from '@mui/material';
 import { GlobalIcons } from 'src/utils/icons';
 
 import { Iconify } from 'src/components/iconify';
+import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 
 import AcademicTreeView from './AcademicTreeView';
 
@@ -49,6 +50,9 @@ export interface AcademicFilterDrawerProps {
     divisions: string[];
   } | null;
   fullAcademicTree?: TreeNodeData[];
+  isLoading?: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
 }
 
 const AcademicFilterDrawer: React.FC<AcademicFilterDrawerProps> = ({
@@ -59,6 +63,9 @@ const AcademicFilterDrawer: React.FC<AcademicFilterDrawerProps> = ({
   initialSelectedNodes,
   academicRules,
   fullAcademicTree,
+  isLoading,
+  isError,
+  onRetry,
 }) => {
   const titleId = useId();
 
@@ -94,9 +101,16 @@ const AcademicFilterDrawer: React.FC<AcademicFilterDrawerProps> = ({
           borderColor: 'divider',
         }}
       >
-        <Typography id={titleId} component="h2" variant="h6">
-          Academic Filters
-        </Typography>
+        <Stack direction="row" alignItems="center" spacing={0.5} sx={{ flex: 1, minWidth: 0 }}>
+          <Typography id={titleId} component="h2" variant="h6">
+            Academic Filters
+          </Typography>
+          <InfoTooltipIcon
+            compact
+            label="Academic filters information"
+            title="Choose the boards, mediums, stages, classes or divisions to include. Selecting a parent includes its divisions. Apply saves your selection to the group."
+          />
+        </Stack>
         <Tooltip title="Close Academic Filters">
           <IconButton
             onClick={onClose}
@@ -114,6 +128,9 @@ const AcademicFilterDrawer: React.FC<AcademicFilterDrawerProps> = ({
         initialSelectedNodes={initialSelectedNodes}
         academicRules={academicRules}
         transformedData={fullAcademicTree}
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={onRetry}
       />
     </Drawer>
   );

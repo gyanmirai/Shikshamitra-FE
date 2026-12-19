@@ -40,8 +40,10 @@ A report workspace may contain:
   [page-headers.md](page-headers.md).
 - Keep report history in the standard table region governed by
   [tables.md](tables.md).
-- Do not show a report-history table before explaining the active scope when
-  that scope materially affects the result.
+- The global academic selector identifies the active academic year, board and medium where
+  applicable. Never repeat that context as standalone text, a badge, or a summary row above a
+  report-history table. Keep independent scope filters in their actual controls and disclose a
+  saved report's scope when reviewing that report.
 - Avoid summary cards that repeat the same status and count shown in the table.
 
 ## 3. Naming and copy conventions
@@ -49,15 +51,19 @@ A report workspace may contain:
 - Use sentence case for report types, buttons, statuses, and helper text.
 - Use clear report names such as `Teachers for all classes` or `Class 8
   timetable`, not internal endpoint or job names.
-- Use consistent field names: `Report type`, `Format`, `Status`, `File name`,
-  `Created`, `Completed`, `Expires`, and `Actions`.
+- Use consistent history column names: `Report type`, `File name`, `Created`, `Rows`, and `Actions`.
 - Use `Generate report`, `Generate report with AI`, `Download`, `Retry`,
   `Cancel generation`, and `Delete report` only when those actions are valid.
 - Do not use `Generate with AI` without identifying what will be generated and
   which data will be used.
 - Use `Report ready` instead of vague text such as `Done`.
 - File names should be readable, stable, and include the report purpose and
-  relevant scope. Do not expose internal identifiers as the primary filename.
+  relevant scope or creation date, with the actual file extension visible. Keep the server file
+  identity for authorized downloads; do not present raw job IDs or compact timestamp strings as
+  the primary visible name.
+- Use `DD-MM-YYYY` for calendar dates and `h:mm A` for time values in displayed report columns,
+  history and newly generated files. Keep timestamps, calendar-day semantics, sorting and API
+  payloads unchanged.
 
 ## 4. Report lifecycle states
 
@@ -81,6 +87,13 @@ A report workspace may contain:
 
 - The request form must expose required scope and format fields before the
   primary action becomes enabled.
+- Keep `Preview` and `Queue export` in a bottom action area that stays visible while the
+  report configuration content scrolls. Reuse `ReportConfigurationBody` and
+  `ReportConfigurationFooter` with the Common Report picker and wrap the controls on narrow screens.
+- Use the same shared report preview drawer, preview table, pagination, and footer actions for
+  Student and Transport. The report table scrolls within the drawer between its header and footer.
+  Keep selected report scope accessible from the header information control and avoid repeating
+  academic context in a separate text band above the preview table.
 - Show a concise summary before starting a long or expensive report:
   `Generate PDF for all Class 8 divisions for September 2026?`
 - Validate that the user has permission to access the selected data.
@@ -106,23 +119,21 @@ A report workspace may contain:
 
 ## 7. Generated report table
 
-Recommended columns are:
+The standard generated-report history has five columns, in order:
 
 - Report type.
-- Format.
-- Status.
 - File name.
 - Created.
-- Completed.
-- Expires.
+- Rows.
 - Actions.
 
-- Keep only columns needed to identify, assess, or act on a report.
-- Keep status and actions sticky on wide tables according to
-  [tables.md](tables.md).
+- Show actionable lifecycle status in the file-name cell. Preserve queued, generating, failed,
+  cancelled, expired and unavailable feedback without adding a separate Status column.
+- Use the sticky right-side Actions column and the existing shared adaptive row actions according
+  to [tables.md](tables.md). View and Download use `GlobalIcons.eye` and `GlobalIcons.download`.
+  A real keyboard-accessible row link/button may replace a redundant View icon.
 - Do not show a large unused action area when only one action is available.
-- Use a compact file-format label such as `PDF` or `CSV`; do not repeat the
-  full format name in every cell.
+- The filename extension identifies the format. Do not add duplicate metadata columns.
 - Long filenames must truncate safely and expose the complete name on focus or
   in a detail view.
 

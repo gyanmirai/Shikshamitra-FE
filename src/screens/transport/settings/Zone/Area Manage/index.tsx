@@ -31,21 +31,21 @@ const permission = transportPermissions.settings.zoneAreaConfiguration;
 const emptyZones: IZoneArea[] = [];
 
 export default function ZoneAreaSettingScreen() {
-  const mediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
-  return <ZoneAreaWorkspace key={mediumId ?? ''} mediumId={mediumId} />;
+  const yearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
+  return <ZoneAreaWorkspace key={yearId ?? ''} yearId={yearId} />;
 }
 
-function ZoneAreaWorkspace({ mediumId: academicMediumId }: { mediumId?: string }) {
+function ZoneAreaWorkspace({ yearId: academicYearId }: { yearId?: string }) {
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canWrite = hasGrantedPermission(permissions, `${permission}.Add`);
   const canDelete = hasGrantedPermission(permissions, `${permission}.Delete`);
   const [editor, setEditor] = useState<{ row?: IZoneArea } | null>(null);
   const [deleteRow, setDeleteRow] = useState<IZoneArea | null>(null);
-  const query = useGetZoneAreaOptionsQuery(academicMediumId ? { academicMediumId } : skipToken);
+  const query = useGetZoneAreaOptionsQuery(academicYearId ? { academicYearId } : skipToken);
   const rows: IZoneArea[] = query.currentData ?? emptyZones;
   const [removeZone] = useDeleteZoneAreaOptionsMutation();
   const { confirmWithUndo } = useConfirmWithUndo<IZoneArea>();
-  const onAdd = canWrite && academicMediumId ? () => setEditor({}) : undefined;
+  const onAdd = canWrite && academicYearId ? () => setEditor({}) : undefined;
 
   const addButton = onAdd && (
     <Button
@@ -61,9 +61,9 @@ function ZoneAreaWorkspace({ mediumId: academicMediumId }: { mediumId?: string }
   );
 
   const confirmDelete = () => {
-    if (!canDelete || !academicMediumId || !deleteRow) return;
+    if (!canDelete || !academicYearId || !deleteRow) return;
     const row = deleteRow;
-    const scope = { academicMediumId };
+    const scope = { academicYearId };
     confirmWithUndo({
       item: row,
       message: `${row.name || row.zoneName} removed.`,
@@ -120,7 +120,7 @@ function ZoneAreaWorkspace({ mediumId: academicMediumId }: { mediumId?: string }
         action={addButton}
       />
 
-      {academicMediumId ? (
+      {academicYearId ? (
         <ZoneAreaTable
           rows={rows}
           loading={query.isFetching && !query.currentData}
@@ -133,13 +133,13 @@ function ZoneAreaWorkspace({ mediumId: academicMediumId }: { mediumId?: string }
         />
       ) : (
         <Alert severity="info">
-          Select an academic medium in the top bar to manage zones and areas.
+          Select an academic year in the top bar to manage zones and areas.
         </Alert>
       )}
 
-      {editor && academicMediumId && canWrite && (
+      {editor && academicYearId && canWrite && (
         <ZoneAreaForm
-          academicMediumId={academicMediumId}
+          academicYearId={academicYearId}
           editData={editor.row}
           onClose={() => setEditor(null)}
         />

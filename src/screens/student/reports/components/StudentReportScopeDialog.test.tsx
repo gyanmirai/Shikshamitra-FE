@@ -62,7 +62,7 @@ describe('Saved Birthday report scope', () => {
 
     expect(mocks.birthdayOptions).toHaveBeenCalledWith({ academicYearId: 'saved-year' }, { skip: false });
     expect(mocks.directoryOptions).toHaveBeenCalledWith({ academicYearId: 'saved-year' }, { skip: true });
-    expect(screen.getByText('31/12/2026 – 07/01/2027')).toBeVisible();
+    expect(screen.getByText('31-12-2026 – 07-01-2027')).toBeVisible();
     expect(screen.getByText('Division A')).toBeVisible();
   });
 
@@ -72,7 +72,7 @@ describe('Saved Birthday report scope', () => {
 
     expect(mocks.birthdayOptions).toHaveBeenCalledWith({ academicYearId: 'saved-year' }, { skip: true });
     expect(mocks.directoryOptions).toHaveBeenCalledWith({ academicYearId: 'saved-year' }, { skip: true });
-    expect(screen.getByText('31/12/2026 – 07/01/2027')).toBeVisible();
+    expect(screen.getByText('31-12-2026 – 07-01-2027')).toBeVisible();
     expect(screen.queryByText('Division A')).not.toBeInTheDocument();
   });
 });

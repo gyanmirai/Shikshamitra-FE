@@ -7,6 +7,8 @@ import { defaultSettings } from 'src/components/settings/config-settings';
 import ManualAttendance from './index';
 
 const captured = vi.hoisted(() => ({
+  actions: ['View', 'Add', 'Delete'],
+  params: 'date=2026-10-24',
   table: {} as any,
   query: {} as any,
   exportQuery: {} as any,
@@ -28,11 +30,19 @@ const captured = vi.hoisted(() => ({
 }));
 vi.mock('react-redux', () => ({
   useSelector: (selector: any) =>
-    selector({ globalState: { currentYear: { startDate: '2026-04-01', endDate: '2027-03-31' } } }),
+    selector({
+      auth: {
+        permissions: captured.actions.map((action) => ({
+          name: `HR.AttendanceAndLeave.MarkAttendance.${action}`,
+          isGranted: true,
+        })),
+      },
+      globalState: { currentYear: { startDate: '2026-04-01', endDate: '2027-03-31' } },
+    }),
   useDispatch: () => captured.dispatch,
 }));
 vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams('date=2026-10-24'),
+  useSearchParams: () => new URLSearchParams(captured.params),
 }));
 vi.mock('src/redux/customQueryAndMutation', () => ({
   default: ({ type, params }: any) => {
@@ -102,6 +112,47 @@ const show = () =>
   );
 
 describe('manual attendance endpoint-owned table filters', () => {
+  it.each([
+    [['View'], false, false],
+    [['View', 'Add'], true, false],
+    [['View', 'Delete'], false, true],
+    [['View', 'Add', 'Delete'], true, true],
+  ] as const)('checks independent actions for %j', (actions, mark, lock) => {
+    captured.actions = [...actions];
+    try {
+      show();
+      expect(Boolean(screen.queryByRole('button', { name: 'Mark SYN-1 Absent' }))).toBe(mark);
+      expect(Boolean(screen.queryByRole('button', { name: 'Save' }))).toBe(mark);
+      expect(Boolean(screen.queryByRole('button', { name: 'Lock' }))).toBe(lock);
+    } finally {
+      captured.actions = ['View', 'Add', 'Delete'];
+    }
+  });
+  it('loads the school date and permits marking at the IST day boundary', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-23T20:00:00Z'));
+    captured.params = '';
+    try {
+      show();
+      expect(captured.query.attendanceDate).toBe('2026-10-24');
+      expect(screen.getByRole('button', { name: 'Mark SYN-1 Absent' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Lock' })).toBeEnabled();
+    } finally {
+      captured.params = 'date=2026-10-24';
+      vi.useRealTimers();
+    }
+  });
+  it('blocks new locks for future days even when a day response is available', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-23T17:00:00Z'));
+    try {
+      show();
+      expect(screen.getByRole('button', { name: 'Lock' })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: 'Mark SYN-1 Absent' })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('applies group/department before pagination and uses identical full-export predicates', () => {
     show();
     act(() => captured.table.onServerPagination(3, 50));

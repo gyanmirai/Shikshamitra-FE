@@ -34,7 +34,7 @@ export function StopEditorDrawer({
   onSaved?: (saved: IStopData) => void;
 }) {
   const [loadingLocation, setLoadingLocation] = useState(false);
-  const [zoneEditorMedium, setZoneEditorMedium] = useState<string>();
+  const [zoneEditorYear, setZoneEditorYear] = useState<string>();
   const tenantId = useSelector((state: RootState) => state.auth.sessionContext?.tenantId);
   const canAddZone = useSelector((state: RootState) =>
     hasGrantedPermission(
@@ -42,7 +42,7 @@ export function StopEditorDrawer({
       `${transportPermissions.settings.zoneAreaConfiguration}.Add`
     )
   );
-  const { form, mediumId, zones, pricing, pricingBlocked } = useStopEditor({
+  const { form, yearId, zones, pricing, pricingBlocked } = useStopEditor({
     stop,
     stopName,
     googlePlaceId,
@@ -54,8 +54,8 @@ export function StopEditorDrawer({
     },
   });
   const schoolOrigin = useGetStopSchoolOriginQuery(
-    googleSearch && googleStopMapsConfigured && mediumId && tenantId
-      ? { academicMediumId: mediumId, tenantId }
+    googleSearch && googleStopMapsConfigured && yearId && tenantId
+      ? { academicYearId: yearId, tenantId }
       : skipToken
   );
 
@@ -67,7 +67,7 @@ export function StopEditorDrawer({
         dirty={form.dirty}
         busy={form.isSubmitting}
         wide={googleSearch}
-        submitDisabled={!mediumId || loadingLocation || pricingBlocked}
+        submitDisabled={!yearId || loadingLocation || pricingBlocked}
         onClose={onClose}
         onSubmit={(event) => {
           if (loadingLocation || pricingBlocked) {
@@ -81,9 +81,7 @@ export function StopEditorDrawer({
           formik={form}
           zones={zones}
           onAddZone={
-            canAddZone && mediumId && !form.isSubmitting
-              ? () => setZoneEditorMedium(mediumId)
-              : undefined
+            canAddZone && yearId && !form.isSubmitting ? () => setZoneEditorYear(yearId) : undefined
           }
           previewLocation
           googleLocation={
@@ -98,14 +96,14 @@ export function StopEditorDrawer({
               : undefined
           }
         />
-        {mediumId && (
+        {yearId && (
           <StopFareSection form={form} pricing={pricing} locationLoading={loadingLocation} />
         )}
       </TransportFormDrawer>
-      {canAddZone && zoneEditorMedium && zoneEditorMedium === mediumId && (
+      {canAddZone && zoneEditorYear && zoneEditorYear === yearId && (
         <ZoneAreaForm
-          academicMediumId={zoneEditorMedium}
-          onClose={() => setZoneEditorMedium(undefined)}
+          academicYearId={zoneEditorYear}
+          onClose={() => setZoneEditorYear(undefined)}
         />
       )}
     </>

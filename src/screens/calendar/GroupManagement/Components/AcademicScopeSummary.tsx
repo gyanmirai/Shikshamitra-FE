@@ -54,7 +54,7 @@ export function AcademicScopeSummary({
           size="small"
           variant="outlined"
           label={
-            <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
               <span>{label}</span>
               {onRemove && (
                 <Tooltip title="Remove academic selection">
@@ -74,7 +74,7 @@ export function AcademicScopeSummary({
             maxWidth: '100%',
             height: 'auto',
             py: 0.5,
-            '& .MuiChip-label': { whiteSpace: 'normal' },
+            '& .MuiChip-label': { whiteSpace: 'normal', overflowWrap: 'anywhere' },
           }}
         />
       ))}

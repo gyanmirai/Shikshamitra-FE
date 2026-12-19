@@ -10,9 +10,10 @@ interface Props {
   data: GuidedManualEditorData;
   roomId: string;
   onSwitchRoom: (roomId: string) => void;
+  onPreview?: () => void;
 }
 
-export function SeatingClassroomPreviewCanvas({ data, roomId, onSwitchRoom }: Props) {
+export function SeatingClassroomPreviewCanvas({ data, roomId, onSwitchRoom, onPreview }: Props) {
   return (
     <DndContext>
       <GuidedClassroomPanel
@@ -21,6 +22,8 @@ export function SeatingClassroomPreviewCanvas({ data, roomId, onSwitchRoom }: Pr
         students={data.students}
         activeRoomId={roomId}
         isReadOnly
+        presentation="studio"
+        onPreview={onPreview}
         hideRoomSwitcher
         readOnlyDescription="Automatic seating preview is read-only. Change rooms or allocation rules to update the proposal."
         onSwitchRoom={onSwitchRoom}

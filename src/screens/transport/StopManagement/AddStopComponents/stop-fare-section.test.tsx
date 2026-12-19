@@ -3,7 +3,7 @@ import type { StopPricingContext } from 'src/redux/transport/vehicle-management/
 import { it, vi, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { screen, waitFor } from '@testing-library/react';
-import { renderWithProviders } from 'src/test/test-utils';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 
 import { useStopEditor } from './use-stop-editor';
 import { StopFareSection } from './stop-fare-section';
@@ -83,7 +83,7 @@ beforeEach(() => {
 
 it('requires the configured period fare and saves one amount for the stop', async () => {
   const user = userEvent.setup();
-  renderWithProviders(<FareForm />);
+  renderWithTransportYear(<FareForm />);
   const submit = screen.getByRole('button', { name: 'Submit' });
   const fare = screen.getByRole('textbox', { name: /monthly fare/i });
   expect(fare).toBeDisabled();
@@ -114,7 +114,7 @@ it.each(['Quarterly', 'Yearly'] as const)(
   async (feePeriod) => {
     const user = userEvent.setup();
     api.context.mockReturnValue({ currentData: { ...priceContext, feePeriod, stopFare: 0 } });
-    renderWithProviders(<FareForm stop={savedStop} />);
+    renderWithTransportYear(<FareForm stop={savedStop} />);
     expect(screen.getByRole('textbox', { name: new RegExp(`${feePeriod} fare`, 'i') })).toHaveValue(
       '₹ 0'
     );
@@ -127,7 +127,7 @@ it.each(['Quarterly', 'Yearly'] as const)(
 it('offers retry on pricing errors and hides the fare for other models', async () => {
   const user = userEvent.setup();
   api.context.mockReturnValue({ isError: true, refetch: api.refetch });
-  const view = renderWithProviders(<FareForm />);
+  const view = renderWithTransportYear(<FareForm />);
   expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
   await user.click(screen.getByRole('button', { name: 'Retry' }));
   expect(api.refetch).toHaveBeenCalledOnce();
@@ -141,7 +141,7 @@ it('offers retry on pricing errors and hides the fare for other models', async (
 it('lets staff save an existing stop when the pricing query is unavailable', async () => {
   const user = userEvent.setup();
   api.context.mockReturnValue({ isError: true, refetch: api.refetch });
-  renderWithProviders(<FareForm stop={savedStop} />);
+  renderWithTransportYear(<FareForm stop={savedStop} />);
   await user.click(screen.getByRole('button', { name: 'Submit' }));
   await waitFor(() => expect(api.update).toHaveBeenCalledOnce());
   expect(api.update.mock.calls[0][0].body).not.toHaveProperty('stopFare');

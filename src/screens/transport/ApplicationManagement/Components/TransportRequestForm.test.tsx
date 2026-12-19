@@ -2,7 +2,7 @@ import { it, vi, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { renderWithProviders } from 'src/test/test-utils';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { TransportStatus } from 'src/enums/trasnport-status';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { defaultSettings } from 'src/components/settings/config-settings';
@@ -101,11 +101,11 @@ function renderRequest(
   canAttachStop = false
 ) {
   const onClose = vi.fn();
-  renderWithProviders(
+  renderWithTransportYear(
     <LocalizationProvider dateAdapter={AdapterDayjs}>
       <ThemeProvider theme={createTheme(defaultSettings)}>
         <TransportRequestForm
-          academicMediumId="medium-1"
+          academicYearId="year-1"
           request={record ?? undefined}
           canAddStop={false}
           canAttachStop={canAttachStop}
@@ -237,7 +237,7 @@ it('searches only students and keeps the request fields in the drawer', async ()
   );
   expect(mutations.searchMembers).toHaveBeenLastCalledWith(
     {
-      academicMediumId: 'medium-1',
+      academicYearId: 'year-1',
       memberType: 0,
       search: 'Aarav',
       pageNumber: 1,
@@ -264,7 +264,7 @@ it('searches only students and keeps the request fields in the drawer', async ()
 
   await waitFor(() =>
     expect(mutations.create).toHaveBeenCalledExactlyOnceWith({
-      academicMediumId: 'medium-1',
+      academicYearId: 'year-1',
       body: expect.objectContaining({
         memberType: 0,
         studentId: 'student-1',
@@ -326,7 +326,7 @@ it('confirms only the effective date and fare before approving with both stops',
   await user.click(within(reopened).getByRole('button', { name: 'Approve request' }));
   expect(mutations.changeStatus).toHaveBeenCalledExactlyOnceWith({
     applicationId: request.id,
-    academicMediumId: 'medium-1',
+    academicYearId: 'year-1',
     body: {
       status: TransportStatus.Approve,
       routeId: 'route-1',
@@ -444,7 +444,7 @@ it('validates missing stops for approval and saves an unmatched request on hold 
   await user.click(within(dialog).getByRole('button', { name: 'Put on hold' }));
   expect(mutations.edit).toHaveBeenCalledWith({
     applicationId: request.id,
-    academicMediumId: 'medium-1',
+    academicYearId: 'year-1',
     body: expect.objectContaining({
       initialStatus: TransportStatus.Hold,
       remarks: 'Waiting for a stop',

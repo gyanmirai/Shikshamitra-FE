@@ -13,29 +13,30 @@ import type {
 } from 'src/redux/transport/attendance-api';
 
 import dayjs from 'dayjs';
-import Link from 'next/link';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useSearchParams } from 'next/navigation';
 import { useDispatch, useSelector } from 'react-redux';
-import { CustomTabs } from 'src/components/custom-tabs';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
+import CustomTooltip from 'src/components/custom-tooltip';
 import { EmptyContent } from 'src/components/empty-content';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
+import { formatWallClockTime } from 'src/utils/time-of-day';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { useRef, useState, Suspense, useCallback } from 'react';
 import { FormSectionHeader } from 'src/components/form-section-card';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { useRef, useState, Suspense, useEffect, useCallback } from 'react';
 import { transportPaths, transportAttendancePermissions } from 'src/constants/transport-menu';
+import { useStaffSessionOwner } from 'src/screens/hr/staff-self-service/use-staff-session-owner';
 import {
   Box,
-  Tab,
   Card,
   Alert,
   Stack,
   Button,
+  Divider,
   Skeleton,
   Typography,
   ListItemText,
@@ -44,12 +45,13 @@ import {
 import {
   attendanceApi,
   useGetAttendanceDayQuery,
+  useGetAttendanceYearsQuery,
   useGetAttendanceTripQuery,
   useUpdateAttendanceTripMutation,
 } from 'src/redux/transport/attendance-api';
 
 import AttendanceRoster from './attendance-roster';
-import { AttendanceReviewDrawer, AttendanceExceptionDialog } from './attendance-dialogs';
+import { AttendanceExceptionDialog, AttendanceCompletionDialog } from './attendance-dialogs';
 import {
   attendanceTime,
   attendanceError,
@@ -57,10 +59,11 @@ import {
   attendanceTripLabels,
 } from './attendance-model';
 
-const attendanceTabs = [
-  { value: 'live', label: 'Live attendance', icon: GlobalIcons.prerequisites },
-  { value: 'history', label: 'Trip history', icon: GlobalIcons.history },
-] as const;
+const refreshAttendance = {
+  refetchOnFocus: true,
+  refetchOnReconnect: true,
+  refetchOnMountOrArgChange: true,
+};
 const directionOptions = [
   { value: 'Pickup', label: 'Pickup' },
   { value: 'Drop', label: 'Drop-off' },
@@ -98,81 +101,171 @@ function AttendanceHeading() {
 }
 
 function Screen() {
-  const history = useSearchParams().get('view') === 'history';
-  const academicMediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
+  const params = useSearchParams();
+  const owner = useStaffSessionOwner();
+  const requestedDate = params.get('date');
+  const initialDate =
+    requestedDate &&
+    /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) &&
+    dayjs(requestedDate).format('YYYY-MM-DD') === requestedDate
+      ? requestedDate
+      : undefined;
+  const initialTripId = params.get('tripId') ?? '';
+  const directionParam = params.get('direction');
+  const initialDirection =
+    directionParam === 'Drop' || directionParam === 'Pickup' ? directionParam : undefined;
   const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
   const writable = useSelector((state: RootState) =>
     hasGrantedPermission(state.auth.permissions, transportAttendancePermissions.write)
   );
-  const scope =
-    academicMediumId && academicYearId ? { academicMediumId, academicYearId } : undefined;
+  const years = useGetAttendanceYearsQuery(owner ?? '', { ...refreshAttendance, skip: !owner });
+  const hasYear = !years.isError && years.currentData?.some((year) => year.id === academicYearId);
+  const scope = owner && academicYearId && hasYear ? { owner, academicYearId } : undefined;
   return scope ? (
     <AttendanceWorkspace
-      key={`${academicYearId}:${academicMediumId}`}
+      key={`${owner}:${academicYearId}:${params.toString()}`}
       scope={scope}
-      history={history}
       writable={writable}
+      initialDate={initialDate}
+      initialTripId={initialTripId}
+      initialDirection={initialDirection}
+      initialAttention={
+        params.get('attention') === 'flagged' || params.get('review') === '1'
+          ? 'flagged'
+          : params.get('attention') === 'unmarked'
+            ? 'unmarked'
+            : undefined
+      }
     />
   ) : (
     <Stack spacing={1}>
       <AttendanceHeading />
-      <Alert severity="info">
-        Select an academic year and medium to view transport attendance.
-      </Alert>
+      {years.isError ? (
+        <Alert
+          severity="error"
+          action={
+            <Button size="small" color="inherit" onClick={() => years.refetch()}>
+              Retry
+            </Button>
+          }
+        >
+          Attendance years could not be loaded.
+        </Alert>
+      ) : years.isLoading ? (
+        <Skeleton aria-label="Loading attendance years" />
+      ) : (
+        <Alert severity="info">
+          {years.currentData?.length === 0
+            ? 'No attendance year is available. Check your assignment with the transport office.'
+            : 'Select an academic year to view transport attendance.'}
+        </Alert>
+      )}
     </Stack>
   );
 }
 
 function AttendanceWorkspace({
   scope,
-  history,
   writable,
+  initialDate,
+  initialTripId,
+  initialDirection,
+  initialAttention,
 }: {
   scope: AttendanceScope;
-  history: boolean;
   writable: boolean;
+  initialDate?: string;
+  initialTripId: string;
+  initialDirection?: 'Pickup' | 'Drop';
+  initialAttention?: 'unmarked' | 'flagged';
 }) {
-  const [date, setDate] = useState<string>();
+  const [date, setDate] = useState(initialDate);
   const [dateInput, setDateInput] = useState<Dayjs | null>();
   const [dateError, setDateError] = useState<DateValidationError>(null);
-  const [direction, setDirection] = useState<'Pickup' | 'Drop'>('Pickup');
-  const [tripSelection, setTripSelection] = useState('');
-  const day = useGetAttendanceDayQuery({ ...scope, date: history ? date : undefined });
-  const dayData = day.currentData;
-  const today = day.data?.today;
-  const historyDate = date ?? today;
+  const [directionChoice, setDirectionChoice] = useState(initialDirection);
+  const [tripSelection, setTripSelection] = useState(initialTripId);
+  const day = useGetAttendanceDayQuery({ ...scope, date }, refreshAttendance);
+  const dayData = day.isError ? undefined : day.currentData;
+  const today = dayData?.today ?? day.data?.today;
+  const selectedDate = date ?? today;
   const dayTrips = dayData?.trips ?? [];
-  const options = history
-    ? dayTrips.filter((trip) => trip.status !== 'Scheduled')
-    : dayTrips.filter((trip) => trip.direction === direction);
+  const direction =
+    directionChoice ??
+    dayTrips.find((item) => item.scheduledTripId === tripSelection)?.direction ??
+    (dayTrips.some((item) => item.direction === 'Pickup')
+      ? 'Pickup'
+      : (dayTrips[0]?.direction ?? 'Pickup'));
+  const dateMismatch = Boolean(date && dayData && dayData.date !== date);
+  const invalidDate = Boolean(dateError || dateInput === null || (date && today && date > today));
+  const isToday = Boolean(dayData && dayData.date === dayData.today && !dateMismatch);
+  const options = dayTrips.filter((item) => item.direction === direction);
   const tripId =
     options.find((trip) => trip.scheduledTripId === tripSelection)?.scheduledTripId ??
-    options[0]?.scheduledTripId;
+    (tripSelection ? undefined : options[0]?.scheduledTripId);
   const target = { ...scope, date: dayData?.date, tripId: tripId ?? '' };
-  const trip = useGetAttendanceTripQuery(target, { skip: !tripId || !dayData });
-  const detail = trip.currentData;
+  const trip = useGetAttendanceTripQuery(target, {
+    ...refreshAttendance,
+    skip: !tripId || !dayData || dateMismatch || invalidDate,
+  });
+  const detail =
+    !dateMismatch && !invalidDate && tripId && dayData && !trip.isError
+      ? trip.currentData
+      : undefined;
   const [command, updating] = useUpdateAttendanceTripMutation();
   const busy = updating.isLoading;
   const inFlight = useRef(false);
   const dispatch = useDispatch<AppDispatch>();
   const [stopChoice, setStopChoice] = useState<{ tripId: string; id: string; focus: boolean }>();
-  const [review, setReview] = useState('');
-  const [exception, setException] = useState<string>();
+  const [completionOpen, setCompletionOpen] = useState(false);
+  const [exception, setException] = useState<{ memberId: string; action: AttendanceMark }>();
+  const firstAttentionStop =
+    initialAttention && tripId === initialTripId && (!initialDate || dayData?.date === initialDate)
+      ? detail?.stops.find(
+          (item) =>
+            item.isBoarding &&
+            detail.riders.some(
+              (rider) =>
+                rider.boardingStopId === item.id &&
+                (initialAttention === 'flagged'
+                  ? Boolean(rider.flagReason)
+                  : !rider.boardedAt && !rider.didNotRideReason)
+            )
+        )
+      : undefined;
+  useEffect(() => {
+    if (tripId && firstAttentionStop && stopChoice?.tripId !== tripId) {
+      setStopChoice({ tripId, id: firstAttentionStop.id, focus: false });
+    }
+  }, [firstAttentionStop, stopChoice?.tripId, tripId]);
   const stop =
     detail?.stops.find((item) => stopChoice?.tripId === tripId && stopChoice?.id === item.id) ??
+    firstAttentionStop ??
     detail?.stops[0];
-  const canMark = writable && !history && detail?.trip.status === 'InProgress';
-  const canStart = writable && !history && detail?.trip.status === 'Scheduled';
-  const reviewOpen = Boolean(detail && review && review === tripId);
-  const view = history ? 'history' : 'live';
-  const invalidHistoryDate = history && (Boolean(dateError) || dateInput === null);
+  const loadError = day.error ?? trip.error;
+  const canMark =
+    writable &&
+    isToday &&
+    !invalidDate &&
+    !loadError &&
+    Boolean(detail) &&
+    (detail?.trip.status === 'Scheduled' || detail?.trip.status === 'InProgress');
   const selectedTrip = options.find((item) => item.scheduledTripId === tripId);
   const activeTrip = detail?.trip ?? selectedTrip;
   const loading = (day.isFetching && !dayData) || (trip.isFetching && !detail);
-  const showStart =
-    writable && !history && (activeTrip ? activeTrip.status === 'Scheduled' : loading);
-  const showReview = writable && !history && activeTrip?.status === 'InProgress';
-  const showTripAction = showStart || Boolean(activeTrip && activeTrip.status !== 'Scheduled');
+  const showComplete =
+    writable &&
+    isToday &&
+    !invalidDate &&
+    (activeTrip?.status === 'Scheduled' || activeTrip?.status === 'InProgress');
+  const counts = detail ? attendanceCounts(detail.riders) : undefined;
+  const completionBlocked = Boolean(!counts || counts.unmarked || counts.onBoard || counts.flagged);
+  const canComplete = Boolean(canMark && !completionBlocked);
+  const readOnlyReason =
+    detail?.trip.status === 'Completed'
+      ? 'Attendance is completed.'
+      : !isToday
+        ? 'Previous dates are read-only.'
+        : 'Attendance is unavailable to edit.';
 
   async function run(action: Parameters<typeof command>[0]['command'], success?: string) {
     if (!tripId || inFlight.current) return false;
@@ -187,7 +280,7 @@ function AttendanceWorkspace({
       shikshaMitraToast.error({ message: feedback.message });
       if (feedback.refresh) {
         trip.refetch();
-        if (action.kind !== 'mark') day.refetch();
+        if (action.kind !== 'mark' || action.body.version === null) day.refetch();
       }
       return false;
     } finally {
@@ -203,7 +296,7 @@ function AttendanceWorkspace({
   );
 
   function mark(rider: AttendanceRider, action: AttendanceMark, reason?: string) {
-    if (!detail?.version || !stop) return Promise.resolve(false);
+    if (!canMark || !detail || !stop) return Promise.resolve(false);
     return run(
       {
         kind: 'mark',
@@ -220,137 +313,191 @@ function AttendanceWorkspace({
   }
 
   async function completeTrip() {
-    if (!detail?.version) return;
+    if (!canComplete || !detail) return;
     if (
       await run(
         { kind: 'close', body: { version: detail.version, busChecked: true } },
         'Trip closed.'
       )
     ) {
-      setReview('');
+      setCompletionOpen(false);
     }
   }
+
+  function resetTripSelection(nextTripId = '') {
+    setTripSelection(nextTripId);
+    setStopChoice(undefined);
+    setCompletionOpen(false);
+    setException(undefined);
+  }
+
+  function selectToday() {
+    setDirectionChoice(direction);
+    setDate(undefined);
+    setDateInput(undefined);
+    setDateError(null);
+    resetTripSelection();
+  }
+
+  const completeTooltip = !counts
+    ? 'Load the route attendance before completing it.'
+    : [
+        counts.unmarked > 0 && `${counts.unmarked} unmarked`,
+        counts.onBoard > 0 && `${counts.onBoard} still on board`,
+        counts.flagged > 0 && `${counts.flagged} flagged for review`,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+  const routeLabel = (item: AttendanceDay['trips'][number]) => {
+    const timing = item.startTime ? formatWallClockTime(item.startTime) : undefined;
+    const duplicate = options.some(
+      (other) =>
+        other.scheduledTripId !== item.scheduledTripId &&
+        other.routeName === item.routeName &&
+        other.startTime === item.startTime
+    );
+    return [item.routeName, duplicate && item.tripName, duplicate && item.vehicle, timing]
+      .filter(Boolean)
+      .join(' · ');
+  };
 
   const selectView = (
     <Card
       component="section"
-      aria-label="Trip Selection"
+      aria-label="Route Selection"
       variant="outlined"
       sx={{ p: 1, flexShrink: 0, minWidth: 0, borderRadius: 2 }}
     >
-      <Stack spacing={2}>
+      <Stack spacing={1.5}>
         <FormSectionHeader
           icon={GlobalIcons.transportSchedules}
-          title="Trip Selection"
-          descriptionTooltip={
-            history
-              ? 'Choose a date and trip to view its recorded attendance.'
-              : 'Choose pickup or drop-off, then select the trip you want to work on.'
+          title="Route Selection"
+          descriptionTooltip="Choose a date, direction and route. Mark the first student to begin attendance, or review saved attendance for earlier dates. Absent counts students marked as did not ride."
+          action={
+            showComplete ? (
+              <CustomTooltip
+                title={
+                  completionBlocked
+                    ? completeTooltip
+                    : 'Confirm everyone has left the bus and complete attendance.'
+                }
+                arrow
+              >
+                <Box component="span" sx={{ display: 'inline-flex' }}>
+                  <Button
+                    size="small"
+                    variant="contained"
+                    color="inherit"
+                    disabled={!canComplete || busy}
+                    startIcon={<Iconify icon="mdi:check-circle-outline" />}
+                    onClick={() => setCompletionOpen(true)}
+                  >
+                    Complete
+                  </Button>
+                </Box>
+              </CustomTooltip>
+            ) : undefined
           }
         />
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          alignItems={{ sm: 'flex-start' }}
-          spacing={1}
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: {
+              xs: 'minmax(0, 1fr)',
+              sm: 'repeat(2, minmax(0, 1fr))',
+              md: 'minmax(145px, 1fr) minmax(120px, 1fr) minmax(0, 3fr)',
+            },
+            alignItems: 'start',
+            gap: 1,
+          }}
         >
-          {history ? (
-            <DatePicker
-              label="Trip date"
-              disabled={busy}
-              format="DD/MM/YYYY"
-              value={dateInput !== undefined ? dateInput : historyDate ? dayjs(historyDate) : null}
-              maxDate={today ? dayjs(today) : undefined}
-              onError={setDateError}
-              onChange={(value, context) => {
-                setDateInput(value);
-                if (value?.isValid() && !context.validationError)
-                  setDate(value.format('YYYY-MM-DD'));
-              }}
-              slotProps={{
-                textField: {
-                  size: 'small',
-                  fullWidth: true,
-                  sx: { width: { xs: 1, sm: 'auto' }, minWidth: 0 },
-                  error: invalidHistoryDate,
-                  helperText:
-                    dateError === 'maxDate'
-                      ? 'Choose today or an earlier date.'
-                      : dateError
-                        ? 'Enter a valid date.'
-                        : dateInput === null
-                          ? 'Select a trip date.'
-                          : undefined,
-                },
-              }}
-            />
-          ) : (
-            <CustomSelect
-              size="small"
-              label="Direction"
-              value={direction}
-              disabled={busy}
-              options={directionOptions}
-              formControlProps={{ sx: { width: { xs: 1, sm: 144 }, flexShrink: 0 } }}
-              onChange={(value) => setDirection(value === 'Drop' ? 'Drop' : 'Pickup')}
-            />
-          )}
+          <DatePicker
+            label="Date"
+            disabled={busy}
+            format="DD/MM/YYYY"
+            value={dateInput !== undefined ? dateInput : selectedDate ? dayjs(selectedDate) : null}
+            maxDate={today ? dayjs(today) : undefined}
+            onError={setDateError}
+            onChange={(value, context) => {
+              setDateInput(value);
+              setDateError(context.validationError);
+              if (value?.isValid() && !context.validationError) {
+                const nextDate = value.format('YYYY-MM-DD');
+                if (nextDate !== selectedDate) {
+                  setDirectionChoice(direction);
+                  setDate(nextDate === today ? undefined : nextDate);
+                  resetTripSelection();
+                }
+              }
+            }}
+            slotProps={{
+              textField: {
+                size: 'small',
+                fullWidth: true,
+                error: invalidDate,
+                helperText:
+                  dateError === 'maxDate' || (date && today && date > today)
+                    ? 'Choose today or an earlier date.'
+                    : dateError
+                      ? 'Enter a valid date.'
+                      : dateInput === null
+                        ? 'Select a date.'
+                        : undefined,
+              },
+            }}
+          />
           <CustomSelect
             size="small"
-            label="Trip"
+            label="Direction"
+            value={direction}
+            disabled={busy || invalidDate}
+            options={directionOptions}
+            fullWidth
+            onChange={(value) => {
+              setDirectionChoice(value === 'Drop' ? 'Drop' : 'Pickup');
+              resetTripSelection();
+            }}
+          />
+          <CustomSelect
+            size="small"
+            label="Route"
             value={tripId ?? ''}
             fullWidth
-            disabled={!options.length || busy || invalidHistoryDate}
-            formControlProps={{ sx: { flex: 1, minWidth: 0 } }}
+            disabled={!options.length || busy || invalidDate || dateMismatch}
+            formControlProps={{ sx: { minWidth: 0, gridColumn: { sm: '1 / -1', md: 'auto' } } }}
             options={options.map((item) => ({
               value: item.scheduledTripId,
-              label: [item.routeName, item.tripName, attendanceTime(item.startTime)]
-                .filter(Boolean)
-                .join(' · '),
+              label: routeLabel(item),
             }))}
-            onChange={(value) => setTripSelection(String(value))}
+            onChange={(value) => resetTripSelection(String(value))}
           />
-          {showTripAction && !invalidHistoryDate && (
-            <Button
-              size="small"
-              variant={showStart ? 'contained' : 'outlined'}
-              color="inherit"
-              disabled={!detail || busy}
-              loading={showStart && busy}
-              startIcon={
-                <Iconify
-                  icon={
-                    showStart
-                      ? GlobalIcons.transportVehicle
-                      : showReview
-                        ? GlobalIcons.prerequisites
-                        : GlobalIcons.eye
-                  }
-                />
-              }
-              sx={{
-                alignSelf: { xs: 'flex-end', sm: 'center' },
-                flexShrink: 0,
-                ml: 'auto',
-                whiteSpace: 'nowrap',
-              }}
-              onClick={() => {
-                if (canStart) run({ kind: 'start' }, 'Trip started.');
-                else if (tripId) setReview(tripId);
-              }}
-            >
-              {showStart ? 'Start trip' : showReview ? 'Review trip' : 'View summary'}
-            </Button>
-          )}
-        </Stack>
+        </Box>
+        {!invalidDate && !dateMismatch && (detail || loading) && (
+          <>
+            <Divider />
+            {detail ? (
+              <RouteOverview detail={detail} />
+            ) : (
+              <Stack direction="row" aria-hidden spacing={2} alignItems="center">
+                <Skeleton variant="rounded" width={36} height={36} />
+                <Box sx={{ flex: 1 }}>
+                  <Skeleton width="35%" />
+                  <Skeleton width="55%" />
+                </Box>
+                <Skeleton width="40%" height={44} />
+              </Stack>
+            )}
+          </>
+        )}
       </Stack>
     </Card>
   );
 
-  const activeException = canMark && detail?.riders.find((rider) => rider.memberId === exception);
+  const activeException =
+    canMark && detail?.riders.find((rider) => rider.memberId === exception?.memberId);
   const stopIndex = stop && detail ? detail.stops.findIndex((item) => item.id === stop.id) : -1;
   const nextStop = detail?.stops[stopIndex + 1];
   const next = nextStop ? { label: 'Next stop', run: () => selectStop(nextStop.id, true) } : null;
-  const loadError = day.error ?? trip.error;
   const errorContent = loadError ? (
     <LoadError
       error={loadError}
@@ -363,58 +510,45 @@ function AttendanceWorkspace({
   return (
     <Stack spacing={1} sx={{ height: { lg: 1 }, minHeight: 0, minWidth: 0 }}>
       <AttendanceHeading />
-      <Card sx={{ flexShrink: 0, minWidth: 0 }}>
-        <CustomTabs
-          density="compact"
-          value={view}
-          variant="scrollable"
-          scrollButtons="auto"
-          aria-label="Transport attendance views"
-          sx={{ '& .MuiTabs-indicator': { display: 'none' } }}
-          slotProps={{
-            flexContainer: { gap: 1 },
-            tab: { gap: 0.75, px: 1, minWidth: 'auto', borderRadius: 1, color: 'text.secondary' },
-            selected: { color: 'text.primary', bgcolor: 'action.selected' },
-          }}
-        >
-          {attendanceTabs.map((tab) => (
-            <Tab
-              key={tab.value}
-              id={`transport-attendance-${tab.value}-tab`}
-              aria-controls={`transport-attendance-${tab.value}-panel`}
-              value={tab.value}
-              label={tab.label}
-              iconPosition="start"
-              icon={<Iconify icon={tab.icon} width={20} aria-hidden />}
-              component={Link}
-              href={
-                tab.value === 'history'
-                  ? `${transportPaths.attendance}?view=history`
-                  : transportPaths.attendance
-              }
-              scroll={false}
-            />
-          ))}
-        </CustomTabs>
-      </Card>
-      <Box
-        hidden
-        role="tabpanel"
-        id={`transport-attendance-${history ? 'live' : 'history'}-panel`}
-        aria-labelledby={`transport-attendance-${history ? 'live' : 'history'}-tab`}
-      />
       <Stack
-        role="tabpanel"
-        id={`transport-attendance-${view}-panel`}
-        aria-labelledby={`transport-attendance-${view}-tab`}
+        role="region"
+        aria-label="Transport attendance workspace"
         spacing={2}
         sx={{ flex: 1, minHeight: 0, minWidth: 0 }}
       >
         {selectView}
-        {invalidHistoryDate && (
+        {dateMismatch && !invalidDate && (
           <Card sx={{ flex: 1, display: 'grid', placeItems: 'center', p: 1 }}>
             <EmptyContent
-              title="Choose a valid trip date to view attendance."
+              title="Attendance for the selected date could not be loaded."
+              description="Try again or choose another date."
+              action={
+                <Stack direction="row" spacing={1}>
+                  <Button
+                    color="inherit"
+                    variant="outlined"
+                    size="small"
+                    onClick={() => day.refetch()}
+                  >
+                    Retry
+                  </Button>
+                  <Button
+                    color="inherit"
+                    variant="contained"
+                    size="small"
+                    onClick={() => selectToday()}
+                  >
+                    Today’s attendance
+                  </Button>
+                </Stack>
+              }
+            />
+          </Card>
+        )}
+        {invalidDate && (
+          <Card sx={{ flex: 1, display: 'grid', placeItems: 'center', p: 1 }}>
+            <EmptyContent
+              title="Choose a valid date to view attendance."
               action={
                 today && (
                   <Button
@@ -423,11 +557,7 @@ function AttendanceWorkspace({
                     color="inherit"
                     sx={{ mt: 1 }}
                     startIcon={<Iconify icon={GlobalIcons.calendar} />}
-                    onClick={() => {
-                      setDate(undefined);
-                      setDateInput(undefined);
-                      setDateError(null);
-                    }}
+                    onClick={() => selectToday()}
                   >
                     Use today’s date
                   </Button>
@@ -436,76 +566,104 @@ function AttendanceWorkspace({
             />
           </Card>
         )}
-        {!invalidHistoryDate && !detail && (loading || errorContent) && (
-          <AttendancePending loading={loading} errorContent={errorContent} canMark={showReview} />
+        {!dateMismatch && !invalidDate && !detail && (loading || errorContent) && (
+          <AttendancePending loading={loading} errorContent={errorContent} showActions={writable} />
         )}
-        {!invalidHistoryDate && dayData && !loadError && !options.length && (
+        {!dateMismatch &&
+          !invalidDate &&
+          dayData &&
+          !loadError &&
+          !tripSelection &&
+          !options.length && (
+            <Card sx={{ flex: 1, display: 'grid', placeItems: 'center', p: 1 }}>
+              <EmptyContent
+                title={
+                  isToday
+                    ? 'No trips are available to you for this direction today.'
+                    : 'No recorded attendance for this date and direction.'
+                }
+                description={
+                  isToday
+                    ? 'Check the direction or ask the transport office about your route assignment.'
+                    : 'Choose another date or direction.'
+                }
+              />
+            </Card>
+          )}
+        {!dateMismatch &&
+          !invalidDate &&
+          dayData &&
+          !loadError &&
+          Boolean(tripSelection) &&
+          !tripId && (
+            <Card sx={{ flex: 1, display: 'grid', placeItems: 'center', p: 1 }}>
+              <EmptyContent
+                title="The selected route is no longer available."
+                description="Choose another route to view attendance."
+                action={
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="inherit"
+                    onClick={() => {
+                      setDirectionChoice(undefined);
+                      resetTripSelection();
+                    }}
+                  >
+                    Choose another route
+                  </Button>
+                }
+              />
+            </Card>
+          )}
+        {detail && !stop && !loadError && (
           <Card sx={{ flex: 1, display: 'grid', placeItems: 'center', p: 1 }}>
-            <EmptyContent
-              title={
-                history
-                  ? 'No recorded trips for this date.'
-                  : 'No published trips for this direction today.'
-              }
-              description={
-                history
-                  ? 'Choose another trip date.'
-                  : 'Choose another direction or check the route schedule.'
-              }
-            />
+            <EmptyContent title="No stops are available for this route." />
           </Card>
         )}
-        {!invalidHistoryDate && detail && stop && dayData && (
-          <>
-            <TripStrip detail={detail} date={dayData.date} />
-            <Box sx={stopWorkspaceSx}>
-              <StopList
-                detail={detail}
-                stop={stop}
-                selectStop={selectStop}
-                next={next}
-                busy={busy}
-              />
-              <AttendanceRoster
-                key={`${tripId}:${stop.id}`}
-                stop={stop}
-                timeZone={dayData.timeZone}
-                tripContext={`${detail.trip.routeName} · ${detail.trip.tripName} · ${dayjs(dayData.date).format('DD/MM/YYYY')}`}
-                riders={detail.riders.filter(
-                  (rider) => (stop.isBoarding ? rider.boardingStopId : rider.dropStopId) === stop.id
-                )}
-                position={`Stop ${stopIndex + 1} of ${detail.stops.length}`}
-                canMark={Boolean(canMark)}
-                busy={busy}
-                refreshing={trip.isFetching}
-                errorContent={errorContent}
-                focusStop={
-                  stopChoice?.tripId === tripId && stopChoice?.id === stop.id && stopChoice?.focus
-                }
-                next={next}
-                onMark={(rider, action) => mark(rider, action)}
-                onException={(rider) => setException(rider.memberId)}
-              />
-            </Box>
-          </>
+        {!dateMismatch && !invalidDate && detail && stop && dayData && (
+          <Box sx={stopWorkspaceSx}>
+            <StopList detail={detail} stop={stop} selectStop={selectStop} next={next} busy={busy} />
+            <AttendanceRoster
+              key={`${dayData.date}:${tripId}:${stop.id}`}
+              stop={stop}
+              timeZone={dayData.timeZone}
+              tripContext={`${detail.trip.routeName} · ${detail.trip.tripName} · ${dayjs(dayData.date).format('DD/MM/YYYY')}`}
+              riders={detail.riders.filter(
+                (rider) => (stop.isBoarding ? rider.boardingStopId : rider.dropStopId) === stop.id
+              )}
+              position={`Stop ${stopIndex + 1} of ${detail.stops.length}`}
+              canMark={Boolean(canMark)}
+              showActions={writable}
+              readOnlyReason={readOnlyReason}
+              busy={busy}
+              refreshing={trip.isFetching}
+              errorContent={errorContent}
+              focusStop={
+                stopChoice?.tripId === tripId && stopChoice?.id === stop.id && stopChoice?.focus
+              }
+              next={next}
+              onMark={(rider, action) => mark(rider, action)}
+              onException={(rider, action) => setException({ memberId: rider.memberId, action })}
+            />
+          </Box>
         )}
       </Stack>
-      {detail && reviewOpen && (
-        <AttendanceReviewDrawer
+      {canMark && detail && completionOpen && (
+        <AttendanceCompletionDialog
           detail={detail}
-          date={dayData?.date}
-          canClose={Boolean(canMark)}
           busy={busy}
-          onClose={() => setReview('')}
+          onClose={() => setCompletionOpen(false)}
           onComplete={() => {
             completeTrip();
           }}
         />
       )}
-      {activeException && stop && (
+      {activeException && stop && exception && (
         <AttendanceExceptionDialog
           rider={activeException}
           boarding={stop.isBoarding}
+          initialAction={exception.action}
           busy={busy}
           onClose={() => setException(undefined)}
           onSubmit={(action, reason) => mark(activeException, action, reason)}
@@ -518,11 +676,11 @@ function AttendanceWorkspace({
 function AttendancePending({
   loading,
   errorContent,
-  canMark,
+  showActions,
 }: {
   loading: boolean;
   errorContent?: React.ReactNode;
-  canMark: boolean;
+  showActions: boolean;
 }) {
   return (
     <Stack
@@ -532,13 +690,6 @@ function AttendancePending({
       spacing={2}
       sx={{ flex: 1, minHeight: 0, minWidth: 0 }}
     >
-      {loading && (
-        <Card aria-hidden variant="outlined" sx={{ p: 1, borderRadius: 2 }}>
-          <FormSectionHeader icon={GlobalIcons.transportVehicle} title="Trip Overview" />
-          <Skeleton width="35%" />
-          <Skeleton width="55%" />
-        </Card>
-      )}
       <Box sx={loading ? stopWorkspaceSx : { flex: 1, minHeight: 0, display: 'grid' }}>
         {loading && (
           <Card aria-hidden variant="outlined" sx={{ p: 1, borderRadius: 2 }}>
@@ -547,7 +698,12 @@ function AttendancePending({
             <Skeleton width="85%" />
           </Card>
         )}
-        <AttendanceRoster loading={loading} errorContent={errorContent} canMark={canMark} />
+        <AttendanceRoster
+          loading={loading}
+          errorContent={errorContent}
+          canMark={false}
+          showActions={showActions}
+        />
       </Box>
     </Stack>
   );
@@ -573,36 +729,31 @@ function LoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) 
       }
     >
       {forbidden
-        ? 'You need attendance access and scope covering the selected medium to view these trips.'
+        ? 'You do not have access to this attendance selection. Check your assignment or contact the transport office.'
         : attendanceError(error, 'Transport attendance could not be loaded. Try again.').message}
     </Alert>
   );
 }
 
-function TripStrip({ detail, date }: { detail: AttendanceDetail; date: AttendanceDay['date'] }) {
+function RouteOverview({ detail }: { detail: AttendanceDetail }) {
   const counts = attendanceCounts(detail.riders);
   const { trip } = detail;
   return (
-    <Card
+    <Stack
       component="section"
-      aria-label="Trip Overview"
-      variant="outlined"
-      sx={{ p: 1, borderRadius: 2, minWidth: 0 }}
+      aria-label="Route Overview"
+      direction={{ xs: 'column', lg: 'row' }}
+      alignItems={{ lg: 'center' }}
+      justifyContent="space-between"
+      gap={1.5}
+      sx={{ minWidth: 0 }}
     >
-      <Stack
-        direction={{ xs: 'column', lg: 'row' }}
-        alignItems={{ lg: 'center' }}
-        justifyContent="space-between"
-        gap={1.5}
-      >
-        <Box sx={{ minWidth: 0 }}>
-          <FormSectionHeader
-            icon={GlobalIcons.transportVehicle}
-            title={trip.routeName}
-            titleTypographyProps={{ sx: { overflowWrap: 'anywhere' } }}
-            descriptionTooltip="Totals cover the entire trip. On board counts students still on the bus."
-            descriptionTooltipLabel="Trip Overview information"
-            action={
+      <Box sx={{ minWidth: 0, flex: 1 }}>
+        <FormSectionHeader
+          icon={GlobalIcons.transportVehicle}
+          title={
+            <Stack component="span" direction="row" alignItems="center" flexWrap="wrap" gap={1}>
+              <Box component="span">{trip.routeName}</Box>
               <Label
                 color={
                   trip.status === 'Completed'
@@ -614,51 +765,51 @@ function TripStrip({ detail, date }: { detail: AttendanceDetail; date: Attendanc
               >
                 {attendanceTripLabels[trip.status]}
               </Label>
-            }
-            description={[
-              trip.tripName,
-              trip.vehicle,
-              dayjs(date).format('ddd, D MMM YYYY'),
-              [attendanceTime(trip.startTime), attendanceTime(trip.endTime)]
-                .filter(Boolean)
-                .join('–'),
+            </Stack>
+          }
+          titleTypographyProps={{ sx: { overflowWrap: 'anywhere' } }}
+          description={[
+            trip.vehicle,
+            [
+              trip.startTime && formatWallClockTime(trip.startTime),
+              trip.endTime && formatWallClockTime(trip.endTime),
             ]
               .filter(Boolean)
-              .join(' · ')}
-          />
-        </Box>
-        <Box
-          component="dl"
-          sx={{ m: 0, display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 1 }}
-        >
-          {(
-            [
-              ['Expected', counts.expected],
-              ['On board', counts.onBoard],
-              ['Dropped off', counts.dropped],
-              ['Flagged', counts.flagged],
-            ] as const
-          ).map(([label, value]) => (
-            <Box
-              key={label}
-              sx={{ px: { xs: 0.5, lg: 1.5 }, borderLeft: 1, borderColor: 'divider' }}
-            >
-              <Typography component="dt" variant="caption" color="text.secondary">
-                {label}
-              </Typography>
-              <Typography
-                component="dd"
-                variant="subtitle1"
-                color={label === 'Flagged' && value ? 'warning.dark' : 'text.primary'}
-                sx={{ m: 0 }}
-              >
-                {value}
-              </Typography>
-            </Box>
-          ))}
-        </Box>
-      </Stack>
-    </Card>
+              .join(' – '),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        />
+      </Box>
+      <Box
+        component="dl"
+        sx={{
+          m: 0,
+          display: 'grid',
+          gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(4, minmax(0, 1fr))' },
+          gap: 1,
+          flexShrink: 0,
+        }}
+      >
+        {(
+          [
+            ['Expected', counts.expected],
+            ['On board', counts.onBoard],
+            ['Dropped off', counts.dropped],
+            ['Absent', counts.skipped],
+          ] as const
+        ).map(([label, value]) => (
+          <Box key={label} sx={{ px: { xs: 0.5, lg: 1.5 }, borderLeft: 1, borderColor: 'divider' }}>
+            <Typography component="dt" variant="caption" color="text.secondary">
+              {label}
+            </Typography>
+            <Typography component="dd" variant="subtitle1" color="text.primary" sx={{ m: 0 }}>
+              {value}
+            </Typography>
+          </Box>
+        ))}
+      </Box>
+    </Stack>
   );
 }
 

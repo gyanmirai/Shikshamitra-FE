@@ -27,7 +27,6 @@ const rootCrumb = { name: 'Transport', href: transportPaths.dashboard };
 function RoutesScreen() {
   const params = useSearchParams();
   const router = useRouter();
-  const academicMediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
   const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canEdit = hasGrantedPermission(permissions, 'Transport.RouteManagement.Add');
@@ -46,8 +45,8 @@ function RoutesScreen() {
   const setup = requestedSetup || oldEditId;
   const checkLegacyEdit = Boolean(setup && setup !== 'new' && !canEdit && canEditLegacy);
   const legacyDetail = useGetRouteByIdQuery(
-    { routeId: setup, academicMediumId },
-    { skip: !academicMediumId || !checkLegacyEdit }
+    { routeId: setup, academicYearId },
+    { skip: !academicYearId || !checkLegacyEdit }
   );
   const legacyRoute = legacyDetail.currentData;
   const setupAuthorized =
@@ -57,10 +56,9 @@ function RoutesScreen() {
       (!legacyRoute?.publicationStatus || legacyRoute.publicationStatus === 'Legacy'));
   const viewingSummary = requestedView === 'summary';
   const isRetiredRouteLink = Boolean(routeId && !viewingSummary && !setup);
-  const activeDraft = useRef<{ routeId: string; academicMediumId: string } | null>(null);
+  const activeDraft = useRef<{ routeId: string; academicYearId: string } | null>(null);
   const setupKey =
-    activeDraft.current?.routeId === setup &&
-    activeDraft.current.academicMediumId === academicMediumId
+    activeDraft.current?.routeId === setup && activeDraft.current.academicYearId === academicYearId
       ? 'new'
       : setup;
   useEffect(() => {
@@ -102,7 +100,7 @@ function RoutesScreen() {
       router.replace(routeListHref(query), { scroll: false });
       return;
     }
-    if (!academicMediumId || !setup) return;
+    if (!academicYearId || !setup) return;
     if (oldEditId && setupAuthorized) {
       router.replace(routeSetupHref(oldEditId, query), { scroll: false });
     } else if (!setupAuthorized && (!checkLegacyEdit || legacyDetail.isError || legacyRoute)) {
@@ -110,7 +108,7 @@ function RoutesScreen() {
     }
   }, [
     isRetiredRouteLink,
-    academicMediumId,
+    academicYearId,
     setup,
     oldEditId,
     setupAuthorized,
@@ -130,7 +128,7 @@ function RoutesScreen() {
         description="Create routes and manage their ordered stops and pickup or drop timings."
         links={[rootCrumb, { name: 'Routes' }]}
         action={
-          academicMediumId &&
+          academicYearId &&
           canEdit && (
             <Button
               startIcon={<Iconify icon={GlobalIcons.addIcon} />}
@@ -143,10 +141,10 @@ function RoutesScreen() {
           )
         }
       />
-      {academicMediumId ? (
+      {academicYearId ? (
         <RouteTable
-          key={academicMediumId}
-          academicMediumId={academicMediumId}
+          key={academicYearId}
+          academicYearId={academicYearId}
           canEdit={canEdit}
           canEditLegacy={canEditLegacy}
           onCreate={() => router.push(routeSetupHref('new', query), { scroll: false })}
@@ -154,31 +152,31 @@ function RoutesScreen() {
       ) : (
         <Card role="status" sx={{ mt: 1, p: { xs: 2, sm: 3 } }}>
           <Typography variant="body2" color="text.secondary">
-            Select an academic medium to manage routes.
+            Select an academic year to manage routes.
           </Typography>
         </Card>
       )}
-      {academicMediumId && setupAuthorized && setupKey && (
+      {academicYearId && setupAuthorized && setupKey && (
         <RouteSetupScreen
-          key={`${academicMediumId}:${setupKey}`}
-          academicMediumId={academicMediumId}
+          key={`${academicYearId}:${setupKey}`}
+          academicYearId={academicYearId}
           canEditPlanning={canEdit}
           canAddStop={canAddStop}
           pricing={stopPricing}
           existingId={setupKey === 'new' ? undefined : setupKey}
           onClose={() => router.replace(routeListHref(query), { scroll: false })}
           onDraftCreated={(id) => {
-            activeDraft.current = { routeId: id, academicMediumId };
+            activeDraft.current = { routeId: id, academicYearId };
             if (setup !== id) router.replace(routeSetupHref(id, query), { scroll: false });
           }}
           onPublished={() => router.replace(routeListHref(query), { scroll: false })}
         />
       )}
-      {academicMediumId && routeId && viewingSummary && !setup && (
+      {academicYearId && routeId && viewingSummary && !setup && (
         <RouteSummaryDrawer
-          key={`${academicMediumId}:${routeId}`}
+          key={`${academicYearId}:${routeId}`}
           routeId={routeId}
-          academicMediumId={academicMediumId}
+          academicYearId={academicYearId}
           canEdit={canEdit}
           canEditLegacy={canEditLegacy}
           onClose={() => router.replace(routeListHref(query), { scroll: false })}

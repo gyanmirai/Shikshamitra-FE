@@ -1,7 +1,7 @@
 import type { FormikProps } from 'formik';
 import type { SeatingPlanGroupDto } from 'src/redux/academicAPI/ExaminationApi/ScheduleExamApi/seat-allocation-v2.types';
 
-import { buildWorkflowUrl } from './workflow-config';
+import { buildWorkflowUrl, getInitialValues } from './workflow-config';
 
 import type { GuidedSeatingValues } from './types';
 
@@ -28,11 +28,11 @@ export function createWorkflowNavigation({
   const openPlan = (plan: SeatingPlanGroupDto) => {
     manualPreviousRoomIds.current = plan.selectedRoomIds;
     formik.setValues({
-      ...formik.values,
-      selectedPlanId: plan.seatingPlanId,
-      selectedExamSubjectIds: [],
-      selectedRoomIds: plan.selectedRoomIds,
-      acknowledgeWarnings: false,
+      ...getInitialValues(plan),
+      notifyStudents: formik.values.notifyStudents,
+      notifyParents: formik.values.notifyParents,
+      notifyTeachers: formik.values.notifyTeachers,
+      sendEmail: formik.values.sendEmail,
     });
     resetPreview();
     navigate(1, plan.seatingPlanId);
@@ -40,12 +40,11 @@ export function createWorkflowNavigation({
   const startNewPlan = () => {
     manualPreviousRoomIds.current = [];
     formik.setValues({
-      ...formik.values,
-      selectedPlanId: '',
-      selectedExamSubjectIds: [],
-      planName: '',
-      selectedRoomIds: [],
-      acknowledgeWarnings: false,
+      ...getInitialValues(),
+      notifyStudents: formik.values.notifyStudents,
+      notifyParents: formik.values.notifyParents,
+      notifyTeachers: formik.values.notifyTeachers,
+      sendEmail: formik.values.sendEmail,
     });
     resetPreview();
     navigate(0, null);

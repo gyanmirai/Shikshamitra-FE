@@ -42,19 +42,19 @@ async function choose(label: string, option: string) {
 }
 
 describe('Chapter publication', () => {
-  it('keeps new chapters private until the school chooses to publish them', () => {
+  it('defaults new chapters to the All audience while keeping them private as drafts', () => {
     render(<Form submit={() => {}} />);
     expect(screen.getByRole('combobox', { name: 'Publication status' })).toHaveTextContent('Draft');
-    expect(screen.getByRole('combobox', { name: 'Visible to' })).toHaveTextContent('Teacher');
+    expect(screen.getByRole('combobox', { name: 'Visible to' })).toHaveTextContent('All');
     expect(
       screen.getByText('Only published chapters appear in the mobile syllabus.')
     ).toBeVisible();
     expect(
-      screen.getByText('Teacher-only chapters stay hidden from students and parents.')
+      screen.getByText('Published chapters are visible to teachers, students and parents.')
     ).toBeVisible();
   });
 
-  it('lets staff publish an existing draft for students and parents in the saved payload', async () => {
+  it('publishes a new chapter for everyone without changing the default audience', async () => {
     let payload: Record<string, unknown> | undefined;
     render(
       <Form
@@ -64,11 +64,36 @@ describe('Chapter publication', () => {
       />
     );
     await choose('Publication status', 'Published');
-    await choose('Visible to', 'All');
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() =>
       expect(payload).toMatchObject({ publishStatus: 'Published', visibility: 'All' })
     );
+  });
+
+  it('allows staff to explicitly choose a teacher-only audience', async () => {
+    let payload: Record<string, unknown> | undefined;
+    render(
+      <Form
+        submit={(data) => {
+          payload = JSON.parse(String(data.get('Payload')));
+        }}
+      />
+    );
+    await choose('Publication status', 'Published');
+    await choose('Visible to', 'Teacher');
+    expect(
+      screen.getByText('Teacher-only chapters stay hidden from students and parents.')
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() =>
+      expect(payload).toMatchObject({ publishStatus: 'Published', visibility: 'Teacher' })
+    );
+  });
+
+  it('preserves the saved teacher-only audience of an existing chapter', () => {
+    const chapter = { publishStatus: 'Published', visibility: 'Teacher' } as IChapter;
+    render(<Form chapter={chapter} submit={() => {}} />);
+    expect(screen.getByRole('combobox', { name: 'Visible to' })).toHaveTextContent('Teacher');
   });
 
   it('preserves published parent-only settings when editing other details', async () => {

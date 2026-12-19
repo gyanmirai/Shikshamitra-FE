@@ -37,12 +37,12 @@ interface VehicleTableViewProps {
 const VehicleTableView = ({ onEdit, onView }: VehicleTableViewProps) => {
   const dispatch = useDispatch();
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
-  const { currentMedium } = useSelector((state: RootState) => state.globalState);
+  const { currentYear } = useSelector((state: RootState) => state.globalState);
   const { data, isLoading } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetVehicleManagementDataQuery,
-    params: { academicMediumId: currentMedium?.id, pageNumber: 1, pageSize: 100 },
-    options: { skip: !currentMedium?.id },
+    params: { academicYearId: currentYear?.id, pageNumber: 1, pageSize: 100 },
+    options: { skip: !currentYear?.id },
   });
   const maintainDialog = useBoolean();
   const changeStatusDialog = useBoolean();
@@ -66,7 +66,9 @@ const VehicleTableView = ({ onEdit, onView }: VehicleTableViewProps) => {
     <>
       <CustomizableTable
         tableId="vehicle-management-table"
-        noDataText="No Vehicle Records Found"
+        noDataText={
+          currentYear?.id ? 'No Vehicle Records Found' : 'Select an academic year to view vehicles.'
+        }
         isLoading={isLoading}
         getRowAction={(row) => ({
           label: `View vehicle ${row.regNo || row.registrationNo}`,

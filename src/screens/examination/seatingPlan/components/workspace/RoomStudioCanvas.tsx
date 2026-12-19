@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useDndContext } from '@dnd-kit/core';
 import { Box, Typography } from '@mui/material';
+import { dropdownScrollbar } from 'src/theme/styles/mixins';
 
 import RoomStudioBench from './RoomStudioBench';
 import RoomStudioDragOverlay from './RoomStudioDragOverlay';
@@ -23,6 +24,7 @@ interface Props {
   onUnassign: (studentId: string) => void;
   onToggleReserve?: (roomId: string, seat: SeatingSeat) => void;
   isReadOnly?: boolean;
+  onPreview?: () => void;
 }
 
 export default function RoomStudioCanvas({
@@ -33,6 +35,7 @@ export default function RoomStudioCanvas({
   onUnassign,
   onToggleReserve,
   isReadOnly,
+  onPreview,
 }: Props) {
   const [zoom, setZoom] = useState(1);
   const { active } = useDndContext();
@@ -66,20 +69,23 @@ export default function RoomStudioCanvas({
         usable={getUsableSeatCount(room)}
         zoom={zoom}
         onZoom={setZoom}
+        onPreview={onPreview}
       />
       <Box
         role="region"
         aria-label="Physical room preview"
         tabIndex={0}
-        sx={{
+        sx={(theme) => ({
           flex: 1,
           minHeight: 0,
           overflow: 'auto',
           bgcolor: 'background.neutral',
           borderRadius: 1.5,
           p: 2,
+          ...dropdownScrollbar(theme),
+          '&::-webkit-scrollbar': { width: 8, height: 8 },
           '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
-        }}
+        })}
       >
         <Box
           sx={{

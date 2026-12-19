@@ -2,9 +2,10 @@
 
 import type { RootState } from 'src/redux/store';
 
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import { Box, Typography } from '@mui/material';
+import { useRouter } from 'next/navigation';
 import { transportPaths } from 'src/constants/transport-menu';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 
@@ -13,19 +14,36 @@ import DriverConductorTable from './Components/DriverManagementTable';
 
 import type { IDriverConductor } from './Components/type';
 
-function StaffWorkspace({ academicMediumId }: { academicMediumId: string }) {
+type StaffProfileLink = {
+  linkedStaffId?: string;
+};
+
+function StaffWorkspace({
+  academicYearId,
+  linkedStaffId,
+}: StaffProfileLink & { academicYearId: string }) {
   const [editor, setEditor] = useState<IDriverConductor | null>(null);
+  const router = useRouter();
+
+  const closeLinkedProfile = useCallback(() => {
+    router.replace(transportPaths.driverManagement, { scroll: false });
+  }, [router]);
 
   return (
     <>
-      <DriverConductorTable academicMediumId={academicMediumId} onEdit={setEditor} />
+      <DriverConductorTable
+        academicYearId={academicYearId}
+        linkedStaffId={linkedStaffId}
+        onCloseLinkedProfile={closeLinkedProfile}
+        onEdit={setEditor}
+      />
       {editor && <DriverConductorForm editData={editor} onClose={() => setEditor(null)} />}
     </>
   );
 }
 
-export default function DriverManagementScreen() {
-  const academicMediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
+export default function DriverManagementScreen({ linkedStaffId }: StaffProfileLink = {}) {
+  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
   return (
     <Box
       sx={{ height: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
@@ -35,11 +53,15 @@ export default function DriverManagementScreen() {
         description="View drivers and conductors from the HR Staff Directory and manage their transport details."
         links={[{ name: 'Transport', href: transportPaths.dashboard }, { name: 'Transport Staff' }]}
       />
-      {academicMediumId ? (
-        <StaffWorkspace key={academicMediumId} academicMediumId={academicMediumId} />
+      {academicYearId ? (
+        <StaffWorkspace
+          key={academicYearId}
+          academicYearId={academicYearId}
+          linkedStaffId={linkedStaffId}
+        />
       ) : (
         <Typography role="status" color="text.secondary" sx={{ p: 2 }}>
-          Select an academic medium to manage transport staff.
+          Select an academic year to manage transport staff.
         </Typography>
       )}
     </Box>

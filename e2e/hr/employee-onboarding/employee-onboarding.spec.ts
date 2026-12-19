@@ -787,15 +787,10 @@ async function finalizeApplication(
   joiningDate: string
 ) {
   const row = applicationRow(page, candidate);
-  const moreActions = row
+  const finalizeAction = row
     .getByTestId('employee-onboarding-row-details')
-    .getByTestId('table-action-more');
-  const finalizeAction = page.getByTestId('employee-onboarding-row-finalize');
-
-  await expect(async () => {
-    await moreActions.click();
-    await expect(finalizeAction).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 15_000, intervals: [250, 500, 1_000] });
+    .getByTestId('table-action-finalize');
+  await expect(finalizeAction).toBeVisible({ timeout: 15_000 });
   await finalizeAction.click();
 
   const dialog = page.getByTestId('employee-onboarding-finalize-page');

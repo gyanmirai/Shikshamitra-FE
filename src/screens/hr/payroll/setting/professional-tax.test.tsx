@@ -27,14 +27,13 @@ afterEach(() => {
 it('retains the wizard save contract, precise decimal amounts and failed draft', async () => {
   const report = vi.fn();
   const close = vi.fn();
-  let reject!: (error: unknown) => void;
-  mocks.create.mockReturnValueOnce({
-    unwrap: () =>
-      new Promise((_, fail) => {
-        reject = fail;
-      }),
-  });
-  mocks.create.mockReturnValueOnce({ unwrap: () => Promise.resolve({}) });
+  let finish!: (result: unknown) => void;
+  mocks.create.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    })
+  );
+  mocks.create.mockResolvedValueOnce({ data: {} });
   render(
     <ThemeProvider theme={createTheme(defaultSettings)}>
       <HrSetupEditorContext.Provider value={report}>
@@ -63,9 +62,11 @@ it('retains the wizard save contract, precise decimal amounts and failed draft',
   });
   await waitFor(() => expect(report.mock.lastCall?.[0].busy).toBe(true));
   expect(screen.getByLabelText('From salary', { exact: false })).toBeDisabled();
-  await act(async () => reject({ data: { error: { message: 'Review this range.' } } }));
+  await act(async () =>
+    finish({ error: { status: 503, data: { error: { message: 'Internal diagnostic' } } } })
+  );
   await waitFor(() => expect(report.mock.lastCall?.[0].busy).toBe(false));
-  expect(screen.getByRole('alert')).toHaveTextContent('Review this range.');
+  expect(screen.queryByText(/Internal diagnostic/)).not.toBeInTheDocument();
   expect(screen.getByLabelText('From salary', { exact: false })).toHaveValue('₹ 12,000.25');
   expect(close).not.toHaveBeenCalled();
   await act(async () => report.mock.lastCall?.[0].save());

@@ -27,7 +27,7 @@ export default function AddStopIndex({
   editData,
   stopName,
 }: AddStopIndexProps) {
-  const { form, mediumId, zones, pricing, pricingBlocked } = useStopEditor({
+  const { form, yearId, zones, pricing, pricingBlocked } = useStopEditor({
     stop: editData,
     stopName,
     onSaved: () => onClose(null, true),
@@ -51,7 +51,7 @@ export default function AddStopIndex({
               <Stack spacing={2}>
                 {routeDetails && <RouteTopHeader routeDetails={routeDetails} />}
                 <StopInformation formik={form} zones={zones} />
-                {mediumId && <StopFareSection form={form} pricing={pricing} />}
+                {yearId && <StopFareSection form={form} pricing={pricing} />}
               </Stack>
             </FormBusyRegion>
           </Box>
@@ -71,7 +71,7 @@ export default function AddStopIndex({
           <SubmitButton
             type="submit"
             loading={form.isSubmitting}
-            disabled={!mediumId || pricingBlocked}
+            disabled={!yearId || pricingBlocked}
           />
         </DialogActions>
       </Box>

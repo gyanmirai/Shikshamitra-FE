@@ -49,7 +49,9 @@ export function ChapterPublicationSection({ formik }: { formik: FormikProps<ICha
             helperText={
               formik.values.visibility === 'Teacher'
                 ? 'Teacher-only chapters stay hidden from students and parents.'
-                : 'Choose All to include both students and parents.'
+                : formik.values.visibility === 'All'
+                  ? 'Published chapters are visible to teachers, students and parents.'
+                  : 'Choose All to include both students and parents.'
             }
           >
             {visibilityOptions.map((visibility) => (

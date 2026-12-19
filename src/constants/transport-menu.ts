@@ -7,6 +7,7 @@ const defaultTransportPermissionName = 'Transport.';
 
 export const transportPaths = {
   dashboard: '/transport/dashboard',
+  setup: '/transport/setup',
   stopManagement: '/transport/stopManagement',
   routeManagement: '/transport/routeManagement',
   vehicleManagement: '/transport/vehicle-management',
@@ -51,9 +52,21 @@ export const transportPermissions = {
   },
 };
 
+export const transportNotificationPermissions = {
+  view: 'Transport.Notification.View',
+  manage: 'Transport.Notification.Add',
+  remove: 'Transport.Notification.Delete',
+} as const;
+
 export const transportAttendancePermissions = {
   view: `${transportPermissions.attendance}.View`,
   write: `${transportPermissions.attendance}.Add`,
+  officeScope: `${transportPermissions.attendance}.OfficeScope.View`,
+} as const;
+
+export const transportReportPermissions = {
+  view: `${defaultTransportPermissionName}Reports.View`,
+  generate: `${defaultTransportPermissionName}Reports.Add`,
 } as const;
 
 export const transportPricingModelPermissions = {
@@ -130,6 +143,14 @@ export const transportOtherSettingsTasks = [
   },
 ];
 
+export const transportSetupViewPermissions = [
+  ...transportVehicleSettingTasks.map((task) => task.viewPermission),
+  transportPricingModelPermissions.view,
+  `${transportPermissions.settings.zoneAreaConfiguration}.View`,
+  transportSchoolLocationPermissions.view,
+  transportNotificationPermissions.view,
+];
+
 const transportModule = {
   [transportPath]: [
     {
@@ -143,6 +164,13 @@ const transportModule = {
           shortcutKeyName: 'Alt+T+1',
           permissionName: transportPermissions.dashboard,
           icon: menuIconView('mdi:view-dashboard-outline'),
+        },
+        {
+          title: 'Setup guide',
+          path: transportPaths.setup,
+          _action: 'transport-setup',
+          permissionName: transportSetupViewPermissions,
+          icon: menuIconView('mdi:clipboard-list-outline'),
         },
         {
           title: 'Routes & Stops',
@@ -213,6 +241,19 @@ const transportModule = {
           _action: 'transport-attendance',
           permissionName: transportPermissions.attendance,
           requiredAllPermissions: [transportAttendancePermissions.view],
+          permissionChildren: [
+            {
+              title: 'Trip attendance',
+              permissionName: [
+                transportAttendancePermissions.view,
+                transportAttendancePermissions.write,
+              ],
+            },
+            {
+              title: 'Attendance office scope',
+              permissionName: [transportAttendancePermissions.officeScope],
+            },
+          ],
           icon: menuIconView('mdi:clipboard-check-outline'),
         },
         {
@@ -221,8 +262,18 @@ const transportModule = {
           _action: 'reports-analytics',
           shortcutKey: 'Alt+T+6',
           shortcutKeyName: 'Alt+T+6',
-          permissionName: transportPermissions.reports,
+          permissionName: transportReportPermissions.view,
+          visibilityPermissionName: transportPermissions.reports,
+          requiredAllPermissions: [transportPermissions.reports],
           icon: menuIconView('mdi:chart-box-outline'),
+        },
+        {
+          title: 'Notifications',
+          path: transportPaths.notification,
+          _action: 'transport-notifications',
+          permissionName: transportPermissions.notification,
+          requiredAllPermissions: [transportNotificationPermissions.view],
+          icon: menuIconView('mdi:bell-outline'),
         },
         {
           title: 'Settings',

@@ -6,7 +6,6 @@ import { examScheduledStatus } from 'src/enums/exam-scheduled-status';
 type ScheduleExamPreviewActionsProps = {
   canEdit?: boolean;
   exam: any;
-  onClose: () => void;
   onEdit?: (exam: any) => void;
   onPublish?: (exam: any) => void;
   onViewTimetable?: (exam: any) => void;
@@ -15,19 +14,20 @@ type ScheduleExamPreviewActionsProps = {
 export function ScheduleExamPreviewActions({
   canEdit,
   exam,
-  onClose,
   onEdit,
   onPublish,
   onViewTimetable,
 }: ScheduleExamPreviewActionsProps) {
   const isPending = Number(exam?.status) === examScheduledStatus.Pending;
+  if (!onViewTimetable && !(isPending && ((canEdit && onEdit) || onPublish))) return null;
 
   return (
     <Box
       component="footer"
       sx={{
-        px: { xs: 1, sm: 1.5 },
-        py: 1,
+        px: { xs: 2, sm: 3 },
+        py: 1.75,
+        flexShrink: 0,
         display: 'flex',
         flexWrap: 'wrap',
         alignItems: 'center',
@@ -36,14 +36,11 @@ export function ScheduleExamPreviewActions({
         borderTop: '1px solid',
         borderColor: 'divider',
         bgcolor: 'background.paper',
-        boxShadow: 'var(--shadows-8)',
       }}
     >
-      <Button variant="outlined" color="inherit" onClick={onClose}>
-        Close
-      </Button>
       {onViewTimetable && (
         <Button
+          size="small"
           variant={isPending && onPublish ? 'outlined' : 'contained'}
           startIcon={<Iconify icon={GlobalIcons.eye} />}
           onClick={() => onViewTimetable(exam)}
@@ -53,6 +50,7 @@ export function ScheduleExamPreviewActions({
       )}
       {canEdit && onEdit && isPending && (
         <Button
+          size="small"
           variant="outlined"
           color="inherit"
           startIcon={<Iconify icon={GlobalIcons.edit} />}
@@ -63,15 +61,11 @@ export function ScheduleExamPreviewActions({
       )}
       {onPublish && isPending && (
         <Button
+          size="small"
           color="inherit"
           variant="contained"
           startIcon={<Iconify icon={GlobalIcons.publish} />}
           onClick={() => onPublish(exam)}
-          sx={{
-            bgcolor: 'text.primary',
-            color: 'background.paper',
-            '&:hover': { bgcolor: 'text.secondary' },
-          }}
         >
           Publish exam
         </Button>

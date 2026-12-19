@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useDebounceEffect } from 'src/hooks/use-debounce';
-import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import CustomDialog from 'src/components/customDialog';
+import { Scrollbar } from 'src/components/scrollbar';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 import { useSearchExtraGroupMembersQuery } from 'src/redux/calendar/GroupManagement/groupManagementApi';
 import {
@@ -28,11 +29,17 @@ const PAGE_SIZE = 15;
 
 type Props = {
   academicYearId: string;
+  memberType: 0 | 1;
   onSave: (members: GroupAudienceRosterMember[]) => void;
   onClose: () => void;
 };
 
-export default function GroupExtraMemberDialog({ academicYearId, onSave, onClose }: Props) {
+export default function GroupExtraMemberDialog({
+  academicYearId,
+  memberType,
+  onSave,
+  onClose,
+}: Props) {
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
@@ -51,7 +58,7 @@ export default function GroupExtraMemberDialog({ academicYearId, onSave, onClose
 
   const canSearch = Boolean(term) && term === search;
   const { currentData, isFetching, error, refetch } = useSearchExtraGroupMembersQuery(
-    { academicYearId, search, skipCount: page * PAGE_SIZE, maxResultCount: PAGE_SIZE },
+    { academicYearId, search, skipCount: page * PAGE_SIZE, maxResultCount: PAGE_SIZE, memberType },
     { skip: !canSearch }
   );
   const waiting = Boolean(term) && (!canSearch || isFetching);
@@ -72,7 +79,11 @@ export default function GroupExtraMemberDialog({ academicYearId, onSave, onClose
     <CustomDialog
       open
       title="Add Extra Member"
-      titleInfo="Search across accessible boards in the selected academic year, or look up an employee."
+      titleInfo={
+        memberType === 0
+          ? 'Search students in the selected academic year by name, GR number or roll number.'
+          : 'Search employees by name, employee code or designation.'
+      }
       maxWidth="sm"
       fullWidth
       paperProps={{
@@ -92,8 +103,12 @@ export default function GroupExtraMemberDialog({ academicYearId, onSave, onClose
           fullWidth
           size="small"
           type="search"
-          label="Search students or employees"
-          placeholder="Name, GR number, roll number or employee code"
+          label={memberType === 0 ? 'Search students' : 'Search employees'}
+          placeholder={
+            memberType === 0
+              ? 'Name, GR number or roll number'
+              : 'Name, employee code or designation'
+          }
           value={input}
           onChange={(event) => {
             setPage(0);
@@ -111,8 +126,8 @@ export default function GroupExtraMemberDialog({ academicYearId, onSave, onClose
           }}
         />
       </Box>
-      <DialogScrollContent sx={{ px: 2, py: 0.5 }} scrollBarProps={{ sx: { flex: 1, minHeight: 0 } }}>
-        <Stack spacing={1}>
+      <Scrollbar sx={{ flex: 1, minHeight: 0 }}>
+        <Stack spacing={1} sx={{ px: 2, py: 0.5 }}>
           {waiting && (
             <Stack
               role="status"
@@ -127,8 +142,12 @@ export default function GroupExtraMemberDialog({ academicYearId, onSave, onClose
             <Alert
               severity="error"
               action={
-                <Button size="small" color="inherit" onClick={refetch}
-                  startIcon={<Iconify icon={GlobalIcons.refresh} />}>
+                <Button
+                  size="small"
+                  color="inherit"
+                  onClick={refetch}
+                  startIcon={<Iconify icon={GlobalIcons.refresh} />}
+                >
                   Retry
                 </Button>
               }
@@ -150,6 +169,8 @@ export default function GroupExtraMemberDialog({ academicYearId, onSave, onClose
                   member.memberType === 0
                     ? [
                         'Student',
+                        member.academicBoardName,
+                        member.academicMediumName,
                         grNumber && `GR ${grNumber}`,
                         member.rollNumber && `Roll ${member.rollNumber}`,
                         [member.standardName, member.divisionName].filter(Boolean).join(' / '),
@@ -163,16 +184,21 @@ export default function GroupExtraMemberDialog({ academicYearId, onSave, onClose
                         <Checkbox
                           size="small"
                           checked={selected.has(key)}
-                          onChange={(_, checked) => setSelected((current) => {
-                            const next = new Map(current);
-                            if (checked) next.set(key, member);
-                            else next.delete(key);
-                            return next;
-                          })}
+                          onChange={(_, checked) =>
+                            setSelected((current) => {
+                              const next = new Map(current);
+                              if (checked) next.set(key, member);
+                              else next.delete(key);
+                              return next;
+                            })
+                          }
                         />
                       }
                       label={
-                        <Box component="span" sx={{ display: 'block', minWidth: 0, overflowWrap: 'anywhere' }}>
+                        <Box
+                          component="span"
+                          sx={{ display: 'block', minWidth: 0, overflowWrap: 'anywhere' }}
+                        >
                           <Typography component="span" variant="subtitle2" display="block">
                             {member.displayName}
                           </Typography>
@@ -181,7 +207,14 @@ export default function GroupExtraMemberDialog({ academicYearId, onSave, onClose
                           </Typography>
                         </Box>
                       }
-                      sx={{ m: 0, py: 0.5, pr: 1, width: '100%', borderRadius: 1, '&:hover': { bgcolor: 'action.hover' } }}
+                      sx={{
+                        m: 0,
+                        py: 0.5,
+                        pr: 1,
+                        width: '100%',
+                        borderRadius: 1,
+                        '&:hover': { bgcolor: 'action.hover' },
+                      }}
                     />
                   </ListItem>
                 );
@@ -189,7 +222,7 @@ export default function GroupExtraMemberDialog({ academicYearId, onSave, onClose
             </List>
           )}
         </Stack>
-      </DialogScrollContent>
+      </Scrollbar>
       {results && results.totalCount > PAGE_SIZE && (
         <TablePagination
           component="div"
@@ -201,10 +234,7 @@ export default function GroupExtraMemberDialog({ academicYearId, onSave, onClose
           sx={{ flexShrink: 0 }}
         />
       )}
-      <DialogActions
-        disableSpacing
-        sx={{ px: 2, py: 1.5, mt: 'auto', flexWrap: 'wrap', gap: 1 }}
-      >
+      <DialogActions disableSpacing sx={{ px: 2, py: 1.5, mt: 'auto', flexWrap: 'wrap', gap: 1 }}>
         <Typography role="status" variant="caption" color="text.secondary" sx={{ mr: 'auto' }}>
           {selected.size} selected
         </Typography>
@@ -232,9 +262,10 @@ export default function GroupExtraMemberDialog({ academicYearId, onSave, onClose
           </Button>
         </Stack>
       </DialogActions>
-      {confirmDiscard && renderUnsavedConfirmation(() => setConfirmDiscard(false), onClose, {
-        description: 'The selected members will be cleared if you discard these changes.',
-      })}
+      {confirmDiscard &&
+        renderUnsavedConfirmation(() => setConfirmDiscard(false), onClose, {
+          description: 'The selected members will be cleared if you discard these changes.',
+        })}
     </CustomDialog>
   );
 }

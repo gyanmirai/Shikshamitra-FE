@@ -8,6 +8,7 @@ const defaultCommunicationPermissionName = 'Communication.';
 
 export const communicationPaths = {
   dashboard: '/communication/dashboard',
+  setup: '/communication/setup',
   announcements: '/communication/announcement',
   schedules: '/communication/meetings',
   personalSchedule: '/school-schedule',
@@ -35,6 +36,10 @@ export const communicationPermissions = {
   root: `${defaultModulePermissionName}Communication`,
   dashboard: `${defaultModulePermissionName}${defaultCommunicationPermissionName}Dashboard`,
   announcement: `${defaultModulePermissionName}${defaultCommunicationPermissionName}Announcements`,
+  announcementView: 'Communication.Announcements.View',
+  announcementAdd: 'Communication.Announcements.Add',
+  announcementSend: 'Communication.Announcements.Send',
+  announcementDelete: 'Communication.Announcements.Delete',
   groupManagement: calendarPermissions.groupManagement,
   notification: {
     root: `${defaultModulePermissionName}${defaultCommunicationPermissionName}Notification`,
@@ -57,6 +62,14 @@ export const communicationPermissions = {
 export const communicationSettingsVisibility = [
   communicationPermissions.root,
   communicationPermissions.settings.root,
+];
+
+export const communicationSetupViewPermissions = [
+  `${communicationPermissions.settings.announcementType}.View`,
+  `${communicationPermissions.settings.eventType}.View`,
+  `${communicationPermissions.settings.meetingType}.View`,
+  communicationPermissions.settings.providerSettings,
+  communicationPermissions.groupManagement,
 ];
 
 const providerSettingsItem = {
@@ -87,7 +100,9 @@ const createCommunicationModule = (includeProviderSettings: boolean) => ({
           _action: 'announcement',
           shortcutKey: 'Alt+C+A',
           shortcutKeyName: 'Alt+C+A',
-          permissionName: communicationPermissions.announcement,
+          permissionName: includeProviderSettings ? communicationPermissions.announcementView : communicationPermissions.announcement,
+          visibilityPermissionName: communicationPermissions.announcement,
+          requiredAllPermissions: [communicationPermissions.announcementView],
           icon: menuIconView('mdi:bullhorn-outline'),
         },
         {
@@ -163,6 +178,18 @@ const createCommunicationModule = (includeProviderSettings: boolean) => ({
                 ]),
           ],
         },
+        ...(!includeProviderSettings
+          ? [
+              {
+                title: 'Setup guide',
+                path: communicationPaths.setup,
+                _action: 'communication-setup',
+                permissionName: communicationSetupViewPermissions,
+                requiredAllPermissions: communicationSettingsVisibility,
+                icon: menuIconView('mdi:clipboard-list-outline'),
+              },
+            ]
+          : []),
       ],
     },
   ],

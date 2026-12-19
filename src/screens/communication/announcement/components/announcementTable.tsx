@@ -96,7 +96,9 @@ const AnnouncementTable = ({
         error={isLoading ? undefined : error}
         onRetry={onRetry}
         noDataText={
-          onCreate ? `No ${criteria.status.toLowerCase()} announcements` : 'Select an academic year'
+          academicYearId
+            ? `No ${criteria.status.toLowerCase()} announcements`
+            : 'Select an academic year'
         }
         emptyAction={createAction}
         externalFiltersActive={Boolean(criteria.scope.boardId)}

@@ -19,6 +19,8 @@ import { formatAnnouncementDateTime } from '../announcementDateTime';
 import type { ISchoolWiseAnnouncement } from '../type';
 
 interface UseAnnouncementTableProps {
+  canEdit: boolean;
+  canPublish: boolean;
   canDelete: boolean;
   onRemove: (row: ISchoolWiseAnnouncement) => void;
   onEdit: (row: ISchoolWiseAnnouncement) => void;
@@ -27,6 +29,8 @@ interface UseAnnouncementTableProps {
 }
 
 export const useAnnouncementTable = ({
+  canEdit,
+  canPublish,
   canDelete,
   onRemove,
   onEdit,
@@ -153,7 +157,8 @@ export const useAnnouncementTable = ({
         ),
       });
 
-      // Add Actions
+      if (!canEdit && !canPublish && !canDelete) return baseColumns;
+
       baseColumns.push({
         id: 'action',
         label: 'Actions',
@@ -168,8 +173,9 @@ export const useAnnouncementTable = ({
         render: (_, row) => {
           const announcement = row as ISchoolWiseAnnouncement;
           const rowActions: AdaptiveThreeDotsAction[] = [];
+          if (announcement.canManage === false) return null;
           const isDraft = announcement.status === AnnouncementStatus.Draft;
-          if (announcement.canEdit ?? isDraft) {
+          if (canEdit && (announcement.canEdit ?? isDraft)) {
             rowActions.push({
               id: 'edit',
               label: 'Edit',
@@ -178,7 +184,7 @@ export const useAnnouncementTable = ({
               onClick: () => onEdit(announcement),
             });
           }
-          if (isDraft) {
+          if (isDraft && canPublish) {
             rowActions.push({
               id: 'publish',
               label: 'Publish now',
@@ -187,20 +193,22 @@ export const useAnnouncementTable = ({
               disabled: Boolean(announcement.endDate && !dayjs(announcement.endDate).isAfter(dayjs())),
               onClick: () => onPublish(announcement),
             });
-            if (canDelete) {
-              rowActions.push({
-                id: 'delete',
-                label: 'Delete',
-                ariaLabel: `Delete ${announcement.title}`,
-                icon: GlobalIcons.delete,
-                color: 'error.main',
-                onClick: () => onDelete(announcement),
-              });
-            }
+          }
+          if (isDraft && canDelete) {
+            rowActions.push({
+              id: 'delete',
+              label: 'Delete',
+              ariaLabel: `Delete ${announcement.title}`,
+              icon: GlobalIcons.delete,
+              color: 'error.main',
+              onClick: () => onDelete(announcement),
+            });
           }
           if (
             canDelete &&
             (announcement.status === AnnouncementStatus.Scheduled ||
+              announcement.status === AnnouncementStatus.Sending ||
+              announcement.status === AnnouncementStatus.Failed ||
               announcement.status === AnnouncementStatus.Delivered ||
               announcement.status === AnnouncementStatus.Completed)
           ) {
@@ -217,7 +225,6 @@ export const useAnnouncementTable = ({
             <AdaptiveThreeDotsActions
               actions={rowActions}
               moreLabel={`More actions for ${announcement.title}`}
-              sx={{ justifyContent: 'flex-end' }}
             />
           );
         },
@@ -225,7 +232,7 @@ export const useAnnouncementTable = ({
 
       return baseColumns;
     },
-    [canDelete, onRemove, onEdit, onDelete, onPublish]
+    [canEdit, canPublish, canDelete, onRemove, onEdit, onDelete, onPublish]
   );
 
   return {

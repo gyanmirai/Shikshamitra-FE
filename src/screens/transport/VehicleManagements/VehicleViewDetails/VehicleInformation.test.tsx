@@ -1,7 +1,7 @@
 import { it, vi, expect } from 'vitest';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { renderWithProviders } from 'src/test/test-utils';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { screen, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
@@ -22,9 +22,9 @@ it('shows the request state and retries a failed vehicle details query', () => {
   const refetch = vi.fn();
   useGetVehicleDetailsQuery.mockReturnValue({ isFetching: true, refetch });
   const vehicle = { id: 'vehicle-1', registrationNo: 'MH12AB1234' } as IVehicleData;
-  const { rerender } = renderWithProviders(
+  const { rerender } = renderWithTransportYear(
     <ThemeProvider theme={theme}>
-      <VehicleViewDetails vehicleId={vehicle.id} academicMediumId="medium-1" onClose={vi.fn()} />
+      <VehicleViewDetails vehicleId={vehicle.id} academicYearId="year-1" onClose={vi.fn()} />
     </ThemeProvider>
   );
 
@@ -34,7 +34,7 @@ it('shows the request state and retries a failed vehicle details query', () => {
   useGetVehicleDetailsQuery.mockReturnValue({ isError: true, refetch });
   rerender(
     <ThemeProvider theme={theme}>
-      <VehicleViewDetails vehicleId={vehicle.id} academicMediumId="medium-1" onClose={vi.fn()} />
+      <VehicleViewDetails vehicleId={vehicle.id} academicYearId="year-1" onClose={vi.fn()} />
     </ThemeProvider>
   );
 
@@ -61,9 +61,9 @@ it('displays saved identifiers, ownership, and actual status', () => {
     owner: 'A.B. Transport & Co.',
   };
   useGetVehicleDetailsQuery.mockReturnValue({ currentData: vehicle });
-  renderWithProviders(
+  renderWithTransportYear(
     <ThemeProvider theme={theme}>
-      <VehicleViewDetails vehicleId={vehicle.id} academicMediumId="medium-1" onClose={vi.fn()} />
+      <VehicleViewDetails vehicleId={vehicle.id} academicYearId="year-1" onClose={vi.fn()} />
     </ThemeProvider>
   );
 

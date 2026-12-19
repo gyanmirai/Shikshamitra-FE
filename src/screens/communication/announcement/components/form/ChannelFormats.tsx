@@ -1,17 +1,32 @@
+import dayjs from 'dayjs';
 import { useFormikContext } from 'formik';
-import { varAlpha } from 'src/theme/styles';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { useId, useRef, useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { CustomTabs } from 'src/components/custom-tabs';
-import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
 import { FormSectionHeader } from 'src/components/form-section-card';
+import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
 import { toChannelValue } from 'src/redux/communication/communicationMappers';
-import { Tab, Box, Card, Chip, Alert, Stack, Button, Divider, Typography } from '@mui/material';
+import {
+  Tab,
+  Box,
+  Card,
+  Chip,
+  Alert,
+  Stack,
+  Button,
+  Divider,
+  Checkbox,
+  FormGroup,
+  Typography,
+  FormControl,
+  FormControlLabel,
+} from '@mui/material';
 
 import { ChannelFormatEditor } from './ChannelFormatEditor';
 import { announcementInstant } from '../../announcementDateTime';
+import { selectedAnnouncementAttachments } from '../../announcementAttachments';
 import {
   fields,
   fieldNames,
@@ -21,17 +36,19 @@ import {
   previewActionLink,
   previewFormatTime,
   renderSampleFormat,
+  samplePersonalization,
   defaultPreviewRecipient,
   plainAnnouncementMessage,
 } from './announcementFormatTemplate';
 
 import type { FormatField } from './announcementFormatTemplate';
-import type { ChannelFormatEditorHandle } from './ChannelFormatEditor';
 import type { ISchoolWiseAnnouncement, AnnouncementChannelFormat } from '../../type';
 
 const sampleRecipients = [
-  { label: defaultPreviewRecipient, value: defaultPreviewRecipient },
-  { label: 'Diya Patel', value: 'Diya Patel' },
+  { label: `${defaultPreviewRecipient} · Student`, value: defaultPreviewRecipient },
+  { label: 'Diya Patel · Student', value: 'Diya Patel' },
+  { label: 'Raj Shah · Parent/guardian', value: 'Raj Shah' },
+  { label: 'Riya Mehta · Employee', value: 'Riya Mehta' },
   { label: 'Recipient without a name', value: 'there' },
 ];
 
@@ -51,12 +68,11 @@ function PreviewBody({ body, actionLink }: { body: string; actionLink: string })
       {body.slice(0, linkIndex)}
       <Box
         component="span"
-        sx={(theme) => ({
-          color: 'primary.dark',
+        sx={{
+          color: 'text.primary',
           textDecoration: 'underline',
           textUnderlineOffset: '0.15em',
-          ...theme.applyStyles('dark', { color: 'primary.light' }),
-        })}
+        }}
       >
         {actionLink}
       </Box>
@@ -64,6 +80,26 @@ function PreviewBody({ body, actionLink }: { body: string; actionLink: string })
     </>
   );
 }
+
+type PreviewSurface = 'push' | 'inbox' | 'opened';
+type PreviewPart = 'school' | 'title' | 'message' | 'time' | 'action';
+const previewSurfaceTabs: { value: PreviewSurface; label: string; icon: string }[] = [
+  { value: 'push', label: 'Push notification', icon: GlobalIcons.bell },
+  { value: 'inbox', label: 'In-app inbox', icon: 'mdi:inbox-outline' },
+  { value: 'opened', label: 'Opened view', icon: GlobalIcons.eye },
+];
+const previewPartLabels: Record<PreviewPart, string> = {
+  school: 'School identity',
+  title: 'Notification title',
+  message: 'Message',
+  time: 'Sent time',
+  action: 'Action link',
+};
+const defaultPreviewParts: Record<PreviewSurface, Record<PreviewPart, boolean>> = {
+  push: { school: true, title: true, message: true, time: true, action: false },
+  inbox: { school: true, title: true, message: true, time: true, action: true },
+  opened: { school: true, title: true, message: true, time: true, action: true },
+};
 
 export default function ChannelFormats() {
   const { values, setFormikState, status, isSubmitting } =
@@ -75,6 +111,12 @@ export default function ChannelFormats() {
       title={values.title}
       description={values.description}
       link={values.link}
+      documentNames={selectedAnnouncementAttachments(values.attachment).map((file) =>
+        typeof file === 'string'
+          ? (values.attachments?.find(({ url }) => url === file)?.name ??
+            (file.split('/').pop() || 'Attachment'))
+          : file.name
+      )}
       startDate={announcementInstant(values.startDate)}
       endDate={announcementInstant(values.endDate)}
       disabled={isSubmitting}
@@ -89,7 +131,11 @@ export default function ChannelFormats() {
           const errorKey = `channelFormats.${channel}`;
           const nextStatus = previous.status?.[errorKey] ? { ...previous.status } : previous.status;
           if (nextStatus?.[errorKey]) delete nextStatus[errorKey];
-          return { ...previous, status: nextStatus, values: { ...previous.values, channelFormats } };
+          return {
+            ...previous,
+            status: nextStatus,
+            values: { ...previous.values, channelFormats },
+          };
         });
       }}
     />
@@ -102,6 +148,7 @@ type ChannelFormatPanelProps = {
   title: string;
   description: string;
   link: string;
+  documentNames?: string[];
   startDate: string | null;
   endDate: string | null;
   disabled?: boolean;
@@ -124,6 +171,7 @@ export function ChannelFormatPanel({
   title,
   description,
   link,
+  documentNames = [],
   startDate,
   endDate,
   disabled: isSubmitting,
@@ -135,31 +183,36 @@ export function ChannelFormatPanel({
   const fieldLabels = schedule ? scheduleFields : fields;
   const [tab, setTab] = useState('');
   const [recipient, setRecipient] = useState(defaultPreviewRecipient);
-  const [target, setTarget] = useState<{ channel: string; field: 'subject' | 'body' }>();
-  const subjectInput = useRef<ChannelFormatEditorHandle>(null);
-  const bodyInput = useRef<ChannelFormatEditorHandle>(null);
+  const [previewSurface, setPreviewSurface] = useState<PreviewSurface>('push');
+  const [previewParts, setPreviewParts] = useState(defaultPreviewParts);
   const label = channels.includes(tab) ? tab : channels[0];
   const channel = toChannelValue(label);
   const selected = formats.find((format) => format.channel === channel);
   const isInApp = label === 'In-App';
-  const canSetSubject = label === 'Email' || isInApp;
+  const isEmail = label === 'Email';
+  const canSetSubject = isEmail || isInApp;
+  const supportsDocuments = (isInApp || isEmail) && !schedule;
   const usesProviderTemplate = label === 'WhatsApp';
   const subject = canSetSubject ? (selected?.subject ?? defaultSubject) : undefined;
   const body = (usesProviderTemplate ? undefined : selected?.body) ?? defaultFormatBody(label);
-  const insertTarget = canSetSubject && target?.channel === label ? target.field : 'body';
   const titleLabel = label === 'Email' ? 'Email subject' : 'Notification title';
   const showsDocumentLink =
-    isInApp && Array.from(body.matchAll(fieldPattern)).some(([, field]) => field === 'document_link');
-  const actionLink = previewActionLink(link);
+    (isInApp || (isEmail && !schedule)) &&
+    Array.from(body.matchAll(fieldPattern)).some(([, field]) => field === 'document_link');
+  const actionLink = previewActionLink(link) || (schedule && isInApp ? '/school-schedule' : '');
+  const documentText = isEmail && documentNames.length > 0 ? 'See attached documents.' : '';
   const message = useMemo(() => plainAnnouncementMessage(description), [description]);
+  const displayTime = (instant: string | null) =>
+    schedule && instant ? dayjs(instant).format('DD/MM/YYYY HH:mm') : previewFormatTime(instant);
   const result = renderSampleFormat(subject, body, {
     title: title.trim(),
     message,
     recipient_name: recipient,
-    publish_at: schedule && startDate ? startDate : previewFormatTime(startDate),
-    due_at: schedule && endDate ? endDate : previewFormatTime(endDate),
+    ...samplePersonalization(recipient),
+    publish_at: displayTime(startDate),
+    due_at: displayTime(endDate),
     action_link: actionLink,
-    document_link: isInApp ? '' : undefined,
+    document_link: isInApp || supportsDocuments ? documentText : undefined,
   });
   const formatErrors = Array.from(
     new Set<string>([...(status?.[`channelFormats.${channel}`] ?? []), ...result.errors])
@@ -167,18 +220,44 @@ export function ChannelFormatPanel({
 
   if (channel === undefined) return null;
 
-  const changeFormat = (changes?: Partial<AnnouncementChannelFormat>) => onFormatChange(channel, changes);
+  const changeFormat = (changes?: Partial<AnnouncementChannelFormat>) =>
+    onFormatChange(channel, changes);
 
   const hasChannelTabs = channels.length > 1;
   const channelIcon = channelIcons[label] ?? GlobalIcons.bell;
   const currentChannelLabel = formatErrors.length ? `${label} (check format)` : label;
+  const availableFields = fieldNames.filter(
+    (field) =>
+      (field !== 'action_link' || Boolean(actionLink)) &&
+      (field !== 'document_link' || supportsDocuments)
+  );
+  const subjectFields = availableFields.filter((field) => field !== 'document_link');
+  const visibleParts = isInApp ? previewParts[previewSurface] : defaultPreviewParts.opened;
+  const previewBody =
+    visibleParts.action || !actionLink
+      ? result.body
+      : result.body.split(actionLink).join('').trim();
+  const previewMessage = result.body ? (
+    <PreviewBody body={previewBody} actionLink={visibleParts.action ? actionLink : ''} />
+  ) : message ? (
+    'This format produces an empty message.'
+  ) : schedule ? (
+    'Add a message to preview the notification.'
+  ) : (
+    'Add announcement text to preview the message.'
+  );
+  const updatePreviewPart = (part: PreviewPart, checked: boolean) =>
+    setPreviewParts((current) => ({
+      ...current,
+      [previewSurface]: { ...current[previewSurface], [part]: checked },
+    }));
 
   return (
     <Card
       variant="outlined"
       component="section"
       aria-labelledby={`${id}-heading`}
-      id={schedule ? "schedule-channel-format" : "announcement-channel-format"}
+      id={schedule ? 'schedule-channel-format' : 'announcement-channel-format'}
       tabIndex={-1}
       sx={{ borderRadius: 2, boxShadow: 'none', containerType: 'inline-size' }}
     >
@@ -204,12 +283,14 @@ export function ChannelFormatPanel({
             value={label}
             onChange={(_, next) => {
               setTab(next);
-              setTarget(undefined);
+              setPreviewSurface('push');
             }}
             aria-label="Channel formats"
             guardUnsavedChanges={false}
             density="compact"
             variant="scrollable"
+            sx={{ borderRadius: 1 }}
+            slotProps={{ tab: { borderRadius: 1, minWidth: 0 }, flexContainer: { gap: 0.5 } }}
           >
             {channels.map((item) => {
               const itemChannel = toChannelValue(item);
@@ -222,6 +303,10 @@ export function ChannelFormatPanel({
                   id={`${id}-channel-${itemChannel}`}
                   aria-controls={`${id}-panel`}
                   value={item}
+                  icon={
+                    <Iconify icon={channelIcons[item] ?? GlobalIcons.bell} width={18} aria-hidden />
+                  }
+                  iconPosition="start"
                   label={hasError ? `${item} (check format)` : item}
                 />
               );
@@ -253,58 +338,24 @@ export function ChannelFormatPanel({
               {subject !== undefined && (
                 <ChannelFormatEditor
                   key={`${channel}-subject`}
-                  ref={subjectInput}
                   labels={fieldLabels}
+                  availableFields={subjectFields}
                   label={titleLabel}
                   value={subject}
                   onChange={(value) => changeFormat({ subject: value })}
-                  onFocus={() => setTarget({ channel: label, field: 'subject' })}
                   disabled={isSubmitting}
                 />
               )}
               <ChannelFormatEditor
                 key={`${channel}-body`}
-                ref={bodyInput}
                 labels={fieldLabels}
+                availableFields={availableFields}
                 label="Message body"
                 value={body}
                 onChange={(value) => changeFormat({ body: value })}
-                onFocus={() => setTarget({ channel: label, field: 'body' })}
                 multiline
                 disabled={isSubmitting}
               />
-              <Stack spacing={1}>
-                <Typography variant="subtitle2" aria-live="polite">
-                  Insert into{' '}
-                  {insertTarget === 'subject' ? titleLabel.toLowerCase() : 'message body'}
-                </Typography>
-                <Stack direction="row" useFlexGap flexWrap="wrap" gap={0.75}>
-                  {fieldNames
-                    .filter((field) => field !== 'action_link' || link.trim())
-                    .filter(
-                      (field) => field !== 'document_link' || (isInApp && insertTarget === 'body')
-                    )
-                    .map((field) => (
-                      <Button
-                        key={field}
-                        type="button"
-                        size="small"
-                        variant="outlined"
-                        color="inherit"
-                        startIcon={<Iconify icon={GlobalIcons.addIcon} width={18} />}
-                        disabled={isSubmitting}
-                        onClick={() =>
-                          (insertTarget === 'subject'
-                            ? subjectInput
-                            : bodyInput
-                          ).current?.insertField(field)
-                        }
-                      >
-                        {fieldLabels[field]}
-                      </Button>
-                    ))}
-                </Stack>
-              </Stack>
               {selected && (
                 <Box>
                   <Button
@@ -330,18 +381,18 @@ export function ChannelFormatPanel({
           role="region"
           aria-label="Recipient preview"
           spacing={2}
-          sx={(theme) => ({
+          sx={{
             minWidth: 0,
             p: 2,
             borderTop: 1,
             borderColor: 'divider',
-            bgcolor: varAlpha(theme.vars.palette.primary.mainChannel, 0.06),
+            bgcolor: 'background.neutral',
             '@container (min-width: 640px)': {
               borderTop: 0,
               borderInlineStart: '1px solid',
               borderColor: 'divider',
             },
-          })}
+          }}
         >
           <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
             <Typography component="h4" variant="subtitle2">
@@ -360,65 +411,310 @@ export function ChannelFormatPanel({
               onChange={(next) => setRecipient(String(next))}
             />
           )}
-          <Card variant="outlined" sx={{ p: 1.5, borderRadius: 1.5, boxShadow: 'none' }}>
-            <Stack spacing={1.25}>
-              <Stack direction="row" spacing={1} alignItems="center">
+          {isInApp && (
+            <CustomTabs
+              value={previewSurface}
+              onChange={(_, next) => setPreviewSurface(next as PreviewSurface)}
+              aria-label="In-app notification preview"
+              guardUnsavedChanges={false}
+              density="compact"
+              variant="scrollable"
+              sx={{ borderRadius: 1 }}
+              slotProps={{
+                scroller: { px: 0.5 },
+                tab: { px: 1, minWidth: 0, fontSize: '0.75rem', borderRadius: 1 },
+                selected: { color: 'text.primary' },
+                flexContainer: { gap: 0.25 },
+              }}
+            >
+              {previewSurfaceTabs.map(({ value, label: tabLabel, icon }) => (
+                <Tab
+                  key={value}
+                  value={value}
+                  label={tabLabel}
+                  icon={<Iconify icon={icon} width={15} aria-hidden />}
+                  iconPosition="start"
+                />
+              ))}
+            </CustomTabs>
+          )}
+          {isInApp && (
+            <FormControl component="fieldset" size="small">
+              <Typography
+                component="legend"
+                variant="caption"
+                color="text.secondary"
+                sx={{ mb: 0.5 }}
+              >
+                Preview details
+              </Typography>
+              <FormGroup row sx={{ columnGap: 1.5, rowGap: 0.25 }}>
+                {(Object.keys(previewPartLabels) as PreviewPart[]).map((part) => (
+                  <FormControlLabel
+                    key={part}
+                    control={
+                      <Checkbox
+                        size="small"
+                        color="default"
+                        checked={visibleParts[part]}
+                        disabled={
+                          isSubmitting || (part === 'action' && !actionLink && !showsDocumentLink)
+                        }
+                        onChange={(_, checked) => updatePreviewPart(part, checked)}
+                      />
+                    }
+                    label={<Typography variant="caption">{previewPartLabels[part]}</Typography>}
+                  />
+                ))}
+              </FormGroup>
+            </FormControl>
+          )}
+          {isInApp && previewSurface === 'push' && (
+            <Box sx={{ p: 1, borderRadius: 2, bgcolor: 'background.neutral' }}>
+              <Card variant="outlined" sx={{ p: 1.5, borderRadius: 1.5, boxShadow: 'none' }}>
+                <Stack spacing={1}>
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    {visibleParts.school && (
+                      <Box
+                        sx={{
+                          p: 0.75,
+                          display: 'grid',
+                          placeItems: 'center',
+                          borderRadius: 0.75,
+                          bgcolor: 'background.neutral',
+                          color: 'text.secondary',
+                        }}
+                      >
+                        <CampaignOutlinedIcon sx={{ fontSize: 16 }} />
+                      </Box>
+                    )}
+                    {visibleParts.school && (
+                      <Typography variant="caption" fontWeight={600}>
+                        {schedule ? 'School schedule' : 'School announcements'}
+                      </Typography>
+                    )}
+                    {visibleParts.time && (
+                      <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto' }}>
+                        {displayTime(startDate)}
+                      </Typography>
+                    )}
+                  </Stack>
+                  {visibleParts.title && (
+                    <Typography
+                      component="h5"
+                      variant="subtitle2"
+                      sx={{ overflowWrap: 'anywhere' }}
+                    >
+                      {result.subject || 'Notification title'}
+                    </Typography>
+                  )}
+                  {visibleParts.message && (
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      sx={{ overflowWrap: 'anywhere' }}
+                    >
+                      {previewMessage}
+                    </Typography>
+                  )}
+                  {visibleParts.action && showsDocumentLink && (
+                    <Typography variant="caption" color="text.secondary">
+                      View documents
+                    </Typography>
+                  )}
+                </Stack>
+              </Card>
+            </Box>
+          )}
+          {isInApp && previewSurface === 'inbox' && (
+            <Box
+              sx={{
+                display: 'flex',
+                gap: 1.25,
+                p: 1.5,
+                bgcolor: 'background.paper',
+                border: 1,
+                borderColor: 'divider',
+                borderRadius: 1.5,
+              }}
+            >
+              {visibleParts.school && (
                 <Box
                   sx={{
-                    p: 0.75,
+                    width: 34,
+                    height: 34,
+                    flex: '0 0 auto',
                     display: 'grid',
                     placeItems: 'center',
-                    borderRadius: 0.75,
+                    borderRadius: 1,
                     bgcolor: 'background.neutral',
                     color: 'text.secondary',
                   }}
                 >
-                  {label === 'In-App' ? (
-                    <CampaignOutlinedIcon sx={{ fontSize: 16 }} />
-                  ) : (
-                    <Iconify icon={channelIcon} width={16} />
-                  )}
+                  <CampaignOutlinedIcon sx={{ fontSize: 17 }} />
                 </Box>
-                <Typography variant="subtitle2">
-                  {label === 'In-App' ? (schedule ? 'Meetings and events' : 'School announcements') : label}
-                </Typography>
-              </Stack>
-              <Divider />
-              {canSetSubject && (
-                <Typography component="h5" variant="subtitle1" sx={{ overflowWrap: 'anywhere' }}>
-                  {result.subject || 'Notification title'}
-                </Typography>
               )}
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
-              >
-                {result.body ? (
-                  <PreviewBody body={result.body} actionLink={actionLink} />
-                ) : message ? (
-                  'This format produces an empty message.'
-                ) : schedule ? (
-                  'Add a message to preview the notification.'
-                ) : (
-                  'Add announcement text to preview the message.'
+              <Stack spacing={0.5} sx={{ minWidth: 0, flex: 1 }}>
+                <Stack direction="row" justifyContent="space-between" gap={1}>
+                  {visibleParts.school && (
+                    <Typography variant="caption" fontWeight={600}>
+                      {schedule ? 'School schedule' : 'School announcements'}
+                    </Typography>
+                  )}
+                  {visibleParts.time && (
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
+                      {displayTime(startDate)}
+                    </Typography>
+                  )}
+                </Stack>
+                {visibleParts.title && (
+                  <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
+                    {result.subject || 'Notification title'}
+                  </Typography>
                 )}
-              </Typography>
-              {showsDocumentLink && (
-                <Typography
-                  variant="body2"
-                  sx={(theme) => ({
-                    color: 'primary.dark',
-                    textDecoration: 'underline',
-                    textUnderlineOffset: '0.15em',
-                    ...theme.applyStyles('dark', { color: 'primary.light' }),
-                  })}
-                >
-                  View documents
-                </Typography>
-              )}
-            </Stack>
-          </Card>
+                {visibleParts.message && (
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ overflowWrap: 'anywhere' }}
+                  >
+                    {previewMessage}
+                  </Typography>
+                )}
+                {visibleParts.action && showsDocumentLink && (
+                  <Typography variant="caption" color="text.secondary">
+                    View documents
+                  </Typography>
+                )}
+              </Stack>
+            </Box>
+          )}
+          {isInApp && previewSurface === 'opened' && (
+            <Card variant="outlined" sx={{ p: 2, borderRadius: 1.5, boxShadow: 'none' }}>
+              <Stack spacing={1.5}>
+                <Stack direction="row" spacing={1} alignItems="center">
+                  {visibleParts.school && (
+                    <Box
+                      sx={{
+                        p: 0.75,
+                        display: 'grid',
+                        placeItems: 'center',
+                        borderRadius: 0.75,
+                        bgcolor: 'background.neutral',
+                        color: 'text.secondary',
+                      }}
+                    >
+                      <CampaignOutlinedIcon sx={{ fontSize: 16 }} />
+                    </Box>
+                  )}
+                  {visibleParts.school && (
+                    <Typography variant="subtitle2">
+                      {schedule ? 'School schedule' : 'School announcements'}
+                    </Typography>
+                  )}
+                  {visibleParts.time && (
+                    <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto' }}>
+                      {displayTime(startDate)}
+                    </Typography>
+                  )}
+                </Stack>
+                <Divider />
+                {visibleParts.title && (
+                  <Typography component="h5" variant="h6" sx={{ overflowWrap: 'anywhere' }}>
+                    {result.subject || 'Notification title'}
+                  </Typography>
+                )}
+                {visibleParts.message && (
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+                  >
+                    {previewMessage}
+                  </Typography>
+                )}
+                {visibleParts.action && showsDocumentLink && (
+                  <Typography variant="body2" color="text.secondary">
+                    View documents
+                  </Typography>
+                )}
+              </Stack>
+            </Card>
+          )}
+          {!isInApp && (
+            <Card
+              variant="outlined"
+              sx={{ p: 1.5, borderRadius: 1.5, boxShadow: 'none', bgcolor: 'background.paper' }}
+            >
+              <Stack spacing={1.25}>
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <Box
+                    sx={{
+                      p: 0.75,
+                      display: 'grid',
+                      placeItems: 'center',
+                      borderRadius: 0.75,
+                      bgcolor: 'background.neutral',
+                      color: 'text.secondary',
+                    }}
+                  >
+                    <Iconify icon={channelIcon} width={16} />
+                  </Box>
+                  <Typography variant="subtitle2">{label}</Typography>
+                  {visibleParts.time && (
+                    <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto' }}>
+                      {displayTime(startDate)}
+                    </Typography>
+                  )}
+                </Stack>
+                <Divider />
+                {visibleParts.title && canSetSubject && (
+                  <Typography component="h5" variant="subtitle1" sx={{ overflowWrap: 'anywhere' }}>
+                    {result.subject || 'Notification title'}
+                  </Typography>
+                )}
+                {visibleParts.message && (
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+                  >
+                    {previewMessage}
+                  </Typography>
+                )}
+                {isEmail && showsDocumentLink && (
+                  <Stack spacing={0.75}>
+                    <Divider />
+                    <Typography variant="caption" color="text.secondary">
+                      Attachments
+                    </Typography>
+                    {documentNames.length > 0 ? (
+                      <Stack direction="row" flexWrap="wrap" gap={0.75}>
+                        {documentNames.map((name, index) => (
+                          <Chip
+                            key={`${name}-${index}`}
+                            size="small"
+                            variant="outlined"
+                            icon={<Iconify icon="mdi:paperclip" width={14} />}
+                            label={name}
+                            sx={{ maxWidth: '100%' }}
+                          />
+                        ))}
+                      </Stack>
+                    ) : (
+                      <Typography variant="body2" color="text.secondary">
+                        Add attachments to the announcement to include them in the email.
+                      </Typography>
+                    )}
+                  </Stack>
+                )}
+              </Stack>
+            </Card>
+          )}
         </Stack>
       </Box>
     </Card>

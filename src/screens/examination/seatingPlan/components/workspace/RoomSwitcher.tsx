@@ -38,16 +38,18 @@ export default function RoomSwitcher({ rooms, activeRoomId, onSwitch }: Props) {
           >
             <Chip
               clickable
+              aria-pressed={isActive}
               onClick={() => onSwitch(room.roomId)}
               icon={<Iconify icon={full ? 'mdi:door-closed' : 'mdi:door-open'} width={14} />}
               label={`${room.roomName} — ${room.occupied}/${room.usable}`}
-              color={isActive ? 'primary' : full ? 'success' : 'default'}
+              color="default"
               variant="soft"
               size="small"
               sx={{
                 minHeight: 44,
                 border: '1px solid',
-                borderColor: isActive ? 'primary.main' : 'transparent',
+                borderColor: isActive ? 'text.primary' : 'transparent',
+                bgcolor: isActive ? 'action.selected' : 'background.neutral',
                 fontWeight: isActive ? 700 : 500,
               }}
             />

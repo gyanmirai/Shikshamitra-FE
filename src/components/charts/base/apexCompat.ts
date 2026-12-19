@@ -400,6 +400,11 @@ export function apexToHighcharts(
     };
   }
 
+  const animationsDisabled = options?.chart?.animations?.enabled === false;
+  if (animationsDisabled) {
+    plotOptions.series = { ...plotOptions.series, animation: false };
+  }
+
   // For radar / polarArea we also need polar:true on the chart.
   const isPolar = apexType === 'radar' || apexType === 'polarArea';
 
@@ -417,6 +422,7 @@ export function apexToHighcharts(
   const baseOptions: Highcharts.Options = {
     chart: {
       type: hcSeries[0]?.type ?? pickHcType(apexType, options),
+      ...(animationsDisabled ? { animation: false } : {}),
       polar: isPolar || undefined,
       height: options?.chart?.height,
       width: options?.chart?.width,

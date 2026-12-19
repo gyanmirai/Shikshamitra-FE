@@ -21,26 +21,26 @@ import type { IVehicleDocument } from './Components/type';
 import type { VehicleSettingsCatalogProps } from '../vehicle-settings-screen';
 
 export default function VehicleDocumentWorkspace({
-  mediumId: academicMediumId,
+  yearId: academicYearId,
   canWrite,
   canDelete,
   addOpen,
   onCloseAdd,
 }: VehicleSettingsCatalogProps) {
-  const args = { academicMediumId };
+  const args = { academicYearId };
   const [editRecord, setEditRecord] = useState<IVehicleDocument | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<IVehicleDocument | null>(null);
   const [addDocument] = useAddRequiredVehicleDocumentMutation();
   const [updateDocument] = useUpdateRequiredVehicleDocumentMutation();
   const [deleteDocument] = useDeleteRequiredVehicleDocumentMutation();
-  const query = useGetRequiredVehicleDocumentsQuery(args, { skip: !academicMediumId });
+  const query = useGetRequiredVehicleDocumentsQuery(args, { skip: !academicYearId });
 
   const saveDocument = async (body: RequiredVehicleDocumentBody) => {
-    if (!canWrite || !academicMediumId) return;
+    if (!canWrite || !academicYearId) return;
     if (editRecord) {
-      await updateDocument({ documentId: editRecord.id, academicMediumId, body }).unwrap();
+      await updateDocument({ documentId: editRecord.id, academicYearId, body }).unwrap();
     } else {
-      await addDocument({ academicMediumId, body }).unwrap();
+      await addDocument({ academicYearId, body }).unwrap();
     }
     shikshaMitraToast.success({
       message: editRecord ? 'Vehicle document updated.' : 'Vehicle document added.',
@@ -49,8 +49,8 @@ export default function VehicleDocumentWorkspace({
 
   return (
     <Box sx={{ height: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-      {!academicMediumId ? (
-        <Alert severity="info">Select an academic medium to manage vehicle documents.</Alert>
+      {!academicYearId ? (
+        <Alert severity="info">Select an academic year to manage vehicle documents.</Alert>
       ) : (
         <VehicleDocumentTable
           data={query.currentData}
@@ -85,13 +85,11 @@ export default function VehicleDocumentWorkspace({
           onSave={saveDocument}
         />
       )}
-      {canDelete && academicMediumId && deleteTarget && (
+      {canDelete && academicYearId && deleteTarget && (
         <SettingDeleteDialog
           label="Vehicle Document"
           name={deleteTarget.name || deleteTarget.documentName || 'this document'}
-          onDelete={() =>
-            deleteDocument({ documentId: deleteTarget.id, academicMediumId }).unwrap()
-          }
+          onDelete={() => deleteDocument({ documentId: deleteTarget.id, academicYearId }).unwrap()}
           onClose={() => setDeleteTarget(null)}
         />
       )}

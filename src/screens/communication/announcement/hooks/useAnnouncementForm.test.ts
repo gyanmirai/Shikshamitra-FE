@@ -71,6 +71,31 @@ it('blocks an incomplete publication while allowing the same values to be saved 
   expect(schedule).not.toHaveBeenCalled();
 });
 
+it('includes selected staff role IDs in the auto audience payload', async () => {
+  const { result } = renderHook(() =>
+    useAnnouncementForm({ initialValues: null, onClose: vi.fn() })
+  );
+  await act(async () => {
+    await result.current.formik.setValues({
+      ...result.current.formik.values,
+      title: 'Staff announcement',
+      audienceMode: 'AutoGroup',
+      autoGroup: {
+        ...createAutoAudience(),
+        roles: ['Staff'],
+        staffRoleIds: ['teacher-role', 'principal-role'],
+      },
+    });
+  });
+
+  await act(async () => result.current.submit('draft'));
+
+  expect(add.mock.calls[0][0].data.autoGroup.staffRoleIds).toEqual([
+    'teacher-role',
+    'principal-role',
+  ]);
+});
+
 it('retains existing documents and retries only failed uploads before saving the draft', async () => {
   const { result } = renderHook(() =>
     useAnnouncementForm({ initialValues: null, onClose: vi.fn() })
@@ -116,6 +141,7 @@ it('waits for scheduling confirmation and reuses the saved draft after schedulin
       audienceMode: 'AutoGroup',
       autoGroup: { ...createAutoAudience(), roles: ['Students'] },
       notification_preferences: ['In-App'],
+      isAllowAcknoledgement: true,
       startDate: publishAt.toISOString(),
       endDate: dueAt.toISOString(),
     });
@@ -150,6 +176,7 @@ it('waits for scheduling confirmation and reuses the saved draft after schedulin
   });
   expect(add).toHaveBeenCalledOnce();
   expect(add.mock.calls[0][0].data.importance_level).toBe('Urgent');
+  expect(add.mock.calls[0][0].data.requiresAcknowledgement).toBe(false);
   expect(add.mock.calls[0][0].data).not.toHaveProperty('priorityId');
   expect(update).toHaveBeenCalledWith(expect.objectContaining({ id: 'draft-id' }));
   const { startDate, endDate } = add.mock.calls[0][0].data;

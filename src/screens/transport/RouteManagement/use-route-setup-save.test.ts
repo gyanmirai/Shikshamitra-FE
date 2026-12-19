@@ -53,14 +53,14 @@ it('edits saved route details without rewriting or deleting existing trip schedu
   const route = { ...details, serviceDirection: 'Both' as const, routeEndpoints: savedEndpoints };
   const values = { ...buildRouteSetupValues(route), routeName: 'Adajan updated' };
   const { result } = renderHook(() =>
-    useRouteSetupSave('medium-1', 'active-route', undefined, { route, mode: 'edit' })
+    useRouteSetupSave('year-1', 'active-route', undefined, { route, mode: 'edit' })
   );
 
   await expect(result.current.persistStep(0, values)).resolves.toBe('active-route');
   await result.current.persistStep(2, values);
   expect(requests.updateDraft).toHaveBeenCalledExactlyOnceWith({
     routeId: 'active-route',
-    academicMediumId: 'medium-1',
+    academicYearId: 'year-1',
     body: { routeName: 'Adajan updated', routeCode: details.routeCode, description: '' },
   });
   expect(requests.saveTrip).not.toHaveBeenCalled();
@@ -82,13 +82,13 @@ it('preserves legacy timings and route settings when a legacy editor updates the
   };
   const values = { ...buildRouteSetupValues(route), routeName: 'Legacy updated' };
   const { result } = renderHook(() =>
-    useRouteSetupSave('medium-1', 'legacy-route', undefined, { route, mode: 'legacy-edit' })
+    useRouteSetupSave('year-1', 'legacy-route', undefined, { route, mode: 'legacy-edit' })
   );
 
   await result.current.persistStep(0, values);
   expect(requests.updateLegacy).toHaveBeenCalledExactlyOnceWith({
     routeId: 'legacy-route',
-    academicMediumId: 'medium-1',
+    academicYearId: 'year-1',
     body: { ...route, routeName: 'Legacy updated' },
   });
   expect(requests.updateDraft).not.toHaveBeenCalled();
@@ -122,7 +122,7 @@ it('updates an existing timing without replacing its identity, assignments or th
   requests.saveTrip.mockReturnValue({ unwrap: async () => ({ ...pickup, startTime: '07:05' }) });
   const { result } = renderHook(() =>
     useRouteSetupSave(
-      'medium-1',
+      'year-1',
       'active-route',
       {
         publicationStatus: 'Published',
@@ -137,7 +137,7 @@ it('updates an existing timing without replacing its identity, assignments or th
   await result.current.persistStep(2, values, ['Pickup']);
 
   expect(requests.saveTrip).toHaveBeenCalledExactlyOnceWith({
-    academicMediumId: 'medium-1',
+    academicYearId: 'year-1',
     routeId: 'active-route',
     tripId: pickup.id,
     body: expect.objectContaining({
@@ -187,7 +187,7 @@ it('recovers a draft from a scoped exact match when its create response times ou
   });
   requests.assignStops.mockReturnValue({ unwrap: () => Promise.resolve() });
 
-  const { result } = renderHook(() => useRouteSetupSave('medium-1'));
+  const { result } = renderHook(() => useRouteSetupSave('year-1'));
   await act(async () => {
     await expect(result.current.persistStep(0, values)).resolves.toBe('draft-id');
     await result.current.persistStep(1, values);
@@ -195,7 +195,7 @@ it('recovers a draft from a scoped exact match when its create response times ou
 
   expect(requests.createDraft).toHaveBeenCalledOnce();
   expect(requests.createDraft).toHaveBeenCalledWith({
-    academicMediumId: 'medium-1',
+    academicYearId: 'year-1',
     body: {
       routeName: details.routeName,
       routeCode: details.routeCode,
@@ -211,7 +211,7 @@ it('recovers a draft from a scoped exact match when its create response times ou
   });
   expect(requests.getRoutes).toHaveBeenCalledWith(
     expect.objectContaining({
-      academicMediumId: 'medium-1',
+      academicYearId: 'year-1',
       search: details.routeCode,
       publicationStatus: 'Draft',
     })
@@ -247,7 +247,7 @@ it('does not reattach a route with the same identity but a different drop start 
       }),
   });
 
-  const { result } = renderHook(() => useRouteSetupSave('medium-1'));
+  const { result } = renderHook(() => useRouteSetupSave('year-1'));
   await expect(result.current.persistStep(0, values)).rejects.toThrow('could not be confirmed');
   expect(result.current.routeId).toBeUndefined();
 });
@@ -283,7 +283,7 @@ it('retries a partially saved pair without creating the acknowledged pickup agai
       unwrap: () => Promise.resolve({ ...body, id: 'drop-id', needsReview: false }),
     }));
 
-  const { result } = renderHook(() => useRouteSetupSave('medium-1', 'draft-id'));
+  const { result } = renderHook(() => useRouteSetupSave('year-1', 'draft-id'));
   await expect(result.current.persistStep(2, values)).rejects.toMatchObject({ status: 400 });
   await result.current.persistStep(2, values);
 

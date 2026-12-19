@@ -9,6 +9,7 @@ import {
   getNextLabel,
   getNextDisabled,
   getStepFromQuery,
+  getInitialValues,
   buildWorkflowUrl,
   shouldConfirmAutomaticReallocation,
 } from './workflow-config';
@@ -36,7 +37,7 @@ describe('guided seating workflow configuration', () => {
   it('explains the preview, apply and validation phases', () => {
     expect(getNextLabel(0, false, false, false, false)).toBe('Create seating plan');
     expect(getNextLabel(0, false, false, true, false)).toBe('Edit selected plan');
-    expect(getNextLabel(1, false, false, true, false)).toBe('Generate seating preview');
+    expect(getNextLabel(1, false, false, true, false)).toBe('Review automatic seating');
     expect(getNextLabel(1, true, false, true, false, 'manual')).toBe('Review manual seating');
     expect(getNextLabel(2, false, false, true, false)).toBe('Generate preview');
     expect(getNextLabel(2, true, false, true, false)).toBe('Apply seating & validate');
@@ -47,6 +48,19 @@ describe('guided seating workflow configuration', () => {
     expect(getNextLabel(0, false, false, true, false, 'automatic', true)).toBe(
       'Review examination & publish'
     );
+  });
+
+  it('restores saved automatic rules and tolerates legacy drafts', () => {
+    const plan = {
+      allocationRulesJson: '{"mixDivisions":false,"strategy":"alphabetical","leaveGap":true}',
+    } as SeatingPlanGroupDto;
+    expect(getInitialValues(plan)).toMatchObject({
+      mixDivisions: false,
+      strategy: 'alphabetical',
+      leaveGap: true,
+      fillDirection: 'front-to-back',
+    });
+    expect(getInitialValues({ ...plan, allocationRulesJson: '{}' }).mixDivisions).toBe(true);
   });
 
   it('does not offer to republish an approved plan', () => {
@@ -91,6 +105,14 @@ describe('guided seating workflow configuration', () => {
     expect(getNextDisabled({ ...common, hasPreview: true, hasUnallocatedPreview: false })).toBe(
       false
     );
+    const automatic = {
+      ...common,
+      permissions: { ...common.permissions, canAutoAllocate: true },
+      allocationMode: 'automatic' as const,
+      hasPreview: true,
+    };
+    expect(getNextDisabled({ ...automatic, hasUnallocatedPreview: true })).toBe(true);
+    expect(getNextDisabled({ ...automatic, hasUnallocatedPreview: false })).toBe(false);
   });
 
   it('offers one global publish review only after examination readiness passes', () => {

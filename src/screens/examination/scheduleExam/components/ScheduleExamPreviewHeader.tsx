@@ -1,8 +1,8 @@
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import CustomTooltip from 'src/components/custom-tooltip';
 import { Box, Stack, IconButton, Typography } from '@mui/material';
+import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 
 type ScheduleExamPreviewHeaderProps = {
   dateRange: string;
@@ -23,8 +23,9 @@ export function ScheduleExamPreviewHeader({
     <Box
       component="header"
       sx={{
-        px: { xs: 1, sm: 1.5 },
-        py: 1,
+        px: { xs: 2, sm: 3 },
+        py: 2,
+        flexShrink: 0,
         borderBottom: '1px solid',
         borderColor: 'divider',
         bgcolor: 'background.paper',
@@ -33,24 +34,25 @@ export function ScheduleExamPreviewHeader({
       <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
         <Stack spacing={0.5} sx={{ minWidth: 0 }}>
           <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
-            <Typography variant="h5" component="h2" sx={{ fontWeight: 700, lineHeight: 1.25 }}>
+            <Typography
+              id="exam-preview-title"
+              variant="h6"
+              component="h2"
+              sx={{ overflowWrap: 'anywhere' }}
+            >
               {examName}
             </Typography>
-            <Label color={statusColor} variant="soft" sx={{ px: 1.25, height: 24 }}>
+            <Label color={statusColor} variant="soft">
               {statusLabel}
             </Label>
-            <CustomTooltip
-              arrow
-              placement="right"
-              title="View scheduled subjects, timings, and exam readiness."
-            >
-              <Box component="span" sx={{ display: 'inline-flex', color: 'info.main' }}>
-                <Iconify icon={GlobalIcons.info} width={18} height={18} />
-              </Box>
-            </CustomTooltip>
+            <InfoTooltipIcon
+              nearIcon
+              label="Exam details information"
+              title="Review scheduled subjects, timing, room assignments, and student seating status."
+            />
           </Stack>
 
-          {dateRange && statusLabel !== 'Completed' && (
+          {dateRange && (
             <Stack direction="row" spacing={0.75} alignItems="center" color="text.secondary">
               <Iconify icon={GlobalIcons.calendar} width={16} height={16} />
               <Typography
@@ -66,9 +68,9 @@ export function ScheduleExamPreviewHeader({
         <IconButton
           aria-label="Close exam details"
           onClick={onClose}
-          sx={{ width: 40, height: 40, color: 'text.secondary' }}
+          sx={{ width: 44, height: 44, color: 'text.secondary', flexShrink: 0 }}
         >
-          <Iconify icon="mdi:close" width={22} />
+          <Iconify icon={GlobalIcons.cancel} width={20} />
         </IconButton>
       </Stack>
     </Box>

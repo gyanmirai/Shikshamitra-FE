@@ -1,21 +1,13 @@
 import type { AnnouncementPreview } from 'src/redux/communication/announcement/schoolWiseAnnouncement';
 
 import { useFormikContext } from 'formik';
-import { skipToken } from '@reduxjs/toolkit/query';
-import { Iconify } from 'src/components/iconify';
 import { GlobalIcons } from 'src/utils/icons';
-import {
-  Alert,
-  Stack,
-  Button,
-  Skeleton,
-  Checkbox,
-  Typography,
-  FormControlLabel,
-} from '@mui/material';
-import { useGetNotificationChannelOptionsQuery } from 'src/redux/communication/setting/notificationChannelSettingsApi';
-import CommunicationChannelChoices from 'src/screens/communication/components/CommunicationChannelChoices';
+import { Iconify } from 'src/components/iconify';
+import { skipToken } from '@reduxjs/toolkit/query';
+import { Alert, Stack, Button, Skeleton, Typography } from '@mui/material';
 import EmailAudienceNotice from 'src/screens/communication/components/EmailAudienceNotice';
+import CommunicationChannelChoices from 'src/screens/communication/components/CommunicationChannelChoices';
+import { useGetNotificationChannelOptionsQuery } from 'src/redux/communication/setting/notificationChannelSettingsApi';
 
 import ChannelFormats from './ChannelFormats';
 
@@ -44,7 +36,6 @@ export default function DeliveryChannelsSection({
       : undefined;
   const channels = useGetNotificationChannelOptionsQuery(academicYearId || skipToken);
   const configured = channels.currentData ?? [];
-  const canAcknowledge = values.notification_preferences.includes('In-App');
   const previouslySelected = channels.currentData
     ? values.notification_preferences.filter(
         (label) => !configured.some((option) => option.label === label)
@@ -67,25 +58,40 @@ export default function DeliveryChannelsSection({
       retry={channels.refetch}
       error={channelError ? String(channelError) : undefined}
       onBlur={() => setFieldTouched('notification_preferences', true)}
-      sideControl={
-        canAcknowledge && (
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={values.isAllowAcknoledgement}
-                onChange={(event) => setFieldValue('isAllowAcknoledgement', event.target.checked)}
-              />
-            }
-            label="Require acknowledgement"
-            sx={{ m: 0, flexShrink: 0, alignSelf: { xs: 'flex-start', sm: 'auto' } }}
-          />
+      action={
+        onPreview && (
+          <Stack
+            direction="row"
+            flexWrap="wrap"
+            alignItems="center"
+            gap={1}
+            justifyContent="flex-end"
+          >
+            {!isPreviewing && preview && (
+              <Typography variant="caption" color="text.secondary" role="status">
+                {preview.totalRecipients} recipients · {preview.unreachableRecipients} unreachable
+              </Typography>
+            )}
+            <Button
+              type="button"
+              variant="outlined"
+              size="small"
+              startIcon={<Iconify icon={GlobalIcons.eye} />}
+              onClick={onPreview}
+              disabled={!canPreview}
+              loading={isPreviewing}
+              loadingPosition="start"
+            >
+              Preview audience
+            </Button>
+          </Stack>
         )
       }
       choices={options.map(({ label, configured: isConfigured }) => {
         const checked = values.notification_preferences.includes(label);
         const count =
           label === 'Email' && preview?.email
-            ? undefined
+            ? preview.email.reachable
             : preview?.channels.find((channel) => channel.label === label)?.reachable;
         const availability = isConfigured ? label : `${label} (removed from settings)`;
         return {
@@ -113,28 +119,11 @@ export default function DeliveryChannelsSection({
       })}
     >
       <ChannelFormats />
-      {!isPreviewing && preview?.email && <EmailAudienceNotice {...preview.email} />}
-      {onPreview && (
-        <Stack direction="row" flexWrap="wrap" alignItems="center" gap={1.5}>
-          <Button
-            type="button"
-            variant="outlined"
-            size="small"
-            startIcon={<Iconify icon={GlobalIcons.eye} />}
-            onClick={onPreview}
-            disabled={!canPreview}
-            loading={isPreviewing}
-            loadingPosition="start"
-          >
-            Preview audience
-          </Button>
-          {!isPreviewing && preview && (
-            <Typography variant="caption" color="text.secondary" role="status">
-              {preview.totalRecipients} recipients · {preview.unreachableRecipients} unreachable
-            </Typography>
-          )}
-        </Stack>
-      )}
+      {!isPreviewing &&
+        preview?.email &&
+        (preview.email.missingEmail > 0 || preview.email.reachable === 0) && (
+          <EmailAudienceNotice {...preview.email} />
+        )}
       {!isPreviewing && preview?.issues.length ? (
         <Alert severity={preview.canSchedule ? 'warning' : 'error'}>
           {preview.issues.map((issue, index) => (

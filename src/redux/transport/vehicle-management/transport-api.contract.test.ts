@@ -55,6 +55,7 @@ import {
   buildTransportReportCatalogRequest,
   buildTransportDashboardAlertsRequest,
   buildTransportDashboardSummaryRequest,
+  buildTransportDashboardOverviewRequest,
 } from './dashboard-report-api';
 
 describe('transport stop and route API contracts', () => {
@@ -68,12 +69,12 @@ describe('transport stop and route API contracts', () => {
         search: undefined,
         zoneId: undefined,
         status: undefined,
-        academicMediumId: undefined,
+        academicYearId: undefined,
       },
     });
   });
 
-  it('preserves stop list filters including academic medium and inactive status', () => {
+  it('preserves stop list filters including academic year and inactive status', () => {
     expect(
       buildStopListRequest({
         pageNumber: 2,
@@ -81,7 +82,7 @@ describe('transport stop and route API contracts', () => {
         search: 'central',
         zoneId: 'zone-1',
         status: 1,
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
       })
     ).toEqual({
       url: '/transport/stops',
@@ -92,7 +93,7 @@ describe('transport stop and route API contracts', () => {
         search: 'central',
         zoneId: 'zone-1',
         status: 1,
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
       },
     });
   });
@@ -112,7 +113,7 @@ describe('transport stop and route API contracts', () => {
   });
 
   it('builds route and route-stop requests against canonical transport URLs', () => {
-    expect(buildRouteListRequest({ academicMediumId: 'medium-1', search: 'north' })).toEqual({
+    expect(buildRouteListRequest({ academicYearId: 'year-1', search: 'north' })).toEqual({
       url: '/transport/routes',
       method: 'GET',
       params: {
@@ -120,14 +121,14 @@ describe('transport stop and route API contracts', () => {
         pageSize: 10,
         search: 'north',
         status: undefined,
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
       },
     });
 
-    expect(buildRouteStopsRequest({ routeId: 'route-1', academicMediumId: 'medium-1' })).toEqual({
+    expect(buildRouteStopsRequest({ routeId: 'route-1', academicYearId: 'year-1' })).toEqual({
       url: '/transport/routes/route-1/stops',
       method: 'GET',
-      params: { page: 1, academicMediumId: 'medium-1' },
+      params: { page: 1, academicYearId: 'year-1' },
     });
   });
 
@@ -163,7 +164,7 @@ describe('transport stop and route API contracts', () => {
   it('builds vehicle list requests against the canonical transport URL', () => {
     expect(
       buildVehicleListRequest({
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
         search: 'gj-01',
         status: 2,
         vehicleTypeId: 'type-1',
@@ -179,7 +180,7 @@ describe('transport stop and route API contracts', () => {
         status: 2,
         vehicleTypeId: 'type-1',
         fuelTypeId: 'fuel-1',
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
       },
     });
   });
@@ -199,27 +200,25 @@ describe('transport stop and route API contracts', () => {
   });
 
   it('builds vehicle and staff option requests for route assignment', () => {
-    expect(
-      buildVehicleOptionsRequest({ academicMediumId: 'medium-1', onlyAssignable: true })
-    ).toEqual({
+    expect(buildVehicleOptionsRequest({ academicYearId: 'year-1', onlyAssignable: true })).toEqual({
       url: '/transport/vehicles/options',
       method: 'GET',
-      params: { academicMediumId: 'medium-1', onlyAssignable: true },
+      params: { academicYearId: 'year-1', onlyAssignable: true },
     });
 
     expect(
-      buildStaffOptionsRequest({ academicMediumId: 'medium-1', role: 0, onlyAssignable: true })
+      buildStaffOptionsRequest({ academicYearId: 'year-1', role: 0, onlyAssignable: true })
     ).toEqual({
       url: '/transport/staff/options',
       method: 'GET',
-      params: { academicMediumId: 'medium-1', role: 0, onlyAssignable: true },
+      params: { academicYearId: 'year-1', role: 0, onlyAssignable: true },
     });
   });
 
   it('builds and normalizes transport staff list requests', () => {
     expect(
       buildStaffListRequest({
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
         includeDirectoryStaff: true,
         pageNumber: 2,
         pageSize: 25,
@@ -231,7 +230,7 @@ describe('transport stop and route API contracts', () => {
       url: '/transport/staff',
       method: 'GET',
       params: {
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
         includeDirectoryStaff: true,
         pageNumber: 2,
         pageSize: 25,
@@ -254,31 +253,31 @@ describe('transport stop and route API contracts', () => {
     });
   });
 
-  it('builds vehicle settings requests with academic medium scope', () => {
-    expect(buildVehicleTypeListRequest({ academicMediumId: 'medium-1' })).toEqual({
+  it('builds vehicle settings requests with academic year scope', () => {
+    expect(buildVehicleTypeListRequest({ academicYearId: 'year-1' })).toEqual({
       url: '/transport/vehicle-types',
       method: 'GET',
-      params: { academicMediumId: 'medium-1' },
+      params: { academicYearId: 'year-1' },
     });
 
-    expect(buildFuelTypeListRequest({ academicMediumId: 'medium-1' })).toEqual({
+    expect(buildFuelTypeListRequest({ academicYearId: 'year-1' })).toEqual({
       url: '/transport/fuel-types',
       method: 'GET',
-      params: { academicMediumId: 'medium-1' },
+      params: { academicYearId: 'year-1' },
     });
 
-    expect(buildServiceTypeOptionsRequest({ academicMediumId: 'medium-1' })).toEqual({
+    expect(buildServiceTypeOptionsRequest({ academicYearId: 'year-1' })).toEqual({
       url: '/transport/servicing-types/options',
       method: 'GET',
-      params: { academicMediumId: 'medium-1' },
+      params: { academicYearId: 'year-1' },
     });
   });
 
   it('builds the zone and area settings request against the canonical URL', () => {
-    expect(buildZoneAreaListRequest({ academicMediumId: 'medium-1' })).toEqual({
+    expect(buildZoneAreaListRequest({ academicYearId: 'year-1' })).toEqual({
       url: '/transport/zones-areas',
       method: 'GET',
-      params: { academicMediumId: 'medium-1' },
+      params: { academicYearId: 'year-1' },
     });
   });
 
@@ -374,7 +373,7 @@ describe('transport stop and route API contracts', () => {
   it('builds transport application and member requests against canonical URLs', () => {
     expect(
       buildTransportApplicationListRequest({
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
         memberType: 0,
         status: 3,
         applicationType: 1,
@@ -383,7 +382,7 @@ describe('transport stop and route API contracts', () => {
       url: '/transport/applications',
       method: 'GET',
       params: {
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
         pageNumber: 1,
         pageSize: 10,
         search: undefined,
@@ -393,28 +392,26 @@ describe('transport stop and route API contracts', () => {
       },
     });
 
-    expect(buildTransportCandidateRequest({ academicMediumId: 'medium-1', memberType: 1 })).toEqual(
-      {
-        url: '/transport/member-candidates',
-        method: 'GET',
-        params: {
-          academicMediumId: 'medium-1',
-          memberType: 1,
-          search: undefined,
-          pageNumber: 1,
-          pageSize: 10,
-          excludeExisting: true,
-        },
-      }
-    );
+    expect(buildTransportCandidateRequest({ academicYearId: 'year-1', memberType: 1 })).toEqual({
+      url: '/transport/member-candidates',
+      method: 'GET',
+      params: {
+        academicYearId: 'year-1',
+        memberType: 1,
+        search: undefined,
+        pageNumber: 1,
+        pageSize: 10,
+        excludeExisting: true,
+      },
+    });
 
     expect(
-      buildTransportMemberListRequest({ academicMediumId: 'medium-1', routeId: 'route-1' })
+      buildTransportMemberListRequest({ academicYearId: 'year-1', routeId: 'route-1' })
     ).toEqual({
       url: '/transport/members',
       method: 'GET',
       params: {
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
         pageNumber: 1,
         pageSize: 10,
         search: undefined,
@@ -485,35 +482,35 @@ describe('transport stop and route API contracts', () => {
     expect(
       buildRouteStopAssignRequest({
         applicationId: 'app-1',
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
         body: { routeId: 'route-1', stopId: 'stop-1' },
       })
     ).toEqual({
       url: '/transport/applications/app-1/route-stop',
       method: 'PUT',
-      params: { academicMediumId: 'medium-1' },
+      params: { academicYearId: 'year-1' },
       body: { routeId: 'route-1', stopId: 'stop-1' },
     });
 
     expect(
       buildApplicationStatusRequest({
         applicationId: 'app-1',
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
         body: { status: 1, remarks: 'Approved' },
       })
     ).toEqual({
       url: '/transport/applications/app-1/status',
       method: 'PUT',
-      params: { academicMediumId: 'medium-1' },
+      params: { academicYearId: 'year-1' },
       body: { status: 1, remarks: 'Approved' },
     });
 
     expect(
-      buildSuggestedRoutesRequest({ applicationId: 'app-1', academicMediumId: 'medium-1' })
+      buildSuggestedRoutesRequest({ applicationId: 'app-1', academicYearId: 'year-1' })
     ).toEqual({
       url: '/transport/applications/app-1/suggested-routes',
       method: 'GET',
-      params: { academicMediumId: 'medium-1' },
+      params: { academicYearId: 'year-1' },
     });
   });
 
@@ -533,22 +530,28 @@ describe('transport stop and route API contracts', () => {
 
   it('builds transport dashboard and report requests against canonical URLs', () => {
     expect(
+      buildTransportDashboardOverviewRequest({
+        academicYearId: 'year-1',
+      })
+    ).toEqual({
+      url: '/transport/dashboard/overview',
+      method: 'GET',
+      params: { academicYearId: 'year-1' },
+    });
+    expect(
       buildTransportDashboardSummaryRequest({
-        academicMediumId: 'medium-1',
         academicYearId: 'year-1',
       })
     ).toEqual({
       url: '/transport/dashboard/summary',
       method: 'GET',
       params: {
-        academicMediumId: 'medium-1',
         academicYearId: 'year-1',
       },
     });
 
     expect(
       buildTransportDashboardAlertsRequest({
-        academicMediumId: 'medium-1',
         academicYearId: 'year-1',
         category: 'Assignment',
       })
@@ -556,7 +559,6 @@ describe('transport stop and route API contracts', () => {
       url: '/transport/dashboard/alerts',
       method: 'GET',
       params: {
-        academicMediumId: 'medium-1',
         academicYearId: 'year-1',
         pageNumber: 1,
         pageSize: 10,
@@ -565,18 +567,18 @@ describe('transport stop and route API contracts', () => {
       },
     });
 
-    expect(buildTransportReportCatalogRequest({ academicMediumId: 'medium-1' })).toEqual({
+    expect(buildTransportReportCatalogRequest({ academicYearId: 'year-1' })).toEqual({
       url: '/transport/reports/catalog',
       method: 'GET',
       params: {
-        academicMediumId: 'medium-1',
+        academicYearId: 'year-1',
       },
     });
 
     expect(
       buildTransportReportRowsRequest({
         reportKey: 'route-master',
-        academicMediumId: 'medium-1',
+
         academicYearId: 'year-1',
         status: 'Active',
       })
@@ -584,7 +586,6 @@ describe('transport stop and route API contracts', () => {
       url: '/transport/reports/route-master',
       method: 'GET',
       params: {
-        academicMediumId: 'medium-1',
         academicYearId: 'year-1',
         pageNumber: 1,
         pageSize: 10,
@@ -601,19 +602,19 @@ describe('transport stop and route API contracts', () => {
 
     const exportRequest = buildTransportReportExportRequest({
       reportKey: 'route-master',
-      academicMediumId: 'medium-1',
+      academicYearId: 'year-1',
     });
     expect(exportRequest.url).toBe('/transport/reports/route-master/export');
     expect(exportRequest.method).toBe('GET');
     expect(exportRequest.params).toEqual(
-      expect.objectContaining({ academicMediumId: 'medium-1', format: 'csv' })
+      expect.objectContaining({ academicYearId: 'year-1', format: 'csv' })
     );
     expect(exportRequest.responseHandler).toBeTruthy();
 
     expect(
       buildTransportAiReportPlanRequest({
         prompt: 'Show active route capacity this month',
-        academicMediumId: 'medium-1',
+
         academicYearId: 'year-1',
         clarificationAnswers: [],
       })
@@ -622,7 +623,7 @@ describe('transport stop and route API contracts', () => {
       method: 'POST',
       body: {
         prompt: 'Show active route capacity this month',
-        academicMediumId: 'medium-1',
+
         academicYearId: 'year-1',
         clarificationAnswers: [],
       },
@@ -631,6 +632,7 @@ describe('transport stop and route API contracts', () => {
 
   it('exposes transport dashboard and report endpoints', () => {
     expect(dashboardReportApi.endpoints.getTransportDashboardSummary).toBeTruthy();
+    expect(dashboardReportApi.endpoints.getTransportDashboardOverview).toBeTruthy();
     expect(dashboardReportApi.endpoints.getTransportDashboardAlerts).toBeTruthy();
     expect(dashboardReportApi.endpoints.getTransportReportCatalog).toBeTruthy();
     expect(dashboardReportApi.endpoints.getTransportReport).toBeTruthy();

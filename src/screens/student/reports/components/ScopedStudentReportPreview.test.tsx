@@ -80,12 +80,14 @@ describe('Scoped student report preview', () => {
       maxResultCount: 100,
     });
   });
-  it('shows the selected scope, backend count, and grand total independently of visible rows', () => {
+  it('shows scope information on demand, backend count, and grand total independently of visible rows', async () => {
     mockPreview({ grandTotal: 1200, totalCount: 26 });
     render(<ScopedStudentReportPreview {...props} />);
 
     expect(screen.getByRole('dialog', { name: 'Genderwise Summary' })).toBeVisible();
-    expect(screen.getByText('2026–27 · Division A')).toBeVisible();
+    expect(screen.queryByText('2026–27 · Division A')).not.toBeInTheDocument();
+    fireEvent.mouseOver(screen.getByRole('button', { name: 'Report scope' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('2026–27 · Division A');
     expect(screen.getByRole('cell', { name: 'Not recorded' })).toBeVisible();
     expect(screen.getByText('Grand total')).toBeVisible();
     expect(screen.getByText('1,200')).toBeVisible();
@@ -95,6 +97,32 @@ describe('Scoped student report preview', () => {
       skipCount: 0,
       maxResultCount: 100,
     });
+  });
+
+  it('displays report dates as DD-MM-YYYY and leaves identifiers unchanged', () => {
+    mocks.report.mockReturnValue({
+      preview: {
+        currentData: {
+          columns: ['Student', 'Exit date', 'GR number'],
+          rows: [
+            { Student: 'Sample Student', 'Exit date': '2026-12-18', 'GR number': '2026-12-18' },
+          ],
+          totalCount: 1,
+        },
+        isError: false,
+        isFetching: false,
+      },
+      page: 0,
+      size: 25,
+    });
+    render(
+      <ScopedStudentReportPreview
+        {...props}
+        request={{ reportType: 'LeftStudentList', academicYearId: 'year-1' }}
+      />
+    );
+    expect(screen.getByRole('cell', { name: '18-12-2026' })).toBeVisible();
+    expect(screen.getByRole('cell', { name: '2026-12-18' })).toBeVisible();
   });
 
   it('lets the user clear the report scope when no active students match', () => {

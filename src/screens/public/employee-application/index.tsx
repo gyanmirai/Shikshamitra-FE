@@ -123,12 +123,7 @@ const bloodGroups = [
   ['8', 'O-'],
 ];
 
-const getLoadErrorMessage = (error: unknown) => {
-  if (error instanceof Error && error.message !== 'Failed to fetch') {
-    return error.message;
-  }
-  return 'Application service is unavailable. Please try again later.';
-};
+const invalidTokenCode = 'HR:Employee:010402';
 
 const fieldError = (
   formik: ReturnType<typeof useFormik<EmployeeApplicationFormValues>>,
@@ -1638,12 +1633,17 @@ function UploadsReviewStep({
 
 // ── Main Screen ───────────────────────────────────────────────────────────────
 export default function PublicEmployeeApplicationScreen({ token }: { token: string }) {
+  return <EmployeeApplicationForm key={token} token={token} />;
+}
+
+function EmployeeApplicationForm({ token }: { token: string }) {
   const [application, setApplication] = useState<PublicApplication | null>(null);
   const [resume, setResume] = useState<File | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
   const [activeStep, setActiveStep] = useState(0);
   const [maxVisitedStep, setMaxVisitedStep] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
+  const [loadFailure, setLoadFailure] = useState<'invalid' | 'unavailable' | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uploadErrors, setUploadErrors] = useState<EmployeeApplicationUploadErrors>({
@@ -1713,20 +1713,26 @@ export default function PublicEmployeeApplicationScreen({ token }: { token: stri
           cache: 'no-store',
         });
         if (!response.ok) {
-          throw new Error('This application link is invalid or no longer available.');
+          const problem = await response.json().catch(() => null);
+          if (mounted) {
+            const invalid =
+              response.status === 404 ||
+              response.status === 410 ||
+              (problem?.errorCode ?? problem?.error?.code) === invalidTokenCode;
+            setLoadFailure(invalid ? 'invalid' : 'unavailable');
+          }
+          return;
         }
 
         const payload = (await response.json()) as PublicApplication;
         if (!mounted) return;
+        if (typeof payload?.canSubmit !== 'boolean') {
+          setLoadFailure('unavailable');
+          return;
+        }
         setApplication(payload);
-      } catch (loadError) {
-        if (mounted) {
-          setError(getLoadErrorMessage(loadError));
-        }
-      } finally {
-        if (mounted) {
-          setLoading(false);
-        }
+      } catch {
+        if (mounted) setLoadFailure('unavailable');
       }
     };
 
@@ -1734,7 +1740,7 @@ export default function PublicEmployeeApplicationScreen({ token }: { token: stri
     return () => {
       mounted = false;
     };
-  }, [token]);
+  }, [token, retry]);
 
   const validateStep = async () => {
     // Run formik's full validation — this is the only call that actually
@@ -1797,7 +1803,7 @@ export default function PublicEmployeeApplicationScreen({ token }: { token: stri
     }
   };
 
-  if (loading) {
+  if (!application && !loadFailure) {
     return (
       <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
         <Stack alignItems="center" spacing={2}>
@@ -1810,13 +1816,33 @@ export default function PublicEmployeeApplicationScreen({ token }: { token: stri
     );
   }
 
-  if (error && !application) {
+  if (loadFailure) {
     return (
       <Box
         sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', p: 3 }}
         data-testid="employee-application-unavailable"
       >
-        <Alert severity="error">{error}</Alert>
+        <Alert
+          severity="error"
+          action={
+            loadFailure === 'unavailable' && (
+              <Button
+                color="inherit"
+                size="small"
+                onClick={() => {
+                  setLoadFailure(null);
+                  setRetry((value) => value + 1);
+                }}
+              >
+                Retry
+              </Button>
+            )
+          }
+        >
+          {loadFailure === 'invalid'
+            ? 'This application link is invalid or no longer available.'
+            : 'Could not load your application. Please try again.'}
+        </Alert>
       </Box>
     );
   }

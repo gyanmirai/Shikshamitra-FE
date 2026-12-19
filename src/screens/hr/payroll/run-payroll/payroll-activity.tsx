@@ -59,7 +59,7 @@ export function PayrollActivity({
       {canViewPayrollAudit ? (
         <LoadingButton
           size="small"
-          variant="text"
+          variant="outlined"
           disabled={!canInspectPayroll}
           aria-describedby={inspectionGuidanceId}
           aria-haspopup="dialog"

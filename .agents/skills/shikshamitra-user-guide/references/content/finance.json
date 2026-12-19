@@ -81,7 +81,7 @@
           "location": "Finance › Setup guide",
           "access": "Finance visibility and at least one permitted Finance setup or operational View grant. Each embedded setting still requires its own action permission.",
           "steps": [
-            "Open Setup guide and confirm the academic year. In Accounts Setup, review Income Categories, Expense Categories and Bank Accounts.",
+            "Open Setup guide and confirm the academic year. Choose settings under the active stage in the setup navigation, or use the Setup step selector and settings tabs on smaller screens. In Accounts Setup, review Income Categories, Expense Categories and Bank Accounts.",
             "Follow Fee Settings, Policies & Rules, Fee Structures, Student Fee Assignment and Finance Workflows. Finish or close an open editor before changing steps or year.",
             "Select Save & continue after review. Use Do this later for a deferred item. In Review & Finish, check unresolved settings and choose Finish review."
           ],

@@ -75,22 +75,22 @@ export function ExistingPlanCard({
               disabled={!canEdit || isExaminationPublished}
               onClick={onOpen}
             >
-              {plan.allocatedStudents > 0 ? 'Edit seating' : 'Configure seating'}
+              {plan.allocatedStudents > 0 ? 'Edit Seating' : 'Configure Seating'}
             </Button>
             {!isExaminationPublished && (
-              <Button size="small" variant="text" disabled={!canEdit} onClick={onEdit}>
-                Edit subjects
+              <Button size="small" variant="outlined" disabled={!canEdit} onClick={onEdit}>
+                Edit Subjects
               </Button>
             )}
             {!isExaminationPublished && canDelete && (
               <Button
                 size="small"
                 color="error"
-                variant="text"
+                variant="outlined"
                 disabled={deleteDisabled}
                 onClick={onDelete}
               >
-                Delete empty plan
+                Delete Empty Plan
               </Button>
             )}
           </Stack>

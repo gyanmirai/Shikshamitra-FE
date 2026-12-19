@@ -1,6 +1,7 @@
 import type { AttendanceReportRequest } from 'src/redux/student/attendance-management/report-api';
 
 import { useState, useEffect } from 'react';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { formatDateOnly } from 'src/utils/date-only';
 import { Box, Button, Typography } from '@mui/material';
@@ -90,8 +91,8 @@ export default function AttendanceRegisterPreview({
   const columns = summary
     ? (summaryQuery.currentData?.columns ?? []).map((label) => ({ id: label, label }))
     : [...registerColumns];
-  const fromDate = formatDateOnly(scope.startDate.slice(0, 10), 'DD/MM/YYYY');
-  const toDate = formatDateOnly(scope.endDate.slice(0, 10), 'DD/MM/YYYY');
+  const fromDate = formatDateOnly(scope.startDate.slice(0, 10));
+  const toDate = formatDateOnly(scope.endDate.slice(0, 10));
   const periodLabel = {
     register: `${fromDate} – ${toDate}`,
     daily: fromDate,
@@ -106,6 +107,15 @@ export default function AttendanceRegisterPreview({
     : summary
       ? 'Draft marks do not count as submitted attendance.'
       : 'Provisional percentages exclude unmarked days.';
+  const previewScope = [
+    scopeLabel,
+    periodLabel,
+    genderLabel,
+    scope.assignedClassesOnly ? 'My assigned classes' : null,
+    scope.belowTargetOnly ? 'Below school target only' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   useEffect(() => {
     if (records && page > maxPage) setPage(maxPage);
@@ -115,6 +125,7 @@ export default function AttendanceRegisterPreview({
     <ReportPreviewDrawer
       open
       title={definition.name}
+      scopeText={previewScope}
       totalCount={totalCount}
       isLoading={loading}
       closeDisabled={busy}
@@ -129,7 +140,7 @@ export default function AttendanceRegisterPreview({
                 variant="contained"
                 loading={busy}
                 disabled={!records?.totalCount || query.isFetching || query.isError}
-                startIcon={<Iconify icon="mdi:tray-arrow-down" />}
+                startIcon={<Iconify icon={GlobalIcons.download} />}
                 onClick={onQueue}
               >
                 Queue export
@@ -139,9 +150,7 @@ export default function AttendanceRegisterPreview({
                 size="small"
                 variant="contained"
                 loading={busy}
-                startIcon={
-                  <Iconify icon={format === 'pdf' ? 'mdi:file-pdf-box' : 'mdi:download-outline'} />
-                }
+                startIcon={<Iconify icon={GlobalIcons.download} />}
                 onClick={onDownload}
               >
                 {format === 'pdf' ? 'Open PDF' : 'Download Excel'}
@@ -152,17 +161,6 @@ export default function AttendanceRegisterPreview({
       }
     >
       <Box sx={{ px: { xs: 2, sm: 3 }, py: 1.5 }}>
-        <Typography variant="body2">
-          {[
-            scopeLabel,
-            periodLabel,
-            genderLabel,
-            scope.assignedClassesOnly ? 'My assigned classes' : null,
-            scope.belowTargetOnly ? 'Below school target only' : null,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </Typography>
         <Typography variant="caption" color="text.secondary">
           {scopeLabel ? previewHelp : 'Showing current records with the saved filters.'}
         </Typography>

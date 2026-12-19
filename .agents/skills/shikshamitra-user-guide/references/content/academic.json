@@ -5478,6 +5478,7 @@
           "access": "You need the signed-in account that received the message.",
           "steps": [
             "Open the notification bell. Choose All or Unread, or review Needs your attention.",
+            "Use the module and feature labels to identify each known source. Within a date group, announcements with a recorded priority appear in Critical, Urgent and Normal order.",
             "Open the message title to read its saved content. Choose Mark as read or Acknowledge when offered.",
             "Choose Open record or Download report if an action is included. Use Load more to see older items."
           ],
@@ -5595,7 +5596,7 @@
           "access": "You need the owning manager’s permission to add, edit, submit or publish configuration.",
           "steps": [
             "Open Curriculum, Timetable, Homework & Assignment or Examination in the setup checklist.",
-            "Choose the setting and use that manager’s own save or publish action. Complete or close any unfinished form before moving on.",
+            "Choose the setting under the active stage in the setup navigation. On smaller screens, use the Setup step selector and settings tabs. Use that manager’s own save or publish action, and complete or close any unfinished form before moving on.",
             "Use Save progress, Save & continue or Save & exit for guide navigation. Choose Do this later to defer a setting you plan to revisit."
           ],
           "result": "Configuration changes only when the owning form saves successfully. Guide progress records your place and deferrals.",

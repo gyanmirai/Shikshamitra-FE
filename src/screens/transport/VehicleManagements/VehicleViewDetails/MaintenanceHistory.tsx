@@ -37,7 +37,7 @@ const assignmentStatus: IColumn = {
 };
 
 export function RouteHistory({ vehicleId }: { vehicleId: string }) {
-  const academicMediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
+  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
   const {
     currentData: data,
     isLoading,
@@ -45,8 +45,8 @@ export function RouteHistory({ vehicleId }: { vehicleId: string }) {
     isError,
     refetch,
   } = useGetRouteHistoryQuery(
-    { vehicleId, academicMediumId, pageNumber: 1, pageSize: 100 },
-    { skip: !vehicleId || !academicMediumId }
+    { vehicleId, academicYearId, pageNumber: 1, pageSize: 100 },
+    { skip: !vehicleId || !academicYearId }
   );
 
   return (
@@ -74,7 +74,7 @@ export function RouteHistory({ vehicleId }: { vehicleId: string }) {
 }
 
 export function DriverHistory({ vehicleId }: { vehicleId: string }) {
-  const academicMediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
+  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
   const {
     currentData: data,
     isLoading,
@@ -82,8 +82,8 @@ export function DriverHistory({ vehicleId }: { vehicleId: string }) {
     isError,
     refetch,
   } = useGetDriverHistoryQuery(
-    { vehicleId, academicMediumId, pageNumber: 1, pageSize: 100 },
-    { skip: !vehicleId || !academicMediumId }
+    { vehicleId, academicYearId, pageNumber: 1, pageSize: 100 },
+    { skip: !vehicleId || !academicYearId }
   );
 
   return (
@@ -123,7 +123,7 @@ export function DriverHistory({ vehicleId }: { vehicleId: string }) {
 }
 
 export function MaintenanceHistoryTable({ vehicleId }: { vehicleId: string }) {
-  const academicMediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
+  const academicYearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
   const {
     currentData: data,
     isLoading,
@@ -131,8 +131,8 @@ export function MaintenanceHistoryTable({ vehicleId }: { vehicleId: string }) {
     isError,
     refetch,
   } = useGetMaintenanceRecordsQuery(
-    { vehicleId, academicMediumId, pageNumber: 1, pageSize: 100 },
-    { skip: !vehicleId || !academicMediumId }
+    { vehicleId, academicYearId, pageNumber: 1, pageSize: 100 },
+    { skip: !vehicleId || !academicYearId }
   );
 
   return (

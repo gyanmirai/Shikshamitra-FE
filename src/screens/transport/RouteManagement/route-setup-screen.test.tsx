@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { screen, within } from '@testing-library/react';
-import { renderWithProviders } from 'src/test/test-utils';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
@@ -43,6 +43,7 @@ const mocked = vi.hoisted(() => ({
   persist: vi.fn(),
   getPlan: vi.fn(),
   getRoute: vi.fn(),
+  driverOptions: vi.fn(),
 }));
 
 vi.mock('next/navigation', async (importOriginal) => ({
@@ -67,6 +68,7 @@ vi.mock('./route-endpoint-fields', () => ({ RouteEndpointFields: () => null }));
 vi.mock('./route-timing-fields', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./route-timing-fields')>()),
   useTripVehicleOptions: () => ({ options: [] }),
+  useTripDriverOptions: () => mocked.driverOptions(),
 }));
 vi.mock('./use-route-setup-save', () => ({
   useRouteSetupSave: () => ({ routeId: 'route-1', persistStep: mocked.persist }),
@@ -78,14 +80,16 @@ beforeEach(() => {
   mocked.getRoute.mockReset();
   mocked.persist.mockReset();
   mocked.publish.mockReset();
+  mocked.driverOptions.mockReset();
+  mocked.driverOptions.mockReturnValue({ options: [], canView: false });
 });
 
 function openRouteSetup(onPublished = vi.fn()) {
-  return renderWithProviders(
+  return renderWithTransportYear(
     <ThemeProvider theme={createTheme(defaultSettings)}>
       <LocalizationProvider dateAdapter={AdapterDayjs}>
         <RouteSetupScreen
-          academicMediumId="medium-1"
+          academicYearId="year-1"
           existingId="route-1"
           canAddStop={false}
           onClose={vi.fn()}
@@ -100,11 +104,11 @@ function openRouteSetup(onPublished = vi.fn()) {
 it('opens a published route on Route Details and finishes after reviewing the existing schedule', async () => {
   const user = userEvent.setup();
   const onClose = vi.fn();
-  renderWithProviders(
+  renderWithTransportYear(
     <ThemeProvider theme={createTheme(defaultSettings)}>
       <LocalizationProvider dateAdapter={AdapterDayjs}>
         <RouteSetupScreen
-          academicMediumId="medium-1"
+          academicYearId="year-1"
           existingId="route-1"
           canAddStop={false}
           onClose={onClose}
@@ -135,11 +139,11 @@ it('opens a published route on Route Details and finishes after reviewing the ex
 
 it('stages a request stop in Assign Stops and only saves it when the user continues', async () => {
   const user = userEvent.setup();
-  renderWithProviders(
+  renderWithTransportYear(
     <ThemeProvider theme={createTheme(defaultSettings)}>
       <LocalizationProvider dateAdapter={AdapterDayjs}>
         <RouteSetupScreen
-          academicMediumId="medium-1"
+          academicYearId="year-1"
           existingId="route-1"
           attachmentStop={{
             id: 'stop-2',
@@ -205,6 +209,27 @@ it('saves only the changed direction from the timing step', async () => {
   expect(mocked.publish).not.toHaveBeenCalled();
 });
 
+it('assigns the selected transport driver to the published pickup timing', async () => {
+  const user = userEvent.setup();
+  const options = [{ id: 'driver-1', value: 'driver-1', label: 'School Driver' }];
+  mocked.driverOptions.mockReturnValue({ options, currentData: options, canView: true });
+  openRouteSetup();
+
+  const drawer = within(await screen.findByRole('dialog', { name: 'Edit Route' }));
+  const next = () => drawer.getByRole('button', { name: 'Save & Next' });
+  await user.click(next());
+  await user.click(next());
+  await user.click(drawer.getByRole('combobox', { name: 'Driver' }));
+  await user.click(await screen.findByRole('option', { name: 'School Driver' }));
+  await user.click(next());
+
+  expect(mocked.persist).toHaveBeenCalledExactlyOnceWith(
+    2,
+    expect.objectContaining({ pickup: expect.objectContaining({ driverStaffId: 'driver-1' }) }),
+    ['Pickup']
+  );
+});
+
 it('leaves multiple saved timings for the same direction read-only', async () => {
   const user = userEvent.setup();
   mocked.getPlan.mockReturnValue({
@@ -244,7 +269,7 @@ it('publishes a complete draft from the final review using the existing endpoint
 
   expect(mocked.publish).toHaveBeenCalledExactlyOnceWith({
     routeId: 'route-1',
-    academicMediumId: 'medium-1',
+    academicYearId: 'year-1',
   });
   expect(onPublished).toHaveBeenCalledWith('route-1');
 });

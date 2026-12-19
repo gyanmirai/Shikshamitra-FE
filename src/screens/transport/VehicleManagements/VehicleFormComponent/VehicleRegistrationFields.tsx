@@ -78,7 +78,7 @@ function SetupChoicesStatus({ label, query }: { label: string; query: SetupChoic
 }
 
 type Props = {
-  academicMediumId?: string;
+  academicYearId?: string;
   schoolName?: string;
   savedVehicle?: IVehicleData;
   form: Pick<
@@ -92,7 +92,7 @@ type Props = {
 };
 
 export default function VehicleRegistrationFields({
-  academicMediumId,
+  academicYearId,
   schoolName,
   savedVehicle,
   form,
@@ -109,10 +109,10 @@ export default function VehicleRegistrationFields({
 
   const fetchProviders = useCallback(
     async (search: string, pageNumber: number) => {
-      if (!academicMediumId) return { data: [], hasMore: false };
+      if (!academicYearId) return { data: [], hasMore: false };
       const { items, totalCount } = await findProviders(
         {
-          academicMediumId,
+          academicYearId,
           search: search.trim(),
           pageNumber,
           pageSize: providerPageSize,
@@ -121,7 +121,7 @@ export default function VehicleRegistrationFields({
       ).unwrap();
       return { data: items, hasMore: pageNumber * providerPageSize < totalCount };
     },
-    [academicMediumId, findProviders]
+    [academicYearId, findProviders]
   );
 
   const thirdParty = form.values.ownershipType === 'ThirdParty';
@@ -311,7 +311,7 @@ export default function VehicleRegistrationFields({
                 ) : (
                   <ShakingTextField error={Boolean(fieldError('transportProviderName'))}>
                     <PaginatedSearchSelect<VehicleTransportProviderOption>
-                      key={academicMediumId}
+                      key={academicYearId}
                       {...fieldProps('transportProviderName', 'Transport Provider')}
                       required
                       value={selectedProvider}

@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import type { TablePaginationProps } from '@mui/material/TablePagination';
 
-import { useId } from 'react';
+import { useId, useState } from 'react';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import {
   Box,
@@ -19,6 +20,7 @@ import {
 type ReportPreviewDrawerProps = {
   open: boolean;
   title: string;
+  scopeText?: string;
   totalCount: number;
   isLoading?: boolean;
   closeDisabled?: boolean;
@@ -30,6 +32,7 @@ type ReportPreviewDrawerProps = {
 export function ReportPreviewDrawer({
   open,
   title,
+  scopeText,
   totalCount,
   isLoading,
   closeDisabled,
@@ -38,6 +41,7 @@ export function ReportPreviewDrawer({
   footer,
 }: ReportPreviewDrawerProps) {
   const titleId = useId();
+  const [scopeOpen, setScopeOpen] = useState(false);
   return (
     <Drawer
       anchor="right"
@@ -48,7 +52,14 @@ export function ReportPreviewDrawer({
           role: 'dialog',
           'aria-modal': true,
           'aria-labelledby': titleId,
-          sx: { width: { xs: '100vw', sm: '80vw', md: '70vw', lg: '60vw' }, minWidth: 0 },
+          sx: {
+            width: { xs: '100vw', sm: '80vw', md: '70vw', lg: '60vw' },
+            minWidth: 0,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+          },
         },
       }}
     >
@@ -73,6 +84,24 @@ export function ReportPreviewDrawer({
         >
           {title}
         </Typography>
+        {scopeText && (
+          <Tooltip
+            title={scopeText}
+            describeChild
+            open={scopeOpen}
+            onOpen={() => setScopeOpen(true)}
+            onClose={() => setScopeOpen(false)}
+          >
+            <IconButton
+              size="small"
+              aria-label="Report scope"
+              onClick={() => setScopeOpen(true)}
+              sx={{ color: 'inherit', flexShrink: 0 }}
+            >
+              <Iconify icon={GlobalIcons.info} width={18} />
+            </IconButton>
+          </Tooltip>
+        )}
         {!isLoading && totalCount > 0 && (
           <Chip
             label={`${totalCount.toLocaleString()} ${totalCount === 1 ? 'record' : 'records'}`}

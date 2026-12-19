@@ -34,10 +34,7 @@ const sortableHistoryColumns = [
   'reportType',
   'fileName',
   'creationTime',
-  'completedAt',
-  'expiresAt',
   'rowCount',
-  'status',
 ];
 const legacyReportTypes: RecordsReportType[] = ['Directory', 'Changes', 'Documents', 'Transitions'];
 export const historyReportTypes = [

@@ -8,12 +8,15 @@ import type {
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { formatDateOnly } from 'src/utils/date-only';
-import { Scrollbar } from 'src/components/scrollbar';
 import CustomSelect from 'src/components/custom-select';
 import { Grid, Stack, Button, Typography } from '@mui/material';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { FormSectionHeader } from 'src/components/form-section-card/section-header';
 import { reportFieldMotion } from 'src/components/common-report/report-selection-motion';
+import {
+  ReportConfigurationBody,
+  ReportConfigurationFooter,
+} from 'src/components/common-report/ReportConfigurationLayout';
 
 import ScopedStudentReportPreview from './ScopedStudentReportPreview';
 import { useScopedStudentReportForm } from '../hooks/use-scoped-student-report-form';
@@ -91,7 +94,7 @@ export default function ScopedStudentReportForm({
       'Selected division',
       'All available divisions'
     ),
-    request?.ageAsOf && `Age as of ${formatDateOnly(request.ageAsOf, 'DD/MM/YYYY')}`,
+    request?.ageAsOf && `Age as of ${formatDateOnly(request.ageAsOf, 'DD-MM-YYYY')}`,
     request?.reportType === 'BirthdayWishList' &&
       `Birthday dates ${formatReportBirthdayDates(request)}`,
     request?.reportType === 'LeftStudentList' && `Exit dates: ${formatReportExitDates(request)}`,
@@ -115,118 +118,102 @@ export default function ScopedStudentReportForm({
       }}
       sx={{ flex: 1, minHeight: 0, minWidth: 0 }}
     >
-      <Scrollbar ariaLabel="Report settings" sx={{ flex: '1 1 0' }}>
-        <Stack spacing={2.5} useFlexGap sx={{ p: { xs: 2, lg: 3 } }}>
-          <Stack spacing={1.5}>
-            <FormSectionHeader
-              title="Report Scope"
-              icon="mdi:school-outline"
-              descriptionTooltip={
-                isCompliance
-                  ? 'Scope is limited to active eligible Student Records within your access. Identifiers are masked.'
-                  : 'Choose the board, medium, class or division to include. Change the academic year in the header, then reopen the report to use it.'
+      <ReportConfigurationBody>
+        <Stack spacing={1.5}>
+          <FormSectionHeader
+            title="Report Scope"
+            icon="mdi:school-outline"
+            descriptionTooltip={
+              isCompliance
+                ? 'Scope is limited to active eligible Student Records within your access. Identifiers are masked.'
+                : 'Choose the board, medium, class or division to include. Change the academic year in the header, then reopen the report to use it.'
+            }
+          />
+          <Typography variant="body2" color="text.secondary">
+            {editor.year?.name ?? 'Select an academic year in the header, then reopen this report.'}
+          </Typography>
+          {!editor.canRead && (
+            <StudentFeedback
+              notificationKey="student-scoped-report-access"
+              presentation="inline"
+              severity="info"
+            >
+              {reportAccessMessages[reportType] ??
+                (isCompliance
+                  ? 'Student Reports, Student List and Identity Compliance view access are required.'
+                  : 'Student Reports and Student List view access are required.')}
+            </StudentFeedback>
+          )}
+          <StudentReportScopeFields editor={editor} />
+          {editor.options.isError && (
+            <StudentFeedback
+              notificationKey="student-scoped-report-scope"
+              presentation="inline"
+              severity="error"
+              action={
+                <Button size="small" onClick={() => editor.options.refetch()}>
+                  Retry
+                </Button>
               }
-            />
-            <Typography variant="body2" color="text.secondary">
-              {editor.year?.name ??
-                'Select an academic year in the header, then reopen this report.'}
+            >
+              Report scope could not be loaded.
+            </StudentFeedback>
+          )}
+          {editor.scopeReady && !editor.validScope && (
+            <Typography role="alert" color="error.main" variant="body2">
+              {editor.yearAvailable
+                ? 'A saved filter is no longer available. Choose an available scope.'
+                : 'This academic year is no longer available. Open a report for an available year.'}
             </Typography>
-            {!editor.canRead && (
-              <StudentFeedback
-                notificationKey="student-scoped-report-access"
-                presentation="inline"
-                severity="info"
-              >
-                {reportAccessMessages[reportType] ??
-                  (isCompliance
-                    ? 'Student Reports, Student List and Identity Compliance view access are required.'
-                    : 'Student Reports and Student List view access are required.')}
-              </StudentFeedback>
-            )}
-            <StudentReportScopeFields editor={editor} />
-            {editor.options.isError && (
-              <StudentFeedback
-                notificationKey="student-scoped-report-scope"
-                presentation="inline"
-                severity="error"
-                action={
-                  <Button size="small" onClick={() => editor.options.refetch()}>
-                    Retry
-                  </Button>
-                }
-              >
-                Report scope could not be loaded.
-              </StudentFeedback>
-            )}
-            {editor.scopeReady && !editor.validScope && (
-              <Typography role="alert" color="error.main" variant="body2">
-                {editor.yearAvailable
-                  ? 'A saved filter is no longer available. Choose an available scope.'
-                  : 'This academic year is no longer available. Open a report for an available year.'}
-              </Typography>
-            )}
-          </Stack>
-          {hasReportFilters && (
-            <Stack spacing={1.5}>
-              <FormSectionHeader title="Report Filters" icon="mdi:filter-variant" />
-              <StudentReportFilterFields editor={editor} />
-            </Stack>
-          )}
-          {isCompliance && (
-            <Stack spacing={1.5}>
-              <FormSectionHeader
-                title="Report Columns"
-                icon={GlobalIcons.documentIcon}
-                descriptionTooltip="Identifiers remain masked in previews and exported files. Generating the report leaves verification, consent, benefit and UDISE sync status as saved."
-              />
-              <Typography variant="body2">{definition.columns}</Typography>
-            </Stack>
-          )}
-          {editor.canGenerate && (
-            <Stack spacing={1.5}>
-              <FormSectionHeader
-                icon="mdi:file-document-outline"
-                title="Export Format"
-                descriptionTooltip="Choose the file format for the queued export."
-              />
-              <Grid container sx={[reportFieldMotion, { '--report-field-delay': '240ms' }]}>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <CustomSelect
-                    fullWidth
-                    size="small"
-                    name="format"
-                    label="Format"
-                    value={editor.form.values.format}
-                    disabled={busy}
-                    options={[
-                      { value: 'pdf', label: 'PDF' },
-                      { value: 'excel', label: 'Excel' },
-                    ]}
-                    onChange={(format) => {
-                      editor.form.setFieldValue('format', format);
-                      editor.setRequest(null);
-                    }}
-                  />
-                </Grid>
-              </Grid>
-            </Stack>
           )}
         </Stack>
-      </Scrollbar>
-      <Stack
-        component="footer"
-        direction="row"
-        gap={1}
-        flexWrap="wrap"
-        justifyContent="flex-end"
-        sx={{
-          flexShrink: 0,
-          px: { xs: 2, lg: 3 },
-          py: 1.5,
-          borderTop: '1px solid',
-          borderColor: 'divider',
-        }}
-      >
+        {hasReportFilters && (
+          <Stack spacing={1.5}>
+            <FormSectionHeader title="Report Filters" icon="mdi:filter-variant" />
+            <StudentReportFilterFields editor={editor} />
+          </Stack>
+        )}
+        {isCompliance && (
+          <Stack spacing={1.5}>
+            <FormSectionHeader
+              title="Report Columns"
+              icon={GlobalIcons.documentIcon}
+              descriptionTooltip="Identifiers remain masked in previews and exported files. Generating the report leaves verification, consent, benefit and UDISE sync status as saved."
+            />
+            <Typography variant="body2">{definition.columns}</Typography>
+          </Stack>
+        )}
+        {editor.canGenerate && (
+          <Stack spacing={1.5}>
+            <FormSectionHeader
+              icon="mdi:file-document-outline"
+              title="Export Format"
+              descriptionTooltip="Choose the file format for the queued export."
+            />
+            <Grid container sx={[reportFieldMotion, { '--report-field-delay': '240ms' }]}>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <CustomSelect
+                  fullWidth
+                  size="small"
+                  name="format"
+                  label="Format"
+                  value={editor.form.values.format}
+                  disabled={busy}
+                  options={[
+                    { value: 'pdf', label: 'PDF' },
+                    { value: 'excel', label: 'Excel' },
+                  ]}
+                  onChange={(format) => {
+                    editor.form.setFieldValue('format', format);
+                    editor.setRequest(null);
+                  }}
+                />
+              </Grid>
+            </Grid>
+          </Stack>
+        )}
+      </ReportConfigurationBody>
+      <ReportConfigurationFooter>
         {editor.form.dirty && (
           <Button
             type="button"
@@ -261,7 +248,7 @@ export default function ScopedStudentReportForm({
             Queue export
           </Button>
         )}
-      </Stack>
+      </ReportConfigurationFooter>
       {request && editor.canRead && (
         <ScopedStudentReportPreview
           request={request}

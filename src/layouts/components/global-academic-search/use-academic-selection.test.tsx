@@ -53,6 +53,9 @@ function createAcademicOptions(academicYear = year, academicMedium = medium) {
     isLoading: false,
     isStudentModule: false,
     isCommunicationModule: true,
+    isTransportModule: false,
+    isAttendance: false,
+    attendanceYearMessage: undefined,
     isYearOnly: true,
     scopedYears: [academicYear],
     options: [

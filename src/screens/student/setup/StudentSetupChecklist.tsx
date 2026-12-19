@@ -2,6 +2,8 @@
 
 import type { StudentSetupState } from 'src/redux/student/setup/types';
 
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import { Box, Stack, Button, Divider, Typography } from '@mui/material';
 
 import { studentSetupStatusLabel } from './student-setup-model';
@@ -44,6 +46,7 @@ export default function StudentSetupChecklist({ state, deferred, review, disable
                       ? studentSetupStatusLabel(state.settings.find((entry) => entry.key === item.key), deferred.includes(item.key)) : item.description}</Typography>
                   </Box>
                   <Button size="small" color="inherit" variant="outlined" disabled={disabled}
+                    startIcon={<Iconify icon={review ? GlobalIcons.eye : GlobalIcons.arrowRight} width={18} />}
                     onClick={() => onOpen({ stage: item.stage, setting: item.key })}>{review ? 'Review' : 'Open'}</Button>
                 </Stack>
               ))}

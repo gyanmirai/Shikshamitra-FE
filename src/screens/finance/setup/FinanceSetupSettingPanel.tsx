@@ -8,7 +8,7 @@ import { Tab, Box, Stack, Alert, Typography } from '@mui/material';
 
 import FinanceSetupManager from './FinanceSetupManager';
 import { getFinanceSettingLabel } from './finance-setup-model';
-import { financeSetupSettings } from './finance-setup-catalog';
+import { financeSetupStages, financeSetupSettings } from './finance-setup-catalog';
 import { FinanceSetupEmbeddingProvider } from './embedding/FinanceSetupEmbeddingProvider';
 
 import type { FinanceSetupPosition } from './finance-setup-catalog';
@@ -38,6 +38,7 @@ export default function FinanceSetupSettingPanel({
   );
   const current = items.find((item) => item.key === position.setting);
   const status = settings.find((item) => item.key === current?.key);
+  const stageTitle = financeSetupStages.find((item) => item.key === position.stage)?.title;
 
   if (!current)
     return (
@@ -59,13 +60,22 @@ export default function FinanceSetupSettingPanel({
           gap={1}
           sx={{ flexShrink: 0, minWidth: 0 }}
         >
+          {current.title !== stageTitle && (
+            <Typography
+              component="h2"
+              variant="subtitle1"
+              sx={{ display: { xs: 'none', md: 'block' }, flex: 1, minWidth: 0, px: 1 }}
+            >
+              {current.title}
+            </Typography>
+          )}
           <CustomTabs
             value={current.key}
             variant="scrollable"
             scrollButtons="auto"
             density="compact"
             aria-label="Settings in this step"
-            sx={{ flex: 1, minWidth: 0 }}
+            sx={{ display: { xs: 'flex', md: 'none' }, flex: 1, minWidth: 0 }}
           >
             {items.map((item) => (
               <Tab
@@ -102,6 +112,7 @@ export default function FinanceSetupSettingPanel({
               flexShrink: 0,
               minWidth: 0,
               maxWidth: '100%',
+              ml: 'auto',
               px: 1,
               '& > *': { maxWidth: '100%', flexWrap: 'wrap' },
               '& .MuiButton-root': { px: 1 },
@@ -150,7 +161,7 @@ export default function FinanceSetupSettingPanel({
         <Box
           role="tabpanel"
           id={`finance-setup-panel-${current.key}`}
-          aria-labelledby={`finance-setup-tab-${current.key}`}
+          aria-label={current.title}
           sx={{
             flex: { xs: '0 0 480px', sm: '1 1 0' },
             minHeight: 0,

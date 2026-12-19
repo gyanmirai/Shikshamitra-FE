@@ -8,13 +8,13 @@ type RouteListQuery = {
   search?: string;
   status?: number | string;
   publicationStatus?: 'Draft' | 'Published' | 'Legacy';
-  academicMediumId?: string;
+  academicYearId?: string;
 };
 
 type RouteStopsQuery = {
   routeId?: string;
   page?: number;
-  academicMediumId?: string;
+  academicYearId?: string;
 };
 
 export const buildRouteListRequest = (params?: RouteListQuery | void) => {
@@ -24,7 +24,7 @@ export const buildRouteListRequest = (params?: RouteListQuery | void) => {
     search,
     status,
     publicationStatus,
-    academicMediumId,
+    academicYearId,
   } = params ?? {};
 
   return {
@@ -36,18 +36,18 @@ export const buildRouteListRequest = (params?: RouteListQuery | void) => {
       search,
       status,
       ...(publicationStatus && { publicationStatus }),
-      academicMediumId,
+      academicYearId,
     },
   };
 };
 
 export const buildRouteStopsRequest = (params?: RouteStopsQuery | void) => {
-  const { routeId, page = 1, academicMediumId } = params ?? {};
+  const { routeId, page = 1, academicYearId } = params ?? {};
 
   return {
     url: `/transport/routes/${routeId}/stops`,
     method: 'GET',
-    params: { page, academicMediumId },
+    params: { page, academicYearId },
   };
 };
 
@@ -80,10 +80,10 @@ export const routeManagementApi = transportApi.injectEndpoints({
 
     // Create route (Step 1)
     createRoute: builder.mutation({
-      query: ({ body, academicMediumId }) => ({
+      query: ({ body, academicYearId }) => ({
         url: '/transport/routes',
         method: 'POST',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       invalidatesTags: [transportType.routeManagement],
@@ -91,10 +91,10 @@ export const routeManagementApi = transportApi.injectEndpoints({
 
     // Get route by ID (Full details)
     getRouteById: builder.query({
-      query: ({ routeId, academicMediumId }) => ({
+      query: ({ routeId, academicYearId }) => ({
         url: `/transport/routes/${routeId}`,
         method: 'GET',
-        params: { academicMediumId },
+        params: { academicYearId },
       }),
       transformResponse: (response: any) => response?.data ?? response,
       providesTags: (result, error, { routeId }) => [
@@ -104,10 +104,10 @@ export const routeManagementApi = transportApi.injectEndpoints({
 
     // Update route (Step 1)
     updateRoute: builder.mutation({
-      query: ({ routeId, body, academicMediumId }) => ({
+      query: ({ routeId, body, academicYearId }) => ({
         url: `/transport/routes/${routeId}`,
         method: 'PUT',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       invalidatesTags: (result, error, { routeId }) => [
@@ -127,10 +127,10 @@ export const routeManagementApi = transportApi.injectEndpoints({
 
     // Assign stops to route
     assignStopsToRoute: builder.mutation({
-      query: ({ routeId, stops, academicMediumId }) => ({
+      query: ({ routeId, stops, academicYearId }) => ({
         url: `/transport/routes/${routeId}/stops`,
         method: 'POST',
-        params: { academicMediumId },
+        params: { academicYearId },
         body: { stops },
       }),
       transformResponse: (response: any) => response?.data ?? response ?? [],
@@ -143,10 +143,10 @@ export const routeManagementApi = transportApi.injectEndpoints({
 
     // Get vehicle assignment (Step 3)
     getVehicleAssignment: builder.query({
-      query: ({ routeId, academicMediumId }) => ({
+      query: ({ routeId, academicYearId }) => ({
         url: `/transport/routes/${routeId}/vehicle-assignment`,
         method: 'GET',
-        params: { academicMediumId },
+        params: { academicYearId },
       }),
       transformResponse: unwrapResult,
       providesTags: (result, error, { routeId }) => [
@@ -156,10 +156,10 @@ export const routeManagementApi = transportApi.injectEndpoints({
 
     // Assign vehicle, driver and conductor
     assignVehicleToRoute: builder.mutation({
-      query: ({ routeId, body, academicMediumId }) => ({
+      query: ({ routeId, body, academicYearId }) => ({
         url: `/transport/routes/${routeId}/vehicle-assignment`,
         method: 'POST',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: unwrapResult,
@@ -172,10 +172,10 @@ export const routeManagementApi = transportApi.injectEndpoints({
     }),
 
     deleteVehicleAssignment: builder.mutation({
-      query: ({ routeId, academicMediumId }) => ({
+      query: ({ routeId, academicYearId }) => ({
         url: `/transport/routes/${routeId}/vehicle-assignment`,
         method: 'DELETE',
-        params: { academicMediumId },
+        params: { academicYearId },
       }),
       invalidatesTags: (result, error, { routeId }) => [
         { type: transportType.routeManagement, id: `${routeId}-vehicle` },
@@ -187,10 +187,10 @@ export const routeManagementApi = transportApi.injectEndpoints({
 
     // Get vehicle history for a route
     getRouteVehicleHistory: builder.query({
-      query: ({ routeId, academicMediumId, ...params }) => ({
+      query: ({ routeId, academicYearId, ...params }) => ({
         url: `/transport/routes/${routeId}/vehicle-history`,
         method: 'GET',
-        params: { ...params, academicMediumId },
+        params: { ...params, academicYearId },
       }),
       transformResponse: normalizePagedItems,
       providesTags: (result, error, { routeId }) => [
@@ -200,10 +200,10 @@ export const routeManagementApi = transportApi.injectEndpoints({
 
     // Get driver/conductor history for a route
     getRouteDriverConductorHistory: builder.query({
-      query: ({ routeId, academicMediumId, ...params }) => ({
+      query: ({ routeId, academicYearId, ...params }) => ({
         url: `/transport/routes/${routeId}/driver-conductor-history`,
         method: 'GET',
-        params: { ...params, academicMediumId },
+        params: { ...params, academicYearId },
       }),
       transformResponse: normalizePagedItems,
       providesTags: (result, error, { routeId }) => [
@@ -212,10 +212,10 @@ export const routeManagementApi = transportApi.injectEndpoints({
     }),
 
     changeRouteStatus: builder.mutation({
-      query: ({ routeId, body, academicMediumId }) => ({
+      query: ({ routeId, body, academicYearId }) => ({
         url: `/transport/routes/${routeId}/status`,
         method: 'PUT',
-        params: { academicMediumId },
+        params: { academicYearId },
         body,
       }),
       transformResponse: (response: any) => response?.data ?? response,

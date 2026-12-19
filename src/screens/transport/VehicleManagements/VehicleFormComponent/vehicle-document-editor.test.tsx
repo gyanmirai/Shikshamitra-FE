@@ -3,7 +3,7 @@ import type { VehicleDocument } from 'src/redux/transport/vehicle-management/veh
 import { it, vi, expect } from 'vitest';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { renderWithProviders } from 'src/test/test-utils';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { act, screen, waitFor, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
@@ -21,7 +21,7 @@ const insurance: VehicleDocument = {
 it('stages an ordinary replacement using the saved document ID', async () => {
   const onStage = vi.fn();
   const file = new File(['sample'], 'replacement.pdf', { type: 'application/pdf' });
-  renderWithProviders(
+  renderWithTransportYear(
     <ThemeProvider theme={theme}>
       <VehicleDocumentEditor document={insurance} onStage={onStage} onClose={vi.fn()} />
     </ThemeProvider>
@@ -40,7 +40,7 @@ it('stages an ordinary replacement using the saved document ID', async () => {
 
 it('clears the missing-file error on valid selection and restores it on removal', async () => {
   const onStage = vi.fn();
-  renderWithProviders(
+  renderWithTransportYear(
     <ThemeProvider theme={theme}>
       <VehicleDocumentEditor document={insurance} onStage={onStage} onClose={vi.fn()} />
     </ThemeProvider>

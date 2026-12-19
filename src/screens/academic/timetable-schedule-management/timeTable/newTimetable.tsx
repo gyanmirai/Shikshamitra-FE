@@ -12,7 +12,7 @@ import { useFormik } from 'formik';
 import { cloneDeep } from 'lodash';
 import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
-import { varAlpha } from 'src/theme/styles';
+import { varAlpha, dropdownScrollbar } from 'src/theme/styles';
 import { alpha } from '@mui/material/styles';
 import { Label } from 'src/components/label';
 import { useRouter } from 'src/routes/hooks';
@@ -877,6 +877,7 @@ const TimeTableGrid = ({ workspaceTabs }: { workspaceTabs: React.ReactNode }) =>
               >
                 <CustomSelect
                   label="Class"
+                  MenuProps={{ PaperProps: { sx: (theme) => dropdownScrollbar(theme) } }}
                   name="class"
                   options={allClass}
                   valueKey="name"

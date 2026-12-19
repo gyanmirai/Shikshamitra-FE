@@ -7,6 +7,7 @@ import AnnouncementWorkspaceSkeleton from 'src/screens/communication/announcemen
 const AnnouncementLayout = ({ children }: { children: React.ReactNode }) => (
   <StudentPermissionGuard
     permissionKey={communicationPermissions.announcement}
+    requiredAllPermissions={[communicationPermissions.announcementView]}
     loadingFallback={<AnnouncementWorkspaceSkeleton />}
   >
     {children}

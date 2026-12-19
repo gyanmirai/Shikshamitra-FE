@@ -1,21 +1,30 @@
-import type { JSONContent, TextSerializer } from '@tiptap/core';
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 
 import { Plugin } from '@tiptap/pm/state';
-import StarterKit from '@tiptap/starter-kit';
 import { varAlpha } from 'src/theme/styles';
-import { Node, getText, Extension, nodeInputRule } from '@tiptap/core';
-import { useEditor, EditorContent } from '@tiptap/react';
-import { useId, useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
-import { FormLabel, FormControl } from '@mui/material';
-import { StyledRoot } from 'src/components/editor/styles';
+import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
+import { useEditor, EditorContent } from '@tiptap/react';
+import { StyledRoot } from 'src/components/editor/styles';
 import { editorClasses } from 'src/components/editor/classes';
+import { FormLabel, Typography, FormControl } from '@mui/material';
+import { useId, useRef, useMemo, useState, useEffect } from 'react';
+import {
+  Node,
+  getText,
+  Extension,
+  type Editor,
+  nodeInputRule,
+  type JSONContent,
+  type TextSerializer,
+} from '@tiptap/core';
 
+import { AnnouncementFieldSuggestions } from './AnnouncementFieldSuggestions';
 import {
   fields,
   fieldNames,
-  fieldPattern,
   formatToken,
+  fieldPattern,
   isFormatField,
 } from './announcementFormatTemplate';
 
@@ -35,14 +44,15 @@ function fieldNode(field: FormatField, source = formatToken(field)): JSONContent
 function inlineNodes(text: string): JSONContent[] {
   const nodes: JSONContent[] = [];
   let position = 0;
-  for (const match of text.matchAll(fieldPattern)) {
-    const [source, field] = match;
-    if (!isFormatField(field) || match.index === undefined) continue;
+  Array.from(text.matchAll(fieldPattern)).forEach((match) => {
+    const source = match[0];
+    const field = match[1];
+    if (!isFormatField(field) || match.index === undefined) return;
     if (match.index > position)
       nodes.push({ type: 'text', text: text.slice(position, match.index) });
     nodes.push(fieldNode(field, source));
     position = match.index + source.length;
-  }
+  });
   if (position < text.length) nodes.push({ type: 'text', text: text.slice(position) });
   return nodes;
 }
@@ -72,7 +82,11 @@ const AnnouncementField = Node.create({
   ],
   renderHTML({ node }) {
     const field = node.attrs.field as FormatField;
-    return ['span', { [tokenAttribute]: field, contenteditable: 'false' }, this.options.labels[field]];
+    return [
+      'span',
+      { [tokenAttribute]: field, contenteditable: 'false' },
+      this.options.labels[field],
+    ];
   },
   renderText: ({ node }) => node.attrs.source,
   addInputRules() {
@@ -143,93 +157,222 @@ const plainTextKit = StarterKit.configure({
   underline: false,
 });
 
-export interface ChannelFormatEditorHandle {
-  insertField: (field: FormatField) => void;
-}
-
 interface ChannelFormatEditorProps {
   labels?: Record<FormatField, string>;
+  availableFields?: FormatField[];
   label: string;
   value: string;
   onChange: (value: string) => void;
-  onFocus: () => void;
   multiline?: boolean;
   disabled?: boolean;
 }
 
-export const ChannelFormatEditor = forwardRef<ChannelFormatEditorHandle, ChannelFormatEditorProps>(
-  function ChannelFormatEditor(
-    { label, value, onChange, onFocus, multiline = false, disabled, labels = fields },
-    ref
-  ) {
-    const labelId = useId();
-    const hasFocused = useRef(false);
-    const editor = useEditor({
-      immediatelyRender: false,
-      shouldRerenderOnTransaction: false,
-      content: { type: 'doc', content: paragraphs(value) },
-      editable: !disabled,
-      extensions: [
-        plainTextKit,
-        AnnouncementField.configure({ labels }),
-        templateEditing(multiline),
-        Placeholder.configure({
-          placeholder: multiline ? 'Write a message' : 'Write a title',
-          emptyEditorClass: editorClasses.content.placeholder,
-        }),
-      ],
-      editorProps: {
-        attributes: {
-          role: 'textbox',
-          'aria-labelledby': labelId,
-          'aria-multiline': String(multiline),
-          'aria-readonly': String(Boolean(disabled)),
-        },
-        handleKeyDown: (_, event) => !multiline && event.key === 'Enter' && !event.isComposing,
-        clipboardTextSerializer: (slice) =>
-          slice.content.textBetween(0, slice.content.size, '\n', (node) =>
-            node.type.name === 'hardBreak' ? '\n' : (node.attrs.source ?? '')
-          ),
-      },
-      onFocus: () => {
-        hasFocused.current = true;
-        onFocus();
-      },
-      onUpdate: ({ editor: current }) => onChange(current.getText({ blockSeparator: '\n' })),
+export function ChannelFormatEditor({
+  label,
+  value,
+  onChange,
+  multiline = false,
+  disabled,
+  labels = fields,
+  availableFields = fieldNames,
+}: ChannelFormatEditorProps) {
+  const labelId = useId();
+  const listId = useId();
+  const mentionRef = useRef<{ from: number; to: number; query: string } | null>(null);
+  const [mention, setMention] = useState<{ from: number; to: number; query: string } | null>(null);
+  const [search, setSearch] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
+  const matches = useMemo(() => {
+    const terms = search
+      .trim()
+      .toLocaleLowerCase()
+      .replace(/[_-]/g, ' ')
+      .replace(/\bmsg\b/g, 'message')
+      .split(/\s+/)
+      .filter(Boolean);
+    return availableFields
+      .map((key) => ({ key, label: labels[key] }))
+      .filter(({ key, label: fieldLabel }) => {
+        const searchable = `${key.replace(/_/g, ' ')} ${fieldLabel}`.toLocaleLowerCase();
+        return terms.every((term) => searchable.includes(term));
+      });
+  }, [availableFields, labels, search]);
+  const matchesRef = useRef(matches);
+  const activeIndexRef = useRef(activeIndex);
+  const editorViewRef = useRef<Editor['view'] | null>(null);
+  matchesRef.current = matches;
+  activeIndexRef.current = activeIndex;
+
+  const updateMention = (current: Editor) => {
+    const { selection, doc } = current.state;
+    if (!selection.empty) {
+      mentionRef.current = null;
+      setMention(null);
+      return;
+    }
+    const before = doc.textBetween(0, selection.from, '\n', (node) => node.attrs.source ?? '');
+    const match = /@([^@\n]*)$/u.exec(before);
+    const next = match
+      ? { from: selection.from - match[0].length, to: selection.from, query: match[1] }
+      : null;
+    mentionRef.current = next;
+    setMention(next);
+    setSearch(next?.query ?? '');
+    setActiveIndex(0);
+  };
+
+  const commitMention = (field: FormatField) => {
+    const view = editorViewRef.current;
+    const active = mentionRef.current;
+    if (!view || !active || disabled) return;
+    const node = view.state.schema.nodes[formatFieldNode].create({
+      field,
+      source: formatToken(field),
     });
+    view.dispatch(view.state.tr.replaceWith(active.from, active.to, node));
+    view.focus();
+    mentionRef.current = null;
+    setMention(null);
+    setSearch('');
+  };
 
-    useEffect(() => {
-      if (!editor) return;
-      editor.setEditable(!disabled, false);
-      editor.view.dom.setAttribute('aria-readonly', String(Boolean(disabled)));
-    }, [disabled, editor]);
-
-    useEffect(() => {
-      if (!editor || editor.getText({ blockSeparator: '\n' }) === value) return;
-      editor
-        .chain()
-        .setMeta('announcementFormatSync', true)
-        .setMeta('addToHistory', false)
-        .setContent({ type: 'doc', content: paragraphs(value) }, { emitUpdate: false })
-        .run();
-    }, [editor, value]);
-
-    useImperativeHandle(
-      ref,
-      () => ({
-        insertField(field) {
-          if (!editor?.isEditable) return;
-          editor
-            .chain()
-            .focus(hasFocused.current ? undefined : 'end')
-            .insertContent(fieldNode(field))
-            .run();
-        },
+  const editor = useEditor({
+    immediatelyRender: false,
+    shouldRerenderOnTransaction: false,
+    content: { type: 'doc', content: paragraphs(value) },
+    editable: !disabled,
+    extensions: [
+      plainTextKit,
+      AnnouncementField.configure({ labels }),
+      templateEditing(multiline),
+      Placeholder.configure({
+        placeholder: multiline ? 'Write a message' : 'Write a title',
+        emptyEditorClass: editorClasses.content.placeholder,
       }),
-      [editor]
-    );
+    ],
+    editorProps: {
+      attributes: {
+        role: 'textbox',
+        'aria-labelledby': labelId,
+        'aria-multiline': String(multiline),
+        'aria-readonly': String(Boolean(disabled)),
+      },
+      handleKeyDown: (view, event) => {
+        const active = mentionRef.current;
+        const options = matchesRef.current;
+        if (active && !event.isComposing) {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            mentionRef.current = null;
+            setMention(null);
+            return true;
+          }
+          if (options.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+            event.preventDefault();
+            const step = event.key === 'ArrowDown' ? 1 : -1;
+            setActiveIndex((current) => (current + step + options.length) % options.length);
+            return true;
+          }
+          if (options.length && event.key === 'Enter') {
+            event.preventDefault();
+            const field = options[Math.min(activeIndexRef.current, options.length - 1)].key;
+            const node = view.state.schema.nodes[formatFieldNode].create({
+              field,
+              source: formatToken(field),
+            });
+            view.dispatch(view.state.tr.replaceWith(active.from, active.to, node));
+            view.focus();
+            mentionRef.current = null;
+            setMention(null);
+            setSearch('');
+            return true;
+          }
+        }
+        return !multiline && event.key === 'Enter' && !event.isComposing;
+      },
+      clipboardTextSerializer: (slice) =>
+        slice.content.textBetween(0, slice.content.size, '\n', (node) =>
+          node.type.name === 'hardBreak' ? '\n' : (node.attrs.source ?? '')
+        ),
+    },
+    onUpdate: ({ editor: current }) => {
+      onChange(current.getText({ blockSeparator: '\n' }));
+      updateMention(current);
+    },
+    onSelectionUpdate: ({ editor: current }) => updateMention(current),
+  });
 
-    return (
+  editorViewRef.current = editor?.view ?? null;
+
+  useEffect(() => {
+    if (!editor) return;
+    const { dom } = editor.view;
+    if (mention) {
+      dom.setAttribute('aria-autocomplete', 'list');
+      dom.setAttribute('aria-controls', listId);
+      dom.setAttribute('aria-expanded', 'true');
+      if (matches.length) dom.setAttribute('aria-activedescendant', `${listId}-${activeIndex}`);
+      else dom.removeAttribute('aria-activedescendant');
+    } else {
+      dom.removeAttribute('aria-autocomplete');
+      dom.removeAttribute('aria-controls');
+      dom.removeAttribute('aria-expanded');
+      dom.removeAttribute('aria-activedescendant');
+    }
+  }, [activeIndex, editor, listId, matches.length, mention]);
+
+  useEffect(() => {
+    if (!mention || !editor) return undefined;
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      const { target } = event;
+      if (!(target instanceof Element)) return;
+      const popup = document.getElementById(`${listId}-popup`);
+      if (editor.view.dom.contains(target) || popup?.contains(target)) return;
+      mentionRef.current = null;
+      setMention(null);
+    };
+    document.addEventListener('mousedown', closeOnOutsideClick);
+    return () => document.removeEventListener('mousedown', closeOnOutsideClick);
+  }, [editor, listId, mention]);
+
+  useEffect(() => {
+    if (!editor) return;
+    editor.setEditable(!disabled, false);
+    editor.view.dom.setAttribute('aria-readonly', String(Boolean(disabled)));
+  }, [disabled, editor]);
+
+  useEffect(() => {
+    if (!editor || editor.getText({ blockSeparator: '\n' }) === value) return;
+    editor
+      .chain()
+      .setMeta('announcementFormatSync', true)
+      .setMeta('addToHistory', false)
+      .setContent({ type: 'doc', content: paragraphs(value) }, { emitUpdate: false })
+      .run();
+  }, [editor, value]);
+
+  const handleSuggestionKeyDown = (event: ReactKeyboardEvent) => {
+    if (!mention) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      mentionRef.current = null;
+      setMention(null);
+      return;
+    }
+    const options = matchesRef.current;
+    if (!options.length) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      setActiveIndex((current) => (current + step + options.length) % options.length);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      commitMention(options[Math.min(activeIndexRef.current, options.length - 1)].key);
+    }
+  };
+
+  return (
+    <>
       <FormControl fullWidth size="small" disabled={disabled}>
         <FormLabel id={labelId} sx={{ mb: 0.75, typography: 'subtitle2' }}>
           {label}
@@ -284,7 +427,25 @@ export const ChannelFormatEditor = forwardRef<ChannelFormatEditorHandle, Channel
         >
           <EditorContent editor={editor} />
         </StyledRoot>
+        <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5 }}>
+          Type @ to search and insert a field.
+        </Typography>
       </FormControl>
-    );
-  }
-);
+      {mention && editor && (
+        <AnnouncementFieldSuggestions
+          anchor={editor.view.dom}
+          listId={listId}
+          search={search}
+          fields={matches}
+          activeIndex={Math.min(activeIndex, Math.max(matches.length - 1, 0))}
+          onKeyDown={handleSuggestionKeyDown}
+          onSearch={(searchValue) => {
+            setSearch(searchValue);
+            setActiveIndex(0);
+          }}
+          onInsert={commitMention}
+        />
+      )}
+    </>
+  );
+}

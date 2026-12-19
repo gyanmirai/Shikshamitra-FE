@@ -15,20 +15,20 @@ import type { PlanningStop } from './route-planning-model';
 
 export function RouteSummaryDrawer({
   routeId,
-  academicMediumId,
+  academicYearId,
   canEdit,
   canEditLegacy,
   onClose,
   onEdit,
 }: {
   routeId: string;
-  academicMediumId: string;
+  academicYearId: string;
   canEdit: boolean;
   canEditLegacy: boolean;
   onClose: () => void;
   onEdit: () => void;
 }) {
-  const scope = { routeId, academicMediumId };
+  const scope = { routeId, academicYearId };
   const detail = useGetRouteByIdQuery(scope);
   const plan = useGetRoutePlanQuery(scope);
   const route = detail.currentData;
@@ -115,7 +115,7 @@ export function RouteSummaryDrawer({
               farePending={planning.farePending}
             />
             <RouteMapPreview
-              academicMediumId={academicMediumId}
+              academicYearId={academicYearId}
               stops={stops}
               routeEndpoints={route.routeEndpoints}
               serviceDirection={route.serviceDirection}

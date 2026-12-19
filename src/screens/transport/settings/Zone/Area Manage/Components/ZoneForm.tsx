@@ -27,12 +27,12 @@ import { getZoneAreaInitialValues } from './zoneInitialValues';
 import type { IZoneArea } from './type';
 
 type Props = {
-  academicMediumId: string;
+  academicYearId: string;
   editData?: IZoneArea;
   onClose: () => void;
 };
 
-export default function ZoneAreaForm({ academicMediumId, onClose, editData }: Props) {
+export default function ZoneAreaForm({ academicYearId, onClose, editData }: Props) {
   const fieldId = useId();
   const router = useRouter();
   const saving = useRef(false);
@@ -52,9 +52,9 @@ export default function ZoneAreaForm({ academicMediumId, onClose, editData }: Pr
           isActive: editData?.isActive ?? true,
         };
         if (editData) {
-          await update({ zoneAreaId: editData.id, academicMediumId, body }).unwrap();
+          await update({ zoneAreaId: editData.id, academicYearId, body }).unwrap();
         } else {
-          await add({ academicMediumId, body }).unwrap();
+          await add({ academicYearId, body }).unwrap();
         }
         shikshaMitraToast.success({
           message: editData ? 'Zone/Area updated.' : 'Zone/Area added.',

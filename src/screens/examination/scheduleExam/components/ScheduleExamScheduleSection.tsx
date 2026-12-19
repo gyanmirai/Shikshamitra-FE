@@ -1,7 +1,9 @@
 import dayjs from 'dayjs';
+import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { Box, Chip, Paper, Stack, Divider, Typography } from '@mui/material';
+import { Box, Stack, Divider, Typography } from '@mui/material';
+import { FormSectionCard } from 'src/components/form-section-card';
 
 export type SubjectRowItem = {
   endTime?: string | null;
@@ -44,139 +46,113 @@ export function ScheduleExamScheduleSection({
   subjectCount,
 }: ScheduleExamScheduleSectionProps) {
   return (
-    <Paper
-      component="section"
-      aria-labelledby="exam-schedule-heading"
-      variant="outlined"
-      sx={{ borderRadius: 2, overflow: 'hidden', boxShadow: 'var(--shadows-2)' }}
+    <FormSectionCard
+      aria-label="Subjects & Schedule"
+      title="Subjects & Schedule"
+      icon={GlobalIcons.calendar}
+      titleTypographyProps={{ variant: 'subtitle1', fontWeight: 600 }}
+      descriptionTooltip="Scheduled subjects, exam dates, start and end times, and duration."
+      sx={{ boxShadow: 'none', minWidth: 0 }}
     >
-      <Stack
-        direction="row"
-        alignItems="center"
-        justifyContent="space-between"
-        sx={{ p: 1.5 }}
-      >
-        <Typography id="exam-schedule-heading" variant="subtitle1" sx={{ fontWeight: 700 }}>
-          Subjects &amp; schedule
-        </Typography>
-        <Chip
-          label={`${subjectCount} subject${subjectCount === 1 ? '' : 's'}`}
-          size="small"
-          variant="soft"
-          sx={{ fontWeight: 600 }}
-        />
-      </Stack>
-      <Divider />
-
       {subjectCount === 0 ? (
-        <Box sx={{ p: 1.5, textAlign: 'center' }}>
+        <Box>
           <Typography variant="body2" color="text.secondary">
             No subjects have been scheduled for this exam yet.
           </Typography>
         </Box>
       ) : (
         <Box>
-          {dateGroups.map((group, groupIndex) => {
-            const isUnscheduled = group.dateKey === 'unscheduled';
-
-            return (
-              <Box key={group.dateKey}>
-                {groupIndex > 0 && <Divider sx={{ mx: 1.5 }} />}
-                <Box sx={{ px: 1.5, pt: 1.25, pb: 0.5 }}>
-                  <Stack
-                    direction="row"
-                    alignItems="center"
-                    justifyContent="space-between"
-                    spacing={1}
-                  >
-                    <Stack direction="row" spacing={0.75} alignItems="center" minWidth={0}>
-                      <Iconify
-                        icon={isUnscheduled ? 'solar:calendar-cross-bold' : GlobalIcons.calendar}
-                        width={15}
-                        sx={{ color: 'text.secondary', flexShrink: 0 }}
-                      />
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}
-                      >
-                        {group.formattedDate}
-                        {group.dayOfWeek ? ` · ${group.dayOfWeek}` : ''}
-                      </Typography>
-                    </Stack>
+          {dateGroups.map((group, groupIndex) => (
+            <Box key={group.dateKey}>
+              {groupIndex > 0 && <Divider sx={{ my: 1.5 }} />}
+              <Box sx={{ pb: 0.5 }}>
+                <Stack
+                  direction="row"
+                  alignItems="center"
+                  justifyContent="space-between"
+                  spacing={1}
+                >
+                  <Stack direction="row" spacing={0.75} alignItems="center" minWidth={0}>
+                    <Iconify
+                      icon={GlobalIcons.calendar}
+                      width={15}
+                      sx={{ color: 'text.secondary', flexShrink: 0 }}
+                    />
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}
+                    >
+                      {group.formattedDate}
+                      {group.dayOfWeek ? ` · ${group.dayOfWeek}` : ''}
+                    </Typography>
                   </Stack>
-                </Box>
-
-                <Stack divider={<Divider sx={{ mx: 1.5 }} />}>
-                  {group.subjects.map((subject) => {
-                    const duration = getDurationText(subject.startTime, subject.endTime);
-                    const hasTime = Boolean(subject.startTime && subject.endTime);
-
-                    return (
-                      <Stack
-                        key={subject.subjectId || subject.name || subject.subjectName}
-                        direction={{ xs: 'column', sm: 'row' }}
-                        alignItems={{ xs: 'flex-start', sm: 'center' }}
-                        justifyContent="space-between"
-                        gap={0.75}
-                        sx={{ px: 1.5, py: 0.75 }}
-                      >
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography variant="body2" sx={{ fontWeight: 650 }}>
-                            {subject.subjectName || '-'}
-                          </Typography>
-                          {subject.groupName && (
-                            <Typography variant="caption" color="text.secondary">
-                              Elective group · {subject.groupName}
-                            </Typography>
-                          )}
-                        </Box>
-
-                        {hasTime ? (
-                          <Stack
-                            direction="row"
-                            alignItems="center"
-                            spacing={0.75}
-                            sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
-                          >
-                            <Iconify
-                              icon={GlobalIcons.clock}
-                              width={14}
-                              height={16}
-                              sx={{ color: 'text.secondary' }}
-                            />
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                              sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}
-                            >
-                              {dayjs(subject.startTime).format('hh:mm A')} –{' '}
-                              {dayjs(subject.endTime).format('hh:mm A')}
-                            </Typography>
-                            {duration && (
-                              <Typography variant="caption" color="text.disabled">
-                                · {duration}
-                              </Typography>
-                            )}
-                          </Stack>
-                        ) : (
-                          <Chip
-                            label="Time not set"
-                            size="small"
-                            color="warning"
-                            variant="soft"
-                            sx={{ justifySelf: { xs: 'start', sm: 'end' } }}
-                          />
-                        )}
-                      </Stack>
-                    );
-                  })}
                 </Stack>
               </Box>
-            );
-          })}
+
+              <Stack divider={<Divider />}>
+                {group.subjects.map((subject) => {
+                  const duration = getDurationText(subject.startTime, subject.endTime);
+                  const hasTime = Boolean(subject.startTime && subject.endTime);
+
+                  return (
+                    <Stack
+                      key={subject.subjectId || subject.name || subject.subjectName}
+                      direction={{ xs: 'column', sm: 'row' }}
+                      alignItems={{ xs: 'flex-start', sm: 'center' }}
+                      justifyContent="space-between"
+                      gap={0.75}
+                      sx={{ py: 1, flexWrap: 'wrap' }}
+                    >
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                          {subject.subjectName || '-'}
+                        </Typography>
+                        {subject.groupName && (
+                          <Typography variant="caption" color="text.secondary">
+                            Elective group · {subject.groupName}
+                          </Typography>
+                        )}
+                      </Box>
+
+                      {hasTime ? (
+                        <Stack
+                          direction="row"
+                          alignItems="center"
+                          spacing={0.75}
+                          sx={{ flexWrap: 'wrap' }}
+                        >
+                          <Iconify
+                            icon={GlobalIcons.clock}
+                            width={14}
+                            height={16}
+                            sx={{ color: 'text.secondary' }}
+                          />
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}
+                          >
+                            {dayjs(subject.startTime).format('hh:mm A')} –{' '}
+                            {dayjs(subject.endTime).format('hh:mm A')}
+                          </Typography>
+                          {duration && (
+                            <Typography variant="caption" color="text.secondary">
+                              · {duration}
+                            </Typography>
+                          )}
+                        </Stack>
+                      ) : (
+                        <Label color="warning">Time not set</Label>
+                      )}
+                    </Stack>
+                  );
+                })}
+              </Stack>
+            </Box>
+          ))}
         </Box>
       )}
-    </Paper>
+    </FormSectionCard>
   );
 }

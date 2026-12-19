@@ -1,6 +1,7 @@
 'use client';
 
 import type { ButtonProps, StepIconProps } from '@mui/material';
+import type { Theme, SxProps } from '@mui/material/styles';
 
 import { useFormik } from 'formik';
 import { varAlpha } from 'src/theme/styles';
@@ -365,6 +366,7 @@ interface CustomStepperWithFormikProps {
   loadingLabel?: string;
   footerPlacement?: 'outside' | 'content';
   groupFooterActions?: boolean;
+  footerSx?: SxProps<Theme>;
   handleNext: (
     isLastStep: boolean,
     value: any,
@@ -609,6 +611,7 @@ export const CustomStepperWithFormik: React.FC<CustomStepperWithFormikProps> = (
   viewMode = 'horizontal', // Default to horizontal
   footerPlacement = 'outside',
   groupFooterActions = false,
+  footerSx,
 }) => {
   const isMobile = useResponsive('down', 'lg');
   const [isBackClick, setIsBackClick] = useState(false);
@@ -893,20 +896,23 @@ export const CustomStepperWithFormik: React.FC<CustomStepperWithFormikProps> = (
 
   const renderFooter = () => (
     <Box
-      sx={{
-        display: 'flex',
-        justifyContent: groupFooterActions ? 'flex-end' : 'space-between',
-        flexWrap: 'wrap',
-        gap: groupFooterActions ? 1.5 : 1,
-        position: 'sticky',
-        bottom: 0,
-        flexShrink: footerPlacement === 'content' ? 0 : undefined,
-        backgroundColor: 'background.paper',
-        p: footerPlacement === 'content' ? 1.5 : 2,
-        borderTop: isVertical || footerPlacement === 'content' ? '1px solid' : 'none',
-        borderColor: 'divider',
-        zIndex: 10,
-      }}
+      sx={[
+        {
+          display: 'flex',
+          justifyContent: groupFooterActions ? 'flex-end' : 'space-between',
+          flexWrap: 'wrap',
+          gap: groupFooterActions ? 1.5 : 1,
+          position: 'sticky',
+          bottom: 0,
+          flexShrink: footerPlacement === 'content' ? 0 : undefined,
+          backgroundColor: 'background.paper',
+          p: footerPlacement === 'content' ? 1.5 : 2,
+          borderTop: isVertical || footerPlacement === 'content' ? '1px solid' : 'none',
+          borderColor: 'divider',
+          zIndex: 10,
+        },
+        ...(Array.isArray(footerSx) ? footerSx : [footerSx]),
+      ]}
     >
       <Button
         size="small"

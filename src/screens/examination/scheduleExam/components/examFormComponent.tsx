@@ -47,7 +47,15 @@ const steps = ['Basic Details', 'Schedule', 'Room Details', 'Review'];
 const NewExamForm = ({ onClose, editData, onBusyChange }: INewExamFormProps) => {
   const [activeStep, setActiveStep] = useState(0);
   const [maxReachedStep, setMaxReachedStep] = useState(0);
+  const [completedSteps, setCompletedSteps] = useState<number[]>([]);
   const [isNavigating, setIsNavigating] = useState(false);
+
+  const handleLoadedSteps = useCallback((savedSteps: number[]) => {
+    setCompletedSteps(savedSteps);
+    let nextStep = 0;
+    while (savedSteps.includes(nextStep) && nextStep < steps.length - 1) nextStep += 1;
+    setMaxReachedStep(nextStep);
+  }, []);
 
   // Mutations
   const [addExamBasicDetails] = useQueryAndMutation({
@@ -133,6 +141,12 @@ const NewExamForm = ({ onClose, editData, onBusyChange }: INewExamFormProps) => 
             shikshaMitraToast.success({ message: 'Room assignments saved successfully' });
           }
         }
+        if (activeStep < steps.length - 1) {
+          setCompletedSteps((current) =>
+            current.includes(activeStep) ? current : [...current, activeStep]
+          );
+          setMaxReachedStep((current) => Math.max(current, activeStep + 1));
+        }
         if (isSaveButton) {
           return true;
         }
@@ -200,6 +214,7 @@ const NewExamForm = ({ onClose, editData, onBusyChange }: INewExamFormProps) => 
         initialValues={{ ...defaultExamFormValues, examId: editData?.examId || '' }}
         steps={steps}
         activeStep={activeStep}
+        completedSteps={completedSteps}
         handleBack={() => setActiveStep((prev) => prev - 1)}
         validateOnChange={false}
         validationSchema={
@@ -222,7 +237,7 @@ const NewExamForm = ({ onClose, editData, onBusyChange }: INewExamFormProps) => 
           handleSave(isLastStep, values, formik, setIsLoading, true);
         }}
         onStepClick={async (index, _label, formik) => {
-          if (editData || index <= maxReachedStep) {
+          if (index <= maxReachedStep) {
             if (index > activeStep) {
               const saved = await handleSave(false, formik.values, formik, setIsNavigating, true);
               if (!saved) return;
@@ -230,9 +245,7 @@ const NewExamForm = ({ onClose, editData, onBusyChange }: INewExamFormProps) => 
             setActiveStep(index);
           }
         }}
-        isStepClickable={(index) =>
-          index <= activeStep + 1 && (Boolean(editData) || index <= maxReachedStep)
-        }
+        isStepClickable={(index) => index <= maxReachedStep}
         renderItem={({ formik, activeStep: step }) => (
           <NewExamStepForm
             activeStep={step}
@@ -240,6 +253,7 @@ const NewExamForm = ({ onClose, editData, onBusyChange }: INewExamFormProps) => 
             editData={editData}
             allSteps={allSteps}
             setActiveStep={setActiveStep}
+            onLoadedSteps={handleLoadedSteps}
           />
         )}
       />
@@ -254,7 +268,14 @@ export default NewExamForm;
 // initializes Formik once via mapBackendToFormik.
 // In CREATE mode, skips all backend queries — subjects are already set by Step 1.
 // ---------------------------------------------------------------------------
-const NewExamStepForm = ({ activeStep: step, formik, editData, allSteps, setActiveStep }: any) => {
+const NewExamStepForm = ({
+  activeStep: step,
+  formik,
+  editData,
+  allSteps,
+  setActiveStep,
+  onLoadedSteps,
+}: any) => {
   const initializedRef = useRef(false);
   const isEditMode = !!editData?.examId;
   const examId = editData?.examId || formik.values.examId;
@@ -316,6 +337,15 @@ const NewExamStepForm = ({ activeStep: step, formik, editData, allSteps, setActi
       examTypeData?.items ?? []
     );
     formik.setValues(merged);
+    const savedSteps = [
+      stepValidationSchemas[0].isValidSync(merged) && basicDetails ? 0 : -1,
+      stepValidationSchemas[1].isValidSync(merged) &&
+      (scheduleDetails?.subjects?.length ?? scheduleDetails?.data?.subjects?.length ?? 0) > 0
+        ? 1
+        : -1,
+      stepValidationSchemas[2].isValidSync(merged) && roomAssignmentData ? 2 : -1,
+    ].filter((index) => index >= 0);
+    onLoadedSteps(savedSteps);
     initializedRef.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [

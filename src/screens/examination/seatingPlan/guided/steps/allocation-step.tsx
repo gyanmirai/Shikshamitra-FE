@@ -1,13 +1,26 @@
+import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import Select from '@mui/material/Select';
 import Switch from '@mui/material/Switch';
-import MenuItem from '@mui/material/MenuItem';
-import InputLabel from '@mui/material/InputLabel';
-import FormControl from '@mui/material/FormControl';
+import Typography from '@mui/material/Typography';
+import CustomSelect from 'src/components/custom-select';
 import FormControlLabel from '@mui/material/FormControlLabel';
-import { FormSectionCard } from 'src/components/form-section-card';
+import { FormSectionHeader } from 'src/components/form-section-card';
 
 import type { FillDirection, GuidedStepProps, AllocationStrategy } from '../types';
+
+const studentOrderOptions = [
+  { value: 'roll-number', label: 'Roll number' },
+  { value: 'alphabetical', label: 'Alphabetical' },
+  { value: 'alternate-division', label: 'Alternate divisions' },
+  { value: 'random', label: 'Randomized' },
+];
+
+const fillDirectionOptions = [
+  { value: 'front-to-back', label: 'Front to back' },
+  { value: 'back-to-front', label: 'Back to front' },
+  { value: 'row-wise', label: 'Row-wise' },
+  { value: 'column-wise', label: 'Column-wise' },
+];
 
 export function AllocationStep({ workflow }: GuidedStepProps) {
   const { formik } = workflow;
@@ -17,54 +30,78 @@ export function AllocationStep({ workflow }: GuidedStepProps) {
   };
 
   return (
-    <FormSectionCard
-      icon="mdi:tune"
-      title="Allocation rules"
-      descriptionTooltip="Choose the student order and direction for filling seats. You can mix divisions, leave an empty seat between students, and prioritize accessibility requirements. These rules generate a preview; assignments are saved only when you apply the seating."
-    >
+    <Stack spacing={2} sx={{ minWidth: 0 }}>
+      <FormSectionHeader
+        icon="mdi:tune"
+        title="Allocation Rules"
+        descriptionTooltip="Choose the student order and direction for filling seats. You can mix divisions, leave an empty seat between students, and prioritize accessibility requirements. These rules generate a preview; assignments are saved only when you apply the seating."
+      />
       <Stack spacing={1}>
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={1}>
-          <FormControl fullWidth size="small">
-            <InputLabel id="allocation-strategy-label">Student order</InputLabel>
-            <Select
-              labelId="allocation-strategy-label"
-              label="Student order"
-              value={formik.values.strategy}
-              onChange={(event) => setRule('strategy', event.target.value as AllocationStrategy)}
-            >
-              <MenuItem value="roll-number">Roll number</MenuItem>
-              <MenuItem value="alphabetical">Alphabetical</MenuItem>
-              <MenuItem value="alternate-division">Alternate divisions</MenuItem>
-              <MenuItem value="random">Randomized</MenuItem>
-            </Select>
-          </FormControl>
-          <FormControl fullWidth size="small">
-            <InputLabel id="fill-direction-label">Fill direction</InputLabel>
-            <Select
-              labelId="fill-direction-label"
-              label="Fill direction"
-              value={formik.values.fillDirection}
-              onChange={(event) => setRule('fillDirection', event.target.value as FillDirection)}
-            >
-              <MenuItem value="front-to-back">Front to back</MenuItem>
-              <MenuItem value="back-to-front">Back to front</MenuItem>
-              <MenuItem value="row-wise">Row-wise</MenuItem>
-              <MenuItem value="column-wise">Column-wise</MenuItem>
-            </Select>
-          </FormControl>
-        </Stack>
-
-        <Stack>
-          <FormControlLabel
-            control={
-              <Switch
-                size="small"
-                checked={formik.values.mixDivisions}
-                onChange={(_, checked) => setRule('mixDivisions', checked)}
-              />
-            }
-            label="Mix divisions"
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1fr)',
+            gap: 2,
+            minWidth: 0,
+            '@container (min-width: 680px)': {
+              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+            },
+          }}
+        >
+          <CustomSelect
+            name="strategy"
+            label="Student order"
+            size="small"
+            fullWidth
+            options={studentOrderOptions}
+            value={formik.values.strategy}
+            onChange={(value) => setRule('strategy', value as AllocationStrategy)}
           />
+          <CustomSelect
+            name="fillDirection"
+            label="Fill direction"
+            size="small"
+            fullWidth
+            options={fillDirectionOptions}
+            value={formik.values.fillDirection}
+            onChange={(value) => setRule('fillDirection', value as FillDirection)}
+          />
+        </Box>
+
+        <Stack
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1fr)',
+            columnGap: 1.5,
+            '@container (min-width: 680px)': {
+              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+            },
+            '@container (min-width: 1500px)': {
+              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            },
+            '& .MuiFormControlLabel-root': { m: 0, minWidth: 0 },
+            '& .MuiFormControlLabel-label': { overflowWrap: 'anywhere' },
+          }}
+        >
+          <Stack>
+            <FormControlLabel
+              control={
+                <Switch
+                  size="small"
+                  name="mixDivisions"
+                  checked={formik.values.mixDivisions}
+                  slotProps={{ input: { 'aria-describedby': 'mix-divisions-help' } }}
+                  onChange={(_, checked) => setRule('mixDivisions', checked)}
+                />
+              }
+              label="Mix divisions"
+            />
+            <Typography id="mix-divisions-help" variant="caption" color="text.secondary">
+              {formik.values.mixDivisions
+                ? 'Students may use any selected room.'
+                : 'Students use only the rooms assigned to their division in the exam.'}
+            </Typography>
+          </Stack>
           <FormControlLabel
             control={
               <Switch
@@ -87,6 +124,6 @@ export function AllocationStep({ workflow }: GuidedStepProps) {
           />
         </Stack>
       </Stack>
-    </FormSectionCard>
+    </Stack>
   );
 }

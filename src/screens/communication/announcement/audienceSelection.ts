@@ -14,12 +14,14 @@ export type AnnouncementScopeField = (typeof ANNOUNCEMENT_SCOPE_FIELDS)[number];
 export interface AnnouncementAutoAudience extends Record<AnnouncementScopeField, string[]> {
   roles: AnnouncementAudienceRole[];
   staffType: AnnouncementStaffType;
+  staffRoleIds: string[];
 }
 
 export function createAutoAudience(): AnnouncementAutoAudience {
   return {
     roles: [],
     staffType: 'All',
+    staffRoleIds: [],
     boardIds: [],
     mediumIds: [],
     organizationIds: [],
@@ -63,12 +65,14 @@ export function clearDisabledAutoAudienceScope(
   selection: AnnouncementAutoAudience
 ): AnnouncementAutoAudience {
   const controls = getAutoAudienceScopeControls(selection);
+  const staffRoleIds = selection.staffRoleIds ?? [];
+  const clearStaffRoles = !selection.roles.includes('Staff') && staffRoleIds.length > 0;
   const blocked = ANNOUNCEMENT_SCOPE_FIELDS.filter(
     (field) => controls[field] && selection[field].length
   );
-  if (!blocked.length) return selection;
+  if (!blocked.length && !clearStaffRoles && selection.staffRoleIds) return selection;
 
-  const result = { ...selection };
+  const result = { ...selection, staffRoleIds: clearStaffRoles ? [] : staffRoleIds };
   blocked.forEach((field) => {
     result[field] = [];
   });

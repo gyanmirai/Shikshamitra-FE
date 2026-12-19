@@ -33,6 +33,25 @@ function renderCalendar(props?: Partial<React.ComponentProps<typeof CommonCalend
 }
 
 describe('shared calendar navigation', () => {
+  it('shows an opt-in calendar skeleton while keeping date navigation mounted', async () => {
+    const datesSet = vi.fn();
+    const event = { id: 'meeting', title: 'Staff meeting', start: '2026-10-15', allDay: true };
+    const props = { data: [event], loadingVariant: 'skeleton' as const, datesSet };
+    const calendar = renderCalendar({ ...props, isLoading: true });
+
+    expect(await screen.findByRole('status', { name: 'Loading calendar events' })).toBeVisible();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.getByText('Staff meeting')).not.toBeVisible();
+    expect(screen.getByRole('button', { name: 'Next month' })).toBeEnabled();
+    expect(datesSet).toHaveBeenCalled();
+
+    calendar.rerender(calendarElement({ ...props, isLoading: false }));
+    expect(
+      screen.queryByRole('status', { name: 'Loading calendar events' })
+    ).not.toBeInTheDocument();
+    expect(await screen.findByText('Staff meeting')).toBeVisible();
+  });
+
   it('honors an explicit initial month and caller date format', async () => {
     const datesSet = vi.fn();
     renderCalendar({ initialDate: '2026-06-10', formate: 'MMM YYYY', datesSet });

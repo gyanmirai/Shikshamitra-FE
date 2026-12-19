@@ -13,23 +13,23 @@ import VehicleSettingsScreen from '../vehicle-settings-screen';
 import type { VehicleSettingsCatalogProps } from '../vehicle-settings-screen';
 
 export default function ServiceTypeSettingScreen(props: VehicleSettingsCatalogProps) {
-  const { mediumId: academicMediumId } = props;
-  const query = useGetServiceTypesQuery(academicMediumId ? { academicMediumId } : skipToken);
+  const { yearId: academicYearId } = props;
+  const query = useGetServiceTypesQuery(academicYearId ? { academicYearId } : skipToken);
   const [add] = useAddServiceTypeMutation();
   const [update] = useUpdateServiceTypeMutation();
   const [remove] = useDeleteServiceTypeMutation();
 
   return (
     <VehicleSettingsScreen
-      key={academicMediumId}
+      key={academicYearId}
       kind="servicing"
       {...props}
       query={query}
-      onAdd={(body) => add({ academicMediumId, body }).unwrap()}
+      onAdd={(body) => add({ academicYearId, body }).unwrap()}
       onUpdate={(servicingTypeId, body) =>
-        update({ servicingTypeId, academicMediumId, body }).unwrap()
+        update({ servicingTypeId, academicYearId, body }).unwrap()
       }
-      onDelete={(servicingTypeId) => remove({ servicingTypeId, academicMediumId }).unwrap()}
+      onDelete={(servicingTypeId) => remove({ servicingTypeId, academicYearId }).unwrap()}
     />
   );
 }

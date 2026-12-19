@@ -36,7 +36,7 @@ export default function VehicleSettingsWorkspace() {
   const { permissions, loading, permissionsInitialized } = useSelector(
     (state: RootState) => state.auth
   );
-  const mediumId = useSelector((state: RootState) => state.globalState.currentMedium?.id);
+  const yearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
   const [addingTo, setAddingTo] = useState<string | null>(null);
 
   const tabs = transportVehicleSettingTasks.filter((task) =>
@@ -46,7 +46,7 @@ export default function VehicleSettingsWorkspace() {
   const ready = !loading && permissionsInitialized;
   const canWrite = ready && hasGrantedPermission(permissions, selected?.writePermission);
   const canDelete = ready && hasGrantedPermission(permissions, selected?.deletePermission);
-  const catalog = selected && mediumId && canWrite ? `${selected.key}:${mediumId}` : null;
+  const catalog = selected && yearId && canWrite ? `${selected.key}:${yearId}` : null;
   if (addingTo && addingTo !== catalog) setAddingTo(null);
 
   if (!ready) return <SplashScreen />;
@@ -130,8 +130,8 @@ export default function VehicleSettingsWorkspace() {
         sx={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}
       >
         <Screen
-          key={`${selected.key}:${mediumId ?? ''}`}
-          mediumId={mediumId}
+          key={`${selected.key}:${yearId ?? ''}`}
+          yearId={yearId}
           canWrite={canWrite}
           canDelete={canDelete}
           addOpen={Boolean(catalog && catalog === addingTo)}

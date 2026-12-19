@@ -27,8 +27,7 @@ const promptSchema = Yup.object({
 
 type Props = {
   open: boolean;
-  academicMediumId: string;
-  academicYearId?: string;
+  academicYearId: string;
   contextLabel: string;
   onClose: () => void;
   onGenerated: (plan: TransportAiReportExecutionPlan) => void;
@@ -36,13 +35,12 @@ type Props = {
 
 export function TransportAiReportDrawer({
   open,
-  academicMediumId,
   academicYearId,
   contextLabel,
   onClose,
   onGenerated,
 }: Props) {
-  const workflow = useTransportAiReport({ academicMediumId, academicYearId }, onGenerated);
+  const workflow = useTransportAiReport({ academicYearId }, onGenerated);
   const isWorking = isAiReportBusyStage(workflow.stage);
   const showPrompt = workflow.stage === 'idle' || workflow.stage === 'failed';
   const formik = useFormik({

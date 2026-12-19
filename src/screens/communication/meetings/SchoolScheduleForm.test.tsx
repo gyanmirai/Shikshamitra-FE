@@ -39,7 +39,7 @@ const renderForm = () =>
   );
 
 async function pick(label: string | RegExp, option: string) {
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: label }));
+  fireEvent.mouseDown(await screen.findByRole('combobox', { name: label }));
   fireEvent.click(await screen.findByRole('option', { name: option }));
 }
 
@@ -64,6 +64,7 @@ vi.mock('src/redux/communication/academic-audience-api', () => ({
   useGetCommunicationGroupAudienceQuery: () => ({}),
 }));
 vi.mock('src/redux/board/boardApi', () => ({ useGetAcademicHierarchyQuery: () => ({}) }));
+vi.mock('src/redux/role/roleApi', () => ({ useGetRolesQuery: () => ({ data: [] }) }));
 vi.mock('src/redux/communication/setting/notificationChannelSettingsApi', () => ({
   useGetNotificationChannelOptionsQuery: () => ({
     currentData: [
@@ -78,18 +79,23 @@ describe('Meeting and event form', () => {
   it.each(['Meeting', 'Event'])('allows Email to be selected for %s when enabled', async (kind) => {
     emailEnabled = true;
     renderForm();
-    await pick(/^Type/, kind);
+    fireEvent.click(screen.getByRole('radio', { name: kind }));
     const email = screen.getByRole('checkbox', { name: 'Email' });
 
     fireEvent.click(email);
 
     expect(email).toBeChecked();
+    expect(screen.getByText('Email subject')).toBeVisible();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'In-App' }));
+    expect(screen.getByRole('tab', { name: 'In-App' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Email' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'In-App' }));
+    expect(screen.getByText('Notification title', { selector: 'label' })).toBeVisible();
   });
 
   it.each(['Meeting', 'Event'])('offers the saved notification channels for %s', async (kind) => {
     renderForm();
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: /^Type/ }));
-    fireEvent.click(await screen.findByRole('option', { name: kind }));
+    fireEvent.click(screen.getByRole('radio', { name: kind }));
     expect(screen.getByRole('combobox', { name: new RegExp(`^${kind} type`) })).toHaveTextContent(
       `Default ${kind} category`
     );
@@ -102,11 +108,10 @@ describe('Meeting and event form', () => {
 
   it('starts with Type and opens the shared audience and recurrence after choosing Meeting', async () => {
     renderForm();
-    expect(screen.getByRole('combobox', { name: /^Type/ })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: /^Type/ })).toBeInTheDocument();
     expect(screen.queryByLabelText('Title')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Repeat' })).not.toBeInTheDocument();
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: /^Type/ }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Meeting' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Meeting' }));
     const meetingType = screen.getByRole('combobox', { name: /^Meeting type/ });
     fireEvent.mouseDown(meetingType);
     fireEvent.click(await screen.findByRole('option', { name: 'Staff activity' }));
@@ -116,9 +121,9 @@ describe('Meeting and event form', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Auto Group' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Custom Group' })).toBeInTheDocument();
-    await pick('Repeat', 'Repeat');
+    fireEvent.click(screen.getByRole('button', { name: 'Recurring' }));
     await pick(/^Repeat frequency/, 'Custom');
-    expect(screen.getByRole('dialog', { name: 'Repeat Settings' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Repeat Settings' })).toBeInTheDocument();
     expect(screen.getByLabelText(/Repeat every/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Monday' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: /^Repeat ends/ })).toBeInTheDocument();
@@ -126,13 +131,13 @@ describe('Meeting and event form', () => {
 
   it('uses the same audience and shows a single event message editor', async () => {
     renderForm();
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: /^Type/ }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Event' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Event' }));
     expect(
       await screen.findByRole('textbox', { name: 'Description and programme' })
     ).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Auto Group' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Custom Group' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /^Venue/ })).toBeInTheDocument();
     expect(
       screen.queryByLabelText(/Co-organizers|Find people|Time zone|Response|Show as|Reminders/)
     ).not.toBeInTheDocument();
@@ -146,10 +151,10 @@ describe('Meeting and event form', () => {
     ['Yearly', false, false],
   ])('shows the fields that apply to %s', async (frequency, interval, days) => {
     renderForm();
-    await pick(/^Type/, 'Meeting');
-    await pick('Repeat', 'Repeat');
+    fireEvent.click(screen.getByRole('radio', { name: 'Meeting' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Recurring' }));
     await pick(/^Repeat frequency/, frequency);
-    const dialog = within(screen.getByRole('dialog', { name: 'Repeat Settings' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Repeat Settings' }));
     expect(Boolean(dialog.queryByLabelText(/Repeat every/))).toBe(interval);
     expect(Boolean(dialog.queryByRole('button', { name: 'Monday' }))).toBe(days);
     if (frequency === 'Monthly' || frequency === 'Yearly')
@@ -158,7 +163,7 @@ describe('Meeting and event form', () => {
 
   it('shows required errors together and clears recipient and title errors when corrected', async () => {
     renderForm();
-    await pick(/^Type/, 'Meeting');
+    fireEvent.click(screen.getByRole('radio', { name: 'Meeting' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Auto Group' }));
     fireEvent.click(screen.getByRole('button', { name: 'Review & schedule' }));
     [

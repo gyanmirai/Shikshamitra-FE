@@ -25,7 +25,7 @@ interface StopManagementTableProps {
 }
 
 export default function StopManagementTable({ onEdit }: StopManagementTableProps) {
-  const { currentMedium } = useSelector((state: RootState) => state.globalState);
+  const { currentYear } = useSelector((state: RootState) => state.globalState);
   const isDirty = useSelector((state: RootState) => state.confirmPopup.isChanges);
   const dispatch = useDispatch();
   const [criteria, setCriteria] = useState({
@@ -66,14 +66,14 @@ export default function StopManagementTable({ onEdit }: StopManagementTableProps
     type: 'query',
     currentQueryAndMutation: useGetStopsQuery,
     params: {
-      academicMediumId: currentMedium?.id,
+      academicYearId: currentYear?.id,
       pageNumber: criteria.page,
       pageSize: criteria.pageSize,
       ...(criteria.search ? { search: criteria.search } : {}),
       ...(criteria.status !== null ? { status: criteria.status } : {}),
       ...(criteria.zoneId ? { zoneId: criteria.zoneId } : {}),
     },
-    options: { skip: !currentMedium?.id },
+    options: { skip: !currentYear?.id },
     popupConfig: { errorMessage: 'Could not load stops. Try again.' },
   });
 
@@ -137,9 +137,7 @@ export default function StopManagementTable({ onEdit }: StopManagementTableProps
             </Box>
           ) : undefined
         }
-        noDataText={
-          !currentMedium?.id ? 'Select an academic medium to view stops.' : 'No stops yet.'
-        }
+        noDataText={!currentYear?.id ? 'Select an academic year to view stops.' : 'No stops yet.'}
         searchFieldProps={{ placeholder: 'Search stops' }}
         serverSideSearch
         onServerSearch={(search) =>

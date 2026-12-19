@@ -1,7 +1,7 @@
 import type { ICustomizableTableProps } from 'src/components/customizabaleTable/types';
 
 import { it, vi, expect } from 'vitest';
-import { renderWithProviders } from 'src/test/test-utils';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { screen, fireEvent } from '@testing-library/react';
 
 import RouteTable from './RouteTable';
@@ -78,13 +78,13 @@ vi.mock('src/components/customizabaleTable', () => ({
 
 it('maps Active to legacy active records and resets the page on a new status filter', () => {
   listQuery.value = 'search=school&page=2&status=Active';
-  renderWithProviders(
-    <RouteTable academicMediumId="medium-1" canEdit canEditLegacy onCreate={vi.fn()} />
+  renderWithTransportYear(
+    <RouteTable academicYearId="year-1" canEdit canEditLegacy onCreate={vi.fn()} />
   );
 
   expect(getRouteList).toHaveBeenCalledWith(
     expect.objectContaining({
-      academicMediumId: 'medium-1',
+      academicYearId: 'year-1',
       search: 'school',
       publicationStatus: 'Legacy',
       status: 0,
@@ -100,8 +100,8 @@ it('maps Active to legacy active records and resets the page on a new status fil
 it('keeps the loading, refresh, and retry states distinct', () => {
   listQuery.value = '';
   getRouteList.mockReturnValue({ isFetching: true });
-  const screenView = renderWithProviders(
-    <RouteTable academicMediumId="medium-1" canEdit canEditLegacy onCreate={vi.fn()} />
+  const screenView = renderWithTransportYear(
+    <RouteTable academicYearId="year-1" canEdit canEditLegacy onCreate={vi.fn()} />
   );
   const state = screen.getByTestId('routes-state');
   expect(state).toHaveAttribute('data-loading', 'true');
@@ -112,7 +112,7 @@ it('keeps the loading, refresh, and retry states distinct', () => {
     isFetching: true,
   });
   screenView.rerender(
-    <RouteTable academicMediumId="medium-1" canEdit canEditLegacy onCreate={vi.fn()} />
+    <RouteTable academicYearId="year-1" canEdit canEditLegacy onCreate={vi.fn()} />
   );
   expect(state).toHaveAttribute('data-loading', 'false');
   expect(state).toHaveAttribute('data-refreshing', 'true');
@@ -120,7 +120,7 @@ it('keeps the loading, refresh, and retry states distinct', () => {
 
   getRouteList.mockReturnValue({ error: { status: 500 }, refetch });
   screenView.rerender(
-    <RouteTable academicMediumId="medium-1" canEdit canEditLegacy onCreate={vi.fn()} />
+    <RouteTable academicYearId="year-1" canEdit canEditLegacy onCreate={vi.fn()} />
   );
   fireEvent.click(screen.getByRole('button', { name: 'Retry loading routes' }));
   expect(refetch).toHaveBeenCalledOnce();
@@ -138,8 +138,8 @@ it('opens the summary from the row and sends each permitted edit to the setup dr
       totalCount: 3,
     },
   });
-  const routeTable = renderWithProviders(
-    <RouteTable academicMediumId="medium-1" canEdit canEditLegacy onCreate={vi.fn()} />
+  const routeTable = renderWithTransportYear(
+    <RouteTable academicYearId="year-1" canEdit canEditLegacy onCreate={vi.fn()} />
   );
 
   fireEvent.click(screen.getByRole('button', { name: 'View North' }));
@@ -158,7 +158,7 @@ it('opens the summary from the row and sends each permitted edit to the setup dr
   );
 
   routeTable.rerender(
-    <RouteTable academicMediumId="medium-1" canEdit={false} canEditLegacy onCreate={vi.fn()} />
+    <RouteTable academicYearId="year-1" canEdit={false} canEditLegacy onCreate={vi.fn()} />
   );
   expect(screen.queryByRole('link', { name: 'Edit North' })).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Edit West' })).toHaveAttribute(

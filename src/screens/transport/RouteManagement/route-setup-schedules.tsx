@@ -28,13 +28,19 @@ import { withTripVehicle } from './route-planning-model';
 import { StopTimetableDialog } from './stop-timetable-dialog';
 import { formatScheduleTimes, formatOperatingDays } from './route-summary';
 import { setupTripKey, getSetupDirections, setupOperatingDays } from './route-setup-model';
-import { TripTimeField, operatingDays, useTripVehicleOptions } from './route-timing-fields';
+import {
+  TripTimeField,
+  operatingDays,
+  useTripDriverOptions,
+  useTripVehicleOptions,
+} from './route-timing-fields';
 
 import type { SetupDirection, RouteSetupValues } from './route-setup-model';
 import type { ScheduledTrip, TripVehicleOption } from './route-planning-model';
 
 type SetupForm = FormikProps<RouteSetupValues>;
 type VehicleOptions = ReturnType<typeof useTripVehicleOptions>;
+type DriverOptions = ReturnType<typeof useTripDriverOptions>;
 export type TimingRestriction = {
   reason: string;
   timing?: Pick<ScheduledTrip, 'startTime' | 'endTime'> | null;
@@ -50,12 +56,14 @@ function ScheduleFields({
   direction,
   vehicles,
   vehicleQuery,
+  driverQuery,
   editing,
 }: {
   form: SetupForm;
   direction: SetupDirection;
   vehicles: TripVehicleOption[];
   vehicleQuery: VehicleOptions;
+  driverQuery: DriverOptions;
   editing: boolean;
 }) {
   const tripKey = setupTripKey(direction);
@@ -80,6 +88,14 @@ function ScheduleFields({
     ...vehicles.map(({ label, value }) => ({ label, value })),
     ...(trip.vehicleId && !vehicles.some((option) => option.value === trip.vehicleId)
       ? [{ label: 'Current assignment', value: trip.vehicleId }]
+      : []),
+  ];
+  const driverOptions = [
+    { label: 'Unassigned', value: '' },
+    ...driverQuery.options.map(({ label, value }) => ({ label, value })),
+    ...(trip.driverStaffId &&
+    !driverQuery.options.some((option) => option.value === trip.driverStaffId)
+      ? [{ label: 'Current assignment', value: trip.driverStaffId }]
       : []),
   ];
 
@@ -118,7 +134,7 @@ function ScheduleFields({
             </Stack>
           </Grid>
         )}
-        <Grid size={{ xs: 12, sm: vehicleQuery.canView ? 6 : 12 }}>
+        <Grid size={{ xs: 12, sm: vehicleQuery.canView || driverQuery.canView ? 6 : 12 }}>
           <ShakingTextField error={Boolean(capacityError)}>
             <NumericFormatCustom
               name={`${tripKey}.seatCapacity`}
@@ -145,6 +161,41 @@ function ScheduleFields({
             />
           </ShakingTextField>
         </Grid>
+        {driverQuery.canView && (
+          <Grid size={{ xs: 12, sm: vehicleQuery.canView ? 12 : 6 }}>
+            <Stack spacing={0.5}>
+              <CustomSelect
+                name={`${tripKey}.driverStaffId`}
+                label="Driver"
+                fullWidth
+                size="small"
+                isSearch
+                value={trip.driverStaffId}
+                options={driverOptions}
+                disabled={
+                  !driverQuery.currentData && (driverQuery.isFetching || driverQuery.isError)
+                }
+                helperText={
+                  !driverQuery.currentData && driverQuery.isFetching
+                    ? 'Loading drivers…'
+                    : undefined
+                }
+                onChange={(value) =>
+                  form.setFieldValue(`${tripKey}.driverStaffId`, String(value ?? ''))
+                }
+              />
+              {driverQuery.isError && (
+                <Button
+                  size="small"
+                  sx={{ alignSelf: 'flex-start' }}
+                  onClick={() => driverQuery.refetch()}
+                >
+                  Retry loading drivers
+                </Button>
+              )}
+            </Stack>
+          </Grid>
+        )}
         <Grid size={{ xs: 12, sm: 6 }}>
           <TripTimeField
             form={form}
@@ -252,11 +303,11 @@ function ScheduleFields({
 
 export function RouteSetupSchedules({
   form,
-  academicMediumId,
+  academicYearId,
   restrictions,
 }: {
   form: SetupForm;
-  academicMediumId: string;
+  academicYearId: string;
   restrictions?: Partial<Record<SetupDirection, TimingRestriction>>;
 }) {
   const mode = form.values.direction;
@@ -266,7 +317,11 @@ export function RouteSetupSchedules({
   const previousTouched = useRef(form.touched);
   const directions = getSetupDirections(mode);
   const vehicleQuery = useTripVehicleOptions(
-    academicMediumId,
+    academicYearId,
+    directions.some((direction) => !restrictions?.[direction])
+  );
+  const driverQuery = useTripDriverOptions(
+    academicYearId,
     directions.some((direction) => !restrictions?.[direction])
   );
   const vehicles = vehicleQuery.options;
@@ -313,8 +368,8 @@ export function RouteSetupSchedules({
             description={restriction || expanded === direction ? undefined : summary}
             descriptionTooltip={
               direction === 'Pickup'
-                ? 'Set pickup times, operating days and stops.'
-                : 'Set drop times, operating days and stops. You can change the stop order in the timetable.'
+                ? 'Set pickup times, operating days, vehicle, driver and stops.'
+                : 'Set drop times, operating days, vehicle, driver and stops. You can change the stop order in the timetable.'
             }
             action={
               touched[key] && errors[key] ? <Label color="error">Needs attention</Label> : undefined
@@ -337,7 +392,7 @@ export function RouteSetupSchedules({
             ) : (
               expanded === direction && (
                 <ScheduleFields
-                  {...{ form, direction, vehicles, vehicleQuery }}
+                  {...{ form, direction, vehicles, vehicleQuery, driverQuery }}
                   editing={Boolean(restrictions)}
                 />
               )

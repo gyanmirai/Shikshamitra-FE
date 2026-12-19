@@ -6,6 +6,7 @@ import type {
   UsageLedgerEntryDto,
   CommunicationReplyDto,
   CommunicationDashboardDto,
+  CommunicationDeliveryPerformance,
 } from './communicationTypes';
 
 export const communicationApi = api.injectEndpoints({
@@ -50,6 +51,20 @@ export const communicationApi = api.injectEndpoints({
         params: params || undefined,
       }),
       providesTags: [communicationType.communicationDashboard],
+    }),
+    getCommunicationDeliveryPerformance: builder.query<
+      CommunicationDeliveryPerformance,
+      { academicYearId: string }
+    >({
+      query: (params) => ({
+        url: '/communication/dashboard/delivery-performance',
+        method: 'GET',
+        params,
+      }),
+      providesTags: [
+        communicationType.communicationDashboard,
+        communicationType.communicationDeliveryAttempts,
+      ],
     }),
     getCommunicationReplies: builder.query<PagedResultDto<CommunicationReplyDto>, any | void>({
       query: (params) => ({
@@ -104,6 +119,7 @@ export const {
   useApproveCommunicationCampaignMutation,
   usePublishCommunicationCampaignMutation,
   useGetCommunicationDashboardQuery,
+  useGetCommunicationDeliveryPerformanceQuery,
   useGetCommunicationRepliesQuery,
   useAssignCommunicationReplyMutation,
   useGetCommunicationUsageLedgerQuery,

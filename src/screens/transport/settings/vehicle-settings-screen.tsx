@@ -48,7 +48,7 @@ const stickyStatusColumn = { sticky: true, stickyPosition: 'right' as const };
 const cellTextSx = { whiteSpace: 'normal', overflowWrap: 'anywhere' };
 
 export type VehicleSettingsCatalogProps = {
-  mediumId?: string;
+  yearId?: string;
   canWrite: boolean;
   canDelete: boolean;
   addOpen: boolean;
@@ -71,7 +71,7 @@ type Props = VehicleSettingsCatalogProps & {
 
 export default function VehicleSettingsScreen({
   kind,
-  mediumId,
+  yearId,
   canWrite,
   canDelete,
   addOpen,
@@ -126,7 +126,7 @@ export default function VehicleSettingsScreen({
     if (addOpen) onCloseAdd();
     else setEditRow(null);
   };
-  const isInitialLoading = Boolean(mediumId && query.isFetching && !query.currentData);
+  const isInitialLoading = Boolean(yearId && query.isFetching && !query.currentData);
 
   const columns = useMemo<IColumn[]>(
     () => [
@@ -345,8 +345,8 @@ export default function VehicleSettingsScreen({
       ref={workspaceRef}
       sx={{ height: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}
     >
-      {!mediumId ? (
-        <Alert severity="info">Select an academic medium to manage these settings.</Alert>
+      {!yearId ? (
+        <Alert severity="info">Select an academic year to manage these settings.</Alert>
       ) : (
         <Box
           sx={{
@@ -394,7 +394,7 @@ export default function VehicleSettingsScreen({
             filters={filters}
             onFiltersChange={onFiltersChange}
             onClearCriteria={clearCriteria}
-            noDataText={`No ${task.title.toLowerCase()} are configured for this medium yet.`}
+            noDataText={`No ${task.title.toLowerCase()} are configured for this academic year yet.`}
             errorContent={loadError}
             wrapperProps={{
               sx: {

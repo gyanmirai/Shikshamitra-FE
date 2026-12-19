@@ -11,6 +11,7 @@ import { GlobalIcons } from 'src/utils/icons';
 import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
+import CustomTooltip from 'src/components/custom-tooltip';
 import { EmptyContent } from 'src/components/empty-content';
 import { SearchNotFound } from 'src/components/search-not-found';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -34,6 +35,7 @@ import {
   attendanceTime,
   riderStatusColors,
   attendanceTimeZone,
+  attendanceRowActions,
 } from './attendance-model';
 
 const studentSearchFields = ['name', 'className', 'divisionName'];
@@ -46,6 +48,25 @@ const stopActionSx = {
   minHeight: { xs: 44, lg: 30 },
   '@media (any-pointer: coarse)': { minHeight: 44 },
 };
+const rowActionSx = {
+  justifyContent: 'flex-start',
+  flexShrink: 0,
+  gap: 0.5,
+  '& .MuiIconButton-root': { width: { xs: 44, lg: 30 }, height: { xs: 44, lg: 30 } },
+  '@media (any-pointer: coarse)': {
+    '& .MuiIconButton-root': { width: 44, height: 44 },
+  },
+};
+const actionPresentation: Record<AttendanceMark, { label: string; icon: string }> = {
+  Board: { label: 'Board', icon: 'mdi:check-circle-outline' },
+  DropOff: { label: 'Drop off', icon: GlobalIcons.exit },
+  UndoBoarding: { label: 'Undo boarding', icon: 'mdi:undo-variant' },
+  UndoDropOff: { label: 'Undo drop-off', icon: 'mdi:undo-variant' },
+  DidNotRide: { label: 'Mark absent', icon: 'mdi:close-circle-outline' },
+  UndoDidNotRide: { label: 'Undo absence', icon: 'mdi:undo-variant' },
+  Flag: { label: 'Flag for review', icon: 'mdi:flag-outline' },
+  ClearFlag: { label: 'Clear flag', icon: 'mdi:flag-outline' },
+};
 
 type RosterProps = {
   loading?: false;
@@ -55,29 +76,52 @@ type RosterProps = {
   tripContext: string;
   position: string;
   canMark: boolean;
+  showActions: boolean;
+  readOnlyReason: string;
   busy: boolean;
   refreshing: boolean;
   focusStop?: boolean;
   errorContent?: ReactNode;
   next: { label: string; run: () => void } | null;
   onMark: (rider: AttendanceRider, action: AttendanceMark) => Promise<boolean>;
-  onException: (rider: AttendanceRider) => void;
+  onException: (rider: AttendanceRider, action: AttendanceMark) => void;
 };
 type Props =
-  RosterProps | { loading?: boolean; stop?: undefined; canMark: boolean; errorContent?: ReactNode };
+  | RosterProps
+  | {
+      loading?: boolean;
+      stop?: undefined;
+      canMark: boolean;
+      showActions: boolean;
+      errorContent?: ReactNode;
+    };
 
 function StudentStatus({ rider, boarding }: { rider: AttendanceRider; boarding: boolean }) {
   const status = riderStatus(rider, boarding);
   return (
     <Stack spacing={0.5} alignItems="flex-start">
-      <Label color={riderStatusColors[status]}>{status}</Label>
-      {rider.flagReason && <Label color="warning">Flagged for review</Label>}
+      {status === 'Absent' && rider.didNotRideReason ? (
+        <CustomTooltip title={rider.didNotRideReason} arrow describeChild>
+          <Label color={riderStatusColors[status]} tabIndex={0}>
+            {status}
+          </Label>
+        </CustomTooltip>
+      ) : (
+        <Label color={riderStatusColors[status]}>{status}</Label>
+      )}
+      {rider.flagReason && (
+        <CustomTooltip title={rider.flagReason} arrow describeChild>
+          <Label color="warning" tabIndex={0}>
+            Flagged for review
+          </Label>
+        </CustomTooltip>
+      )}
     </Stack>
   );
 }
 
 export default function AttendanceRoster(props: Props) {
-  const { canMark, loading, errorContent, stop } = props;
+  const { canMark, showActions, loading, errorContent, stop } = props;
   const roster = 'riders' in props ? props : undefined;
   const riders = roster?.riders ?? [];
   const timeZone = attendanceTimeZone(roster?.timeZone ?? 'UTC');
@@ -103,9 +147,7 @@ export default function AttendanceRoster(props: Props) {
     if (document.activeElement !== trigger && document.activeElement !== document.body) return;
     const target = trigger.isConnected
       ? (trigger as HTMLElement)
-      : row.querySelector<HTMLButtonElement>(
-          '[data-testid="table-action-attendance-exceptions"], [data-attendance-exception]'
-        );
+      : row.querySelector<HTMLButtonElement>('[data-testid="table-action-attendance-exceptions"]');
     (row.isConnected && target ? target : (headingRef.current ?? searchRef.current))?.focus();
   }, [busy]);
 
@@ -125,55 +167,34 @@ export default function AttendanceRoster(props: Props) {
   }
 
   function riderActions(rider: AttendanceRider) {
-    const boarding = boardingStop && !rider.boardedAt && !rider.didNotRideReason;
-    const dropping = !boardingStop && rider.boardedAt && !rider.droppedAt;
-    const label = boarding ? 'Board' : 'Drop off';
-    return [
-      ...(boarding || dropping
-        ? [
-            {
-              id: boarding ? 'board' : 'drop-off',
-              label,
-              ariaLabel: `${label} ${rider.name}`,
-              icon: boarding ? GlobalIcons.transportPickup : GlobalIcons.exit,
-              disabled: busy,
-              onClick: () => markRider(rider, boarding ? 'Board' : 'DropOff'),
-            },
-          ]
-        : []),
-      {
-        id: 'attendance-exceptions',
-        label: 'Exceptions',
-        ariaLabel: `Exceptions for ${rider.name}`,
-        icon: GlobalIcons.warning,
-        disabled: busy,
-        onClick: () => roster?.onException(rider),
-      },
-    ];
+    return attendanceRowActions(rider, boardingStop).map(({ id, mark, disabledReason }) => {
+      const { label, icon } = actionPresentation[mark];
+      return {
+        id,
+        label,
+        ariaLabel: `${label} ${rider.name}`,
+        icon,
+        tooltip: !canMark
+          ? roster?.readOnlyReason
+          : disabledReason || (busy ? 'Saving attendance…' : label),
+        disabled: Boolean(!canMark || disabledReason || busy),
+        onClick: () => {
+          if (!canMark || busy || disabledReason) return;
+          if (mark === 'Board' || mark === 'DropOff') markRider(rider, mark);
+          else roster?.onException(rider, mark);
+        },
+      };
+    });
   }
 
-  function mobileActions(rider: AttendanceRider) {
-    if (!canMark) return null;
+  function rowActions(rider: AttendanceRider) {
+    if (!showActions) return null;
     return (
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={0.5} justifyContent="flex-end">
-        {riderActions(rider).map((action) => (
-          <Button
-            key={action.id}
-            size="small"
-            variant={action.id === 'attendance-exceptions' ? 'outlined' : 'contained'}
-            color="inherit"
-            disabled={action.disabled}
-            aria-label={action.ariaLabel}
-            aria-haspopup={action.id === 'attendance-exceptions' ? 'dialog' : undefined}
-            data-attendance-exception={action.id === 'attendance-exceptions' ? '' : undefined}
-            onClick={action.onClick}
-            startIcon={<Iconify icon={action.icon} />}
-            sx={{ ...stopActionSx, whiteSpace: 'nowrap' }}
-          >
-            {action.label}
-          </Button>
-        ))}
-      </Stack>
+      <AdaptiveThreeDotsActions
+        actions={riderActions(rider)}
+        moreLabel={`More actions for ${rider.name}`}
+        sx={rowActionSx}
+      />
     );
   }
 
@@ -215,7 +236,7 @@ export default function AttendanceRoster(props: Props) {
         <StudentStatus rider={rider as AttendanceRider} boarding={boardingStop} />
       ),
     },
-    ...(canMark
+    ...(showActions
       ? [
           {
             id: 'actions',
@@ -227,19 +248,8 @@ export default function AttendanceRoster(props: Props) {
             align: 'left' as const,
             sticky: true,
             stickyPosition: 'right' as const,
-            width: 136,
-            render: (_: unknown, rider: unknown) => (
-              <AdaptiveThreeDotsActions
-                actions={riderActions(rider as AttendanceRider)}
-                moreLabel={`More actions for ${(rider as AttendanceRider).name}`}
-                sx={{
-                  justifyContent: 'flex-end',
-                  '@media (any-pointer: coarse)': {
-                    '& .MuiIconButton-root': { width: 44, height: 44 },
-                  },
-                }}
-              />
-            ),
+            width: 168,
+            render: (_: unknown, rider: unknown) => rowActions(rider as AttendanceRider),
           },
         ]
       : []),
@@ -374,7 +384,7 @@ export default function AttendanceRoster(props: Props) {
                     </Typography>
                   )}
                 </Stack>
-                {mobileActions(rider)}
+                {rowActions(rider)}
               </Stack>
             ))}
           </Stack>

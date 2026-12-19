@@ -40,7 +40,7 @@ function AssignStops({
   return (
     <LocalizationProvider>
       <RouteStopOrderFields
-        academicMediumId="medium"
+        academicYearId="year"
         selected={stops}
         onChange={setStops}
         onSharedFaresLoaded={setStops}

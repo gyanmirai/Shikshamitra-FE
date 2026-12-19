@@ -1,14 +1,18 @@
 'use client';
 
 import type { GrantedPermission } from 'src/utils/permissions';
+import type { SetupFlowTask } from 'src/components/setup-flow';
 import type { StudentSetupScope, StudentSetupState } from 'src/redux/student/setup/types';
 
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
 import { SetupFlowShell } from 'src/components/setup-flow';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { Box, Stack, Alert, Button, Skeleton, Typography } from '@mui/material';
+import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useStudentSetupStateQuery } from 'src/redux/student/setup/api';
 import GlobalAcademicSearch from 'src/layouts/components/global-academic-search';
 
@@ -20,7 +24,7 @@ import { useStudentSetupProgress } from './use-student-setup-progress';
 import { studentSetupStages, studentSetupSettings } from './student-setup-catalog';
 import { StudentSetupEmbeddingProvider } from './embedding/StudentSetupEmbeddingProvider';
 import { StudentSetupLoadingRows } from '../onboarding/student-setup/student-setup-loading';
-import { getStudentSetupPosition, nextStudentSetupPosition, getStudentSetupStepStates } from './student-setup-model';
+import { studentSetupStatusLabel, getStudentSetupPosition, nextStudentSetupPosition, getStudentSetupStepStates } from './student-setup-model';
 
 import type { StudentSetupPosition } from './student-setup-catalog';
 import type { StudentSetupFormState } from './embedding/StudentSetupEmbeddingProvider';
@@ -48,8 +52,22 @@ export default function StudentSetupWorkspace({ scope: baseScope, returnTo, clas
   const guideBusy = progress.saving || progress.navigating || reloading;
   const disabled = blocked || guideBusy || query.isFetching || query.isError || !state || progress.conflict;
   const tableStage = ['admissions', 'numbering', 'records'].includes(position.stage);
+  const fullWidth = Boolean(position.setting && position.setting !== 'records-policy');
   const allowed = state?.settings.filter((item) => item.canView).map((item) => item.key) ?? [];
   const activeStep = studentSetupStages.findIndex((item) => item.key === position.stage);
+  const stageItems = studentSetupSettings.filter((item) => item.stage === position.stage && allowed.includes(item.key));
+  const tasks: SetupFlowTask[] = stageItems.map((item) => {
+    const configuration = state?.settings.find((status) => status.key === item.key);
+    const status = configuration && query.isError ? { ...configuration, configurationState: 'unavailable' as const } : configuration;
+    const deferred = progress.deferred.includes(item.key) && status?.configurationState === 'empty';
+    return {
+      key: item.key,
+      title: item.title,
+      state: query.isFetching ? undefined : status?.configurationState === 'configured' ? 'complete' : status?.configurationState === 'unavailable' ? 'unavailable'
+        : deferred ? 'deferred' : 'pending',
+      statusLabel: query.isFetching ? 'Checking configuration…' : studentSetupStatusLabel(status, deferred),
+    };
+  });
   const move = (target: StudentSetupPosition) => {
     if (!disabled) progress.move(getStudentSetupPosition(target.stage, target.setting, allowed));
   };
@@ -65,20 +83,34 @@ export default function StudentSetupWorkspace({ scope: baseScope, returnTo, clas
     try { const fresh = await query.refetch(); if (fresh.data) progress.restore(fresh.data); }
     finally { setReloading(false); }
   };
+  const scopeActions = (
+    <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ xs: 'stretch', sm: 'center' }} gap={1} flexWrap="wrap" sx={{ minWidth: 0 }}>
+      <Box inert={blocked || guideBusy} sx={{ flex: '1 1 auto', minWidth: 0 }}><GlobalAcademicSearch /></Box>
+      <Button size="small" color="inherit" variant="outlined" disabled={blocked || guideBusy}
+        startIcon={<Iconify icon={GlobalIcons.exit} width={18} />} sx={{ alignSelf: { xs: 'flex-start', sm: 'center' } }}
+        onClick={() => { if (state && !query.isError && !progress.conflict) exit(); else router.push(returnTo); }}>Exit setup</Button>
+    </Stack>
+  );
   return <SetupFlowShell steps={studentSetupStages} activeStep={activeStep} furthestStep={studentSetupStages.length - 1}
-    fillContent={false} stepStates={!query.isError && state ? getStudentSetupStepStates(state.settings, progress.deferred, state.reviewedAt) : {}}
+    density="compact" contentMaxWidth={fullWidth ? 'none' : 1040}
+    fillContent={false} stepStates={!query.isFetching && !query.isError && state ? getStudentSetupStepStates(state.settings, progress.deferred, state.reviewedAt) : {}}
+    tasks={tasks} activeTaskKey={position.setting} onTask={(key) => {
+      const item = stageItems.find((entry) => entry.key === key);
+      if (item) move({ stage: item.stage, setting: item.key });
+    }}
     disabled={disabled} onStep={(index) => move(getStudentSetupPosition(studentSetupStages[index].key, null, allowed))}
     schoolCode="Student module" sidebarTitle="Student setup" headerLabel="Student setup guide" contextLabel="Progress is saved for the academic year."
     footer={<StudentSetupFooter welcome={position.stage === 'welcome'} review={position.stage === 'review'} hasSetting={Boolean(position.setting)}
       disabled={disabled} blocked={blocked} saving={progress.saving} saveStatus={progress.saving ? 'Saving…' : progress.message && !progress.failed ? 'Saved' : ''}
       onBack={() => move(nextStudentSetupPosition(position, allowed, true))} onSave={() => { progress.persist(); }}
       onExit={exit} onContinue={() => next()} onDefer={() => next(true)} />}>
-    <Stack spacing={tableStage ? 1.5 : 3} useFlexGap sx={{ position: 'relative', ...(tableStage && { flex: '1 0 auto', minHeight: 'min-content', '& > *': { flexShrink: 0 } }) }}>
-      <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ sm: 'center' }} justifyContent="space-between" gap={2}>
-        <Box inert={blocked || guideBusy} sx={{ flex: 1, minWidth: 0 }}><GlobalAcademicSearch /></Box>
-        <Button size="small" color="inherit" variant="outlined" sx={{ alignSelf: { xs: 'flex-start', sm: 'center' } }}
-          disabled={blocked || guideBusy} onClick={() => { if (state && !query.isError && !progress.conflict) exit(); else router.push(returnTo); }}>Exit setup</Button>
-      </Stack>
+    <Stack spacing={tableStage ? 1 : 2} useFlexGap sx={{ position: 'relative', minWidth: 0, ...(tableStage && { flex: '1 0 auto', minHeight: 'min-content', '& > *': { flexShrink: 0 } }) }}>
+      {tableStage ? <CustomBreadcrumbs
+        headingComponent="h1" heading={studentSetupStages[activeStep].title} links={[]}
+        description="Configure each item using its usual form. Submit your changes before continuing with the guide."
+        sx={{ flexShrink: 0, minHeight: 44, flexWrap: 'wrap' }} slotProps={{ action: { width: { xs: '100%', sm: 'auto' }, maxWidth: '100%', ml: { md: 'auto' } } }}
+        action={scopeActions}
+      /> : scopeActions}
       {position.stage === 'numbering' && <Box sx={{ maxWidth: 320 }}>
         <CustomSelect label="Numbering status class" value={standardId ?? ''} options={classes.map((item) => ({ value: item.id, label: item.name }))}
           valueKey="value" labelKey="label" size="small" fullWidth disabled={blocked || guideBusy || !scope.academicMediumId}
@@ -86,8 +118,9 @@ export default function StudentSetupWorkspace({ scope: baseScope, returnTo, clas
           helperText="Checks apply to this class. Configure every required academic group in the rule’s own form." />
       </Box>}
       {progress.failed && <Alert severity="error" role="status" action={progress.conflict ? <Button color="inherit" size="small"
-        disabled={blocked || guideBusy || query.isFetching} onClick={reload}>Reload</Button> : undefined}>{progress.message}</Alert>}
-      {query.isError && <Alert severity="error" action={<Button color="inherit" size="small" disabled={blocked || guideBusy} onClick={() => { query.refetch(); }}>Retry</Button>}>
+        disabled={blocked || guideBusy || query.isFetching} startIcon={<Iconify icon={GlobalIcons.refresh} width={18} />} onClick={reload}>Reload</Button> : undefined}>{progress.message}</Alert>}
+      {query.isError && <Alert severity="error" action={<Button color="inherit" size="small" disabled={blocked || guideBusy}
+        startIcon={<Iconify icon={GlobalIcons.refresh} width={18} />} onClick={() => { query.refetch(); }}>Retry</Button>}>
         Setup status could not be loaded. Your saved settings are unchanged.
       </Alert>}
       {!scope.academicYearId ? <Alert severity="info">Select an academic year, board and medium to begin.</Alert>
@@ -109,7 +142,7 @@ export default function StudentSetupWorkspace({ scope: baseScope, returnTo, clas
                 : position.stage === 'workflows' ? <StudentSetupWorkflows permissions={permissions} disabled={disabled} />
                   : <StudentSetupSettingPanel position={position} state={query.isError ? { ...state,
                     settings: state.settings.map((item) => ({ ...item, configurationState: 'unavailable' as const })) } : state}
-                    deferred={progress.deferred} disabled={disabled} onOpen={move} />}
+                    deferred={progress.deferred} disabled={disabled} onOpen={move} taskStatusLabel={tasks.find((item) => item.key === position.setting)?.statusLabel} />}
             </StudentSetupEmbeddingProvider>
           </Box> : null}
       {state && position.stage !== 'welcome' && <Typography variant="caption" color="text.secondary">
