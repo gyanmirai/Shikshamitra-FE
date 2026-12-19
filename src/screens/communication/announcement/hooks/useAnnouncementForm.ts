@@ -27,6 +27,7 @@ type SubmitIntent = 'draft' | 'schedule';
 
 export const useAnnouncementForm = ({
   initialValues,
+  canPublish,
   onClose,
 }: ISchoolWiseAnnouncementFormProps) => {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
@@ -130,11 +131,7 @@ export const useAnnouncementForm = ({
           endDate: announcementInstant(values.endDate),
           channels: values.notification_preferences,
           notification_preferences: values.notification_preferences,
-          requiresAcknowledgement:
-            values.isAllowAcknoledgement &&
-            values.notification_preferences.some((channel) =>
-              ['in-app', 'inapp'].includes(channel.toLowerCase())
-            ),
+          requiresAcknowledgement: false,
         };
 
         const existingId = savedId.current;
@@ -213,7 +210,7 @@ export const useAnnouncementForm = ({
   });
 
   const submit = async (intent: SubmitIntent, confirmed = false) => {
-    if (submitting.current) return;
+    if (submitting.current || (intent === 'schedule' && canPublish === false)) return;
     submitting.current = true;
     submitIntent.current = intent;
     scheduleConfirmed.current = confirmed;
@@ -236,7 +233,6 @@ export const useAnnouncementForm = ({
     isSubmitting:
       formik.isSubmitting || isAddLoading || isUpdateLoading || isUploading || isScheduling,
     academicYearId,
-    academicYearLabel: academicYear?.name,
     academicYear,
     isAcademicYearLoading,
   };

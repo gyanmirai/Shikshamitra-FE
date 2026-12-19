@@ -6,7 +6,7 @@ import { Box, Tab, Tabs, Stack, Alert, Typography } from '@mui/material';
 
 import StudentSetupManager from './StudentSetupManager';
 import { studentSetupStatusLabel } from './student-setup-model';
-import { studentSetupStages, studentSetupSettings } from './student-setup-catalog';
+import { studentSetupSettings } from './student-setup-catalog';
 
 import type { StudentSetupPosition } from './student-setup-catalog';
 
@@ -16,12 +16,14 @@ export default function StudentSetupSettingPanel({
   deferred,
   disabled,
   onOpen,
+  taskStatusLabel,
 }: {
   position: StudentSetupPosition;
   state: StudentSetupState;
   deferred: string[];
   disabled: boolean;
   onOpen: (position: StudentSetupPosition) => void;
+  taskStatusLabel?: string;
 }) {
   const items = studentSetupSettings.filter(
     (item) =>
@@ -31,25 +33,14 @@ export default function StudentSetupSettingPanel({
   const current = items.find((item) => item.key === position.setting);
   const status = state.settings.find((item) => item.key === current?.key);
   return (
-    <Stack spacing={1.5} sx={{ flex: 1, minHeight: 0, '& > *': { flexShrink: 0 } }}>
-      <Stack spacing={0.75}>
-        <Typography variant="overline" color="text.secondary">
-          Student setup
-        </Typography>
-        <Typography variant="h4" component="h1">
-          {studentSetupStages.find((item) => item.key === position.stage)?.title}
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          Configure each item using its usual form. Submit your changes before continuing with the
-          guide.
-        </Typography>
-      </Stack>
+    <Stack spacing={1} sx={{ flex: 1, minHeight: 0, '& > *': { flexShrink: 0 } }}>
       {!!items.length && (
         <Tabs
           value={current?.key ?? false}
           variant="scrollable"
           scrollButtons="auto"
           aria-label="Settings in this step"
+          sx={{ display: { xs: 'flex', md: 'none' } }}
         >
           {items.map((item) => (
             <Tab
@@ -65,17 +56,21 @@ export default function StudentSetupSettingPanel({
       {current ? (
         <>
           <Stack
-            direction="row"
-            spacing={2}
+            direction={{ xs: 'column', sm: 'row' }}
+            gap={1}
             justifyContent="space-between"
-            alignItems="center"
-            flexWrap="wrap"
+            alignItems={{ sm: 'center' }}
           >
-            <Typography variant="body2" color="text.secondary">
-              {current.description}
-            </Typography>
+            <Stack spacing={0.5} sx={{ minWidth: 0 }}>
+              <Typography component="h2" variant="subtitle1" sx={{ display: { xs: 'none', md: 'block' } }}>
+                {current.title}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {current.description}
+              </Typography>
+            </Stack>
             <Typography variant="caption" color="text.secondary">
-              {studentSetupStatusLabel(status, deferred.includes(current.key))}
+              {taskStatusLabel ?? studentSetupStatusLabel(status, deferred.includes(current.key))}
             </Typography>
           </Stack>
           {status?.canManage === false &&

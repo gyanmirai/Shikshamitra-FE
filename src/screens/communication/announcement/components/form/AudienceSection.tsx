@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
+import type { IdentityRoleOption } from 'src/redux/role/roleApi';
 
 import { useState, useEffect } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { getIn, useFormikContext } from 'formik';
 import { skipToken } from '@reduxjs/toolkit/query';
 import ShakingTextField from 'src/components/shaking-text-field';
+import { useGetRolesQuery } from 'src/redux/role/roleApi';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { useGetAcademicHierarchyQuery } from 'src/redux/board/boardApi';
 import { useGetCommunicationGroupAudienceQuery } from 'src/redux/communication/academic-audience-api';
@@ -13,6 +15,7 @@ import {
   Alert,
   Radio,
   Stack,
+  Button,
   Skeleton,
   MenuItem,
   TextField,
@@ -41,7 +44,9 @@ import type {
 } from '../../audienceSelection';
 
 type ScopeOption = { id: string; name: string };
+type StaffRoleOption = { id: string; name: string };
 const ALL = 'all';
+const ALL_ROLES: StaffRoleOption = { id: ALL, name: 'All roles' };
 const roles: AnnouncementAudienceRole[] = ['Parents', 'Staff', 'Students'];
 
 function ScopeSelector({
@@ -150,6 +155,9 @@ export default function AudienceSection({
   const hierarchy = useGetAcademicHierarchyQuery(
     isAuto && academicYearId ? academicYearId : skipToken
   );
+  const staffRolesQuery = useGetRolesQuery(undefined, {
+    skip: !isAuto || !auto.roles.includes('Staff'),
+  });
   const groups = useGetCommunicationGroupAudienceQuery(
     isCustom && academicYearId
       ? { academicYearId, search: requestedSearch, maxResultCount: 25 }
@@ -212,7 +220,7 @@ export default function AudienceSection({
     return (
       <Grid
         key={field}
-        size={{ xs: 12, sm: 6 }}
+        size={{ xs: 12, md: 4 }}
         role={scopePending && index === 0 ? 'status' : undefined}
         aria-label={scopePending && index === 0 ? 'Loading academic scope' : undefined}
         aria-busy={scopePending && index === 0 ? true : undefined}
@@ -233,7 +241,7 @@ export default function AudienceSection({
     );
   };
   const staffTypeField = auto.roles.includes('Staff') && (
-    <Grid size={{ xs: 12, sm: 6 }}>
+    <Grid size={{ xs: 12, md: 4 }}>
       <TextField
         select
         fullWidth
@@ -248,6 +256,77 @@ export default function AudienceSection({
         <MenuItem value="Teaching">Teaching staff</MenuItem>
         <MenuItem value="NonTeaching">Non-teaching staff</MenuItem>
       </TextField>
+    </Grid>
+  );
+  const staffRoleOptions: StaffRoleOption[] = (
+    staffRolesQuery.currentData?.items ??
+    staffRolesQuery.data?.items ??
+    []
+  )
+    .filter((role): role is IdentityRoleOption & { id: string; name: string } =>
+      Boolean(role.id && role.name?.trim())
+    )
+    .map(({ id, name }) => ({ id, name: name.trim() }));
+  const selectedStaffRoles: StaffRoleOption[] = auto.staffRoleIds.map(
+    (id) => staffRoleOptions.find((role) => role.id === id) ?? { id, name: 'Saved role' }
+  );
+  const unavailableStaffRoleOptions = selectedStaffRoles.filter(
+    (selected) => !staffRoleOptions.some((role) => role.id === selected.id)
+  );
+  const staffRoleOptionsUnavailable =
+    !staffRolesQuery.isFetching &&
+    !staffRolesQuery.isError &&
+    unavailableStaffRoleOptions.length > 0;
+  const staffRolesField = auto.roles.includes('Staff') && (
+    <Grid size={{ xs: 12, md: 4 }}>
+      <Stack spacing={0.5}>
+        <Autocomplete<StaffRoleOption, true, true>
+          multiple
+          size="small"
+          fullWidth
+          disableClearable
+          slotProps={{ chip: { variant: 'soft', color: 'default' } }}
+          loading={staffRolesQuery.isFetching}
+          loadingText="Loading staff roles…"
+          noOptionsText="No staff roles are available."
+          options={[ALL_ROLES, ...staffRoleOptions, ...unavailableStaffRoleOptions]}
+          value={selectedStaffRoles.length ? selectedStaffRoles : [ALL_ROLES]}
+          getOptionKey={(role) => role.id}
+          getOptionLabel={(role) => role.name}
+          isOptionEqualToValue={(role, value) => role.id === value.id}
+          onChange={(_, next) => {
+            const selectedIds =
+              next.at(-1)?.id === ALL
+                ? []
+                : next.filter((role) => role.id !== ALL).map((role) => role.id);
+            setFieldValue('autoGroup.staffRoleIds', selectedIds);
+          }}
+          renderInput={(params) => (
+            <TextField
+              {...params}
+              label="Staff roles"
+              size="small"
+              error={staffRolesQuery.isError || staffRoleOptionsUnavailable}
+              helperText={
+                staffRolesQuery.isError
+                  ? 'Could not load roles.'
+                  : staffRoleOptionsUnavailable
+                    ? 'A saved role is unavailable. Choose a valid role or All roles.'
+                    : undefined
+              }
+            />
+          )}
+        />
+        {staffRolesQuery.isError && (
+          <Button
+            size="small"
+            onClick={() => staffRolesQuery.refetch()}
+            sx={{ alignSelf: 'flex-start' }}
+          >
+            Retry staff roles
+          </Button>
+        )}
+      </Stack>
     </Grid>
   );
 
@@ -374,7 +453,7 @@ export default function AudienceSection({
             <Alert severity="error">Could not load the academic scope.</Alert>
           )}
           <Grid container spacing={2}>
-            <Grid size={{ xs: 12, sm: 6 }}>
+            <Grid size={{ xs: 12, md: 4 }}>
               <ShakingTextField error={Boolean(recipientsError)}>
                 <Autocomplete
                   id="announcement-audience-recipients"
@@ -392,6 +471,7 @@ export default function AudienceSection({
                         ...auto,
                         roles: next,
                         staffType: next.includes('Staff') ? auto.staffType : 'All',
+                        staffRoleIds: next.includes('Staff') ? auto.staffRoleIds : [],
                       })
                     )
                   }
@@ -410,6 +490,7 @@ export default function AudienceSection({
               </ShakingTextField>
             </Grid>
             {boardBesideRecipients && ANNOUNCEMENT_SCOPE_FIELDS.map(renderScopeField)}
+            {staffRolesField}
             {staffTypeField}
           </Grid>
           {!boardBesideRecipients && (

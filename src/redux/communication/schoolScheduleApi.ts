@@ -73,6 +73,7 @@ export interface ScheduleInput {
   reminders: number[];
   channels: number[];
   inboxFormat?: AnnouncementChannelFormat | null;
+  emailFormat?: AnnouncementChannelFormat | null;
   attachments: ScheduleAttachment[];
 }
 
@@ -80,14 +81,6 @@ export interface ScheduleSlot {
   key: string;
   start: string;
   end: string;
-}
-
-interface ScheduleCalendarItem {
-  id: string;
-  title: string;
-  kind: ScheduleKind;
-  allDay: boolean;
-  date: ScheduleSlot;
 }
 
 export interface ScheduleListItem {
@@ -104,6 +97,16 @@ export interface ScheduleListItem {
   location: string | null;
   timeZone: string;
   allDay: boolean;
+}
+
+export type ScheduleCalendarItem = ScheduleListItem & { date: ScheduleSlot };
+
+export interface ScheduleCalendarQuery {
+  academicYearId: string;
+  from: string;
+  to: string;
+  status?: ScheduleState | 'All';
+  scope?: CommunicationAcademicScope;
 }
 
 export interface ScheduleListQuery {
@@ -203,15 +206,19 @@ const scheduleApi = api
       >({
         query: ({ scope, columnFilters, ...params }) => ({
           url: baseUrl,
-          params: { ...params, ...scope, columnFilters: serializeCommunicationColumnFilters(columnFilters) },
+          params: {
+            ...params,
+            ...scope,
+            columnFilters: serializeCommunicationColumnFilters(columnFilters),
+          },
         }),
         providesTags: ['SchoolSchedule'],
       }),
-      getSchoolScheduleCalendar: builder.query<
-        ScheduleCalendarItem[],
-        { academicYearId: string; from: string; to: string }
-      >({
-        query: (params) => ({ url: `${baseUrl}/calendar`, params }),
+      getSchoolScheduleCalendar: builder.query<ScheduleCalendarItem[], ScheduleCalendarQuery>({
+        query: ({ scope, ...params }) => ({
+          url: `${baseUrl}/calendar`,
+          params: { ...params, ...scope },
+        }),
         providesTags: ['SchoolSchedule'],
       }),
       getSchoolScheduleRooms: builder.query<

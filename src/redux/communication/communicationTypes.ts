@@ -128,6 +128,14 @@ export interface CommunicationAudienceDefinitionDto {
   includeStudentsWhenEligible: boolean;
 }
 
+export interface AnnouncementReceiptSummary {
+  recipientCount: number;
+  inAppSentCount: number;
+  emailSentCount: number;
+  readCount: number;
+  acknowledgedCount: number;
+}
+
 export interface CommunicationCampaignDto {
   id: string;
   academicMediumId?: string | null;
@@ -159,6 +167,7 @@ export interface CommunicationCampaignDto {
   queuedCount: number;
   deliveredCount: number;
   failedCount: number;
+  announcementReceiptSummary?: AnnouncementReceiptSummary | null;
 }
 
 export interface CalendarCommunicationRequestDto {

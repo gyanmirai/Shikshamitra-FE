@@ -13,13 +13,7 @@ import { AnnouncementFieldSkeleton } from '../AnnouncementSkeletons';
 import type { ISchoolWiseAnnouncement } from '../../type';
 import type { IAnnouncementType } from '../../../settings/AnnouncementType/Components/type';
 
-const BasicInformationSection = ({
-  academicYear,
-  isAcademicYearLoading,
-}: {
-  academicYear: string;
-  isAcademicYearLoading?: boolean;
-}) => {
+const BasicInformationSection = () => {
   const { values, errors, touched, setValues, setFieldValue, setFieldTouched, resetForm, dirty } =
     useFormikContext<ISchoolWiseAnnouncement>();
   const { id } = values;
@@ -58,21 +52,8 @@ const BasicInformationSection = ({
       descriptionTooltip="Set the title, announcement type, and priority for this academic year."
     >
       <Grid container spacing={2}>
-        <Grid size={{ xs: 12, sm: 6 }}>
-          {isAcademicYearLoading ? (
-            <AnnouncementFieldSkeleton label="Loading academic year" />
-          ) : (
-            <TextField
-              label="Academic year"
-              value={academicYear}
-              fullWidth
-              size="small"
-              slotProps={{ input: { readOnly: true } }}
-            />
-          )}
-        </Grid>
         {/* Title */}
-        <Grid size={{ xs: 12, sm: 6 }}>
+        <Grid size={{ xs: 12, md: 4 }}>
           <ShakingTextField error={!!(touched.title && errors.title)}>
             <TextField
               fullWidth
@@ -91,7 +72,7 @@ const BasicInformationSection = ({
         </Grid>
 
         {/* Announcement Type */}
-        <Grid size={{ xs: 12, sm: 6 }}>
+        <Grid size={{ xs: 12, md: 4 }}>
           {loadingTypes ? (
             <AnnouncementFieldSkeleton label="Loading announcement types" />
           ) : (
@@ -139,7 +120,7 @@ const BasicInformationSection = ({
         </Grid>
 
         {/* Priority */}
-        <Grid size={{ xs: 12, sm: 6 }}>
+        <Grid size={{ xs: 12, md: 4 }}>
           <ShakingTextField error={Boolean(touched.priority && errors.priority)}>
             <CustomSelect
               fullWidth

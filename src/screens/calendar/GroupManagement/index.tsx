@@ -14,7 +14,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { SetupGuideManagerHeader } from 'src/components/setup-flow/setup-guide-manager-header';
 import { CompactHeaderHelpContext } from 'src/components/custom-tooltip/header-help-spacing';
 import { CommunicationCreateButton } from 'src/screens/communication/components/CommunicationListControls';
 import {
@@ -129,7 +129,8 @@ const GroupManagement = ({ moduleLink, groupManagementPath, exportLabel }: Group
 
   return (
     <Box sx={{ height: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-      <CustomBreadcrumbs
+      <SetupGuideManagerHeader
+        editorOpen={open || Boolean(viewingGroup) || confirm_dialog.value}
         heading="Group Management"
         description="Manage audience groups and their members."
         links={[moduleLink, { name: 'Group Management', href: groupManagementPath }]}

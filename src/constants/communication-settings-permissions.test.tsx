@@ -2,6 +2,7 @@ import { it, expect, describe } from 'vitest';
 import { communicationPath } from 'src/routes/paths';
 import { fullSecurityNavData } from 'src/constants/navigation';
 import { hasNavigationPermission } from 'src/utils/permissions';
+import { getAffectedNodePermissionNames } from 'src/screens/security/role/account-settings-permissions';
 import { actionMatrixRows } from 'src/screens/security/role/permission-matrix-model';
 
 import communicationModule, { communicationPermissions } from './comminication-menu';
@@ -119,4 +120,57 @@ describe('Communication settings navigation permissions', () => {
       );
     });
   });
+});
+
+
+it('exposes announcement role actions and requires both visibility and View', () => {
+  const announcement = communicationModule[communicationPath][0].items.find(
+    (item) => item.title === 'Announcements'
+  );
+  if (!announcement || !('requiredAllPermissions' in announcement)) throw new Error('Missing Announcements');
+  const visibility = { name: communicationPermissions.announcement, isGranted: true };
+  const view = { name: communicationPermissions.announcementView, isGranted: true };
+  expect(hasNavigationPermission([visibility], announcement.permissionName, announcement.requiredAllPermissions)).toBe(false);
+  expect(hasNavigationPermission([visibility, view], announcement.permissionName, announcement.requiredAllPermissions)).toBe(true);
+
+  const communication = fullSecurityNavData().flatMap((group) => group.items)
+    .find((item) => item.title === 'Communication');
+  if (!communication) throw new Error('Missing Communication');
+  const permissions = ['View', 'Add', 'Delete', 'Send', 'Approve'].map((action) => ({
+    name: `Communication.Announcements.${action}`,
+    displayName: action,
+    isGranted: false,
+    grantedProviders: [],
+    allowedProviders: ['R', 'U'],
+  }));
+  const rows = actionMatrixRows(communication, {
+    catalogue: { groups: [{ name: 'Communication', displayName: 'Communication', permissions }] },
+    provider: { providerName: 'R', providerKey: 'teacher' },
+    states: {},
+  });
+  const row = rows.find((item) => item.title === 'Announcements')!;
+  expect(row.actions.find((action) => action.action === 'Add')?.names).toEqual([
+    communicationPermissions.announcementAdd
+  ]);
+  expect(row.actions.find((action) => action.action === 'Send')).toMatchObject({ label: 'Publish only', names: [communicationPermissions.announcementSend] });
+  expect(row.actions.find((action) => action.action === 'Delete')?.names).toEqual([communicationPermissions.announcementDelete]);
+  expect(getAffectedNodePermissionNames(row.node, 'View', false, permissions)).toEqual(
+    new Set(permissions.map(({ name }) => name))
+  );
+});
+
+it('places the setup guide immediately after Settings and reuses exact View grants', () => {
+  const entries = communicationModule[communicationPath][0].items;
+  const settingsIndex = entries.findIndex((entry) => entry.title === 'Settings');
+  const guide = entries[settingsIndex + 1];
+  expect(guide).toMatchObject({ title: 'Setup guide', path: '/communication/setup' });
+  const root = { name: communicationPermissions.root, isGranted: true };
+  const settings = { name: communicationPermissions.settings.root, isGranted: true };
+  const view = { name: communicationPermissions.settings.providerSettings, isGranted: true };
+  const canNavigate = (grants: typeof root[]) => hasNavigationPermission(grants, guide.permissionName, guide.requiredAllPermissions);
+  expect(canNavigate([root, settings, view])).toBe(true);
+  expect(canNavigate([root, view])).toBe(false);
+  expect(canNavigate([root, settings])).toBe(false);
+  const security = fullSecurityNavData().flatMap((group) => group.items).find((item) => item.title === 'Communication');
+  expect(security?.submodule?.some((item) => item.title === 'Setup guide')).toBe(false);
 });

@@ -1175,11 +1175,11 @@ Policy-fixed concessions keep their existing automatic calculation.
 Open Finance > Setup guide to follow Accounts Setup, Fee Settings, Policies & Rules, Fee Structures, Student Fee Assignment, Finance Workflows and Review & Finish.
 Accounts starts with Income Categories, then Expense Categories and Bank Accounts.
 Fee Category forms own the fee-head creation and income mappings; the guide does not expose a separate retired Fee Head menu item.
-Each configuration tab embeds its existing Finance management screen, including the native table and authorized add/edit dialogs or drawers.
+Each configuration setting embeds its existing Finance management screen, including the native table and authorized add/edit dialogs or drawers. The active stage lists its permitted settings in the shared setup navigation on desktop. On smaller screens, use the Setup step selector and settings tabs.
 The guide owns the step heading; standalone routes keep their usual breadcrumbs and actions.
 Submit or close the native editor before changing steps or academic year. Background checks preserve the mounted screen and its draft; closing an editor refreshes configuration presence.
 Expandable setup guidance explains the dependency order without replacing the working screen.
-Configuration steps use the compact setup shell and fill the available width and height with the native table. The shared title/help header contains the academic-year selector and refresh/exit controls; each setting's native actions sit beside its tabs. Configuration status stays visible beside expandable guidance, and the compact footer keeps save feedback and navigation together.
+Configuration steps use the compact setup shell and fill the available width and height with the native table. The shared title/help header contains the academic-year selector and refresh/exit controls. Each setting's native actions sit beside its heading or mobile setting tabs. Configuration status stays visible beside expandable guidance, and the compact footer keeps save feedback and navigation together.
 The native form retains ownership of drafts, validation, exact action permissions and financial writes.
 
 Active configuration available means relevant active records were found; it does not prove every class, mapping or payment method is ready.

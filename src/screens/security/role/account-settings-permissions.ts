@@ -61,10 +61,16 @@ const isStudentPermission = (name: NodePermissionName) =>
     STUDENT_PERMISSION_PREFIXES.some((prefix) => permissionName.startsWith(prefix))
   );
 
+const ANNOUNCEMENT_ROOT = 'Communication.Announcements';
+
 const COMMUNICATION_CATALOG_SETTINGS =
   /^Communication\.Settings\.(AnnouncementType|EventType|HolidayType|MeetingType)$/;
 
 export const getPermissionActionLabel = (name: NodePermissionName, action: PermissionType) => {
+  if (getActionPermissionBase(name) === ANNOUNCEMENT_ROOT) {
+    if (action === 'Add') return 'Add/Edit/Publish';
+    if (action === 'Send') return 'Publish only';
+  }
   if (action === 'Add' && (isStudentPermission(name) ||
     COMMUNICATION_CATALOG_SETTINGS.test(getActionPermissionBase(name)))) return 'Add/Update';
   return action === 'ChangeStatus' ? 'Change Status' : action;
@@ -160,6 +166,17 @@ export const getAffectedNodePermissionNames = (
     if (!isGranted && action === 'View') {
       ['Add', 'Delete'].forEach((related) => financeActionPermissionNames(permissionBase, related, permissions)
         .forEach((name) => affectedNames.add(name)));
+    }
+    return affectedNames;
+  }
+  if (permissionBase === ANNOUNCEMENT_ROOT) {
+    if (isGranted && action !== 'View') {
+      getNodeActionPermissionNamesForAction(node.permissionName, 'View', permissions).forEach((name) => affectedNames.add(name));
+    }
+    if (!isGranted && action === 'View') {
+      getNodePermissionActions(node.permissionName, permissions).forEach((related) =>
+        getNodeActionPermissionNamesForAction(node.permissionName, related, permissions).forEach((name) => affectedNames.add(name))
+      );
     }
     return affectedNames;
   }

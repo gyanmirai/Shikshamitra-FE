@@ -365,6 +365,12 @@ Drawers use full width on small screens and a bounded width on desktop.
 Destructive actions name the affected record and require a clear confirmation.
 Avoid automatic focus on mobile unless it is necessary for an immediate confirmation task.
 
+### Module setup navigation
+
+Module guides use `SetupFlowShell` from `src/components/setup-flow` with the existing stage sequence and the active stage's permitted `tasks`, `activeTaskKey`, and `onTask` callback. The desktop sidebar nests settings under the active stage, indicates the selected setting and shows configuration states from the owning module. At smaller widths, the shared Setup step selector and the existing responsive setting tabs provide the same navigation.
+
+The stage heading and selected setting heading establish the workspace context. Native manager actions remain beside the selected setting, and the existing setup footer retains save, defer, exit and review actions. Modules own permission filtering, persisted progress, configuration checks, error handling and editor locks.
+
 ## Responsive behavior
 
 Design and validate at 390 by 844, 768 by 1024, and 1440 by 900 pixels.

@@ -1,6 +1,10 @@
 import type { RootState } from 'src/redux/store';
 import type { FormikErrors } from 'formik';
-import type { GroupAudienceInput, GroupAudiencePreview, GroupAudienceRosterMember } from 'src/redux/calendar/GroupManagement/groupManagementApi';
+import type {
+  GroupAudienceInput,
+  GroupAudiencePreview,
+  GroupAudienceRosterMember,
+} from 'src/redux/calendar/GroupManagement/groupManagementApi';
 
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
@@ -15,7 +19,6 @@ import CloseIcon from '@mui/icons-material/Close';
 import { useTabs } from 'src/hooks/use-tabs';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
-import { sanitizeHtml } from 'src/utils/sanitize-html';
 import { shikshaMitraToast } from 'src/components/toast';
 import { useGetRolesQuery } from 'src/redux/role/roleApi';
 import { EmptyContent } from 'src/components/empty-content';
@@ -36,12 +39,10 @@ import {
   useUpdateGroupMutation,
   useValidateGroupDetailsMutation,
   usePreviewGroupSelectionMutation,
-  usePreviewGroupStudentIdsMutation,
 } from 'src/redux/calendar/GroupManagement/groupManagementApi';
 import {
   Box,
   Tab,
-  Grid,
   Stack,
   Alert,
   Drawer,
@@ -60,7 +61,7 @@ import AcademicFilterDrawer from './AcademicFilterDrawer';
 import { transformApiToTree } from './TransformApiToTree';
 import { getGroupInitialValues } from './getGroupInitialValues';
 import { GroupMatchingMembersTable } from './GroupAudienceTable';
-import { GroupAudienceRulesReview } from './GroupAudienceRulesReview';
+import { GroupPreview } from './GroupPreview';
 import AdditionalFilters, {
   useGroupRuleFields,
   getRuleFieldErrors,
@@ -226,9 +227,11 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
   const titleId = useId();
   const descriptionId = useId();
   const audienceTabsId = useId();
-  const { value: audienceTab, onChange: changeAudienceTab, setValue: setAudienceTab } = useTabs(
-    AUDIENCE_TABS[0].value
-  );
+  const {
+    value: audienceTab,
+    onChange: changeAudienceTab,
+    setValue: setAudienceTab,
+  } = useTabs(AUDIENCE_TABS[0].value);
   const academicDrawer = useBoolean(false);
   const [activeStep, setActiveStep] = useState(0);
   const stepContentRef = useRef<HTMLDivElement>(null);
@@ -241,9 +244,9 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
     stepContentRef.current?.scrollIntoView?.({ block: 'start' });
   }, [activeStep]);
 
-  const [validateGroupDetails, { isLoading: isValidatingDetails }] = useValidateGroupDetailsMutation();
+  const [validateGroupDetails, { isLoading: isValidatingDetails }] =
+    useValidateGroupDetailsMutation();
   const [previewGroupSelection, { isLoading: isPreviewing }] = usePreviewGroupSelectionMutation();
-  const [previewStudentIds, { isLoading: isSelectingStudents }] = usePreviewGroupStudentIdsMutation();
   const [createGroup, { isLoading: isCreatingGroup }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useCreateGroupMutation,
@@ -312,11 +315,15 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
       } else if (
         extractUniqueIds(values.ruleBased.academicRules).length === 0 &&
         countRoleAndAttributeFilters(values.ruleBased) === 0 &&
-        !values.nameBased.selectedMembers.some(({ memberType, memberId }) =>
-          !(memberType === 0 ? values.excludedStudentIds : values.excludedEmployeeIds).includes(memberId)
+        !values.nameBased.selectedMembers.some(
+          ({ memberType, memberId }) =>
+            !(memberType === 0 ? values.excludedStudentIds : values.excludedEmployeeIds).includes(
+              memberId
+            )
         )
       ) {
-        errors.selection = 'At least one selection is required. Choose an academic filter, role, or audience rule, or include an extra member.';
+        errors.selection =
+          'At least one selection is required. Choose an academic filter, role, or audience rule, or include an extra member.';
       }
       return errors;
     },
@@ -363,15 +370,14 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
   useLayoutEffect(() => {
     // Reveal the invalid rule before the stepper focuses its field.
     if (activeStep !== 1 || !invalidRuleTab) return;
-    const touchedFilters = invalidRuleTab === 'student'
-      ? touchedRules?.studentFilters
-      : touchedRules?.employeeFilters;
+    const touchedFilters =
+      invalidRuleTab === 'student' ? touchedRules?.studentFilters : touchedRules?.employeeFilters;
     if (Array.isArray(touchedFilters)) setAudienceTab(invalidRuleTab);
   }, [activeStep, invalidRuleTab, setAudienceTab, touchedRules]);
 
   const isLoadingGroup = Boolean(isEdit && isGroupDataLoading);
   const isSavingGroup = formik.isSubmitting || isCreatingGroup || isUpdatingGroup;
-  const isAdvancing = isValidatingDetails || isPreviewing || isSelectingStudents;
+  const isAdvancing = isValidatingDetails || isPreviewing;
   const isBusy = isLoadingGroup || isAdvancing || isSavingGroup;
   const hasUnsavedChanges =
     formik.dirty &&
@@ -382,10 +388,16 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
   });
   const requestClose = () => requestNavigation(onClose);
 
-  const { data: boardsData } = useQueryAndMutation({
+  const {
+    data: boardsData,
+    isLoading: isBoardsLoading,
+    isError: isBoardsError,
+    refetch: refetchBoards,
+  } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetBoardsQuery,
     options: { skip: activeStep === 0 },
+    popupConfig: { error: false },
   });
 
   const allBoards = useMemo(() => {
@@ -493,9 +505,16 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
     );
   };
 
-  const ruleCount =
-    extractUniqueIds(formik.values.ruleBased.academicRules).length +
-    countRoleAndAttributeFilters(formik.values.ruleBased);
+  const roleNames = new Map<string, string>(
+    [...(groupData?.ruleBased?.roles ?? []), ...(roleData?.items ?? [])].map(({ id, name }) => [
+      id,
+      name,
+    ])
+  );
+  // Existing groups can retain a selected role even when it is absent from the current role list.
+  formik.values.ruleBased.roles.forEach((id) => {
+    if (!roleNames.has(id)) roleNames.set(id, id);
+  });
 
   const renderRoleSelector = () => {
     const selectedRoles = formik.values.ruleBased.roles || [];
@@ -521,25 +540,25 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
                 gap: 0.5,
               }}
             >
-              {roleData?.items?.length > 0 ? (
-                roleData.items.map((role: any) => (
+              {roleNames.size > 0 ? (
+                Array.from(roleNames, ([id, name]) => (
                   <FormControlLabel
-                    key={role.id}
+                    key={id}
                     control={
                       <Checkbox
                         size="small"
-                        checked={selectedRoles.includes(role.id)}
+                        checked={selectedRoles.includes(id)}
                         onChange={(e) => {
                           const current = new Set(selectedRoles);
-                          if (e.target.checked) current.add(role.id);
-                          else current.delete(role.id);
+                          if (e.target.checked) current.add(id);
+                          else current.delete(id);
                           formik.setFieldValue('ruleBased.roles', Array.from(current));
                         }}
                       />
                     }
                     label={
                       <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-                        {role.name}
+                        {name}
                       </Typography>
                     }
                     sx={{
@@ -604,42 +623,42 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
     const field = memberType === 0 ? 'excludedStudentIds' : 'excludedEmployeeIds';
     formik.setValues((values) => ({
       ...values,
-      [field]: included ? values[field].filter((excludedId) => excludedId !== id) : [...values[field], id],
+      [field]: included
+        ? values[field].filter((excludedId) => excludedId !== id)
+        : [...values[field], id],
     }));
   };
 
-  const selectStudents = async (included: boolean) => {
-    if (!currentYear?.id || isBusy) return;
-    const ruleBased = getSelectionInput(formik.values.ruleBased);
-    try {
-      const matchingIds = ruleBased.divisionIds.length || ruleBased.studentFilters.length
-        ? await previewStudentIds({ academicYearId: currentYear.id, ruleBased }).unwrap()
-        : [];
-      formik.setValues((values) => {
-        if (!isEqual(getSelectionInput(values.ruleBased), ruleBased)) return values;
-        const studentIds = new Set([
-          ...matchingIds,
-          ...values.nameBased.selectedMembers.filter(({ memberType }) => memberType === 0).map(({ memberId }) => memberId),
-        ]);
-        return {
-          ...values,
-          excludedStudentIds: included
-            ? values.excludedStudentIds.filter((id) => !studentIds.has(id))
-            : [...new Set([...values.excludedStudentIds, ...studentIds])],
-        };
-      });
-    } catch {
-      shikshaMitraToast.error({ message: 'Could not update the matching students. Try again.' });
-    }
+  const changeMembershipBatch = (ids: string[], memberType: 0 | 1, included: boolean) => {
+    const field = memberType === 0 ? 'excludedStudentIds' : 'excludedEmployeeIds';
+    const selectedIds = new Set(ids);
+    formik.setValues((values) => ({
+      ...values,
+      [field]: included
+        ? values[field].filter((id) => !selectedIds.has(id))
+        : [...new Set([...values[field], ...ids])],
+    }));
   };
 
   const addExtraMembers = (members: GroupAudienceRosterMember[]) => {
     const addedIds = [new Set<string>(), new Set<string>()];
     const selected = members.map((member): ISelectedMember => {
-      const { id, memberType, displayName, identifier, grNumber, rollNumber, standardName, divisionName, designation } = member;
+      const {
+        id,
+        memberType,
+        displayName,
+        identifier,
+        grNumber,
+        rollNumber,
+        standardName,
+        divisionName,
+        designation,
+      } = member;
       addedIds[memberType].add(id);
       return {
-        memberType, memberId: id, displayName,
+        memberType,
+        memberId: id,
+        displayName,
         identifier: grNumber ?? identifier ?? undefined,
         rollNumber: rollNumber ?? undefined,
         standardName: standardName ?? undefined,
@@ -655,7 +674,9 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
         ...values.nameBased,
         selectedMembers: [
           ...selected,
-          ...values.nameBased.selectedMembers.filter(({ memberType, memberId }) => !addedIds[memberType]?.has(memberId)),
+          ...values.nameBased.selectedMembers.filter(
+            ({ memberType, memberId }) => !addedIds[memberType]?.has(memberId)
+          ),
         ],
       },
     }));
@@ -670,15 +691,20 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
     const field = memberType === 0 ? 'excludedStudentIds' : 'excludedEmployeeIds';
     formik.setValues((values) => {
       const rules = getSelectionInput(values.ruleBased);
-      const mayMatchRules = memberType === 0
-        ? rules.divisionIds.length || rules.studentFilters.length
-        : rules.roleIds.length || rules.employeeFilters.length;
+      const mayMatchRules =
+        memberType === 0
+          ? rules.divisionIds.length || rules.studentFilters.length
+          : rules.roleIds.length || rules.employeeFilters.length;
       return {
         ...values,
-        [field]: mayMatchRules ? [...new Set([...values[field], id])] : values[field].filter((item) => item !== id),
+        [field]: mayMatchRules
+          ? [...new Set([...values[field], id])]
+          : values[field].filter((item) => item !== id),
         nameBased: {
           ...values.nameBased,
-          selectedMembers: values.nameBased.selectedMembers.filter((item) => item.memberType !== memberType || item.memberId !== id),
+          selectedMembers: values.nameBased.selectedMembers.filter(
+            (item) => item.memberType !== memberType || item.memberId !== id
+          ),
         },
       };
     });
@@ -686,7 +712,19 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
 
   const renderFilters = () => {
     const rules = getSelectionInput(formik.values.ruleBased);
-    const unfinished = hasIncompleteRules(formik.values.ruleBased);
+    const memberType = audienceTab === 'student' ? 0 : 1;
+    const tableRules =
+      memberType === 0
+        ? { ...rules, roleIds: [], employeeFilters: [] }
+        : { ...rules, divisionIds: [], studentFilters: [] };
+    const tabHasRules =
+      memberType === 0
+        ? Boolean(rules.divisionIds.length || rules.studentFilters.length)
+        : Boolean(rules.roleIds.length || rules.employeeFilters.length);
+    const tabHasIncompleteRules =
+      memberType === 0
+        ? formik.values.ruleBased.studentFilters.some(isIncompleteFilter)
+        : formik.values.ruleBased.employeeFilters.some(isIncompleteFilter);
 
     return (
       <Stack spacing={2}>
@@ -698,7 +736,7 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
           onChange={changeAudienceTab}
           aria-label="Audience criteria"
           guardUnsavedChanges={false}
-          sx={{ borderRadius: 1.5 }}
+          sx={{ borderRadius: 1.5, position: 'sticky', top: 0, zIndex: 20 }}
         >
           {AUDIENCE_TABS.map(({ value, label, icon }) => (
             <Tab
@@ -734,23 +772,22 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
               setFieldValue={formik.setFieldValue}
               ruleFields={ruleFields}
               academicYearId={currentYear?.id ?? ''}
-              showErrors={Boolean(formik.touched.selection)}
             />
           </Box>
         ))}
         {currentYear?.id && (
           <GroupMatchingMembersTable
-            key={JSON.stringify([currentYear.id, rules, unfinished])}
+            key={JSON.stringify([currentYear.id, memberType, tableRules, tabHasIncompleteRules])}
             academicYearId={currentYear.id}
-            ruleBased={rules}
-            hasRules={ruleCount > 0}
-            hasIncompleteRules={unfinished}
+            memberType={memberType}
+            ruleBased={tableRules}
+            hasRules={tabHasRules}
+            hasIncompleteRules={tabHasIncompleteRules}
             excludedStudentIds={formik.values.excludedStudentIds}
             excludedEmployeeIds={formik.values.excludedEmployeeIds}
             directMembers={formik.values.nameBased.selectedMembers}
-            isSelectingStudents={Boolean(isSelectingStudents)}
             onChangeMembership={changeMembership}
-            onSelectStudents={selectStudents}
+            onChangeMembershipBatch={changeMembershipBatch}
             onAddMembers={addExtraMembers}
             onRemoveMember={removeMember}
           />
@@ -759,142 +796,19 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
     );
   };
 
-  const renderPreview = () => {
-    const ruleBased = getSelectionInput(formik.values.ruleBased);
-    const hasDirectMembers = Boolean(audiencePreview?.directMemberCount);
-    const roleNames = new Map<string, string>(
-      [
-        ...(groupData?.ruleBased?.roles ?? []),
-        ...(roleData?.items ?? []),
-      ].map(({ id, name }) => [id, name])
-    );
-
-    return (
-      <Stack spacing={1.5}>
-        <FormSectionCard
-          title="Final Preview"
-          icon={GlobalIcons.admissionDetails}
-          descriptionTooltip="Review the group name and description before submitting."
-        >
-          <Box
-            sx={{
-              display: 'grid',
-              gap: 1.5,
-              gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
-            }}
-          >
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                Group name
-              </Typography>
-              <Typography variant="subtitle1" sx={{ overflowWrap: 'anywhere' }}>
-                {groupDetails(formik.values).name}
-              </Typography>
-            </Box>
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                Description
-              </Typography>
-              {formik.values.description ? (
-                <Typography
-                  component="div"
-                  variant="body2"
-                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(formik.values.description) }}
-                  sx={{ overflowWrap: 'anywhere', '& p': { m: 0 }, '& img': { maxWidth: '100%' } }}
-                />
-              ) : (
-                <Typography variant="body2" color="text.secondary">—</Typography>
-              )}
-            </Box>
-          </Box>
-        </FormSectionCard>
-
-        {audiencePreview && (
-          <FormSectionCard
-            title="Audience"
-            icon={GlobalIcons.family}
-            descriptionTooltip={
-              hasDirectMembers
-                ? 'Counts include rule matches and extra members, counted once per person.'
-                : 'Counts reflect the members who match the audience rules.'
-            }
-          >
-            <Grid container spacing={1} aria-label="Audience counts">
-              {[
-                {
-                  label: 'Total members',
-                  value: audiencePreview.memberCount,
-                  icon: GlobalIcons.family,
-                  primary: true,
-                },
-                {
-                  label: 'Students',
-                  value: audiencePreview.studentCount,
-                  icon: GlobalIcons.admissionStudent,
-                },
-                {
-                  label: 'Employees',
-                  value: audiencePreview.employeeCount,
-                  icon: GlobalIcons.assigned,
-                },
-                {
-                  label: 'Direct members',
-                  value: audiencePreview.directMemberCount,
-                  icon: GlobalIcons.studentProfile,
-                },
-              ].map(({ label, value, icon, primary }) => (
-                <Grid key={label} size={{ xs: 6, sm: 3 }}>
-                  <Stack
-                    role="group"
-                    aria-label={label}
-                    direction="row"
-                    alignItems="center"
-                    spacing={1}
-                    sx={{
-                      height: '100%',
-                      px: 1.5,
-                      py: 1,
-                      borderRadius: 1,
-                      border: 1,
-                      borderColor: 'divider',
-                      bgcolor: primary
-                        ? (theme) => alpha(theme.palette.primary.main, 0.08)
-                        : 'background.neutral',
-                    }}
-                  >
-                    <Iconify
-                      icon={icon}
-                      width={22}
-                      aria-hidden
-                      sx={{ flexShrink: 0, color: primary ? 'primary.main' : 'text.secondary' }}
-                    />
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="h5">{value}</Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        {label}
-                      </Typography>
-                    </Box>
-                  </Stack>
-                </Grid>
-              ))}
-            </Grid>
-            {audiencePreview.memberCount === 0 && (
-              <Alert severity="info">
-                No one matches the current rules. This group can gain members when records change.
-              </Alert>
-            )}
-          </FormSectionCard>
-        )}
-        <GroupAudienceRulesReview
-          selection={ruleBased}
-          academicTree={fullAcademicTree}
-          roleNames={roleNames}
-          ruleFields={ruleFields}
-          exclusions={formik.values.excludedStudentIds.length + formik.values.excludedEmployeeIds.length}
-        />
-      </Stack>
-    );
-  };
+  const renderPreview = () => (
+    <GroupPreview
+      name={groupDetails(formik.values).name}
+      description={formik.values.description}
+      audience={audiencePreview}
+      selection={getSelectionInput(formik.values.ruleBased)}
+      academicTree={fullAcademicTree}
+      roleNames={roleNames}
+      ruleFields={ruleFields}
+      excludedStudentCount={formik.values.excludedStudentIds.length}
+      excludedEmployeeCount={formik.values.excludedEmployeeIds.length}
+    />
+  );
 
   const steps = [
     { label: 'Group Details', content: renderGeneralInformation() },
@@ -915,7 +829,7 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
     _stepperFormik: any,
     setIsLoading: (val: boolean) => void
   ) => {
-    if (!currentYear?.id || isSelectingStudents) return;
+    if (!currentYear?.id) return;
     setStepError(undefined);
     setIsLoading(true);
     try {
@@ -966,6 +880,7 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
               flexDirection: 'column',
               overflow: 'hidden',
               bgcolor: 'background.neutral',
+              backgroundImage: 'none',
             },
           },
         }}
@@ -976,7 +891,7 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
           alignItems="center"
           sx={{
             px: drawerPadding,
-            py: 1,
+            py: 2,
             flexShrink: 0,
             bgcolor: 'background.paper',
             borderBottom: 1,
@@ -1017,7 +932,12 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
             severity="error"
             sx={{ m: drawerPadding }}
             action={
-              <Button size="small" color="inherit" startIcon={<Iconify icon={GlobalIcons.refresh} />} onClick={() => refetchGroup()}>
+              <Button
+                size="small"
+                color="inherit"
+                startIcon={<Iconify icon={GlobalIcons.refresh} />}
+                onClick={() => refetchGroup()}
+              >
                 Retry
               </Button>
             }
@@ -1040,6 +960,7 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
             handleBack={gotoBack}
             onCancel={requestClose}
             groupFooterActions
+            footerSx={{ px: drawerPadding, py: 1.75, borderTop: 1, borderColor: 'divider', gap: 1 }}
             backButtonProps={
               activeStep === 0
                 ? { color: 'inherit', startIcon: <Iconify icon={GlobalIcons.cancel} /> }
@@ -1054,13 +975,24 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
             saveAndNextButtonProps={{
               color: 'inherit',
               loading: Boolean(isAdvancing || isSavingGroup),
-              startIcon: <Iconify icon={activeStep === steps.length - 1 ? GlobalIcons.submit : GlobalIcons.arrowRight} />,
+              startIcon: (
+                <Iconify
+                  icon={
+                    activeStep === steps.length - 1 ? GlobalIcons.submit : GlobalIcons.arrowRight
+                  }
+                />
+              ),
               endIcon: null,
             }}
             renderItem={() => (
-              <Box ref={stepContentRef} sx={{ px: drawerPadding, pb: 2, width: '100%', minWidth: 0 }}>
+              <Box
+                ref={stepContentRef}
+                sx={{ px: drawerPadding, py: 2, width: '100%', minWidth: 0 }}
+              >
                 {stepError?.step === activeStep && (
-                  <Alert severity="error" sx={{ mb: 2 }}>{stepError.message}</Alert>
+                  <Alert severity="error" sx={{ mb: 2 }}>
+                    {stepError.message}
+                  </Alert>
                 )}
                 {currentStep.content}
               </Box>
@@ -1078,6 +1010,9 @@ const GroupForm: React.FC<GroupFormProps> = ({ initialValues, isEdit, onClose })
         initialSelectedNodes={formik.values.ruleBased.academicTree}
         academicRules={academicDrawerSelection}
         fullAcademicTree={fullAcademicTree}
+        isLoading={Boolean(isBoardsLoading)}
+        isError={Boolean(isBoardsError)}
+        onRetry={refetchBoards}
       />
     </>
   );

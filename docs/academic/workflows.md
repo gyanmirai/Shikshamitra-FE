@@ -74,6 +74,8 @@ The rubric template's final Preview step reuses the teacher evaluation controls 
 Trial entries stay local, are cleared when leaving the preview or changing its configuration, and are excluded from Save draft and Publish Rubric requests.
 Examination includes grade scaling and exam types.
 
+The active stage expands its permitted settings in the shared setup navigation. Select a setting directly from that list on desktop. On smaller screens, use the Setup step selector and the settings tabs.
+
 The guide renders each existing manager under `AcademicSetupEmbeddingProvider`.
 `AcademicSetupManagerHeader` retains the original actions in a compact toolbar without repeating page breadcrumbs.
 Outside the provider, the existing standalone screen header is unchanged.
@@ -83,7 +85,7 @@ Those controls own domain validation, duplicate checks, payload conversion, muta
 The guide's Save progress action must not claim that invalid or unsubmitted domain values were saved.
 
 Guide saves report their state in the fixed footer, and refresh progress stays outside the content flow.
-Successful saves must not insert banners above the heading or peer tabs; tab changes retain their position while saving.
+Successful saves must not insert banners above the heading; the setup navigation and selected setting retain their position while saving.
 Failures and concurrency recovery remain actionable inline and preserve the current selection.
 
 ## Protect unfinished work
@@ -223,7 +225,7 @@ Open **Delivery History** to find recent automatic and reviewed sends, then sele
 
 ## Read or acknowledge a notification
 
-Open the notification bell. **All** shows notifications for the signed-in account, and **Unread** shows messages without a read timestamp. **Needs your attention** collects pending lesson plan revisions and notices that require acknowledgement. Other items appear by date. Select a title to expand the saved message and actions, or use **Load more** to append older items. **Mark as read** clears the unread indicator. **Acknowledge** records a separate acknowledgement. **Open record** follows the school's internal link when one is available.
+Open the notification bell. **All** shows notifications for the signed-in account, and **Unread** shows messages without a read timestamp. **Needs your attention** collects pending lesson plan revisions and notices that require acknowledgement. Other items appear by date. Module and feature labels identify the source of each known notification. Within a date group, announcements with a recorded priority are ordered **Critical**, **Urgent**, then **Normal**. Select a title to expand the saved message and actions, or use **Load more** to append older items. **Mark as read** clears the unread indicator. **Acknowledge** records a separate acknowledgement. **Open record** follows the school's internal link when one is available.
 
 Academic report ready notices offer **Download report** in the inbox. This opens the same authenticated download used by the report workspace. Export ownership and expiry are checked for every download. If the file expired or is unavailable, the link opens the report status page. Select **Generate again** when available to rerun the saved export with your current access. Download from the status page or the same inbox link when the replacement is ready. [Academic report notification contract](../../../Shikshamitra-BE/docs/modules/academic/api.md#report-export-notifications)
 

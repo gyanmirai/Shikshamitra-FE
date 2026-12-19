@@ -161,7 +161,7 @@ const ConversationWorkspace = ({ academicYearId }: { academicYearId?: string }) 
           {
             id: 'action',
             label: 'Action',
-            align: 'center',
+            align: 'left',
             isSort: false,
             sticky: true,
             isFilter: false,

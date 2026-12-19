@@ -195,7 +195,6 @@ const GroupTable = ({
               ]}
               moreLabel={`More actions for ${group.name}`}
               moreTooltip="More actions"
-              sx={{ justifyContent: 'flex-end' }}
             />
           );
         },

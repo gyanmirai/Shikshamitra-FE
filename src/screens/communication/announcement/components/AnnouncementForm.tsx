@@ -32,6 +32,7 @@ import type { ISchoolWiseAnnouncementFormProps } from '../type';
 export default function AnnouncementForm({
   initialValues = null,
   isEdit = false,
+  canPublish = false,
   onClose,
 }: ISchoolWiseAnnouncementFormProps) {
   const {
@@ -42,12 +43,12 @@ export default function AnnouncementForm({
     closeSchedule,
     isSubmitting,
     academicYearId,
-    academicYearLabel,
     academicYear,
     isAcademicYearLoading,
   } = useAnnouncementForm({
     initialValues,
     isEdit,
+    canPublish,
     onClose,
   });
   const formRef = useRef<HTMLFormElement>(null);
@@ -132,13 +133,7 @@ export default function AnnouncementForm({
               <Scrollbar sx={{ flex: 1, minHeight: 0, p: { xs: 2, sm: 3 } }}>
                 <CompactHeaderHelpContext.Provider value>
                   <Stack spacing={2} sx={{ minWidth: 0 }}>
-                    <BasicInformationSection
-                      isAcademicYearLoading={isAcademicYearLoading}
-                      academicYear={
-                        academicYearLabel ??
-                        (academicYearId ? 'Saved academic year' : 'Select an academic year')
-                      }
-                    />
+                    <BasicInformationSection />
                     <AudienceSection
                       boardBesideRecipients
                       skeletonLoading
@@ -184,7 +179,7 @@ export default function AnnouncementForm({
               }}
             >
               <Typography variant="caption" color="text.secondary" sx={{ mr: 'auto' }}>
-                * Required to schedule. Only the title is required to save a draft.
+                {canPublish ? '* Required to schedule. Only the title is required to save a draft.' : 'Only the title is required to save a draft.'}
               </Typography>
               <Button
                 disabled={isSubmitting}
@@ -206,23 +201,25 @@ export default function AnnouncementForm({
               >
                 Save draft
               </Button>
-              <Button
-                variant="contained"
-                color="inherit"
-                type="button"
-                size="small"
-                disabled={isSubmitting}
-                loading={isSaving && activeAction === 'schedule' && !confirmSchedule}
-                loadingPosition="start"
-                startIcon={<Iconify icon={GlobalIcons.sendNotification} width={18} />}
-                onClick={() => submit('schedule')}
-              >
-                Schedule
-              </Button>
+              {canPublish && (
+                <Button
+                  variant="contained"
+                  color="inherit"
+                  type="button"
+                  size="small"
+                  disabled={isSubmitting}
+                  loading={isSaving && activeAction === 'schedule' && !confirmSchedule}
+                  loadingPosition="start"
+                  startIcon={<Iconify icon={GlobalIcons.sendNotification} width={18} />}
+                  onClick={() => submit('schedule')}
+                >
+                  Schedule
+                </Button>
+              )}
             </DialogActions>
           </Box>
           <ConfirmDialog
-            open={confirmSchedule}
+            open={canPublish && confirmSchedule}
             onClose={closeSchedule}
             title="Schedule Announcement"
             icon="info"

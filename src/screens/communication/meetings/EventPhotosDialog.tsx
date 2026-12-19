@@ -3,7 +3,7 @@
 import type { ScheduleDetail } from 'src/redux/communication/schoolScheduleApi';
 
 import { useState } from 'react';
-import { Alert, Button, DialogActions, FormLabel, Stack, Typography } from '@mui/material';
+import { Alert, Button, DialogActions, Stack, Typography } from '@mui/material';
 import { Iconify } from 'src/components/iconify';
 import { GlobalIcons } from 'src/utils/icons';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -65,7 +65,7 @@ export default function EventPhotosDialog({
       <CustomDialog
         open
         maxWidth="sm"
-        title="Upload Event Photos"
+        title={form.title}
         titleIcon={<Iconify icon={GlobalIcons.image} />}
         titleInfo="Photos are shared with people who can view this event."
         closeButtonLabel="Close event photos"
@@ -76,14 +76,9 @@ export default function EventPhotosDialog({
       >
         <DialogScrollContent>
           <Stack spacing={1.5}>
-            <Typography variant="subtitle1" sx={{ overflowWrap: 'anywhere' }}>
-              {form.title}
-            </Typography>
             {error && <Alert severity="error">{error}</Alert>}
-            <FormLabel component="div" id="event-photos-label">Event photos</FormLabel>
             <ScheduleAttachments
               id={form.id}
-              labelId="event-photos-label"
               academicYearId={form.academicYearId}
               occurrenceKey={occurrence?.key}
               attachments={photos}
@@ -93,11 +88,11 @@ export default function EventPhotosDialog({
               photosOnly
               limit={limit}
             />
-            <Typography variant="caption" color="text.secondary">
-              {limit > 0
-                ? `Up to ${limit} ${limit === 1 ? 'photo' : 'photos'}.`
-                : 'This event has reached the five-file limit.'}
-            </Typography>
+            {limit <= 0 && (
+              <Typography variant="caption" color="text.secondary">
+                This event has reached the five-file limit.
+              </Typography>
+            )}
           </Stack>
         </DialogScrollContent>
         <DialogActions>

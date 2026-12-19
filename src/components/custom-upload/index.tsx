@@ -623,7 +623,7 @@ const FileUploader = <T extends boolean = true>({
         </Box>
       )}
       {(Array.isArray(normalizedValue) ? normalizedValue.length > 0 : normalizedValue) && (
-        <Stack spacing={1} mt={2}>
+        <Stack spacing={1} mt={readOnly || hideDropzone ? 0 : 2}>
           {Array.isArray(normalizedValue) &&
             normalizedValue.slice(0, showVisibleDocumentCount).map(renderFileCard)}
 

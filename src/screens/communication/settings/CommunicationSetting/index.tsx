@@ -22,7 +22,7 @@ import { hasGrantedPermission } from 'src/utils/permissions';
 import { SplashScreen } from 'src/components/loading-screen';
 import CustomTooltip from 'src/components/custom-tooltip';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { SetupGuideManagerHeader } from 'src/components/setup-flow/setup-guide-manager-header';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import { DefaultIndicator } from 'src/screens/finance/components/DefaultIndicator';
 import { TableOverflowText } from 'src/components/customizabaleTable/components/TableOverflowText';
@@ -290,7 +290,8 @@ function CommunicationSettingWorkspace({
 
   return (
     <Box sx={{ height: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '1px' }}>
-      <CustomBreadcrumbs
+      <SetupGuideManagerHeader
+        editorOpen={Boolean(editor || decision)}
         heading={title}
         description={description}
         links={[

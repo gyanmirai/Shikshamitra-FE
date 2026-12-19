@@ -25,7 +25,7 @@ it('initializes both defaults without marking a new announcement dirty', async (
       >
         {({ dirty, values }) => (
           <>
-            <BasicInformationSection academicYear="2026–2027" />
+            <BasicInformationSection />
             <output>
               {[values.type[0]?.id, values.priority, dirty ? 'dirty' : 'pristine'].join(':')}
             </output>
@@ -34,7 +34,7 @@ it('initializes both defaults without marking a new announcement dirty', async (
       </Formik>
     </ThemeProvider>
   );
-  expect(screen.getByRole('textbox', { name: 'Academic year' })).toHaveAttribute('readonly');
+  expect(screen.queryByRole('textbox', { name: 'Academic year' })).not.toBeInTheDocument();
   expect(screen.queryByRole('combobox', { name: 'Audience' })).not.toBeInTheDocument();
   expect(await screen.findByText('type-default:0:pristine')).toBeInTheDocument();
   fireEvent.mouseDown(screen.getByRole('combobox', { name: /priority/i }));
@@ -53,7 +53,7 @@ it('refreshes the school announcement types on opening the form and returning to
         initialValues={getSchoolWiseAnnouncementInitialValues(null)}
         onSubmit={() => undefined}
       >
-        <BasicInformationSection academicYear="2026–2027" />
+        <BasicInformationSection />
       </Formik>
     </ThemeProvider>
   );
@@ -77,7 +77,7 @@ it('marks editable publication fields as required and associates validation with
         }}
         onSubmit={() => undefined}
       >
-        <BasicInformationSection academicYear="2026–2027" />
+        <BasicInformationSection />
       </Formik>
     </ThemeProvider>
   );
@@ -87,7 +87,6 @@ it('marks editable publication fields as required and associates validation with
   expect(screen.getByRole('combobox', { name: /priority/i })).toHaveAccessibleDescription(
     'Select a priority'
   );
-  expect(screen.getByRole('textbox', { name: 'Academic year' })).not.toBeRequired();
   expect(screen.getByText('Title is required')).toBeVisible();
   expect(screen.getByText('Select an announcement type')).toBeVisible();
 });

@@ -5,6 +5,7 @@ import styles from './setup-flow-motion.module.css';
 
 import { useRef, useEffect } from 'react';
 import { Logo } from 'src/components/logo';
+import CustomSelect from 'src/components/custom-select';
 import { Box, Stack, Typography, LinearProgress } from '@mui/material';
 
 import SetupFlowSidebar from './setup-flow-sidebar';
@@ -18,6 +19,9 @@ export default function SetupFlowShell({
   stepStates,
   disabled,
   onStep,
+  tasks,
+  activeTaskKey,
+  onTask,
   schoolCode,
   sidebarTitle,
   headerLabel,
@@ -53,6 +57,9 @@ export default function SetupFlowShell({
         stepStates={stepStates}
         disabled={disabled}
         onStep={onStep}
+        tasks={tasks}
+        activeTaskKey={activeTaskKey}
+        onTask={onTask}
         schoolCode={schoolCode}
         sidebarTitle={sidebarTitle}
         contextLabel={contextLabel}
@@ -86,6 +93,22 @@ export default function SetupFlowShell({
               Step {activeStep + 1} of {steps.length}
             </Typography>
           </Stack>
+          {tasks !== undefined && (
+            <Box sx={{ display: { xs: 'block', md: 'none' }, px: 2, pb: 1 }}>
+              <CustomSelect
+                label="Setup step"
+                value={activeStep}
+                options={steps.map((step, index) => ({
+                  label: `${index + 1}. ${step.title}`,
+                  value: index,
+                }))}
+                disabled={disabled}
+                disabledValues={steps.flatMap((_, index) => (index > furthestStep ? [index] : []))}
+                disabledLabel="Not yet available"
+                onChange={(value) => onStep(Number(value))}
+              />
+            </Box>
+          )}
           <LinearProgress
             variant="determinate"
             value={steps.length ? ((activeStep + 1) / steps.length) * 100 : 0}

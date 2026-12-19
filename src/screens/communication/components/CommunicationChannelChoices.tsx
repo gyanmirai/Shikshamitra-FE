@@ -2,17 +2,17 @@ import type { ReactNode } from 'react';
 
 import { useId } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
-import { FormSectionCard } from 'src/components/form-section-card';
 import ShakingTextField from 'src/components/shaking-text-field';
+import { FormSectionCard } from 'src/components/form-section-card';
 import {
   Alert,
   Stack,
   Button,
   Checkbox,
   Skeleton,
+  FormLabel,
   FormControl,
   FormHelperText,
-  FormLabel,
   FormControlLabel,
 } from '@mui/material';
 
@@ -35,6 +35,7 @@ export default function CommunicationChannelChoices({
   hideErrorText = false,
   name,
   onBlur,
+  action,
   sideControl,
   children,
 }: {
@@ -49,6 +50,7 @@ export default function CommunicationChannelChoices({
   hideErrorText?: boolean;
   name?: string;
   onBlur?: () => void;
+  action?: ReactNode;
   sideControl?: ReactNode;
   children?: ReactNode;
 }) {
@@ -59,6 +61,8 @@ export default function CommunicationChannelChoices({
       title="Channels"
       icon={GlobalIcons.sendNotification}
       descriptionTooltip={descriptionTooltip}
+      action={action}
+      actionFullWidthOnMobile
     >
       {!loading && loadError && (
         <Alert

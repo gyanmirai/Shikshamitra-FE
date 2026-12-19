@@ -31,11 +31,16 @@ function createStore() {
   });
 }
 
-function inbox(store: ReturnType<typeof createStore>, owner: string, onOpenDocuments?: (id: string) => void) {
+function inbox(
+  store: ReturnType<typeof createStore>,
+  owner: string,
+  onOpenDocuments?: (id: string) => void,
+  unreadOnly = false
+) {
   return (
     <Provider store={store}>
       <ThemeProvider theme={createTheme(defaultSettings)}>
-        <NotificationInbox owner={owner} unreadOnly={false} onOpen={vi.fn()} onOpenDocuments={onOpenDocuments} />
+        <NotificationInbox owner={owner} unreadOnly={unreadOnly} onOpen={vi.fn()} onOpenDocuments={onOpenDocuments} />
       </ThemeProvider>
     </Provider>
   );
@@ -99,6 +104,90 @@ describe('signed-in notification inbox', () => {
     expect(screen.getByRole('button', { name: 'Hide feedback' })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.queryByText(/https:\/\/app.example.test/)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Open record' })).not.toBeInTheDocument();
+  });
+
+  it('orders announcements by priority within each date while retaining the positions of other notifications', async () => {
+    const today = new Date();
+    const time = (hour: number, daysAgo = 0) =>
+      new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysAgo, hour).toISOString();
+    const announcement = { ...notice, sourceType: 'Communication.Announcement', category: 'Communication.Announcement' };
+    const updates = [
+      { ...announcement, id: 'normal', title: 'Library reading week', creationTime: time(17), announcementPriority: 'Normal' },
+      { ...notice, id: 'meeting', title: 'Staff meeting cancelled', creationTime: time(16), category: 'Academic.SchoolSchedule' },
+      { ...announcement, id: 'urgent', title: 'Assembly tomorrow', creationTime: time(15), announcementPriority: 'Urgent' },
+      { ...notice, id: 'homework', title: 'English homework', creationTime: time(14), category: 'Academic.Homework' },
+      { ...announcement, id: 'critical', title: 'Early school closure', creationTime: time(13), announcementPriority: 'Critical' },
+      { ...notice, id: 'attendance', title: 'Attendance update', creationTime: time(12), category: 'Student.Attendance' },
+      { ...announcement, id: 'second-critical', title: 'Closure transport arrangements', creationTime: time(11), announcementPriority: 'Critical' },
+      { ...announcement, id: 'legacy', title: 'Archived circular', creationTime: time(10), announcementPriority: null },
+      { ...notice, id: 'unknown', title: 'School update', creationTime: time(9) },
+      { ...announcement, id: 'older-critical', title: 'Yesterday closure', creationTime: time(18, 1), announcementPriority: 'Critical' },
+    ];
+    mswServer.use(http.get('*/api/communication/notifications/me/inbox', () =>
+      HttpResponse.json({ totalCount: updates.length, items: updates })
+    ));
+
+    render(inbox(createStore(), originalOwner));
+    const todayList = within(await screen.findByRole('list', { name: 'Today' }));
+    const rows = todayList.getAllByRole('listitem');
+    const titles = rows.map(row => within(row).getByRole('heading').textContent);
+    expect(titles).toEqual([
+      'Early school closure', 'Staff meeting cancelled', 'Closure transport arrangements',
+      'English homework', 'Assembly tomorrow', 'Attendance update', 'Library reading week',
+      'Archived circular', 'School update',
+    ]);
+    expect(rows[0]).toHaveTextContent(/Communication\s*·\s*Announcement/);
+    expect(within(rows[0]).getByText('Critical')).toBeVisible();
+    expect(rows[1]).toHaveTextContent(/Communication\s*·\s*Meetings & Events/);
+    expect(rows[3]).toHaveTextContent(/Academic\s*·\s*Homework/);
+    expect(within(rows[4]).getByText('Urgent')).toBeVisible();
+    expect(rows[5]).toHaveTextContent(/Student\s*·\s*Attendance/);
+    expect(within(rows[6]).getByText('Normal')).toBeVisible();
+    expect(rows[7]).toHaveTextContent(/Communication\s*·\s*Announcement/);
+    expect(rows[8]).toHaveTextContent('School notification');
+    [rows[1], rows[3], rows[5], rows[7], rows[8]].forEach((row) => {
+      expect(within(row).queryByText(/^(Critical|Urgent|Normal)$/)).not.toBeInTheDocument();
+    });
+    const yesterdayList = within(screen.getByRole('list', { name: 'Yesterday' }));
+    expect(yesterdayList.getByRole('heading', { name: 'Yesterday closure' })).toBeVisible();
+    expect(yesterdayList.getByText('Critical')).toBeVisible();
+  });
+
+  it.each([
+    [false, 'You have no notifications yet.'],
+    [true, 'You have no unread notifications.'],
+  ] as const)('shows a loading state before the successful empty inbox (unread only: %s)', async (unreadOnly, emptyMessage) => {
+    const response = Promise.withResolvers<void>();
+    mswServer.use(http.get('*/api/communication/notifications/me/inbox', async () => {
+      await response.promise;
+      return HttpResponse.json({ totalCount: 0, items: [] });
+    }));
+
+    render(inbox(createStore(), originalOwner, undefined, unreadOnly));
+    try {
+      expect(await screen.findByRole('status', { name: 'Loading notifications' })).toBeVisible();
+      expect(screen.queryByText(emptyMessage)).not.toBeInTheDocument();
+    } finally {
+      response.resolve();
+    }
+    expect(await screen.findByText(emptyMessage)).toBeVisible();
+    expect(screen.queryByRole('status', { name: 'Loading notifications' })).not.toBeInTheDocument();
+  });
+
+  it('keeps a failed inbox load distinct from the empty state and retries successfully', async () => {
+    let failed = true;
+    mswServer.use(http.get('*/api/communication/notifications/me/inbox', () =>
+      failed ? new HttpResponse(null, { status: 500 }) : HttpResponse.json({ totalCount: 1, items: [notice] })
+    ));
+
+    const user = userEvent.setup();
+    render(inbox(createStore(), originalOwner));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your notifications could not be loaded.');
+    expect(screen.queryByText('You have no notifications yet.')).not.toBeInTheDocument();
+    failed = false;
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('heading', { name: notice.title })).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('opens the announcement documents from the notification link', async () => {

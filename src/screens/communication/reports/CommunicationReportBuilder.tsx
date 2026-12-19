@@ -23,7 +23,7 @@ import {
 } from 'src/redux/communication/communicationReportsApi';
 
 const pageSize = 25;
-const announcementStatuses = ['Draft', 'Scheduled', 'Delivered', 'Completed', 'Deleted'];
+const announcementStatuses = ['Draft', 'Scheduled', 'Sending', 'Delivered', 'Completed', 'Failed', 'Deleted'];
 const scheduleStatuses = ['Scheduled', 'Ongoing', 'Completed', 'Cancelled'];
 const dateBases = [
   ['published', 'Published date'],

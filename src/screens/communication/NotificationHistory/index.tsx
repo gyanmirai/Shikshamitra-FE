@@ -238,7 +238,7 @@ function NotificationHistoryWorkspace({ academicYearId }: { academicYearId?: str
               {
                 id: 'action',
                 label: 'Action',
-                align: 'center',
+                align: 'left',
                 isSort: false,
                 sticky: true,
                 isFilter: false,

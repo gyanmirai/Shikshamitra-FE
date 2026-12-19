@@ -2,6 +2,8 @@ import { it, vi, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
+import { SetupGuideEmbeddingProvider } from 'src/components/setup-flow/setup-guide-embedding';
+
 import NotificationChannelsSettings from './index';
 
 const { query, update, refetch, canSave } = vi.hoisted(() => ({
@@ -132,4 +134,27 @@ it('allows retrying a failed load without saving an empty selection', () => {
   expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(refetch).toHaveBeenCalledOnce();
+});
+
+it('keeps the channel save action connected to its form when embedded in the setup guide', async () => {
+  const actionContainer = document.createElement('div');
+  document.body.append(actionContainer);
+  const report = vi.fn();
+  try {
+    render(
+      <SetupGuideEmbeddingProvider onEditorOpenChange={report} actionContainer={actionContainer}>
+        <NotificationChannelsSettings />
+      </SetupGuideEmbeddingProvider>
+    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Email' }));
+    expect(report).toHaveBeenLastCalledWith(true);
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(actionContainer).toContainElement(save);
+    expect(save.closest('form')).toBeNull();
+    fireEvent.click(save);
+    await waitFor(() => expect(update).toHaveBeenCalledWith([3, 2]));
+    await waitFor(() => expect(report).toHaveBeenLastCalledWith(false));
+  } finally {
+    actionContainer.remove();
+  }
 });

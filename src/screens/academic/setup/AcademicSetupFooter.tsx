@@ -1,5 +1,7 @@
 'use client';
 
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import { Stack, Button, Typography } from '@mui/material';
 
 const visuallyHidden = {
@@ -20,7 +22,8 @@ export default function AcademicSetupFooter({ welcome, review, disabled, blocked
       </Typography>}
       <Stack direction="row" justifyContent="space-between" gap={1} flexWrap="wrap">
         <Stack direction="row" alignItems="center" spacing={1}>
-          <Button size="small" color="inherit" variant="outlined" disabled={disabled || welcome} onClick={onBack}>Back</Button>
+          <Button size="small" color="inherit" variant="outlined" disabled={disabled || welcome} onClick={onBack}
+            startIcon={<Iconify icon={GlobalIcons.back} width={18} />}>Back</Button>
           <Typography variant="caption" color="text.secondary" role="status" aria-label="Guide save status"
             aria-live="polite" aria-atomic="true"
             sx={(theme) => ({ minWidth: 48, whiteSpace: 'nowrap', [theme.breakpoints.down('sm')]: visuallyHidden })}>
@@ -28,10 +31,14 @@ export default function AcademicSetupFooter({ welcome, review, disabled, blocked
           </Typography>
         </Stack>
         <Stack direction="row" gap={1} flexWrap="wrap" justifyContent="flex-end">
-          <Button size="small" color="inherit" variant="outlined" disabled={disabled} onClick={onExit}>Save & exit</Button>
-          {!welcome && !review && <Button size="small" color="inherit" variant="outlined" disabled={disabled} onClick={onDefer}>Do this later</Button>}
-          <Button size="small" color="inherit" variant="outlined" disabled={disabled} onClick={onSave}>Save progress</Button>
-          <Button size="small" color="inherit" variant="contained" disabled={disabled} onClick={onContinue}>
+          <Button size="small" color="inherit" variant="outlined" disabled={disabled} onClick={onExit}
+            startIcon={<Iconify icon={GlobalIcons.submit} width={18} />}>Save & exit</Button>
+          {!welcome && !review && <Button size="small" color="inherit" variant="outlined" disabled={disabled} onClick={onDefer}
+            startIcon={<Iconify icon={GlobalIcons.skipIcon} width={18} />}>Do this later</Button>}
+          <Button size="small" color="inherit" variant="outlined" disabled={disabled} onClick={onSave}
+            startIcon={<Iconify icon={GlobalIcons.submit} width={18} />}>Save progress</Button>
+          <Button size="small" color="inherit" variant="contained" disabled={disabled} onClick={onContinue}
+            startIcon={<Iconify icon={welcome ? GlobalIcons.arrowRight : review ? GlobalIcons.tick : GlobalIcons.submit} width={18} />}>
             {saving ? 'Saving…' : welcome ? 'Get started' : review ? 'Finish review' : 'Save & continue'}
           </Button>
         </Stack>

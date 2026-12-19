@@ -3,7 +3,7 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
-import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import CustomDialog from 'src/components/customDialog';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import { useGetGroupByIdQuery } from 'src/redux/calendar/GroupManagement/groupManagementApi';
 import { Box, Alert, Stack, Button, Drawer, Skeleton, IconButton, Typography } from '@mui/material';
@@ -22,7 +22,7 @@ function GroupRulesContent({
   previewOpen: boolean;
   onClosePreview: () => void;
 }) {
-  const { ruleLabels, ...conditions } = useGroupInclusionConditions(group);
+  const conditions = useGroupInclusionConditions(group);
 
   return (
     <>
@@ -38,10 +38,16 @@ function GroupRulesContent({
         guardUnsavedChanges={false}
         fullWidth
         maxWidth="lg"
+        paperProps={{
+          sx: {
+            height: '100%',
+            '& > [data-dialog-body]': { maxHeight: '100% !important' },
+          },
+        }}
       >
-        <DialogScrollContent>
-          {previewOpen && <GroupAudienceTable groupId={group.id} ruleLabels={ruleLabels} active />}
-        </DialogScrollContent>
+        <Box sx={{ display: 'flex', flex: 1, minHeight: 0, minWidth: 0, p: 2, overflow: 'hidden' }}>
+          {previewOpen && <GroupAudienceTable groupId={group.id} active />}
+        </Box>
       </CustomDialog>
     </>
   );

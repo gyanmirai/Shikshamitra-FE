@@ -14,6 +14,7 @@ type Props = {
   disabled: boolean;
   onStep: (index: number) => void;
   state?: SetupFlowStepState;
+  hasTasks?: boolean;
 };
 
 const stateLabels = {
@@ -30,6 +31,7 @@ export default function SetupFlowStepButton({
   disabled,
   onStep,
   state,
+  hasTasks = false,
 }: Props) {
   const complete = state === 'complete';
   const savedBadge = complete || (state === 'pending' && reached);
@@ -39,8 +41,9 @@ export default function SetupFlowStepButton({
       onClick={() => onStep(index)}
       aria-current={active ? 'step' : undefined}
       aria-label={`${title}${state ? stateLabels[state] : ''}`}
-      sx={{
+      sx={(theme) => ({
         position: 'relative',
+        width: '100%',
         justifyContent: 'flex-start',
         textAlign: 'left',
         gap: 1.5,
@@ -49,13 +52,15 @@ export default function SetupFlowStepButton({
         minHeight: 48,
         borderRadius: 1.5,
         color: active ? 'primary.dark' : 'text.secondary',
-        bgcolor: active ? 'primary.lighter' : 'transparent',
+        bgcolor: active && !hasTasks ? 'primary.lighter' : 'transparent',
+        '&:hover': { bgcolor: active && !hasTasks ? 'primary.lighter' : 'action.hover' },
         '&.Mui-focusVisible': {
           outline: '2px solid',
           outlineColor: 'primary.main',
           outlineOffset: 2,
         },
-      }}
+        ...(active && hasTasks && theme.applyStyles('dark', { color: 'primary.light' })),
+      })}
     >
       <Box
         className={styles.badge}
@@ -83,7 +88,7 @@ export default function SetupFlowStepButton({
           <Typography variant="caption">{index + 1}</Typography>
         )}
       </Box>
-      <Typography variant="body2" fontWeight={active ? 700 : 500}>
+      <Typography variant="body2" fontWeight={active ? 700 : 500} sx={{ overflowWrap: 'anywhere' }}>
         {title}
       </Typography>
     </ButtonBase>
