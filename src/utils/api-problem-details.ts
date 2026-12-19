@@ -1,12 +1,16 @@
 import { salaryPreviewError } from './salary-preview-error';
 import { prorationPolicyErrorMessage } from './proration-policy-error';
 import { concessionRequestErrorMessage } from './concession-request-error';
-import { isGenericPermissionMessage, normalizePermissionDeniedError } from './permission-denied';
 import {
   duplicateDivisionCode,
   duplicateDivisionMessage,
   isDuplicateDivisionError,
 } from './duplicate-division-error';
+import {
+  formatPermissionDenied,
+  isGenericPermissionMessage,
+  normalizePermissionDeniedError,
+} from './permission-denied';
 
 export interface ParsedApiProblemDetail {
   detail: string;
@@ -210,6 +214,33 @@ const addValidationErrorCandidates = (candidates: string[], validationErrors: un
 };
 
 export function parseApiProblemDetail(error: any): ParsedApiProblemDetail {
+  // RTK Query preserves the real HTTP status when the response cannot be parsed as JSON.
+  // Its parser exception and raw response body aren't suitable for user-facing feedback.
+  if (error?.status === 'PARSING_ERROR') {
+    const { originalStatus } = error;
+    if (originalStatus === 401) {
+      return { detail: 'Your session may have expired. Sign in again and retry.' };
+    }
+    if (originalStatus === 403) {
+      return { detail: formatPermissionDenied() };
+    }
+    if (originalStatus === 413) {
+      return {
+        detail: 'The request exceeds the server size limit. Reduce the size and try again.',
+      };
+    }
+    if (originalStatus >= 500) {
+      return {
+        detail:
+          'The server is temporarily unavailable. Refresh and check whether your changes were saved before trying again.',
+      };
+    }
+    return {
+      detail:
+        'The server returned an unexpected response. Refresh and check whether your changes were saved before trying again.',
+    };
+  }
+
   error = normalizePermissionDeniedError(error);
   const isProblemBody =
     error &&

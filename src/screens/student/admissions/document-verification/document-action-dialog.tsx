@@ -95,9 +95,8 @@ export function DocumentActionDialog({
         {error && (
           <StudentFeedback
             notificationKey="STU-0306"
-            presentation="persistent"
+            presentation="toast"
             severity="error"
-            sx={{ mb: 2 }}
           >
             {error}
           </StudentFeedback>

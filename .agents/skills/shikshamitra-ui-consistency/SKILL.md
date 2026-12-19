@@ -32,6 +32,10 @@ skill; the wrapper workspace entry only routes here.
 6. Implement using shared components and theme tokens, then run the applicable checks in
    [shared rules](references/shared-rules.md). Report actual evidence and unresolved blockers.
 
+For API request failures, follow [feedback.md](references/feedback.md). The standard error toast
+owns overall request feedback, including document uploads and mutations in open dialogs.
+Retain field-level validation and explicit persistent prerequisites.
+
 ## Pattern routing
 
 | Surface | Read | Reference image / pending slot |

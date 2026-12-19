@@ -128,7 +128,7 @@ export function DocumentReviewDialog({
             {error && (
               <StudentFeedback
                 notificationKey="STU-0320"
-                presentation="persistent"
+                presentation="toast"
                 severity="error"
               >
                 {error}

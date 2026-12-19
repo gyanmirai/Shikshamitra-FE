@@ -3,6 +3,34 @@ import { test, expect } from '@playwright/test';
 
 // Real feature components and clients with an in-page synthetic transport. This proves UI and
 // request composition only, not authenticated backend document acceptance or upload persistence.
+test('recovers from an HTML response during document upload', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?uploadHtmlError');
+  await page.getByRole('button', { name: /upload document for address proof/i }).click();
+  const dialog = page.getByRole('dialog', { name: 'Upload Document', exact: true });
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: 'qa-address-proof.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.7'),
+  });
+  const submit = dialog.getByRole('button', { name: 'Upload Document', exact: true });
+  await submit.click();
+  const message =
+    'The server is temporarily unavailable. Refresh and check whether your changes were saved before trying again.';
+  await expect(page.getByText(message, { exact: true })).toBeVisible();
+  await expect(dialog.getByText(message, { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText(/SyntaxError|Unexpected token|<html/i)).toHaveCount(0);
+  await expect(dialog.getByText('qa-address-proof.pdf', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Uploaded files')).toHaveText('None');
+  await expect(submit).toBeEnabled();
+  const notice = page.locator('[data-sonner-toast]').filter({ hasText: message });
+  await notice.getByText('OK', { exact: true }).click();
+  await expect(notice).toBeHidden();
+  await submit.click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel('Uploaded files')).toHaveText('qa-address-proof.pdf');
+});
+
 test('shows a recorded physical copy in checklist and history across desktop and mobile', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?physicalReceipt');
@@ -11,8 +39,7 @@ test('shows a recorded physical copy in checklist and history across desktop and
   const actions = birth.getByRole('button', { name: 'More Actions For Birth certificate' });
   await expect(table.getByRole('columnheader', { name: 'Physical Copy' })).toBeVisible();
   await expect(birth.getByText('Not received', { exact: true })).toBeVisible();
-  await actions.press('Enter');
-  await page.getByRole('menuitem', { name: 'Mark physical copy received' }).click();
+  await birth.getByRole('button', { name: 'Mark physical copy received' }).click();
   const confirmation = page.getByRole('dialog', { name: 'Mark Physical Copy Received' });
   await confirmation.getByRole('button', { name: 'Mark received' }).click();
   await expect(birth.getByText('Received', { exact: true })).toBeVisible();
@@ -21,6 +48,7 @@ test('shows a recorded physical copy in checklist and history across desktop and
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(table.getByRole('columnheader', { name: 'Physical Copy' })).toHaveCount(0);
   await expect(birth.getByText('Received', { exact: true })).toBeVisible();
+  await expect(birth.getByRole('button', { name: 'Mark physical copy received' })).toHaveCount(0);
   await actions.click();
   await expect(page.getByRole('menuitem', { name: 'Mark physical copy received' })).toHaveCount(0);
   await page.getByRole('menuitem', { name: 'History' }).click();
@@ -87,7 +115,7 @@ for (const theme of ['light', 'dark']) {
       await preview.getByRole('button', { name: 'Reject', exact: true }).click();
       const rejection = page.getByRole('dialog', { name: 'Reject Document', exact: true });
       await expect(rejection.getByRole('textbox', { name: 'Rejection Reason' })).toBeVisible();
-      await rejection.getByRole('button', { name: 'Reject Document', exact: true }).click();
+      await rejection.getByRole('button', { name: 'Reject', exact: true }).click();
       await expect(rejection.getByText('Give a reason for this decision')).toBeVisible();
       if (viewport.width === 390 && theme === 'dark') {
         await page.screenshot({
@@ -134,7 +162,7 @@ test('rejects the pinned evidence with a trimmed reason', async ({ page }) => {
   await dialog
     .getByRole('textbox', { name: 'Rejection Reason' })
     .fill('  Provide a clearer scan  ');
-  await dialog.getByRole('button', { name: 'Reject Document', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Reject', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await expect(
     page.getByRole('dialog', { name: 'Birth certificate · Document Review' })

@@ -4,6 +4,7 @@ import { it, vi, expect, describe } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { setPermissions } from 'src/redux/auth/authSlice';
 import { act, screen, within, waitFor, fireEvent } from '@testing-library/react';
+import { expectStudentErrorToast } from 'src/test/student-toast-test-fixture';
 import {
   documentPath,
   documentSummary,
@@ -46,6 +47,30 @@ async function openReview() {
 }
 
 describe('document review commands', { timeout: 15000 }, () => {
+  it('shows approval request failures only as a toast and keeps the review open for retry', async () => {
+    const summary = reviewSummary();
+    let attempts = 0;
+    const message = 'Document review is temporarily unavailable. Try again.';
+    mswServer.use(
+      http.get(documentStagePath, () => HttpResponse.json(summary)),
+      http.post(`${documentPath}/evidence/evidence-1/review`, () => {
+        attempts += 1;
+        return attempts === 1
+          ? HttpResponse.json({ detail: message }, { status: 503 })
+          : HttpResponse.json(summary);
+      })
+    );
+    const dialog = await openReview();
+    const approve = dialog.getByRole('button', { name: 'Approve' });
+    await userEvent.click(approve);
+    await expectStudentErrorToast(message);
+    expect(dialog.queryByText(message)).not.toBeInTheDocument();
+    await waitFor(() => expect(approve).toBeEnabled());
+    await userEvent.click(approve);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(attempts).toBe(2);
+  });
+
   it('approves the pinned evidence with the existing concurrency contract and closes on success', async () => {
     const summary = reviewSummary();
     let submitted: unknown;
@@ -108,9 +133,9 @@ describe('document review commands', { timeout: 15000 }, () => {
       ' Replace blurred scan '
     );
     await userEvent.click(reject);
-    expect(
-      await dialog.findByText('The evidence changed. Reopen this document before reviewing it.')
-    ).toBeVisible();
+    const message = 'The evidence changed. Reopen this document before reviewing it.';
+    await expectStudentErrorToast(message);
+    expect(dialog.queryByText(message)).not.toBeInTheDocument();
     await waitFor(() => expect(reads).toBe(2));
     expect(dialog.getByRole('textbox', { name: 'Rejection Reason' })).toHaveValue(
       ' Replace blurred scan '
@@ -197,9 +222,9 @@ describe('document review commands', { timeout: 15000 }, () => {
       expect(screen.getByRole('button', { name: 'Refresh', hidden: true })).toBeEnabled()
     );
     await userEvent.click(dialog.getByRole('button', { name: 'Reject' }));
-    expect(
-      await dialog.findByText('Refresh the changed evidence before reviewing it.')
-    ).toBeVisible();
+    const message = 'Refresh the changed evidence before reviewing it.';
+    await expectStudentErrorToast(message);
+    expect(dialog.queryByText(message)).not.toBeInTheDocument();
     expect(submitted).toEqual({
       decision: 'rejected',
       concurrencyStamp: 'application-stamp',
@@ -262,11 +287,9 @@ describe('document review commands', { timeout: 15000 }, () => {
     });
     expect(dialog.getByRole('button', { name: 'Upload Document' })).toBeDisabled();
     fireEvent.submit(dialog.getByRole('button', { name: 'Upload Document' }).closest('form')!);
-    expect(
-      await dialog.findByText(
-        'This action is no longer available. Refresh the checklist before continuing.'
-      )
-    ).toBeVisible();
+    const message = 'This action is no longer available. Refresh the checklist before continuing.';
+    await expectStudentErrorToast(message);
+    expect(dialog.queryByText(message)).not.toBeInTheDocument();
     expect(dialog.getByText('birth.pdf')).toBeVisible();
     expect(uploads).toBe(0);
   });

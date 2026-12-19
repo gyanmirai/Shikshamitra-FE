@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
 import userEvent from '@testing-library/user-event';
 import { screen, within, waitFor, fireEvent } from '@testing-library/react';
+import { expectStudentErrorToast } from 'src/test/student-toast-test-fixture';
 import {
   documentSummary,
   documentStagePath,
@@ -43,9 +44,9 @@ it('keeps a selected file and notes when both upload and background checklist re
   });
   await userEvent.type(dialog.getByLabelText('Notes'), 'Keep this replacement');
   await userEvent.click(dialog.getByRole('button', { name: 'Upload Document' }));
-  expect(
-    await dialog.findByText('Document storage is temporarily unavailable. Try again.')
-  ).toBeInTheDocument();
+  const message = 'Document storage is temporarily unavailable. Try again.';
+  await expectStudentErrorToast(message);
+  expect(dialog.queryByText(message)).not.toBeInTheDocument();
   await waitFor(() => expect(reads).toBe(2));
   expect(dialog.getByRole('button', { name: 'Upload Document' })).toBeEnabled();
   expect(within(dialog.getByRole('button', { name: 'Upload Document' })).queryByRole('progressbar')).not.toBeInTheDocument();
