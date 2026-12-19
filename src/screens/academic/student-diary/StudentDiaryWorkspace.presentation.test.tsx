@@ -28,10 +28,12 @@ const fixture = vi.hoisted(() => {
 });
 
 vi.mock('react-redux', () => ({
+  useDispatch: () => vi.fn(),
   useSelector: (selector: (state: unknown) => unknown) =>
     selector({
       auth: { permissions: fixture.permissions },
       globalState: { currentYear: { id: 'year-1' } },
+      confirmPopup: { isChanges: false },
     }),
 }));
 
@@ -174,10 +176,30 @@ describe('Student Diary row actions and server pagination', () => {
   it('submits the replacement text when withdrawing a remark', async () => {
     fixture.access.currentData.canWithdraw = true;
     fixture.permissions.push({ name: `${academicPermissions.studentDiary}.Delete`, isGranted: true });
+    fixture.studentQuery.mockReturnValue({
+      currentData: { totalCount: 1, items: [{ id: 'student-1', name: 'Learner 1' }] },
+    });
+    fixture.remarkQuery.mockReturnValue({
+      currentData: {
+        totalCount: 1,
+        items: [
+          {
+            id: 'remark-1',
+            studentName: 'Learner 1',
+            title: 'Uniform reminder',
+            text: 'Fixture remark',
+            status: 'Acknowledged',
+            isSent: true,
+            isAcknowledged: true,
+            canWithdraw: true,
+          },
+        ],
+      },
+    });
     fixture.mutation[0].mockReturnValue({ unwrap: () => Promise.resolve({ id: 'remark-1' }) });
     renderWorkspace();
     fireEvent.click(screen.getByRole('button', { name: 'View history for Learner 1' }));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Withdraw remark for Learner 1' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Withdraw remark for Learner 1' }));
     expect(screen.getByRole('heading', { name: 'Withdraw and replace remark' })).toBeVisible();
     fireEvent.change(screen.getByRole('textbox', { name: 'Replacement remark' }), {
       target: { value: 'Corrected uniform remark.' },
@@ -251,5 +273,69 @@ describe('Student Diary row actions and server pagination', () => {
       expect.anything()
     );
     expect(history.getByRole('button', { name: 'Go to next page' })).toBeDisabled();
+  });
+
+  it('opens remark details by keyboard and keeps replacement identifiers out of view', () => {
+    fixture.studentQuery.mockReturnValue({
+      currentData: { totalCount: 1, items: [{ id: 'student-1', name: 'Learner 1' }] },
+    });
+    fixture.remarkQuery.mockReturnValue({
+      currentData: {
+        totalCount: 1,
+        items: [
+          {
+            id: 'remark-1',
+            title: 'Uniform reminder',
+            text: 'Fixture description',
+            incidentDate: '2026-12-18',
+            creationTime: '2026-12-19T10:00:00Z',
+            subjectName: null,
+            parentComment: null,
+            status: 'Withdrawn',
+            isSent: true,
+            isWithdrawn: true,
+            replacementRemarkId: 'internal-replacement-id',
+            timeline: [
+              {
+                time: '2026-12-19T11:00:00Z',
+                action: 'Withdrawn',
+                details: 'Replacement: internal-replacement-id',
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    renderWorkspace();
+    fireEvent.click(screen.getByRole('button', { name: 'View history for Learner 1' }));
+    const diary = screen.getByRole('dialog', { name: 'Student Diary' });
+    const history = within(diary);
+    expect(history.getByRole('button', { name: 'Close student diary' })).toBeVisible();
+    expect(history.getByRole('textbox', { name: 'Search remarks and comments' })).toBeVisible();
+    expect(history.getByRole('button', { name: 'Export page' })).toBeVisible();
+    expect(history.getByRole('columnheader', { name: 'Created' })).toBeVisible();
+    expect(history.getByText('18 Dec 2026')).toBeVisible();
+    expect(history.getByText('Class remark')).toBeVisible();
+    expect(history.getByText('No comment')).toBeVisible();
+    expect(history.getByText('Fixture description')).toBeVisible();
+
+    const row = history.getByRole('row', { name: 'View remark: Uniform reminder' });
+    row.focus();
+    expect(row).toHaveFocus();
+    fireEvent.keyDown(row, { key: 'Enter' });
+
+    const detail = within(screen.getByRole('dialog', { name: 'Uniform reminder' }));
+    expect(detail.getByRole('button', { name: 'Uniform reminder information' })).toBeVisible();
+    expect(detail.getByText('Remark Details')).toBeVisible();
+    expect(detail.getByText('Parent Follow-up')).toBeVisible();
+    expect(detail.getByText('Remark Activity')).toBeVisible();
+    expect(detail.getByText('Fixture description')).toBeVisible();
+    expect(detail.getByText('This remark was withdrawn and a replacement was posted.')).toBeVisible();
+    expect(detail.queryByText(/internal-replacement-id/)).toBeNull();
+
+    fireEvent.click(detail.getByRole('button', { name: 'Close remark details' }));
+    expect(screen.queryByRole('dialog', { name: 'Uniform reminder' })).toBeNull();
+    expect(row).toHaveFocus();
   });
 });
