@@ -67,7 +67,6 @@ const calculationModes = [
   },
 ];
 
-// One contained workspace owns the scroll body and its stable action footer.
 const settingsWorkspaceSx = {
   flex: '1 1 0%',
   maxHeight: '100%',

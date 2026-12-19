@@ -28,8 +28,6 @@ export function usePayrollPreviewLocation(month: string) {
   if (queryState.current.observed !== serializedParams) {
     const state = queryState.current;
     state.observed = serializedParams;
-    // Preserve later writes when Next acknowledges an intermediate navigation.
-    // A navigation we did not issue (including Back/Forward) is authoritative.
     if (!state.writes.has(serializedParams)) {
       state.pending = serializedParams;
       state.writes.clear();

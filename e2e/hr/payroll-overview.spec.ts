@@ -81,7 +81,6 @@ test('direct entry still shows saved staff when both register reads are slow', a
     await expect.poll(() => registerReads.length).toBe(2);
     await expect(register).toHaveAttribute('aria-busy', 'true');
     await expect(register.getByText(/Loading saved payroll/)).toHaveCount(0);
-    // Model a slow first visit without sleeping in the browser test.
     await page.clock.fastForward(7000);
     releaseOpening();
     await expect(register.getByText('Asha Rao')).toBeVisible();
@@ -125,7 +124,6 @@ test('full payroll is available while the first names request is still pending',
     await page.goto('/hr/payroll/run-payroll?month=2026-09');
     await openingRequested;
     const register = page.getByRole('region', { name: 'Payroll Register' });
-    // Leave the opening read blocked until the full register can be used.
     await expect(register.getByRole('button', { name: 'View', exact: true }).first())
       .toBeEnabled({ timeout: 4000 });
     await expect(register.getByText('Asha Rao')).toBeVisible();
@@ -918,7 +916,6 @@ test('routes section payroll for review and requires an HR override after return
   await expect(pendingLock.getByRole('textbox', { name: /Section review override reason/ })).toHaveAttribute('required');
   await expect(pendingLock.getByRole('button', { name: 'Lock reviewed payroll', exact: true })).toBeDisabled();
 
-  // A replacement preview still has the old section claim, but needs a fresh HR review.
   const registerUrl = '**/api/payroll/run/register?*';
   await page.route(registerUrl, async (route) => {
     if (new URL(route.request().url()).searchParams.get('rowsOnly') === 'true') {

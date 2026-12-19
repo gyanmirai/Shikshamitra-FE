@@ -65,7 +65,6 @@ export const hrOperationalTableApi = api.injectEndpoints({
         body,
         ...(body.table === 'hr-attendance-register' && { timeout: 30_000 }),
       }),
-      // Refresh against the owning mutations without invalidating unrelated module tables.
       providesTags: (_result, _error, { table }) => operationalTableTags(table),
     }),
   }),

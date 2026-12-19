@@ -7,8 +7,8 @@ import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
+import { useMemo, useState } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
-import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -53,7 +53,6 @@ const HrSetting = () => {
   const confirm = useBoolean();
   const [deleteInformation, setDeleteInformation] = useState<any>(null);
   const { confirmWithUndo } = useConfirmWithUndo();
-  // Fetch all student document types
   const [query, setQuery] = useState({
     sorting: '',
     skipCount: 0,
@@ -368,7 +367,6 @@ const DocumentForm = ({
           await createDocumentConfiguration({ academicYearId: currentYear?.id, body }).unwrap();
         }
       } catch {
-        // The mutation hook and HR recovery dialog report the failure. Keep this draft open.
         return;
       }
       shikshaMitraToast.success({
@@ -436,7 +434,7 @@ const DocumentForm = ({
                 value.map((option, index) => (
                   <Chip
                     label={option.label}
-                    {...getTagProps({ index })} // 🔥 This is required for delete (close) icon
+                    {...getTagProps({ index })}
                     key={index}
                     variant="soft"
                     size="small"
@@ -514,7 +512,6 @@ export const MultiDropdownListPopover = ({ data, count }: { data: any[]; count: 
           <Chip
             key={teacher.value}
             variant="soft"
-            // avatar={<Avatar sx={{ width: 24, height: 24 }}>{teacher.label.charAt(0)}</Avatar>}
             label={teacher.label}
             sx={{ mb: 1 }}
             size="small"

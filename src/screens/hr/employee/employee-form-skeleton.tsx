@@ -3,9 +3,6 @@
 import { alpha } from '@mui/material/styles';
 import { Box, Grid, Paper, Divider, Skeleton } from '@mui/material';
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 const FieldSkeleton = () => <Skeleton variant="rounded" height={40} width="100%" />;
 
@@ -47,33 +44,24 @@ const SectionSkeleton = ({
   </Paper>
 );
 
-// ---------------------------------------------------------------------------
-// Step 0 – Personal Information
-// ---------------------------------------------------------------------------
 export const PersonalInformationSkeleton = () => (
   <Box sx={{ p: 1, width: '100%' }}>
-    {/* Basic Details */}
     <SectionSkeleton title fields={0}>
-      {/* Avatar */}
       <Grid size={{ xs: 12, md: 3, lg: 2.3 }} sx={{ display: 'flex', justifyContent: 'center' }}>
         <Skeleton variant="circular" width={120} height={120} />
       </Grid>
-      {/* First row of text fields */}
       <Grid size={{ xs: 12, md: 9, lg: 9.5 }}>
         <Grid container spacing={3}>
-          {/* firstName, middleName, lastName, shortName */}
           {[...Array(4)].map((_, i) => (
             <Grid key={i} size={{ xs: 12, sm: 6, lg: 4 }}>
               <FieldSkeleton />
             </Grid>
           ))}
-          {/* dob, religion, castType, familyCast, maritalStatus, bloodGroup */}
           {[...Array(6)].map((_, i) => (
             <Grid key={i + 4} size={{ xs: 12, sm: 6, lg: 4 }}>
               <FieldSkeleton />
             </Grid>
           ))}
-          {/* gender radio row */}
           <Grid size={{ xs: 12, sm: 6 }}>
             <Skeleton variant="rounded" height={32} width="60%" />
           </Grid>
@@ -81,34 +69,24 @@ export const PersonalInformationSkeleton = () => (
       </Grid>
     </SectionSkeleton>
 
-    {/* Contact Information */}
     <SectionSkeleton fields={3} />
 
-    {/* Professional Details */}
     <SectionSkeleton fields={4} />
 
-    {/* Address Details */}
     <SectionSkeleton fields={7} />
   </Box>
 );
 
-// ---------------------------------------------------------------------------
-// Step 1 – Family Information
-// Repeat a 3-section (Father / Mother / Spouse) address block
-// ---------------------------------------------------------------------------
 const FamilySectionSkeleton = ({ label }: { label: string }) => (
   <SectionSkeleton title fields={0}>
-    {/* section heading */}
     <Grid size={{ xs: 12 }}>
       <Skeleton variant="text" width={120} height={24} />
     </Grid>
-    {/* name, occupation, contact */}
     {[...Array(3)].map((_, i) => (
       <Grid key={i} size={{ xs: 12, sm: 6, lg: 4 }}>
         <FieldSkeleton />
       </Grid>
     ))}
-    {/* address fields */}
     {[...Array(7)].map((_, i) => (
       <Grid key={i + 3} size={{ xs: 12, sm: 6, lg: 4 }}>
         <FieldSkeleton />
@@ -125,19 +103,14 @@ export const FamilyInformationSkeleton = () => (
   </Box>
 );
 
-// ---------------------------------------------------------------------------
-// Step 2 – Additional Details
-// ---------------------------------------------------------------------------
 export const AdditionalDetailsSkeleton = () => (
   <Box sx={{ p: 1, width: '100%' }}>
     <SectionSkeleton fields={0}>
-      {/* bplCardNo, personWithDisability, secondLanguage */}
       {[...Array(3)].map((_, i) => (
         <Grid key={i} size={{ xs: 12, sm: 6, lg: 4 }}>
           <FieldSkeleton />
         </Grid>
       ))}
-      {/* library / transport switches */}
       {[...Array(2)].map((_, i) => (
         <Grid key={i + 3} size={{ xs: 12, sm: 6, lg: 4 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -150,13 +123,9 @@ export const AdditionalDetailsSkeleton = () => (
   </Box>
 );
 
-// ---------------------------------------------------------------------------
-// Step 3 – Documents
-// ---------------------------------------------------------------------------
 export const DocumentsSkeleton = () => (
   <Box sx={{ p: 1, width: '100%' }}>
     <SectionSkeleton title fields={0}>
-      {/* upload area */}
       <Grid size={{ xs: 12 }}>
         <Skeleton
           variant="rounded"
@@ -168,7 +137,6 @@ export const DocumentsSkeleton = () => (
           }}
         />
       </Grid>
-      {/* document list placeholders */}
       {[...Array(3)].map((_, i) => (
         <Grid key={i} size={{ xs: 12, sm: 6, md: 4 }}>
           <Paper
@@ -195,9 +163,6 @@ export const DocumentsSkeleton = () => (
   </Box>
 );
 
-// ---------------------------------------------------------------------------
-// Step 4 – Work Experience
-// ---------------------------------------------------------------------------
 const WorkExperienceCardSkeleton = () => (
   <Paper
     elevation={0}
@@ -232,20 +197,14 @@ export const WorkExperienceSkeleton = () => (
   </Box>
 );
 
-// ---------------------------------------------------------------------------
-// Step 5 – Payroll
-// ---------------------------------------------------------------------------
 export const PayrollSkeleton = () => (
   <Box sx={{ p: 1, width: '100%' }}>
-    {/* Bank + Salary details */}
     <SectionSkeleton fields={0}>
-      {/* bankName, branchName, accountHolderName, accountNumber, ifscCode */}
       {[...Array(5)].map((_, i) => (
         <Grid key={i} size={{ xs: 12, sm: 4 }}>
           <FieldSkeleton />
         </Grid>
       ))}
-      {/* pfRule, epfNumber, uanNumber, punchId, totalWorkingHourPerMonth */}
       {[...Array(5)].map((_, i) => (
         <Grid key={i + 5} size={{ xs: 12, sm: 4 }}>
           <FieldSkeleton />
@@ -253,7 +212,6 @@ export const PayrollSkeleton = () => (
       ))}
     </SectionSkeleton>
 
-    {/* Earning components */}
     <Paper
       elevation={0}
       sx={{
@@ -272,7 +230,6 @@ export const PayrollSkeleton = () => (
       ))}
     </Paper>
 
-    {/* Deduction components */}
     <Paper
       elevation={0}
       sx={{
@@ -293,18 +250,12 @@ export const PayrollSkeleton = () => (
   </Box>
 );
 
-// ---------------------------------------------------------------------------
-// Step 6 – Assign Reporting Manager
-// ---------------------------------------------------------------------------
 export const ReportingManagerSkeleton = () => (
   <Box sx={{ p: 1, width: '100%' }}>
     <Skeleton variant="rounded" height={40} sx={{ maxWidth: 300 }} />
   </Box>
 );
 
-// ---------------------------------------------------------------------------
-// Step 7 – Academic Permission
-// ---------------------------------------------------------------------------
 const AcademicLevelSkeleton = ({ items }: { items: number }) => (
   <Box sx={{ mb: 1 }}>
     {[...Array(items)].map((_, i) => (
@@ -319,7 +270,6 @@ const AcademicLevelSkeleton = ({ items }: { items: number }) => (
 export const AcademicPermissionSkeleton = () => (
   <Box sx={{ p: 1, width: '100%' }}>
     <Grid container spacing={2}>
-      {/* Board / Medium / Stage / Standard / Division columns */}
       {['Board', 'Medium', 'Stage', 'Standard', 'Division'].map((label, colIdx) => (
         <Grid key={label} size={{ xs: 12, sm: 6, md: 4, lg: 2.4 }}>
           <Paper
@@ -341,9 +291,6 @@ export const AcademicPermissionSkeleton = () => (
   </Box>
 );
 
-// ---------------------------------------------------------------------------
-// Unified export – pick skeleton by step index
-// ---------------------------------------------------------------------------
 export const StepSkeleton = ({ step }: { step: number }) => {
   switch (step) {
     case 0:

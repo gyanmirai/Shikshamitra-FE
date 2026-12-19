@@ -38,7 +38,6 @@ export function useHrSetupEditorState(state: SetupEditorState) {
 
 export const useHrSetupEmbedded = () => Boolean(useContext(HrSetupEditorContext));
 
-// Embedded editors use the wizard's one scroll container and one dirty-state owner.
 export function SetupEditorBody({
   children,
   onSubmit,

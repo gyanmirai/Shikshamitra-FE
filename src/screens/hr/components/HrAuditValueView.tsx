@@ -2,7 +2,6 @@
 
 import type { HrAuditRenderValue } from 'src/utils/hr-audit-format';
 
-import React from 'react';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { toHrAuditRenderValue } from 'src/utils/hr-audit-format';

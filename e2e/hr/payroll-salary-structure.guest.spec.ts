@@ -17,7 +17,6 @@ test.describe('Payroll salary structure with the real local API', () => {
       expect(employeeId).toBeTruthy();
       const month = process.env.E2E_SALARY_MONTH || '2026-10';
       await page.setViewportSize({ width: 1440, height: 900 });
-      // Start as a returning user so the unrelated first-login tour does not cover salary controls.
       await page.addInitScript(() => localStorage.setItem('onboarding_completed', 'true'));
       await page.goto('/login', { waitUntil: 'domcontentloaded' });
       await page.getByLabel('School code').waitFor();
@@ -243,7 +242,6 @@ test.describe('Payroll salary structure with the real local API', () => {
       const monthPreview = await previewAfterMonthChange;
       expect(monthPreview.ok(), await monthPreview.text()).toBeTruthy();
       await expect(page.getByRole('button', { name: 'Save salary', exact: true })).toBeEnabled();
-      // The unsaved month change must be guarded, and monthly payroll must open that working month.
       const monthlyPayroll = page.getByRole('link', { name: /Manage one-time adjustments/ });
       await expect(monthlyPayroll).toHaveAttribute(
         'href',

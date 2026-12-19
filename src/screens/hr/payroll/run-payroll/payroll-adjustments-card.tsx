@@ -218,7 +218,6 @@ export function PayrollAdjustmentsCard({
                 allowNegative
                 valueIsNumericString
                 value={adjustmentDraft.amount}
-                // Preserve excess digits for validation instead of silently truncating pasted amounts.
                 isAllowed={() => true}
                 onValueChange={({ value }, { source }) => {
                   if (source === 'event')

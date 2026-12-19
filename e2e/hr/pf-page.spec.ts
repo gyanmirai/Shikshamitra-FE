@@ -37,7 +37,6 @@ test('creates and edits a rule while preserving decimal and zero values', async 
   await expect(edit).toHaveCount(0);
   await expect(page.getByRole('cell', { name: '13.25%', exact: true })).toBeVisible();
   await page.screenshot({ path: '.artifacts/pf-page/populated.png' });
-  // Permissions affect the header, empty-state action, coverage setup, and each row action.
   await page.goto('/?scenario=pf-view-only');
   await expect(
     page.getByRole('cell', { name: 'Standard Provident Fund', exact: true })

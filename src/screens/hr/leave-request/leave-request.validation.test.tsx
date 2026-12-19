@@ -5,7 +5,7 @@ import dayjs from 'dayjs';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
-import AddLeaveRequest from './leave-requst';
+import AddLeaveRequest from './leave-request-form';
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
@@ -118,8 +118,6 @@ vi.mock('@mui/x-date-pickers', () => ({
         data-disable-past={String(Boolean(disablePast))}
         onChange={(event) => {
           const candidate = event.target.value ? dayjs(event.target.value) : null;
-          // Model the calendar's selectable-date constraints rather than letting
-          // the test bypass a policy-derived minDate through a plain input.
           if (
             disabled ||
             (candidate && minDate && candidate.isBefore(minDate, 'day')) ||
@@ -306,7 +304,6 @@ describe('Leave request policy-aware validation', () => {
       isFetching: false,
     });
     render(<AddLeaveRequest mode="self" />);
-    // Paid is chosen before the candidate date, as it is in the real form.
     await fillRequest('2026-11-10');
     expect(screen.getByLabelText('Start Date *')).toHaveValue('2026-11-10');
     expect(screen.getByLabelText('Start Date *')).toHaveAttribute('data-disable-past', 'true');

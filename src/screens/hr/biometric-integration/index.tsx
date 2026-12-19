@@ -8,10 +8,10 @@ import dayjs from 'dayjs';
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { LoadingButton } from '@mui/lab';
+import { useMemo, useState } from 'react';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { hrPaths } from 'src/constants/hr-menus';
-import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useDispatch, useSelector } from 'react-redux';
@@ -185,12 +185,6 @@ const BiometricIntegrationScreen = () => {
 
       {importResults && (
         <Card sx={{ p: 2, mb: 1, display: 'flex', gap: 3, bgcolor: 'background.neutral' }}>
-          {/* <Box>
-            <Typography variant="overline" color="text.secondary">
-              Total Rows
-            </Typography>
-            <Typography variant="h6">{importResults.summary.totalRows}</Typography>
-          </Box> */}
           <Box>
             <Typography variant="overline" color="success.main">
               Valid Rows
@@ -300,7 +294,6 @@ const BiometricForm = ({
 
   return (
     <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
-      {/* // <form onSubmit={formik.handleSubmit}> */}
       <Box sx={{ p: 2 }}>
         <Stack spacing={3}>
           <ShakingTextField error={formik.touched.name && Boolean(formik.errors.name)}>
@@ -368,7 +361,6 @@ const BiometricForm = ({
             />
           </ShakingTextField>
         </Stack>
-        {/* </DialogScrollContent> */}
       </Box>
       <DialogActions>
         <Button
@@ -395,7 +387,6 @@ const BiometricForm = ({
           {editData ? 'Update' : 'Submit'}
         </Button>
       </DialogActions>
-      {/* // </form> */}
     </BackPopUpChecked>
   );
 };

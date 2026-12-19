@@ -141,7 +141,6 @@ vi.mock('./work-assignment-field', async (importOriginal) => {
       return (
         <>
           <p>Work assignment fixture</p>
-          {/* Also supports the confirmation owned by the pending shared assignment field. */}
           {confirmation && (
             <label htmlFor="fixture-assignment-confirmed">
               <input
@@ -314,7 +313,6 @@ const application: any = {
   },
 };
 const theme = createTheme(defaultSettings);
-// These integration cases exercise every workflow step and user interaction in one render.
 vi.setConfig({ testTimeout: 30_000 });
 afterAll(() => vi.resetConfig());
 

@@ -3,7 +3,6 @@
 import type { EditablePolicyStatus } from 'src/redux/hr/hr-policy-api';
 
 import dayjs from 'dayjs';
-import React from 'react';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { toDateOnly } from 'src/utils/date-only';
@@ -62,7 +61,6 @@ import {
 import type { HolidayReviewFilter } from '../types/hr-policy-workspace.types';
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
 
-// --- CalendarPolicyDrawer ------------------------------------------------------
 
 export function CalendarPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
   const {

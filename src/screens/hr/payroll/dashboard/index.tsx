@@ -4,8 +4,8 @@ import type { RootState } from 'src/redux/store';
 
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
+import { useMemo, useEffect } from 'react';
 import { Iconify } from 'src/components/iconify';
-import React, { useMemo, useEffect } from 'react';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import { PAYROLL_ISSUE_LABELS } from 'src/constants/payroll-issues';
 import { hasGrantedPermission, hasNavigationPermission } from 'src/utils/permissions';

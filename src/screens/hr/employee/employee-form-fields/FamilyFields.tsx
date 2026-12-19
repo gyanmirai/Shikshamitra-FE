@@ -547,9 +547,6 @@ function SpouseAddressComponent(props: any) {
   );
 }
 
-// ======================================
-// Family Information Component
-// ======================================
 const FamilyMemberSection = ({
   type,
   title,
@@ -592,7 +589,6 @@ const FamilyMemberSection = ({
         )
       }
     >
-      {/* Name Field */}
       <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
         <ShakingTextField
           error={formik.touched[`${type}Name`] && Boolean(formik.errors[`${type}Name`])}
@@ -618,7 +614,6 @@ const FamilyMemberSection = ({
         </ShakingTextField>
       </Grid>
 
-      {/* Occupation Field */}
       <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
         <TextField
           name={`${type}Occupation`}
@@ -639,7 +634,6 @@ const FamilyMemberSection = ({
         />
       </Grid>
 
-      {/* Contact Field */}
       <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
         <ShakingTextField
           error={formik.touched[`${type}ContactNo`] && Boolean(formik.errors[`${type}ContactNo`])}

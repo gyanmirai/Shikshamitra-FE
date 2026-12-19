@@ -1,6 +1,5 @@
-import React from 'react';
-import AttendancePoliciesWorkspace from 'src/screens/hr/policies/workspaces/AttendancePoliciesWorkspace';
+import HRPolicyWorkspace from 'src/screens/hr/policies/HRPolicyWorkspace';
 
-const AttendancePage = () => <AttendancePoliciesWorkspace />;
+const AttendancePage = () => <HRPolicyWorkspace focus="attendance" />;
 
 export default AttendancePage;

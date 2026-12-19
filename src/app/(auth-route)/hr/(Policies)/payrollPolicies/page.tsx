@@ -1,6 +1,5 @@
-import React from 'react';
-import PayrollPoliciesWorkspace from 'src/screens/hr/policies/workspaces/PayrollPoliciesWorkspace';
+import HRPolicyWorkspace from 'src/screens/hr/policies/HRPolicyWorkspace';
 
-const PayrollPage = () => <PayrollPoliciesWorkspace />;
+const PayrollPage = () => <HRPolicyWorkspace focus="payroll" />;
 
 export default PayrollPage;

@@ -7,7 +7,6 @@ export type OnboardingListContext = {
   status: string;
 };
 
-// The existing application service accepts Guid IDs. Reject path fragments before issuing a read.
 export const isEmployeeApplicationId = (id: string) =>
   /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(id);
 
@@ -39,7 +38,6 @@ export function onboardingFinalizeHref(applicationId: string, returnTo: string) 
   return `${hrPaths.employee.onboardingFinalize(applicationId)}?${new URLSearchParams({ returnTo })}`;
 }
 
-/** Only the owning onboarding screen and its known list/detail parameters may be a return target. */
 export function resolveOnboardingReturnHref(returnTo: string | null, origin: string) {
   try {
     if (!returnTo?.trim()) return hrPaths.employee.onboarding;

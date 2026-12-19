@@ -53,7 +53,6 @@ export function PrintAppraisal({ review }: { review: Detail }) {
     return null;
 
   function print() {
-    // Isolate the printable record from the dashboard, other reviews and navigation.
     const frame = document.createElement('iframe');
     frame.title = 'Printable evaluation';
     frame.style.cssText = 'position:fixed;width:0;height:0;border:0';

@@ -166,7 +166,6 @@ export const normalizeHrReportRequest = (request: HrReportRequest): HrReportRequ
   filters: request.filters ?? {},
 });
 
-// Operational salary-document adapter. The reporting workspace uses hrReportingWorkspaceApi.
 export const hrReportsApi = api.injectEndpoints({
   endpoints: (builder) => ({
     previewHrReport: builder.mutation<HrReportPreview, HrReportRequest>({

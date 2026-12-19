@@ -28,7 +28,7 @@ export const hrPaths = {
     iCard: '/hr/i-card',
     setting: {
       root: '/hr/setting',
-      documentTypes: '/hr/setting', // Note: Same path as root setting in original
+      documentTypes: '/hr/setting',
     },
   },
   payroll: {
@@ -46,7 +46,6 @@ export const hrPaths = {
       earningComponents: '/hr/payroll/setting/earning-component',
       deductionComponents: '/hr/payroll/setting/deduction-component',
       pfRule: '/hr/payroll/setting/pf',
-      // tds: '/hr/payroll/setting/tds',
       professionalTax: '/hr/payroll/setting/professional-tax',
       statutorySchemes: '/hr/payroll/setting/statutory-schemes',
       esiPolicies: '/hr/payroll/setting/statutory-schemes?view=policies',
@@ -309,13 +308,6 @@ const payrollSettingsMenuItems = [
     permissionName: hrPermissions.payroll.settings.statutorySchemes,
     icon: menuIconView('mdi:shield-check-outline'),
   },
-  // {
-  //   title: 'TDS',
-  //   path: hrPaths.payroll.settings.tds,
-  //   _action: 'payroll-setting-tds',
-  //   permissionName: hrPermissions.payroll.settings.tds,
-  //   icon: menuIconView('mdi:file-percent-outline'),
-  // },
 ];
 
 const hrModule = () => ({
@@ -425,7 +417,6 @@ const hrModule = () => ({
               permissionName: hrPermissions.payroll.generateSalarySlip,
               requiredAllPermissions: [payslipViewPermission],
               icon: menuIconView('mdi:file-document-multiple-outline'),
-              // The sidebar destinations share one existing permission editor entry.
               permissionChildren: [],
               children: [
                 {
@@ -472,7 +463,6 @@ const hrModule = () => ({
               ],
               visibilityPermissionName: hrPermissions.payroll.settings.root,
               icon: menuIconView('mdi:cog-outline'),
-              // Document settings reuse Payslips grants without duplicating the permission editor group.
               permissionChildren: payrollSettingsMenuItems,
               children: [
                 ...payrollSettingsMenuItems,
@@ -514,15 +504,6 @@ const hrModule = () => ({
               requiredAllPermissions: [`${hrPermissions.attendance.dashboard}.View`],
               icon: menuIconView('mdi:view-dashboard-outline'),
             },
-            // {
-            //   title: 'Import Attendance',
-            //   path: hrPaths.attendance.importAttendance,
-            //   _action: 'biometric-integration',
-            //   shortcutKey: 'Alt+H+A+1',
-            //   shortcutKeyName: 'Alt+H+A+1',
-            //   permissionName: hrPermissions.attendance.importAttendance,
-            //   icon: menuIconView('mdi:file-import-outline'),
-            // },
             {
               title: 'Device Integration',
               path: hrPaths.attendance.biometricAttendance,
@@ -532,15 +513,6 @@ const hrModule = () => ({
               permissionName: hrPermissions.attendance.biometricAttendance,
               icon: menuIconView('mdi:history'),
             },
-            // {
-            //   title: 'Leave Management',
-            //   path: hrPaths.attendance.leaveManagement,
-            //   _action: 'leave-requests-and-approvals',
-            //   shortcutKey: 'Alt+H+A+3',
-            //   shortcutKeyName: 'Alt+H+A+3',
-            //   permissionName: hrPermissions.attendance.leaveManagement,
-            //   icon: menuIconView('mdi:calendar-remove-outline'),
-            // },
             {
               title: 'Attendance Register',
               path: hrPaths.attendance.attendanceTracking,
@@ -715,15 +687,6 @@ const hrModule = () => ({
               permissionName: hrPermissions.policies.assignments,
               icon: menuIconView('mdi:account-switch-outline'),
             },
-            // {
-            //   title: 'Holiday Impact',
-            //   path: hrPaths.policies.holiday,
-            //   _action: 'hr-policies-holiday',
-            //   shortcutKey: 'Alt+H+Y+5',
-            //   shortcutKeyName: 'Alt+H+Y+5',
-            //   permissionName: hrPermissions.policies.holiday,
-            //   icon: menuIconView('mdi:calendar-search-outline'),
-            // },
           ],
         },
         {
@@ -752,14 +715,6 @@ const hrModule = () => ({
             },
           ],
         },
-        // {
-        //   title: 'Events & Holidays',
-        //   _action: 'events-holidays',
-        //   path: '/hr/events-holidays',
-        //   shortcutKey: 'Alt+H+V',
-        //   shortcutKeyName: 'Alt+H+V',
-        //   icon: menuIconView('mdi:calendar-star-outline'),
-        // },
         {
           title: 'Notification',
           path: hrPaths.notification,

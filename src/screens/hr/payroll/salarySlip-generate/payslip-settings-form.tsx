@@ -135,9 +135,7 @@ function SettingsForm({
       try {
         const saved = await save({ ...settings, idempotencyKey: request.current.key }).unwrap();
         baseline.current = saved;
-        // A refresh observed before this write was acknowledged cannot supersede it.
         observedInitial.current = latestInitial.current;
-        // The same protection applies if that already-started read arrives later.
         ignoredReadRequestId.current = latestReadRequestId.current;
         helpers.resetForm({ values: saved });
         request.current = null;

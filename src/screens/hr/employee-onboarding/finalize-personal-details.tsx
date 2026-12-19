@@ -243,7 +243,6 @@ export function FinalizePersonalDetails({ formik }: { formik: FormikProps<Finali
           </FormControl>
         </Grid>
       </SectionCard>
-      {/* ── Contact Information ── */}
       <SectionCard title="Contact Information">
         <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
           <ShakingTextField error={formik.touched.email && Boolean(formik.errors.email)}>

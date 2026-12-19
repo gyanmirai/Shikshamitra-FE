@@ -121,7 +121,8 @@ const matrix = columnInventory.map((item) => {
   const settlement = id === 'hr-leave-year-end-items';
   const register = id === 'payroll-monthly-workbench-table';
   const approval = id === 'payroll-approval-staff';
-  const limits = isPilot || issued || settlement || register;
+  const appraisals = id === 'hr-staff-appraisals';
+  const limits = appraisals || isPilot || issued || settlement || register;
   const props = isPilot ? pilot?.props : item.props;
   if (limits && (!enabled(props?.serverSidePagination) || !props.onServerPagination))
     issues.push(`${id}: missing server pagination`);
@@ -134,7 +135,15 @@ const matrix = columnInventory.map((item) => {
       !disabled(props?.isFilter))
   )
     issues.push(`${id}: unexpected page criteria, review the source contract`);
-  if ((settlement || register) && (!enabled(props.serverSideSort) || !props.onServerSort))
+  if (
+    appraisals &&
+    (!enabled(props.serverSideFilter) || !props.onServerFilter || disabled(props.isFilter))
+  )
+    issues.push(`${id}: missing server filters`);
+  if (
+    (appraisals || settlement || register) &&
+    (!enabled(props.serverSideSort) || !props.onServerSort)
+  )
     issues.push(`${id}: missing server sort`);
   if (register && !props.onServerFilter) issues.push(`${id}: missing server filter`);
   if (isPilot && props?.showExport !== '{false}')
@@ -206,7 +215,7 @@ const matrix = columnInventory.map((item) => {
       sort:
         isPilot || issued || ((register || settlement) && column.isSort === false)
           ? false
-          : source || settlement
+          : source || settlement || appraisals
             ? 'global before pagination'
             : 'complete local population',
       filter:

@@ -1,4 +1,4 @@
-import WorkExperiences from '../work-experiance';
+import WorkExperiences from '../work-experience';
 
 import type { FieldsType } from './types';
 

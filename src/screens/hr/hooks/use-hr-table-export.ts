@@ -1,9 +1,8 @@
-import { reportTableCriteria } from 'src/screens/hr/reports/report-table-query';
 /* eslint-disable no-await-in-loop */
-// Poll each export sequentially so a stale response cannot finish a newer request.
 import type { TableExportRequest } from 'src/components/customizabaleTable/types';
 
 import { useRef, useEffect, useCallback } from 'react';
+import { reportTableCriteria } from 'src/screens/hr/reports/report-table-query';
 import { extractTextFromReactNode } from 'src/components/customizabaleTable/utils';
 import {
   useCreateHrTableExportMutation,
@@ -21,9 +20,28 @@ export function downloadTableBlob(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(href), 0);
 }
 
-export function useHrTableExport(table: string, query: Record<string, unknown>) {
-  const currentQuery = useRef(query);
-  currentQuery.current = query;
+const searchInCriteria = new Set([
+  'hr-shifts',
+  'hr-professional-tax',
+  'hr-attendance-import-rows',
+  'hr-salary-documents',
+]);
+
+export const isReportPending = ({ status }: { status: string }) =>
+  status === 'Queued' || status === 'Running';
+
+export const reportPollInterval = 2000;
+
+type ExportJob = { id: string; status: string };
+type ExportOptions<T extends ExportJob> = {
+  signal?: AbortSignal;
+  read: (id: string) => Promise<T>;
+  cancel: (id: string) => { unwrap: () => Promise<void> };
+  timeout: string;
+  failure: (job: T) => string;
+};
+
+export function useExportJob() {
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -31,6 +49,45 @@ export function useHrTableExport(table: string, query: Record<string, unknown>) 
       mounted.current = false;
     };
   }, []);
+  const active = useCallback((signal?: AbortSignal) => mounted.current && !signal?.aborted, []);
+  const waitForJob = useCallback(
+    async <T extends ExportJob>(
+      initial: T,
+      { signal, read, cancel, timeout, failure }: ExportOptions<T>
+    ) => {
+      if (signal?.aborted) {
+        await cancel(initial.id).unwrap();
+        return undefined;
+      }
+      const abort = () => {
+        cancel(initial.id);
+      };
+      signal?.addEventListener('abort', abort, { once: true });
+      try {
+        let job = initial;
+        const deadline = Date.now() + 10 * 60_000;
+        while (isReportPending(job)) {
+          if (!active(signal)) return undefined;
+          if (Date.now() > deadline) throw new Error(timeout);
+          await new Promise((resolve) => setTimeout(resolve, reportPollInterval));
+          if (!active(signal)) return undefined;
+          job = await read(job.id);
+        }
+        if (job.status !== 'Completed') throw new Error(failure(job));
+        return active(signal) ? job : undefined;
+      } finally {
+        signal?.removeEventListener('abort', abort);
+      }
+    },
+    [active]
+  );
+  return { active, waitForJob };
+}
+
+export function useHrTableExport(table: string, query: Record<string, unknown>) {
+  const currentQuery = useRef(query);
+  currentQuery.current = query;
+  const { active, waitForJob } = useExportJob();
   const [create] = useCreateHrTableExportMutation();
   const [status] = useLazyHrTableExportStatusQuery();
   const [download] = useDownloadHrTableExportMutation();
@@ -46,14 +103,7 @@ export function useHrTableExport(table: string, query: Record<string, unknown>) 
         captured.criteria = reportTableCriteria(searchTerm, filters, sorts);
       else {
         const criteria = reportTableCriteria(
-          [
-            'hr-shifts',
-            'hr-professional-tax',
-            'hr-attendance-import-rows',
-            'hr-salary-documents',
-          ].includes(table)
-            ? searchTerm
-            : '',
+          searchInCriteria.has(table) ? searchTerm : '',
           filters,
           sorts
         );
@@ -61,7 +111,7 @@ export function useHrTableExport(table: string, query: Record<string, unknown>) 
           captured.criteria = criteria;
         if (searchTerm || Object.hasOwn(captured, 'search')) captured.search = searchTerm;
       }
-      let job = await create({
+      const job = await create({
         table,
         query: captured,
         format,
@@ -70,39 +120,23 @@ export function useHrTableExport(table: string, query: Record<string, unknown>) 
           label: extractTextFromReactNode(column.label) || column.id,
         })),
       }).unwrap();
-      const cancelJob = () => {
-        cancel(job.id);
-      };
-      signal?.addEventListener('abort', cancelJob, { once: true });
-      try {
-        if (signal?.aborted) {
-          await cancel(job.id).unwrap();
-          return;
-        }
-        const deadline = Date.now() + 10 * 60_000;
-        while (job.status === 'Queued' || job.status === 'Running') {
-          if (!mounted.current || signal?.aborted) return;
-          if (Date.now() > deadline)
-            throw new Error(
-              'Export is taking longer than expected. Narrow the filters and try again.'
-            );
-          await new Promise((resolve) => setTimeout(resolve, 2000));
-          job = await status(job.id, false).unwrap();
-        }
-        if (job.status !== 'Completed')
-          throw new Error(job.error || 'The table export was cancelled. Export again when ready.');
-        if (mounted.current && !signal?.aborted) {
-          const blob = await download(job.id).unwrap();
-          if (mounted.current && !signal?.aborted)
-            downloadTableBlob(
-              blob,
-              `${(job.name || table).replace(/[<>:"/\\|?*]+/g, '-')}.${format === 'excel' ? 'xlsx' : 'pdf'}`
-            );
-        }
-      } finally {
-        signal?.removeEventListener('abort', cancelJob);
+      const result = await waitForJob(job, {
+        signal,
+        read: (id) => status(id, false).unwrap(),
+        cancel,
+        timeout: 'Export is taking longer than expected. Narrow the filters and try again.',
+        failure: (failed) =>
+          failed.error || 'The table export was cancelled. Export again when ready.',
+      });
+      if (result) {
+        const blob = await download(result.id).unwrap();
+        if (active(signal))
+          downloadTableBlob(
+            blob,
+            `${(result.name || table).replace(/[<>:"/\\|?*]+/g, '-')}.${format === 'excel' ? 'xlsx' : 'pdf'}`
+          );
       }
     },
-    [table, create, status, download, cancel]
+    [table, create, status, download, cancel, active, waitForJob]
   );
 }

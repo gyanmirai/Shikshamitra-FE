@@ -2,7 +2,7 @@
 
 import type { EditablePolicyStatus } from 'src/redux/hr/hr-policy-api';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import {
@@ -104,7 +104,6 @@ function buildAttendanceSummary(form: HRPolicyWorkspaceContext['attendanceForm']
   return summary;
 }
 
-// --- AttendancePolicyDrawer ----------------------------------------------------
 
 export function AttendancePolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
   const [resetOpen, setResetOpen] = useState(false);

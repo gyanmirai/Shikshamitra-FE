@@ -41,7 +41,6 @@ type SalaryDraft = {
 
 export const monthlyPayload = (month: string) => `${month}-01T00:00:00.000Z`;
 
-// The dirty guard tracks draft choices even when payroll omits them from the wire payload.
 export function buildSalaryDraft({
   templateChangeAccepted,
   statutoryDraft,
@@ -87,7 +86,6 @@ export function buildSalaryDraft({
     overrides: customizing ? overrides : [],
     customizationReason: customizing ? customizationReason.trim() : '',
   });
-  // Keep preview, revision save and onboarding on the same salary inputs.
   const salaryInputs = {
     salaryBasis,
     monthlyAmount,

@@ -175,7 +175,6 @@ export function usePayrollLock({
     }
     if (!inScope()) return;
     if (result) finishLock(result);
-    // Receipt lookup is read-only, even if a committed lock is discovered.
     const refreshed = await refreshStatus();
     if (missing && refreshed && inScope()) setCheckedMissing(request.operationId);
   };

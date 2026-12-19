@@ -18,8 +18,6 @@ export function HrRecoveryProvider({ children }: { children: React.ReactNode }) 
   const scope = hrRecoveryScope(auth);
   const pathname = usePathname();
   const params = useSearchParams();
-  // Match the request's actual location, including encoded searches. Re-serializing
-  // searchParams can turn %20 into + and incorrectly hide an error on this page.
   const route =
     typeof window === 'undefined'
       ? pathname + (params.toString() ? `?${params}` : '')

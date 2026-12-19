@@ -35,7 +35,6 @@ import {
 
 import type { PolicyOperationState } from '../types/hr-policy-workspace.types';
 
-// --- HolidayMetricCard --------------------------------------------------------
 
 /**
  * Memoization Justification:
@@ -66,14 +65,7 @@ export const HolidayMetricCard = React.memo(
   )
 );
 
-// --- StatusChip ---------------------------------------------------------------
 
-/**
- * Memoization Justification:
- * Rendered once per row in policy tables with potentially 200+ rows. React.memo
- * ensures the chip does not re-render when table-level state (sort, page) changes
- * but row data remains the same.
- */
 export const StatusChip = React.memo(
   ({ status, isDefault }: { status: string; isDefault?: boolean }) => (
     <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap">
@@ -87,7 +79,6 @@ export const StatusChip = React.memo(
   )
 );
 
-// --- EmptyRows ----------------------------------------------------------------
 
 export function EmptyRows({ message, colSpan }: { message: string; colSpan: number }) {
   return (
@@ -101,7 +92,6 @@ export function EmptyRows({ message, colSpan }: { message: string; colSpan: numb
   );
 }
 
-// --- PolicyName ---------------------------------------------------------------
 
 export function PolicyName({
   id,
@@ -114,7 +104,6 @@ export function PolicyName({
   return <>{items.find((item) => item.id === id)?.name || 'Unknown policy'}</>;
 }
 
-// --- InfoTooltipIcon ----------------------------------------------------------
 
 export function InfoTooltipIcon({ title, label }: { title: string; label?: string }) {
   return (
@@ -131,7 +120,6 @@ export function InfoTooltipIcon({ title, label }: { title: string; label?: strin
   );
 }
 
-// --- DrawerHeader -------------------------------------------------------------
 
 export function DrawerHeader({
   title,
@@ -184,7 +172,6 @@ export function DrawerHeader({
   );
 }
 
-// --- PolicyOperationOverlay ---------------------------------------------------
 
 export function PolicyOperationOverlay({ operation }: { operation: PolicyOperationState }) {
   if (!operation) return null;
@@ -227,7 +214,6 @@ export function PolicyOperationOverlay({ operation }: { operation: PolicyOperati
   );
 }
 
-// --- PolicyDrawerLayout -------------------------------------------------------
 
 export function PolicyDrawerLayout({
   title,
@@ -242,7 +228,6 @@ export function PolicyDrawerLayout({
   children,
 }: {
   title: string;
-  /** Shown as an info tooltip icon next to the drawer title. */
   helpText?: string;
   error?: string;
   onClose: () => void;
@@ -329,7 +314,6 @@ export function PolicyDrawerLayout({
   );
 }
 
-// --- PolicySection ------------------------------------------------------------
 
 export function PolicySection({
   title,
@@ -375,7 +359,6 @@ export function PolicySection({
   );
 }
 
-// --- DrawerFormGrid -----------------------------------------------------------
 
 export function DrawerFormGrid({
   children,
@@ -406,7 +389,6 @@ export function DrawerFormGrid({
   );
 }
 
-// --- FieldLabel ---------------------------------------------------------------
 
 export function FieldLabel({ label, help }: { label: React.ReactNode; help?: string }) {
   return (
@@ -417,7 +399,6 @@ export function FieldLabel({ label, help }: { label: React.ReactNode; help?: str
   );
 }
 
-// --- DrawerField --------------------------------------------------------------
 
 export function DrawerField({
   label,
@@ -485,7 +466,6 @@ export function DrawerField({
   );
 }
 
-// --- DrawerSelectField --------------------------------------------------------
 
 export function DrawerSelectField({
   label,
@@ -520,7 +500,6 @@ export function DrawerSelectField({
   );
 }
 
-// --- DrawerSwitchField --------------------------------------------------------
 
 export function DrawerSwitchField({
   label,
@@ -561,9 +540,7 @@ export function DrawerSwitchField({
   );
 }
 
-// --- SectionTable -------------------------------------------------------------
 
-/** Existing read-only section composition, rendered by the shared table. */
 export function SectionTable({
   children,
   columns,
@@ -658,7 +635,6 @@ export function SectionTable({
   );
 }
 
-// --- DrawerTitle (for dialogs) -------------------------------------------------
 
 export function DrawerDialogTitle({
   children,
@@ -678,5 +654,36 @@ export function DrawerDialogTitle({
         <Iconify icon="mdi:close" />
       </IconButton>
     </DialogTitle>
+  );
+}
+
+export function ArchiveToggle({
+  current,
+  onCurrent,
+  onArchived,
+}: {
+  current: boolean;
+  onCurrent: () => void;
+  onArchived: () => void;
+}) {
+  return (
+    <Stack direction="row" spacing={1}>
+      <Button
+        size="small"
+        aria-pressed={current}
+        variant={current ? 'contained' : 'outlined'}
+        onClick={onCurrent}
+      >
+        Current
+      </Button>
+      <Button
+        size="small"
+        aria-pressed={!current}
+        variant={!current ? 'contained' : 'outlined'}
+        onClick={onArchived}
+      >
+        Archived
+      </Button>
+    </Stack>
   );
 }

@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import dayjs from 'dayjs';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
@@ -27,7 +26,6 @@ import { toLabel, formatDate } from '../hr-policy-workspace-utils';
 
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
 
-// --- HolidayImpactTab ----------------------------------------------------------
 
 export function HolidayImpactTab({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
   const {

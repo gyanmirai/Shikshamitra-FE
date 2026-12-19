@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { Box, Stack, Drawer, Divider, Typography } from '@mui/material';
 
 import { getLeavePolicyTitle } from '../leave-policy-workspace-utils';

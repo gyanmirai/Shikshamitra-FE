@@ -1,19 +1,11 @@
 'use client';
 
-/**
- * HRPolicyWorkspace - Thin orchestrator.
- *
- * Data state, queries, and mutations are encapsulated in `useHRPolicyWorkspace`.
- * Each tab and drawer is a dedicated component importing from this hook's context type.
- *
- * The workspace registers drawer drafts with the shared navigation guard.
- */
 
 import type { RootState } from 'src/redux/store';
 
 import { useRouter } from 'src/routes/hooks';
+import { useRef, useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import React, { useRef, useState, useEffect } from 'react';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { hasNavigationPermission } from 'src/utils/permissions';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
@@ -91,7 +83,6 @@ export default function HRPolicyWorkspace({ focus }: HRPolicyWorkspaceProps) {
   };
   const drawerContext = { ...ctx, closeDrawer: requestClose };
 
-  // Register drafts with the existing tab, link, refresh and browser-back guards.
   useEffect(() => {
     if (!ctx.drawer || ctx.drawer.mode === 'view') {
       setDiscardOpen(false);
@@ -177,12 +168,10 @@ export default function HRPolicyWorkspace({ focus }: HRPolicyWorkspaceProps) {
             ))
         : null}
 
-      {/* Tab content */}
       <Box
         sx={{
           display: 'flex',
           flex: { xs: '1 0 auto', sm: 1 },
-          // Keep records and the table footer reachable below contextual warnings on mobile.
           minHeight: { xs: 420, sm: 0 },
           minWidth: 0,
           overflow: 'hidden',
@@ -208,7 +197,6 @@ export default function HRPolicyWorkspace({ focus }: HRPolicyWorkspaceProps) {
         {tab === 'assignments' ? <AssignmentsTab ctx={ctx} /> : null}
       </Box>
 
-      {/* Drawers */}
       <Drawer
         anchor="right"
         open={Boolean(drawer)}
@@ -250,13 +238,11 @@ export default function HRPolicyWorkspace({ focus }: HRPolicyWorkspaceProps) {
         }
       />
 
-      {/* Dialogs and overlay drawers */}
       <ManualHolidayDialog ctx={ctx} />
       <PolicyImpactDrawer ctx={ctx} />
       <PolicyAuditDrawer ctx={ctx} />
       <PolicyVersionDrawer ctx={ctx} />
 
-      {/* Global operation spinner - excludes impact preview (shown in its own drawer) */}
       <PolicyOperationOverlay
         operation={activePolicyOperation?.key === 'preview-impact' ? null : activePolicyOperation}
       />

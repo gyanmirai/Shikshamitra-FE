@@ -1,4 +1,3 @@
-import type { LabelColor } from 'src/components/label';
 
 import { useState, useEffect } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
@@ -10,11 +9,11 @@ import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { DocumentStatusOptions } from 'src/enums/document-statusType';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
-import { DocumentType, DocumentFileType, convertFileAcceptType } from 'src/enums/documnet-type';
-import { DocumentStatusOptions, DocumentStatusTypeColors } from 'src/enums/document-statusType';
 import { Box, Tooltip, Skeleton, IconButton, Typography } from '@mui/material';
+import { DocumentType, DocumentFileType, convertFileAcceptType } from 'src/enums/documnet-type';
 import {
   useUploadDocumentsMutation,
   useGetEmployeeDocumentByIdQuery,
@@ -32,7 +31,6 @@ interface ViewDocumentsProps {
 const ViewDocuments = ({ employeeId, docId, fileName }: ViewDocumentsProps) => {
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
 
-  // API now returns a Blob directly (responseHandler: blob)
   const { data: blob, isLoading } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetEmployeeDocumentByIdQuery,
@@ -69,7 +67,6 @@ const ViewDocuments = ({ employeeId, docId, fileName }: ViewDocumentsProps) => {
       ) : !objectUrl ? (
         <Typography color="text.secondary">Unable to load document</Typography>
       ) : isPdf ? (
-        // PDF — render inside iframe
         <Box
           component="iframe"
           src={objectUrl}
@@ -77,7 +74,6 @@ const ViewDocuments = ({ employeeId, docId, fileName }: ViewDocumentsProps) => {
           title={fileName || 'Staff Document'}
         />
       ) : (
-        // Image (jpeg, png, etc.) — render as <img>
         <Box
           component="img"
           src={objectUrl}
@@ -98,12 +94,9 @@ export const RenderDocuments = ({ employeeId }: RenderDocumentsProps) => {
   const [docId, setDocId] = useState<null | string>(null);
   const [viewFileName, setViewFileName] = useState<string>('');
 
-  // Track which rows are currently uploading
   const [uploadingRows, setUploadingRows] = useState<Record<string, boolean>>({});
-  // Track which rows are currently downloading
   const [downloadingRows, setDownloadingRows] = useState<Record<string, boolean>>({});
 
-  // Lazy query — fires only when download button is clicked
   const [fetchDocument] = useLazyGetEmployeeDocumentByIdQuery();
 
   const [uploadDocument] = useQueryAndMutation({
@@ -228,10 +221,6 @@ export const RenderDocuments = ({ employeeId }: RenderDocumentsProps) => {
             enumOptions: DocumentStatusOptions,
             filterType: 'enum',
             render(value, row) {
-              // eslint-disable-next-line @typescript-eslint/no-unused-vars
-              const color = DocumentStatusTypeColors[
-                row.statusVal as keyof typeof DocumentStatusTypeColors
-              ] as LabelColor;
               const isUploaded = row.statusVal === 'Uploaded';
               return (
                 <Tooltip title={row.statusVal}>
@@ -370,7 +359,6 @@ export const RenderDocuments = ({ employeeId }: RenderDocumentsProps) => {
                             employeeId,
                             documentId,
                           }).unwrap();
-                          // Create a temporary URL and trigger browser download
                           const url = URL.createObjectURL(blob);
                           const a = document.createElement('a');
                           a.href = url;

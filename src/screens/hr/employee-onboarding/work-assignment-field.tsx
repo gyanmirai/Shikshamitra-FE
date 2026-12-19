@@ -96,7 +96,6 @@ export function WorkAssignmentField({
   const unavailable = loaded && value.organizationIds.some((id) => !availableIds.includes(id));
   const selectionError = workAssignmentSelectionError(value, availableIds);
   const error = specific && touched && loaded && Boolean(selectionError);
-  // The current year cannot supply the display name of a different saved year.
   const yearName =
     value.academicYearName ||
     (yearId && yearId === currentYear?.id ? currentYear.name : undefined) ||

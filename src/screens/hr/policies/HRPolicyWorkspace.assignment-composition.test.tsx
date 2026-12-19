@@ -49,8 +49,6 @@ const conflict = {
   priority: 200,
 };
 
-// Only transport/state is substituted. The workspace, drawers, field wrappers,
-// autocomplete, segmented date fields and confirmation dialogs are production components.
 function useFixtureWorkspace() {
   const [drawer, setDrawer] = React.useState<any>({ kind: 'assignment', mode: 'create' });
   const [assignmentForm, setAssignmentForm] = React.useState({

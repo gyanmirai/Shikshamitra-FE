@@ -1,4 +1,3 @@
-// Local read-only fixture transport for the actual full-result export hook.
 const trigger = (url: string, init?: RequestInit, blob = false) => ({
   unwrap: async () => {
     const response = await fetch(url, init);

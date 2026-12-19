@@ -30,10 +30,7 @@ type PersonalInfoUpdatePayloadOptions = {
   initialValues?: Record<string, any>;
 };
 
-export function buildProfilePersonalInfoUpdatePayload(
-  values: any,
-  options: PersonalInfoUpdatePayloadOptions = {}
-): Record<string, any> {
+function personalInfo(values: Record<string, any>, religion: unknown) {
   const body: Record<string, any> = {
     lastName: values.lastName,
     firstName: values.firstName,
@@ -43,13 +40,12 @@ export function buildProfilePersonalInfoUpdatePayload(
     familyCaste: values.familyCast,
     casteType: values.castType,
     gender: values.gender,
-    religion: normalizeEnumLabel(ReligionType, values.religion),
+    religion,
     maritalStatus: values.maritalStatus,
     bloodGroup: values.bloodGroup,
     mobileNo: toRawMobile(values.mobileNo),
     email: values.email,
     department: values.department,
-    ...getPersonalInfoSupplementaryFields(values),
     doj: dateConvertor(values.dateOfJoining.format(dateFormat)),
     isTeaching: values.employeeGroup === 0,
     roleId: values.role,
@@ -67,6 +63,57 @@ export function buildProfilePersonalInfoUpdatePayload(
   if (values.addressLine3) {
     body.address3 = values.addressLine3;
   }
+  return body;
+}
+
+export function buildPersonalInfoCreatePayload(values: Record<string, any>) {
+  return {
+    ...personalInfo(values, ReligionType[values.religion]),
+    initialWorkShiftAssignment: {
+      workShiftId: values.shift,
+      effectiveFrom: values.shiftEffectiveFrom,
+    },
+    adharNo: values.adharNo || '',
+    panNo: (values.panNo || '').toUpperCase(),
+  };
+}
+
+export function buildFamilyInfoRequest(values: Record<string, any>, employeeId: string) {
+  function member(key: 'father' | 'mother' | 'spouse') {
+    const country = values[`${key}Country`];
+    const state = values[`${key}State`];
+    return {
+      name: values[`${key}Name`],
+      occupation: values[`${key}Occupation`],
+      mobileNo: toRawMobile(values[`${key}ContactNo`]) || null,
+      address1: values[`${key}Address1`],
+      address2: values[`${key}Address2`],
+      address3: values[`${key}Address3`],
+      country: { name: country?.name, isoCode: country?.isoCode },
+      state: { name: state?.name, isoCode: state?.isoCode },
+      city: values[`${key}City`]?.name,
+      pincode: String(values[`${key}PinCode`]),
+    };
+  }
+  return {
+    employeeId,
+    body: {
+      id: employeeId,
+      fatherDetails: member('father'),
+      motherDetails: member('mother'),
+      spouseDetails: member('spouse'),
+    },
+  };
+}
+
+export function buildProfilePersonalInfoUpdatePayload(
+  values: any,
+  options: PersonalInfoUpdatePayloadOptions = {}
+): Record<string, any> {
+  const body: Record<string, any> = {
+    ...personalInfo(values, normalizeEnumLabel(ReligionType, values.religion)),
+    ...getPersonalInfoSupplementaryFields(values),
+  };
   const initialValues = options.initialValues ?? values;
   const originalPanNo = initialValues.initialPanNo ?? initialValues.panNo;
   const originalAdharNo = initialValues.initialAdharNo ?? initialValues.adharNo;

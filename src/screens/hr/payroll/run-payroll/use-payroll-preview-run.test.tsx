@@ -353,7 +353,6 @@ describe('background payroll preview', () => {
     act(() => result.current.updateQuery({ search: 'Admin', page: 0 }));
     let last = new URL(mocks.replace.mock.calls.at(-1)![0], 'http://localhost');
     expect(last.searchParams.get('previewRunId')).toBe('run-1');
-    // The router can acknowledge the earlier refresh before the search navigation.
     mocks.params = new URLSearchParams('month=2026-08&previewRunId=run-1');
     rerender();
     act(() => result.current.updateQuery({ pageSize: 50 }));
@@ -769,7 +768,6 @@ describe('background payroll preview', () => {
   });
 });
 
-// This screen test isolates its owning reader; typed criteria transport is covered by the adapter suite.
 vi.mock('src/redux/hr/hrOperationalTableApi', () => ({
   useHrOperationalTableQuery: () => ({
     currentData: undefined,

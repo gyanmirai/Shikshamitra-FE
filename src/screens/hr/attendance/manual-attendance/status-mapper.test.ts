@@ -22,54 +22,32 @@ import {
 } from 'src/screens/hr/attendance/manual-attendance/status-mapper';
 
 describe('manual attendance status mapper', () => {
-  it('keeps actions disabled while a newly selected date has no current response', () => {
-    expect(
-      canMutateManualAttendanceDay({
-        hasDate: true,
-        hasCurrentData: true,
-        isLoading: false,
-        isFetching: false,
-        isError: false,
-      })
-    ).toBe(true);
+  it.each([
+    { hasCurrentData: true, isFetching: false, allowed: true },
+    { hasCurrentData: false, isFetching: true, allowed: false },
+  ])(
+    'gates actions when current date data is available: $hasCurrentData',
+    ({ hasCurrentData, isFetching, allowed }) => {
+      expect(
+        canMutateManualAttendanceDay({
+          hasDate: true,
+          hasCurrentData,
+          isLoading: false,
+          isFetching,
+          isError: false,
+        })
+      ).toBe(allowed);
+    }
+  );
 
-    // A cached response may still exist in `data`, but date B is not actionable until
-    // RTK Query exposes B through `currentData`.
-    expect(
-      canMutateManualAttendanceDay({
-        hasDate: true,
-        hasCurrentData: false,
-        isLoading: false,
-        isFetching: true,
-        isError: false,
-      })
-    ).toBe(false);
-
-    expect(
-      canMutateManualAttendanceDay({
-        hasDate: true,
-        hasCurrentData: true,
-        isLoading: false,
-        isFetching: false,
-        isError: false,
-      })
-    ).toBe(true);
-  });
-
-  it('maps numeric API statuses to UI statuses', () => {
-    expect(mapTakeAttendanceStatusToUi(TAKE_ATTENDANCE_STATUS.Present)).toBe(
-      MANUAL_ATTENDANCE_UI_STATUS.Present
-    );
-    expect(mapTakeAttendanceStatusToUi(TAKE_ATTENDANCE_STATUS.HalfDay)).toBe(
-      MANUAL_ATTENDANCE_UI_STATUS.HalfDay
-    );
-    expect(mapTakeAttendanceStatusToUi(TAKE_ATTENDANCE_STATUS.Absent)).toBe(
-      MANUAL_ATTENDANCE_UI_STATUS.Absent
-    );
-    expect(mapTakeAttendanceStatusToUi(TAKE_ATTENDANCE_STATUS.OnLeave)).toBe(
-      MANUAL_ATTENDANCE_UI_STATUS.OnLeave
-    );
-  });
+  it.each(['Present', 'HalfDay', 'Absent', 'OnLeave'] as const)(
+    'maps numeric %s to UI status',
+    (key) => {
+      expect(mapTakeAttendanceStatusToUi(TAKE_ATTENDANCE_STATUS[key])).toBe(
+        MANUAL_ATTENDANCE_UI_STATUS[key]
+      );
+    }
+  );
 
   it('maps unknown status to pending', () => {
     expect(mapTakeAttendanceStatusToUi(undefined)).toBe(MANUAL_ATTENDANCE_UI_STATUS.Pending);

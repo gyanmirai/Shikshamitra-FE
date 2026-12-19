@@ -1,12 +1,12 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
-import { hrPaths } from 'src/constants/hr-menus';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
+import { hrPaths } from 'src/constants/hr-menus';
 import { Iconify } from 'src/components/iconify';
 import React, { useMemo, useState, useEffect } from 'react';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -21,25 +21,9 @@ import { useLeaveOverview } from '../leave-request/use-leave-overview';
 import { getLeaveStatusColor, getLeaveStatusLabel } from '../leave-request/leave-status.utils';
 import { formatLeaveDays, type LeaveBucketBreakdown } from '../leave-request/leave-overview.utils';
 
-// -----------------------------------------------------------------------
 
 const getUsagePct = (row: LeaveBucketBreakdown) =>
   !row.isUnlimited && row.total > 0 ? Math.min(100, Math.round((row.used / row.total) * 100)) : 0;
-
-const LeaveMetric = ({ label, value }: { label: string; value: React.ReactNode }) => (
-  <Box sx={{ minWidth: 0 }}>
-    <Typography
-      variant="caption"
-      color="text.secondary"
-      sx={{ display: 'block', fontWeight: 700, lineHeight: 1.1 }}
-    >
-      {label}
-    </Typography>
-    <Typography component="div" variant="body2" sx={{ mt: 0.25, fontWeight: 800 }}>
-      {value}
-    </Typography>
-  </Box>
-);
 
 const LeaveSectionHeader = ({
   icon,

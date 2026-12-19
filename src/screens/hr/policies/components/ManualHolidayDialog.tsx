@@ -3,7 +3,7 @@
 import type { DateValidationError } from '@mui/x-date-pickers';
 
 import dayjs from 'dayjs';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { DatePicker } from '@mui/x-date-pickers';
@@ -14,7 +14,6 @@ import { FieldLabel, DrawerHeader } from './HRPolicySharedUI';
 
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
 
-// --- ManualHolidayDialog ------------------------------------------------------
 
 export function ManualHolidayDialog({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
   const {

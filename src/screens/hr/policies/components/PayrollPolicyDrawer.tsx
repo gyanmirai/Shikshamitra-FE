@@ -2,7 +2,6 @@
 
 import type { EditablePolicyStatus } from 'src/redux/hr/hr-policy-api';
 
-import React from 'react';
 import { varAlpha } from 'src/theme/styles';
 import { Iconify } from 'src/components/iconify';
 import { HrLoadingNotice } from 'src/screens/hr/components/hr-notice';
@@ -56,7 +55,6 @@ import {
 
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
 
-// --- PayrollPolicyDrawer ------------------------------------------------------
 
 export function PayrollPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
   const {

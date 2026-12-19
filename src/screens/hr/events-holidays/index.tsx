@@ -65,44 +65,33 @@ export interface IEventHoliday {
   documentSize?: number;
 }
 const HrEventsAndHolidaysScreen = () => {
-  // Dialog state for managing form visibility
   const dialog = useBoolean();
-  // State to store clicked calendar event
   const [currentDateClick, setCurrentDateClick] = useState<EventClickArg | null>(null);
 
-  // Confirmation dialog state
   const confirm = useBoolean(false);
-  // Toggle between list and calendar view
   const [view] = React.useState('list');
-  // Current selected date in date picker
   const [date, setDate] = React.useState<Dayjs | null>(dayjs);
-  // State to store event/holiday data for editing
   const [editData, setEditData] = useState<null | IEventHoliday>(null);
   const dispatch = useDispatch();
-  // Get changes state from redux store
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
   const theme = useTheme();
 
-  // Fetch events/holidays for selected date
   const [fetchEvent, { data: eventHolidayData, isLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useLazyGetEventHolidayByDateQuery,
   });
 
-  // Mutation for deleting events/holidays
   const [deleteEventHoliday, { isLoading: isEventHolidayDeleteLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useDeleteEventHolidayMutation,
   });
 
-  // Fetch events when date changes
   useEffect(() => {
     if (date) {
       fetchEvent(date.format('YYYY-MM-DD'));
     }
   }, [date, fetchEvent]);
 
-  // Handle form close with unsaved changes check
   const handleClose = (_e: any, isSubmit?: boolean): void => {
     if (isSubmit || (isChanges && window.confirm('Are you sure you want to leave this page?'))) {
       dispatch(setIsChanges(false));
@@ -114,7 +103,6 @@ const HrEventsAndHolidaysScreen = () => {
     }
   };
 
-  // Transform API data for calendar display
   const calendarData = useMemo(
     () =>
       eventHolidayData?.items.map((i: any) => ({
@@ -130,7 +118,6 @@ const HrEventsAndHolidaysScreen = () => {
     [eventHolidayData?.items, theme.palette.error.main, theme.vars.palette.success.main]
   );
 
-  // Get selected calendar event data
   const selectCalenderData = useMemo(() => {
     if (currentDateClick) {
       return calendarData.find((i: any) => i.id === currentDateClick.event.id);
@@ -290,14 +277,6 @@ const HrEventsAndHolidaysScreen = () => {
               totalDays: dayjs(item.endDate).diff(dayjs(item.startDate), 'day') + 1,
             })) || []
           }
-          // rowProps={(row) => ({
-          //   sx: {
-          //     borderLeft: `3px solid ${row.isHoliday ? 'red' : 'green'}`,
-          //     background: row.isHoliday
-          //       ? varAlpha(theme.vars.palette.error.mainChannel, 0.2)
-          //       : varAlpha(theme.vars.palette.success.mainChannel, 0.2),
-          //   },
-          // })}
         />
       ) : (
         <Box sx={{ p: 2 }}>
@@ -369,7 +348,6 @@ const HrEventsAndHolidaysScreen = () => {
             </CustomTooltip>
           </Box>
         }
-        // title={editData ? 'Update Event or Holiday' : 'Create Event or Holiday'}
       >
         <HrEventsAndHolidaysForm handleClose={handleClose} editData={editData} />
       </CustomDialog>
@@ -388,33 +366,25 @@ export const HrEventsAndHolidaysForm = ({
   editData: IEventHoliday | null;
   isCalenderPreview?: boolean;
 }) => {
-  // Custom hook for adding a new holiday event with success message popup
   const [addHoliday, { isLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useAddEventHolidayMutation,
   });
 
-  // Custom hook for updating an existing holiday event with success message popup
   const [updateHoliday, { isLoading: isUpdatePFLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useUpdateEventHolidayMutation,
   });
 
-  // Initialize formik for form handling with validation
   const formik = useFormik({
-    // Set initial form values based on editData (if editing existing event)
     initialValues: eventAndHolidayInitialValues(editData),
-    // Apply validation schema for form fields
     validationSchema: eventAndHolidayValidationSchema,
-    // Handle form submission
     onSubmit: async (value) => {
       try {
         if (editData) {
-          // If editing existing event, update it with new values
           await updateHoliday({
             id: editData.id,
             body: {
-              // Convert dates to required format using dayjs
               startDate:
                 dateConvertor(dayjs(value.startDate, 'DD-MM-YYYY').format(dateFormat)) || '',
               endDate: dateConvertor(dayjs(value.endDate, 'DD-MM-YYYY').format(dateFormat)) || '',
@@ -429,7 +399,6 @@ export const HrEventsAndHolidaysForm = ({
             shikshaMitraToast.success({ message: 'Event updated successfully' });
           }
         } else {
-          // If creating new event, add it with provided values
           await addHoliday({
             startDate: dateConvertor(dayjs(value.startDate, 'DD-MM-YYYY').format(dateFormat)) || '',
             endDate: dateConvertor(dayjs(value.endDate, 'DD-MM-YYYY').format(dateFormat)) || '',
@@ -443,7 +412,6 @@ export const HrEventsAndHolidaysForm = ({
             shikshaMitraToast.success({ message: 'Event created successfully' });
           }
         }
-        // Close form after successful submission
         handleClose(null, true);
       } catch (error) {
         console.error(error);

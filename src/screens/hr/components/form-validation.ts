@@ -2,7 +2,6 @@ import type { AnyObjectSchema } from 'yup';
 
 import { ValidationError } from 'yup';
 
-/** Describe the same schema errors that submission enforces, without touching a draft. */
 export function schemaFieldErrors(schema: AnyObjectSchema, values: unknown) {
   try {
     schema.validateSync(values, { abortEarly: false });

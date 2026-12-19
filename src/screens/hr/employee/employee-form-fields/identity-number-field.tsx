@@ -2,7 +2,6 @@ import React, { useId } from 'react';
 import { OTPInput } from 'input-otp';
 import { Box, FormLabel, FormHelperText } from '@mui/material';
 
-// ── OTP Slot: single character box ───────────────────────────────────────────
 const OtpSlot: React.FC<{
   char: string | null;
   isActive: boolean;

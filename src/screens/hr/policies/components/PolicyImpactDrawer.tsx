@@ -31,7 +31,6 @@ import { toLabel, formatDate, formatNumber } from '../hr-policy-workspace-utils'
 
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
 
-// --- PolicyImpactDrawer --------------------------------------------------------
 
 export function PolicyImpactDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
   const {
@@ -96,7 +95,6 @@ export function PolicyImpactDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
       />
       <Divider />
       <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
-        {/* -- Sticky top: alerts + chips + accordions -- */}
         <Box
           sx={{
             px: 2.5,
@@ -123,7 +121,6 @@ export function PolicyImpactDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
 
             {impactPreview ? (
               <>
-                {/* Summary chips - single row */}
                 <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
                   <Chip
                     size="small"
@@ -151,7 +148,6 @@ export function PolicyImpactDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
                   />
                 </Stack>
 
-                {/* Warnings & Errors accordion */}
                 {warningCount > 0 ? (
                   <Accordion
                     key={`warnings-${impactPreview.confirmationToken || impactPreview.action}-${hasBlockingWarnings}`}
@@ -239,7 +235,6 @@ export function PolicyImpactDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
                   </HrNotice>
                 ) : null}
 
-                {/* Effective assignment conflicts accordion */}
                 {conflictCount > 0 ? (
                   <Accordion
                     key={`conflicts-${impactPreview.confirmationToken || impactPreview.action}`}
@@ -314,7 +309,6 @@ export function PolicyImpactDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
           </Stack>
         </Box>
 
-        {/* -- Scrollable: Affected Employees only -- */}
         {impactPreview ? (
           <>
             <Divider />
@@ -456,7 +450,6 @@ export function PolicyImpactDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
           </>
         ) : null}
 
-        {/* -- Sticky footer: action buttons -- */}
         {pendingImpactAction ? (
           <>
             <Divider />

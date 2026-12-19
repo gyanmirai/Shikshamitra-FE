@@ -3,7 +3,7 @@ module: hr
 domain: clients
 content_type: Reference
 status: canonical
-updated_on: 2026-11-16
+updated_on: 2026-12-18
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -94,8 +94,7 @@ Use this table before searching `src/redux`:
 | `hrDashboardApi.ts`                | Stored payroll preview and refresh                                                                   | HR dashboard previews           |
 | `employeeApi.ts`                   | Employees, profile tabs, status, documents, reporting, search                                 | HR employees                    |
 | `employee-icard-template-api.ts`   | I-card templates, assets, and PDF download                                                    | HR employees and I-card         |
-| `employee-payroll-api.ts`          | Earning components, deduction components, provident fund, professional tax, pay elements      | HR payroll settings             |
-| `employee-salary-structure-api.ts` | Employee salary structure get and update                                                      | HR payroll salary structure     |
+| `employee-payroll-api.ts`          | Earning and deduction lists, options, changes, and impact previews                            | HR payroll settings             |
 | `compensation-revision-api.ts`     | Direct effective-dated compensation save, history, and activation readiness                    | HR payroll compensation         |
 | `runPayrollApi.ts`                 | Generation-bound reviews and lock, adjustments, salary slips, PDFs                            | HR payroll operations           |
 | `payroll-preview-run-api.ts`       | Read-only month lookup, explicit calculation, status polling, and paged results                   | HR payroll operations           |
@@ -342,6 +341,9 @@ See [backend contracts](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/d
 
 
 ## Staff personal-info preservation
+
+`personal-info-update-payload.ts` builds create, profile update, and family requests for both employee forms.
+Only creation sends the initial shift assignment.
 
 Both the Staff Directory edit form and profile Information tab use `personalInformationInitialValues` from `src/screens/hr/employee/personal-info-initial-values.ts` (re-exported by `employee-form.tsx`) and the shared update payload builder.
 `personal-info-supplementary-fields.ts` retains loaded designation, qualification, and identification-mark values, including explicit nulls, without inventing blank defaults for fields absent from a response.

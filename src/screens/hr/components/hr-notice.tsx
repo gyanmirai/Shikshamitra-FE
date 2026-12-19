@@ -5,7 +5,6 @@ import type { AlertProps } from '@mui/material/Alert';
 
 import { Alert, Stack, Typography, LinearProgress } from '@mui/material';
 
-/** HR workspace feedback. Keep consequential severities on the shared semantic palette. */
 export function HrNotice({ severity = 'info', role, sx, ...props }: AlertProps) {
   return (
     <Alert
@@ -17,7 +16,6 @@ export function HrNotice({ severity = 'info', role, sx, ...props }: AlertProps) 
         ...(severity === 'info'
           ? [
               {
-                // Match both scheme overrides without changing the global Alert theme.
                 '&&': {
                   bgcolor: 'background.paper',
                   borderColor: 'divider',
@@ -41,7 +39,6 @@ export function HrNotice({ severity = 'info', role, sx, ...props }: AlertProps) 
   );
 }
 
-/** One quiet progress indicator with a polite request-status announcement. */
 export function HrLoadingNotice({ children }: { children: ReactNode }) {
   return (
     <Stack spacing={1} role="status" aria-live="polite" aria-atomic="true" sx={{ minWidth: 0 }}>

@@ -57,8 +57,6 @@ type ConfirmationProps = {
   onClose: () => void;
 };
 
-// The dialog fixes the batch/selection. Only the trimmed reason or previous batch
-// can change between attempts. An exact retry must replay the same command.
 function useApprovalCommand(setFeedback: ConfirmationProps['setFeedback']) {
   const attempt = useRef<{ input: string; key: string } | null>(null);
   const busy = useRef(false);

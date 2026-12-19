@@ -4,16 +4,11 @@ type Scalar = string | number | boolean | undefined;
 export type ServerColumnBinding = {
   column: string;
   query: string;
-  /** Only use contains when the reader searches this single field. */
   operator?: 'contains' | 'equals';
   options?: { label: string; value: string | number | boolean }[];
   emptyValue?: Scalar;
 };
 
-/** Project scalar endpoint predicates into the shared table without filtering a loaded page.
- * The owner applies the patch to its canonical query, resets pagination and exports that query.
- * A scalar endpoint cannot represent multiple OR values: the latest choice replaces its predecessor.
- */
 export function serverColumnFilters(
   columns: IColumn[],
   bindings: ServerColumnBinding[],

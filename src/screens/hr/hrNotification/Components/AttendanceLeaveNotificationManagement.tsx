@@ -1,4 +1,3 @@
-import React from 'react';
 import { Iconify } from 'src/components/iconify';
 import { Box, Card, Alert, Stack, Typography } from '@mui/material';
 

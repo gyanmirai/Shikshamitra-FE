@@ -4,7 +4,7 @@ import type { LabelColor } from 'src/components/label';
 import type { WorkCalendarPolicy } from 'src/redux/hr/hr-policy-api';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import ThreeDotsActions from 'src/components/three-dots-actions';
@@ -15,46 +15,15 @@ import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import { useGetWorkCalendarPoliciesQuery } from 'src/redux/hr/hr-policy-api';
 import { Card, Alert, Stack, Button, MenuItem, MenuList } from '@mui/material';
 
-import { InfoTooltipIcon } from './HRPolicySharedUI';
+import { ArchiveToggle, InfoTooltipIcon } from './HRPolicySharedUI';
 import { POLICY_PAGE_SIZE } from '../hr-policy-workspace.constants';
 import { formatRange, getCalendarWeeklyRuleLabel } from '../hr-policy-workspace-utils';
 
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
 
-// --- ArchiveToggle -------------------------------------------------------------
 
-function ArchiveToggle({
-  current,
-  onCurrent,
-  onArchived,
-}: {
-  current: boolean;
-  onCurrent: () => void;
-  onArchived: () => void;
-}) {
-  return (
-    <Stack direction="row" spacing={1}>
-      <Button
-        size="small"
-        aria-pressed={current}
-        variant={current ? 'contained' : 'outlined'}
-        onClick={onCurrent}
-      >
-        Current
-      </Button>
-      <Button
-        size="small"
-        aria-pressed={!current}
-        variant={!current ? 'contained' : 'outlined'}
-        onClick={onArchived}
-      >
-        Archived
-      </Button>
-    </Stack>
-  );
-}
 
-// --- CalendarsTab --------------------------------------------------------------
+
 
 export function CalendarsTab({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
   const {

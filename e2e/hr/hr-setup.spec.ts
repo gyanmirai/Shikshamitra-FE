@@ -160,7 +160,6 @@ test.describe.serial('HR setup wizard with disposable SQLite and real backend AP
     await expect(
       page.getByRole('dialog', { name: 'Let’s Complete Your HR Setup', exact: true })
     ).toBeVisible();
-    // Next.js route transitions create same-document history entries.
     await page.evaluate(() => window.history.pushState({}, '', '/'));
     const wizard = page.getByRole('dialog', { name: 'Let’s Complete Your HR Setup', exact: true });
     await wizard

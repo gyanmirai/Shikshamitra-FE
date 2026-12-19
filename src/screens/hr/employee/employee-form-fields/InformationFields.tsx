@@ -89,9 +89,9 @@ const InformationAllFields = ({ formik, isMainForm, editData = null }: StaffInfo
               const file = acceptedFiles?.[0];
               if (!file) return;
               const base64 = await fileToBase64(file);
-              formik.setFieldValue('photoFile', file); // store raw File for upload
-              formik.setFieldTouched('photo', true, false); // mark as touched without triggering validation
-              await formik.setFieldValue('photo', base64, true); // set value and trigger validation
+              formik.setFieldValue('photoFile', file);
+              formik.setFieldTouched('photo', true, false);
+              await formik.setFieldValue('photo', base64, true);
             }}
             value={formik.values.photo}
             error={!!formik.errors.photo && (!!formik.touched.photo || formik.submitCount > 0)}
@@ -130,7 +130,6 @@ const InformationAllFields = ({ formik, isMainForm, editData = null }: StaffInfo
                   value={formik.values.dob ?? null}
                   onChange={(value) => {
                     formik.setFieldValue('dob', value);
-                    // formik.setFieldTouched('dob', true);
                   }}
                   disableFuture
                   minDate={dayjs('1947-01-01')}
@@ -217,14 +216,14 @@ const InformationAllFields = ({ formik, isMainForm, editData = null }: StaffInfo
                   sx={{
                     display: 'flex',
                     flexDirection: 'row',
-                    alignItems: 'center', // ✅ vertical alignment
+                    alignItems: 'center',
                     gap: 3,
                   }}
                 >
                   <Typography
                     variant="subtitle2"
                     sx={{
-                      minWidth: 70, // ✅ keeps radios aligned
+                      minWidth: 70,
                       color: (theme) =>
                         formik.touched.gender && formik.errors.gender
                           ? theme.palette.error.main
@@ -240,7 +239,7 @@ const InformationAllFields = ({ formik, isMainForm, editData = null }: StaffInfo
                     value={formik.values.gender ?? ''}
                     onChange={formik.handleChange}
                     sx={{
-                      alignItems: 'center', // ✅ aligns radio + label text
+                      alignItems: 'center',
                     }}
                   >
                     <FormControlLabel

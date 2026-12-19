@@ -65,8 +65,8 @@ Owners are relative to `src/screens/hr/`. “Shared coverage” means the route'
 | `/hr/payroll` | `payroll/payroll-home/payroll-home` | Shared coverage | Unverified |
 | `/hr/payroll/payslip-generation` | `payroll/payslip-generation` | Shared coverage | Unverified |
 | `/hr/payroll/run-payroll` | `payroll/run-payroll/runPayroll` | Shared coverage | Unverified |
-| `/hr/payroll/setting/deduction-component` | `payroll/setting/deduction-component` | Shared coverage | Unverified |
-| `/hr/payroll/setting/earning-component` | `payroll/setting/earning-component` | Shared coverage | Unverified |
+| `/hr/payroll/setting/deduction-component` | `payroll/setting/payroll-component-screen` | Shared coverage | Unverified |
+| `/hr/payroll/setting/earning-component` | `payroll/setting/payroll-component-screen` | Shared coverage | Unverified |
 | `/hr/payroll/setting` | `Redirect /hr/payroll/setting/earning-component` | Passed source: redirect retained | Unverified |
 | `/hr/payroll/setting/payslip-statement-settings` | `payroll/setting/payslip-statement-settings` | Shared coverage | Unverified |
 | `/hr/payroll/setting/pf` | `payroll/setting/pf` | Changed + shared coverage | Unverified |
@@ -78,12 +78,12 @@ Owners are relative to `src/screens/hr/`. “Shared coverage” means the route'
 | `/hr/payroll/setting/tds` | `payroll/setting/tds` | Shared coverage | Unverified |
 | `/hr/payroll/structure/[employeeId]/edit` | `payroll/structure/salary-editor-screen` | Shared coverage | Unverified |
 | `/hr/payroll/structure` | `payroll/structure` | Shared coverage | Unverified |
-| `/hr/assignments` | `policies/workspaces/AssignmentsWorkspace` | Shared coverage | Unverified |
-| `/hr/attendance` | `policies/workspaces/AttendancePoliciesWorkspace` | Shared coverage | Unverified |
-| `/hr/calendars` | `policies/workspaces/WorkCalendarPoliciesWorkspace` | Shared coverage | Unverified |
+| `/hr/assignments` | `policies/HRPolicyWorkspace` | Shared coverage | Unverified |
+| `/hr/attendance` | `policies/HRPolicyWorkspace` | Shared coverage | Unverified |
+| `/hr/calendars` | `policies/HRPolicyWorkspace` | Shared coverage | Unverified |
 | `/hr/holiday` | `policies/HRPolicyWorkspace` | Shared coverage | Unverified |
-| `/hr/leave-policies` | `policies/workspaces/LeavePoliciesWorkspace` | Shared coverage | Unverified |
-| `/hr/payrollPolicies` | `policies/workspaces/PayrollPoliciesWorkspace` | Changed + shared coverage | Unverified |
+| `/hr/leave-policies` | `policies/HRPolicyWorkspace` | Shared coverage | Unverified |
+| `/hr/payrollPolicies` | `policies/HRPolicyWorkspace` | Changed + shared coverage | Unverified |
 | `/hr/dashboard` | `hr-dashboard` | Shared coverage | Unverified |
 | `/hr/hr-notification` | `hrNotification` | Shared coverage | Unverified |
 | `/hr/performance` | `Inline text-only placeholder` | Passed source: no interactive content | Unverified |

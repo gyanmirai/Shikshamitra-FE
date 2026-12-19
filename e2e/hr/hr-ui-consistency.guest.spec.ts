@@ -273,7 +273,6 @@ test.describe('HR shared table consistency with synthetic readers', () => {
   test.beforeEach(async ({ page }) => {
     await mockHr(page);
     await populate(page);
-    // No requests from these scenarios can write payroll, staff or document data.
     await page.route('**/api/**', async (route) => {
       if (!['GET', 'HEAD', 'OPTIONS'].includes(route.request().method())) {
         await route.fulfill({ status: 405, json: { error: 'Synthetic read-only test' } });
@@ -332,7 +331,6 @@ test.describe('HR shared table consistency with synthetic readers', () => {
           ).toHaveCount(0);
           await expect(page.locator('html')).toHaveAttribute('data-mui-color-scheme', theme);
           await noOverflow(page);
-          // Capture the settled layout instead of the header's entrance opacity animation.
           await page.screenshot({
             animations: 'disabled',
             path: testInfo.outputPath(`${screen.table}-${theme}-${width}.png`),

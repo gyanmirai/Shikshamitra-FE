@@ -3,8 +3,6 @@
 import { useRef, useEffect, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 
-// Merge rapid filter edits while Next is still committing the previous navigation.
-// Displayed values always come from the URL; the ref only serializes pending writes.
 export function useReportingSearchParams() {
   const query = useSearchParams();
   const router = useRouter();

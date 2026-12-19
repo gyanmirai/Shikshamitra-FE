@@ -55,7 +55,6 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
   });
   const accessDenied = isDashboardAccessError(overview.error);
   const currentData = canView && !accessDenied ? overview.currentData : undefined;
-  // Only attendance depends on the selected date. The screen remounts when its access key changes.
   const data = canView && !accessDenied ? (currentData ?? overview.data) : undefined;
   const visible = {
     workforce: granted(dashboardPermissions.employees) && data?.workforceState !== 'Forbidden',

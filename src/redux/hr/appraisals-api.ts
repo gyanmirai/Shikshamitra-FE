@@ -131,11 +131,27 @@ export const appraisalsApi = api.injectEndpoints({
     }),
     appraisalReviews: builder.query<
       Page<Review>,
-      Lookup & { skipCount: number; maxResultCount: number; status?: string }
+      Lookup & {
+        skipCount: number;
+        maxResultCount: number;
+        status?: string;
+        sortBy?: string;
+        descending?: boolean;
+        filters?: { column: string; type: string; value: string }[];
+      }
     >({
-      query: ({ owner, ...params }) => ({
+      query: ({ owner, filters = [], ...params }) => ({
         url: `${root}/reviews`,
-        params,
+        params: {
+          ...params,
+          ...Object.fromEntries(
+            filters.flatMap(({ column, type, value }, i) => [
+              [`filters[${i}].column`, column],
+              [`filters[${i}].type`, type],
+              [`filters[${i}].value`, value],
+            ])
+          ),
+        },
         expectedSessionOwner: owner,
       }),
       keepUnusedDataFor: 0,

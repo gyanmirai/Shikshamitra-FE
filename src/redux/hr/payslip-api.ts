@@ -237,7 +237,7 @@ export const payslipApi = api.injectEndpoints({
             })
           );
         } catch {
-          // A rejected write preserves the last confirmed layout.
+          // Keep the last confirmed layout after a rejected write.
         }
       },
       invalidatesTags: (_, error, { target }) =>

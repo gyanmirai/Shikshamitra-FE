@@ -3,8 +3,8 @@
 import type { EventClickArg } from '@fullcalendar/core';
 
 import { motion } from 'framer-motion';
+import { useMemo, useState } from 'react';
 import { useTheme } from '@mui/material/styles';
-import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { Box, Chip, Button } from '@mui/material';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -126,13 +126,7 @@ const EmployeeCalendar = ({ employee }: EmployeeCalendarProps) => {
     setCurrentDateClick(clickedEvent as any);
   };
 
-  // const handleApply = (currentFilters: Filters) => {
-  //
-  //   filterDialog.onFalse();
-  //   setFilters(currentFilters);
-  // };
 
-  // Function to handle removing a filter
   const handleRemoveFilter = (type: keyof Filters, value: string) => {
     setFilters((prevFilters) => ({
       ...prevFilters,
@@ -140,7 +134,6 @@ const EmployeeCalendar = ({ employee }: EmployeeCalendarProps) => {
     }));
   };
 
-  // Check if any filters are applied
   const hasActiveFilters = Object.values(filters).some((filterArray) => filterArray.length > 0);
 
   return (
@@ -152,7 +145,6 @@ const EmployeeCalendar = ({ employee }: EmployeeCalendarProps) => {
           transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         >
           <Box sx={{ display: 'flex', flexDirection: 'column', pb: 2 }}>
-            {/* Display active filters - grouped blocks */}
             {hasActiveFilters && (
               <Box
                 sx={{
@@ -228,20 +220,7 @@ const EmployeeCalendar = ({ employee }: EmployeeCalendarProps) => {
               nowIndicator
             />
 
-            {/* View Dialog - You'll need to create this component or import from student version */}
-            {/* <CalendarViewDialog
-        open={Boolean(currentDateClick)}
-        onClose={() => setCurrentDateClick(null)}
-        data={currentDateClick}
-      /> */}
 
-            {/* Filter Dialog - You'll need to create this component or import from student version */}
-            {/* <FilterDialog
-        open={filterDialog.value}
-        onClose={() => filterDialog.onFalse()}
-        handleApply={handleApply}
-        filters={filters}
-      /> */}
           </Box>
         </motion.div>
       </Scrollbar>
@@ -251,7 +230,6 @@ const EmployeeCalendar = ({ employee }: EmployeeCalendarProps) => {
 
 export default EmployeeCalendar;
 
-// Group block component for filters
 interface FilterGroupBlockProps {
   title: string;
   items: string[];

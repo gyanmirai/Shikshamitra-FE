@@ -108,7 +108,6 @@ const AttendanceImportHistoryScreen = () => {
     `${hrPermissions.attendance.biometricAttendance}.View`
   );
 
-  // Selected rows for bulk actions
   const [selectedRows, setSelectedRows] = useState<AttendanceImportItem[]>([]);
 
   const [lockConfirmRow, setLockConfirmRow] = useState<AttendanceImportItem | null>(null);
@@ -149,12 +148,10 @@ const AttendanceImportHistoryScreen = () => {
     }
   }, [canAdd, lockAttendanceImportBatch, lockConfirmRow, unlockAttendanceImportBatch]);
 
-  // Month picker — null means "no filter"
   const [selectedMonth, setSelectedMonth] = useState<Dayjs | null>(() =>
     getDefaultAttendanceImportMonth()
   );
 
-  // The import ID to show in the detail dialog
   const [viewImportData, setViewImportData] = useState<AttendanceImportItem | null>(null);
   const viewImportDialog = useBoolean();
   const detailCloseHandler = React.useRef<(() => void) | null>(null);
@@ -174,7 +171,6 @@ const AttendanceImportHistoryScreen = () => {
     currentQueryAndMutation: useDownloadAttendanceImportErrorReportMutation,
   });
   const [downloadingRows, setDownloadingRows] = useState<Record<string, 'file' | 'error'>>({});
-  // Build payrollMonth param: "YYYY-MM" from the dayjs picker value
   const payrollMonthParam = toAttendanceImportPayrollMonth(selectedMonth);
   const [importPage, setImportPage] = useState({ number: 1, size: 20, search: '' });
   useEffect(() => {
@@ -185,7 +181,6 @@ const AttendanceImportHistoryScreen = () => {
     search: importPage.search,
   });
 
-  // ── API call 1: fetch list ─────────────────────────────────────────────────
   const {
     data: listData,
     isLoading: listLoading,
@@ -213,7 +208,6 @@ const AttendanceImportHistoryScreen = () => {
     })
   );
 
-  // ── Counts per status for tab labels ──────────────────────────────────────
 
   const handleDownloadImportFile = useCallback(
     async (row: AttendanceImportItem) => {
@@ -269,7 +263,6 @@ const AttendanceImportHistoryScreen = () => {
     [downloadAttendanceImportErrorReport, downloadingRows]
   );
 
-  // ── Popover actions ───────────────────────────────────────────────────────
   const actions = useCallback(
     ({ popover: pop, row }: any) => (
       <>
@@ -539,7 +532,6 @@ const AttendanceImportHistoryScreen = () => {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {/* Breadcrumbs */}
       {viewImportDialog.value ? (
         <CustomBreadcrumbs
           heading="Attendance Import Details"
@@ -563,7 +555,6 @@ const AttendanceImportHistoryScreen = () => {
         />
       )}
 
-      {/* Toolbar: Month Picker + Tabs */}
       {!viewImportDialog.value ? (
         <>
           <Grid container spacing={1.5} sx={{ mb: 1 }}>
@@ -614,8 +605,6 @@ const AttendanceImportHistoryScreen = () => {
               flexWrap: 'wrap',
             }}
           >
-            {/* Month picker on left */}
-            {/* <Box sx={{ display: 'flex', justifyContent: 'space-between' }}> */}
             <DatePicker
               label="Month"
               views={['year', 'month']}
@@ -627,7 +616,6 @@ const AttendanceImportHistoryScreen = () => {
               format="MMM YYYY"
               slotProps={{ textField: { size: 'small' } }}
             />
-            {/* Buttons */}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
               {canDownloadTemplate && (
                 <LoadingButton
@@ -649,7 +637,6 @@ const AttendanceImportHistoryScreen = () => {
                 />
               )}
             </Box>
-            {/* </Box> */}
           </Box>
 
           <CustomizableTable
@@ -697,7 +684,6 @@ const AttendanceImportHistoryScreen = () => {
           />
         </Card>
       )}
-      {/* Lock/Unlock Confirm Dialog */}
       <ConfirmDialog
         open={!!lockConfirmRow}
         onClose={() => setLockConfirmRow(null)}

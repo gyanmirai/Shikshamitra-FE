@@ -108,7 +108,6 @@ const compactParams = (params: Record<string, unknown>) =>
     )
   );
 
-// ASP.NET binds indexed query keys; URLSearchParams would serialize an array as one comma string.
 export const buildAttendanceRegisterParams = (params: GetAttendanceRegisterParams) => {
   const { educationMediumStageIds = [], ...rest } = params;
   return compactParams({
@@ -169,7 +168,6 @@ export const buildGetDayAttendanceQueryParams = ({
 
 export const attendanceApi = employeeApi.injectEndpoints({
   endpoints: (builder) => ({
-    // Attendance Tracking
     getAttendanceDateWise: builder.query({
       query: ({ attendanceDate, status, page = 1, pageSize = 10, academicYearId, search }) => ({
         url: '/attendance-tracking/date-wise',
@@ -196,7 +194,6 @@ export const attendanceApi = employeeApi.injectEndpoints({
       providesTags: [employeeType.attendance],
     }),
 
-    // Attendance Management
     getPaginatedAttendance: builder.query({
       query: ({ date, page = 0, pageSize = 20, search }) => ({
         url: '/attendance/employees',
@@ -256,7 +253,6 @@ export const attendanceApi = employeeApi.injectEndpoints({
       invalidatesTags: (_result, error) => (error ? [] : attendancePayrollInvalidationTags),
     }),
 
-    // Lock/Unlock Attendance Day
     lockDayAttendance: builder.mutation({
       query: ({ attendanceDate }: LockAttendanceDayParams) => ({
         url: '/hr/attendance/take-attendance/day/lock',
@@ -274,7 +270,6 @@ export const attendanceApi = employeeApi.injectEndpoints({
       invalidatesTags: [employeeType.attendance],
     }),
 
-    // Take Attendance - Day (GET)
     getDayAttendance: builder.query({
       query: (params: GetDayAttendanceParams) => ({
         url: '/hr/attendance/take-attendance/day',

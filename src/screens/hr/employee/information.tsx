@@ -1,5 +1,3 @@
-// import { isValidPhoneNumber } from 'react-phone-number-input/input';
-
 import { useFormik } from 'formik';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
@@ -33,10 +31,18 @@ import { buildWorkExperiencePayload } from './work-experience-payload';
 import EmployeeAccountEmailAction from './employee-account-email-action';
 import { InformationFields } from './employee-form-fields/InformationFields';
 import { WorkExperienceFields } from './employee-form-fields/WorkExperienceFields';
-import { buildProfilePersonalInfoUpdatePayload } from './personal-info-update-payload';
 import { AssignReportingManager } from './employee-form-fields/AssignReportingManager';
 import { AdditionalDetailsFields } from './employee-form-fields/AdditionalDetailsFields';
 import { AcademicPermissionFields } from './employee-form-fields/AcademicPermissionFields';
+import { buildFamilyInfoRequest, buildProfilePersonalInfoUpdatePayload } from './personal-info-update-payload';
+import {
+  payrollInitialValues,
+  workExperienceInitialValues,
+  familyInformationInitialValues,
+  additionalDetailsInitialValues,
+  personalInformationInitialValues,
+  assignReportingManagerInitialValues,
+} from './employee-form';
 import {
   PayrollSkeleton,
   WorkExperienceSkeleton,
@@ -46,17 +52,7 @@ import {
   AcademicPermissionSkeleton,
   PersonalInformationSkeleton,
 } from './employee-form-skeleton';
-import {
-  toRawMobile,
-  payrollInitialValues,
-  workExperienceInitialValues,
-  familyInformationInitialValues,
-  additionalDetailsInitialValues,
-  personalInformationInitialValues,
-  assignReportingManagerInitialValues,
-} from './employee-form';
 
-//   InformationFields,
 import type { FieldsType } from './employee-form-fields/types';
 
 const TabSkeleton = ({ activeTabIndex }: { activeTabIndex: number }) => {
@@ -89,7 +85,6 @@ const fields = [
   AssignReportingManager,
   AcademicPermissionFields,
 ];
-// const fields = [InformationFields];
 
 const TABS = [
   {
@@ -173,19 +168,16 @@ const EmployeeInformation = ({ editData }: { editData: any }) => {
   const { getAllParams, setParam } = useCustomSearchParams({ infoTab: 'personalInformation' });
   const searchParams = getAllParams();
 
-  // Find the index of the active tab based on the current tab value
   const activeTabIndex = useMemo(() => {
     const index = TABS.findIndex(
       (tab) => tab.value === (searchParams.infoTab || 'personalInformation')
     );
     return index === -1 ? 0 : index;
   }, [searchParams.infoTab]);
-  // State to control edit mode
   const [isEdit, setIsEdit] = useState(false);
 
   const [isBackClick, setIsBackClick] = useState(false);
 
-  // Custom hook for handling employee update mutation
   const [updateEmployee] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useUpdateEmployeeMutation,
@@ -216,59 +208,14 @@ const EmployeeInformation = ({ editData }: { editData: any }) => {
     isThrowError: true,
   });
 
-  // Handler for updateFamilyInformation
   const handleFamilyInformation = useCallback(
     async (values: any, formik: any, id?: any) => {
-      const res = await updateFamilyInfo({
-        employeeId: values.employeeId || id,
-        body: {
-          id: values.employeeId || id,
-          fatherDetails: {
-            name: values.fatherName,
-            occupation: values.fatherOccupation,
-            mobileNo: toRawMobile(values.fatherContactNo) || null,
-            address1: values.fatherAddress1,
-            address2: values.fatherAddress2,
-            address3: values.fatherAddress3,
-            country: { name: values?.fatherCountry?.name, isoCode: values?.fatherCountry?.isoCode },
-            state: { name: values?.fatherState?.name, isoCode: values?.fatherState?.isoCode },
-            city: values?.fatherCity?.name,
-            pincode: String(values.fatherPinCode),
-          },
-          motherDetails: {
-            name: values.motherName,
-            occupation: values.motherOccupation,
-            mobileNo: toRawMobile(values.motherContactNo) || null,
-            address1: values.motherAddress1,
-            address2: values.motherAddress2,
-            address3: values.motherAddress3,
-
-            country: { name: values?.motherCountry?.name, isoCode: values?.motherCountry?.isoCode },
-            state: { name: values?.motherState?.name, isoCode: values?.motherState?.isoCode },
-
-            city: values?.motherCity?.name,
-            pincode: String(values.motherPinCode),
-          },
-          spouseDetails: {
-            name: values.spouseName,
-            occupation: values.spouseOccupation,
-            mobileNo: toRawMobile(values.spouseContactNo) || null,
-            address1: values.spouseAddress1,
-            address2: values.spouseAddress2,
-            address3: values.spouseAddress3,
-            country: { name: values?.spouseCountry?.name, isoCode: values?.spouseCountry?.isoCode },
-            state: { name: values?.spouseState?.name, isoCode: values?.spouseState?.isoCode },
-            city: values?.spouseCity?.name,
-            pincode: String(values.spousePinCode),
-          },
-        },
-      }).unwrap();
+      const res = await updateFamilyInfo(buildFamilyInfoRequest(values, values.employeeId || id)).unwrap();
       return res;
     },
     [updateFamilyInfo]
   );
 
-  // Handler for updateEmployee
   const handleUpdateEmployee = useCallback(
     async (values: any, formik: any, id: any) => {
       const body = buildProfilePersonalInfoUpdatePayload(values, {
@@ -285,7 +232,6 @@ const EmployeeInformation = ({ editData }: { editData: any }) => {
     [updateEmployee]
   );
 
-  // Handler for tab changes - resets edit mode when switching tabs
   const handleTabChange = useCallback(
     (tabValue: string) => {
       const newIndex = TABS.findIndex((tab) => tab.value === tabValue);
@@ -300,7 +246,6 @@ const EmployeeInformation = ({ editData }: { editData: any }) => {
     [activeTabIndex, setParam]
   );
 
-  // handler TO update experience
   const handleWorkExperience = useCallback(
     async (values: any, formik: any, id?: any) => {
       const res = await updateExperienceInfo({
@@ -350,7 +295,6 @@ const EmployeeInformation = ({ editData }: { editData: any }) => {
     [updateReportingManager]
   );
 
-  // submit handler
   const onSubmit = async (_val: any) => {
     try {
       if (activeTabIndex === 0) {
@@ -366,7 +310,7 @@ const EmployeeInformation = ({ editData }: { editData: any }) => {
         await handleWorkExperience(formik.values, formik, editData?.id);
         shikshaMitraToast.success({ message: 'Work Experience  updated successfully' });
       } else if (activeTabIndex === 4) {
-        // Payroll profile drawers save independently.
+        // Payroll drawers save independently.
       } else if (activeTabIndex === 5) {
         await handleReportingManager(formik.values, formik, editData?.id);
         shikshaMitraToast.success({ message: 'Assign Reporting Manager updated successfully' });
@@ -380,7 +324,6 @@ const EmployeeInformation = ({ editData }: { editData: any }) => {
     }
   };
 
-  // Initialize formik with combined initial values from all form sections
   const formik = useFormik({
     initialValues: {
       ...personalInformationInitialValues(),
@@ -390,7 +333,6 @@ const EmployeeInformation = ({ editData }: { editData: any }) => {
       ...payrollInitialValues(),
       ...assignReportingManagerInitialValues(),
     },
-    // Use validation schema based on active tab
     validationSchema: infoValidations[activeTabIndex],
 
     onSubmit: async (values, { setSubmitting }) => {
@@ -411,7 +353,6 @@ const EmployeeInformation = ({ editData }: { editData: any }) => {
         minHeight: '0',
       }}
     >
-      {/* Left Section - Navigation List */}
       <Grid size={{ xs: 12, md: 4, lg: 2.3 }} sx={{ height: '100%' }}>
         <Card sx={{ height: '100%', p: 1 }}>
           <Box
@@ -433,7 +374,6 @@ const EmployeeInformation = ({ editData }: { editData: any }) => {
         </Card>
       </Grid>
 
-      {/* Right Section - Content */}
       <Grid size={{ xs: 12, md: 8, lg: 9.7 }} sx={{ height: '100%' }}>
         <Box
           sx={{

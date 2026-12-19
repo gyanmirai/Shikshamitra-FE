@@ -9,11 +9,11 @@ import { motion, AnimatePresence } from 'framer-motion';
 import CustomTooltip from 'src/components/custom-tooltip';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { focusFirstFormikError } from 'src/components/custom-stepper/formik-validation';
-import {
-  useGetReportingManagerOptionsQuery,
-  useLazyGetEmployeeByIdQuery,
-} from 'src/redux/hr/employeeApi';
 import { EmployeeStatusType, EmployeeStatusTypeColor } from 'src/enums/employee-status-type';
+import {
+  useLazyGetEmployeeByIdQuery,
+  useGetReportingManagerOptionsQuery,
+} from 'src/redux/hr/employeeApi';
 import {
   Box,
   Grid,
@@ -30,9 +30,7 @@ import { CardActions } from './InformationFields';
 
 import type { FieldsType } from './types';
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
 
-/** Returns two uppercase initials from a full name */
 const getInitials = (name?: string) => {
   if (!name) return '?';
   const parts = name.trim().split(/\s+/);
@@ -40,7 +38,6 @@ const getInitials = (name?: string) => {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 };
 
-// ─── Right Panel: Empty State ─────────────────────────────────────────────────
 
 const RightEmptyState = () => (
   <motion.div
@@ -64,7 +61,6 @@ const RightEmptyState = () => (
         textAlign: 'center',
       }}
     >
-      {/* Person + gear icon (teal) */}
       <Box sx={{ mb: 0.5, color: '#00897B' }}>
         <Iconify icon="solar:user-id-bold" width={48} />
       </Box>
@@ -88,7 +84,6 @@ const RightEmptyState = () => (
   </motion.div>
 );
 
-// ─── Right Panel: Loading State ───────────────────────────────────────────────
 
 const RightLoadingState = () => (
   <motion.div
@@ -118,7 +113,6 @@ const RightLoadingState = () => (
   </motion.div>
 );
 
-// ─── Status Label helper ─────────────────────────────────────────────────────
 
 const getStatusColor = (status?: number): LabelColor => {
   if (status === undefined || status === null) return 'default';
@@ -130,7 +124,6 @@ const getStatusLabel = (status?: number): string => {
   return EmployeeStatusType[status as EmployeeStatusType] ?? 'Unknown';
 };
 
-// ─── Right Panel: Manager Profile Card ───────────────────────────────────────
 
 const RightManagerProfile = ({ employee }: { employee: any }) => {
   const theme = useTheme();
@@ -166,7 +159,6 @@ const RightManagerProfile = ({ employee }: { employee: any }) => {
       exit={{ opacity: 0, y: -6 }}
       transition={{ duration: 0.25 }}
     >
-      {/* Avatar row */}
       <Box display="flex" alignItems="center" gap={1} mb={2.5}>
         <Avatar
           sx={{
@@ -193,7 +185,6 @@ const RightManagerProfile = ({ employee }: { employee: any }) => {
         </Label>
       </Box>
 
-      {/* Detail rows */}
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         {detailRows.map((row) =>
           row.value ? (
@@ -234,7 +225,6 @@ const RightManagerProfile = ({ employee }: { employee: any }) => {
   );
 };
 
-// ─── Main Component ────────────────────────────────────────────────────────────
 
 export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
   const theme = useTheme();
@@ -247,7 +237,6 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
     status: 'Active',
   });
 
-  // ── State 1: basic dropdown selection (lightweight list data) ──────────────
   const [selectedManager, setSelectedManager] = useState<any>(
     formik.values.reportingManager
       ? {
@@ -264,7 +253,6 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
       : null
   );
 
-  // ── State 2: full employee details for the preview panel ──────────────────
   const [selectedManagerDetails, setSelectedManagerDetails] = useState<any>(null);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState(false);
@@ -274,7 +262,6 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
 
   const [getEmployeeById] = useLazyGetEmployeeByIdQuery();
 
-  // ── Fetch full manager details ─────────────────────────────────────────────
   const fetchManagerDetails = async (managerId: string, kind = 'Employee') => {
     if (kind === 'TenantAdministrator') {
       lastFetchedIdRef.current = managerId;
@@ -283,7 +270,6 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
       return;
     }
     if (!managerId) return;
-    // Skip if we already have details for this exact manager
     if (lastFetchedIdRef.current === managerId && selectedManagerDetails?.id === managerId) return;
 
     lastFetchedIdRef.current = managerId;
@@ -302,7 +288,6 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
     }
   };
 
-  // ── Sync selectedManager when formik values change externally ─────────────
   useEffect(() => {
     if (formik.values.reportingManager) {
       setSelectedManager((prev: any) => {
@@ -334,10 +319,6 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
     formik.values.reportingManagerEmail,
   ]);
 
-  // ── Fetch details whenever the assigned manager ID changes (including async initial load) ─
-  // formik.values.reportingManager is populated asynchronously by the parent after the
-  // reporting-manager API resolves, so a mount-only effect would fire too early.
-  // We watch the value reactively and fetch only when we don't already have matching details.
   useEffect(() => {
     const managerId = formik.values.reportingManager;
     if (managerId && lastFetchedIdRef.current !== managerId) {
@@ -374,24 +355,19 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
 
   const handleCancel = () => formik.resetForm();
 
-  // Exclude the current employee from the dropdown options
   const currentEmployeeId = formik.values.employeeId;
   const filteredOptions = (employees?.items || []).filter(
     (emp: any) => emp?.id !== currentEmployeeId
   );
 
-  // ── Determine what to show in the right panel ──────────────────────────────
-  // Prefer full details; fall back to basic dropdown data for name/status while loading
   const previewEmployee = selectedManagerDetails ?? (selectedManager?.id ? selectedManager : null);
   const reportingManagerError =
     (formik.touched.reportingManager || formik.submitCount > 0) && formik.errors.reportingManager
       ? String(formik.errors.reportingManager)
       : '';
 
-  // ── Page heading ──────────────────────────────────────────────────────────
   return (
     <Box>
-      {/* Top heading */}
       <Box display="flex" justifyContent="space-between" alignItems="flex-start" mb={2.5}>
         <Box>
           <Typography variant="h5" color="text.primary" mb={0.5}>
@@ -409,12 +385,9 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
         )}
       </Box>
 
-      {/* Two-column body */}
       <Grid container spacing={2.5} alignItems="stretch">
-        {/* ── LEFT COLUMN ────────────────────────────────────── */}
         <Grid size={{ xs: 12, md: 6 }}>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%' }}>
-            {/* Card 1: Select a manager */}
             <Paper
               elevation={0}
               sx={{
@@ -430,7 +403,6 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
                 Choose from active managers across your organization.
               </Typography>
 
-              {/* Autocomplete */}
               {isLoading ? (
                 <Skeleton height={40} width="100%" sx={{ borderRadius: 1 }} />
               ) : (
@@ -498,11 +470,9 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
                       setFieldValue('reportingManagerStatus', value?.status ?? null);
                       setFieldValue('reportingManagerEmail', value?.email ?? '');
 
-                      // Clear stale details immediately
                       setSelectedManagerDetails(null);
                       lastFetchedIdRef.current = null;
 
-                      // Fetch full details for the newly selected manager
                       if (newManagerId) {
                         fetchManagerDetails(newManagerId, value?.kind);
                       }
@@ -512,7 +482,6 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
               )}
             </Paper>
 
-            {/* Card 2: Currently assigned */}
             <AnimatePresence>
               {selectedManager?.id && (
                 <motion.div
@@ -529,7 +498,6 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
                       border: `1px solid ${alpha(theme.palette.grey[400], 0.3)}`,
                     }}
                   >
-                    {/* "Currently assigned" header */}
                     <Box display="flex" alignItems="center" gap={1} mb={1.5}>
                       <Iconify icon="solar:check-circle-bold" width={16} color="success.main" />
                       <Typography variant="caption" fontWeight={600} color="success.dark">
@@ -537,7 +505,6 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
                       </Typography>
                     </Box>
 
-                    {/* Manager row */}
                     <Box display="flex" alignItems="center" gap={1}>
                       <Avatar
                         sx={{
@@ -576,7 +543,6 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
           </Box>
         </Grid>
 
-        {/* ── RIGHT COLUMN ───────────────────────────────────── */}
         <Grid size={{ xs: 12, md: 6 }}>
           <Paper
             elevation={0}
@@ -589,7 +555,6 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
               flexDirection: 'column',
             }}
           >
-            {/* Right panel header */}
             <Box mb={2}>
               <Typography variant="subtitle1" fontWeight={700} color="text.primary">
                 Manager details
@@ -599,13 +564,11 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
               </Typography>
             </Box>
 
-            {/* Right panel body */}
             <Box flex={1} display="flex" flexDirection="column" justifyContent="center">
               <AnimatePresence mode="wait">
                 {isDetailLoading ? (
                   <RightLoadingState key="loading" />
                 ) : detailError && selectedManager?.id ? (
-                  // Graceful fallback: show basic info from dropdown when detail API fails
                   <RightManagerProfile key={selectedManager.id} employee={selectedManager} />
                 ) : previewEmployee ? (
                   <RightManagerProfile key={previewEmployee.id} employee={previewEmployee} />

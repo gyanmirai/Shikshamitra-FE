@@ -2,7 +2,7 @@ import dayjs from 'dayjs';
 import { it, vi, expect, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
-import EmployeeFrom from './employee-form';
+import EmployeeForm from './employee-form';
 
 const mocks = vi.hoisted(() => ({
   save: vi.fn(),
@@ -155,7 +155,7 @@ beforeEach(() => {
 
 it('Add Staff reaches editable Payroll fields and persists them through Save & Next', async () => {
   mocks.newStaff = true;
-  render(<EmployeeFrom handleClose={vi.fn()} />);
+  render(<EmployeeForm handleClose={vi.fn()} />);
   const advance = async (step: number) => {
     fireEvent.click(screen.getByRole('button', { name: 'Save & Next' }));
     await waitFor(() => expect(screen.getByTestId('current-step')).toHaveTextContent(String(step)));
@@ -176,7 +176,7 @@ it('Add Staff reaches editable Payroll fields and persists them through Save & N
 });
 function setup() {
   render(
-    <EmployeeFrom
+    <EmployeeForm
       editData={{ id: 'staff', firstName: 'Test', fullName: 'Test Staff' }}
       initialStep={5}
       handleClose={vi.fn()}

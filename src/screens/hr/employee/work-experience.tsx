@@ -1,6 +1,6 @@
+import { useState, useEffect } from 'react';
 import { setNestedObjectValues } from 'formik';
 import { DatePicker } from '@mui/x-date-pickers';
-import React, { useState, useEffect } from 'react';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Add, RemoveCircle } from '@mui/icons-material';
 import { EmptyContent } from 'src/components/empty-content';
@@ -158,8 +158,7 @@ const WorkExperiences = (props: any) => {
                     FormHelperTextProps={{
                       sx: {
                         margin: 0,
-                        position: 'static', // ✅ override default absolute
-                        // marginTop: '4px',
+                        position: 'static',
                         whiteSpace: 'normal',
                       },
                     }}
@@ -204,8 +203,7 @@ const WorkExperiences = (props: any) => {
                     FormHelperTextProps={{
                       sx: {
                         margin: 0,
-                        position: 'static', // ✅ override default absolute
-                        // marginTop: '4px',
+                        position: 'static',
                         whiteSpace: 'normal',
                       },
                     }}
@@ -233,8 +231,7 @@ const WorkExperiences = (props: any) => {
                   FormHelperTextProps={{
                     sx: {
                       margin: 0,
-                      position: 'static', // ✅ override default absolute
-                      // marginTop: '4px',
+                      position: 'static',
                       whiteSpace: 'normal',
                     },
                   }}
@@ -253,8 +250,7 @@ const WorkExperiences = (props: any) => {
                   FormHelperTextProps={{
                     sx: {
                       margin: 0,
-                      position: 'static', // ✅ override default absolute
-                      // marginTop: '4px',
+                      position: 'static',
                       whiteSpace: 'normal',
                     },
                   }}
@@ -274,25 +270,12 @@ const WorkExperiences = (props: any) => {
                   FormHelperTextProps={{
                     sx: {
                       margin: 0,
-                      position: 'static', // ✅ override default absolute
-                      // marginTop: '4px',
+                      position: 'static',
                       whiteSpace: 'normal',
                     },
                   }}
                   InputLabelProps={{ sx: { lineHeight: '1.2em' } }}
                 />
-                {/* <TextField
-                fullWidth
-                size="small"
-                name={`experiences.${index}.organizationState`}
-                label="Organization State"
-                value={experience.organizationState}
-                onChange={(event) => {
-                  const val = capitalize(event.target.value);
-                  setFieldValue(`experiences.${index}.organizationState`, val);
-                }}
-                disabled={!isEditable.value}
-              /> */}
               </Box>
               <Box sx={{ width: '100%' }}>
                 <CityComponent
@@ -306,8 +289,7 @@ const WorkExperiences = (props: any) => {
                   FormHelperTextProps={{
                     sx: {
                       margin: 0,
-                      position: 'static', // ✅ override default absolute
-                      // marginTop: '4px',
+                      position: 'static',
                       whiteSpace: 'normal',
                     },
                   }}
@@ -347,8 +329,7 @@ const WorkExperiences = (props: any) => {
                         FormHelperTextProps: {
                           sx: {
                             margin: 0,
-                            position: 'static', // ✅ override default absolute
-                            // marginTop: '4px',
+                            position: 'static',
                             whiteSpace: 'normal',
                           },
                         },
@@ -391,8 +372,7 @@ const WorkExperiences = (props: any) => {
                         FormHelperTextProps: {
                           sx: {
                             margin: 0,
-                            position: 'static', // ✅ override default absolute
-                            // marginTop: '4px',
+                            position: 'static',
                             whiteSpace: 'normal',
                           },
                         },
@@ -436,9 +416,7 @@ const WorkExperiences = (props: any) => {
                 'experiences',
                 values.experiences.filter((_e: any, i: number) => i !== selectedExperience)
               );
-              // handle delete action
             }}
-          // startIcon={<Iconify icon={GlobalIcons.delete} />}
           >
             Yes
           </Button>

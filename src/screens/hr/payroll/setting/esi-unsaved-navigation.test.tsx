@@ -70,7 +70,6 @@ describe('ESI unsaved navigation', () => {
     const nativeDefaultPrevented: boolean[] = [];
     ['Payroll structure', 'New tab', 'Establishment section'].forEach((name) => {
       screen.getByRole('link', { name }).addEventListener('click', (event) => {
-        // The document's real capture guard has run before this target listener.
         nativeDefaultPrevented.push(event.defaultPrevented);
         // Avoid Happy DOM following the allowed link outside this fixture.
         event.preventDefault();

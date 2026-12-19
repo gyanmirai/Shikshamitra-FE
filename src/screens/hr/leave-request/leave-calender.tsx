@@ -21,6 +21,16 @@ import {
   getLeaveStatusLabel,
 } from 'src/screens/hr/leave-request/leave-status.utils';
 import {
+  Box,
+  Chip,
+  Stack,
+  Button,
+  Divider,
+  MenuList,
+  MenuItem,
+  Typography,
+} from '@mui/material';
+import {
   useGetLeaveRequestByIdQuery,
   useLazyGetLeaveCalendarQuery,
   useGetMyLeaveRequestByIdQuery,
@@ -29,18 +39,6 @@ import {
   shouldClearSelectedOrganization,
   resolveLeaveRequestDetailLabels,
 } from 'src/screens/hr/leave-request/leave-calender.utils';
-import {
-  Box,
-  Chip,
-  Stack,
-  Button,
-  Divider,
-  TableRow,
-  MenuList,
-  MenuItem,
-  TableCell,
-  Typography,
-} from '@mui/material';
 import {
   CALENDAR_MAX_PAGES,
   CALENDAR_PAGE_SIZE,
@@ -201,7 +199,6 @@ const LeaveCalender = () => {
           return {
             ...i,
             start: parseApiDateWithoutTimezoneShift(i.startDate).format('YYYY-MM-DD'),
-            // FullCalendar expects an exclusive end for all-day events; leave dates are inclusive.
             end: parseApiDateWithoutTimezoneShift(i.endDate).add(1, 'day').format('YYYY-MM-DD'),
             color,
             allDay: true,
@@ -264,13 +261,13 @@ const LeaveCalender = () => {
         }}
         views={{
           timeGridWeek: {
-            dayHeaderFormat: { weekday: 'short', day: '2-digit' }, // Sun, 01
+            dayHeaderFormat: { weekday: 'short', day: '2-digit' },
           },
           dayGridMonth: {
-            titleFormat: { year: 'numeric', month: 'long' }, // June 2025
+            titleFormat: { year: 'numeric', month: 'long' },
           },
           dayGridDay: {
-            titleFormat: { day: '2-digit', month: 'long', year: 'numeric' }, // 18 June 2025
+            titleFormat: { day: '2-digit', month: 'long', year: 'numeric' },
           },
         }}
         editable={false}
@@ -498,7 +495,6 @@ export const LeaveRequestForm = ({
 
   return (
     <Scrollbar sx={{ maxHeight: 520 }}>
-      {/*  Header  */}
       <Box sx={{ px: 3, pt: 2.5, pb: 2 }}>
         <Box display="flex" justifyContent="space-between" alignItems="flex-start" gap={1}>
           <Box minWidth={0}>
@@ -549,7 +545,6 @@ export const LeaveRequestForm = ({
 
       <Divider />
 
-      {/*  Section: Employee Information  */}
       <Box sx={{ px: 3, py: 2.5 }}>
         <SectionHeader icon="mdi:account-outline" label="Staff Information" />
         <Stack spacing={1.5}>
@@ -562,7 +557,6 @@ export const LeaveRequestForm = ({
 
       <Divider />
 
-      {/*  Section: Leave Details  */}
       <Box sx={{ px: 3, py: 2.5 }}>
         <SectionHeader icon="mdi:calendar-outline" label="Leave Details" />
         <Stack spacing={1.5}>
@@ -605,7 +599,6 @@ export const LeaveRequestForm = ({
         </Stack>
       </Box>
 
-      {/*  Section: Reason  */}
       {detail.description && (
         <>
           <Divider />
@@ -628,7 +621,6 @@ export const LeaveRequestForm = ({
         </>
       )}
 
-      {/*  Section: Remarks  */}
       {detail?.remarks && (
         <>
           <Divider />
@@ -641,7 +633,6 @@ export const LeaveRequestForm = ({
         </>
       )}
 
-      {/*  Section: Attachment  */}
       {detail?.attachmentUrl && (
         <>
           <Divider />

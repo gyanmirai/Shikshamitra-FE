@@ -33,7 +33,6 @@ import { toLabel } from '../hr-policy-workspace-utils';
 
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
 
-// --- AuditTrailEventCard component --------------------------------------------
 
 function AuditTrailEventCard({
   event,
@@ -59,7 +58,6 @@ function AuditTrailEventCard({
 
   return (
     <Stack direction="row" spacing={1.5} sx={{ position: 'relative' }}>
-      {/* Timeline line and icon */}
       <Stack alignItems="center" sx={{ pt: 1 }}>
         <Box
           sx={{
@@ -81,7 +79,6 @@ function AuditTrailEventCard({
         ) : null}
       </Stack>
 
-      {/* Event Card */}
       <Paper
         variant="outlined"
         sx={{
@@ -100,7 +97,6 @@ function AuditTrailEventCard({
         }}
       >
         <Stack spacing={1}>
-          {/* Card Header Row */}
           <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
             <Chip
               size="small"
@@ -147,11 +143,9 @@ function AuditTrailEventCard({
             <Typography variant="body2">Reason: {formatHrAuditText(event.reason)}</Typography>
           ) : null}
 
-          {/* Collapsible details (table and context) */}
           {hasTable ? (
             <Collapse in={expanded} onClick={(e) => e.stopPropagation()}>
               <Box sx={{ pt: 1.5 }}>
-                {/* The Table of changed fields */}
                 <Box
                   sx={{
                     overflowX: 'auto',
@@ -206,7 +200,6 @@ function AuditTrailEventCard({
                   />
                 </Box>
 
-                {/* Context metadata (if exists) inside the accordion details */}
                 {context ? (
                   <Stack spacing={0.75} sx={{ mt: 1.5 }}>
                     <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
@@ -246,7 +239,6 @@ function AuditTrailEventCard({
   );
 }
 
-// --- PolicyAuditDrawer ---------------------------------------------------------
 
 export function PolicyAuditDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
   const { auditTarget, auditSummary, auditEvents, auditLoading, setAuditTarget } = ctx;
@@ -266,7 +258,6 @@ export function PolicyAuditDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
         },
       }}
     >
-      {/* Sticky Header Section */}
       <Box
         sx={{
           bgcolor: 'background.paper',
@@ -288,7 +279,6 @@ export function PolicyAuditDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
         <Divider />
 
         <Stack spacing={1} sx={{ px: 2.5, py: 1.5 }}>
-          {/* Header */}
           <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
             <Stack spacing={0.25} sx={{ flexGrow: 1 }}>
               <Typography variant="subtitle1" sx={{ fontWeight: 700, color: 'text.primary' }}>
@@ -302,7 +292,6 @@ export function PolicyAuditDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
             </Stack>
           </Stack>
 
-          {/* Created/modified summary in a compact horizontal strip */}
           {auditSummary ? (
             <Stack
               direction={{ xs: 'column', sm: 'row' }}
@@ -368,10 +357,8 @@ export function PolicyAuditDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
         ) : null}
       </Box>
 
-      {/* Scrollable Content Area */}
       <Scrollbar sx={{ flexGrow: 1 }}>
         <Stack spacing={2.5} sx={{ p: 2.5 }}>
-          {/* Detailed audit events (from entity audit endpoint) */}
           {(auditEvents?.items || []).length ? (
             <Stack spacing={0}>
               {auditEvents!.items.map((event, index) => {
@@ -422,7 +409,6 @@ export function PolicyAuditDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
               })}
             </Stack>
           ) : auditSummary ? (
-            /* Fallback to summary-level events */
             <Stack spacing={1.5}>
               {(auditSummary.events || []).length ? (
                 auditSummary.events!.map((event, index) => (

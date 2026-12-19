@@ -17,7 +17,6 @@ import { WEEKDAY_OPTIONS } from './hr-policy-workspace.constants';
 
 import type { LookupOption, AssignmentForm } from './types/hr-policy-workspace.types';
 
-// --- Date Formatting ----------------------------------------------------------
 
 export function toDateInput(value?: string | null): string {
   return parseDateOnly(value)?.format('YYYY-MM-DD') ?? '';
@@ -31,7 +30,6 @@ export function formatRange(from?: string | null, to?: string | null): string {
   return `${formatDate(from)} - ${to ? formatDate(to) : 'No end date'}`;
 }
 
-// --- Date Range Checks --------------------------------------------------------
 
 export function isDateWithinRange(date: string, from?: string | null, to?: string | null): boolean {
   const target = dayjs(date);
@@ -107,7 +105,6 @@ export function getDefaultPolicySetupState({
   if (!data || loading || error) return 'unknown';
   const rows = data.items || data.data;
   const total = data.totalCount ?? data.totalRecords;
-  // A truncated page cannot establish absence or uniqueness of a default.
   if (!rows || typeof total !== 'number' || total > rows.length) return 'unknown';
   const count = items.filter((item) => item.isDefault).length;
   if (count > 1) return 'multiple';
@@ -177,7 +174,6 @@ export function getHolidayAcademicYearValidationError(
   return `${invalidHoliday.holidayName || 'Holiday'} must stay inside the selected academic year (${formatRange(academicYearStart, academicYearEnd)}).`;
 }
 
-// --- Holiday Helpers ----------------------------------------------------------
 
 export function getHolidayDayCount(item: WorkCalendarHoliday): number {
   if (typeof item.dayCount === 'number' && item.dayCount > 0) return item.dayCount;
@@ -243,7 +239,6 @@ export function getHolidayMonthOptions(holidays: WorkCalendarHoliday[]): string[
     .sort();
 }
 
-// --- Payroll Calculation Helpers ----------------------------------------------
 
 export function formatBasisDays(value?: number | null): string {
   if (value == null || !Number.isFinite(value)) return '-';
@@ -491,7 +486,6 @@ export function buildPayrollBasisPreviewRows({
   );
 }
 
-// --- Weekly Rule Helpers ------------------------------------------------------
 
 export function sortWeekDays(days: number[]): number[] {
   return [...new Set(days)]
@@ -542,7 +536,6 @@ export function getCalendarWeeklyRuleLabel(item: WorkCalendarPolicy): string {
   return `Custom: ${formatWeekDays(item.customWeeklyOffs || [])}`;
 }
 
-// --- Lookup / Display Helpers -------------------------------------------------
 
 export function getItems<T extends LookupOption>(data: unknown): T[] {
   if (Array.isArray(data)) return data as T[];
@@ -605,7 +598,6 @@ export function formatNumber(value?: number | null): string {
   return value == null ? '-' : value.toLocaleString();
 }
 
-// --- Error Extraction ---------------------------------------------------------
 
 export function getErrorMessage(error: unknown, fallback: string): string {
   const value = error as

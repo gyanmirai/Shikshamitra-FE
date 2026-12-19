@@ -1,11 +1,10 @@
 import type { LabelColor } from 'src/components/label';
 
-import React from 'react';
 import { Label } from 'src/components/label';
 import { useTabs } from 'src/hooks/use-tabs';
-import { formatNumber } from 'src/utils/formate_number';
-import { Box, Tab, Card, Alert } from '@mui/material';
 import { Iconify } from 'src/components/iconify';
+import { Box, Tab, Card, Alert } from '@mui/material';
+import { formatNumber } from 'src/utils/formate_number';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CustomTabs } from 'src/components/custom-tabs';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -248,7 +247,6 @@ const EmployeeLibrary = ({ employee }: EmployeeLibraryProps) => {
         gap: 1,
       }}
     >
-      {/* Tabs */}
       <Alert severity="info">
         Staff library records are not connected yet. These are demonstration records.
       </Alert>
@@ -277,7 +275,6 @@ const EmployeeLibrary = ({ employee }: EmployeeLibraryProps) => {
         </CustomTabs>
       </Card>
 
-      {/* Tab Content */}
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         <AnimatePresence mode="wait">
           <motion.div

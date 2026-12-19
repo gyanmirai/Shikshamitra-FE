@@ -63,7 +63,6 @@ it('refreshes active availability, issued documents and salary summary after loc
     })
   );
   const store = configureStore({
-    // These injections share one runtime API reducer; combine their endpoint types for selectors.
     reducer: combineSlices(runPayrollApi, payslipApi, payslipAvailabilityApi),
     middleware: (defaults) => defaults().concat(runPayrollApi.middleware),
   });

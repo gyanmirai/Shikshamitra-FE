@@ -38,7 +38,6 @@ export function usePayslipDocuments(selection: PayslipSelection | null, canView:
       { documentRequestId?: string; deliveryRequestId?: string; summaryRequestId?: string }
     >
   >(() => new Map());
-  // Keep an access denial attached to its selection until a new document request succeeds.
   const documentReadDenied = accessDenied(versions);
   const recordedDenial = selectionKey ? deniedSelections.get(selectionKey) : undefined;
   const documentAccessRestored =

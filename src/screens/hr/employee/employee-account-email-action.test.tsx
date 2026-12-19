@@ -57,7 +57,6 @@ describe('controlled employee account email change', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
     fireEvent.click(screen.getByRole('button', { name: /^Change email$/ }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Change account email' })).not.toBeInTheDocument());
-    // Focus restoration runs on the animation frame after the dialog unmounts.
     await waitFor(() => expect(opener).toHaveFocus());
   });
 

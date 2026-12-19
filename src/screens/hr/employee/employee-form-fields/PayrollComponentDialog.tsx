@@ -51,12 +51,8 @@ export default function PayrollComponentDialog({
   const autocompleteOptions =
     isLoading || options.length === 0 ? [] : [{ __selectAll: true } as any, ...options];
 
-  // Helper to get a consistent ID from either an option (uses _id) or a
-  // componentValue (uses componentId or id from the salary-structure API).
   const getId = (item: any): string | undefined => item?._id ?? item?.componentId ?? item?.id;
 
-  // Resolve already-selected components against the fetched options list,
-  // matching by the flexible ID so MUI Autocomplete gets real option objects.
   const resolvedInitialValues = (componentValues || [])
     .map((cv: any) => options.find((opt: any) => getId(opt) === getId(cv)) ?? null)
     .filter(Boolean);
@@ -76,7 +72,6 @@ export default function PayrollComponentDialog({
     },
   });
 
-  // Keep selectedComponents in sync when options finish loading (important for update flow)
   const syncedValue = formik.values.selectedComponents
     .map((cv: any) => options.find((opt: any) => getId(opt) === getId(cv)) ?? null)
     .filter(Boolean);

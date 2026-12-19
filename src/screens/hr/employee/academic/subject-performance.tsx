@@ -1,24 +1,25 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
 import { Box, Card } from '@mui/material';
+import { useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import CourseProgressComponent from 'src/components/course-progress/courseProgress';
 import {
   useGetEmployeeClassesQuery,
   useGetEmployeeDivisionsQuery,
 } from 'src/redux/classManagementApi/subjectProgressManageApi/subjectProgressManageApi';
-import CourseProgressComponent from 'src/components/course-progress/courseProgress';
 
 interface SubjectPerformanceProps {
   employeeId?: string;
 }
 
+const emptyOptions: never[] = [];
+
 const CourseProgress = ({ employeeId }: SubjectPerformanceProps) => {
   const [classes, setClasses] = useState<string>('');
   const [division, setDivision] = useState<string>('');
 
-  // 1st API: Fetch classes for employee
   const { data: classesData } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetEmployeeClassesQuery,
@@ -36,16 +37,14 @@ const CourseProgress = ({ employeeId }: SubjectPerformanceProps) => {
       ? classesData
       : Array.isArray(classesData?.data)
         ? classesData.data
-        : []);
+        : emptyOptions);
 
-  // Update selected class when classes list is loaded
   useEffect(() => {
     if (allClasses.length > 0 && !classes) {
       setClasses(allClasses[0]?.id || allClasses[0]?.classId || '');
     }
   }, [allClasses, classes]);
 
-  // 2nd API: Fetch divisions for selected class & employee
   const { data: divisionsData } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetEmployeeDivisionsQuery,
@@ -66,9 +65,8 @@ const CourseProgress = ({ employeeId }: SubjectPerformanceProps) => {
       ? divisionsData
       : Array.isArray(divisionsData?.data)
         ? divisionsData.data
-        : []);
+        : emptyOptions);
 
-  // Update selected division when divisions list changes
   useEffect(() => {
     if (allDivisions.length > 0) {
       setDivision(allDivisions[0]?.id || allDivisions[0]?.divisionId || '');
@@ -79,7 +77,6 @@ const CourseProgress = ({ employeeId }: SubjectPerformanceProps) => {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {/* Class and Division selection filters */}
       <Card sx={{ p: 1, mb: 1 }}>
         <Box sx={{ display: 'flex', gap: 2 }}>
           <CustomSelect
@@ -104,7 +101,6 @@ const CourseProgress = ({ employeeId }: SubjectPerformanceProps) => {
         </Box>
       </Card>
 
-      {/* 3rd API & UI: Course Progress Component */}
       <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
         <CourseProgressComponent
           isAction={false}

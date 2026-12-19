@@ -80,7 +80,6 @@ export function usePayslipSend({ currentDocument, canMutateCurrent, deliveries }
         message: payslipActionError(error, 'Payslip could not be queued.'),
       });
     } finally {
-      // History can acknowledge a lost response. A new attempt requires a new confirmation.
       setResendConfirmation(null);
     }
   };

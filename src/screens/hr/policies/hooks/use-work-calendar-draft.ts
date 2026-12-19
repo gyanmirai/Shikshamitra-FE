@@ -158,14 +158,7 @@ export function useWorkCalendarDraft({ currentYear, tab, setDrawer, setFormError
     ]
   );
 
-  // --- Holiday form actions --------------------------------------------------
 
-  /**
-   * Memoization Justification:
-   * Runs O(n) holiday overlap detection against the calendar's holiday list on
-   * every date field change in the manual holiday dialog. Without memoization, this
-   * algorithm runs on every parent re-render including unrelated form state changes.
-   */
   const manualHolidayConflict = useMemo(() => {
     const toDate = manualHolidayForm.toDate || manualHolidayForm.fromDate;
     if (!manualHolidayForm.fromDate || !toDate) return null;

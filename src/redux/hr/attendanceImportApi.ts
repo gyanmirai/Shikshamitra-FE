@@ -4,7 +4,6 @@ import { employeeType } from 'src/redux/tagTypes';
 
 import { api } from '../service';
 
-// ─── Types ─────────────────────────────────────────────────────────────────────
 export enum AttendanceImportRunSource {
   FileUpload = 0,
   Integration = 1,
@@ -111,11 +110,9 @@ export const buildSaveAttendanceImportRowsQuery = ({
   body: { entries },
 });
 
-// ─── API ────────────────────────────────────────────────────────────────────────
 
 export const attendanceImportApi = api.injectEndpoints({
   endpoints: (builder) => ({
-    // 1. GET /api/hr/attendance/automated-runs
     getAttendanceImports: builder.query<
       AttendanceImportListResponse,
       {
@@ -133,7 +130,6 @@ export const attendanceImportApi = api.injectEndpoints({
       providesTags: [employeeType.attendanceImport],
     }),
 
-    // 2. GET /api/hr/attendance/automated-runs/{importId}
     getAttendanceImportById: builder.query<AttendanceImportDetail, { id: string }>({
       query: ({ id }) => ({
         url: `/hr/attendance/automated-runs/${id}`,
@@ -142,7 +138,6 @@ export const attendanceImportApi = api.injectEndpoints({
       providesTags: [employeeType.attendanceImport],
     }),
 
-    // 3. GET /api/hr/attendance/automated-runs/{importId}/rows
     getAttendanceImportRows: builder.query<
       AttendanceImportRowsResponse,
       {

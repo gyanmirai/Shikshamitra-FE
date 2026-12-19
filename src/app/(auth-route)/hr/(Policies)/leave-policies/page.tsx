@@ -1,6 +1,5 @@
-import React from 'react';
-import LeavePoliciesWorkspace from 'src/screens/hr/policies/workspaces/LeavePoliciesWorkspace';
+import HRPolicyWorkspace from 'src/screens/hr/policies/HRPolicyWorkspace';
 
-const LeavePoliciesPage = () => <LeavePoliciesWorkspace />;
+const LeavePoliciesPage = () => <HRPolicyWorkspace focus="leave" />;
 
 export default LeavePoliciesPage;

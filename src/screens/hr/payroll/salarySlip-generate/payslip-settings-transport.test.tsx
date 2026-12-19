@@ -89,7 +89,6 @@ it.each([
         const body = (await request.json()) as PayslipSettings;
         requests.push(body);
         if (accepted?.idempotencyKey === body.idempotencyKey) {
-          // Match the existing server's replay-before-stale-token precedence.
           expect(body).toEqual(accepted);
           return HttpResponse.json(persisted);
         }

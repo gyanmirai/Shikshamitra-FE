@@ -41,14 +41,32 @@ describe('PolicyImpactDrawer summary rendering', () => {
   it('keeps changed collection entries beyond 120 characters fully inspectable and references redacted', () => {
     const prefix = 'Earlier unchanged holiday remains included. '.repeat(8);
     const reference = '297f91e4-1d0c-4c6e-b823-7df6f0c8f9a7';
-    renderWithProviders(<PolicyImpactDrawer ctx={{ impactDrawerOpen: true, previewPolicyImpactState: {}, previewPolicyAssignmentImpactState: {},
-      impactPreview: { policyType: 'work_calendar', action: 'update', warnings: [], affectedEmployees: [],
-        ruleDifferencesStatus: 'calculated', ruleDifferences: [{ field: 'holidays', fieldLabel: 'Holidays',
-          fromDisplayValue: `${prefix}\nLate holiday: Included; source ${reference}`,
-          toDisplayValue: `${prefix}\nLate holiday: Excluded; source ${reference}`,
-        }],
-      },
-    } as any} />);
+    renderWithProviders(
+      <PolicyImpactDrawer
+        ctx={
+          {
+            impactDrawerOpen: true,
+            previewPolicyImpactState: {},
+            previewPolicyAssignmentImpactState: {},
+            impactPreview: {
+              policyType: 'work_calendar',
+              action: 'update',
+              warnings: [],
+              affectedEmployees: [],
+              ruleDifferencesStatus: 'calculated',
+              ruleDifferences: [
+                {
+                  field: 'holidays',
+                  fieldLabel: 'Holidays',
+                  fromDisplayValue: `${prefix}\nLate holiday: Included; source ${reference}`,
+                  toDisplayValue: `${prefix}\nLate holiday: Excluded; source ${reference}`,
+                },
+              ],
+            },
+          } as any
+        }
+      />
+    );
     expect(screen.getByText(/Late holiday: Included/)).toHaveTextContent('Late holiday: Included');
     expect(screen.getByText(/Late holiday: Excluded/)).toHaveTextContent('Late holiday: Excluded');
     expect(screen.queryByText(new RegExp(reference))).not.toBeInTheDocument();
@@ -161,19 +179,30 @@ describe('PolicyImpactDrawer summary rendering', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
+  const impactContext = () => ({
+    impactDrawerOpen: true,
+    drawerTransitionDuration: 0,
+    impactPreviewError: null,
+    pendingImpactAction: null,
+    isPolicyOperationActive: false,
+    activePolicyOperation: null,
+    previewPolicyImpactState: { isLoading: false },
+    previewPolicyAssignmentImpactState: { isLoading: false },
+  });
+  const impactDefaults = () => ({
+    lockedPayrollMonths: [],
+    affectedEmployees: [],
+    affectedPayrollMonths: [],
+    affectedAttendanceEvaluationMonths: [],
+    hasStalePayrollRisk: false,
+  });
+
   it('shows risk summary and recommended action from impact preview', () => {
     renderWithProviders(
       <PolicyImpactDrawer
         ctx={
           {
-            impactDrawerOpen: true,
-            drawerTransitionDuration: 0,
-            impactPreviewError: null,
-            pendingImpactAction: null,
-            isPolicyOperationActive: false,
-            activePolicyOperation: null,
-            previewPolicyImpactState: { isLoading: false },
-            previewPolicyAssignmentImpactState: { isLoading: false },
+            ...impactContext(),
             closeImpactDrawer: vi.fn(),
             confirmPendingImpactAction: vi.fn(),
             impactPreview: {
@@ -183,11 +212,7 @@ describe('PolicyImpactDrawer summary rendering', () => {
               proposedVersion: 1,
               affectedEmployeeCount: 3,
               affectedAssignmentCount: 1,
-              lockedPayrollMonths: [],
-              affectedEmployees: [],
-              affectedPayrollMonths: [],
-              affectedAttendanceEvaluationMonths: [],
-              hasStalePayrollRisk: false,
+              ...impactDefaults(),
               warnings: [],
               blockingWarnings: [],
               effectiveAssignmentConflicts: [],
@@ -211,14 +236,7 @@ describe('PolicyImpactDrawer summary rendering', () => {
       <PolicyImpactDrawer
         ctx={
           {
-            impactDrawerOpen: true,
-            drawerTransitionDuration: 0,
-            impactPreviewError: null,
-            pendingImpactAction: null,
-            isPolicyOperationActive: false,
-            activePolicyOperation: null,
-            previewPolicyImpactState: { isLoading: false },
-            previewPolicyAssignmentImpactState: { isLoading: false },
+            ...impactContext(),
             closeImpactDrawer: vi.fn(),
             confirmPendingImpactAction: vi.fn(),
             impactPreview: {
@@ -228,11 +246,7 @@ describe('PolicyImpactDrawer summary rendering', () => {
               proposedVersion: 3,
               affectedEmployeeCount: 0,
               affectedAssignmentCount: 0,
-              lockedPayrollMonths: [],
-              affectedEmployees: [],
-              affectedPayrollMonths: [],
-              affectedAttendanceEvaluationMonths: [],
-              hasStalePayrollRisk: false,
+              ...impactDefaults(),
               warnings: [
                 {
                   severity: 'warning',
@@ -275,14 +289,8 @@ describe('PolicyImpactDrawer summary rendering', () => {
       <PolicyImpactDrawer
         ctx={
           {
-            impactDrawerOpen: true,
-            drawerTransitionDuration: 0,
-            impactPreviewError: null,
+            ...impactContext(),
             pendingImpactAction: { label: 'Archive policy', run: vi.fn() },
-            isPolicyOperationActive: false,
-            activePolicyOperation: null,
-            previewPolicyImpactState: { isLoading: false },
-            previewPolicyAssignmentImpactState: { isLoading: false },
             closeImpactDrawer: vi.fn(),
             confirmPendingImpactAction: vi.fn(),
             impactPreview: {
@@ -292,11 +300,7 @@ describe('PolicyImpactDrawer summary rendering', () => {
               proposedVersion: 2,
               affectedEmployeeCount: 0,
               affectedAssignmentCount: 0,
-              lockedPayrollMonths: [],
-              affectedEmployees: [],
-              affectedPayrollMonths: [],
-              affectedAttendanceEvaluationMonths: [],
-              hasStalePayrollRisk: false,
+              ...impactDefaults(),
               warnings: [],
               blockingWarnings: [
                 {
@@ -328,14 +332,7 @@ describe('PolicyImpactDrawer summary rendering', () => {
       <PolicyImpactDrawer
         ctx={
           {
-            impactDrawerOpen: true,
-            drawerTransitionDuration: 0,
-            impactPreviewError: null,
-            pendingImpactAction: null,
-            isPolicyOperationActive: false,
-            activePolicyOperation: null,
-            previewPolicyImpactState: { isLoading: false },
-            previewPolicyAssignmentImpactState: { isLoading: false },
+            ...impactContext(),
             closeImpactDrawer,
             confirmPendingImpactAction: vi.fn(),
             openAssignmentDrawer,
@@ -345,11 +342,7 @@ describe('PolicyImpactDrawer summary rendering', () => {
               action: 'update',
               affectedEmployeeCount: 1,
               affectedAssignmentCount: 1,
-              lockedPayrollMonths: [],
-              affectedEmployees: [],
-              affectedPayrollMonths: [],
-              affectedAttendanceEvaluationMonths: [],
-              hasStalePayrollRisk: false,
+              ...impactDefaults(),
               warnings: [],
               blockingWarnings: [
                 {
@@ -396,14 +389,7 @@ describe('PolicyImpactDrawer summary rendering', () => {
       <PolicyImpactDrawer
         ctx={
           {
-            impactDrawerOpen: true,
-            drawerTransitionDuration: 0,
-            impactPreviewError: null,
-            pendingImpactAction: null,
-            isPolicyOperationActive: false,
-            activePolicyOperation: null,
-            previewPolicyImpactState: { isLoading: false },
-            previewPolicyAssignmentImpactState: { isLoading: false },
+            ...impactContext(),
             closeImpactDrawer: vi.fn(),
             confirmPendingImpactAction: vi.fn(),
             impactPreview: {
@@ -413,11 +399,7 @@ describe('PolicyImpactDrawer summary rendering', () => {
               proposedVersion: 1,
               affectedEmployeeCount: 1,
               affectedAssignmentCount: 1,
-              lockedPayrollMonths: [],
-              affectedEmployees: [],
-              affectedPayrollMonths: [],
-              affectedAttendanceEvaluationMonths: [],
-              hasStalePayrollRisk: false,
+              ...impactDefaults(),
               warnings: [],
               blockingWarnings: [],
               effectiveAssignmentConflicts: [

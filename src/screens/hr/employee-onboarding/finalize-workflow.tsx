@@ -9,7 +9,6 @@ import type {
 } from 'src/redux/hr/compensation-revision-api';
 
 import * as Yup from 'yup';
-import * as React from 'react';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
 import { useRouter } from 'src/routes/hooks';
@@ -202,7 +201,6 @@ export function FinalizeWorkflow({
   );
   const salaryMonth = [getLocalMonthKey(), formik.values.doj?.slice(0, 7) || ''].sort().at(-1)!;
 
-  // convenience alias
   const form = formik.values;
   useEffect(() => {
     if (!shiftsData?.today || form.shiftEffectiveFrom) return;
@@ -287,7 +285,6 @@ export function FinalizeWorkflow({
             ? workflowRoot.current?.querySelector<HTMLElement>('[data-onboarding-salary]')
             : panel);
         revealCorrectionAccordions(target);
-        // Allow React to render expanded contents before attempting focus.
         focusFrame = requestAnimationFrame(() => {
           target?.scrollIntoView?.({ block: 'center' });
           target?.focus();
@@ -309,7 +306,6 @@ export function FinalizeWorkflow({
     return null;
   }
 
-  // ── Step-level validation using Yup + formik ──────────────────────────────
   const selectedStageIds = parseStageIds(form.academicPermissionStageIds);
   const academicPermissionScopeRows = buildOnboardingAcademicPermissionScopeRows(
     selectedStageIds,
@@ -570,7 +566,6 @@ export function FinalizeWorkflow({
         message: '',
         selector: '[data-finalization-error]',
       });
-      // Server policy version checks remain authoritative; a stale preview must be rebuilt.
       if (
         ['HR:Payroll:CompensationPreviewStale', 'HR:Payroll:PfManagementChanged'].includes(
           parseApiProblemDetail(error).errorCode ?? ''

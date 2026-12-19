@@ -1,6 +1,5 @@
-import React from 'react';
-import AssignmentsWorkspace from 'src/screens/hr/policies/workspaces/AssignmentsWorkspace';
+import HRPolicyWorkspace from 'src/screens/hr/policies/HRPolicyWorkspace';
 
-const AssignmentsPage = () => <AssignmentsWorkspace />;
+const AssignmentsPage = () => <HRPolicyWorkspace focus="assignments" />;
 
 export default AssignmentsPage;

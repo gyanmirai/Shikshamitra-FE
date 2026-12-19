@@ -3,20 +3,18 @@
 import type { ReactNode } from 'react';
 import type { RootState } from 'src/redux/store';
 import type { IColumn } from 'src/components/customizabaleTable/types';
-import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions';
 import type { EmployeeApplication } from 'src/redux/hr/employeeOnboardingApi';
+import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions';
 
 import dayjs from 'dayjs';
-import * as React from 'react';
 import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
+import { varAlpha } from 'src/theme/styles';
 import { useRouter } from 'src/routes/hooks';
 import { GlobalIcons } from 'src/utils/icons';
-import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
-import { Scrollbar } from 'src/components/scrollbar';
-import { varAlpha } from 'src/theme/styles';
 import PhoneInput from 'src/components/phone-input';
+import { Scrollbar } from 'src/components/scrollbar';
 import { employeeApi } from 'src/redux/hr/employeeApi';
 import CustomDialog from 'src/components/customDialog';
 import { hrPermissions } from 'src/constants/hr-menus';
@@ -24,13 +22,13 @@ import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { useMemo, useState, useEffect, useCallback } from 'react';
 import { useCustomSearchParams } from 'src/hooks/use-search-param';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import WorkAssignmentField from 'src/screens/hr/employee-onboarding/work-assignment-field';
 import {
   Box,
@@ -120,30 +118,6 @@ const defaultInviteForm: InviteFormState = {
   workAssignment: emptyWorkAssignment(),
 };
 
-// const onboardingBreadcrumbSx = {
-//   flexWrap: { xs: 'wrap', sm: 'nowrap' },
-//   alignItems: { xs: 'flex-start', sm: 'center' },
-//   rowGap: 1,
-//   '& > :last-child': {
-//     width: { xs: '100%', sm: 'auto' },
-//     display: 'flex',
-//     justifyContent: { xs: 'flex-start', sm: 'flex-end' },
-//   },
-// };
-
-const onboardingBreadcrumbSlotProps = {
-  action: {},
-  heading: {
-    maxWidth: { xs: 'calc(100vw - 140px)', sm: 'none' },
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-  },
-  moreLink: {},
-  breadcrumbs: {
-    display: { xs: 'none', md: 'block' },
-  },
-};
 
 const formatDate = (value?: string | null) => {
   if (!value) {
@@ -176,10 +150,6 @@ const buildPublicLink = (path: string) =>
   typeof window === 'undefined' ? path : `${window.location.origin}${path}`;
 
 const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
-const isMobileValid = (value: string) => value && value.replace(/\D/g, '').length >= 10;
-
-// ── Yup validation schema for FinalizeWorkflow Step 1 ────────────────────────────
-
 const showInviteEmailDeliveryToast = (
   emailDeliverySucceeded: boolean,
   successMessage: string,
@@ -471,7 +441,6 @@ function EmployeeOnboardingDetailView({
   const [updateStatus, { isLoading: statusLoading }] = useUpdateEmployeeApplicationStatusMutation();
   const [downloadResume] = useLazyGetEmployeeApplicationResumeQuery();
   const [downloadPhoto] = useLazyGetEmployeeApplicationPhotoQuery();
-  const theme = useTheme();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const mayFinalize = hasGrantedPermission(
     permissions,
@@ -494,8 +463,6 @@ function EmployeeOnboardingDetailView({
           heading="Staff Onboarding"
           description="Review candidate information and complete staff enrollment."
           links={[{ name: 'Staff Onboarding', onClick: onBack }, { name: 'Application details' }]}
-          // sx={onboardingBreadcrumbSx}
-          // slotProps={onboardingBreadcrumbSlotProps}
           isBack
           onBack={onBack}
         />
@@ -603,8 +570,6 @@ function EmployeeOnboardingDetailView({
           { name: `${candidateName} Application` },
         ]}
         description={application.applicationNumber || 'Candidate onboarding application details.'}
-        // sx={onboardingBreadcrumbSx}
-        // slotProps={onboardingBreadcrumbSlotProps}
         isBack
         onBack={onBack}
         action={
@@ -1398,8 +1363,6 @@ export default function EmployeeOnboardingScreen() {
       <CustomBreadcrumbs
         heading="Staff Onboarding"
         links={[{ name: 'Staff Onboarding' }]}
-        // sx={onboardingBreadcrumbSx}
-        // slotProps={onboardingBreadcrumbSlotProps}
         description="Candidate applications and final staff enrollment."
       />
 

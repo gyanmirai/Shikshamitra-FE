@@ -2,9 +2,6 @@ import type { TextContent, StructTreeNode } from 'pdfjs-dist/types/src/display/a
 
 type Replacement = { key: string; text: string };
 
-// PDF.js exposes standard structure-tree Alt/ActualText as `alt` at runtime.
-// Only replace text actually covered by a tagged text span in the stored PDF.
-// Payroll responses are deliberately not inputs to this reader.
 export function extractPayslipPdfText(
   content: TextContent,
   structure: StructTreeNode | null,

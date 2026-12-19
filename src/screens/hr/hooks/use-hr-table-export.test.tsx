@@ -198,6 +198,7 @@ describe('complete HR table exports', () => {
       await pending;
     });
     expect(rpc.cancel).toHaveBeenCalledWith('export-1');
+    expect(rpc.status).not.toHaveBeenCalled();
     expect(rpc.download).not.toHaveBeenCalled();
   });
 
@@ -226,6 +227,7 @@ describe('complete HR table exports', () => {
       await vi.advanceTimersByTimeAsync(2000);
       await pending;
     });
+    expect(rpc.status).not.toHaveBeenCalled();
     expect(rpc.download).not.toHaveBeenCalled();
   });
 });

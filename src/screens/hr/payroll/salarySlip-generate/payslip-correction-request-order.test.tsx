@@ -129,7 +129,6 @@ it.each([
             concurrencyStamp: string;
             attendance: PayslipCorrection['attendance'];
           };
-          // Every write uses the acknowledged server version, just as the API enforces.
           expect(body.concurrencyStamp).toBe(server.concurrencyStamp);
           calculations += 1;
           const absent = body.attendance[0].status === 2;
@@ -138,7 +137,6 @@ it.each([
             status: 'CALCULATED',
             concurrencyStamp: `version-${calculations + 1}`,
             attendance: body.attendance,
-            // Reconciled fixed response facts for the 22-day October fixture, not a client payroll calculator.
             candidate: {
               totalEarnings: absent ? 9545.45 : 10000,
               totalDeduction: absent ? 72 : 75,
@@ -197,7 +195,6 @@ it.each([
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Mark reviewed' })).toBeEnabled()
     );
-    // The v2 history GET is still in flight while a valid v2 calculation produces v3.
     fireEvent.mouseDown(screen.getByRole('combobox', { name: /^01 Oct/ }));
     fireEvent.click(screen.getByRole('option', { name: 'Present' }));
     fireEvent.click(screen.getByRole('button', { name: 'Recalculate' }));
@@ -266,7 +263,6 @@ it.each([
     await waitFor(() => expect(reviews).toBe(1));
     expect(await screen.findByRole('button', { name: 'Reissue payslip' })).toBeEnabled();
     expect(server.concurrencyStamp).toBe('reviewed-version');
-    // A later independent recalculation must still update the clean form and clear review.
     server = {
       ...server,
       status: 'CALCULATED',

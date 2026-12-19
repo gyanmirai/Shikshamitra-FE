@@ -8,7 +8,6 @@ export function getAdjustmentAmountError(value: string) {
   if (!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value) || amount <= 0)
     return 'Enter a positive amount with up to two decimal places.';
 
-  // The API accepts decimal money, but this client serializes a JavaScript number.
   const paise = toPaise(value);
   if (!Number.isSafeInteger(paise) || paise !== toPaise(String(amount)))
     return 'Enter a smaller amount that preserves the exact paise.';

@@ -189,7 +189,6 @@ export const employeeApi = api.injectEndpoints({
       query: () => ({ url: '/employees/assignable-roles' }),
       providesTags: [roleType.role],
     }),
-    // Basic Employee CRUD Operations
     getReportingManagerOptions: builder.query<
       { items: ReportingManagerOption[] },
       { search?: string }
@@ -234,30 +233,7 @@ export const employeeApi = api.injectEndpoints({
       }),
       providesTags: [employeeType.employee, employeeType.attendance, employeeType.hrDashboard],
     }),
-    // addEmployee: builder.mutation({
-    //   query: (body) => ({
-    //     url: '/app/employee',
-    //     method: 'POST',
-    //     body,
-    //   }),
-    //   invalidatesTags: [employeeType.employee],
-    // }),
-    // deleteEmployee: builder.mutation({
-    //   query: (id) => ({
-    //     url: `/app/employee/${id}`,
-    //     method: 'DELETE',
-    //   }),
-    //   invalidatesTags: [employeeType.employee],
-    // }),
-    // getEmployeeByUserId: builder.query({
-    //   query: (userId) => ({
-    //     url: `/app/employee/employee-by-user-id?userId=${userId}`,
-    //     redirect: 'follow',
-    //   }),
-    //   providesTags: [employeeType.employee],
-    // }),
 
-    // Employee Information Management
     updateEmployee: builder.mutation({
       query: ({ id, body }) => ({
         url: buildEmployeeSubresourceUrl({ id }, 'personal-info'),
@@ -362,7 +338,6 @@ export const employeeApi = api.injectEndpoints({
       ],
     }),
 
-    // Document Management
     uploadDocuments: builder.mutation({
       query: ({ id, body }) => ({
         url: `/employees/${id}/documents`,
@@ -405,7 +380,6 @@ export const employeeApi = api.injectEndpoints({
       providesTags: [employeeType.employeeDocument],
     }),
 
-    // Access Control & Notifications
     addAccessControl: builder.mutation<
       BulkUserScopeAssignmentResult,
       BulkUserScopeAssignmentPayload & { employeeId?: string }
@@ -467,7 +441,6 @@ export const employeeApi = api.injectEndpoints({
       providesTags: [employeeType.employee],
     }),
 
-    // Employee Document configuration
     getDocumentConfigurations: builder.query({
       query: ({ page = 1, pageSize = 20, academicYearId }) => ({
         url: `/employees/documents`,

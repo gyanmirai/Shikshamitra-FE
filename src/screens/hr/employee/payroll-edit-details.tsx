@@ -27,7 +27,6 @@ export const PayrollEditDetails = forwardRef<
     onStateChange: (state: PayrollEditState) => void;
   }
 >(({ employeeId, initialValues, canEdit, onStateChange }, ref) => {
-  // Hold the saved baseline independently of refetches caused by policy changes.
   const [baseline, setBaseline] = useState(initialValues);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);

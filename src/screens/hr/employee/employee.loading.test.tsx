@@ -71,14 +71,14 @@ describe('staff directory loading', () => {
     const expected = [
       'fullName',
       'roleValue',
+      'organization',
+      'shiftName',
+      'mobileNo',
+      'email',
+      'isTeaching',
+      'doi',
       'dob',
       'genderValue',
-      'doi',
-      'email',
-      'mobileNo',
-      'isTeaching',
-      'shiftName',
-      'organization',
       'statusValue',
     ];
     expect(
@@ -155,7 +155,6 @@ describe('staff directory loading', () => {
   });
 });
 
-// This screen test isolates its owning reader; typed criteria transport is covered by the adapter suite.
 vi.mock('src/redux/hr/hrOperationalTableApi', () => ({
   useHrOperationalTableQuery: () => ({
     currentData: undefined,

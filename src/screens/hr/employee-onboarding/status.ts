@@ -97,12 +97,6 @@ export const canCopyEmployeeApplicationLink = (
   value: EmployeeApplicationStatus | string | number
 ) => normalizeEmployeeApplicationStatus(value) !== EmployeeApplicationStatus.Finalized;
 
-// Returns statuses that are valid targets from `currentStatus`.
-// Rules:
-//   - Forward transitions only (no going backward in the workflow)
-//   - Finalized is excluded (reached via the Finalize button, not the status dropdown)
-//   - Rejected and Withdrawn are always reachable from any non-terminal active state
-// The current status itself is always included so the Select can render the selected value.
 export const getValidNextStatuses = (
   currentStatus: EmployeeApplicationStatus
 ): EmployeeApplicationStatus[] => {

@@ -1,6 +1,5 @@
-import React from 'react';
-import WorkCalendarPoliciesWorkspace from 'src/screens/hr/policies/workspaces/WorkCalendarPoliciesWorkspace';
+import HRPolicyWorkspace from 'src/screens/hr/policies/HRPolicyWorkspace';
 
-const CalendarsPage = () => <WorkCalendarPoliciesWorkspace />;
+const CalendarsPage = () => <HRPolicyWorkspace focus="calendars" />;
 
 export default CalendarsPage;

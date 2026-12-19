@@ -20,8 +20,6 @@ export function correctionAttendancePayload(drafts: CorrectionAttendanceDraft[],
   const source = new Map(recorded.map((record) => [record.date, record]));
   return drafts.map((draft) => {
     const original = source.get(draft.date);
-    // Unedited punches retain their exact offset, seconds and fractional precision.
-    // Edited clock values use attendance's existing same-day, offset-zero contract.
     const timestamp = (value: string, previous: string | null | undefined) =>
       value === clock(previous ?? null) ? previous ?? null : value ? `${draft.date}T${value}:00Z` : null;
     return { date: draft.date, status: draft.status,

@@ -108,7 +108,6 @@ import type {
   PolicyAssignmentTargetType,
 } from '../types/hr-policy-workspace.types';
 
-// --- Re-export AttendanceNumericField so callers don't need to import from ui-utils --
 
 export type { AttendanceNumericField };
 
@@ -136,7 +135,6 @@ function resolveInitialTab(
   return 'calendars';
 }
 
-// --- Attendance advanced helpers ----------------------------------------------
 
 function hasCustomAttendanceAdvancedSettings(form: AttendanceForm): boolean {
   const defaults = defaultAttendanceForm(form.workCalendarPolicyId);
@@ -155,7 +153,6 @@ function isActiveLeavePolicy(item: any): boolean {
   return String(item?.status || '').toLowerCase() === 'active' || item?.isActive === true;
 }
 
-// --- Hook ---------------------------------------------------------------------
 
 export function useHRPolicyWorkspace({
   focus,
@@ -173,20 +170,16 @@ export function useHRPolicyWorkspace({
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const academicYearId = currentYear?.id;
 
-  // --- Navigation -----------------------------------------------------------
   const [tab, setTab] = useState<WorkspaceTab>(() => resolveInitialTab(tabs, focus, queryTab));
 
-  // --- Drawer ---------------------------------------------------------------
   const [drawer, setDrawer] = useState<DrawerState>(null);
   const [formError, setFormError] = useState('');
 
   const calendarDraft = useWorkCalendarDraft({ currentYear, tab, setDrawer, setFormError });
   const { calendarForm, openCalendarDrawer } = calendarDraft;
 
-  // --- Payroll form state ----------------------------------------------------
   const [payrollForm, setPayrollForm] = useState<PayrollForm>(defaultPayrollForm());
 
-  // --- Attendance form state -------------------------------------------------
   const [attendanceForm, setAttendanceForm] = useState<AttendanceForm>(defaultAttendanceForm());
   const [attendanceAdvancedMode, setAttendanceAdvancedMode] = useState(false);
 
@@ -208,25 +201,20 @@ export function useHRPolicyWorkspace({
     setAssignmentDateError,
     setAssignmentConflict,
   } = assignmentEditor;
-  // --- Archive view ----------------------------------------------------------
   const [policyArchiveView, setPolicyArchiveView] = useState<Record<DrawerKind, PolicyArchiveView>>(
     { calendar: 'current', payroll: 'current', attendance: 'current', assignment: 'current' }
   );
 
-  // --- Impact drawer state ---------------------------------------------------
   const [impactDrawerOpen, setImpactDrawerOpen] = useState(false);
   const [impactPreview, setImpactPreview] = useState<HrPolicyImpactPreview | null>(null);
   const [impactPreviewError, setImpactPreviewError] = useState('');
   const [pendingImpactAction, setPendingImpactAction] = useState<PendingImpactAction>(null);
 
-  // --- Audit / Version state -------------------------------------------------
   const [auditTarget, setAuditTarget] = useState<AuditTarget>(null);
   const [employeeLookupSearch, setEmployeeLookupSearch] = useState('');
 
-  // --- Operation overlay state -----------------------------------------------
   const [activePolicyOperation, setActivePolicyOperation] = useState<PolicyOperationState>(null);
 
-  // --- Holiday service filters -----------------------------------------------
   const [holidayFilters, setHolidayFilters] = useState({
     workCalendarPolicyId: '',
     payrollPolicyId: '',
@@ -235,7 +223,6 @@ export function useHRPolicyWorkspace({
     fromDate: '',
     toDate: '',
   });
-  // --- API Queries ----------------------------------------------------------
   const showAssignments = !embedded && tab === 'assignments';
   const showHolidayImpact = tab === 'holiday';
   const needsCalendarOptions =
@@ -344,17 +331,7 @@ export function useHRPolicyWorkspace({
         : { entityType: 'work_calendar_policy', entityId: '' },
       { skip: !auditTarget }
     );
-  // const selectedHolidayCalendarId =
-  //   holidayFilters.workCalendarPolicyId ||
-  //   useMemo(
-  //     () =>
-  //       (workCalendarPolicies?.items || []).find((c) => c.status === 'active')?.id ||
-  //       (workCalendarPolicies?.items || [])[0]?.id,
-  //     [workCalendarPolicies?.items]
-  //   ) ||
-  //   '';
 
-  // This is resolved inline below after memos are declared - see derived values section.
 
   const {
     data: holidayImpact,
@@ -394,28 +371,11 @@ export function useHRPolicyWorkspace({
   const [cloneAttendancePolicy, cloneAttendanceState] = useCloneAttendancePolicyMutation();
 
   const [previewPolicyImpact, previewPolicyImpactState] = usePreviewPolicyImpactMutation();
-  // --- Derived values (memoized) --------------------------------------------
 
-  /**
-   * Memoization Justification:
-   * Prevents new array reference on each render when the RTK Query response object
-   * hasn't changed. Downstream computed values (visibleCalendars, archivedCalendarCount,
-   * activeCalendars) would otherwise recompute on every render even when no data changed.
-   */
   const calendars = useMemo(() => workCalendarPolicies?.items || [], [workCalendarPolicies?.items]);
 
-  /**
-   * Memoization Justification:
-   * Same as `calendars` - prevents cascading recomputation of payroll-derived values
-   * (visiblePayroll, archivedPayrollCount, defaultPayroll) when the parent renders.
-   */
   const payroll = useMemo(() => payrollPolicies?.items || [], [payrollPolicies?.items]);
 
-  /**
-   * Memoization Justification:
-   * Same pattern as payroll/calendars - stable array reference prevents unnecessary
-   * re-renders of the attendance table and derived default policy lookup.
-   */
   const attendance = useMemo(() => attendancePolicies?.items || [], [attendancePolicies?.items]);
   const leavePolicies = useMemo(() => getItems<any>(leavePolicyData), [leavePolicyData]);
 
@@ -435,13 +395,6 @@ export function useHRPolicyWorkspace({
 
   const isPolicyOperationActive = Boolean(activePolicyOperation);
 
-  /**
-   * Memoization Justification:
-   * MUI Drawer's `transitionDuration` prop requires a stable object reference.
-   * Recreating this object every render causes React to treat it as new props and
-   * potentially re-trigger CSS transition recalculations. Memoized against the
-   * theme transition durations which change only on theme re-mount.
-   */
   const drawerTransitionDuration = useMemo(
     () => ({
       enter: muiTheme.transitions.duration.enteringScreen + 100,
@@ -495,13 +448,6 @@ export function useHRPolicyWorkspace({
   }, [employeeSearchResults, employees]);
   const groupOptions = getItems<LookupOption>(groups);
 
-  /**
-   * Memoization Justification:
-   * Maps assignments and resolves their display values across policy and staff lookups.
-   * Without memoization this runs
-   * on every keystroke in any unrelated form field. Dependency list covers all inputs
-   * that affect the output: assignment data and policy/staff lookups.
-   */
   const assignmentRows = useMemo<AssignmentTableRow[]>(() => {
     const payrollNameById = new Map(payroll.map((item) => [item.id, item.name]));
     const attendanceNameById = new Map(attendance.map((item) => [item.id, item.name]));
@@ -552,7 +498,6 @@ export function useHRPolicyWorkspace({
     });
   }, [assignments?.items, attendance, defaultLeavePolicy, employeeOptions, leavePolicies, payroll]);
 
-  // --- Permissions -----------------------------------------------------------
   const canCreatePolicy = hasGrantedPermission(permissions, hrPermissions.policyActions.create);
   const canEditPolicy = hasGrantedPermission(permissions, hrPermissions.policyActions.edit);
   const canArchivePolicy = hasGrantedPermission(permissions, hrPermissions.policyActions.archive);
@@ -572,7 +517,6 @@ export function useHRPolicyWorkspace({
   );
   const canViewAudit = hasGrantedPermission(permissions, hrPermissions.policyActions.viewAudit);
 
-  // --- Payload builders -----------------------------------------------------
 
   const buildPayrollPayload = useCallback((): CreateUpdatePayrollPolicy | null => {
     if (!academicYearId) return null;
@@ -661,7 +605,6 @@ export function useHRPolicyWorkspace({
     isAttendancePolicyUnchanged(drawer.item as AttendancePolicy, attendancePayload)
   );
 
-  // --- Operation runner -----------------------------------------------------
   const runPolicyOperation = useCallback(
     async <T>(
       operation: Exclude<PolicyOperationState, null>,
@@ -678,7 +621,6 @@ export function useHRPolicyWorkspace({
     [isPolicyOperationActive]
   );
 
-  // --- Drawer open / close --------------------------------------------------
   const clearDrawer = useCallback(() => {
     setDrawer(null);
     setFormError('');
@@ -686,8 +628,6 @@ export function useHRPolicyWorkspace({
     setAssignmentConflict(null);
   }, [setAssignmentDateError, setAssignmentConflict]);
 
-  // Used only after explicit discard consent (or a verified clean editor), so a
-  // navigation action can await successful closure without opening a second prompt.
   const discardDrawer = useCallback(() => {
     if (isPolicyOperationActive) return false;
     clearDrawer();
@@ -804,7 +744,6 @@ export function useHRPolicyWorkspace({
     ]
   );
 
-  // --- Impact drawer --------------------------------------------------------
   const clearImpactDrawer = useCallback(() => {
     setImpactDrawerOpen(false);
     setImpactPreview(null);
@@ -887,7 +826,6 @@ export function useHRPolicyWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clearImpactDrawer, impactPreview, pendingImpactAction]);
 
-  // --- Policy Actions --------------------------------------------------------
 
   const previewPolicyRowImpact = useCallback(
     async (
@@ -1271,7 +1209,6 @@ export function useHRPolicyWorkspace({
     updateAttendancePolicyWithToken,
   ]);
 
-  // --- Numeric field props helper --------------------------------------------
   const getAttendanceNumericFieldProps = useCallback(
     (field: AttendanceNumericField) => {
       const rule = attendanceNumericRules[field];
@@ -1332,13 +1269,10 @@ export function useHRPolicyWorkspace({
     [attendanceForm]
   );
 
-  // --- Returned state surface ------------------------------------------------
   return {
-    // Navigation
     tab,
     setTab,
 
-    // Drawer
     drawer,
 
     openPayrollDrawer,
@@ -1347,11 +1281,9 @@ export function useHRPolicyWorkspace({
     closeDrawer,
     discardDrawer,
 
-    // Operation overlay
     activePolicyOperation,
     isPolicyOperationActive,
 
-    // Policy data
     calendars,
     payroll,
     attendance,
@@ -1379,7 +1311,6 @@ export function useHRPolicyWorkspace({
     employeeSearchLoading,
     groupOptions,
 
-    // Derived
     defaultPayroll,
     defaultAttendancePolicy,
     defaultLeavePolicy,
@@ -1390,7 +1321,6 @@ export function useHRPolicyWorkspace({
     canOpenPayrollPolicies,
     canOpenAttendancePolicies,
 
-    // Permissions
     canCreatePolicy,
     canEditPolicy,
     canArchivePolicy,
@@ -1402,7 +1332,6 @@ export function useHRPolicyWorkspace({
     canOpenAttendanceRegister,
     canViewAudit,
 
-    // Loading states
     isLoading:
       calendarsLoading ||
       payrollLoading ||
@@ -1420,7 +1349,6 @@ export function useHRPolicyWorkspace({
     refreshSetupConfiguration: async () => {
       await Promise.all([refetchCalendars(), refetchPayroll(), refetchAttendance()]);
     },
-    // Errors
     calendarsError,
     refetchCalendars,
     payrollError,
@@ -1429,14 +1357,11 @@ export function useHRPolicyWorkspace({
     assignmentsError,
     refetchAssignments,
 
-    // Archive view
     policyArchiveView,
     setPolicyArchiveView,
 
-    // Drawer transition
     drawerTransitionDuration,
 
-    // Calendar form
     ...calendarDraft,
     currentCalendarUnchanged,
     createCalendarState,
@@ -1445,7 +1370,6 @@ export function useHRPolicyWorkspace({
     deleteCalendarState,
     unarchiveCalendarState,
 
-    // Payroll form
     payrollForm,
     setPayrollForm,
     currentPayrollUnchanged,
@@ -1456,7 +1380,6 @@ export function useHRPolicyWorkspace({
     unarchivePayrollState,
     payrollDefaultState,
 
-    // Attendance form
     attendanceForm,
     attendanceCalendarId,
     setAttendanceForm,
@@ -1470,13 +1393,11 @@ export function useHRPolicyWorkspace({
     unarchiveAttendanceState,
     attendanceDefaultState,
 
-    // Assignment workflow
     ...assignmentEditor,
     ...assignmentCommands,
     formError,
     setFormError,
 
-    // Impact drawer
     impactDrawerOpen,
     impactPreview,
     impactPreviewError,
@@ -1485,7 +1406,6 @@ export function useHRPolicyWorkspace({
     confirmPendingImpactAction,
     previewPolicyImpactState,
 
-    // Audit
     auditTarget,
     setAuditTarget,
     auditSummary,
@@ -1494,14 +1414,12 @@ export function useHRPolicyWorkspace({
 
     ...versionWorkflow,
 
-    // Holiday Impact tab
     holidayFilters,
     setHolidayFilters,
     holidayImpact,
     holidayImpactLoading,
     holidayImpactError,
 
-    // Handlers
     saveCalendar,
     savePayroll,
     saveAttendance,
@@ -1515,7 +1433,6 @@ export function useHRPolicyWorkspace({
 
     getAttendanceNumericFieldProps,
 
-    // Misc
     academicYearId,
     currentYear,
   } as const;

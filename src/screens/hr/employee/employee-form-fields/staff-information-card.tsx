@@ -69,7 +69,6 @@ export const SectionCard = ({
     </Paper>
   );
 };
-// Motion variants for subtle slide
 const editButtonVariant = {
   hidden: { opacity: 0, x: -20 },
   visible: { opacity: 1, x: 0 },

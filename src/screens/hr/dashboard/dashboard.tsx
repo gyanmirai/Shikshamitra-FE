@@ -2,42 +2,11 @@
 
 import type { LabelColor } from 'src/components/label';
 
-import React from 'react';
 import Link from 'next/link';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { fNumber } from 'src/utils/format-number';
-import { Box, Grid, Card, Typography, CardContent } from '@mui/material';
-
-import Overview from './overview';
-import EventsHoliday from './events-holiday';
-import DashboardChart from './dashboard-chart';
-import EmployeeBirthDay from './employee-birthday';
-
-const Dashboard = () => (
-  <Box sx={{ p: 3 }}>
-    <Grid container spacing={3}>
-      {/* Statistics Cards */}
-      <Overview />
-
-      {/* Graphs and Charts */}
-      <DashboardChart />
-      {/* Employee Birthdays & Anniversary */}
-      <EmployeeBirthDay />
-
-      <Grid size={12}>
-        <Card>
-          <CardContent>
-            <Typography variant="h6">Events & Holidays</Typography>
-            <EventsHoliday />
-          </CardContent>
-        </Card>
-      </Grid>
-    </Grid>
-  </Box>
-);
-
-export default Dashboard;
+import { Box, Card, CardContent } from '@mui/material';
 
 interface DashboardCardProps {
   title: string;
@@ -79,7 +48,6 @@ export const EmployeeDashboardCard = ({
         <Box display="flex" flexDirection="column" justifyContent="space-between" height="100%">
           <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', mb: 2 }}>
             <Box sx={{ typography: 'subtitle1' }}>{title}</Box>
-            {/* <Typography variant="h6">Total Employees</Typography> */}
           </Box>
           {typeof value === 'number' && (
             <Box sx={{ mt: 1.5, mb: 1, typography: 'h3' }}>{fNumber(value)}</Box>
@@ -87,7 +55,6 @@ export const EmployeeDashboardCard = ({
           {typeof value === 'string' && (
             <Box sx={{ mt: 1.5, mb: 1, typography: 'h3' }}>{value}</Box>
           )}
-          {/* <Typography variant="h4">{stats.totalEmployees}</Typography> */}
           <Box
             sx={{
               mt: 1.5,
@@ -104,7 +71,6 @@ export const EmployeeDashboardCard = ({
           </Box>
         </Box>
         <Iconify icon={icon} sx={{ width: 50, height: 50, color }} />
-        {/* <Typography variant="body2"></Typography> */}
       </CardContent>
     </Card>
   </Box>

@@ -88,12 +88,9 @@ export const getPersonalInformationValidationSchema = (
     adharNo: aadhaarValidation(options),
     panNo: panValidation(options),
     department: Yup.string(),
-    // designation: Yup.string(),
     dateOfJoining: joiningDate,
     employeeGroup: Yup.string().required('Staff Group is required'),
-    // qualification: Yup.string(),
     role: Yup.string().required('Role is required'),
-    //   identificationMark1: Yup.string().required('Identification mark is required'),
     addressLine1: Yup.string().required('Building No./Flat/House No. is required'),
     addressLine2: Yup.string().required('Area/Locality/Road Name is required'),
     addressLine3: Yup.string().nullable(),
@@ -113,7 +110,6 @@ export const getPersonalInformationValidationSchema = (
     pincode: Yup.string().test('picode', 'Enter a 6-digit PIN code', isValidPincode),
     shiftEffectiveFrom: Yup.string().when('employeeId', { is: (id: string) => !id, then: schema => schema.required('Shift effective date is required') }),
     shift: Yup.string().when('employeeId', { is: (id: string) => !id, then: schema => schema.required('Work shift is required') }),
-    //   employeeId: Yup.string().required('Employee ID is required'),
   });
 
 export const personalInformationValidationSchema = getPersonalInformationValidationSchema({
@@ -123,7 +119,6 @@ export const personalInformationValidationSchema = getPersonalInformationValidat
 
 const familyInformationValidationSchema = Yup.object({
   fatherName: Yup.string().nullable(),
-  //   fatherOccupation: Yup.string().required('Father occupation is required'),
   fatherContactNo: Yup.string()
     .nullable()
     .test('valid-indian-mobile', 'Mobile No. is not valid', (value) => {
@@ -132,18 +127,11 @@ const familyInformationValidationSchema = Yup.object({
       const normalized = stripped.includes('+') ? stripped : `+91${stripped}`;
       return /^\+91[6-9][0-9]{9}$/.test(normalized);
     }),
-  // fatherAddress1: Yup.string(),
-  // fatherAddress2: Yup.string(),
 
-  // fatherAddress3: Yup.string(),
-  // fatherCountry: Yup.object(),
-  // fatherState: Yup.object(),
-  // fatherCity: Yup.object(),
   fatherPinCode: Yup.string()
     .test('pincode', 'Must be exactly 6 numbers', isValidPincode)
     .nullable(),
   motherName: Yup.string().nullable(),
-  //   motherOccupation: Yup.string().required('Mother occupation is required'),
   motherContactNo: Yup.string()
     .nullable()
     .test('valid-indian-mobile', 'Mobile No. is not valid', (value) => {
@@ -152,12 +140,6 @@ const familyInformationValidationSchema = Yup.object({
       const normalized = stripped.includes('+') ? stripped : `+91${stripped}`;
       return /^\+91[6-9][0-9]{9}$/.test(normalized);
     }),
-  // motherAddress1: Yup.string(),
-  // motherAddress2: Yup.string(),
-  // motherAddress3: Yup.string(),
-  // motherCountry: Yup.object(),
-  // motherState: Yup.object(),
-  // motherCity: Yup.object(),
   motherPinCode: Yup.string()
     .test('pincode', 'Must be exactly 6 numbers', isValidPincode)
     .nullable(),
@@ -168,7 +150,6 @@ const familyInformationValidationSchema = Yup.object({
       then: (schema) => schema.required('Spouse name is required'),
       otherwise: (schema) => schema.nullable(),
     }),
-  //   spouseOccupation: Yup.string().required('Spouse occupation is required'),
   spouseContactNo: Yup.string()
     .nullable()
     .test('valid-indian-mobile', 'Mobile No. is not valid', (value) => {
@@ -177,13 +158,7 @@ const familyInformationValidationSchema = Yup.object({
       const normalized = stripped.includes('+') ? stripped : `+91${stripped}`;
       return /^\+91[6-9][0-9]{9}$/.test(normalized);
     }),
-  // spouseAddress1: Yup.string(),
-  // spouseAddress2: Yup.string(),
-  // spouseAddress3: Yup.string(),
 
-  // spouseCountry: Yup.object(),
-  // spouseState: Yup.object(),
-  // spouseCity: Yup.object(),
   spousePinCode: Yup.string()
     .test('pincode', 'Must be exactly 6 numbers', isValidPincode)
     .nullable(),
@@ -225,7 +200,6 @@ export const workExperienceValidationSchema = Yup.object({
           return true;
         }),
       department: Yup.string(),
-      // designation: Yup.string().required('Designation is required'),
     })
   ),
 });
@@ -278,9 +252,6 @@ export const payrollValidationSchema = Yup.object({
 
   punchId: Yup.string().nullable().max(50, 'Punch ID must be at most 50 characters'),
 
-  // --------------------
-  // TDS
-  // --------------------
   tdsPercentage: Yup.number()
     .nullable()
     .typeError('TDS percentage must be a number')

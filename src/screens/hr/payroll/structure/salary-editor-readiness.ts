@@ -77,7 +77,6 @@ export function getSalaryReadiness(state: SalaryEditorState) {
       : '';
   const amountInvalid =
     !Number.isFinite(monthlyAmount) || monthlyAmount <= 0 || Boolean(amountPrecisionError);
-  // Match CompensationRevisionAppService.EnsureCalculationCanBeSaved.
   const targetBlocked = Boolean(
     calculation &&
     !calculation.targetResult.isExact &&
@@ -96,7 +95,6 @@ export function getSalaryReadiness(state: SalaryEditorState) {
   const canPreview = editable && salaryDetailsReady && !statutoryIncomplete;
   const previewReady =
     salaryDetailsReady && calculationCurrent && !reviewStatutory && !targetBlocked;
-  // A missing customization reason must remain actionable so save can focus the field.
   const canSave = editable && previewReady && !saved && !historyBlocked;
   const canReviewSave =
     editable &&
@@ -153,8 +151,6 @@ export function getOnboardingSalaryIssues(
     hasPreview,
   } = state;
   const { amountInvalid, amountTooHigh, monthValid, statutoryBlocked, targetBlocked } = readiness;
-  // Publish concrete reasons alongside the nullable salary. A null preview alone cannot
-  // tell the finalization page whether a field, configuration, permission or refresh is missing.
   const onboardingIssues: OnboardingSalaryIssue[] = [];
   const issue = (key: string, message: string, selector = '[data-salary-details]') =>
     onboardingIssues.push({ key, message, selector });

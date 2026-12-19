@@ -29,7 +29,6 @@ export default function PayslipSettingsFields({
   onEmailChange: (checked: boolean) => void;
 }) {
   const { permissions, permissionsInitialized } = useSelector((state: RootState) => state.auth);
-  // Match both the /setting layout and the School Identity screen guard.
   const canOpenIdentity =
     permissionsInitialized &&
     [instituteSetupPermissions.root, instituteSetupPermissions.schoolIdentity].every((permission) =>

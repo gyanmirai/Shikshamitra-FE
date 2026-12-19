@@ -2,10 +2,10 @@ import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { LoadingButton } from '@mui/lab';
 import { Add } from '@mui/icons-material';
+import { useState, useEffect } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { hrPaths } from 'src/constants/hr-menus';
-import React, { useState, useEffect } from 'react';
 import { useBoolean } from 'src/hooks/use-boolean';
 import CustomDialog from 'src/components/customDialog';
 import { formatCurrency } from 'src/utils/cureencyFormater';
@@ -20,6 +20,11 @@ import NumericFormatCustom from 'src/components/custom-numeric-format';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import {
+  SetupEditorBody,
+  SetupEditorActions,
+  useHrSetupEditorState,
+} from 'src/screens/hr/setup/hr-setup-editor-context';
+import {
   Box,
   Grid,
   Stack,
@@ -29,11 +34,6 @@ import {
   DialogActions,
   FormControlLabel,
 } from '@mui/material';
-import {
-  SetupEditorBody,
-  SetupEditorActions,
-  useHrSetupEditorState,
-} from 'src/screens/hr/setup/hr-setup-editor-context';
 import {
   useGetProfessionalTaxQuery,
   useAddProfessionalTaxMutation,
@@ -345,7 +345,6 @@ export const ProfessionalTaxForm = ({
         deductInCessationMonth: values.deductInCessationMonth,
       };
       const result = editData ? await updatePF({ id: editData.id, body }) : await addPf(body);
-      // The shared HR request handler reports errors. Keep the draft open for retry.
       if (!result.error) handleClose(true);
     },
   });

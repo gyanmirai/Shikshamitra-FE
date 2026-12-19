@@ -64,7 +64,6 @@ describe('registration readiness setup detour', () => {
   });
 });
 
-// This screen test isolates its owning reader; typed criteria transport is covered by the adapter suite.
 vi.mock('src/redux/hr/hrOperationalTableApi', () => ({
   useHrOperationalTableQuery: () => ({
     currentData: undefined,

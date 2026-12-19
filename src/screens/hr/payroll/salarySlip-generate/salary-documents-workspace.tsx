@@ -210,7 +210,6 @@ export default function SalaryDocumentsWorkspace({
     !statement && result
       ? {
           ...result,
-          // The legacy salary reader appends nonzero deductions for official document previews.
           columns: (result.columns ?? []).filter((column) => visibleRegisterColumns.includes(column.id)),
         }
       : result;

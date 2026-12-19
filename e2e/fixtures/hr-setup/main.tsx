@@ -24,13 +24,13 @@ import { hrRecoveryMiddleware } from 'src/redux/hr/hr-recovery-middleware';
 import { Box, Stack, Button, Typography, CssBaseline } from '@mui/material';
 import { HrSetupCoordinator } from 'src/screens/hr/setup/hr-setup-coordinator';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
-import EarningComponent from 'src/screens/hr/payroll/setting/earning-component';
 import { HrRecoveryProvider } from 'src/screens/hr/recovery/hr-recovery-provider';
 import OperationalDashboard from 'src/screens/hr/hr-dashboard/OperationalDashboard';
-import DeductionComponent from 'src/screens/hr/payroll/setting/deduction-component';
 import SalaryTemplateEditor from 'src/screens/hr/payroll/setting/salary-template-editor';
 import EsiStatutorySettings from 'src/screens/hr/payroll/setting/esi-statutory-settings';
 import PayslipSettingsForm from 'src/screens/hr/payroll/salarySlip-generate/payslip-settings-form';
+import EarningComponent from 'src/app/(auth-route)/hr/(Payroll-Management)/payroll/setting/earning-component/page';
+import DeductionComponent from 'src/app/(auth-route)/hr/(Payroll-Management)/payroll/setting/deduction-component/page';
 
 dayjs.extend(customParseFormat);
 const context = await (await fetch('/fixture/context')).json();

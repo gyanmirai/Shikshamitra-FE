@@ -58,14 +58,8 @@ import {
   type AttendanceStatusRow,
 } from './attendance-status-controls';
 
-// ---------------------------------------------------------------------------
-// Status constants (mirroring AttendanceStatus enum from student module)
-// ---------------------------------------------------------------------------
 type AttendanceStatusType = (typeof STATUS)[keyof typeof STATUS];
 
-// ---------------------------------------------------------------------------
-// Editing cell type for inline time editing
-// ---------------------------------------------------------------------------
 type EditingCell = {
   rowId: string;
   field: 'timeIn' | 'timeOut';
@@ -95,7 +89,6 @@ const ManualAttendanceScreen = () => {
   const [isLocked, setIsLocked] = useState(false);
   const [editingCell, setEditingCell] = useState<EditingCell>(null);
 
-  // Track original data to detect unsaved changes
   const originalDataRef = useRef<any[]>([]);
   const hasMountedRef = useRef(false);
   const previousAcademicYearRangeRef = useRef<string | null>(null);
@@ -264,7 +257,6 @@ const ManualAttendanceScreen = () => {
     syncRowsFromDayResponse(dayAttendanceData);
   }, [clearDaySpecificState, dayAttendanceData, isError, syncRowsFromDayResponse]);
 
-  // Sync isDirty with global Redux confirmPopup state for route-change guard
   const dispatch = useDispatch();
   useEffect(() => {
     dispatch(setIsChanges(isDirty));
@@ -273,7 +265,6 @@ const ManualAttendanceScreen = () => {
     };
   }, [isDirty, dispatch]);
 
-  // Handle date change — intercept if dirty
   const handleDateChange = useCallback(
     (val: Dayjs | null) => {
       if (toAttendanceDateParam(val) === toAttendanceDateParam(date)) return;
@@ -302,9 +293,6 @@ const ManualAttendanceScreen = () => {
     ]
   );
 
-  // -------------------------------------------------------------------------
-  // Helpers to update a single row's status
-  // -------------------------------------------------------------------------
   const updateRow = React.useCallback((id: string, patch: any) => {
     setEmployeeData((prev) =>
       prev.map((emp) =>
@@ -354,9 +342,6 @@ const ManualAttendanceScreen = () => {
     [dirtyRows]
   );
 
-  // -------------------------------------------------------------------------
-  // Save handler
-  // -------------------------------------------------------------------------
   const handleSave = async (): Promise<boolean> => {
     if (!canMutateCurrentDay || !date) {
       shikshaMitraToast.warning({
@@ -449,13 +434,8 @@ const ManualAttendanceScreen = () => {
     }
   };
 
-  // -------------------------------------------------------------------------
-  // Columns
-  // -------------------------------------------------------------------------
   const substitution = useHrSubstitution(date, isDirty, handleSave);
 
-  // Memoization Justification: keep column definitions stable for the attendance table
-  // while unrelated dialogs change; renderers depend on the current row/editing state.
   const columns: IColumn[] = useMemo(
     () => [
       {
@@ -611,13 +591,7 @@ const ManualAttendanceScreen = () => {
             },
           }))
         : []),
-      // -------------------------------------------------------------------
-      // Status column — 3-button segmented control (Present / Pending / Absent)
-      // -------------------------------------------------------------------
 
-      // -------------------------------------------------------------------
-      // Remarks — only for Absent employees
-      // -------------------------------------------------------------------
       {
         id: 'remarks',
         label: 'Remarks',
@@ -670,9 +644,6 @@ const ManualAttendanceScreen = () => {
             </Box>
           ),
       },
-      // -------------------------------------------------------------------
-      // Errors
-      // -------------------------------------------------------------------
       {
         id: 'errors',
         label: 'Errors',
@@ -701,9 +672,6 @@ const ManualAttendanceScreen = () => {
           );
         },
       },
-      // -------------------------------------------------------------------
-      // Warnings
-      // -------------------------------------------------------------------
       {
         id: 'warnings',
         label: 'Warnings',
@@ -831,9 +799,6 @@ const ManualAttendanceScreen = () => {
     ]
   );
 
-  // -------------------------------------------------------------------------
-  // Row colour tinting (same pattern as student screen)
-  // -------------------------------------------------------------------------
   const rowProps = (row: any) => ({
     sx: {
       background: (theme: any) =>
@@ -854,9 +819,6 @@ const ManualAttendanceScreen = () => {
     },
   });
 
-  // -------------------------------------------------------------------------
-  // Render
-  // -------------------------------------------------------------------------
   return (
     <Box
       sx={{
@@ -876,7 +838,6 @@ const ManualAttendanceScreen = () => {
         description="Choose a date and mark each staff member. Bulk actions apply to the current page."
       />
 
-      {/* ── Top toolbar ── */}
       <Box
         role="region"
         aria-label="Attendance filters and actions"
@@ -1003,7 +964,6 @@ const ManualAttendanceScreen = () => {
             flexWrap="wrap"
             sx={{ flexShrink: 0 }}
           >
-            {/* Reset */}
             {isHoliday && <Label color="default">{holidayReason || 'Holiday'}</Label>}
 
             {canMark && !isLocked && !isHoliday && !isFutureDate && !isOutsideAcademicYear && (
@@ -1019,7 +979,6 @@ const ManualAttendanceScreen = () => {
               </Button>
             )}
 
-            {/* Lock / Unlock */}
             {canLock && (
               <CustomTooltip
                 title={
@@ -1055,7 +1014,6 @@ const ManualAttendanceScreen = () => {
                 </span>
               </CustomTooltip>
             )}
-            {/* Save */}
             {canMark && !isLocked && (
               <Button
                 size="small"
@@ -1079,7 +1037,6 @@ const ManualAttendanceScreen = () => {
         </Stack>
       </Box>
 
-      {/* ── Table ── */}
       {query.department || query.isTeaching !== undefined ? (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
           Applied filters:{' '}
@@ -1147,7 +1104,6 @@ const ManualAttendanceScreen = () => {
         />
       )}
 
-      {/* ── Lock / Unlock confirmation ── */}
       <ConfirmDialog
         open={canLock && lockConfirmDialog.value}
         onClose={() => lockConfirmDialog.onFalse()}
@@ -1177,7 +1133,6 @@ const ManualAttendanceScreen = () => {
         }
       />
 
-      {/* ── Reset confirmation ── */}
       <ConfirmDialog
         open={resetConfirmDialog.value}
         onClose={() => resetConfirmDialog.onFalse()}
@@ -1211,7 +1166,6 @@ const ManualAttendanceScreen = () => {
         }
       />
 
-      {/* ── Discard unsaved changes confirmation ── */}
       <ConfirmDialog
         open={discardConfirmDialog.value}
         onClose={() => {

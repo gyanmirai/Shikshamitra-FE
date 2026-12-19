@@ -2,7 +2,7 @@
 
 import type { RootState } from 'src/redux/store';
 import type { Year, Review } from 'src/redux/hr/appraisals-api';
-import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { IColumn, IParams } from 'src/components/customizabaleTable/types';
 
 import dayjs from 'dayjs';
 import { useState } from 'react';
@@ -37,17 +37,20 @@ const CycleDialog = dynamic(() => import('./cycle-dialog'), { loading });
 const ReviewDialog = dynamic(() => import('./review-dialog'), { loading });
 
 const columns: IColumn[] = [
-  { id: 'employeeName', label: 'Staff member', rowHeader: true },
-  { id: 'cycleName', label: 'Cycle' },
-  { id: 'reviewerName', label: 'Reviewer' },
+  { id: 'employeeName', label: 'Staff member', filterType: 'string', rowHeader: true },
+  { id: 'cycleName', label: 'Cycle', filterType: 'string' },
+  { id: 'reviewerName', label: 'Reviewer', filterType: 'string' },
   {
     id: 'endsOn',
     label: 'End date',
+    filterType: 'date',
     render: (value: string) => dayjs(value).format('DD MMM YYYY'),
   },
   {
     id: 'status',
     label: 'Status',
+    filterType: 'enum',
+    enumOptions: statuses.map((value) => ({ value, label: statusLabel(value) })),
     render: (value: string) => (
       <Chip
         size="small"
@@ -56,10 +59,12 @@ const columns: IColumn[] = [
       />
     ),
   },
-].map((column) => ({ ...column, isFilter: false, isSort: false }));
+];
 
 function Reviews({ owner, year }: { owner: string; year: Year }) {
   const [page, setPage] = useState(firstPilotPage);
+  const [filters, setFilters] = useState<IParams['filters']>([]);
+  const [sorts, setSorts] = useState<IParams['sorts']>([]);
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
@@ -80,6 +85,9 @@ function Reviews({ owner, year }: { owner: string; year: Year }) {
       academicYearId: year.id,
       search: search || undefined,
       status: status || undefined,
+      sortBy: sorts[0]?.column,
+      descending: sorts[0]?.direction === 'desc',
+      filters: filters.map(({ column, type, value }) => ({ column, type, value })),
       ...page,
     },
     freshPilotQuery
@@ -114,43 +122,56 @@ function Reviews({ owner, year }: { owner: string; year: Year }) {
           ))}
         </TextField>
       </Stack>
-      {records.isError ? (
-        <PilotQueryError error={records.error} retry={records.refetch} />
-      ) : (
-        <Box sx={{ minHeight: 0, flex: 1, overflow: 'hidden' }}>
-          <CustomizableTable
-            tableId="hr-staff-appraisals"
-            tableTitle="Staff Appraisals"
-            columns={columns}
-            data={records.currentData?.items ?? []}
-            isLoading={records.isFetching}
-            isPagination
-            serverSidePagination
-            isSearch={false}
-            isFilter={false}
-            showExport={false}
-            noDataText={
-              search || status
-                ? 'No appraisals match these filters.'
-                : 'No appraisals are available for this academic year.'
-            }
-            page={page.skipCount / page.maxResultCount}
-            rowsPerPage={page.maxResultCount}
-            rowsPerPageOptions={[10, 25, 50]}
-            totalCount={records.currentData?.totalCount ?? 0}
-            onServerPagination={(number, size) =>
-              setPage({ skipCount: (number - 1) * size, maxResultCount: size })
-            }
-            getRowAction={(row) => ({
-              label: 'Open appraisal',
-              onClick: () => setSelected((row as Review).id),
-            })}
-          />
-          {selected && (
-            <ReviewDialog owner={owner} year={year} id={selected} close={() => setSelected('')} />
-          )}
-        </Box>
-      )}
+      <Box sx={{ minHeight: 0, flex: 1, overflow: 'hidden' }}>
+        <CustomizableTable
+          tableId="hr-staff-appraisals"
+          tableTitle="Staff Appraisals"
+          columns={columns}
+          data={records.isError ? [] : (records.currentData?.items ?? [])}
+          errorContent={
+            records.isError ? (
+              <PilotQueryError error={records.error} retry={records.refetch} />
+            ) : undefined
+          }
+          isLoading={records.isFetching}
+          isPagination
+          serverSidePagination
+          isSearch={false}
+          serverSideSort
+          serverSideSortMode="single"
+          serverSideFilter
+          filters={filters}
+          sorts={sorts}
+          onServerSort={(_, next) => {
+            setSorts(next);
+            setPage({ ...page, skipCount: 0 });
+          }}
+          onServerFilter={(next) => {
+            setFilters(next);
+            setPage({ ...page, skipCount: 0 });
+          }}
+          showExport={false}
+          noDataText={
+            search || status || filters.length
+              ? 'No appraisals match these filters.'
+              : 'No appraisals are available for this academic year.'
+          }
+          page={page.skipCount / page.maxResultCount}
+          rowsPerPage={page.maxResultCount}
+          rowsPerPageOptions={[10, 25, 50]}
+          totalCount={records.isError ? 0 : (records.currentData?.totalCount ?? 0)}
+          onServerPagination={(number, size) =>
+            setPage({ skipCount: (number - 1) * size, maxResultCount: size })
+          }
+          getRowAction={(row) => ({
+            label: 'Open appraisal',
+            onClick: () => setSelected((row as Review).id),
+          })}
+        />
+        {selected && !records.isError && (
+          <ReviewDialog owner={owner} year={year} id={selected} close={() => setSelected('')} />
+        )}
+      </Box>
     </>
   );
 }

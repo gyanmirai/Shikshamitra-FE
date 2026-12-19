@@ -155,7 +155,6 @@ export const leaveApi = api.injectEndpoints({
     >({
       query: (body) => ({ url: '/leave-policies/impact/details', method: 'POST', body }),
     }),
-    // Leave Policies
     getLeavePolicies: builder.query({
       query: (args: LeavePolicyQueryArgs) => ({
         url: '/leave-policies',
@@ -251,7 +250,6 @@ export const leaveApi = api.injectEndpoints({
       ],
     }),
 
-    // Leave Management
     getLeaveRequests: builder.query({
       query: (args) => ({
         url: '/leave-management',
@@ -359,7 +357,6 @@ export const leaveApi = api.injectEndpoints({
       invalidatesTags: [employeeType.employee, employeeType.hrDashboard, employeeType.runPayroll],
     }),
 
-    // Leave Balance
     getMyLeaveBalance: builder.query({
       query: ({ academicYearId, employeeId }) => ({
         url: '/leave-management/balances',
@@ -377,7 +374,6 @@ export const leaveApi = api.injectEndpoints({
       providesTags: [employeeType.employee],
     }),
 
-    // Year-end settlements
     getLeaveYearEndSettlementPage: builder.query<
       LeaveYearEndSettlementRun | null,
       LeaveYearEndSettlementRowsQuery & {

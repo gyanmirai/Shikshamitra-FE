@@ -12,7 +12,6 @@ import type { HrSetup } from './hr-failure';
 
 export const RecoveryContext = createContext({ beginSetup: () => {} });
 
-/** Keep the source form mounted. No draft copies, storage, opener access or automatic resubmission. */
 export function HrSetupLink({
   setup,
   employeeId,
@@ -51,7 +50,6 @@ export function HrSetupLink({
   );
 }
 
-/** Explicit option refresh: the owning screen must preserve edits and invalidate stale previews. */
 export function HrSetupRefresh({
   refresh,
   disabled = false,

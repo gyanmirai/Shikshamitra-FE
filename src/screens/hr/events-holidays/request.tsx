@@ -2,11 +2,10 @@
 
 import type { LabelColor } from 'src/components/label';
 
-import React from 'react';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
-import { Box, Alert, MenuItem, MenuList } from '@mui/material';
 import { hrPaths } from 'src/constants/hr-menus';
+import { Box, Alert, MenuItem, MenuList } from '@mui/material';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';

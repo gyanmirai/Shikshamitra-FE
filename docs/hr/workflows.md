@@ -3,7 +3,7 @@ module: hr
 domain: workflows
 content_type: Reference
 status: canonical
-updated_on: 2026-12-17
+updated_on: 2026-12-18
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -65,7 +65,7 @@ Use this map to find the first screen and client:
 | Payroll component setup    | `/hr/payroll/setting/*`                                                     | `employee-payroll-api.ts`                    |
 | ESI statutory setup        | `/hr/payroll/setting/statutory-schemes`                                     | `statutory-scheme-api.ts`                    |
 | Compensation revisions     | `/hr/payroll/structure`                                                     | `compensation-revision-api.ts`                |
-| One-time salary components | `/hr/payroll/structure`                                                     | `employee-salary-structure-api.ts`            |
+| One-time adjustments | Monthly payroll from the salary editor | `src/screens/hr/payroll/structure/salary-editor-screen.tsx` |
 | Payroll run                | `/hr/payroll/run-payroll`                                                   | `runPayrollApi.ts`                           |
 | Monthly Payslips           | `/hr/payroll/payslip-generation`     | `runPayrollApi.ts` |
 | Employee Statements        | `/hr/payroll/employee-statements`    | `hrReportsApi.ts` |
@@ -1020,7 +1020,7 @@ The HR audit intentionally retains these exceptions:
 
 | Surface | Reason |
 | --- | --- |
-| `hr-notification/component/*`, `hrNotification/Components/*`, `employee/employeeAcademic/employeeExam.tsx`, `employee/EmployeeLibrary.tsx`, `events-holidays/request.tsx` | Prominent disclosures that integrations are unavailable or records are demonstrations, rather than routine guidance |
+| `hrNotification/Components/*`, `employee/EmployeeLibrary.tsx`, `events-holidays/request.tsx` | Prominent disclosures that integrations are unavailable or records are demonstrations, rather than routine guidance |
 | `employee/employee-dashboard.tsx` data notice; `hr-dashboard/components/OperationalDashboardSecondary.tsx`; report designer server warnings | Data completeness/unavailability or server warning disclosures retain their existing emphasis and alert announcements |
 | ESIC settings draft impact and staff-review summaries | Existing neutral outlined treatment already follows the feedback guide; preserve issue counts and review actions |
 | Dashboard alert categories, audit-event badges, attendance/leave states, metrics, charts, selected controls, and small help icons | Colors identify domain states or affordances; they are not equivalent informational/loading banners |

@@ -14,12 +14,10 @@ import type {
   HrPolicyAssignmentConflict,
 } from 'src/redux/hr/hr-policy-api';
 
-// --- Navigation --------------------------------------------------------------
 
 export type WorkspaceTab =
   'calendars' | 'payroll' | 'attendance' | 'leave' | 'assignments' | 'holiday';
 
-// --- Drawer -------------------------------------------------------------------
 
 export type PolicyAssignmentTargetType = 'employee' | 'group';
 export type DrawerKind = 'calendar' | 'payroll' | 'attendance' | 'assignment';
@@ -35,7 +33,6 @@ export type DrawerState = {
   item?: WorkCalendarPolicy | PayrollPolicy | AttendancePolicy | HrPolicyAssignment;
 } | null;
 
-// --- Operations ---------------------------------------------------------------
 
 export type PendingImpactAction = {
   label: string;
@@ -67,7 +64,6 @@ export type RunPolicyOperation = <T>(
   task: () => Promise<T>
 ) => Promise<T | undefined>;
 
-// --- Audit & Versioning -------------------------------------------------------
 
 export type AuditTarget = {
   entityType: string;
@@ -91,7 +87,6 @@ export type RestoreVersionState = {
 
 export type VersionDifference = HrPolicyVersionCompare['differences'][number];
 
-// --- Forms --------------------------------------------------------------------
 
 export type WorkCalendarForm = {
   name: string;
@@ -177,7 +172,6 @@ export type AssignmentForm = {
   isActive: boolean;
 };
 
-// --- Lookup helpers -----------------------------------------------------------
 
 export type LookupOption = {
   id?: string;
@@ -211,7 +205,6 @@ export type AssignmentTableRow = {
   reason: string;
 };
 
-// Re-export HR API types used across this feature so callers only need one import
 export type {
   PolicyStatus,
   HrPolicyType,
