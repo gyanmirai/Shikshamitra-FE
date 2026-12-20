@@ -95,7 +95,8 @@ export const buildAttendanceImportRowsSaveEntries = (
         return value ? { operation: 'replace', value } : { operation: 'clear' };
       };
       const statusChanged = !row.hasSavedAttendance || row.attendanceStatus !== mapImportRowStatusToUi(null, row.savedAttendanceStatus);
-      const clearBoth = statusChanged && row.attendanceStatus === IMPORT_ROW_STATUS.Absent && !row.timeIn && !row.timeOut;
+      const clearBoth = statusChanged && (row.isStatusOnly ||
+        (row.attendanceStatus === IMPORT_ROW_STATUS.Absent && !row.timeIn && !row.timeOut));
       const inPunchEdit = clearBoth ? { operation: 'clear' as const } : side(row.timeIn, row.savedTimeIn);
       const outPunchEdit = clearBoth ? { operation: 'clear' as const } : side(row.timeOut, row.savedTimeOut);
       entries.push({

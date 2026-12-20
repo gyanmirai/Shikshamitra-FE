@@ -155,7 +155,17 @@ export function AttendanceRegisterDays({
       sortValue: (value) => durationHours(value),
       isSort: true,
       isFilter: true,
-      render: (value) => value || '-',
+      render: (value, item) => {
+        const { timing } = item as AttendanceRegisterRow;
+        if (timing?.elapsedPunchSeconds == null) return value || '-';
+        return (
+          <CustomTooltip title={timing.coveredScheduledSeconds == null
+            ? 'Elapsed between punches'
+            : `Scheduled time covered ${formatRegisterDuration(timing.coveredScheduledSeconds)}`}>
+            <span>{formatRegisterDuration(timing.elapsedPunchSeconds)}</span>
+          </CustomTooltip>
+        );
+      },
     },
     ...(group.days.some((day) => day.timing) ? ([
       {
@@ -164,10 +174,24 @@ export function AttendanceRegisterDays({
         align: 'left',
         minWidth: 150,
         render: (_value, item) => {
-          const {timing} = (item as AttendanceRegisterRow);
-          return timing?.expectedStart && timing.expectedEnd
+          const { timing } = item as AttendanceRegisterRow;
+          if (!timing) return '-';
+          const scheduled = timing.scheduledStart && timing.scheduledEnd
+            ? `Scheduled ${timing.scheduledStart} to ${timing.scheduledEnd}`
+            : '';
+          const expected = timing.expectedStart && timing.expectedEnd
             ? `${timing.expectedStart} to ${timing.expectedEnd}`
             : '-';
+          return (
+            <Stack spacing={0.25}>
+              <CustomTooltip title={scheduled}><span>{expected}</span></CustomTooltip>
+              {timing.approvedLeaveStart && timing.approvedLeaveEnd && (
+                <Box component="span" sx={{ typography: 'caption', color: 'text.secondary' }}>
+                  Leave {timing.approvedLeaveStart} to {timing.approvedLeaveEnd}
+                </Box>
+              )}
+            </Stack>
+          );
         },
       },
       {

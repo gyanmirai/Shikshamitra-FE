@@ -8,6 +8,9 @@ const state = vi.hoisted(() => ({
   rows: [] as any[],
   adjust: vi.fn(),
   bulk: vi.fn(),
+  refetch: vi.fn(),
+  registerQuery: vi.fn(),
+  tableCriteria: vi.fn(),
   success: vi.fn(),
   error: vi.fn(),
 }));
@@ -59,15 +62,22 @@ vi.mock('src/screens/hr/hooks/useAcademicOrganizationOptions', () => ({
 }));
 vi.mock('src/screens/hr/hooks/use-hr-table-export', () => ({ useHrTableExport: () => vi.fn() }));
 vi.mock('src/screens/hr/hooks/use-hr-table-query', () => ({
-  useHrTableCriteria: () => ({ active: false, tableProps: {} }),
+  useHrTableCriteria: (options: unknown) => {
+    state.tableCriteria(options);
+    return { active: false, tableProps: {} };
+  },
 }));
 vi.mock('src/redux/customQueryAndMutation', () => ({
   default: ({ currentQueryAndMutation }: any) => currentQueryAndMutation(),
 }));
 vi.mock('src/redux/hr/attendanceApi', () => ({
-  useGetGroupedAttendanceRegisterQuery: () => ({
-    currentData: { items: state.rows, totalCount: state.rows.length },
-  }),
+  useGetGroupedAttendanceRegisterQuery: (params: unknown, options: unknown) => {
+    state.registerQuery(params, options);
+    return {
+      currentData: { items: state.rows, totalCount: state.rows.length },
+      refetch: state.refetch,
+    };
+  },
   useAdjustAttendanceRegisterMutation: () => [state.adjust, { isLoading: false }],
   useBulkAdjustAttendanceRegisterMutation: () => [state.bulk, { isLoading: false }],
 }));
@@ -161,9 +171,19 @@ const show = (days: any[]) => {
   return render(<AttendanceTrackingScreen />);
 };
 const openSingle = () => fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+const staleEditor = {
+  employeeId: 'employee-1',
+  attendanceDate: '2026-10-01',
+  updated: false,
+  reason: 'Refresh attendance before editing the punches or remarks.',
+  reasonCode: 'HR:Attendance:AttendanceRegisterEditorRefreshRequired',
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
+  state.refetch.mockImplementation(() => ({
+    unwrap: async () => ({ items: state.rows, totalCount: state.rows.length }),
+  }));
   state.adjust.mockImplementation(() => ({
     unwrap: async () => ({ updatedCount: 1, skippedCount: 0, rows: [{ updated: true }] }),
   }));
@@ -182,6 +202,80 @@ beforeEach(() => {
   }));
 });
 afterEach(cleanup);
+
+it('refetches direct and filtered register reads on reopen', () => {
+  show([day('manual_status')]);
+  expect(state.registerQuery).toHaveBeenLastCalledWith(
+    expect.anything(), expect.objectContaining({ refetchOnMountOrArgChange: true })
+  );
+  expect(state.tableCriteria.mock.lastCall?.[0]).not.toHaveProperty('freshnessSeconds');
+});
+
+it('rebases a remarks-only stale single edit onto the newly marked authorized day', async () => {
+  state.adjust.mockImplementationOnce(() => ({
+    unwrap: async () => ({ updatedCount: 0, skippedCount: 1, rows: [staleEditor] }),
+  }));
+  show([day('manual_status', { attendanceId: null, status: 'NotMarked' })]);
+  openSingle();
+  fireEvent.change(screen.getByLabelText('Remarks'), { target: { value: 'Retained remarks' } });
+  state.rows[0].days = [day('manual_status', { isMarked: true, requiresExplicitPunchEdit: true })];
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Review the retained draft'));
+  expect(state.refetch).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(state.adjust).toHaveBeenCalledTimes(2));
+  expect(state.adjust.mock.calls[1][0]).toMatchObject({
+    attendanceId: 'attendance-1',
+    inPunchEdit: { operation: 'keep' },
+    outPunchEdit: { operation: 'keep' },
+    remarks: 'Retained remarks',
+  });
+  expect(state.adjust.mock.calls[1][0]).not.toHaveProperty('statusWire');
+});
+
+it('refreshes stale bulk targets before retrying only the skipped targets', async () => {
+  const successfulDay = day('manual_status', { attendanceId: 'attendance-2', attendanceDate: '2026-10-02' });
+  state.bulk.mockImplementationOnce(() => ({
+    unwrap: async () => ({
+      updatedCount: 1,
+      skippedCount: 1,
+      rows: [staleEditor, { attendanceId: 'attendance-2', updated: true }],
+    }),
+  }));
+  show([day('manual_status', { attendanceId: null, status: 'NotMarked' }), successfulDay]);
+  fireEvent.click(screen.getByRole('button', { name: 'Adjust attendance for Synthetic staff' }));
+  fireEvent.change(screen.getByLabelText('Remarks'), { target: { value: 'Bulk draft' } });
+  state.rows[0].days = [day('manual_status', { requiresExplicitPunchEdit: true }), successfulDay];
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Review the retained draft'));
+  expect(state.refetch).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(state.bulk).toHaveBeenCalledTimes(2));
+  expect(state.bulk.mock.calls[1][0]).toMatchObject({
+    attendanceIds: ['attendance-1'],
+    employeeDates: [],
+    inPunchEdit: { operation: 'clear' },
+    outPunchEdit: { operation: 'clear' },
+    remarks: 'Bulk draft',
+  });
+});
+
+it('keeps the draft and blocks retry if the stale target is no longer visible', async () => {
+  state.adjust.mockImplementationOnce(() => ({
+    unwrap: async () => ({ updatedCount: 0, skippedCount: 1, rows: [staleEditor] }),
+  }));
+  state.refetch.mockImplementationOnce(() => ({
+    unwrap: async () => ({ items: [], totalCount: 0 }),
+  }));
+  show([day('manual_status')]);
+  openSingle();
+  fireEvent.change(screen.getByLabelText('Remarks'), { target: { value: 'Retained remarks' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('could not be refreshed'));
+  expect((screen.getByLabelText('Remarks') as HTMLInputElement).value).toBe('Retained remarks');
+  expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+  expect(state.adjust).toHaveBeenCalledTimes(1);
+});
 
 it('opens the exact single-day Adjust action rather than the employee bulk action', () => {
   show([day('manual_status')]);
@@ -214,6 +308,27 @@ it('saves a status-only single adjustment without requiring or sending punch tim
   );
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(state.success).toHaveBeenCalledWith({ message: 'Attendance adjusted.' });
+});
+
+it('saves remarks with explicit Keep edits when legacy half-day hours are unresolved', async () => {
+  show([day('manual_with_time', {
+    isMarked: true,
+    timing: { reason: 'legacyHalfDayUnresolved' },
+  })]);
+  openSingle();
+  expect((screen.getByLabelText('Status') as HTMLSelectElement).disabled).toBe(true);
+  expect(screen.queryByLabelText('In time')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Remarks'), { target: { value: 'Recorded explanation' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(state.adjust).toHaveBeenCalledTimes(1));
+  expect(state.adjust.mock.calls[0][0]).toMatchObject({
+    attendanceId: 'attendance-1',
+    inPunchEdit: { operation: 'keep' },
+    outPunchEdit: { operation: 'keep' },
+    remarks: 'Recorded explanation',
+  });
+  expect(state.adjust.mock.calls[0][0]).not.toHaveProperty('statusWire');
+  expect(state.adjust.mock.calls[0][0]).not.toHaveProperty('inTime');
 });
 
 it('retains a skipped single-row draft and shows the reason, then closes after a confirmed retry', async () => {
@@ -263,6 +378,56 @@ it('still requires punch times when a bulk selection contains an editable time-b
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(screen.getByText('In time is required.')).toBeTruthy();
   expect(state.bulk).not.toHaveBeenCalled();
+});
+
+it('submits compatible mixed bulk edits and retries only a skipped timed partition', async () => {
+  let timedAttempts = 0;
+  state.bulk.mockImplementation((payload: { attendanceIds: string[] }) => ({
+    unwrap: async () => {
+      const skipped = payload.attendanceIds.includes('timed') && ++timedAttempts === 1;
+      return {
+        updatedCount: skipped ? 0 : payload.attendanceIds.length,
+        skippedCount: skipped ? 1 : 0,
+        rows: payload.attendanceIds.map((attendanceId) => ({
+          attendanceId,
+          updated: !skipped,
+          ...(skipped && { reason: 'Review timed attendance.' }),
+        })),
+      };
+    },
+  }));
+  show([
+    day('manual_status', { attendanceId: 'remarks', status: 'Absent', isMarked: true, requiresExplicitPunchEdit: true }),
+    day('manual_status', { attendanceId: 'classified', attendanceDate: '2026-10-02', isMarked: true, requiresExplicitPunchEdit: true }),
+    day('manual_with_time', { attendanceId: 'timed', attendanceDate: '2026-10-03', isMarked: true }),
+  ]);
+  fireEvent.click(screen.getByRole('button', { name: 'Adjust attendance for Synthetic staff' }));
+  fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'FullDayLeave' } });
+  fireEvent.change(screen.getByLabelText('Remarks'), { target: { value: 'Retain explanation' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Confirmed 2 of 3'));
+  const [metadata, classified, timed] = state.bulk.mock.calls.map(([payload]) => payload);
+  expect(metadata).toMatchObject({
+    attendanceIds: ['remarks'],
+    inPunchEdit: { operation: 'keep' },
+    outPunchEdit: { operation: 'keep' },
+    remarks: 'Retain explanation',
+  });
+  expect(metadata).not.toHaveProperty('statusWire');
+  expect(classified).toMatchObject({
+    attendanceIds: ['classified'], statusWire: 'ABSENT',
+    inPunchEdit: { operation: 'clear' }, outPunchEdit: { operation: 'clear' },
+  });
+  expect(timed).toMatchObject({
+    attendanceIds: ['timed'], statusWire: 'ABSENT',
+    inPunchEdit: { operation: 'keep' }, outPunchEdit: { operation: 'keep' },
+  });
+  expect(screen.getByRole('alert').textContent).toContain('Review timed attendance.');
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(state.bulk).toHaveBeenCalledTimes(4);
+  expect(state.bulk.mock.calls[3][0]).toEqual(timed);
 });
 
 it.each([false, true])(

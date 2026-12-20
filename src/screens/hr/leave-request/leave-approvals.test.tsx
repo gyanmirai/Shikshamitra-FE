@@ -12,11 +12,18 @@ import globalStateReducer, { setCurrentYear } from 'src/redux/globalState/global
 
 import LeaveApprovals from './leave-approvals';
 
+const captureLeaveTable = vi.hoisted(() => vi.fn());
+
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_API_URL = 'http://localhost:5000';
 });
 
-vi.mock('src/components/customizabaleTable', () => ({ default: () => null }));
+vi.mock('src/components/customizabaleTable', () => ({
+  default: (props: unknown) => {
+    captureLeaveTable(props);
+    return null;
+  },
+}));
 vi.mock('./leave-calender', () => ({ LeaveRequestForm: () => null }));
 vi.mock('src/screens/hr/hooks/useAcademicOrganizationOptions', () => ({
   useAcademicOrganizationOptions: () => ({ byId: {} }),
@@ -28,7 +35,19 @@ it('waits for the academic year before requesting leave approvals', async () => 
     http.get('*/api/auth/session', () => HttpResponse.json(null)),
     http.get('*/api/leave-management', ({ request }) => {
       requestedYearIds.push(new URL(request.url).searchParams.get('academicYearId'));
-      return HttpResponse.json({ items: [], totalCount: 0 });
+      return HttpResponse.json({
+        items: [{
+          id: 'marked-leave',
+          employeeId: 'synthetic-staff',
+          employeeName: 'Synthetic staff',
+          mediumStageName: 'Synthetic division',
+          status: 'Pending',
+          shiftHalf: 'First',
+          startDate: '2026-03-09',
+          endDate: '2026-03-09',
+        }],
+        totalCount: 1,
+      });
     })
   );
   const store = configureStore({
@@ -66,6 +85,9 @@ it('waits for the academic year before requesting leave approvals', async () => 
     });
 
     await waitFor(() => expect(requestedYearIds).toEqual(['school-year-1']));
+    await waitFor(() => expect(captureLeaveTable).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: [expect.objectContaining({ id: 'marked-leave', shiftHalf: 'First' })] })
+    ));
   } finally {
     screen.unmount();
     store.dispatch(api.util.resetApiState());

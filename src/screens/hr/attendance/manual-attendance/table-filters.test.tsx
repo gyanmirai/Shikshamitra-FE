@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import { it, vi, expect, describe } from 'vitest';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
@@ -13,6 +14,8 @@ const captured = vi.hoisted(() => ({
   query: {} as any,
   exportQuery: {} as any,
   dispatch: vi.fn(),
+  write: vi.fn(),
+  refetch: vi.fn(),
   day: {
     isDayLocked: false,
     captureMode: 'manual_status',
@@ -24,6 +27,9 @@ const captured = vi.hoisted(() => ({
         employeeCode: 'SYN-1',
         status: 1,
         captureMode: 'manual_status',
+        isApprovedLeave: false,
+        hasApprovedShiftRelativeHalfDay: false,
+        requiresExplicitPunchEdit: false,
       },
     ],
   },
@@ -53,10 +59,10 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
         isLoading: false,
         isFetching: false,
         isError: false,
-        refetch: vi.fn(),
+        refetch: captured.refetch,
       };
     }
-    return [vi.fn(), { isLoading: false }];
+    return [captured.write, { isLoading: false }];
   },
 }));
 vi.mock('src/screens/hr/hooks/use-hr-table-export', () => ({
@@ -69,7 +75,12 @@ vi.mock('src/components/iconify', () => ({ Iconify: () => <span /> }));
 vi.mock('src/components/custom-breadcrumbs', () => ({ CustomBreadcrumbs: () => null }));
 vi.mock('@mui/x-date-pickers', () => ({
   DatePicker: () => null,
-  TimePicker: () => null,
+  TimePicker: ({ onChange, slotProps }: any) => (
+    <input
+      {...slotProps.textField.inputProps}
+      onChange={(event) => onChange(dayjs(`1970-01-01T${event.target.value}`))}
+    />
+  ),
   renderTimeViewClock: vi.fn(),
 }));
 vi.mock('./substitution/use-hr-substitution', () => ({
@@ -94,11 +105,17 @@ vi.mock('src/components/custom-select', () => ({
 vi.mock('src/components/customizabaleTable', () => ({
   default: (props: any) => {
     captured.table = props;
-    const status = props.columns.find((column: any) => column.id === 'status');
+    const visibleColumns = props.columns.filter((column: any) =>
+      ['status', 'timeIn', 'timeOut', 'errors'].includes(column.id)
+    );
     return (
       <div>
         {props.data.map((row: any) => (
-          <div key={row.id}>{status?.render?.(row.status, row)}</div>
+          <div key={row.id}>
+            {visibleColumns.map((column: any) => (
+              <div key={column.id}>{column.render?.(row[column.id], row)}</div>
+            ))}
+          </div>
         ))}
       </div>
     );
@@ -112,6 +129,52 @@ const show = () =>
   );
 
 describe('manual attendance endpoint-owned table filters', () => {
+  it('retains an approved-half punch draft until working-half attendance is classified', async () => {
+    const original = captured.day;
+    captured.day = {
+      ...original,
+      items: [{
+        ...original.items[0],
+        status: 4,
+        captureMode: 'manual_with_time',
+        isApprovedLeave: true,
+        hasApprovedShiftRelativeHalfDay: true,
+        requiresExplicitPunchEdit: true,
+      }],
+    };
+    captured.write.mockClear().mockImplementation(() => ({ unwrap: async () => ({}) }));
+    captured.refetch.mockClear().mockImplementation(() => ({ unwrap: async () => captured.day }));
+    try {
+      show();
+      fireEvent.click(screen.getByRole('button', { name: 'Edit In-Time for SYN-1' }));
+      fireEvent.change(screen.getByTestId('manual-attendance-synthetic-1-timeIn-input'), {
+        target: { value: '13:03:17' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save In-Time for SYN-1' }));
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+      expect(captured.write).not.toHaveBeenCalled();
+      expect(captured.refetch).not.toHaveBeenCalled();
+      expect(screen.getByText('Choose an attendance status before saving punches.')).toBeVisible();
+      expect(screen.getByText('13:03:17')).toBeVisible();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Mark SYN-1 Present' }));
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+      expect(captured.write).toHaveBeenCalledWith(expect.objectContaining({
+        entries: [{
+          employeeId: 'synthetic-1',
+          statusWire: 'PRESENT',
+          inPunchEdit: { operation: 'replace', value: '13:03:17' },
+          outPunchEdit: { operation: 'keep' },
+          remarks: '',
+        }],
+      }));
+    } finally {
+      captured.day = original;
+      captured.write.mockReset();
+      captured.refetch.mockReset();
+    }
+  });
+
   it.each([
     [['View'], false, false],
     [['View', 'Add'], true, false],

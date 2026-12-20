@@ -20,7 +20,7 @@ import {
   DialogActions,
 } from '@mui/material';
 
-import { usesAttendanceAdjustmentTimes } from './adjustment-state';
+import { usesAttendanceAdjustmentTimes, usesExplicitAttendanceAdjustments } from './adjustment-state';
 import {
   STATUS_OPTIONS,
   type RegisterStatus,
@@ -37,7 +37,8 @@ type Props = {
   editableCount: number;
   blockedSelectedCount: number;
   savingAdjustment: boolean;
-  bulkRetryBlocked: boolean;
+  adjustmentRetryBlocked: boolean;
+  remarksOnly: boolean;
   adjustmentRows: AttendanceRegisterRow[];
   adjustmentError: string | null;
   draft: AttendanceDraft;
@@ -54,7 +55,8 @@ export function AttendanceAdjustmentDialog({
   editableCount,
   blockedSelectedCount,
   savingAdjustment,
-  bulkRetryBlocked,
+  adjustmentRetryBlocked,
+  remarksOnly,
   adjustmentRows,
   adjustmentError,
   draft,
@@ -64,8 +66,8 @@ export function AttendanceAdjustmentDialog({
   onClose,
   onSave,
 }: Props) {
-  const showAdjustmentTimes = usesAttendanceAdjustmentTimes(adjustmentRows);
-  const explicitEdits = adjustmentRows.some((row) => row.requiresExplicitPunchEdit);
+  const showAdjustmentTimes = !remarksOnly && usesAttendanceAdjustmentTimes(adjustmentRows);
+  const explicitEdits = usesExplicitAttendanceAdjustments(draft, adjustmentRows);
   return (
     <CustomDialog
       open={open}
@@ -94,7 +96,9 @@ export function AttendanceAdjustmentDialog({
       <DialogScrollContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           <Typography variant="body2" color="text.secondary">
-            {isBulk
+            {remarksOnly
+              ? 'You can update remarks while the approved half-day leave has no recorded hours.'
+              : isBulk
               ? 'Apply one adjustment across selected editable days. Any locked day remains unchanged.'
               : 'Use this form to correct attendance details for the selected day.'}
           </Typography>
@@ -108,14 +112,14 @@ export function AttendanceAdjustmentDialog({
               <InputLabel>Status</InputLabel>
               <Select
                 label="Status"
-                disabled={savingAdjustment}
+                disabled={savingAdjustment || remarksOnly}
                 value={draft.status}
                 onChange={(event) => {
                   const nextStatus = event.target.value as RegisterStatus;
                   setDraft((prev) => ({
                     ...prev,
                     status: nextStatus,
-                    ...(nextStatus === 'FullDayLeave' ? {
+                    ...(nextStatus === 'FullDayLeave' && (!isBulk || !explicitEdits) ? {
                       inTime: '', outTime: '',
                       ...(explicitEdits && { inPunchOperation: 'clear', outPunchOperation: 'clear' }),
                     } : {}),
@@ -275,7 +279,7 @@ export function AttendanceAdjustmentDialog({
           variant="contained"
           size="small"
           startIcon={<Iconify icon={GlobalIcons.submit} />}
-          disabled={savingAdjustment || (isBulk && bulkRetryBlocked)}
+          disabled={savingAdjustment || adjustmentRetryBlocked}
           onClick={onSave}
         >
           Save

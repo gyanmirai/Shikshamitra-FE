@@ -379,6 +379,12 @@ const ManualAttendanceScreen = () => {
     }
 
     if (timeIssuesByStaff.size > 0) {
+      if (Array.from(timeIssuesByStaff.values()).some((issue) => issue.missingAttendanceStatus)) {
+        shikshaMitraToast.error({
+          message: 'Check the Errors column and choose an attendance status for the edited punches.',
+        });
+        return false;
+      }
       const hasShiftIssue = Array.from(timeIssuesByStaff.values()).some(
         (issue) => issue.missingShiftTime || issue.invalidShiftTime
       );
@@ -683,7 +689,8 @@ const ManualAttendanceScreen = () => {
           if (!timeIssue) return savedErrors ?? '-';
 
           let message = 'Enter both attendance times.';
-          if (timeIssue.missingShiftTime) message = 'No work shift for this date.';
+          if (timeIssue.missingAttendanceStatus) message = 'Choose an attendance status before saving punches.';
+          else if (timeIssue.missingShiftTime) message = 'No work shift for this date.';
           else if (timeIssue.invalidShiftTime) message = 'Check the assigned shift hours.';
 
           return (

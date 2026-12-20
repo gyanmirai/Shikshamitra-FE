@@ -13,9 +13,10 @@ import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
-import { hrPaths } from 'src/constants/hr-menus';
 import { useBoolean } from 'src/hooks/use-boolean';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { hasGrantedPermission } from 'src/utils/permissions';
+import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { useMemo, useState, useEffect, useCallback } from 'react';
@@ -65,7 +66,8 @@ type LeaveApprovalsProps = {
 const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const skipLeaveRequests = !currentYear?.id;
-  const { employee } = useSelector((state: RootState) => state.auth);
+  const { employee, permissions } = useSelector((state: RootState) => state.auth);
+  const canActOnShiftLeave = hasGrantedPermission(permissions, `${hrPermissions.leaveManagement.leaveCenter}.Add`);
   const { byId: organizationById } = useAcademicOrganizationOptions(currentYear?.id);
   const [date, setDate] = useState<Dayjs | null>(() => {
     const today = dayjs();
@@ -153,7 +155,8 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
       const normalizedStatus = normalizeLeaveStatus(row?.status);
       const isOwnLeave = String(row?.employeeId ?? '') === String(employee?.id ?? '');
       const canAct =
-        !isOwnLeave && (normalizedStatus === 'PENDING' || normalizedStatus === 'REVIEWED');
+        !isOwnLeave && (normalizedStatus === 'PENDING' || normalizedStatus === 'REVIEWED') &&
+        (!(row.shiftHalf || row.approvedSchoolTimeZoneId) || canActOnShiftLeave);
 
       return (
         <MenuList>
@@ -196,7 +199,7 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
         </MenuList>
       );
     },
-    [employee?.id, viewDialog, approveOrRejectConfirmation]
+    [employee?.id, viewDialog, approveOrRejectConfirmation, canActOnShiftLeave]
   );
 
   const tableData = useMemo(() => {
@@ -216,6 +219,8 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
           '-',
         description: item.description,
         remarks: item.remarks,
+        shiftHalf: item.shiftHalf,
+        approvedSchoolTimeZoneId: item.approvedSchoolTimeZoneId,
         status: getLeaveStatusFilterValue(item.status),
       })) || [];
 
@@ -486,10 +491,11 @@ export const ApproveRejectForm = ({
     currentQueryAndMutation: useRejectLeaveRequestMutation,
   });
   const isApproval = editData.type === EmployeeLeaveStatusType.Approved;
-  const requiresShiftConfirmation = isApproval && Boolean(editData.shiftHalf || editData.approvedSchoolTimeZoneId);
+  const requiresShiftAuthorization = Boolean(editData.shiftHalf || editData.approvedSchoolTimeZoneId);
+  const requiresShiftConfirmation = isApproval && requiresShiftAuthorization;
   const detailQuery = useGetLeaveRequestByIdQuery(
     { id: editData.id },
-    { skip: !requiresShiftConfirmation, refetchOnMountOrArgChange: true }
+    { skip: !requiresShiftAuthorization, refetchOnMountOrArgChange: true }
   );
   const detail = detailQuery.currentData;
   const canReviewShift = detail?.canApprove === true && detail?.shiftRelativeHalfDayWritesEnabled === true;
@@ -498,6 +504,8 @@ export const ApproveRejectForm = ({
     refetchOnMountOrArgChange: true,
   });
   const preview = previewQuery.currentData;
+  const authorizationBlocked = requiresShiftAuthorization &&
+    (detailQuery.isFetching || detailQuery.isError || detail?.canApprove !== true);
   const approvalBlocked = requiresShiftConfirmation &&
     (!canReviewShift || detailQuery.isFetching || detailQuery.isError || !preview ||
       previewQuery.isFetching || previewQuery.isError);
@@ -511,6 +519,7 @@ export const ApproveRejectForm = ({
     }),
     onSubmit: async (formikValues) => {
       try {
+        if (authorizationBlocked) return;
         if (isApproval) {
           if (approvalBlocked) return;
           await approveLeaveRequest({
@@ -540,6 +549,9 @@ export const ApproveRejectForm = ({
   return (
     <>
       <DialogScrollContent>
+        {requiresShiftAuthorization && !isApproval && authorizationBlocked && (
+          <Alert severity="warning">Rejection is unavailable for this request.</Alert>
+        )}
         {requiresShiftConfirmation && (
           detailQuery.isFetching || previewQuery.isFetching ? (
             <Typography role="status" variant="body2">Loading shift hours…</Typography>
@@ -581,7 +593,7 @@ export const ApproveRejectForm = ({
         <LoadingButton
           variant="contained"
           loading={isApproveLeaveRequestLoading || isRejectLeaveRequestLoading}
-          disabled={approvalBlocked}
+          disabled={authorizationBlocked || approvalBlocked}
           onClick={(e: any) => handleSubmit(e)}
           size="small"
           startIcon={

@@ -393,7 +393,7 @@ export default function PayslipCorrectionDialog({
                                         )}
                                       >
                                         <MenuItem value="keep">{record[field] ? `Keep ${record[field]}` : 'Keep empty'}</MenuItem>
-                                        <MenuItem value="replace">Replace punch</MenuItem>
+                                        {record.canReplacePunches !== false && <MenuItem value="replace">Replace punch</MenuItem>}
                                         <MenuItem value="clear">Clear punch</MenuItem>
                                         {record.canRestoreOriginalPunches && (
                                           <MenuItem value="restoreOriginal">Restore original punch</MenuItem>

@@ -23,12 +23,23 @@ export function frozenCorrectionAttendanceEdits(
   drafts: CorrectionAttendanceDraft[], recorded: PayslipCorrectionAttendance[]
 ): PayslipAttendanceEdit[] {
   const original = new Map(recorded.map((record) => [record.date, record]));
-  return drafts.flatMap((draft) => {
-    if (draft.attendanceReadOnly) return [];
+  return drafts.flatMap<PayslipAttendanceEdit>((draft) => {
     const saved = original.get(draft.date);
+    const protectedDate = saved?.requiresExplicitPunchEdit || saved?.hasApprovedHalfDay;
+    if (draft.attendanceReadOnly) {
+      if (!protectedDate || !saved) return [];
+      return [{
+        date: saved.date,
+        status: saved.recordPresent === false ? null : saved.status,
+        recordPresent: saved.recordPresent !== false,
+        inPunchEdit: { operation: 'keep' },
+        outPunchEdit: { operation: 'keep' },
+      }];
+    }
     const inOperation = draft.inOperation ?? 'keep';
     const outOperation = draft.outOperation ?? 'keep';
-    if (saved?.recordPresent && draft.status === saved.status && inOperation === 'keep' && outOperation === 'keep')
+    if (!protectedDate && saved?.recordPresent && draft.status === saved.status &&
+      inOperation === 'keep' && outOperation === 'keep')
       return [];
     return [{
       date: draft.date,

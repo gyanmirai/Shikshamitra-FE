@@ -85,12 +85,13 @@ export type PayslipCorrectionAttendance = {
   canRestoreOriginalPunches?: boolean;
   hasApprovedHalfDay?: boolean;
   canEditPunches?: boolean;
+  canReplacePunches?: boolean | null;
 };
 export type PayslipPunchOperation = 'keep' | 'clear' | 'replace' | 'restoreOriginal';
 type PayslipPunchEdit = { operation: PayslipPunchOperation; value?: string };
 export type PayslipAttendanceEdit = {
   date: string;
-  status: PayslipCorrectionAttendance['status'];
+  status: PayslipCorrectionAttendance['status'] | null;
   recordPresent: boolean;
   inPunchEdit: PayslipPunchEdit;
   outPunchEdit: PayslipPunchEdit;

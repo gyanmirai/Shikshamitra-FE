@@ -51,8 +51,11 @@ import { AttendanceAdjustmentDialog } from './AttendanceAdjustmentDialog';
 import {
   validateAttendanceDraft,
   getAttendanceAdjustmentTimes,
+  needsAttendanceAdjustmentRefresh,
   reconcileBulkAttendanceAdjustment,
+  isUnresolvedLegacyHalfDayAdjustment,
   getSingleAttendanceAdjustmentFailure,
+  buildBulkAttendanceAdjustmentBatches,
 } from './adjustment-state';
 import {
   statusMeta,
@@ -68,7 +71,7 @@ import {
   type GroupedAttendanceRegisterRow,
 } from './attendance-register-model';
 
-import type { AttendanceDraftErrors } from './adjustment-state';
+import type { AttendanceDraftErrors, AttendanceAdjustmentResult } from './adjustment-state';
 
 type PayrollState = 'All' | 'Editable' | 'Locked';
 type ExceptionFilter = 'All' | 'NeedsAttention' | 'Absent' | 'HalfDay' | 'MissingPunch' | 'Locked';
@@ -122,8 +125,13 @@ const getDefaultFilters = () => ({
 });
 
 const MAX_REGISTER_DATE_SPAN = 366;
-const REGISTER_CACHE_FRESHNESS_SECONDS = 30;
 const REGISTER_SORT_COLUMNS = ['employeeName', 'present', 'employeeGroup', 'department'];
+
+const attendanceTargetKey = (row: AttendanceRegisterRow) => `${row.employeeId}_${row.attendanceDate}`;
+const adjustmentInTime = (row: AttendanceRegisterRow) => row.timing?.schoolLocalTimeIn ?? toTimeValue(row.inTime);
+const adjustmentOutTime = (row: AttendanceRegisterRow) => row.timing?.schoolLocalTimeOut ?? toTimeValue(row.outTime);
+const refreshedAdjustmentMessage = 'Attendance refreshed. Review the retained draft before saving again.';
+const unavailableAdjustmentMessage = 'The affected attendance could not be refreshed in the current view. Your draft is retained. Check the register filters and current access before trying again.';
 
 function getDashboardFilters(start: string | null, end: string | null, employeeId: string | null) {
   const startDate = dayjs(start);
@@ -181,7 +189,7 @@ const AttendanceTrackingScreen = () => {
   const [editRow, setEditRow] = useState<AttendanceRegisterRow | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkRows, setBulkRows] = useState<AttendanceRegisterRow[] | null>(null);
-  const [bulkRetryBlocked, setBulkRetryBlocked] = useState(false);
+  const [adjustmentRetryBlocked, setAdjustmentRetryBlocked] = useState(false);
   const [isSavingAdjustment, setIsSavingAdjustment] = useState(false);
   const adjustmentInFlight = React.useRef(false);
   const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false);
@@ -277,13 +285,12 @@ const AttendanceTrackingScreen = () => {
     },
     skip: skipRegister,
     locked: queryLocked,
-    freshnessSeconds: REGISTER_CACHE_FRESHNESS_SECONDS,
     nativeSortColumns: REGISTER_SORT_COLUMNS,
   });
   const registerParams = { ...queryParams, sorting: nativeSort };
   const registerQuery = useGetGroupedAttendanceRegisterQuery(registerParams, {
     skip: skipRegister || active,
-    refetchOnMountOrArgChange: REGISTER_CACHE_FRESHNESS_SECONDS,
+    refetchOnMountOrArgChange: true,
     refetchOnReconnect: true,
   });
   const {
@@ -324,24 +331,8 @@ const AttendanceTrackingScreen = () => {
     [allDayRows, selectedIdSet]
   );
   const bulkTargetRows = bulkRows ?? selectedRows;
-  const blockedSelectedCount = bulkTargetRows.filter((row) => !row.canEdit).length;
-  const editableSelectedIds = useMemo(
-    () =>
-      bulkTargetRows
-        .filter((row) => row.canEdit && row.attendanceId)
-        .map((row) => row.attendanceId as string),
-    [bulkTargetRows]
-  );
-  const editableSelectedEmployeeDates = useMemo(
-    () =>
-      bulkTargetRows
-        .filter((row) => row.canEdit && !row.attendanceId)
-        .map((row) => ({
-          employeeId: row.employeeId,
-          attendanceDate: row.attendanceDate,
-        })),
-    [bulkTargetRows]
-  );
+  const editableBulkRows = bulkTargetRows.filter((row) => row.canEdit);
+  const blockedSelectedCount = bulkTargetRows.length - editableBulkRows.length;
 
   const resetPaging = () => {
     setPage(1);
@@ -444,8 +435,8 @@ const AttendanceTrackingScreen = () => {
     setAdjustmentError(null);
     setDraft({
       status: toEditableStatus(row.status),
-      inTime: row.timing?.schoolLocalTimeIn ?? toTimeValue(row.inTime),
-      outTime: row.timing?.schoolLocalTimeOut ?? toTimeValue(row.outTime),
+      inTime: adjustmentInTime(row),
+      outTime: adjustmentOutTime(row),
       remarks: row.remarks || '',
       reason: '',
     });
@@ -455,33 +446,40 @@ const AttendanceTrackingScreen = () => {
     setEditRow(null);
     setBulkOpen(false);
     setBulkRows(null);
-    setBulkRetryBlocked(false);
+    setAdjustmentRetryBlocked(false);
     setDraftErrors({});
     setAdjustmentError(null);
   };
 
   const adjustmentRows = editRow ? [editRow] : bulkTargetRows;
   const savingAdjustment = isSavingAdjustment || isAdjusting || isBulkAdjusting;
+  const remarksOnlyAdjustment = isUnresolvedLegacyHalfDayAdjustment(editRow);
 
   const adjustmentTimes = getAttendanceAdjustmentTimes(draft, adjustmentRows);
-  const explicitEdits = adjustmentRows.some((row) => row.requiresExplicitPunchEdit);
+  const explicitEdits = remarksOnlyAdjustment || adjustmentRows.some((row) => row.requiresExplicitPunchEdit);
 
-  const buildAdjustmentPayload = (row?: AttendanceRegisterRow) => {
-    const keepStatus = row?.isMarked && draft.status === toEditableStatus(row.status);
-    const statusOnly = adjustmentRows.every((item) => item.captureMode === 'manual_status');
-    const inOperation = statusOnly && !keepStatus ? 'clear' : draft.inPunchOperation ?? 'keep';
-    const outOperation = statusOnly && !keepStatus ? 'clear' : draft.outPunchOperation ?? 'keep';
+  const refreshAdjustmentTargets = async () => {
+    try {
+      const refreshed = await retryTable().unwrap() as { items: GroupedAttendanceRegisterRow[] };
+      return new Map(refreshed.items.flatMap((group) => group.days)
+        .map((row) => [attendanceTargetKey(row), row]));
+    } catch {
+      return null;
+    }
+  };
+
+  const buildAdjustmentPayload = (row: AttendanceRegisterRow) => {
+    const keepStatus = row.isMarked && draft.status === toEditableStatus(row.status);
+    const statusOnly = row.captureMode === 'manual_status';
+    const clearStatusOnlyPunches = statusOnly && !keepStatus;
+    const inOperation = remarksOnlyAdjustment ? 'keep' : clearStatusOnlyPunches ? 'clear' : draft.inPunchOperation ?? 'keep';
+    const outOperation = remarksOnlyAdjustment ? 'keep' : clearStatusOnlyPunches ? 'clear' : draft.outPunchOperation ?? 'keep';
     const keepOnly = inOperation === 'keep' && outOperation === 'keep';
     return ({
-    ...(row
-      ? row.attendanceId
-        ? { attendanceId: row.attendanceId }
-        : { employeeId: row.employeeId, attendanceDate: row.attendanceDate }
-      : {
-          attendanceIds: editableSelectedIds,
-          employeeDates: editableSelectedEmployeeDates,
-        }),
-    ...(!explicitEdits || !keepStatus || !keepOnly ? { statusWire: editableStatusMeta(draft.status).wire } : {}),
+    ...(row.attendanceId
+      ? { attendanceId: row.attendanceId }
+      : { employeeId: row.employeeId, attendanceDate: row.attendanceDate }),
+    ...(!remarksOnlyAdjustment && (!explicitEdits || !keepStatus || !keepOnly) ? { statusWire: editableStatusMeta(draft.status).wire } : {}),
     ...(explicitEdits ? {
       inPunchEdit: { operation: inOperation, ...(inOperation === 'replace' && { value: draft.inTime.trim() }) },
       outPunchEdit: { operation: outOperation, ...(outOperation === 'replace' && { value: draft.outTime.trim() }) },
@@ -495,9 +493,9 @@ const AttendanceTrackingScreen = () => {
   };
 
   const saveInline = async () => {
-    if (!editRow || adjustmentInFlight.current) return;
+    if (!editRow || adjustmentInFlight.current || adjustmentRetryBlocked) return;
 
-    const errors = validateAttendanceDraft(draft, adjustmentRows);
+    const errors = validateAttendanceDraft(draft, remarksOnlyAdjustment ? [] : adjustmentRows);
     if (Object.keys(errors).length) {
       setDraftErrors(errors);
       return;
@@ -509,20 +507,30 @@ const AttendanceTrackingScreen = () => {
       const result = await adjustAttendance(buildAdjustmentPayload(editRow)).unwrap();
       const failure = getSingleAttendanceAdjustmentFailure(result);
       if (failure) {
-        if (result?.rows?.some((row: { reasonCode?: string }) => row.reasonCode === 'HR:Attendance:AttendanceRegisterEditorRefreshRequired')) {
-          const refreshed = await retryTable().unwrap() as { items: GroupedAttendanceRegisterRow[] };
-          const latest = refreshed.items.flatMap((group) => group.days)
-            .find((day) => getDayIdentifier(day) === getDayIdentifier(editRow));
-          if (latest) {
+        if (needsAttendanceAdjustmentRefresh(result)) {
+          const refreshed = await refreshAdjustmentTargets();
+          const latest = refreshed?.get(attendanceTargetKey(editRow));
+          if (latest?.canEdit && latest.requiresExplicitPunchEdit) {
             setEditRow(latest);
-            setDraft((previous) => ({
-              ...previous,
-              inPunchOperation: previous.inTime !== toTimeValue(editRow.inTime)
-                ? previous.inTime ? 'replace' : 'clear' : 'keep',
-              outPunchOperation: previous.outTime !== toTimeValue(editRow.outTime)
-                ? previous.outTime ? 'replace' : 'clear' : 'keep',
-            }));
+            setDraft((previous) => {
+              const inChanged = previous.inTime !== adjustmentInTime(editRow);
+              const outChanged = previous.outTime !== adjustmentOutTime(editRow);
+              return {
+                ...previous,
+                status: previous.status === toEditableStatus(editRow.status) ? toEditableStatus(latest.status) : previous.status,
+                remarks: previous.remarks === (editRow.remarks || '') ? latest.remarks || '' : previous.remarks,
+                inTime: inChanged ? previous.inTime : adjustmentInTime(latest),
+                outTime: outChanged ? previous.outTime : adjustmentOutTime(latest),
+                inPunchOperation: inChanged ? previous.inTime ? 'replace' : 'clear' : 'keep',
+                outPunchOperation: outChanged ? previous.outTime ? 'replace' : 'clear' : 'keep',
+              };
+            });
+            setAdjustmentError(refreshedAdjustmentMessage);
+          } else {
+            setAdjustmentRetryBlocked(true);
+            setAdjustmentError(unavailableAdjustmentMessage);
           }
+          return;
         }
         setAdjustmentError(failure);
         return;
@@ -539,8 +547,8 @@ const AttendanceTrackingScreen = () => {
   };
 
   const saveBulk = async () => {
-    if (adjustmentInFlight.current || bulkRetryBlocked) return;
-    if (!editableSelectedIds.length && !editableSelectedEmployeeDates.length) {
+    if (adjustmentInFlight.current || adjustmentRetryBlocked) return;
+    if (!editableBulkRows.length) {
       shikshaMitraToast.error({ message: 'No editable rows selected.' });
       return;
     }
@@ -551,24 +559,44 @@ const AttendanceTrackingScreen = () => {
       return;
     }
 
-    const submittedRows = bulkTargetRows.filter((row) => row.canEdit);
     adjustmentInFlight.current = true;
     setIsSavingAdjustment(true);
     try {
-      const result = await bulkAdjustAttendance(buildAdjustmentPayload()).unwrap();
-      const outcome = reconcileBulkAttendanceAdjustment(submittedRows, result);
+      const acknowledgements: { targets: AttendanceRegisterRow[]; result?: AttendanceAdjustmentResult }[] = [];
+      for (const { targets, payload } of buildBulkAttendanceAdjustmentBatches(draft, editableBulkRows)) {
+        const result = await bulkAdjustAttendance(payload).unwrap().catch(() => undefined);
+        acknowledgements.push({ targets, result });
+      }
+      const outcome = reconcileBulkAttendanceAdjustment(acknowledgements);
       if (!outcome.complete) {
-        setBulkRows(outcome.pendingRows);
-        setSelectedIds(outcome.pendingRows.map(getDayIdentifier));
-        setBulkRetryBlocked(outcome.retryBlocked);
-        setAdjustmentError(outcome.message);
+        let { pendingRows, retryBlocked, message } = outcome;
+        if (!retryBlocked && outcome.refreshRows.length) {
+          const refreshed = await refreshAdjustmentTargets();
+          if (!refreshed || outcome.refreshRows.some((row) => !refreshed.get(attendanceTargetKey(row))?.requiresExplicitPunchEdit)) {
+            retryBlocked = true;
+            message = `${message}\n${unavailableAdjustmentMessage}`;
+          } else {
+            pendingRows = pendingRows.map((row) => refreshed.get(attendanceTargetKey(row)) ?? row);
+            setDraft((previous) => ({
+              ...previous,
+              inPunchOperation: previous.inPunchOperation ?? (previous.inTime ? 'replace' : 'keep'),
+              outPunchOperation: previous.outPunchOperation ?? (previous.outTime ? 'replace' : 'keep'),
+            }));
+            retryBlocked = !pendingRows.some((row) => row.canEdit);
+            message = `${message}\n${retryBlocked ? unavailableAdjustmentMessage : refreshedAdjustmentMessage}`;
+          }
+        }
+        setBulkRows(pendingRows);
+        setSelectedIds(pendingRows.map(getDayIdentifier));
+        setAdjustmentRetryBlocked(retryBlocked);
+        setAdjustmentError(message);
         return;
       }
       shikshaMitraToast.success({ message: `Updated ${outcome.updatedCount} row(s).` });
       setSelectedIds([]);
       closeDialogs();
     } catch {
-      setBulkRetryBlocked(true);
+      setAdjustmentRetryBlocked(true);
       setAdjustmentError(
         'The bulk adjustment outcome could not be confirmed. Your draft is retained. Close and refresh the register before submitting again to avoid repeating successful updates.'
       );
@@ -612,9 +640,14 @@ const AttendanceTrackingScreen = () => {
   const openBulk = (targets: AttendanceRegisterRow[]) => {
     if (!canEditRows || !targets.some((row) => row.canEdit)) return;
     setBulkRows(targets);
-    setBulkRetryBlocked(false);
+    setAdjustmentRetryBlocked(false);
     setAdjustmentError(null);
-    setDraft({ status: 'Present', inTime: '', outTime: '', remarks: '', reason: '' });
+    setDraft({
+      status: 'Present', inTime: '', outTime: '', remarks: '', reason: '',
+      ...(targets.some((row) => row.canEdit && row.requiresExplicitPunchEdit) && {
+        inPunchOperation: 'keep', outPunchOperation: 'keep',
+      }),
+    });
     setDraftErrors({});
     setBulkOpen(true);
   };
@@ -851,10 +884,11 @@ const AttendanceTrackingScreen = () => {
     <AttendanceAdjustmentDialog
       open={isBulk ? bulkOpen : Boolean(editRow)}
       isBulk={isBulk}
-      editableCount={editableSelectedIds.length + editableSelectedEmployeeDates.length}
+      editableCount={editableBulkRows.length}
       blockedSelectedCount={blockedSelectedCount}
       savingAdjustment={savingAdjustment}
-      bulkRetryBlocked={bulkRetryBlocked}
+      adjustmentRetryBlocked={adjustmentRetryBlocked}
+      remarksOnly={remarksOnlyAdjustment}
       adjustmentRows={adjustmentRows}
       adjustmentError={adjustmentError}
       draft={draft}

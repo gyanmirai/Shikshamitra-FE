@@ -58,6 +58,7 @@ export interface AttendanceImportRow {
   employeeId?: string | null;
   canEditAttendance?: boolean;
   requiresExplicitPunchEdit?: boolean;
+  isStatusOnly?: boolean;
   schoolLocalTimeIn?: string | null;
   schoolLocalTimeOut?: string | null;
   acceptedSchoolTimeZoneId?: string | null;

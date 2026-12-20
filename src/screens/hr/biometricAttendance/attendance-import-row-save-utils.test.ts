@@ -117,6 +117,31 @@ describe('attendance import row save utils', () => {
     expect(halfDayRow.attendanceStatus).toBe(IMPORT_ROW_STATUS.HalfDay);
   });
 
+  it('clears both sides for a status-only change and keeps both for remarks only', () => {
+    const row = buildRow({
+      requiresExplicitPunchEdit: true,
+      hasSavedAttendance: true,
+      savedAttendanceStatus: 'FullDayLeave',
+      isStatusOnly: true,
+      attendanceStatus: IMPORT_ROW_STATUS.Present,
+    });
+    const [changed] = buildAttendanceImportRowsSaveEntries([row]);
+    expect(changed).toMatchObject({
+      statusWire: 'Present',
+      inPunchEdit: { operation: 'clear' },
+      outPunchEdit: { operation: 'clear' },
+    });
+
+    const [annotation] = buildAttendanceImportRowsSaveEntries([{
+      ...row, remarks: 'Verified', attendanceStatus: IMPORT_ROW_STATUS.Absent,
+    }]);
+    expect(annotation).not.toHaveProperty('statusWire');
+    expect(annotation).toMatchObject({
+      inPunchEdit: { operation: 'keep' },
+      outPunchEdit: { operation: 'keep' },
+    });
+  });
+
   it('builds a row-scoped save payload when a row is marked absent', () => {
     const entries = buildAttendanceImportRowsSaveEntries([
       buildRow({

@@ -609,8 +609,8 @@ export const AttendanceImportDetail = ({
       isSort: false,
       isFilter: false,
       render: (value: string, row: any) => {
-        const isEditing = editingCell?.rowId === row.id && editingCell?.field === field;
-        const isRowEditable = !isReadOnly && !draft.isSaving && !!row.employeeId && row.canEditAttendance !== false;
+        const isEditing = !row.isStatusOnly && editingCell?.rowId === row.id && editingCell?.field === field;
+        const isRowEditable = !row.isStatusOnly && !isReadOnly && !draft.isSaving && !!row.employeeId && row.canEditAttendance !== false;
 
         if (isEditing) {
           return (

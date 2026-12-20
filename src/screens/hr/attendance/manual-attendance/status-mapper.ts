@@ -68,6 +68,7 @@ export type ManualAttendanceTimeValidationIssue<TRow extends ManualAttendanceShi
   missingShiftTime: boolean;
   invalidShiftTime: boolean;
   missingAttendanceTime: boolean;
+  missingAttendanceStatus?: true;
 };
 
 export type ManualAttendanceBulkStatusDisabledState = {
@@ -320,6 +321,13 @@ export const getTimeBasedAttendanceTimeIssues = <TRow extends ManualAttendanceSh
   rows: TRow[]
 ): ManualAttendanceTimeValidationIssue<TRow>[] =>
   rows.flatMap((row) => {
+    if (row.requiresExplicitPunchEdit && !mapManualAttendanceStatusToWire(row.status) && (
+      (row.timeIn || '') !== (row.savedTimeIn || '') ||
+      (row.timeOut || '') !== (row.savedTimeOut || '')
+    )) {
+      return [{ row, missingAttendanceStatus: true, missingShiftTime: false,
+        invalidShiftTime: false, missingAttendanceTime: false }];
+    }
     const needsTime =
       !row.requiresExplicitPunchEdit && isTimeBasedCaptureMode(row.captureMode) &&
       (row.status === MANUAL_ATTENDANCE_UI_STATUS.Present ||
