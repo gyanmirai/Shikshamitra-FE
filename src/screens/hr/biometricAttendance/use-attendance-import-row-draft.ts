@@ -122,8 +122,8 @@ export function useAttendanceImportRowDraft() {
     [change]
   );
   const prepareRows = useCallback(
-    () =>
-      change((current) =>
+    (editedOnly = false) => {
+      const prepared = change((current) =>
         current.saving
           ? current
           : {
@@ -131,7 +131,14 @@ export function useAttendanceImportRowDraft() {
               rows: applyTime(current.rows, current.editingCell),
               editingCell: null,
             }
-      ).rows,
+      );
+      if (!editedOnly) return prepared.rows;
+      const previousById = new Map(prepared.baseline.map((row) => [row.id, row]));
+      return prepared.rows.filter((row) => {
+        const previous = previousById.get(row.id);
+        return !row.hasSavedAttendance || !previous || signature([row]) !== signature([previous]);
+      });
+    },
     [change]
   );
   const beginSave = useCallback(() => {

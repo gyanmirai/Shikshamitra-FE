@@ -49,18 +49,8 @@ import { isRegisterQueryLocked } from './table-query-guard';
 import { AttendanceRegisterDays } from './AttendanceRegisterDays';
 import { AttendanceAdjustmentDialog } from './AttendanceAdjustmentDialog';
 import {
-  validateAttendanceDraft,
-  getAttendanceAdjustmentTimes,
-  needsAttendanceAdjustmentRefresh,
-  reconcileBulkAttendanceAdjustment,
-  isUnresolvedLegacyHalfDayAdjustment,
-  getSingleAttendanceAdjustmentFailure,
-  buildBulkAttendanceAdjustmentBatches,
-} from './adjustment-state';
-import {
   statusMeta,
   toWireTime,
-  toTimeValue,
   STATUS_OPTIONS,
   getDayIdentifier,
   toEditableStatus,
@@ -70,6 +60,18 @@ import {
   type AttendanceRegisterRow,
   type GroupedAttendanceRegisterRow,
 } from './attendance-register-model';
+import {
+  adjustmentInTime,
+  adjustmentOutTime,
+  validateAttendanceDraft,
+  getAttendanceAdjustmentTimes,
+  needsAttendanceAdjustmentRefresh,
+  reconcileBulkAttendanceAdjustment,
+  isUnresolvedLegacyHalfDayAdjustment,
+  getSingleAttendanceAdjustmentFailure,
+  buildBulkAttendanceAdjustmentBatches,
+  preservesAttendanceAdjustmentPunches,
+} from './adjustment-state';
 
 import type { AttendanceDraftErrors, AttendanceAdjustmentResult } from './adjustment-state';
 
@@ -128,8 +130,6 @@ const MAX_REGISTER_DATE_SPAN = 366;
 const REGISTER_SORT_COLUMNS = ['employeeName', 'present', 'employeeGroup', 'department'];
 
 const attendanceTargetKey = (row: AttendanceRegisterRow) => `${row.employeeId}_${row.attendanceDate}`;
-const adjustmentInTime = (row: AttendanceRegisterRow) => row.timing?.schoolLocalTimeIn ?? toTimeValue(row.inTime);
-const adjustmentOutTime = (row: AttendanceRegisterRow) => row.timing?.schoolLocalTimeOut ?? toTimeValue(row.outTime);
 const refreshedAdjustmentMessage = 'Attendance refreshed. Review the retained draft before saving again.';
 const unavailableAdjustmentMessage = 'The affected attendance could not be refreshed in the current view. Your draft is retained. Check the register filters and current access before trying again.';
 
@@ -454,9 +454,11 @@ const AttendanceTrackingScreen = () => {
   const adjustmentRows = editRow ? [editRow] : bulkTargetRows;
   const savingAdjustment = isSavingAdjustment || isAdjusting || isBulkAdjusting;
   const remarksOnlyAdjustment = isUnresolvedLegacyHalfDayAdjustment(editRow);
+  const singleMetadataOnly = remarksOnlyAdjustment || Boolean(editRow?.isMarked &&
+    draft.status === toEditableStatus(editRow.status) && preservesAttendanceAdjustmentPunches(draft, editRow));
 
   const adjustmentTimes = getAttendanceAdjustmentTimes(draft, adjustmentRows);
-  const explicitEdits = remarksOnlyAdjustment || adjustmentRows.some((row) => row.requiresExplicitPunchEdit);
+  const explicitEdits = singleMetadataOnly || adjustmentRows.some((row) => row.requiresExplicitPunchEdit);
 
   const refreshAdjustmentTargets = async () => {
     try {
@@ -472,14 +474,14 @@ const AttendanceTrackingScreen = () => {
     const keepStatus = row.isMarked && draft.status === toEditableStatus(row.status);
     const statusOnly = row.captureMode === 'manual_status';
     const clearStatusOnlyPunches = statusOnly && !keepStatus;
-    const inOperation = remarksOnlyAdjustment ? 'keep' : clearStatusOnlyPunches ? 'clear' : draft.inPunchOperation ?? 'keep';
-    const outOperation = remarksOnlyAdjustment ? 'keep' : clearStatusOnlyPunches ? 'clear' : draft.outPunchOperation ?? 'keep';
+    const inOperation = singleMetadataOnly ? 'keep' : clearStatusOnlyPunches ? 'clear' : draft.inPunchOperation ?? 'keep';
+    const outOperation = singleMetadataOnly ? 'keep' : clearStatusOnlyPunches ? 'clear' : draft.outPunchOperation ?? 'keep';
     const keepOnly = inOperation === 'keep' && outOperation === 'keep';
     return ({
     ...(row.attendanceId
       ? { attendanceId: row.attendanceId }
       : { employeeId: row.employeeId, attendanceDate: row.attendanceDate }),
-    ...(!remarksOnlyAdjustment && (!explicitEdits || !keepStatus || !keepOnly) ? { statusWire: editableStatusMeta(draft.status).wire } : {}),
+    ...(!singleMetadataOnly && (!explicitEdits || !keepStatus || !keepOnly) ? { statusWire: editableStatusMeta(draft.status).wire } : {}),
     ...(explicitEdits ? {
       inPunchEdit: { operation: inOperation, ...(inOperation === 'replace' && { value: draft.inTime.trim() }) },
       outPunchEdit: { operation: outOperation, ...(outOperation === 'replace' && { value: draft.outTime.trim() }) },
@@ -495,7 +497,7 @@ const AttendanceTrackingScreen = () => {
   const saveInline = async () => {
     if (!editRow || adjustmentInFlight.current || adjustmentRetryBlocked) return;
 
-    const errors = validateAttendanceDraft(draft, remarksOnlyAdjustment ? [] : adjustmentRows);
+    const errors = validateAttendanceDraft(draft, singleMetadataOnly ? [] : adjustmentRows);
     if (Object.keys(errors).length) {
       setDraftErrors(errors);
       return;
@@ -553,7 +555,9 @@ const AttendanceTrackingScreen = () => {
       return;
     }
 
-    const errors = validateAttendanceDraft(draft, adjustmentRows);
+    const batches = buildBulkAttendanceAdjustmentBatches(draft, editableBulkRows);
+    const classificationRows = batches.flatMap(({ targets, payload }) => payload.statusWire ? targets : []);
+    const errors = validateAttendanceDraft(draft, classificationRows);
     if (Object.keys(errors).length) {
       setDraftErrors(errors);
       return;
@@ -562,11 +566,13 @@ const AttendanceTrackingScreen = () => {
     adjustmentInFlight.current = true;
     setIsSavingAdjustment(true);
     try {
-      const acknowledgements: { targets: AttendanceRegisterRow[]; result?: AttendanceAdjustmentResult }[] = [];
-      for (const { targets, payload } of buildBulkAttendanceAdjustmentBatches(draft, editableBulkRows)) {
-        const result = await bulkAdjustAttendance(payload).unwrap().catch(() => undefined);
-        acknowledgements.push({ targets, result });
-      }
+      const empty = Promise.resolve<{ targets: AttendanceRegisterRow[]; result?: AttendanceAdjustmentResult }[]>([]);
+      const acknowledgements = await batches
+        .reduce(async (previous, { targets, payload }) => {
+          const completedRequests = await previous;
+          const result = await bulkAdjustAttendance(payload).unwrap().catch(() => undefined);
+          return [...completedRequests, { targets, result }];
+        }, empty);
       const outcome = reconcileBulkAttendanceAdjustment(acknowledgements);
       if (!outcome.complete) {
         let { pendingRows, retryBlocked, message } = outcome;

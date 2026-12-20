@@ -191,7 +191,7 @@ describe('bulk attendance outcome reconciliation', () => {
   });
 
   it('blocks retry when a second batch has no acknowledgement and excludes the confirmed first batch', () => {
-    const outcome = reconcileBulkAttendanceAdjustment([
+    const outcome = reconcileBulkAttendanceAdjustment<typeof recorded | typeof unmarked>([
       { targets: [recorded], result: { updatedCount: 1, skippedCount: 0, rows: [updated] } },
       { targets: [unmarked] },
     ]);

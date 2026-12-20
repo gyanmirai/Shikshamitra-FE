@@ -152,10 +152,12 @@ export const mapManualAttendanceDayResponseToRows = (
     dateIso: item.dateIso,
     timeIn: savedPunchDisplay(item.inTime, item.schoolLocalTimeIn, item.requiresExplicitPunchEdit),
     timeOut: savedPunchDisplay(item.outTime, item.schoolLocalTimeOut, item.requiresExplicitPunchEdit),
+    ...((item.hasSavedAttendance || item.requiresExplicitPunchEdit) && {
+      savedTimeIn: savedPunchDisplay(item.inTime, item.schoolLocalTimeIn, item.requiresExplicitPunchEdit),
+      savedTimeOut: savedPunchDisplay(item.outTime, item.schoolLocalTimeOut, item.requiresExplicitPunchEdit),
+    }),
     ...((item.requiresExplicitPunchEdit ||
       (data?.canonicalPunchWritesEnabled && item.captureMode !== 'manual_status')) && {
-      savedTimeIn: savedPunchDisplay(item.inTime, item.schoolLocalTimeIn, true),
-      savedTimeOut: savedPunchDisplay(item.outTime, item.schoolLocalTimeOut, true),
       requiresExplicitPunchEdit: true,
     }),
     shiftStartTime: item.shiftStartTime,
@@ -290,11 +292,15 @@ export const restoreManualAttendanceRows = <TRow extends ManualAttendanceSaveRow
       : row.timeByStatus,
   })) as TRow[];
 
+const isManualAttendanceRemarksOnly = (row: ManualAttendanceSaveRow) =>
+  row.hasSavedAttendance && row.status === row.savedStatus &&
+  (row.timeIn || '') === (row.savedTimeIn || '') && (row.timeOut || '') === (row.savedTimeOut || '');
+
 export const normalizeManualAttendanceRowsForSave = <TRow extends ManualAttendanceShiftTimeRow>(
   rows: TRow[]
 ): TRow[] =>
   rows.map((row) => {
-    if (row.requiresExplicitPunchEdit) return row;
+    if (row.requiresExplicitPunchEdit || isManualAttendanceRemarksOnly(row)) return row;
 
     if (row.status === MANUAL_ATTENDANCE_UI_STATUS.Absent) {
       return applyManualAttendanceStatusDefaults(row, row.status);
@@ -321,6 +327,8 @@ export const getTimeBasedAttendanceTimeIssues = <TRow extends ManualAttendanceSh
   rows: TRow[]
 ): ManualAttendanceTimeValidationIssue<TRow>[] =>
   rows.flatMap((row) => {
+    if (isManualAttendanceRemarksOnly(row)) return [];
+
     if (row.requiresExplicitPunchEdit && !mapManualAttendanceStatusToWire(row.status) && (
       (row.timeIn || '') !== (row.savedTimeIn || '') ||
       (row.timeOut || '') !== (row.savedTimeOut || '')
@@ -578,6 +586,11 @@ export const buildManualAttendanceSaveEntries = (rows: ManualAttendanceSaveRow[]
 
     if (!employeeId || !statusWire || !canEditManualAttendanceRow(row)) {
       return [];
+    }
+
+    if (isManualAttendanceRemarksOnly(row)) {
+      return [{ employeeId, inPunchEdit: { operation: 'keep' }, outPunchEdit: { operation: 'keep' },
+        remarks: row.remarks || '' }];
     }
 
     if (row.requiresExplicitPunchEdit) {

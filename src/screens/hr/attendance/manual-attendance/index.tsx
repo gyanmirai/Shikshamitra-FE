@@ -634,7 +634,7 @@ const ManualAttendanceScreen = () => {
           },
         },
         render: (val: any, row: any) =>
-          row.status === STATUS.Absent || (row.requiresExplicitPunchEdit && row.hasSavedAttendance) ? (
+          row.status === STATUS.Absent || row.hasSavedAttendance ? (
             <TextField
               size="small"
               fullWidth

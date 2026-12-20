@@ -374,7 +374,9 @@ export default function PayslipCorrectionDialog({
                             <Stack direction="row" spacing={1} sx={{ flex: 2, minWidth: 0 }}>
                               {record.attendanceReadOnly && (
                                 <Typography variant="body2" color="text.secondary">
-                                  {record.hasApprovedHalfDay ? 'Approved leave hours' : 'Attendance unavailable for editing'}
+                                  {record.hasApprovedHalfDay
+                                    ? `Approved leave ${record.approvedPaidUnits ?? 0} paid, ${record.approvedUnpaidUnits ?? 0} unpaid units`
+                                    : 'Attendance unavailable for editing'}
                                 </Typography>
                               )}
                               {usesFrozenAttendance && !record.attendanceReadOnly && record.canEditPunches !== false &&

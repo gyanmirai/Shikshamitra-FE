@@ -331,6 +331,27 @@ it('saves remarks with explicit Keep edits when legacy half-day hours are unreso
   expect(state.adjust.mock.calls[0][0]).not.toHaveProperty('inTime');
 });
 
+it.each(['single', 'bulk'])('preserves ordinary saved punch precision during a %s remarks edit', async (mode) => {
+  show([day('manual_with_time', {
+    isMarked: true,
+    inTime: '2026-10-01T09:00:17.123456+05:30',
+    outTime: '2026-10-01T15:00:02.654321+05:30',
+  })]);
+  if (mode === 'single') openSingle();
+  else fireEvent.click(screen.getByRole('button', { name: 'Adjust attendance for Synthetic staff' }));
+  const save = mode === 'single' ? state.adjust : state.bulk;
+  fireEvent.change(screen.getByLabelText('Remarks'), { target: { value: 'Ordinary remarks' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+  expect(save.mock.calls[0][0]).toMatchObject({
+    inPunchEdit: { operation: 'keep' },
+    outPunchEdit: { operation: 'keep' },
+    remarks: 'Ordinary remarks',
+  });
+  expect(save.mock.calls[0][0]).not.toHaveProperty('statusWire');
+  expect(save.mock.calls[0][0]).not.toHaveProperty('inTime');
+});
+
 it('retains a skipped single-row draft and shows the reason, then closes after a confirmed retry', async () => {
   state.adjust.mockImplementationOnce(() => ({
     unwrap: async () => ({
@@ -384,7 +405,9 @@ it('submits compatible mixed bulk edits and retries only a skipped timed partiti
   let timedAttempts = 0;
   state.bulk.mockImplementation((payload: { attendanceIds: string[] }) => ({
     unwrap: async () => {
-      const skipped = payload.attendanceIds.includes('timed') && ++timedAttempts === 1;
+      const isTimed = payload.attendanceIds.includes('timed');
+      if (isTimed) timedAttempts += 1;
+      const skipped = isTimed && timedAttempts === 1;
       return {
         updatedCount: skipped ? 0 : payload.attendanceIds.length,
         skippedCount: skipped ? 1 : 0,
@@ -554,7 +577,7 @@ it('blocks repeated submission, field changes and dialog dismissal during the bu
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
   expect(screen.getByRole('dialog')).toBeTruthy();
-  expect(state.bulk).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(state.bulk).toHaveBeenCalledTimes(1));
   resolve({
     updatedCount: 1,
     skippedCount: 0,

@@ -6,6 +6,7 @@ import { useAttendanceImportRowDraft } from './use-attendance-import-row-draft';
 import {
   IMPORT_ROW_STATUS,
   type EditableAttendanceImportRow,
+  buildAttendanceImportRowsSaveEntries,
 } from './attendance-import-row-save-utils';
 
 const row = (id: string) =>
@@ -63,4 +64,21 @@ it('only acknowledges submitted rows and keeps an excluded pending change until 
   expect(result.current.rows[0].timeIn).toBe('10:25');
   expect(result.current.rows[1].attendanceStatus).toBe(IMPORT_ROW_STATUS.Present);
   expect(result.current.queryLocked).toBe(false);
+});
+
+
+it('submits only the changed saved row and preserves its punches on a remarks edit', () => {
+  const { result } = renderHook(useAttendanceImportRowDraft);
+  const saved = (id: string) => ({
+    ...row(id), hasSavedAttendance: true, savedAttendanceStatus: 'Present',
+    savedTimeIn: '09:00', savedTimeOut: '17:00',
+  });
+  act(() => result.current.receiveRows([saved('one'), saved('two')], 2));
+  act(() => result.current.updateRow('one', { remarks: 'Verified' }));
+  act(() => {
+    const entries = buildAttendanceImportRowsSaveEntries(result.current.prepareRows(true));
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ rowId: 'one', inPunchEdit: { operation: 'keep' }, outPunchEdit: { operation: 'keep' } });
+    expect(entries[0]).not.toHaveProperty('statusWire');
+  });
 });

@@ -84,6 +84,8 @@ export type PayslipCorrectionAttendance = {
   attendanceReadOnly?: boolean;
   canRestoreOriginalPunches?: boolean;
   hasApprovedHalfDay?: boolean;
+  approvedPaidUnits?: number | null;
+  approvedUnpaidUnits?: number | null;
   canEditPunches?: boolean;
   canReplacePunches?: boolean | null;
 };

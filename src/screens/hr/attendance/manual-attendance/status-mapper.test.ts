@@ -652,6 +652,24 @@ describe('manual attendance status mapper', () => {
     expect(statusOnly.requiresExplicitPunchEdit).toBeUndefined();
   });
 
+  it('preserves an existing ordinary timed row during a remarks edit', () => {
+    const [row] = mapManualAttendanceDayResponseToRows({
+      items: [{
+        employeeId: 'timed', status: TAKE_ATTENDANCE_STATUS.Present,
+        captureMode: 'manual_with_time', hasSavedAttendance: true,
+        inTime: '2026-10-01T09:00:17.123456+05:30',
+      }],
+    });
+    const dirty = normalizeManualAttendanceRowsForSave([{ ...row, remarks: 'Ordinary remarks' }]);
+    expect(getTimeBasedAttendanceTimeIssues(dirty)).toEqual([]);
+    expect(buildManualAttendanceSaveEntries(dirty)).toEqual([{
+      employeeId: 'timed',
+      inPunchEdit: { operation: 'keep' },
+      outPunchEdit: { operation: 'keep' },
+      remarks: 'Ordinary remarks',
+    }]);
+  });
+
   it('strips times from manual status rows before saving', () => {
     const entries = buildManualAttendanceSaveEntries([
       {

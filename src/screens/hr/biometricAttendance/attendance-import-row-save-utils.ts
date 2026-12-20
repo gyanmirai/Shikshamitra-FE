@@ -29,7 +29,7 @@ export const toEditableImportRow = (row: AttendanceImportRow): EditableAttendanc
     timeOut,
     savedTimeIn: timeIn,
     savedTimeOut: timeOut,
-    attendanceStatus: row.requiresExplicitPunchEdit && row.hasSavedAttendance
+    attendanceStatus: row.hasSavedAttendance
       ? mapImportRowStatusToUi(null, row.savedAttendanceStatus)
       : mapImportRowStatusToUi(row.statusCode, row.status),
   };
@@ -89,12 +89,14 @@ export const buildAttendanceImportRowsSaveEntries = (
     const statusWire = mapImportRowStatusToWire(row.attendanceStatus);
     if (!statusWire || !row.employeeId || row.canEditAttendance === false) return;
 
-    if (row.requiresExplicitPunchEdit) {
+    const statusChanged = !row.hasSavedAttendance || row.attendanceStatus !== mapImportRowStatusToUi(null, row.savedAttendanceStatus);
+    const punchesChanged = (row.timeIn || '') !== (row.savedTimeIn || '') ||
+      (row.timeOut || '') !== (row.savedTimeOut || '');
+    if (row.requiresExplicitPunchEdit || (!statusChanged && !punchesChanged)) {
       const side = (value: string, original?: string): AttendanceImportRowsSaveEntry['inPunchEdit'] => {
         if ((value || '') === (original || '')) return { operation: 'keep' };
         return value ? { operation: 'replace', value } : { operation: 'clear' };
       };
-      const statusChanged = !row.hasSavedAttendance || row.attendanceStatus !== mapImportRowStatusToUi(null, row.savedAttendanceStatus);
       const clearBoth = statusChanged && (row.isStatusOnly ||
         (row.attendanceStatus === IMPORT_ROW_STATUS.Absent && !row.timeIn && !row.timeOut));
       const inPunchEdit = clearBoth ? { operation: 'clear' as const } : side(row.timeIn, row.savedTimeIn);

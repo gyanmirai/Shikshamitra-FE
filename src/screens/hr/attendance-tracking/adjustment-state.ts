@@ -1,5 +1,5 @@
 import { safeHrText } from '../recovery/hr-failure';
-import { toWireTime, toEditableStatus, editableStatusMeta } from './attendance-register-model';
+import { toWireTime, toTimeValue, toEditableStatus, editableStatusMeta } from './attendance-register-model';
 
 import type { PunchOperation, AttendanceRegisterRow } from './attendance-register-model';
 
@@ -34,6 +34,21 @@ export const usesExplicitAttendanceAdjustments = (draft: AttendanceDraft, rows: 
 
 export const isUnresolvedLegacyHalfDayAdjustment = (row?: AttendanceRegisterRow | null) =>
   Boolean(row?.canEdit && row.attendanceId && row.timing?.reason === 'legacyHalfDayUnresolved');
+
+export const adjustmentInTime = (row: AttendanceRegisterRow) => row.timing?.schoolLocalTimeIn ?? toTimeValue(row.inTime);
+export const adjustmentOutTime = (row: AttendanceRegisterRow) => row.timing?.schoolLocalTimeOut ?? toTimeValue(row.outTime);
+
+export const preservesAttendanceAdjustmentPunches = (
+  draft: AttendanceDraft, row: AttendanceRegisterRow, isBulk = false
+) => {
+  if (row.captureMode === 'manual_status') return true;
+  if (usesExplicitAttendanceAdjustments(draft, [row])) {
+    return (draft.inPunchOperation ?? 'keep') === 'keep' && (draft.outPunchOperation ?? 'keep') === 'keep';
+  }
+
+  return ((isBulk && !draft.inTime) || draft.inTime === adjustmentInTime(row)) &&
+    ((isBulk && !draft.outTime) || draft.outTime === adjustmentOutTime(row));
+};
 
 export const getAttendanceAdjustmentTimes = (
   draft: AttendanceDraft,
@@ -130,14 +145,11 @@ export const buildBulkAttendanceAdjustmentBatches = (draft: AttendanceDraft, row
   const explicit = usesExplicitAttendanceAdjustments(draft, rows);
   const inOperation = draft.inPunchOperation ?? 'keep';
   const outOperation = draft.outPunchOperation ?? 'keep';
-  const keepsPunches = inOperation === 'keep' && outOperation === 'keep';
   const partitions = new Map<BulkAdjustmentKind, AttendanceRegisterRow[]>();
-  for (const row of rows) {
+  rows.forEach((row) => {
     const statusOnly = row.captureMode === 'manual_status';
     const statusUnchanged = row.isMarked && toEditableStatus(row.status) === draft.status;
-    const remarksOnly = statusUnchanged && (statusOnly || (keepsPunches && (
-      explicit || isUnresolvedLegacyHalfDayAdjustment(row)
-    )));
+    const remarksOnly = statusUnchanged && preservesAttendanceAdjustmentPunches(draft, row, true);
     let kind: BulkAdjustmentKind;
     if (remarksOnly) kind = 'remarksOnly';
     else if (statusOnly) kind = explicit ? 'statusOnly' : 'legacyStatusOnly';
@@ -145,7 +157,7 @@ export const buildBulkAttendanceAdjustmentBatches = (draft: AttendanceDraft, row
     const partition = partitions.get(kind);
     if (partition) partition.push(row);
     else partitions.set(kind, [row]);
-  }
+  });
 
   const statusWire = editableStatusMeta(toEditableStatus(draft.status)).wire;
   const punchEdit = (operation: PunchOperation, time: string) => ({

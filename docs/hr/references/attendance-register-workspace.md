@@ -3,7 +3,7 @@ module: hr
 domain: attendance-register
 content_type: Reference
 status: canonical
-updated_on: 2026-11-08
+updated_on: 2026-12-20
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -13,8 +13,8 @@ audience: humans-and-agents
 Expand a staff member to review the expected work interval, recorded school-local punches and missed time at the precision returned by the backend.
 The Missed time cell displays a reason when the full duration cannot be determined.
 The day editor for protected records offers Keep saved punch, Replace punch and Clear punch separately for In and Out.
-Keep preserves the saved clock and instant during a remarks-only correction.
-Register timing refreshes after accepted changes.
+Editing only remarks preserves the saved status, clock and instant on both ordinary and protected records.
+Register timing refreshes after accepted changes and when the register reopens.
 
 Backend query, scope and export semantics are owned by [the HR API contract](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/api.md#attendance-register-query-composition).
 
@@ -34,7 +34,8 @@ Single-column sorts on Staff, Attendance, Group, and Department use the grouped 
 Column filters and other sorts use the operational table endpoint, with only one register endpoint subscribed for any given view.
 New scopes use `currentData` so previous-scope rows do not appear under the new criteria.
 A 30-second read timeout exposes the table's retry action.
-Revisiting an unchanged query within 30 seconds can reuse its cached page, and attendance, staff, policy, and payroll updates invalidate that cache.
+Reopening either register view revalidates its scoped query.
+Attendance, staff, policy, and payroll updates invalidate the cache.
 Adjustment controls require the Attendance Tracking Add permission and server `canEdit`.
 The per-staff action targets that staff member's editable days, and the header action targets the list selection.
 
@@ -45,11 +46,23 @@ The table's optional row key controls expansion identity, and the shared range p
 
 ## Adjustment recovery and capture modes
 
-Single and bulk correction dialogs use the selected editable days' capture modes. Status-only selections hide punch fields and send null times. Mixed selections require times for time-based days and explain that status-only days do not store those times; locked selected days do not add a time requirement. Unmarked days keep the existing employee/date payload, including an empty attendance-ID array when every selected day is unmarked.
+Single and bulk correction dialogs use the editable days' capture modes.
+Punch controls apply only to time-based days.
+For a mixed selection, the screen submits compatible groups and applies the selected punch operations only to the timed group.
+Same-status remarks edits on status-only days keep saved evidence, and a classified status-only change clears both punches.
+Unmarked days keep their employee and date as the target until an attendance record exists.
 
-HTTP success alone does not close an adjustment draft. Single-row corrections check the updated/skipped outcome and retain the dialog and server skip reason when no change occurred. Bulk corrections reconcile every submitted attendance ID or employee/date against the returned row outcomes. Partial/all-skipped results keep remarks, reason and remaining targets, display staff/date-specific reasons, and remove confirmed successes from the next request. Target snapshots survive query refreshes, including a newly created ID for a formerly unmarked day. Only fully confirmed updates close the draft and show success.
+Single-row corrections check the updated or skipped outcome and retain the dialog and server reason after a skip.
+Bulk corrections reconcile every attendance ID or employee and date within its submitted group.
+Partial or skipped results retain remarks, reason and remaining targets, and show staff and date-specific feedback.
+An editor refresh rebinds a stale target by employee and date, including after a record was created for that day.
+The next attempt excludes confirmed successes.
+Fully confirmed updates close the draft and show success.
 
-Incomplete/contradictory acknowledgements and rejected bulk requests retain the draft, disable immediate retry and instruct the user to close and refresh the register before submitting again; they must not be blindly retried because some writes may already have completed. Submitting locks fields, repeat submission and dialog dismissal. The backend remains authoritative for locks and scope.
+Incomplete or contradictory acknowledgements and rejected bulk requests retain the draft and disable immediate retry.
+Close and refresh the register before submitting again because some writes may already have completed.
+Submitting locks fields, repeat submission and dialog dismissal.
+The backend remains authoritative for locks and scope.
 
 ## Regression checks
 

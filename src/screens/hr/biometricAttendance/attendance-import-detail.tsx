@@ -355,7 +355,12 @@ export const AttendanceImportDetail = ({
 
   const handleSubmitAttendance = async () => {
     if (isReadOnly || draft.isSaving || rowsLoading || rowsFetching) return;
-    const rowsForSubmit = draft.prepareRows();
+    const rowsForSubmit = draft.prepareRows(true);
+    if (rowsForSubmit.some((row) => row.isStatusOnly &&
+      ((row.timeIn || '') !== (row.savedTimeIn || '') || (row.timeOut || '') !== (row.savedTimeOut || '')))) {
+      shikshaMitraToast.error({ message: 'A row switched to status-only attendance. Discard the draft punch changes before saving.' });
+      return;
+    }
 
     const nonPendingRows = rowsForSubmit.filter(
       (r) => r.attendanceStatus !== IMPORT_ROW_STATUS.Pending
