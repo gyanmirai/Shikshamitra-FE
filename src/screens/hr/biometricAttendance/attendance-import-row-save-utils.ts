@@ -21,8 +21,8 @@ export type EditableAttendanceImportRow = AttendanceImportRow & {
 };
 
 export const toEditableImportRow = (row: AttendanceImportRow): EditableAttendanceImportRow => {
-  const timeIn = row.schoolLocalTimeIn ?? row.timeIn ?? '';
-  const timeOut = row.schoolLocalTimeOut ?? row.timeOut ?? '';
+  const timeIn = (row.hasSavedAttendance ? row.schoolLocalTimeIn ?? row.savedAttendanceTimeIn : row.timeIn) ?? '';
+  const timeOut = (row.hasSavedAttendance ? row.schoolLocalTimeOut ?? row.savedAttendanceTimeOut : row.timeOut) ?? '';
   return {
     ...row,
     timeIn,
@@ -34,6 +34,9 @@ export const toEditableImportRow = (row: AttendanceImportRow): EditableAttendanc
       : mapImportRowStatusToUi(row.statusCode, row.status),
   };
 };
+
+export const importPunchClock = (value: string): string =>
+  value.match(/T(\d{2}:\d{2}:\d{2}(?:\.\d+)?)/)?.[1] ?? value;
 
 export const isValidAttendanceImportTime = (value?: string | null): boolean =>
   typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value.trim());
@@ -118,8 +121,8 @@ export const buildAttendanceImportRowsSaveEntries = (
       employeeId: row.employeeId,
       attendanceDate: row.attendanceDate || '',
       statusWire,
-      inTime: row.timeIn || undefined,
-      outTime: row.timeOut || undefined,
+      inTime: row.isStatusOnly ? undefined : row.timeIn || undefined,
+      outTime: row.isStatusOnly ? undefined : row.timeOut || undefined,
       remarks: row.remarks || undefined,
     });
   });

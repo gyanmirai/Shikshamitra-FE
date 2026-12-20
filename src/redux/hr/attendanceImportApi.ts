@@ -64,6 +64,8 @@ export interface AttendanceImportRow {
   acceptedSchoolTimeZoneId?: string | null;
   hasSavedAttendance?: boolean;
   savedAttendanceStatus?: string | null;
+  savedAttendanceTimeIn?: string | null;
+  savedAttendanceTimeOut?: string | null;
   editUnavailableReason?: 'employeeIdentityUnavailable' | null;
   rowNumber: number;
   action: string;

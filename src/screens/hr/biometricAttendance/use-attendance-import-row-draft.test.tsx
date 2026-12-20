@@ -36,6 +36,19 @@ it('does not discard an existing editor when a second row or field tries to take
   expect(result.current.queryLocked).toBe(false);
 });
 
+it('keeps an exact legacy timestamp when the punch editor is opened and saved without an edit', () => {
+  const { result } = renderHook(useAttendanceImportRowDraft);
+  const timeIn = '2026-04-11T08:22:43.123456+05:30';
+  act(() => result.current.receiveRows([{ ...row('one'), hasSavedAttendance: true, timeIn }], 1));
+  act(() => result.current.setEditingCell({
+    rowId: 'one', field: 'timeIn', value: dayjs('1970-01-01T08:22:43.123'),
+  }));
+  act(() => result.current.commitTimeEdit(result.current.editingCell));
+
+  expect(result.current.rows[0].timeIn).toBe(timeIn);
+  expect(result.current.isDirty).toBe(false);
+});
+
 it('only acknowledges submitted rows and keeps an excluded pending change until explicit discard', () => {
   const { result } = renderHook(useAttendanceImportRowDraft);
   act(() => result.current.receiveRows([row('one'), row('two')], 40));

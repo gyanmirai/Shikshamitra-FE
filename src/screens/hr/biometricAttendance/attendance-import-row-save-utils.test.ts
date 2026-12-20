@@ -3,7 +3,9 @@ import { AttendanceRowStatus } from 'src/enums/attendance-row-status';
 import { AttendanceImportRowStatusCode } from 'src/redux/hr/attendanceImportApi';
 
 import {
+  importPunchClock,
   IMPORT_ROW_STATUS,
+  toEditableImportRow,
   mapImportRowStatusToUi,
   mapImportRowStatusToWire,
   isValidAttendanceImportTime,
@@ -31,6 +33,64 @@ describe('attendance import row save utils', () => {
     warnings: [],
     attendanceStatus: IMPORT_ROW_STATUS.Pending,
     ...overrides,
+  });
+
+  it('uses current saved legacy punches for classification after another editor changes the logged punches', () => {
+    const currentIn = '2026-04-11T08:22:43.123456+05:30';
+    const row = toEditableImportRow(buildRow({
+      hasSavedAttendance: true,
+      savedAttendanceStatus: 'Present',
+      savedAttendanceTimeIn: currentIn,
+      savedAttendanceTimeOut: null,
+      timeIn: '09:00',
+      timeOut: '17:30',
+    }));
+
+    expect(importPunchClock(row.timeIn)).toBe('08:22:43.123456');
+    expect(row.timeOut).toBe('');
+    const [entry] = buildAttendanceImportRowsSaveEntries([{
+      ...row, attendanceStatus: IMPORT_ROW_STATUS.HalfDay,
+    }]);
+    expect(entry).toMatchObject({ inTime: currentIn, statusWire: 'HalfDay' });
+    expect(entry.outTime).toBeUndefined();
+  });
+
+  it('uses live canonical clock evidence and leaves a cleared protected side empty', () => {
+    const row = toEditableImportRow(buildRow({
+      hasSavedAttendance: true,
+      savedAttendanceStatus: 'Present',
+      requiresExplicitPunchEdit: true,
+      savedAttendanceTimeIn: null,
+      savedAttendanceTimeOut: '2026-04-11T12:00:00+00:00',
+      schoolLocalTimeOut: '17:30:00',
+      timeIn: '09:00',
+      timeOut: '17:00',
+    }));
+
+    expect(row.timeIn).toBe('');
+    expect(row.timeOut).toBe('17:30:00');
+    const [entry] = buildAttendanceImportRowsSaveEntries([{ ...row, remarks: 'Verified' }]);
+    expect(entry).toMatchObject({
+      inPunchEdit: { operation: 'keep' },
+      outPunchEdit: { operation: 'keep' },
+    });
+  });
+
+  it('omits historical punches from an ordinary status-only classification', () => {
+    const row = toEditableImportRow(buildRow({
+      hasSavedAttendance: true,
+      savedAttendanceStatus: 'Present',
+      isStatusOnly: true,
+      savedAttendanceTimeIn: '2026-04-11T08:22:43+05:30',
+      savedAttendanceTimeOut: '2026-04-11T17:00:00+05:30',
+    }));
+
+    const [entry] = buildAttendanceImportRowsSaveEntries([{
+      ...row, attendanceStatus: IMPORT_ROW_STATUS.Absent,
+    }]);
+    expect(entry.statusWire).toBe('Absent');
+    expect(entry.inTime).toBeUndefined();
+    expect(entry.outTime).toBeUndefined();
   });
 
   it('maps backend status codes and text to editable UI statuses', () => {

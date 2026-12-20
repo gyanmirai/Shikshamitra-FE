@@ -46,8 +46,9 @@ export const preservesAttendanceAdjustmentPunches = (
     return (draft.inPunchOperation ?? 'keep') === 'keep' && (draft.outPunchOperation ?? 'keep') === 'keep';
   }
 
-  return ((isBulk && !draft.inTime) || draft.inTime === adjustmentInTime(row)) &&
-    ((isBulk && !draft.outTime) || draft.outTime === adjustmentOutTime(row));
+  if (isBulk) return !draft.inTime && !draft.outTime;
+
+  return draft.inTime === adjustmentInTime(row) && draft.outTime === adjustmentOutTime(row);
 };
 
 export const getAttendanceAdjustmentTimes = (
@@ -115,10 +116,12 @@ export type AttendanceAdjustmentResult = {
   }[];
 };
 
-const EDITOR_REFRESH_REQUIRED = 'HR:Attendance:AttendanceRegisterEditorRefreshRequired';
+const isEditorRefreshRequired = (reasonCode?: string | null) =>
+  reasonCode === 'attendanceEditorRefreshRequired' ||
+  reasonCode === 'HR:Attendance:AttendanceRegisterEditorRefreshRequired';
 
 export const needsAttendanceAdjustmentRefresh = (result?: AttendanceAdjustmentResult | null) =>
-  result?.rows?.some((row) => row.updated === false && row.reasonCode === EDITOR_REFRESH_REQUIRED) === true;
+  result?.rows?.some((row) => row.updated === false && isEditorRefreshRequired(row.reasonCode)) === true;
 
 export const getSingleAttendanceAdjustmentFailure = (
   result?: AttendanceAdjustmentResult | null
@@ -223,7 +226,7 @@ export const reconcileBulkAttendanceAdjustment = <TRow extends AttendanceAdjustm
     complete,
     updatedCount,
     pendingRows: pending.map(({ target }) => target),
-    refreshRows: pending.filter(({ response }) => response?.reasonCode === EDITOR_REFRESH_REQUIRED)
+    refreshRows: pending.filter(({ response }) => isEditorRefreshRequired(response?.reasonCode))
       .map(({ target }) => target),
     retryBlocked,
     message: complete

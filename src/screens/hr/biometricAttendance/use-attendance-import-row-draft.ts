@@ -36,7 +36,7 @@ const dirty = (draft: Draft) => signature(draft.rows) !== signature(draft.baseli
 const locked = (draft: Draft) => dirty(draft) || Boolean(draft.editingCell) || draft.saving;
 const applyTime = (rows: EditableAttendanceImportRow[], cell: ImportEditingCell) =>
   rows.map((row) =>
-    !cell || row.id !== cell.rowId || (row.requiresExplicitPunchEdit && !cell.changed) ||
+    !cell || row.id !== cell.rowId || !cell.changed ||
       (cell.value && !cell.value.isValid())
       ? row
       : promotePendingImportRowToPresentWhenTimesComplete({

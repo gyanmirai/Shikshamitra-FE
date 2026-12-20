@@ -1,8 +1,12 @@
+import dayjs from 'dayjs';
 import React from 'react';
 import { it, vi, expect, afterEach, beforeEach } from 'vitest';
+import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
 import AttendanceTrackingScreen from './index';
+
+dayjs.extend(customParseFormat);
 
 const state = vi.hoisted(() => ({
   rows: [] as any[],
@@ -128,9 +132,13 @@ vi.mock('@mui/material', () => {
   };
 });
 vi.mock('@mui/x-date-pickers', () => ({
-  TimePicker: ({ label, slotProps }: any) => (
+  TimePicker: ({ label, value, onChange, slotProps }: any) => (
     <div>
-      <input aria-label={label} />
+      <input
+        aria-label={label}
+        value={value?.format('HH:mm') ?? ''}
+        onChange={(event) => onChange(event.target.value ? dayjs(`2000-01-01T${event.target.value}`) : null)}
+      />
       <span>{slotProps?.textField?.helperText}</span>
     </div>
   ),
@@ -176,7 +184,7 @@ const staleEditor = {
   attendanceDate: '2026-10-01',
   updated: false,
   reason: 'Refresh attendance before editing the punches or remarks.',
-  reasonCode: 'HR:Attendance:AttendanceRegisterEditorRefreshRequired',
+  reasonCode: 'attendanceEditorRefreshRequired',
 };
 
 beforeEach(() => {
@@ -211,27 +219,30 @@ it('refetches direct and filtered register reads on reopen', () => {
   expect(state.tableCriteria.mock.lastCall?.[0]).not.toHaveProperty('freshnessSeconds');
 });
 
-it('rebases a remarks-only stale single edit onto the newly marked authorized day', async () => {
-  state.adjust.mockImplementationOnce(() => ({
-    unwrap: async () => ({ updatedCount: 0, skippedCount: 1, rows: [staleEditor] }),
-  }));
-  show([day('manual_status', { attendanceId: null, status: 'NotMarked' })]);
-  openSingle();
-  fireEvent.change(screen.getByLabelText('Remarks'), { target: { value: 'Retained remarks' } });
-  state.rows[0].days = [day('manual_status', { isMarked: true, requiresExplicitPunchEdit: true })];
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-  await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Review the retained draft'));
-  expect(state.refetch).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-  await waitFor(() => expect(state.adjust).toHaveBeenCalledTimes(2));
-  expect(state.adjust.mock.calls[1][0]).toMatchObject({
-    attendanceId: 'attendance-1',
-    inPunchEdit: { operation: 'keep' },
-    outPunchEdit: { operation: 'keep' },
-    remarks: 'Retained remarks',
-  });
-  expect(state.adjust.mock.calls[1][0]).not.toHaveProperty('statusWire');
-});
+it.each(['attendanceEditorRefreshRequired', 'HR:Attendance:AttendanceRegisterEditorRefreshRequired'])(
+  'rebases a remarks-only stale single edit onto the newly marked authorized day for %s',
+  async (reasonCode) => {
+    state.adjust.mockImplementationOnce(() => ({
+      unwrap: async () => ({ updatedCount: 0, skippedCount: 1, rows: [{ ...staleEditor, reasonCode }] }),
+    }));
+    show([day('manual_status', { attendanceId: null, status: 'NotMarked' })]);
+    openSingle();
+    fireEvent.change(screen.getByLabelText('Remarks'), { target: { value: 'Retained remarks' } });
+    state.rows[0].days = [day('manual_status', { isMarked: true, requiresExplicitPunchEdit: true })];
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Review the retained draft'));
+    expect(state.refetch).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(state.adjust).toHaveBeenCalledTimes(2));
+    expect(state.adjust.mock.calls[1][0]).toMatchObject({
+      attendanceId: 'attendance-1',
+      inPunchEdit: { operation: 'keep' },
+      outPunchEdit: { operation: 'keep' },
+      remarks: 'Retained remarks',
+    });
+    expect(state.adjust.mock.calls[1][0]).not.toHaveProperty('statusWire');
+  }
+);
 
 it('refreshes stale bulk targets before retrying only the skipped targets', async () => {
   const successfulDay = day('manual_status', { attendanceId: 'attendance-2', attendanceDate: '2026-10-02' });
@@ -350,6 +361,26 @@ it.each(['single', 'bulk'])('preserves ordinary saved punch precision during a %
   });
   expect(save.mock.calls[0][0]).not.toHaveProperty('statusWire');
   expect(save.mock.calls[0][0]).not.toHaveProperty('inTime');
+});
+
+it('submits explicitly entered bulk clocks that match rounded saved punch labels', async () => {
+  show([day('manual_with_time', {
+    isMarked: true,
+    inTime: '2026-10-01T09:00:17.123456+05:30',
+    outTime: '2026-10-01T15:00:02.654321+05:30',
+  })]);
+  fireEvent.click(screen.getByRole('button', { name: 'Adjust attendance for Synthetic staff' }));
+  fireEvent.change(screen.getByLabelText('In time'), { target: { value: '09:00' } });
+  fireEvent.change(screen.getByLabelText('Out time'), { target: { value: '15:00' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => expect(state.bulk).toHaveBeenCalledTimes(1));
+  expect(state.bulk.mock.calls[0][0]).toMatchObject({
+    statusWire: 'PRESENT',
+    inTime: '09:00:00',
+    outTime: '15:00:00',
+  });
+  expect(state.bulk.mock.calls[0][0]).not.toHaveProperty('inPunchEdit');
 });
 
 it('retains a skipped single-row draft and shows the reason, then closes after a confirmed retry', async () => {

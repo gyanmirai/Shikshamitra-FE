@@ -51,6 +51,7 @@ import {
 
 import { useAttendanceImportRowDraft } from './use-attendance-import-row-draft';
 import {
+  importPunchClock,
   IMPORT_ROW_STATUS,
   toEditableImportRow,
   type ImportRowStatusType,
@@ -680,7 +681,7 @@ export const AttendanceImportDetail = ({
               '&:focus-within .edit-btn': { opacity: 1 },
             }}
           >
-            <Typography variant="body2">{value || '-'}</Typography>
+            <Typography variant="body2">{importPunchClock(value || '') || '-'}</Typography>
             {isRowEditable && (
               <CustomTooltip title={`Edit ${label}`} arrow placement="top">
                 <IconButton
@@ -692,7 +693,7 @@ export const AttendanceImportDetail = ({
                     setEditingCell({
                       rowId: row.id,
                       field,
-                      value: value ? dayjs(`1970-01-01T${value}`) : null,
+                      value: value ? dayjs(`1970-01-01T${importPunchClock(value)}`) : null,
                     })
                   }
                   sx={{ p: 0.3 }}
