@@ -55,7 +55,6 @@ function getLeavePolicyName(item: any): string {
   return item?.policyTitle || item?.name || item?.title || item?.id || '-';
 }
 
-// --- AssignmentPreviewPanel ----------------------------------------------------
 
 type AssignmentPreviewContext = Pick<HRPolicyWorkspaceContext,
   | 'assignmentForm'
@@ -317,7 +316,6 @@ export function AssignmentPreviewPanel({ ctx }: { ctx: AssignmentPreviewContext 
   );
 }
 
-// --- AssignmentTargetPicker ----------------------------------------------------
 
 function AssignmentTargetPicker({
   ctx,
@@ -379,7 +377,7 @@ function AssignmentTargetPicker({
                 return { data: items, hasMore: false };
               }
             } catch {
-              // fallback
+              // Fall back to the loaded staff options.
             }
             const q = query.trim().toLowerCase();
             const fallback = employeeOptions.filter(
@@ -447,7 +445,6 @@ function AssignmentTargetPicker({
   );
 }
 
-// --- AssignmentPolicyDrawer ----------------------------------------------------
 
 export function AssignmentPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
   const {
@@ -464,7 +461,6 @@ export function AssignmentPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
     activeLeavePolicies = [],
     leaveSetupState,
     canOpenLeavePolicies,
-    academicYearId,
     activePolicyOperation,
     isPolicyOperationActive,
     createAssignmentState,

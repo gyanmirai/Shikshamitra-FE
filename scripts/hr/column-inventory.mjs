@@ -137,6 +137,17 @@ function evaluate(n, env = new Map(), seen = new Set()) {
       if (n.expression.name.text === 'concat')
         return [...list(base), ...n.arguments.flatMap((a) => list(evaluate(a, env, seen)))];
       const fn = n.arguments[0];
+      if (base?.unknown && ts.isArrowFunction(fn) && fn.parameters.length === 2) {
+        const body = unwrap(fn.body);
+        if (ts.isObjectLiteralExpression(body)) {
+          const column = evaluate(body, env, seen);
+          if (
+            typeof column.id === 'string' &&
+            column.id.includes(`{${fn.parameters[1].name.getText()}}`)
+          )
+            return [column];
+        }
+      }
       if ((ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) && Array.isArray(base))
         return base.flatMap((value, index) => {
           const e = new Map(env);
@@ -198,19 +209,28 @@ for (const file of roots) {
         );
         const id = unwrap(tag === 'PilotTable' ? attrs.id : attrs.tableId);
         const definitions = unwrap(attrs.columns);
-        const variants =
+        const binding = id && ts.isIdentifier(id) && declarationOf(id);
+        const lookup = binding && ts.isBindingElement(binding) && binding.parent.parent.initializer;
+        let variants = [[id, definitions]];
+        if (lookup && ts.isElementAccessExpression(lookup)) {
+          const options = Object.values(evaluate(lookup.expression) ?? {});
+          if (options.length && options.every((item) => item && typeof item === 'object')) {
+            variants = options.map((fields) => [id, definitions, new Map(Object.entries(fields))]);
+          }
+        } else if (
           id &&
           ts.isConditionalExpression(id) &&
           definitions &&
           ts.isConditionalExpression(definitions) &&
           id.condition.getText() === definitions.condition.getText()
-            ? [
-                [id.whenTrue, definitions.whenTrue],
-                [id.whenFalse, definitions.whenFalse],
-              ]
-            : [[id, definitions]];
-        for (const [tableId, columnDefinition] of variants) {
-          let cols = list(evaluate(columnDefinition)).flat(Infinity);
+        ) {
+          variants = [
+            [id.whenTrue, definitions.whenTrue],
+            [id.whenFalse, definitions.whenFalse],
+          ];
+        }
+        for (const [tableId, columnDefinition, fields] of variants) {
+          let cols = list(evaluate(columnDefinition, fields)).flat(Infinity);
           if (!cols.length && ['SalaryDetailsTableCard', 'PayrollLineTable'].includes(tag))
             cols = [
               { id: 'name', label: 'Component', filterType: 'string' },
@@ -236,7 +256,7 @@ for (const file of roots) {
             tag,
             owner,
             props: table.props,
-            id: evaluate(tableId),
+            id: evaluate(tableId, fields),
             expression: table.props.columns?.replace(/\s+/g, ' ').slice(0, 120),
             server: table.props.serverSidePagination,
             sort: table.props.onServerSort,

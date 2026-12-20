@@ -196,7 +196,6 @@ const AttendanceTrackingScreen = () => {
   });
   const [draftErrors, setDraftErrors] = useState<AttendanceDraftErrors>({});
   const [adjustmentError, setAdjustmentError] = useState<string | null>(null);
-  // A dashboard link carries an explicit date; let the register resolve that date's calendar.
   const isDashboardEmployee = Boolean(
     filters.employeeId && filters.employeeId === dashboardFilters?.employeeId
   );
@@ -324,7 +323,6 @@ const AttendanceTrackingScreen = () => {
         : [],
     [allDayRows, selectedIdSet]
   );
-  // Retain target identities through mutation-triggered query refreshes, including unmarked days.
   const bulkTargetRows = bulkRows ?? selectedRows;
   const blockedSelectedCount = bulkTargetRows.filter((row) => !row.canEdit).length;
   const editableSelectedIds = useMemo(

@@ -163,35 +163,48 @@ describe('HrDashboardContent', () => {
   it('renders the standard hierarchy, linked metrics, and real destinations', () => {
     renderWithTheme(<HrDashboardContent data={data} permissions={fullPermissions} />);
 
-    expect(screen.getByRole('heading', { level: 2, name: "Today's Summary" })).toBeVisible();
-    expect(screen.getByRole('heading', { level: 2, name: 'Action Center' })).toBeVisible();
-    expect(screen.getByRole('heading', { level: 2, name: 'Workforce Overview' })).toBeVisible();
-    expect(screen.getByRole('heading', { level: 2, name: 'Attendance Overview' })).toBeVisible();
-    expect(screen.getByRole('heading', { level: 2, name: 'Payroll Readiness' })).toBeVisible();
-    expect(screen.getByRole('heading', { level: 2, name: 'People Updates' })).toBeVisible();
-
-    expect(screen.getByRole('link', { name: 'Active Staff: 126' })).toHaveAttribute(
-      'href',
-      '/hr/employee'
-    );
-    expect(screen.getByRole('link', { name: 'Attendance Rate: 92.1%' })).toHaveAttribute(
-      'href',
-      '/hr/attendance-dashboard'
-    );
-    expect(screen.getByRole('link', { name: 'Pending Leave: 1' })).toHaveAttribute(
-      'href',
-      '/hr/leave-approvals'
-    );
-    expect(screen.getByRole('link', { name: 'Payroll Status: Needs review' })).toHaveAttribute(
-      'href',
-      '/hr/payroll/run-payroll'
-    );
+    [
+      "Today's Summary",
+      'Action Center',
+      'Workforce Overview',
+      'Attendance Overview',
+      'Payroll Readiness',
+      'People Updates',
+    ].forEach((name) => {
+      expect(screen.getByRole('heading', { level: 2, name })).toBeVisible();
+    });
+    [
+      ['Active Staff: 126', '/hr/employee'],
+      ['Attendance Rate: 92.1%', '/hr/attendance-dashboard'],
+      ['Pending Leave: 1', '/hr/leave-approvals'],
+      ['Payroll Status: Needs review', '/hr/payroll/run-payroll'],
+    ].forEach(([name, href]) => {
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
+    });
     expect(screen.getAllByRole('img').some((element) => element.getAttribute('aria-label'))).toBe(
       true
     );
     expect(screen.getByText("7-day trend and today's attendance status")).toBeVisible();
     expect(screen.queryByRole('separator')).not.toBeInTheDocument();
   });
+
+  it.each([
+    { section: 'new joiners', staff: 'Ravi Shah', canViewEmployees: true, directory: true },
+    { section: 'new joiners', staff: 'Ravi Shah', canViewEmployees: false, directory: false },
+    { section: 'celebrations', staff: 'Asha Patel', canViewEmployees: true, directory: false },
+  ])(
+    'shows $section with directory access $canViewEmployees',
+    async ({ section, staff, canViewEmployees, directory }) => {
+      const user = userEvent.setup();
+      renderWithTheme(
+        <HrDashboardContent data={data} permissions={{ ...fullPermissions, canViewEmployees }} />
+      );
+      await user.click(screen.getByRole('button', { name: `View all ${section}` }));
+      const dialog = within(screen.getByRole('dialog'));
+      expect(dialog.getByText(staff)).toBeVisible();
+      expect(Boolean(dialog.queryByRole('link', { name: 'Open Directory' }))).toBe(directory);
+    }
+  );
 
   it('hides unauthorized links and mutations while keeping read-only metrics visible', () => {
     const restrictedPermissions = Object.fromEntries(
@@ -239,7 +252,10 @@ describe('HrDashboardContent', () => {
     expect(screen.getByRole('dialog')).toBeVisible();
     rerender(
       <ThemeProvider theme={theme}>
-        <HrDashboardContent data={data} permissions={{ ...fullPermissions, canApproveLeave: false }} />
+        <HrDashboardContent
+          data={data}
+          permissions={{ ...fullPermissions, canApproveLeave: false }}
+        />
       </ThemeProvider>
     );
     const confirm = screen.queryByRole('button', { name: 'Approve' });

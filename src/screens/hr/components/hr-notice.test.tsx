@@ -16,7 +16,6 @@ describe('HR feedback announcements and actions', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Your changes need a new preview.');
     fireEvent.click(screen.getByRole('button', { name: 'Review impact' }));
     expect(retry).toHaveBeenCalledOnce();
-    // MUI uses action instead of the generated close button when both are supplied.
     expect(close).not.toHaveBeenCalled();
   });
 

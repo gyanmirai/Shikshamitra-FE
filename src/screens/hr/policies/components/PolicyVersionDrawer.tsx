@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import { serverColumnFilters } from 'src/screens/hr/utils/server-column-filters';
@@ -36,7 +35,6 @@ type PolicyVersionDrawerContext = ReturnType<typeof usePolicyVersionWorkflow> & 
   isPolicyOperationActive: boolean;
 };
 
-// --- PolicyVersionDrawer -------------------------------------------------------
 
 export function PolicyVersionDrawer({ ctx }: { ctx: PolicyVersionDrawerContext }) {
   const {
@@ -311,7 +309,6 @@ export function PolicyVersionDrawer({ ctx }: { ctx: PolicyVersionDrawerContext }
   );
 }
 
-// --- RestoreVersionDrawer ------------------------------------------------------
 
 function RestoreVersionDrawer({ ctx }: { ctx: PolicyVersionDrawerContext }) {
   const {

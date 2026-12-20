@@ -8,7 +8,6 @@ export function salaryEditorHref(employeeId: string, returnTo: string, month?: s
   return `${hrPaths.payroll.salaryEditor(employeeId)}?${new URLSearchParams({ returnTo, ...(month ? { month } : {}) })}`;
 }
 
-/** Return navigation is limited to the two salary entry screens on this origin. */
 export function resolveSalaryReturnHref(
   employeeId: string,
   returnTo: string | null,

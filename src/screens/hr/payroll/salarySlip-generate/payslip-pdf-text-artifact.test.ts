@@ -27,7 +27,6 @@ it('reads exact Gujarati logical text from immutable tagged PDF bytes using the 
     const secondContent = await second.getTextContent({ includeMarkedContent: true });
     const raw = [...firstContent.items, ...secondContent.items]
       .map((item) => ('str' in item ? item.str : '')).join(' ');
-    // Prove this is an actual shaping failure that ordinary extraction cannot recover.
     expect(raw).toContain('\u0000');
     expect(raw).not.toContain('દીપ્તિ શાહ');
     const firstText = extractPayslipPdfText(firstContent, await first.getStructTree(), emitted);

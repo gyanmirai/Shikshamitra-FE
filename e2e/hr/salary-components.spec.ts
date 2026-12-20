@@ -219,7 +219,6 @@ test.describe('Bug 6484 with synthetic APIs and real setup editors', () => {
     await expect(create).toHaveCount(0);
     await popup.close();
     await page.bringToFront();
-    // Headless Chromium does not consistently emit a native window-focus event on tab return.
     const refreshed = page.waitForResponse((response) =>
       response.url().endsWith('/component-catalog')
     );

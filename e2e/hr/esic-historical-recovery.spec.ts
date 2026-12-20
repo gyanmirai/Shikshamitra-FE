@@ -36,8 +36,6 @@ for (const theme of ['light', 'dark']) {
   }
 }
 
-// Actual production components and clients, synthetic API responses only.
-// Real save guards, transaction and payroll rules are covered by the HTTP/PostgreSQL suites.
 for (const width of [1440, 390]) {
   test(`June ESIC errors preserve the draft at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

@@ -1,7 +1,6 @@
 /* eslint-disable import/no-extraneous-dependencies, no-await-in-loop, no-restricted-syntax */
 import { test, expect } from '@playwright/test';
 
-// These credentials belong only to the disposable FullDemo database.
 test.skip(
   process.env.ESI_LOCAL_E2E !== '1',
   'Requires a disposable local FullDemo API and frontend.'
@@ -12,7 +11,6 @@ test('ESIC configuration supports responsive review, keyboard use, loading, and 
   baseURL,
 }) => {
   expect(new URL(baseURL!).hostname).toMatch(/^(localhost|127\.0\.0\.1)$/);
-  // The global first-use tour is outside this payroll regression.
   await page.addInitScript(() => localStorage.setItem('onboarding_completed', 'true'));
   await page.goto('/login');
   await page.getByLabel('SCHOOL CODE').fill('DDVS');

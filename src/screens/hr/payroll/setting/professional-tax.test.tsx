@@ -50,7 +50,6 @@ it('retains the wizard save contract, precise decimal amounts and failed draft',
     target: { value: '200.50' },
   });
   await waitFor(() => expect(report.mock.lastCall?.[0].dirty).toBe(true));
-  // The wizard invokes the reported save; there is no nested footer or competing save.
   act(() => {
     report.mock.lastCall?.[0].save();
   });

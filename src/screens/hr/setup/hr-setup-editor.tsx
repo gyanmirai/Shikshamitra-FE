@@ -17,11 +17,10 @@ import { hrLeavePolicyPermissions } from 'src/constants/hr-policy-permissions';
 import { LeavePolicyForm } from 'src/screens/hr/policies/components/LeavePolicyForm';
 import { ProfessionalTaxForm } from 'src/screens/hr/payroll/setting/professional-tax';
 import { useGetEarningComponentOptionsQuery } from 'src/redux/hr/employee-payroll-api';
-import { EarningComponentForm } from 'src/screens/hr/payroll/setting/earning-component';
 import { PfCoverageSettings } from 'src/screens/hr/payroll/setting/pf-coverage-settings';
 import { ShiftManagementForm } from 'src/screens/hr/attendance-setting/shift-management';
 import SalaryTemplateEditor from 'src/screens/hr/payroll/setting/salary-template-editor';
-import { DeductionComponentForm } from 'src/screens/hr/payroll/setting/deduction-component';
+import { PayrollComponentForm } from 'src/screens/hr/payroll/setting/payroll-component-form';
 
 import { HrSetupPolicyEditor } from './hr-setup-policy-editor';
 import { HrSetupNavigationContext } from './hr-setup-editor-context';
@@ -80,7 +79,8 @@ export function HrSetupEditor(props: Props) {
   if (task === 'deductions')
     return granted(`${hrPermissions.payroll.settings.deductionComponents}.Add`) &&
       granted(`${hrPermissions.payroll.settings.deductionComponents}.View`) ? (
-      <DeductionComponentForm
+      <PayrollComponentForm
+        kind="deduction"
         editData={null}
         handleClose={(_, saved) => {
           if (saved) onSaved();
@@ -143,9 +143,8 @@ function EarningsEditor({ onSaved }: { onSaved: () => void }) {
   const navigate = useContext(HrSetupNavigationContext);
   const query = useGetEarningComponentOptionsQuery(undefined);
   const [selected, setSelected] = useState('new');
-  // Keep the selected record stable while its catalogue refreshes in the background.
   const [row, setRow] =
-    useState<React.ComponentProps<typeof EarningComponentForm>['editData']>(null);
+    useState<React.ComponentProps<typeof PayrollComponentForm>['editData']>(null);
   const rows = query.currentData?.items || [];
   const errorNotice = query.isError ? (
     <Alert
@@ -183,7 +182,8 @@ function EarningsEditor({ onSaved }: { onSaved: () => void }) {
           </MenuItem>
         ))}
       </TextField>
-      <EarningComponentForm
+      <PayrollComponentForm
+        kind="earning"
         key={selected}
         editData={row ? { ...row, componentName: row.earningComponentName } : null}
         handleClose={(_, saved) => {

@@ -5,8 +5,8 @@ import { useMemo, useState, useEffect } from 'react';
 import { hrReportPaths } from 'src/constants/hr-report-paths';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { Box, Chip, Stack, Button, LinearProgress } from '@mui/material';
-import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import { useGetReportingRunsQuery } from 'src/redux/hr/hrReportingWorkspaceApi';
+import { isReportPending, useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 
 import { useReportTableState } from '../hooks/useReportTableState';
 import { displayReportValue, reportListPagination } from '../reporting-workspace-utils';
@@ -29,7 +29,7 @@ export function ReportHistory() {
   );
   const data = useMemo(() => history?.items || [], [history?.items]);
   useEffect(() => {
-    setActive(data.some((run) => ['Queued', 'Running'].includes(run.status)));
+    setActive(data.some(isReportPending));
   }, [data]);
   const columns = useMemo<IColumn[]>(
     () => [

@@ -31,7 +31,6 @@ export function EmployeeAttendanceTrend({ data }: { data: EmployeeDashboardData 
   );
 }
 
-// The home dashboard owns its self-service request; the staff profile supplies its data directly.
 const ProfileDashboardAttendanceTrend = () => {
   const {
     currentData: employee,

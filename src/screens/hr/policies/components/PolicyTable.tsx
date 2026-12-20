@@ -4,7 +4,7 @@ import type { LabelColor } from 'src/components/label';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { PayrollPolicy, AttendancePolicy } from 'src/redux/hr/hr-policy-api';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import ThreeDotsActions from 'src/components/three-dots-actions';
@@ -18,50 +18,18 @@ import {
   useGetAttendancePoliciesQuery,
 } from 'src/redux/hr/hr-policy-api';
 
-import { InfoTooltipIcon } from './HRPolicySharedUI';
 import { PolicySetupAlert } from './PolicySetupAlert';
+import { ArchiveToggle, InfoTooltipIcon } from './HRPolicySharedUI';
 import { POLICY_PAGE_SIZE } from '../hr-policy-workspace.constants';
 
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
 
-// --- Types --------------------------------------------------------------------
 
 type PolicyType = 'payroll' | 'attendance';
 
-// --- ArchiveToggle -------------------------------------------------------------
 
-function ArchiveToggle({
-  current,
-  onCurrent,
-  onArchived,
-}: {
-  current: boolean;
-  onCurrent: () => void;
-  onArchived: () => void;
-}) {
-  return (
-    <Stack direction="row" spacing={1}>
-      <Button
-        size="small"
-        aria-pressed={current}
-        variant={current ? 'contained' : 'outlined'}
-        onClick={onCurrent}
-      >
-        Current
-      </Button>
-      <Button
-        size="small"
-        aria-pressed={!current}
-        variant={!current ? 'contained' : 'outlined'}
-        onClick={onArchived}
-      >
-        Archived
-      </Button>
-    </Stack>
-  );
-}
 
-// --- PolicyTable --------------------------------------------------------------
+
 
 export function PolicyTable({ type, ctx }: { type: PolicyType; ctx: HRPolicyWorkspaceContext }) {
   const {

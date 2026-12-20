@@ -82,7 +82,6 @@ function makeStore() {
         : action.type === 'test/revoke-view' ? `${hrPermissions.payroll.generateSalarySlip}.View` : null;
       return revoked ? { permissions: current.permissions.map((grant) => grant.name === revoked ? { ...grant, isGranted: false } : grant) } : current;
     },
-  // Match the application store's checks for the existing Blob response contract.
   }, middleware: (defaults) => defaults({ immutableCheck: false, serializableCheck: false }).concat(payslipApi.middleware) });
 }
 const stores: ReturnType<typeof makeStore>[] = [];
@@ -113,7 +112,6 @@ function fixture(requestedByDisplayName: string | null = 'Synthetic HR', request
   expect(runPayrollApi.reducer).toBe(payslipApi.reducer);
   expect(runPayrollApi.middleware).toBe(payslipApi.middleware);
   const summarySelector = runPayrollApi.endpoints.getEmployeeSalarySlip.select(selection);
-  // The injected endpoint sets share one reducer at runtime but carry separate static definitions.
   const summary = () => summarySelector(store.getState() as ReturnType<typeof store.getState> & Parameters<typeof summarySelector>[0]);
   let reads = 0;
   let pdfReads = 0;
@@ -142,7 +140,6 @@ function fixture(requestedByDisplayName: string | null = 'Synthetic HR', request
       }
       return HttpResponse.json({ employeeId: params.get('employeeId'), monthYear: params.get('monthYear'), status: 'Finalized' });
     }),
-    // The real PDF endpoint/hook runs; byte content/rendering is separate acceptance evidence.
     http.get('http://payslip-document.test/api/payroll/payslip-documents/:id/pdf', () => {
       pdfReads += 1;
       return new HttpResponse('%PDF-synthetic-stored-artifact', { headers: { 'Content-Type': 'application/pdf' } });
@@ -264,7 +261,6 @@ it.each([false, true])('isolates real cached histories across repeated/interrupt
     fireEvent.click(screen.getByRole('button', { name: 'Select another employee' }));
     await openDeliveryHistory();
     if (failed) {
-      // An errored cache is fetched again on resubscribe, still for B only.
       const error = await screen.findByText('History could not be loaded.');
       expect(error).toBeVisible();
       expect(screen.queryByText(new RegExp(first.recipientEmail!))).not.toBeInTheDocument();
@@ -425,7 +421,6 @@ it('hides retained payroll content when delivery polling discovers a scope denia
   const history = payslipApi.endpoints.getPayslipDeliveries.select(first.salarySlipId)(f.store.getState());
   expect(history.error).toMatchObject({ status: 403 });
   expect(history.data?.[0].recipient).toBe(first.recipientEmail);
-  // The document endpoint has not polled, so its success is older than the denial.
   expect(payslipApi.endpoints.getPayslipDocuments.select(selection)(f.store.getState()).requestId).toBe(documentBefore.requestId);
   expect(screen.queryByText(/Requested by:/)).not.toBeInTheDocument();
   expect(screen.queryByText(/synthetic@example.test/)).not.toBeInTheDocument();
@@ -622,7 +617,6 @@ it('removes already opened protected correction content when View is revoked', a
   expect(screen.queryByRole('combobox', { name: /^01 / })).not.toBeInTheDocument();
   expect(screen.getByText('You do not have access to payslips.')).toBeInTheDocument();
 });
-// Route/month behavior is covered by use-payroll-month and the browser workflow suite.
 vi.mock('../payroll-cycle/use-payroll-month', async () => {
   const { useState } = await import('react');
   const { default: payrollDate } = await import('dayjs');

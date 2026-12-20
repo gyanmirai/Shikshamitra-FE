@@ -119,7 +119,6 @@ async function mockDashboard(
   await page.route('**/api/multi-tenancy/tenants/hr-dashboard-test-tenant', (route) =>
     route.fulfill({ json: { id: 'hr-dashboard-test-tenant', name: 'HR Dashboard Test School' } })
   );
-  // Keep the dashboard fixture independent of the real school's setup readiness.
   await page.route('**/api/hr/setup-readiness**', (route) =>
     route.fulfill({
       json: {

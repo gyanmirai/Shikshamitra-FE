@@ -76,7 +76,6 @@ it.each([
       requests.push(body);
       const previous = acknowledged.get(body.idempotencyKey);
       if (previous) {
-        // Model the existing server replay precedence, before stale-token rejection.
         expect(body).toEqual(previous);
         return HttpResponse.json(server);
       }
@@ -86,7 +85,6 @@ it.each([
       acknowledged.set(body.idempotencyKey, body);
       server = { ...server, employeeEmail: body.email, accountEmail: body.email,
         userName: body.email, concurrencyToken: 'account-version-2' };
-      // Response failure happens AFTER the fixture has committed the requested change.
       return failure === 'FETCH_ERROR' ? HttpResponse.error()
         : new HttpResponse('{interrupted-json', { status: 200, headers: { 'Content-Type': 'application/json' } });
     }),

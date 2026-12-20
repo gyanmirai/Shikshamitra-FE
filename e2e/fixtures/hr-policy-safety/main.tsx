@@ -18,12 +18,12 @@ import HRPolicyWorkspace from 'src/screens/hr/policies/HRPolicyWorkspace';
 import ProfessionalTax from 'src/screens/hr/payroll/setting/professional-tax';
 import { hrLeavePolicyPermissions } from 'src/constants/hr-policy-permissions';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
-import EarningComponent from 'src/screens/hr/payroll/setting/earning-component';
 import ManualAttendanceScreen from 'src/screens/hr/attendance/manual-attendance';
-import DeductionComponent from 'src/screens/hr/payroll/setting/deduction-component';
 import SalaryTemplateSettings from 'src/screens/hr/payroll/setting/salary-templates';
 import SalaryTemplateEditor from 'src/screens/hr/payroll/setting/salary-template-editor';
 import PayslipStatementSettings from 'src/screens/hr/payroll/setting/payslip-statement-settings';
+import EarningComponent from 'src/app/(auth-route)/hr/(Payroll-Management)/payroll/setting/earning-component/page';
+import DeductionComponent from 'src/app/(auth-route)/hr/(Payroll-Management)/payroll/setting/deduction-component/page';
 import StatutorySchemesPage from 'src/app/(auth-route)/hr/(Payroll-Management)/payroll/setting/statutory-schemes/page';
 
 import { year } from './data';

@@ -1,5 +1,5 @@
-import React from 'react';
-import DeductionComponent from 'src/screens/hr/payroll/setting/deduction-component';
+import { PayrollComponentScreen } from 'src/screens/hr/payroll/setting/payroll-component-screen';
 
-const DeductionComponentScreen = () => <DeductionComponent />;
-export default DeductionComponentScreen;
+export default function DeductionComponentPage() {
+  return <PayrollComponentScreen kind="deduction" />;
+}

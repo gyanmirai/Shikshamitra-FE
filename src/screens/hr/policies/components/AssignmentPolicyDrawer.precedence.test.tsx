@@ -74,14 +74,42 @@ vi.mock('./HRPolicySharedUI', () => ({
   ),
 }));
 
+const assignmentContext = () => ({
+  formError: '',
+  setAssignmentForm: vi.fn(),
+  assignmentConflict: null,
+  assignmentDateError: '',
+  setAssignmentDateError: vi.fn(),
+  assignmentPreview: null,
+  assignmentPreviewLoading: false,
+  assignmentPreviewError: null,
+  payroll: [{ id: 'payroll-1', name: 'Teacher Payroll' }],
+  attendance: [{ id: 'attendance-1', name: 'Teacher Attendance' }],
+  activePayroll: [{ id: 'payroll-1', name: 'Teacher Payroll' }],
+  activeAttendance: [{ id: 'attendance-1', name: 'Teacher Attendance' }],
+  academicYearId: 'ay-2026',
+  activePolicyOperation: null,
+  isPolicyOperationActive: false,
+  createAssignmentState: { isLoading: false },
+  updateAssignmentState: { isLoading: false },
+  previewPolicyAssignmentImpactState: { isLoading: false },
+  canAssignPolicy: true,
+  canPreviewImpact: true,
+  closeDrawer: vi.fn(),
+  discardDrawer: () => true,
+  saveAssignment: vi.fn(),
+  previewCurrentAssignmentImpact: vi.fn(),
+  previewAssignment: vi.fn(),
+});
+
 describe('AssignmentPolicyDrawer precedence copy', () => {
   it('shows the resolver precedence used by backend assignment resolution', () => {
     renderWithProviders(
       <AssignmentPolicyDrawer
         ctx={
           {
+            ...assignmentContext(),
             drawer: { kind: 'assignment', mode: 'create' },
-            formError: '',
             assignmentForm: {
               targetType: 'employee',
               targetKey: 'employee-1',
@@ -94,35 +122,11 @@ describe('AssignmentPolicyDrawer precedence copy', () => {
               assignmentReason: '',
               isActive: true,
             },
-            setAssignmentForm: vi.fn(),
-            assignmentConflict: null,
-            assignmentDateError: '',
-            setAssignmentDateError: vi.fn(),
-            assignmentPreview: null,
-            assignmentPreviewLoading: false,
-            assignmentPreviewError: null,
-            payroll: [{ id: 'payroll-1', name: 'Teacher Payroll' }],
-            attendance: [{ id: 'attendance-1', name: 'Teacher Attendance' }],
-            activePayroll: [{ id: 'payroll-1', name: 'Teacher Payroll' }],
-            activeAttendance: [{ id: 'attendance-1', name: 'Teacher Attendance' }],
             employeeOptions: [{ id: 'employee-1', label: 'Asha Teacher' }],
             employeeLookupSearch: 'Asha Teacher',
             setEmployeeLookupSearch: vi.fn(),
             employeeSearchLoading: false,
             groupOptions: [],
-            academicYearId: 'ay-2026',
-            activePolicyOperation: null,
-            isPolicyOperationActive: false,
-            createAssignmentState: { isLoading: false },
-            updateAssignmentState: { isLoading: false },
-            previewPolicyAssignmentImpactState: { isLoading: false },
-            canAssignPolicy: true,
-            canPreviewImpact: true,
-            closeDrawer: vi.fn(),
-            discardDrawer: () => true,
-            saveAssignment: vi.fn(),
-            previewCurrentAssignmentImpact: vi.fn(),
-            previewAssignment: vi.fn(),
           } as any
         }
       />
@@ -138,8 +142,8 @@ describe('AssignmentPolicyDrawer precedence copy', () => {
       <AssignmentPolicyDrawer
         ctx={
           {
+            ...assignmentContext(),
             drawer: { kind: 'assignment', mode: 'view' },
-            formError: '',
             assignmentForm: {
               targetType: 'group',
               targetKey: 'group-1',
@@ -152,32 +156,8 @@ describe('AssignmentPolicyDrawer precedence copy', () => {
               assignmentReason: 'Seeded assignment',
               isActive: true,
             },
-            setAssignmentForm: vi.fn(),
-            assignmentConflict: null,
-            assignmentDateError: '',
-            setAssignmentDateError: vi.fn(),
-            assignmentPreview: null,
-            assignmentPreviewLoading: false,
-            assignmentPreviewError: null,
-            payroll: [{ id: 'payroll-1', name: 'Teacher Payroll' }],
-            attendance: [{ id: 'attendance-1', name: 'Teacher Attendance' }],
-            activePayroll: [{ id: 'payroll-1', name: 'Teacher Payroll' }],
-            activeAttendance: [{ id: 'attendance-1', name: 'Teacher Attendance' }],
             employeeOptions: [],
             groupOptions: [{ id: 'group-1', label: 'Teaching Staff' }],
-            academicYearId: 'ay-2026',
-            activePolicyOperation: null,
-            isPolicyOperationActive: false,
-            createAssignmentState: { isLoading: false },
-            updateAssignmentState: { isLoading: false },
-            previewPolicyAssignmentImpactState: { isLoading: false },
-            canAssignPolicy: true,
-            canPreviewImpact: true,
-            closeDrawer: vi.fn(),
-            discardDrawer: () => true,
-            saveAssignment: vi.fn(),
-            previewCurrentAssignmentImpact: vi.fn(),
-            previewAssignment: vi.fn(),
           } as any
         }
       />
@@ -195,8 +175,8 @@ describe('AssignmentPolicyDrawer precedence copy', () => {
       <AssignmentPolicyDrawer
         ctx={
           {
+            ...assignmentContext(),
             drawer: { kind: 'assignment', mode: 'create' },
-            formError: '',
             assignmentForm: {
               targetType: 'group',
               targetKey: '',
@@ -209,17 +189,6 @@ describe('AssignmentPolicyDrawer precedence copy', () => {
               assignmentReason: '',
               isActive: true,
             },
-            setAssignmentForm: vi.fn(),
-            assignmentConflict: null,
-            assignmentDateError: '',
-            setAssignmentDateError: vi.fn(),
-            assignmentPreview: null,
-            assignmentPreviewLoading: false,
-            assignmentPreviewError: null,
-            payroll: [{ id: 'payroll-1', name: 'Teacher Payroll' }],
-            attendance: [{ id: 'attendance-1', name: 'Teacher Attendance' }],
-            activePayroll: [{ id: 'payroll-1', name: 'Teacher Payroll' }],
-            activeAttendance: [{ id: 'attendance-1', name: 'Teacher Attendance' }],
             employeeOptions: [],
             groupOptions: [
               {
@@ -229,19 +198,6 @@ describe('AssignmentPolicyDrawer precedence copy', () => {
                 employeeCount: 2,
               },
             ],
-            academicYearId: 'ay-2026',
-            activePolicyOperation: null,
-            isPolicyOperationActive: false,
-            createAssignmentState: { isLoading: false },
-            updateAssignmentState: { isLoading: false },
-            previewPolicyAssignmentImpactState: { isLoading: false },
-            canAssignPolicy: true,
-            canPreviewImpact: true,
-            closeDrawer: vi.fn(),
-            discardDrawer: () => true,
-            saveAssignment: vi.fn(),
-            previewCurrentAssignmentImpact: vi.fn(),
-            previewAssignment: vi.fn(),
           } as any
         }
       />

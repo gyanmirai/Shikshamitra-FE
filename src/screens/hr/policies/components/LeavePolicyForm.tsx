@@ -256,7 +256,6 @@ export function LeavePolicyForm({
     currentQueryAndMutation: useUpdateLeavePolicyMutation,
   });
 
-  // Fetch existing policies to validate unique name on the FE (same pattern as FeeHeadForm)
   const { data: leavePoliciesData } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetLeavePoliciesQuery,
@@ -273,7 +272,6 @@ export function LeavePolicyForm({
     () => getCurrentLeavePolicyTitleSet(leavePoliciesData?.items),
     [leavePoliciesData]
   );
-  // Stable ref so the formik onSubmit closure always reads the latest Set
   const existingTitlesRef = useRef<Set<string>>(new Set());
   existingTitlesRef.current = existingTitles;
 
@@ -298,7 +296,6 @@ export function LeavePolicyForm({
       const errors: Partial<Record<keyof LeavePolicyFormValues, string>> = {};
       const titleTrimmed = values.policyTitle.trim().toLowerCase();
       const editTitle = (editData?.policyTitle || editData?.title || '').trim().toLowerCase();
-      // Flag duplicate only if the name differs from the original (allow keeping same name on edit)
       if (
         titleTrimmed &&
         titleTrimmed !== editTitle &&

@@ -14,8 +14,8 @@ import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { HrSetupLink } from 'src/screens/hr/recovery/hr-setup-controls';
+import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
-import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { Box, Alert, Stack, Button, Typography, LinearProgress } from '@mui/material';
 import { usePayrollApprovalSettingsQuery } from 'src/redux/runPayroll/payroll-approval-api';
 
@@ -51,7 +51,6 @@ const RunPayroll = () => {
       auth.sessionContext?.tenantId,
     ]);
   });
-  // Confirmations, unresolved requests and staff details belong to one operator.
   return <PayrollWorkbench key={scope} />;
 };
 
@@ -206,7 +205,6 @@ function PayrollWorkbench() {
   const reviewRemovalRows = selectedRows.filter(
     (row) => row.status === 'REVIEWED' && !row.hasPendingSectionReview
   );
-  // The server rejects the complete review removal if any staff member has adjustments.
   const unmarkBlocked = reviewRemovalRows.some((row) => row.payrollAdjustments.length > 0);
   const sendableRows = lockableRows.filter((row) => !row.hasPendingSectionReview);
   const activeRowIsCurrent = Boolean(
@@ -316,7 +314,6 @@ function PayrollWorkbench() {
     [selectableRows, selectedIds]
   );
 
-  // Enable the criteria that the register endpoint can apply before pagination.
   const pagedColumns = useMemo(
     () =>
       columns.map((column) => ({

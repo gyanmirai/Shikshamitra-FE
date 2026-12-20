@@ -3,7 +3,7 @@
 import type { RootState } from 'src/redux/store';
 import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions/types';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { LoadingButton } from '@mui/lab';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
@@ -67,8 +67,6 @@ const PF = () => {
     permissions,
     `${hrPermissions.payroll.settings.pfRule}.Delete`
   );
-  // const [employee, setEmployee] = useState<string[] | undefined>([]);
-  // Redux state for tracking unsaved changes
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
   const { currentYear } = useSelector((state: RootState) => state.globalState);
 

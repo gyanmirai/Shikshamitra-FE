@@ -98,7 +98,6 @@ export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveReques
     currentQueryAndMutation: useLazyGetEmployeeQuery,
   });
 
-  // Mutation hook for adding new leave request
   const [addLeave, { isLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: isSelfMode
@@ -328,8 +327,6 @@ export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveReques
 
   useEffect(() => {
     if (values.startDate && !isEffectivePolicyFetching) {
-      // Refresh errors after the candidate date's own policy resolves, including
-      // when moving from a stricter policy back to a shorter notice requirement.
       validateField('startDate');
     }
   }, [

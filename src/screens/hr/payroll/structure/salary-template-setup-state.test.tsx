@@ -46,7 +46,6 @@ it('opens the fixed create route safely and supports explicit refresh after retu
   expect(link).toHaveAttribute('href', hrPaths.payroll.settings.salaryTemplateCreate);
   expect(link).toHaveAttribute('target', '_blank');
   expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-  // Native new-tab navigation is verified by attributes; keep happy-dom on the test page.
   link.addEventListener('click', (event) => event.preventDefault());
   await user.click(link);
   expect(beginSetup).toHaveBeenCalledOnce();

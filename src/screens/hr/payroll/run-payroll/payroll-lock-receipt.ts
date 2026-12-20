@@ -24,7 +24,7 @@ export function saveReceiptKey(key: string, request: PayrollLockRequest | null) 
     if (request) sessionStorage.setItem(key, JSON.stringify(receiptFor(request)));
     else sessionStorage.removeItem(key);
   } catch {
-    // Restricted or full storage still permits in-memory reconciliation.
+    // Reconcile in memory when storage is unavailable.
   }
 }
 

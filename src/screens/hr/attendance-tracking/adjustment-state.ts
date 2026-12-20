@@ -78,7 +78,6 @@ type AttendanceAdjustmentResult = {
   }[];
 };
 
-// An HTTP 200 can contain a skipped row after a concurrent day/payroll lock.
 export const getSingleAttendanceAdjustmentFailure = (
   result?: AttendanceAdjustmentResult | null
 ): string | null => {

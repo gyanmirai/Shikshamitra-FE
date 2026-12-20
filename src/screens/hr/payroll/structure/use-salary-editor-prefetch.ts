@@ -9,7 +9,6 @@ import { hasGrantedPermission } from 'src/utils/permissions';
 import { salaryTemplateApi } from 'src/redux/hr/salary-template-api';
 import { compensationRevisionApi } from 'src/redux/hr/compensation-revision-api';
 
-// Share RTK Query's cache with the editor; repeated hover/focus events reuse recent requests.
 const prefetchOptions = { ifOlderThan: 30 };
 
 export function useSalaryEditorPrefetch(employeeId: string) {

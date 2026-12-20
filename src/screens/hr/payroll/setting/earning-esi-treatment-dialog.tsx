@@ -1,21 +1,21 @@
 'use client';
 
-import type { RootState } from 'src/redux/store';
 import type { Dayjs } from 'dayjs';
+import type { RootState } from 'src/redux/store';
 import type { EsiComponentTreatment } from 'src/redux/hr/statutory-scheme-api';
 import type { EsiConfigurationSettings } from 'src/redux/hr/esi-configuration-api';
 
-import { useRef, useState } from 'react';
 import dayjs from 'dayjs';
-import { DatePicker } from '@mui/x-date-pickers/DatePicker';
-import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import { useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { hrPermissions } from 'src/constants/hr-menus';
 import { shikshaMitraToast } from 'src/components/toast';
+import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { useGetEsiComponentTreatmentsQuery } from 'src/redux/hr/statutory-scheme-api';
 import {
@@ -96,7 +96,6 @@ function TreatmentForm({
   onClose,
   settings,
 }: Props & { settings: EsiConfigurationSettings }) {
-  // Keep the reviewed version while edits or a background refetch are in progress.
   const [reviewedSettings] = useState(settings);
   const initialEffectiveMonth =
     initialMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(initialMonth)

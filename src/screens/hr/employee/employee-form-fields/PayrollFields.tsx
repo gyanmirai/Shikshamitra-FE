@@ -41,7 +41,6 @@ export const RenderComponents = ({
   };
 
   const handleAdd = (selectedComponents: any[]) => {
-    // Preserve existing temp components so they are not lost when adding from dropdown
     const tempComponents = components.filter((c: any) => !!c?.isTemp);
     const normalized = selectedComponents.map((c: any) => {
       const cComponentId = c._id || c.componentId || c.id;
@@ -74,7 +73,6 @@ export const RenderComponents = ({
     markGeneratedModified();
   };
 
-  // Build table rows and attach original index for edit/delete.
   const tableRows = components.map((c: any) => ({
     _idx: allComponents.indexOf(c),
     _raw: c,
@@ -109,7 +107,6 @@ export const RenderComponents = ({
         overflow: 'hidden',
       }}
     >
-      {/* Accent strip */}
       <Box
         sx={{
           height: '4px',
@@ -118,7 +115,6 @@ export const RenderComponents = ({
         }}
       />
 
-      {/* Header */}
       <Box
         display="flex"
         justifyContent="space-between"
@@ -183,7 +179,6 @@ export const RenderComponents = ({
 
       <Divider />
 
-      {/* Table */}
       <Box px={1.5} pb={1.5} pt={1} sx={{ flex: 1 }}>
         <CustomizableTable
           variant="embedded"

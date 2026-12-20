@@ -41,7 +41,7 @@ const EmployeeCalendar = dynamic(() => import('./EmployeeCalendar'), {
 const LeaveBalance = dynamic(() => import('../leave-balance/leave-balance'), {
   loading: ProfilePanelSkeleton,
 });
-const EmployeeAcademic = dynamic(() => import('./employeeAcademic/academic'), {
+const EmployeeAcademic = dynamic(() => import('./academic/employee-academic-tabs'), {
   loading: ProfilePanelSkeleton,
 });
 const EmployeeCommunication = dynamic(() => import('./employee-communication'), {
@@ -57,7 +57,6 @@ const StaffServiceBook = dynamic(() => import('./staff-service-book'), {
   loading: ProfilePanelSkeleton,
 });
 
-// ── Animation variants ──────────────────────
 const enterCurve = [0.22, 1, 0.36, 1] as const;
 
 const fadeSlideUp = {
@@ -184,7 +183,6 @@ export function EmployeeCard({
   const reduceMotion = useReducedMotion();
   const selectedTab = TABS.find((tab) => tab.value === initialTab)?.value ?? 'dashboard';
   const tabs = useTabs(selectedTab);
-  // Mount routed panels only after their URL is current, including browser history changes.
   const activeTab = setSearchParams ? selectedTab : tabs.value;
   const profileId = useId();
   const statusLabel = getEmployeeStatusDisplayValue(employee?.status, employee?.doj);

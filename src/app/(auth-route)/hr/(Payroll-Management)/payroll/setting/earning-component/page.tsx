@@ -1,5 +1,5 @@
-import React from 'react';
-import EarningComponent from 'src/screens/hr/payroll/setting/earning-component';
+import { PayrollComponentScreen } from 'src/screens/hr/payroll/setting/payroll-component-screen';
 
-const EarningComponentScreen = () => <EarningComponent />;
-export default EarningComponentScreen;
+export default function EarningComponentPage() {
+  return <PayrollComponentScreen kind="earning" />;
+}

@@ -1,7 +1,6 @@
 // Request ownership only: never store salary inputs, errors, identities or form drafts here.
 const claims = new Map<string, { route: string }>();
 
-/** The template editor presents supported preview failures inline until this request settles. */
 export function claimInlineSalaryPreviewRecovery(requestId: string | undefined): () => void {
   if (!requestId || typeof window === 'undefined') return () => {};
   if (claims.size >= 100) claims.clear();

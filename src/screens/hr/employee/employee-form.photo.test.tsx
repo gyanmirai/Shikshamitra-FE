@@ -2,7 +2,7 @@ import dayjs from 'dayjs';
 import { it, vi, expect, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
-import EmployeeFrom from './employee-form';
+import EmployeeForm from './employee-form';
 
 const mocks = vi.hoisted(() => ({ create: vi.fn(), values: {} as Record<string, unknown> }));
 
@@ -21,7 +21,6 @@ vi.mock('src/components/confirm-dialog', () => ({ ConfirmDialog: () => null }));
 vi.mock('./employee-form-fields', () => ({ allFields: [] }));
 vi.mock('./payroll-profile-workspace', () => ({ PayrollProfileWorkspace: () => null }));
 vi.mock('./payroll-edit-details', () => ({ PayrollEditDetails: () => null }));
-// Keep the production form's selected schema and create handler, with a small Formik submit shell.
 vi.mock('src/components/custom-stepper', async () => {
   const { useFormik } = await import('formik');
   return {
@@ -81,7 +80,7 @@ it.each([false, true])('creates directory staff with photo selected: %s', async 
     mocks.values.photo = 'data:image/png;base64,c3ludGhldGlj';
     mocks.values.photoFile = photo;
   }
-  render(<EmployeeFrom handleClose={vi.fn()} />);
+  render(<EmployeeForm handleClose={vi.fn()} />);
   fireEvent.click(screen.getByRole('button', { name: 'Save & Next' }));
   await waitFor(() => expect(screen.getByTestId('step')).toHaveTextContent('1'));
   expect(mocks.create).toHaveBeenCalledTimes(1);
@@ -119,7 +118,7 @@ it.each([
   ['panNo', '', 'PAN number is required'],
 ])('still rejects invalid %s during directory creation', async (field, value, message) => {
   mocks.values[field] = value;
-  render(<EmployeeFrom handleClose={vi.fn()} />);
+  render(<EmployeeForm handleClose={vi.fn()} />);
   fireEvent.click(screen.getByRole('button', { name: 'Save & Next' }));
   await waitFor(() => expect(screen.getByTestId('errors')).toHaveTextContent(message));
   expect(mocks.create).not.toHaveBeenCalled();

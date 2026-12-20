@@ -3,7 +3,6 @@
 import type { LabelColor } from 'src/components/label';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 
-import React from 'react';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import ThreeDotsActions from 'src/components/three-dots-actions';
@@ -16,7 +15,6 @@ import { getErrorMessage } from '../hr-policy-workspace-utils';
 import type { AssignmentTableRow } from '../types/hr-policy-workspace.types';
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
 
-// --- AssignmentsTab ------------------------------------------------------------
 
 export function AssignmentsTab({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
   const {

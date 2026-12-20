@@ -116,8 +116,6 @@ it.each([false, true])(
     await waitFor(() => expect(writes).toBe(1));
     await waitFor(() => expect(reads).toBe(2));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled());
-    // The first write starts a background GET of v2 while the cache still contains v1.
-    // A second valid v2 write can finish before that GET reaches the client.
     fireEvent.click(
       screen.getByRole('switch', { name: 'Email each employee after payroll finalization' })
     );
@@ -158,7 +156,6 @@ it.each([false, true])(
         ).toBe('version-3')
       );
     }
-    // A later completed refresh must still update a clean form normally.
     server = {
       ...server,
       automaticEmail: true,

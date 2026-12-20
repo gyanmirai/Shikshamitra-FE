@@ -8,8 +8,6 @@ import { fNumber, fShortenNumber } from 'src/utils/format-number';
 import { useTheme, alpha as hexAlpha } from '@mui/material/styles';
 import { Chart, useChart, ChartSelect, ChartLegends } from 'src/components/chart';
 
-// ----------------------------------------------------------------------
-
 type Props = CardProps & {
   title?: string;
   subheader?: string;
@@ -59,9 +57,7 @@ export function AppAreaInstalled({
   const handleChangeSeries = useCallback(
     (newValue: string) => {
       setSelectedSeries(newValue);
-      if (sendToParent) {
-        sendToParent(newValue);
-      }
+      sendToParent?.(newValue);
     },
     [sendToParent]
   );
@@ -84,20 +80,16 @@ export function AppAreaInstalled({
         }
         sx={{ mb: 3 }}
       />
-      {isShowChartLegendValue ? (
-        <ChartLegends
-          colors={chartOptions?.colors}
-          labels={chart.series[0].data.map((item) => item.name)}
-          values={[fShortenNumber(1234), fShortenNumber(6789), fShortenNumber(1012)]}
-          sx={{ px: 3, gap: 3 }}
-        />
-      ) : (
-        <ChartLegends
-          colors={chartOptions?.colors}
-          labels={chart.series[0].data.map((item) => item.name)}
-          sx={{ px: 3, gap: 3 }}
-        />
-      )}
+      <ChartLegends
+        colors={chartOptions?.colors}
+        labels={chart.series[0].data.map((item) => item.name)}
+        values={
+          isShowChartLegendValue
+            ? [1234, 6789, 1012].map((value) => fShortenNumber(value))
+            : undefined
+        }
+        sx={{ px: 3, gap: 3 }}
+      />
 
       <Chart
         key={selectedSeries}

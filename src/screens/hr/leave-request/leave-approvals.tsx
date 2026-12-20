@@ -18,9 +18,9 @@ import { useBoolean } from 'src/hooks/use-boolean';
 import CustomTooltip from 'src/components/custom-tooltip';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
+import { useMemo, useState, useEffect, useCallback } from 'react';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
@@ -400,7 +400,6 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
         {...operationalTableProps}
       />
 
-      {/* View Dialog */}
       <CustomDialog
         open={viewDialog.value}
         handleClose={() => {
@@ -424,7 +423,6 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
         <LeaveRequestForm editData={editData} />
       </CustomDialog>
 
-      {/* Approve / Reject Dialog */}
       {editData?.type && (
         <CustomDialog
           open={approveOrRejectConfirmation.value}

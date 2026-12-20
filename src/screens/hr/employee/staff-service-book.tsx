@@ -20,7 +20,6 @@ import {
 import ChangeStatusForm from './chnage-status-form';
 import StaffServiceMilestoneDialog from './staff-service-milestone-dialog';
 
-// Inspection downloads retain the complete server part while the chronology shows smaller pages.
 const partSize = 500;
 const pageSize = 25;
 const pagesPerPart = partSize / pageSize;

@@ -6,11 +6,11 @@ import { CustomTabs } from 'src/components/custom-tabs';
 import { FormSlider } from 'src/components/form-slider';
 import TeacherSchedule from 'src/screens/mainDashboard/teacher/schedule';
 
-import CourseProgress from './subjectPerformance';
+import CourseProgress from './subject-performance';
 
 const TABS = [
   { value: 'timetable', label: 'Timetable' },
-  { value: 'subjectPerformace', label: 'Subject Progress' },
+  { value: 'subjectPerformance', label: 'Subject Progress' },
 ];
 
 interface EmployeeAcademicTabsProps {
@@ -61,7 +61,7 @@ const EmployeeAcademicTabs = ({ employee }: EmployeeAcademicTabsProps) => {
               {tabs.value === 'timetable' && (
                 <TeacherSchedule employeeId={employee?.id || employee?._id} />
               )}
-              {tabs.value === 'subjectPerformace' && (
+              {tabs.value === 'subjectPerformance' && (
                 <CourseProgress employeeId={employee?.id || employee?._id} />
               )}
             </Box>

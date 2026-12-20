@@ -5,7 +5,6 @@ import EmployeeDashboardSkeleton from './employee-dashboard-skeleton';
 export default function EmployeeViewSkeleton() {
   return (
     <Box role="status" aria-label="Loading staff profile">
-      {/* Profile header card */}
       <Paper sx={{ p: 2, mb: 1, borderRadius: 2 }}>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, minWidth: 0 }}>
           <Skeleton variant="circular" width={64} height={64} sx={{ flexShrink: 0 }} />
@@ -31,7 +30,6 @@ export default function EmployeeViewSkeleton() {
         </Box>
       </Paper>
 
-      {/* Tabs skeleton */}
       <Paper elevation={2} sx={{ mb: 1, overflow: 'hidden' }}>
         <Box sx={{ px: 0.5, display: 'flex', gap: 0.5, overflow: 'hidden' }}>
           {Array.from({ length: 10 }, (_, index) => (

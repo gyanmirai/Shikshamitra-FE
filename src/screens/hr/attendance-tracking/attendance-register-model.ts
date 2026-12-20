@@ -99,7 +99,6 @@ export const editableStatusMeta = (value: RegisterStatus) =>
 export const toTimeValue = (value?: string | null) => {
   if (!value) return '';
 
-  // Keep API clock-time as-is (same behavior expected from exam-slot time handling).
   const isoTimeMatch = value.match(/T(\d{2}:\d{2}:\d{2})/);
   if (isoTimeMatch?.[1]) {
     return dayjs(isoTimeMatch[1], 'HH:mm:ss', true).format('HH:mm');

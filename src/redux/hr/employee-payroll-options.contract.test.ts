@@ -1,6 +1,5 @@
 import { it, vi, expect, describe } from 'vitest';
 
-// Evaluate the real endpoint declarations without unrelated browser/session dependencies.
 import './employee-payroll-api';
 
 const mocks = vi.hoisted(() => ({ definitions: {} as Record<string, any> }));

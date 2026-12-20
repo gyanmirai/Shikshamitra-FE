@@ -72,7 +72,6 @@ const setups: Record<HrSetup, { label: string; href: string; grants: string[]; r
   },
 };
 
-/** Fixed local destinations only: no backend-provided URL or unsaved values in the URL. */
 export function hrSetupAction(
   setup: HrSetup,
   permissions: GrantedPermission[],

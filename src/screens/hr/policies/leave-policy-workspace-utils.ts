@@ -156,7 +156,6 @@ export function buildLeavePolicyImpactReview(
     policyName,
     action,
     bucketSummary,
-    // Policy configuration is not an affected-population query.
     affectedEmployeeCount: null,
     affectedRequestCount: null,
     balanceImpactCount: null,

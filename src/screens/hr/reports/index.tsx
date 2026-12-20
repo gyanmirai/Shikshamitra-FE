@@ -68,7 +68,6 @@ function ReportingWorkspace({ view = 'history', templateId, runId }: ReportsScre
     { skip: !permissions.canView || !needsLibrary }
   );
   const copyFrom = isDesign && !templateId ? query.get('copyFrom') : null;
-  // Path params can remain encoded after a hard reload in the current Next.js runtime.
   let routeTemplateId: string | null = null;
   if (templateId) {
     try {

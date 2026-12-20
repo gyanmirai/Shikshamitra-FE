@@ -284,8 +284,6 @@ export function findLeaveBalanceBucket(
   );
 }
 
-// This is advisory: balance and local day estimates may differ from the request-date
-// policy and work calendar used by server validation.
 export function getLeaveRequestBalanceWarning(
   balanceData: any,
   paidType: string | null | undefined,
@@ -337,7 +335,6 @@ export function buildCreateLeaveRequestFormData(
   return formData;
 }
 
-// Display estimate only. The server owns working days, holidays and eligibility.
 export function countLeaveUnits(
   startDate: dayjs.Dayjs | null,
   endDate: dayjs.Dayjs | null,

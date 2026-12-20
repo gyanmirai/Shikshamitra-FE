@@ -16,8 +16,6 @@ export function normalizePreviewFailure(error: unknown): PreviewFailure {
 function runFailure(status?: PayrollPreviewStatus) {
   if (status?.status !== 'FAILED') return null;
   return normalizePreviewFailure({
-    // The status API uses this generic copy even for known business codes.
-    // Let the recovery contract explain those codes instead of hiding their reason.
     message:
       status.errorMessage ===
       'Payroll calculation could not finish. Retry the calculation or contact support with the run reference.'
@@ -40,7 +38,6 @@ type PreviewStateInput = {
   queryError?: unknown;
 };
 
-// A retained page can be shown while a new generation loads, but cannot authorize commands.
 export function getPayrollPreviewState({
   status,
   requestedRunId,

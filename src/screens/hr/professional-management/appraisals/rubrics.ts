@@ -1,6 +1,5 @@
 import type { Criterion } from 'src/redux/hr/appraisals-api';
 
-// Editable school examples. The weights are suggestions, independent of board reporting.
 type Labels = { en: string; gu: string };
 type Starter = {
   name: Labels;

@@ -11,8 +11,6 @@ import type {
 
 export const POLICY_PAGE_SIZE = 10;
 
-// Tab configuration
-// --- Tab Configuration --------------------------------------------------------
 
 export const HR_POLICY_TABS: Array<{
   value: WorkspaceTab;
@@ -65,8 +63,6 @@ export const getHRPolicyTab = (value: WorkspaceTab) => {
 
   return tab;
 };
-// Weekday and weekly-rule options
-// --- Weekday / Weekly-Rule Options -------------------------------------------
 
 export const WEEKDAY_OPTIONS = [
   { value: 0, short: 'Sun', label: 'Sunday' },
@@ -86,8 +82,6 @@ export const WEEKLY_RULE_OPTIONS = [
 
 export const HR_POLICY_MIN_YEAR = 1900;
 export const HR_POLICY_MAX_YEAR = 2100;
-// Payroll options
-// --- Payroll Options ----------------------------------------------------------
 
 export const PAYROLL_DAY_CALCULATION_OPTIONS = [
   {
@@ -112,8 +106,6 @@ export const PAYROLL_SATURDAY_POLICY_OPTIONS = [
   { value: 'half-day', label: 'Half', description: 'Each working Saturday counts as 0.5 day.' },
   { value: 'off', label: 'Off', description: 'Saturdays do not add working units.' },
 ];
-// Attendance advanced keys
-// --- Attendance Advanced Keys -------------------------------------------------
 
 export const ATTENDANCE_ADVANCED_KEYS: AttendanceAdvancedKey[] = [
   'absentThresholdPercentage',
@@ -130,8 +122,6 @@ export const ATTENDANCE_ADVANCED_KEYS: AttendanceAdvancedKey[] = [
   'holidayWorkBehavior',
   'payrollPreviewEnabled',
 ];
-// Default form factories
-// --- Default Form Factories ---------------------------------------------------
 
 export const defaultCalendarForm = (start?: string | null): WorkCalendarForm => ({
   name: '',

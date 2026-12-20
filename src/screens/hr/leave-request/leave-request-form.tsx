@@ -247,8 +247,6 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
 
                   format="DD/MM/YYYY"
                   disablePast
-                  // Notice depends on the date being selected, so it cannot be a
-                  // global bound derived from today's or the previous date's policy.
                   onChange={(value) => {
                     setFieldValue('startDate', value);
                     if (values.halfDay) {

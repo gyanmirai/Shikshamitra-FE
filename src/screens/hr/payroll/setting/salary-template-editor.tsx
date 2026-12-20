@@ -307,7 +307,6 @@ function SalaryTemplateWorkflow({
   const embedded = useHrSetupEmbedded();
   const openTask = useContext(HrSetupTaskContext);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
-  // Pin the loaded version so background refreshes cannot replace edits.
   const [template] = useState(sourceTemplate);
   const [initialValues] = useState(() => initialEditorValues(template));
   const formik = useFormik<EditorValues>({

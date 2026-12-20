@@ -17,7 +17,6 @@ type ComponentPageFetcher = (
   request: FetchArgs
 ) => ComponentPageResult | PromiseLike<ComponentPageResult>;
 
-// This is a batch size, not a catalogue limit. Dependency validation needs the complete graph.
 export const PAYROLL_COMPONENT_OPTIONS_PAGE_SIZE = 100;
 const incomplete = (): { error: FetchBaseQueryError } => ({
   error: {
@@ -87,7 +86,6 @@ export async function loadPayrollComponentOptions(
     )
       return incomplete();
     pageItems.forEach((item) => ids.add(item.id));
-    // Also reject a duplicate within this page before committing it to the result.
     if (ids.size !== items.length + pageItems.length) return incomplete();
     items.push(...pageItems);
     page += 1;

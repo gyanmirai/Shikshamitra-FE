@@ -44,14 +44,14 @@ test('directory, Register and I-card data columns use complete-result capabiliti
     'employee-table': [
       'fullName',
       'roleValue',
+      'organization',
+      'shiftName',
+      'mobileNo',
+      'email',
+      'isTeaching',
+      'doi',
       'dob',
       'genderValue',
-      'doi',
-      'email',
-      'mobileNo',
-      'isTeaching',
-      'shiftName',
-      'organization',
       'statusValue',
     ],
     'hr-attendance-register': [
@@ -85,6 +85,11 @@ test('directory, Register and I-card data columns use complete-result capabiliti
 });
 
 test('numeric/date ESI fields and formerly invisible salary tables remain in the column audit', () => {
+  for (const kind of ['earning', 'deduction']) {
+    const table = matrix.find((entry) => entry.table === `hr-${kind}-components`);
+    assert.ok(table?.columns.some((column) => column.id === `${kind}ComponentName`));
+    assert.ok(table.columns.some((column) => column.id === `${kind}Type`));
+  }
   const esi = matrix.find((table) => table.table === 'esi-policy-table');
   for (const id of ['employeeRate', 'employerRate', 'ceiling'])
     assert.equal(esi.columns.find((column) => column.id === id).filter, 'number');
@@ -188,5 +193,31 @@ test('teacher and school CPD variants retain their scoped fields without page-on
       schemas[item.id]
     );
     assert.ok(columns.every((c) => !c.sort && !c.filter && !c.export));
+  }
+});
+
+test('appraisals use global staff criteria and numeric report fields with a dedicated CSV', () => {
+  const staff = matrix.find((table) => table.table === 'hr-staff-appraisals');
+  assert.deepEqual(
+    staff.columns.map((column) => column.id),
+    ['employeeName', 'cycleName', 'reviewerName', 'endsOn', 'status']
+  );
+  assert.deepEqual(
+    staff.columns.map((column) => column.filter),
+    ['string', 'string', 'string', 'date', 'enum']
+  );
+  for (const column of staff.columns) {
+    assert.equal(column.sort, 'global before pagination');
+    assert.equal(column.export, false);
+  }
+  const reports = matrix.filter((table) => table.file.endsWith('/appraisals/insights.tsx'));
+  assert.equal(reports.length, 3);
+  for (const report of reports) {
+    assert.ok(report.columns.length >= 2);
+    for (const column of report.columns.slice(1)) {
+      assert.equal(column.filter, 'number');
+      assert.equal(column.sort, 'complete local population');
+      assert.equal(column.export, false);
+    }
   }
 });

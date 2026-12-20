@@ -2,8 +2,6 @@ import { it, expect, describe } from 'vitest';
 
 import { hrLeavePolicyPermissions, hrPolicyActionPermissions } from './hr-policy-permissions';
 
-// Independent expectations from ShikshaMitraSubmodulePermissions.HR.Policies and
-// HR.LeaveManagement_SettingLeavePolicy, registered by HRPermissionDefinitionProvider.
 describe('HR policy permission catalogue contract', () => {
   it('retains the exact backend policy action names and the existing Add mapping', () => {
     expect(hrPolicyActionPermissions).toEqual({

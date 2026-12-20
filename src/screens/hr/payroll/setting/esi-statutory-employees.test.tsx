@@ -137,7 +137,6 @@ describe('ESI staff panel', () => {
 
 vi.mock('src/screens/hr/hooks/use-hr-table-export', () => ({ useHrTableExport: () => vi.fn() }));
 
-// This screen test isolates its owning reader; typed criteria transport is covered by the adapter suite.
 vi.mock('src/redux/hr/hrOperationalTableApi', () => ({
   useHrOperationalTableQuery: (body: unknown, options: unknown) => {
     tableRpc.read(body, options);

@@ -5,7 +5,6 @@ type SupplementaryFields = Pick<
   'designation' | 'qualification' | 'identificationMark1'
 >;
 
-// Missing response/form fields must stay omitted, rather than becoming an accidental clear.
 export const getPersonalInfoSupplementaryFields = (
   values?: SupplementaryFields
 ): SupplementaryFields => ({

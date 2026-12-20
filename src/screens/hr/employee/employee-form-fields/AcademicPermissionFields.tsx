@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { BoardScreenStep } from 'src/screens/security/accessControl';
 
 import type { FieldsType } from './types';
@@ -22,7 +22,6 @@ function RenderAcademicPermissionFields(props: any) {
   // to avoid overwriting user edits when formik re-renders
   const userEditedRef = useRef(false);
 
-  // Sync local checkedItem when FormSlider populates formik from the API (step 7 load)
   useEffect(() => {
     if (!userEditedRef.current) {
       const val = formik?.values?.academicPermission;

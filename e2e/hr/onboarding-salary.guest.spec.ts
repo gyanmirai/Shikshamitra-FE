@@ -75,7 +75,6 @@ test('Bug6564 preserves onboarding salary after context failure and retries the 
   expect(await page.evaluate(() => (window as any).finalizeRequests || [])).toHaveLength(0);
 });
 
-// Real onboarding controls with module-local synthetic hooks; no staff/tenant API writes.
 test('salary precedes Finalize; back, cancel, failure and retry preserve the draft', async ({
   page,
 }) => {
@@ -123,7 +122,6 @@ test('salary precedes Finalize; back, cancel, failure and retry preserve the dra
   await page.getByRole('button', { name: 'Keep editing', exact: true }).click();
   await expect(amount).toHaveValue('₹ 18,000');
   const reloadWarning = page.waitForEvent('dialog');
-  // A dismissed beforeunload prevents the navigation from completing; bound that wait.
   const reload = page.reload({ timeout: 5000 }).catch(() => null);
   const warning = await reloadWarning;
   expect(warning.type()).toBe('beforeunload');

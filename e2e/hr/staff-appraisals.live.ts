@@ -17,7 +17,6 @@ function localOrigin(key: string) {
 }
 
 async function login(page: Page, username: string) {
-  // Repeat visitors have already completed the optional UI tour.
   await page.addInitScript(() => window.localStorage.setItem('onboarding_completed', 'true'));
   await page.goto('/login');
   await page.getByLabel('School code', { exact: true }).fill(setting('E2E_TENANT'));
@@ -30,7 +29,6 @@ async function login(page: Page, username: string) {
       return response.ok() && Boolean((await response.json())?.accessToken);
     })
     .toBe(true);
-  // Wait for the sign-in redirect before opening a protected workspace.
   await page.waitForURL((url) => url.pathname === '/dashboard');
 }
 

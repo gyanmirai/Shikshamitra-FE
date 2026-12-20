@@ -1,6 +1,5 @@
 import type { IColumn } from 'src/components/customizabaleTable/types';
 
-/** Data headings shared by the directory and its synthetic browser contract. */
 export const staffDirectoryDataColumns: IColumn[] = [
   { id: 'fullName', label: 'Name', filterType: 'string' },
   { id: 'roleValue', label: 'Role', filterType: 'string' },

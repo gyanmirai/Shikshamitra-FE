@@ -345,14 +345,12 @@ describe('salary document previews', () => {
   });
 });
 
-// This screen test isolates its owning reader; typed criteria transport is covered by the adapter suite.
 vi.mock('src/redux/hr/hrOperationalTableApi', () => ({
   useHrOperationalTableQuery: (body: unknown, options: unknown) => {
     state.tableRead(body, options);
     return { ...state.tableResult, refetch: state.tableRetry };
   },
 }));
-// Route/month behavior is covered by use-payroll-month and the browser workflow suite.
 vi.mock('../payroll-cycle/use-payroll-month', async () => {
   const { useState } = await import('react');
   const { default: payrollDate } = await import('dayjs');

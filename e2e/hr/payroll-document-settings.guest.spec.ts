@@ -213,7 +213,6 @@ for (const viewport of [
       path: test.info().outputPath('payroll-documents.png'),
       fullPage: true,
     });
-    // The shared ProgressBar installs one same-URL history guard entry on mount.
     await page.goBack();
     await page.goBack();
     await expect(settingsLink).toBeVisible();

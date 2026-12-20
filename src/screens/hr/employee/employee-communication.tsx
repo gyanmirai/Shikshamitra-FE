@@ -1,17 +1,16 @@
 import type { LabelColor } from 'src/components/label';
 
 import dayjs from 'dayjs';
+import { useMemo, useState } from 'react';
 import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
-import React, { useMemo, useState } from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
 import { motion, AnimatePresence } from 'framer-motion';
 import { EmptyContent } from 'src/components/empty-content';
 import { DashboardCard } from 'src/components/dashboard-card/dashboard-card';
 import { Box, Card, Chip, Stack, Button, Avatar, Divider, Typography } from '@mui/material';
 
-// ── Animation variants ──────────────────────
 const enterCurve = [0.22, 1, 0.36, 1] as const;
 
 const staggerContainer = {
@@ -30,9 +29,6 @@ const cardVariant = {
   exit: { opacity: 0, y: -6, transition: { duration: 0.15, ease: 'easeIn' as const } },
 };
 
-// ─────────────────────────────────────────────
-// Types
-// ─────────────────────────────────────────────
 type FilterType = 'all' | 'announcements' | 'events' | 'notices' | 'urgent' | 'unread';
 
 interface Attachment {
@@ -58,9 +54,6 @@ interface CommunicationItem {
   venue?: string;
 }
 
-// ─────────────────────────────────────────────
-// Communication Card (matches image design)
-// ─────────────────────────────────────────────
 const CommunicationCard = ({ item }: { item: CommunicationItem }) => {
   const [expanded, setExpanded] = useState(false);
 
@@ -121,7 +114,6 @@ const CommunicationCard = ({ item }: { item: CommunicationItem }) => {
       }}
     >
       <Box sx={{ p: 2.5 }}>
-        {/* Row 1: Icon + Category/Priority + Time */}
         <Stack direction="row" alignItems="flex-start" spacing={2}>
           <Avatar
             variant="rounded"
@@ -138,7 +130,6 @@ const CommunicationCard = ({ item }: { item: CommunicationItem }) => {
           </Avatar>
 
           <Box flex={1}>
-            {/* Badges + time row */}
             <Stack direction="row" alignItems="center" justifyContent="space-between" mb={0.75}>
               <Stack direction="row" spacing={1} alignItems="center">
                 {!item.isRead && (
@@ -174,12 +165,10 @@ const CommunicationCard = ({ item }: { item: CommunicationItem }) => {
               </Typography>
             </Stack>
 
-            {/* Title */}
             <Typography variant="subtitle1" fontWeight={700} color="text.primary" mb={0.5}>
               {item.title}
             </Typography>
 
-            {/* Meta: By + For */}
             <Stack direction="row" spacing={1.5} alignItems="center" mb={1}>
               <Typography
                 variant="caption"
@@ -200,7 +189,6 @@ const CommunicationCard = ({ item }: { item: CommunicationItem }) => {
               </Typography>
             </Stack>
 
-            {/* Preview text */}
             <Typography
               variant="body2"
               color="text.secondary"
@@ -215,7 +203,6 @@ const CommunicationCard = ({ item }: { item: CommunicationItem }) => {
               {item.preview}
             </Typography>
 
-            {/* Event Details */}
             {item.type === 'EVENT' && item.eventDate && (
               <Stack direction="row" spacing={2} mt={1.5}>
                 <Stack direction="row" alignItems="center" spacing={0.5}>
@@ -251,7 +238,6 @@ const CommunicationCard = ({ item }: { item: CommunicationItem }) => {
               </Stack>
             )}
 
-            {/* Read more */}
             <Button
               size="small"
               sx={{ mt: 0.75, p: 0, minWidth: 0, fontWeight: 600, fontSize: '0.75rem' }}
@@ -263,7 +249,6 @@ const CommunicationCard = ({ item }: { item: CommunicationItem }) => {
               {expanded ? 'Show less' : 'Read more'}
             </Button>
 
-            {/* Attachments */}
             {item.attachments && item.attachments.length > 0 && (
               <Stack direction="row" spacing={1} mt={1.5} flexWrap="wrap">
                 {item.attachments.map((att, idx) => (
@@ -283,7 +268,6 @@ const CommunicationCard = ({ item }: { item: CommunicationItem }) => {
           </Box>
         </Stack>
 
-        {/* Actions */}
         {(item.requiresAck || true) && (
           <>
             <Divider sx={{ borderStyle: 'dashed', mt: 2, mb: 1.5 }} />
@@ -315,9 +299,6 @@ const CommunicationCard = ({ item }: { item: CommunicationItem }) => {
   );
 };
 
-// ─────────────────────────────────────────────
-// Main Component
-// ─────────────────────────────────────────────
 const EmployeeCommunication = ({ employee }: any) => {
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
 
@@ -376,14 +357,12 @@ const EmployeeCommunication = ({ employee }: any) => {
     []
   );
 
-  // Stats
   const unreadCount = communications.filter((c) => !c.isRead).length;
   const pendingAckCount = communications.filter((c) => c.requiresAck).length;
   const todayEventsCount = communications.filter(
     (c) => c.type === 'EVENT' && c.time.toLowerCase().startsWith('today')
   ).length;
 
-  // Filter logic
   const filtered = useMemo(() => {
     switch (activeFilter) {
       case 'announcements':
@@ -411,7 +390,6 @@ const EmployeeCommunication = ({ employee }: any) => {
     { value: 'events', label: 'Events', dotColor: 'text.secondary' },
   ];
 
-  // Action Required: unread items that need ack
   const actionRequired = filtered.filter((c) => c.requiresAck && !c.isRead);
   const rest = filtered.filter((c) => !actionRequired.find((a) => a.id === c.id));
 
@@ -419,7 +397,6 @@ const EmployeeCommunication = ({ employee }: any) => {
     <Box sx={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 280px)' }}>
       <Scrollbar sx={{ flexGrow: 1, height: '100%' }}>
         <Box sx={{ pb: 1 }}>
-          {/* ── Top 3 Summary Cards ── */}
           <motion.div variants={staggerContainer} initial="hidden" animate="show">
             <Box
               sx={{
@@ -459,7 +436,6 @@ const EmployeeCommunication = ({ employee }: any) => {
             </Box>
           </motion.div>
 
-          {/* ── Filter Tabs ── */}
           <Box
             sx={{
               display: 'flex',
@@ -508,7 +484,6 @@ const EmployeeCommunication = ({ employee }: any) => {
             ))}
           </Box>
 
-          {/* ── Action Required Section ── */}
           {actionRequired.length > 0 && (
             <Box mb={1}>
               <Typography
@@ -540,7 +515,6 @@ const EmployeeCommunication = ({ employee }: any) => {
             </Box>
           )}
 
-          {/* ── All Other Communications ── */}
           {rest.length > 0 && (
             <Box>
               {actionRequired.length > 0 && (
@@ -574,7 +548,6 @@ const EmployeeCommunication = ({ employee }: any) => {
             </Box>
           )}
 
-          {/* ── Empty State ── */}
           {filtered.length === 0 && (
             <motion.div
               initial={{ opacity: 0, y: 12 }}

@@ -11,8 +11,8 @@ import { defaultSettings } from 'src/components/settings/config-settings';
 import { HrSetupEditorContext } from 'src/screens/hr/setup/hr-setup-editor-context';
 import { act, render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
-import EarningComponent, { EarningComponentForm } from './earning-component';
-import DeductionComponent, { DeductionComponentForm } from './deduction-component';
+import { PayrollComponentForm } from './payroll-component-form';
+import { PayrollComponentScreen } from './payroll-component-screen';
 
 const mocks = vi.hoisted(() => ({
   addEarning: vi.fn(),
@@ -158,21 +158,17 @@ function renderEditor(ui: ReactNode, actions = ['View', 'Add', 'Delete']) {
 const cases = [
   {
     kind: 'earning',
-    Screen: EarningComponent,
-    Form: EarningComponentForm,
     row: mocks.earning,
     add: mocks.addEarning,
     update: mocks.updateEarning,
   },
   {
     kind: 'deduction',
-    Screen: DeductionComponent,
-    Form: DeductionComponentForm,
     row: mocks.deduction,
     add: mocks.addDeduction,
     update: mocks.updateDeduction,
   },
-];
+] as const;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -202,13 +198,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe.each(cases)('$kind component sessions', ({ kind, Screen, Form, row, add, update }) => {
+describe.each(cases)('$kind component sessions', ({ kind, row, add, update }) => {
   it('keeps the pressed Edit button mounted when a background refresh begins', async () => {
-    const view = renderEditor(<Screen />);
+    const view = renderEditor(<PayrollComponentScreen kind={kind} />);
     const edit = screen.getByRole('button', { name: 'Edit' });
     fireEvent.mouseDown(edit);
     mocks.tableFetching = true;
-    view.rerender(<Screen />);
+    view.rerender(<PayrollComponentScreen kind={kind} />);
     expect(edit.isConnected).toBe(true);
     expect(screen.getByRole('button', { name: 'Edit' })).toBe(edit);
     expect(screen.getByRole('status', { name: 'Refreshing component rows' })).toBeVisible();
@@ -225,7 +221,7 @@ describe.each(cases)('$kind component sessions', ({ kind, Screen, Form, row, add
   it('uses loading rows when the current query scope has no data instead of showing a prior scope', () => {
     mocks.currentRowsAvailable = false;
     mocks.tableFetching = true;
-    renderEditor(<Screen />);
+    renderEditor(<PayrollComponentScreen kind={kind} />);
     expect(screen.getByRole('status', { name: 'Loading component rows' })).toBeVisible();
     expect(screen.queryByRole('status', { name: 'Refreshing component rows' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
@@ -250,7 +246,7 @@ describe.each(cases)('$kind component sessions', ({ kind, Screen, Form, row, add
 
   it('opens a blank create session after a successful edit', async () => {
     const user = userEvent.setup();
-    renderEditor(<Screen />);
+    renderEditor(<PayrollComponentScreen kind={kind} />);
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     const preview = await screen.findByRole('dialog', { name: 'Payroll Impact Preview' });
@@ -270,7 +266,7 @@ describe.each(cases)('$kind component sessions', ({ kind, Screen, Form, row, add
           finishSave = resolve;
         }),
     });
-    renderEditor(<Screen />);
+    renderEditor(<PayrollComponentScreen kind={kind} />);
     await user.click(screen.getByRole('button', { name: `Add ${kind}` }));
     const name = screen.getByRole('textbox', { name: new RegExp(`^${kind} Name`, 'i') });
     await user.type(name, 'Pending component');
@@ -299,7 +295,7 @@ describe.each(cases)('$kind component sessions', ({ kind, Screen, Form, row, add
     }));
     if (kind === 'earning') mocks.earningOptionItems = later;
     else mocks.deductionOptionItems = later;
-    renderEditor(<Form editData={null} handleClose={vi.fn()} />);
+    renderEditor(<PayrollComponentForm kind={kind} editData={null} handleClose={vi.fn()} />);
     expect(mocks.earningOptions.mock.calls.at(-1)?.[1].skip).toBe(true);
     if (kind === 'deduction') expect(mocks.deductionOptions.mock.calls.at(-1)?.[1].skip).toBe(true);
     await user.type(
@@ -336,7 +332,7 @@ describe.each(cases)('$kind component sessions', ({ kind, Screen, Form, row, add
         componentOf: 'EARNING_COMPONENT',
       },
     };
-    const ui = <Form editData={editData} handleClose={vi.fn()} />;
+    const ui = <PayrollComponentForm kind={kind} editData={editData} handleClose={vi.fn()} />;
     const view = renderEditor(ui);
     expect(screen.getByRole('alert')).toHaveTextContent('Unable to load');
     expect(screen.getByRole('combobox', { name: 'Calculation base *' })).toHaveValue(
@@ -351,7 +347,7 @@ describe.each(cases)('$kind component sessions', ({ kind, Screen, Form, row, add
     mocks.earningOptionItems = [
       { id: 'saved-base', earningComponentName: 'Saved calculation base' },
     ];
-    view.rerender(<Form editData={editData} handleClose={vi.fn()} />);
+    view.rerender(<PayrollComponentForm kind={kind} editData={editData} handleClose={vi.fn()} />);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(name).toHaveValue('Retained after read failure');
     expect(screen.getByRole('combobox', { name: 'Calculation base *' })).toHaveValue(
@@ -363,7 +359,7 @@ describe.each(cases)('$kind component sessions', ({ kind, Screen, Form, row, add
     const user = userEvent.setup();
     const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
     vi.stubGlobal('confirm', confirm);
-    renderEditor(<Screen />);
+    renderEditor(<PayrollComponentScreen kind={kind} />);
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     const name = screen.getByRole('textbox', { name: new RegExp(`^${kind} Name`, 'i') });
     await user.clear(name);
@@ -382,7 +378,7 @@ describe.each(cases)('$kind component sessions', ({ kind, Screen, Form, row, add
     const saved = vi.fn();
     renderEditor(
       <HrSetupEditorContext.Provider value={register}>
-        <Form editData={row} handleClose={saved} />
+        <PayrollComponentForm kind={kind} editData={row} handleClose={saved} />
       </HrSetupEditorContext.Provider>
     );
     await waitFor(() => expect(register.mock.calls.at(-1)?.[0].save).toBeTypeOf('function'));
@@ -391,6 +387,27 @@ describe.each(cases)('$kind component sessions', ({ kind, Screen, Form, row, add
     await user.click(screen.getByRole('button', { name: 'Save synced only' }));
     await waitFor(() => expect(saved).toHaveBeenCalledWith(null, true));
     expect(update).toHaveBeenCalledOnce();
+    const payload = {
+      [`${kind}ComponentName`]: `Existing ${kind}`,
+      [`${kind}Type`]: 'Fixed',
+      [kind === 'earning' ? 'selectedEarningComponentId' : 'selectedDeductionComponentId']: null,
+      amount: 100,
+      percentage: 0,
+      calculationType: 'Amount',
+      calculationBase: 'COMPONENT',
+      description: '',
+      visibleInPayslip: true,
+    };
+    expect(mocks.preview).toHaveBeenCalledWith({ id: row.id, body: payload });
+    expect(update).toHaveBeenCalledWith({
+      id: row.id,
+      body: {
+        ...payload,
+        applyMode: 'SyncedOnly',
+        effectiveMonth: '2026-10',
+        previewHash: 'preview-hash',
+      },
+    });
     expect(add).not.toHaveBeenCalled();
   });
 
@@ -399,7 +416,7 @@ describe.each(cases)('$kind component sessions', ({ kind, Screen, Form, row, add
     { actions: ['View', 'Add'], manage: true, remove: false },
     { actions: ['View', 'Delete'], manage: false, remove: true },
   ])('uses backend action grants: $actions', ({ actions, manage, remove }) => {
-    renderEditor(<Screen />, actions);
+    renderEditor(<PayrollComponentScreen kind={kind} />, actions);
     expect(Boolean(screen.queryByRole('button', { name: `Add ${kind}` }))).toBe(manage);
     expect(Boolean(screen.queryByRole('button', { name: 'Edit' }))).toBe(manage);
     expect(Boolean(screen.queryByRole('button', { name: 'Delete' }))).toBe(remove);

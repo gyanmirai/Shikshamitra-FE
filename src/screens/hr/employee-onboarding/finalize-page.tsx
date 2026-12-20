@@ -80,7 +80,6 @@ export default function FinalizeOnboardingPage({ applicationId }: { applicationI
       </Box>
     );
 
-  // A new application or authenticated scope owns a fresh query, form and in-memory draft.
   return (
     <FinalizeApplicationWorkspace
       key={`${scope}:${applicationId.toLowerCase()}`}

@@ -93,7 +93,6 @@ export default function PayslipPdfViewer({
       task = pdfjs.getDocument({ url, worker: pdfWorker });
       const pdf = await task.promise;
       const emittedSpans = new Set<string>();
-      // Render sequentially to bound canvas memory and retain PDF page order.
       /* eslint-disable no-await-in-loop */
       for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
         if (cancelled) return;
@@ -145,7 +144,6 @@ export default function PayslipPdfViewer({
       cancelled = true;
       render?.cancel();
       task?.destroy().catch(() => {
-        /* A cancelled document cannot publish pages. */
       });
       worker?.terminate();
       container?.replaceChildren();

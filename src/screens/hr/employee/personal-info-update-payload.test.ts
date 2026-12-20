@@ -3,7 +3,11 @@ import { it, expect, describe } from 'vitest';
 import { ReligionType } from 'src/enums/religion';
 
 import { personalInformationInitialValues } from './personal-info-initial-values';
-import { buildProfilePersonalInfoUpdatePayload } from './personal-info-update-payload';
+import {
+  buildFamilyInfoRequest,
+  buildPersonalInfoCreatePayload,
+  buildProfilePersonalInfoUpdatePayload,
+} from './personal-info-update-payload';
 
 describe('profile personal-info update payload', () => {
   const buildValues = (overrides: Record<string, any> = {}) => ({
@@ -34,6 +38,35 @@ describe('profile personal-info update payload', () => {
     pincode: '380001',
     shift: 'shift-1',
     ...overrides,
+  });
+
+  it('sends initial shift and identity fields only on creation for an unchanged profile', () => {
+    const values = buildValues({ shiftEffectiveFrom: '2026-06-01', panNo: 'abcde1234f' });
+    expect(buildPersonalInfoCreatePayload(values)).toMatchObject({
+      initialWorkShiftAssignment: { workShiftId: 'shift-1', effectiveFrom: '2026-06-01' },
+      panNo: 'ABCDE1234F',
+      mobileNo: '9876543210',
+    });
+    const update = buildProfilePersonalInfoUpdatePayload(values);
+    expect(update).not.toHaveProperty('initialWorkShiftAssignment');
+    expect(update).not.toHaveProperty('panNo');
+  });
+
+  it('keeps separate family addresses and normalizes each contact', () => {
+    const values = {
+      fatherContactNo: '+91 98765 43210',
+      motherCity: { name: 'Surat' },
+      spousePinCode: 380001,
+    };
+    expect(buildFamilyInfoRequest(values, 'staff')).toMatchObject({
+      employeeId: 'staff',
+      body: {
+        id: 'staff',
+        fatherDetails: { mobileNo: '9876543210' },
+        motherDetails: { city: 'Surat', mobileNo: null },
+        spouseDetails: { pincode: '380001', mobileNo: null },
+      },
+    });
   });
 
   it('round-trips supplementary fields initialized from the saved profile on an unrelated edit', () => {

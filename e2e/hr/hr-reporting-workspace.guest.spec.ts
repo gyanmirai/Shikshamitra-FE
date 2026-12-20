@@ -4,7 +4,6 @@ import type { ReportTemplate } from 'src/redux/hr/hrReportingWorkspaceApi';
 import path from 'node:path';
 import * as XLSX from 'xlsx';
 import { test, expect, type Page } from '@playwright/test';
-// Browser steps and file preparation must execute sequentially in this acceptance workflow.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const base = process.env.E2E_BASE_URL || 'http://localhost:3049';

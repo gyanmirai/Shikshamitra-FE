@@ -11,11 +11,11 @@ import { hrPermissions } from 'src/constants/hr-menus';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { useRef, useMemo, useState, useCallback } from 'react';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import { formatHrAuditDateTime } from 'src/utils/hr-audit-format';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import React, { useRef, useMemo, useState, useCallback } from 'react';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
@@ -123,7 +123,7 @@ export function LeavePoliciesPanel({ onHistory }: { onHistory?: (policy: ILeaveP
       { skip: !currentYear?.id }
     )
   );
-  const [archiveLeavePolicy, archiveState] = useQueryAndMutation({
+  const [archiveLeavePolicy] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useDeleteLeavePolicyMutation,
   });
@@ -158,8 +158,6 @@ export function LeavePoliciesPanel({ onHistory }: { onHistory?: (policy: ILeaveP
   const openDuplicateDrawer = useCallback(
     (policy: ILeavePolicy) => {
       if (!canCreate) return;
-      // Strip the id so the form treats it as a brand-new creation (same pattern as FeeHeadForm).
-      // Pre-fill all fields from the source policy; prefix the title so the user can distinguish it.
       setEditData({
         ...policy,
         id: undefined as any,

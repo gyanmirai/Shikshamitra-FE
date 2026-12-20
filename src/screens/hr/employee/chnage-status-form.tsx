@@ -165,7 +165,6 @@ const ChangeStatusForm = ({
         setRequiresActivationRecheck(false);
       }
     } catch {
-      // Keep the rejected business rules and require a confirmed fresh check.
       setRequiresActivationRecheck(true);
     }
   };

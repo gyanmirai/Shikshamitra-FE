@@ -1,8 +1,7 @@
 'use client';
 
-import React from 'react';
-import { HrNotice, HrLoadingNotice } from 'src/screens/hr/components/hr-notice';
 import { Box, Chip, Stack, Drawer, Divider, Typography } from '@mui/material';
+import { HrNotice, HrLoadingNotice } from 'src/screens/hr/components/hr-notice';
 
 import { DrawerHeader } from './HRPolicySharedUI';
 

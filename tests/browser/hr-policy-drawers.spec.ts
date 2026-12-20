@@ -35,7 +35,6 @@ async function expectDrawer(page: Page, title: string) {
 }
 
 async function clickPolicyEdit(page: Page, name: string) {
-  // Check that the sticky action and its tooltip are ready before the first click.
   const edit = page.getByRole('button', { name, exact: true });
   await edit.hover();
   await expect(page.getByRole('tooltip', { name, exact: true })).toBeVisible();

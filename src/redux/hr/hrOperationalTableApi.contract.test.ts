@@ -2,6 +2,7 @@ import { it, vi, expect } from 'vitest';
 import { employeeType } from 'src/redux/tagTypes';
 
 import './attendanceApi';
+import './appraisals-api';
 import './hrOperationalTableApi';
 
 const captured = vi.hoisted(() => {
@@ -70,5 +71,39 @@ it('keeps I-card criteria on the existing employee mutation cache and preserves 
     url: '/hr/table-query',
     method: 'POST',
     body,
+  });
+});
+
+it('sends indexed appraisal filters alongside the global sort and keeps the owner out of query parameters', () => {
+  const params = {
+    academicYearId: 'year',
+    skipCount: 10,
+    maxResultCount: 10,
+    sortBy: 'endsOn',
+    descending: true,
+    search: 'staff',
+    status: 'Published',
+  };
+  expect(
+    captured.endpoints.appraisalReviews.query({
+      ...params,
+      owner: 'school:actor',
+      filters: [
+        { column: 'cycleName', type: 'contains', value: 'Term & year' },
+        { column: 'endsOn', type: 'before', value: '25-12-2026' },
+      ],
+    })
+  ).toEqual({
+    url: '/hr/professional-management/appraisals/reviews',
+    expectedSessionOwner: 'school:actor',
+    params: {
+      ...params,
+      'filters[0].column': 'cycleName',
+      'filters[0].type': 'contains',
+      'filters[0].value': 'Term & year',
+      'filters[1].column': 'endsOn',
+      'filters[1].type': 'before',
+      'filters[1].value': '25-12-2026',
+    },
   });
 });

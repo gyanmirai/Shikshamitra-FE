@@ -5,7 +5,6 @@ import { Box, Stack, Skeleton, Typography } from '@mui/material';
 
 import { dailyStatus } from '../operational-dashboard-state';
 
-// Keep placeholder geometry local to this dashboard and honour reduced motion.
 export const DashboardSkeleton = styled(Skeleton)(({ theme }) => ({
   borderRadius: Number(theme.shape.borderRadius) / 2,
   '@media (prefers-reduced-motion: reduce)': {

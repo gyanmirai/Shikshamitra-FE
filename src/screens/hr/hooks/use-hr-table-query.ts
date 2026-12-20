@@ -85,7 +85,6 @@ export function operationalColumnTypes(table: string): Record<string, FieldType>
 type Options = {
   table: string;
   query: Record<string, unknown>;
-  /** Final response paging is always zero-based; source-specific page numbers stay in query. */
   page: number;
   size: number;
   resetPage: () => void;

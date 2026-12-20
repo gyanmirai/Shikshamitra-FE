@@ -1,7 +1,6 @@
 import { varAlpha } from 'src/theme/styles';
 import { Box, Paper, Checkbox, Typography } from '@mui/material';
 
-/** One native label owns the entire hit area; only the checkbox changes the draft. */
 export function AcademicPermissionCard({
   name,
   detail,

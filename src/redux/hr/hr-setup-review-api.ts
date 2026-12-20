@@ -30,7 +30,6 @@ export type HrSetupReviewArgs = {
   newSample?: boolean;
 };
 
-// Reuse owning mutation tags so policy edits visibly stale review evidence on the next read.
 const tags = [employeeType.attendanceRule, employeeType.employeeLeavePolicy, employeeType.employee];
 export const hrSetupReviewPath = ({ academicYearId, section }: HrSetupReviewArgs) =>
   `/hr/setup-review/${encodeURIComponent(academicYearId)}/${section}`;

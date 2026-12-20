@@ -181,7 +181,6 @@ export function PilotFormDialog({ title, fields, initial, submitLabel = 'Save', 
           noValidate: true,
           onSubmit: (event) => {
             event.preventDefault();
-            // React can receive a second submit before Formik publishes isSubmitting.
             if (submissionPending.current || denied) return;
             submissionPending.current = true;
             form.submitForm().catch(setFailure).finally(() => {

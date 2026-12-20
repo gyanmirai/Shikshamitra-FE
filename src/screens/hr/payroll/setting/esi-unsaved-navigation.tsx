@@ -4,7 +4,6 @@ import DeleteOutline from '@mui/icons-material/DeleteOutline';
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { Button, Typography, DialogActions, DialogContent } from '@mui/material';
 
-// Keep the guard scoped to this workspace, without consuming another form's Redux dirty state.
 type NavigationIntent = { proceed: () => void };
 type TraversalEvent = Event & {
   navigationType: string;
@@ -59,7 +58,6 @@ export function useEsiUnsavedNavigation(isDirty: boolean, push: (href: string) =
       )
         return;
 
-      // Capture before Next links and the application's legacy anchor listeners navigate.
       event.preventDefault();
       event.stopPropagation();
       requestNavigation(() => {

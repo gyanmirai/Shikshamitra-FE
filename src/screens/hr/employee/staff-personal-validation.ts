@@ -32,7 +32,6 @@ export const staffContactFields = {
     ),
 };
 
-// The directory uses Dayjs values and onboarding stores joining dates as ISO calendar strings.
 const calendarDate = (value: unknown) => {
   const date = dayjs(value as dayjs.ConfigType);
   if (!value || !date.isValid()) return null;

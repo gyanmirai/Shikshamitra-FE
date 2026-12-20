@@ -13,7 +13,6 @@ import { hrRecoveryMiddleware } from 'src/redux/hr/hr-recovery-middleware';
 import { HrRecoveryProvider } from 'src/screens/hr/recovery/hr-recovery-provider';
 import { HrSetupLink, HrSetupRefresh } from 'src/screens/hr/recovery/hr-setup-controls';
 
-// Real recovery components + real RTK mutation lifecycle; synthetic responses only.
 const fixtureApi = createApi({
   reducerPath: 'api',
   baseQuery: fakeBaseQuery(),

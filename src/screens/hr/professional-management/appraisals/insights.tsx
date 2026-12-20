@@ -1,70 +1,65 @@
+import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { Breakdown, AppraisalYearReport } from 'src/redux/hr/appraisal-insights-api';
 
 import { useState } from 'react';
+import CustomizableTable from 'src/components/customizabaleTable';
 import { useAppraisalInsightsQuery } from 'src/redux/hr/appraisal-insights-api';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import {
   Box,
   Alert,
   Stack,
-  Table,
   Button,
-  TableRow,
-  TableBody,
-  TableCell,
-  TableHead,
   Typography,
   DialogActions,
   LinearProgress,
-  TableContainer,
 } from '@mui/material';
 
 import { downloadReport } from './report-csv';
 import { useStaffSessionOwner } from '../../staff-self-service/use-staff-session-owner';
 
+const reportTable = {
+  variant: 'compact',
+  isPagination: false,
+  isShowedDense: false,
+  wrapperProps: { sx: { flex: '0 0 auto' } },
+  isSearch: false,
+} as const;
+
+const score = (value: unknown) => (typeof value === 'number' ? value.toFixed(2) : 'N/A');
+
 function BreakdownTable({ title, rows }: { title: string; rows: Breakdown[] }) {
   if (!rows.length) return null;
   return (
-    <TableContainer>
-      <Table size="small" aria-label={title}>
-        <TableHead>
-          <TableRow>
-            {[title, 'Total', 'Completed', 'Pending', 'Overdue', 'Disputed', 'Mean / 5'].map(
-              (label, i) => (
-                <TableCell align={i ? 'right' : 'left'} key={label}>
-                  {label}
-                </TableCell>
-              )
-            )}
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {rows.map((row, i) => (
-            <TableRow key={i}>
-              <TableCell component="th" scope="row" sx={{ overflowWrap: 'anywhere' }}>
-                {row.name}
-              </TableCell>
-              {[
-                row.total,
-                row.completed,
-                row.total - row.completed,
-                row.overdue,
-                row.disputed,
-                row.average?.toFixed(2) ?? 'N/A',
-              ].map((value, index) => (
-                <TableCell
-                  align="right"
-                  key={index}
-                  sx={{ color: index === 3 && row.overdue ? 'warning.dark' : 'text.primary' }}
-                >
-                  {value}
-                </TableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </TableContainer>
+    <CustomizableTable
+      {...reportTable}
+      showExport={false}
+      tableId={`hr-appraisal-${title.toLowerCase().replace(' ', '-')}`}
+      tableTitle={title}
+      data={rows.map((row) => ({ ...row, pending: row.total - row.completed }))}
+      columns={[
+        { id: 'name', label: title, rowHeader: true },
+        { id: 'total', label: 'Total', filterType: 'number', align: 'right' },
+        { id: 'completed', label: 'Completed', filterType: 'number', align: 'right' },
+        { id: 'pending', label: 'Pending', filterType: 'number', align: 'right' },
+        {
+          id: 'overdue',
+          label: 'Overdue',
+          filterType: 'number',
+          align: 'right',
+          render: (value: number) =>
+            value ? (
+              <Box component="span" sx={{ color: 'warning.dark' }}>
+                {value}
+              </Box>
+            ) : (
+              0
+            ),
+        },
+        { id: 'disputed', label: 'Disputed', filterType: 'number', align: 'right' },
+        { id: 'average', label: 'Mean / 5', filterType: 'number', align: 'right', render: score },
+      ]}
+    />
   );
 }
 
@@ -81,7 +76,7 @@ function Report({ years }: { years: AppraisalYearReport[] }) {
         })
       )
   );
-  const {summary} = current;
+  const { summary } = current;
   return (
     <Stack spacing={2.5}>
       <Box>
@@ -107,32 +102,40 @@ function Report({ years }: { years: AppraisalYearReport[] }) {
         reviews are pending after the cycle end date.
       </Typography>
       <Typography variant="subtitle1">Professional development</Typography>
-      <TableContainer>
-        <Table size="small" aria-label="Yearly development">
-          <TableHead>
-            <TableRow>
-              <TableCell>Academic year</TableCell>
-              <TableCell align="right">Plans completed</TableCell>
-              {current.verifiedCpdMinutes != null && (
-                <TableCell align="right">Verified school CPD hours</TableCell>
-              )}
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {years.map((year, i) => (
-              <TableRow key={i}>
-                <TableCell>{year.year}</TableCell>
-                <TableCell align="right">
-                  {year.completedPlans} of {year.plans}
-                </TableCell>
-                {year.verifiedCpdMinutes != null && (
-                  <TableCell align="right">{(year.verifiedCpdMinutes / 60).toFixed(1)}</TableCell>
-                )}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <CustomizableTable
+        {...reportTable}
+        showExport={false}
+        tableId="hr-appraisal-development"
+        tableTitle="Yearly development"
+        data={years.map(({ year, completedPlans, plans, verifiedCpdMinutes }) => ({
+          year,
+          completedPlans,
+          plans,
+          hours: verifiedCpdMinutes == null ? null : Number((verifiedCpdMinutes / 60).toFixed(1)),
+        }))}
+        columns={[
+          { id: 'year', label: 'Academic year', rowHeader: true },
+          {
+            id: 'completedPlans',
+            label: 'Plans completed',
+            filterType: 'number',
+            align: 'right',
+            render: (value, row) => `${value} of ${row.plans}`,
+          },
+          ...(current.verifiedCpdMinutes == null
+            ? []
+            : [
+                {
+                  id: 'hours',
+                  label: 'Verified school CPD hours',
+                  filterType: 'number',
+                  align: 'right',
+                  render: (value: unknown) =>
+                    typeof value === 'number' ? value.toFixed(1) : 'N/A',
+                } satisfies IColumn,
+              ]),
+        ]}
+      />
       {names.size > 0 && (
         <>
           <Typography variant="subtitle1">Competency scores by year</Typography>
@@ -140,32 +143,26 @@ function Report({ years }: { years: AppraisalYearReport[] }) {
             Means out of 5 for criteria with matching names. Check the guidance and weights before
             comparing different rubrics.
           </Typography>
-          <TableContainer>
-            <Table size="small" aria-label="Competency scores">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Criterion</TableCell>
-                  {years.map((year, i) => (
-                    <TableCell align="right" key={i}>
-                      {year.year}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {Array.from(names, ([key, name]) => (
-                  <TableRow key={key}>
-                    <TableCell sx={{ overflowWrap: 'anywhere' }}>{name}</TableCell>
-                    {scores.map((year, i) => (
-                      <TableCell align="right" key={i}>
-                        {year.get(key)?.toFixed(2) ?? 'N/A'}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          <CustomizableTable
+            {...reportTable}
+            showExport={false}
+            tableId="hr-appraisal-competencies"
+            tableTitle="Competency scores"
+            data={Array.from(names, ([key, name]) => ({
+              name,
+              ...Object.fromEntries(scores.map((year, i) => [`score${i}`, year.get(key) ?? null])),
+            }))}
+            columns={[
+              { id: 'name', label: 'Criterion', rowHeader: true },
+              ...years.map((year, i): IColumn => ({
+                id: `score${i}`,
+                label: year.year,
+                align: 'right',
+                filterType: 'number',
+                render: score,
+              })),
+            ]}
+          />
         </>
       )}
     </Stack>

@@ -10,7 +10,6 @@ import type {
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { LoadingButton } from '@mui/lab';
 import { fDate } from 'src/utils/format-time';
 import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
@@ -274,6 +273,11 @@ const InsightList = ({
   </Stack>
 );
 
+const leaveActions = [
+  { action: 'approve', label: 'Approve', color: 'success' },
+  { action: 'reject', label: 'Reject', color: 'error' },
+] as const;
+
 const LeaveRequestRows = ({
   requests,
   canApprove,
@@ -297,11 +301,14 @@ const LeaveRequestRows = ({
     setReviewAction({ request, action });
   };
 
-  const closeReviewAction = () => {
-    if (busyId) return;
+  const resetReview = () => {
     setReviewAction(null);
     setRemarks('');
     setRemarksError('');
+  };
+
+  const closeReviewAction = () => {
+    if (!busyId) resetReview();
   };
 
   const runAction = async () => {
@@ -313,22 +320,11 @@ const LeaveRequestRows = ({
 
     setBusyId(`${reviewAction.action}-${reviewAction.request.id}`);
     try {
-      if (reviewAction.action === 'approve') {
-        await approveLeave({
-          id: reviewAction.request.id,
-          body: { remarks: remarks.trim() },
-        }).unwrap();
-        shikshaMitraToast.success({ message: 'Leave approved.' });
-      } else {
-        await rejectLeave({
-          id: reviewAction.request.id,
-          body: { remarks: remarks.trim() },
-        }).unwrap();
-        shikshaMitraToast.success({ message: 'Leave rejected.' });
-      }
-      setReviewAction(null);
-      setRemarks('');
-      setRemarksError('');
+      const approving = reviewAction.action === 'approve';
+      const submit = approving ? approveLeave : rejectLeave;
+      await submit({ id: reviewAction.request.id, body: { remarks: remarks.trim() } }).unwrap();
+      shikshaMitraToast.success({ message: approving ? 'Leave approved.' : 'Leave rejected.' });
+      resetReview();
     } catch (error: any) {
       shikshaMitraToast.error({ message: error?.data?.message || 'Leave action failed.' });
     } finally {
@@ -363,26 +359,19 @@ const LeaveRequestRows = ({
                 </Stack>
                 {canApprove ? (
                   <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
-                    <LoadingButton
-                      color="success"
-                      variant="outlined"
-                      loading={busyId === `approve-${request.id}`}
-                      onClick={() => openReviewAction(request, 'approve')}
-                      aria-label={`Approve leave for ${request.employeeName}`}
-                      sx={{ minHeight: 44 }}
-                    >
-                      Approve
-                    </LoadingButton>
-                    <LoadingButton
-                      color="error"
-                      variant="outlined"
-                      loading={busyId === `reject-${request.id}`}
-                      onClick={() => openReviewAction(request, 'reject')}
-                      aria-label={`Reject leave for ${request.employeeName}`}
-                      sx={{ minHeight: 44 }}
-                    >
-                      Reject
-                    </LoadingButton>
+                    {leaveActions.map(({ action, label, color }) => (
+                      <Button
+                        key={action}
+                        color={color}
+                        variant="outlined"
+                        loading={busyId === `${action}-${request.id}`}
+                        onClick={() => openReviewAction(request, action)}
+                        aria-label={`${label} leave for ${request.employeeName}`}
+                        sx={{ minHeight: 44 }}
+                      >
+                        {label}
+                      </Button>
+                    ))}
                   </Stack>
                 ) : null}
               </Stack>
@@ -397,7 +386,12 @@ const LeaveRequestRows = ({
         <EmptyRow>No pending leave approvals.</EmptyRow>
       )}
 
-      <Dialog open={canApprove && Boolean(reviewAction)} onClose={closeReviewAction} fullWidth maxWidth="sm">
+      <Dialog
+        open={canApprove && Boolean(reviewAction)}
+        onClose={closeReviewAction}
+        fullWidth
+        maxWidth="sm"
+      >
         <DialogTitle>
           {reviewAction?.action === 'reject' ? 'Reject Leave Request' : 'Approve Leave Request'}
         </DialogTitle>
@@ -432,7 +426,7 @@ const LeaveRequestRows = ({
           <Button onClick={closeReviewAction} disabled={Boolean(busyId)} sx={{ minHeight: 44 }}>
             Cancel
           </Button>
-          <LoadingButton
+          <Button
             color={reviewAction?.action === 'reject' ? 'error' : 'success'}
             variant="contained"
             loading={Boolean(busyId)}
@@ -440,7 +434,7 @@ const LeaveRequestRows = ({
             sx={{ minHeight: 44 }}
           >
             {reviewAction?.action === 'reject' ? 'Reject' : 'Approve'}
-          </LoadingButton>
+          </Button>
         </DialogActions>
       </Dialog>
     </>
@@ -895,10 +889,25 @@ const CelebrationRow = ({
 );
 
 const PeopleUpdates = ({ data, permissions }: Props) => {
-  const [newJoinersOpen, setNewJoinersOpen] = useState(false);
-  const [celebrationsOpen, setCelebrationsOpen] = useState(false);
+  const [dialog, setDialog] = useState<{ kind: 'joiners' | 'celebrations'; open: boolean }>({
+    kind: 'joiners',
+    open: false,
+  });
+  const closeDialog = () => setDialog((current) => ({ ...current, open: false }));
+  const showJoiners = dialog.kind === 'joiners';
   const newJoiners = data.workforce.newJoiners || [];
   const celebrations = [...data.celebrations.today, ...data.celebrations.upcoming];
+
+  const renderEmployee = (employee: HRDashboardEmployeeSnapshot) => (
+    <EmployeeRow key={employee.id} employee={employee} />
+  );
+  const renderCelebration = (item: HRDashboardCelebration) => (
+    <CelebrationRow
+      key={`${item.employeeId}-${item.type}-${item.date}`}
+      item={item}
+      dashboardDate={data.date}
+    />
+  );
 
   return (
     <SectionCard title="People Updates" subheader="Recent staff, new joiners, and celebrations">
@@ -915,9 +924,7 @@ const PeopleUpdates = ({ data, permissions }: Props) => {
         >
           {data.workforce.recentEmployees.length ? (
             <Stack spacing={0.5}>
-              {data.workforce.recentEmployees.slice(0, 4).map((employee) => (
-                <EmployeeRow key={employee.id} employee={employee} />
-              ))}
+              {data.workforce.recentEmployees.slice(0, 4).map(renderEmployee)}
             </Stack>
           ) : (
             <EmptyRow>No recent active staff records.</EmptyRow>
@@ -927,7 +934,7 @@ const PeopleUpdates = ({ data, permissions }: Props) => {
           title="New Joiners"
           action={
             <Button
-              onClick={() => setNewJoinersOpen(true)}
+              onClick={() => setDialog({ kind: 'joiners', open: true })}
               aria-label="View all new joiners"
               sx={{ minHeight: 44 }}
             >
@@ -936,11 +943,7 @@ const PeopleUpdates = ({ data, permissions }: Props) => {
           }
         >
           {newJoiners.length ? (
-            <Stack spacing={0.5}>
-              {newJoiners.slice(0, 4).map((employee) => (
-                <EmployeeRow key={employee.id} employee={employee} />
-              ))}
-            </Stack>
+            <Stack spacing={0.5}>{newJoiners.slice(0, 4).map(renderEmployee)}</Stack>
           ) : (
             <EmptyRow>No staff joined during this month.</EmptyRow>
           )}
@@ -949,7 +952,7 @@ const PeopleUpdates = ({ data, permissions }: Props) => {
           title="Celebrations"
           action={
             <Button
-              onClick={() => setCelebrationsOpen(true)}
+              onClick={() => setDialog({ kind: 'celebrations', open: true })}
               aria-label="View all celebrations"
               sx={{ minHeight: 44 }}
             >
@@ -958,34 +961,48 @@ const PeopleUpdates = ({ data, permissions }: Props) => {
           }
         >
           {celebrations.length ? (
-            <Stack spacing={0.5}>
-              {celebrations.slice(0, 4).map((item) => (
-                <CelebrationRow
-                  key={`${item.employeeId}-${item.type}-${item.date}`}
-                  item={item}
-                  dashboardDate={data.date}
-                />
-              ))}
-            </Stack>
+            <Stack spacing={0.5}>{celebrations.slice(0, 4).map(renderCelebration)}</Stack>
           ) : (
             <EmptyRow>No celebrations in the next 30 days.</EmptyRow>
           )}
         </PeopleColumn>
       </Grid>
 
-      <NewJoinersDialog
-        open={newJoinersOpen}
-        onClose={() => setNewJoinersOpen(false)}
-        employees={newJoiners}
-        month={data.month}
-        canViewDirectory={permissions.canViewEmployees}
-      />
-      <CelebrationsDialog
-        open={celebrationsOpen}
-        onClose={() => setCelebrationsOpen(false)}
-        celebrations={celebrations}
-        dashboardDate={data.date}
-      />
+      <Dialog open={dialog.open} onClose={closeDialog} fullWidth maxWidth="sm">
+        <DialogTitle>
+          {showJoiners
+            ? `New Joiners · ${fDate(`${data.month}-01`, 'MMMM YYYY')}`
+            : 'Upcoming Celebrations'}
+        </DialogTitle>
+        <DialogContent dividers>
+          {(showJoiners ? newJoiners : celebrations).length ? (
+            <Stack divider={<Divider flexItem />}>
+              {showJoiners ? newJoiners.map(renderEmployee) : celebrations.map(renderCelebration)}
+            </Stack>
+          ) : (
+            <HrNotice severity="info">
+              {showJoiners
+                ? 'No staff joined during the selected month.'
+                : 'No celebrations in the next 30 days.'}
+            </HrNotice>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={closeDialog} sx={{ minHeight: 44 }}>
+            Close
+          </Button>
+          {showJoiners && permissions.canViewEmployees && (
+            <Button
+              component={Link}
+              href={hrPaths.employee.list}
+              variant="contained"
+              sx={{ minHeight: 44 }}
+            >
+              Open Directory
+            </Button>
+          )}
+        </DialogActions>
+      </Dialog>
     </SectionCard>
   );
 };
@@ -1021,86 +1038,6 @@ const PeopleColumn = ({
       {children}
     </Box>
   </Grid>
-);
-
-const NewJoinersDialog = ({
-  open,
-  onClose,
-  employees,
-  month,
-  canViewDirectory,
-}: {
-  open: boolean;
-  onClose: () => void;
-  employees: HRDashboardEmployeeSnapshot[];
-  month: string;
-  canViewDirectory: boolean;
-}) => (
-  <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-    <DialogTitle>New Joiners · {fDate(`${month}-01`, 'MMMM YYYY')}</DialogTitle>
-    <DialogContent dividers>
-      {employees.length ? (
-        <Stack divider={<Divider flexItem />}>
-          {employees.map((employee) => (
-            <EmployeeRow key={employee.id} employee={employee} />
-          ))}
-        </Stack>
-      ) : (
-        <HrNotice severity="info">No staff joined during the selected month.</HrNotice>
-      )}
-    </DialogContent>
-    <DialogActions>
-      <Button onClick={onClose} sx={{ minHeight: 44 }}>
-        Close
-      </Button>
-      {canViewDirectory ? (
-        <Button
-          component={Link}
-          href={hrPaths.employee.list}
-          variant="contained"
-          sx={{ minHeight: 44 }}
-        >
-          Open Directory
-        </Button>
-      ) : null}
-    </DialogActions>
-  </Dialog>
-);
-
-const CelebrationsDialog = ({
-  open,
-  onClose,
-  celebrations,
-  dashboardDate,
-}: {
-  open: boolean;
-  onClose: () => void;
-  celebrations: HRDashboardCelebration[];
-  dashboardDate: string;
-}) => (
-  <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-    <DialogTitle>Upcoming Celebrations</DialogTitle>
-    <DialogContent dividers>
-      {celebrations.length ? (
-        <Stack divider={<Divider flexItem />}>
-          {celebrations.map((item) => (
-            <CelebrationRow
-              key={`${item.employeeId}-${item.type}-${item.date}`}
-              item={item}
-              dashboardDate={dashboardDate}
-            />
-          ))}
-        </Stack>
-      ) : (
-        <HrNotice severity="info">No celebrations in the next 30 days.</HrNotice>
-      )}
-    </DialogContent>
-    <DialogActions>
-      <Button onClick={onClose} sx={{ minHeight: 44 }}>
-        Close
-      </Button>
-    </DialogActions>
-  </Dialog>
 );
 
 export const HrDashboardContent = ({ data, permissions }: Props) => (

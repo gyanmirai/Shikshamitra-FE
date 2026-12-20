@@ -73,15 +73,16 @@ export const emptyReportDesign = (dataset: ReportDataset): ReportDesign => ({
 });
 export const reportError = (error: unknown) => normalizeHrFailure(error).message;
 
+const amountFormat = new Intl.NumberFormat('en-IN', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const numberFormat = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
+
 export const displayReportValue = (value: unknown, type: string, timezone = 'Asia/Kolkata') => {
   if (value === null || value === undefined) return 'Unavailable';
-  if (type === 'money' && typeof value === 'number')
-    return new Intl.NumberFormat('en-IN', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(value);
-  if (type === 'number' && typeof value === 'number')
-    return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(value);
+  if (typeof value === 'number' && (type === 'money' || type === 'number'))
+    return (type === 'money' ? amountFormat : numberFormat).format(value);
   if (type === 'datetime' && typeof value === 'string') {
     const date = new Date(value);
     if (!Number.isNaN(date.valueOf()))

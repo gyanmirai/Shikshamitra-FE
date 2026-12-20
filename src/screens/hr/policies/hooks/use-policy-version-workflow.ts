@@ -165,7 +165,6 @@ export function usePolicyVersionWorkflow({
     (versionTarget?.policyType === 'leave'
       ? hasGrantedPermission(permissions, hrLeavePolicyPermissions.create)
       : hasGrantedPermission(permissions, hrPermissions.policyActions.clone));
-  // --- Auto-seed version compare on first load ------------------------------
   useEffect(() => {
     const versions = versionHistory?.items || [];
     if (!versionTarget || compareVersionIds.from || compareVersionIds.to || versions.length < 2) {

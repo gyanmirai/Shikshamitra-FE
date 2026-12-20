@@ -4,7 +4,6 @@ import dayjs from 'dayjs';
 import { GlobalIcons } from 'src/utils/icons';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
-import { ReligionType } from 'src/enums/religion';
 import { Scrollbar } from 'src/components/scrollbar';
 import { useDispatch, useSelector } from 'react-redux';
 import { shikshaMitraToast } from 'src/components/toast';
@@ -46,7 +45,6 @@ import { PayrollProfileWorkspace } from './payroll-profile-workspace';
 import { buildWorkExperiencePayload } from './work-experience-payload';
 import { applyEmployeeCreateResponseToFormValues } from './employee-form-state';
 import { personalInformationInitialValues } from './personal-info-initial-values';
-import { buildProfilePersonalInfoUpdatePayload } from './personal-info-update-payload';
 import {
   PayrollEditDetails,
   type PayrollEditState,
@@ -57,6 +55,7 @@ import {
   reportingManagerValidationSchema,
   getPersonalInformationValidationSchema,
 } from './employee-form-validation';
+import { buildFamilyInfoRequest, buildPersonalInfoCreatePayload, buildProfilePersonalInfoUpdatePayload } from './personal-info-update-payload';
 
 import type { StatutoryProfileEditHandle } from './statutory-profile-editor';
 import type {
@@ -69,17 +68,11 @@ import type {
 
 export { personalInformationInitialValues } from './personal-info-initial-values';
 
-export const toRawMobile = (value: string | null | undefined) => {
-  if (!value) return '';
-  return value.replace(/\s/g, '').replace(/^\+91/, '');
-};
-
 export const familyInformationInitialValues = (editData?: IFamilyInformationResponse) => ({
   sameAsFatherAddressForMother: false,
   sameAsFatherAddressForSpouse: false,
   sameAsEmployeeAddressForFather: false,
 
-  // ================= FATHER =================
   fatherName: editData?.fatherDetails?.name ?? '',
   fatherOccupation: editData?.fatherDetails?.occupation ?? '',
   fatherContactNo: editData?.fatherDetails?.mobileNo ?? null,
@@ -106,7 +99,6 @@ export const familyInformationInitialValues = (editData?: IFamilyInformationResp
 
   fatherPinCode: editData?.fatherDetails?.pincode ?? '',
 
-  // ================= MOTHER =================
   motherName: editData?.motherDetails?.name ?? '',
   motherOccupation: editData?.motherDetails?.occupation ?? '',
   motherContactNo: editData?.motherDetails?.mobileNo ?? '',
@@ -133,7 +125,6 @@ export const familyInformationInitialValues = (editData?: IFamilyInformationResp
 
   motherPinCode: editData?.motherDetails?.pincode ?? '',
 
-  // ================= SPOUSE =================
   spouseName: editData?.spouseDetails?.name ?? '',
   spouseOccupation: editData?.spouseDetails?.occupation ?? '',
   spouseContactNo: editData?.spouseDetails?.mobileNo ?? '',
@@ -162,15 +153,12 @@ export const familyInformationInitialValues = (editData?: IFamilyInformationResp
 });
 
 export const additionalDetailsInitialValues = (editData?: IAdditionalInformationResponse) => ({
-  // Text fields → always string
   bplCardNo: editData?.bplCardNo ?? '',
-  // Boolean from BE → convert to string for select
   personWithDisability:
     editData?.personWithDisability != null ? (editData.personWithDisability ? 'Yes' : 'No') : 'No',
 
   secondLanguage: editData?.secondLanguage ?? '',
 
-  // Checkboxes → keep boolean
   libraryMember: editData?.isLibraryMember ?? false,
   transportMember: editData?.isTransportMember ?? false,
 });
@@ -190,14 +178,12 @@ export const workExperienceInitialValues = (editData?: IWorkExperienceResponse[]
 });
 
 export const payrollInitialValues = (editData?: IPayrollInformation) => ({
-  // ================= BANK =================
   bankName: editData?.bankDetails?.bankName ?? '',
   branchName: editData?.bankDetails?.branchName ?? '',
   accountHolderName: editData?.bankDetails?.accountHolderName ?? '',
   accountNumber: editData?.bankDetails?.accountNumber ?? '',
   ifscCode: editData?.bankDetails?.ifscCode ?? '',
 
-  // ================= SALARY =================
   pfRule: editData?.salaryDetails?.pfRuleId != null ? String(editData.salaryDetails.pfRuleId) : '',
 
   epfNumber: editData?.salaryDetails?.epfNumber ?? '',
@@ -217,7 +203,6 @@ export const payrollInitialValues = (editData?: IPayrollInformation) => ({
   salaryGeneratedAt: editData?.salaryDetails?.salaryGeneratedAt ?? null,
   wasModifiedAfterGeneration: editData?.salaryDetails?.wasModifiedAfterGeneration ?? false,
 
-  // ================= COMPONENTS =================
   earningComponents: editData?.earningComponents ?? [],
   deductionComponents: editData?.deductionComponents ?? [],
   policyOverrideEnabled: false,
@@ -275,7 +260,7 @@ const steps = [
   'Academic Permission',
 ];
 
-const EmployeeFrom = ({ editData, handleClose, onCreated, initialStep = 0, onBusyChange }: any) => {
+const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBusyChange }: any) => {
   const dispatch = useDispatch();
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
@@ -309,11 +294,6 @@ const EmployeeFrom = ({ editData, handleClose, onCreated, initialStep = 0, onBus
     isThrowError: true,
     popupConfig: { error: false },
   });
-  // useQueryAndMutation({
-  //   type: 'mutation',
-  //   currentQueryAndMutation: useAddUserMutation,
-  //   isThrowError: true,
-  // });
   const [updateFamilyInfo] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useUpdateFamilyInformationMutation,
@@ -390,7 +370,6 @@ const EmployeeFrom = ({ editData, handleClose, onCreated, initialStep = 0, onBus
   const employeeValidations = useMemo(
     () => [
       getPersonalInformationValidationSchema({
-        // Staff Directory accepts an optional photo; onboarding owns its separate upload guard.
         requirePhoto: false,
         requireIdentity: !(editData?.id || initialValues.employeeId),
       }),
@@ -404,41 +383,7 @@ const EmployeeFrom = ({ editData, handleClose, onCreated, initialStep = 0, onBus
   const handleBasicInformation = useCallback(
     async (values: any, formik: any) => {
       if (!values.employeeId) {
-        const body: Record<string, any> = {
-          lastName: values.lastName,
-          firstName: values.firstName,
-          middleName: values.middleName || '',
-          shortName: values.shortName || '',
-          dob: dateConvertor(values.dob.format(dateFormat)),
-          familyCaste: values.familyCast,
-          casteType: values.castType,
-          gender: values.gender,
-          religion: ReligionType[values.religion],
-          maritalStatus: values.maritalStatus,
-          bloodGroup: values.bloodGroup,
-          mobileNo: toRawMobile(values.mobileNo),
-          email: values.email,
-          department: values.department,
-          doj: dateConvertor(values.dateOfJoining.format(dateFormat)),
-          isTeaching: values.employeeGroup === 0,
-          roleId: values.role,
-          address1: values.addressLine1,
-          address2: values.addressLine2,
-          country: { name: values?.country?.name, isoCode: values?.country?.isoCode },
-          state: { name: values?.state?.name, isoCode: values?.state?.isoCode },
-          city: values?.city?.name,
-          pinCode: String(values.pincode),
-          initialWorkShiftAssignment: { workShiftId: values.shift, effectiveFrom: values.shiftEffectiveFrom },
-          adharNo: values.adharNo || '',
-          panNo: (values.panNo || '').toUpperCase(),
-        };
-
-        if (values.secondaryMobileNo) {
-          body.secondaryMobileNo = toRawMobile(values.secondaryMobileNo);
-        }
-        if (values.addressLine3) {
-          body.address3 = values.addressLine3;
-        }
+        const body = buildPersonalInfoCreatePayload(values);
         const formData = new FormData();
         formData.append('Data', JSON.stringify(body));
 
@@ -465,50 +410,7 @@ const EmployeeFrom = ({ editData, handleClose, onCreated, initialStep = 0, onBus
         throw new Error('Staff must be saved before family information can be updated.');
       }
 
-      const res = await updateFamilyInfo({
-        employeeId,
-        body: {
-          id: employeeId,
-          fatherDetails: {
-            name: values.fatherName,
-            occupation: values.fatherOccupation,
-            mobileNo: toRawMobile(values.fatherContactNo) || null,
-            address1: values.fatherAddress1,
-            address2: values.fatherAddress2,
-            address3: values.fatherAddress3,
-            country: { name: values?.fatherCountry?.name, isoCode: values?.fatherCountry?.isoCode },
-            state: { name: values?.fatherState?.name, isoCode: values?.fatherState?.isoCode },
-            city: values?.fatherCity?.name,
-            pincode: String(values.fatherPinCode),
-          },
-          motherDetails: {
-            name: values.motherName,
-            occupation: values.motherOccupation,
-            mobileNo: toRawMobile(values.motherContactNo) || null,
-            address1: values.motherAddress1,
-            address2: values.motherAddress2,
-            address3: values.motherAddress3,
-
-            country: { name: values?.motherCountry?.name, isoCode: values?.motherCountry?.isoCode },
-            state: { name: values?.motherState?.name, isoCode: values?.motherState?.isoCode },
-
-            city: values?.motherCity?.name,
-            pincode: String(values.motherPinCode),
-          },
-          spouseDetails: {
-            name: values.spouseName,
-            occupation: values.spouseOccupation,
-            mobileNo: toRawMobile(values.spouseContactNo) || null,
-            address1: values.spouseAddress1,
-            address2: values.spouseAddress2,
-            address3: values.spouseAddress3,
-            country: { name: values?.spouseCountry?.name, isoCode: values?.spouseCountry?.isoCode },
-            state: { name: values?.spouseState?.name, isoCode: values?.spouseState?.isoCode },
-            city: values?.spouseCity?.name,
-            pincode: String(values.spousePinCode),
-          },
-        },
-      }).unwrap();
+      const res = await updateFamilyInfo(buildFamilyInfoRequest(values, employeeId)).unwrap();
       return res;
     },
     [editData, updateFamilyInfo]
@@ -703,7 +605,6 @@ const EmployeeFrom = ({ editData, handleClose, onCreated, initialStep = 0, onBus
           }
           saveSucceeded = true;
         } else if (activeStep === 5) {
-          // Payroll profile drawers own validation, impact review, and persistence.
           saveSucceeded = true;
         } else if (activeStep === 6) {
           await handleReportingManager(values, formik, values.employeeId);
@@ -727,8 +628,6 @@ const EmployeeFrom = ({ editData, handleClose, onCreated, initialStep = 0, onBus
               prev.includes(activeStep) ? prev : [...prev, activeStep].sort((a, b) => a - b)
             );
           }
-          // Sync formik's initialValues with the saved state so dirty becomes false,
-          // and clear the initialized flag so fresh API data re-populates on next visit.
           formik.resetForm({
             values: {
               ...formik.values,
@@ -961,7 +860,7 @@ const EmployeeFrom = ({ editData, handleClose, onCreated, initialStep = 0, onBus
   );
 };
 
-export default EmployeeFrom;
+export default EmployeeForm;
 
 const FormSlider = ({
   step,
@@ -979,10 +878,8 @@ const FormSlider = ({
   const formikRef = React.useRef(formik);
   formikRef.current = formik;
 
-  // Track which steps have been populated so background refetches don't re-overwrite user edits
   const initializedStepsRef = React.useRef<Record<number, boolean>>({});
 
-  // Expose a reset function so the parent can clear the initialized flag for the current step
   React.useEffect(() => {
     if (resetCurrentStepRef) {
       resetCurrentStepRef.current = () => {
@@ -1068,8 +965,6 @@ const FormSlider = ({
   const activeAccessControl =
     currentAccessControl ?? (!accessControlFetching ? accessControl : undefined);
 
-  // Full boards tree for the current academic year, needed to expand the
-  // BE access-control response when it compresses branches via `hasFull*Access`.
   const {
     data: boardsData,
     currentData: currentBoardsData,
@@ -1170,7 +1065,6 @@ const FormSlider = ({
       });
       initializedStepsRef.current[step] = true;
     } else if (activeAccessControl && step === 7 && allBoardsForYear) {
-      // Need full boards tree to expand BE-compressed `hasFull*Access` branches.
       if (activeAccessControl?.accessibleHierarchy) {
         const data = expandAccessibleHierarchy(activeAccessControl, allBoardsForYear);
         const updatedFields = academicPermissionInitialValues(
@@ -1213,21 +1107,6 @@ const FormSlider = ({
             >
               <Box display="flex" height="100%">
                 <Scrollbar>
-                  {/* {step === 0 && (
-                  <Box display="flex">
-                    <UploadAvatar
-                      maxSize={3145728}
-                      onDrop={async (acceptedFiles: File[]) => {
-                        const value = acceptedFiles[0];
-                        const base64 = await fileToBase64(value);
-                        formik.setFieldValue('photo', base64);
-                      }}
-                      value={formik.values.photo}
-                      error={formik.touched.photo && Boolean(formik.errors.photo)}
-                      sx={{ m: 'initial' }}
-                    />
-                  </Box>
-                )} */}
                   <Box
                     p={2}
                     display={step === 2 || step === 1 || step === 3 ? 'block' : 'flex'}
@@ -1283,7 +1162,6 @@ const FormSlider = ({
                                   onChange={(newValue) =>
                                     formik.setFieldValue(field.name, newValue)
                                   }
-                                  // sx={{ ...(field?.sx || {}) }}
                                   sx={{
                                     ...((field?.sx as any) || {}),
                                   }}
@@ -1376,7 +1254,7 @@ const SyncReduxDirty = ({ formik, dirtyOverride }: { formik: any; dirtyOverride?
           const clean2 = (val2 || '').replace(/[^0-9]/g, '');
 
           if (clean1 !== clean2) {
-            if (!clean2 && clean1.length <= 2) return false; // Default country code
+            if (!clean2 && clean1.length <= 2) return false;
             return true;
           }
           return false;

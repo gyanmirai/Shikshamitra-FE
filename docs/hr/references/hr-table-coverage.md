@@ -3,7 +3,7 @@ module: hr
 domain: reference
 content_type: Reference
 status: active
-updated_on: 2026-12-15
+updated_on: 2026-12-18
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -65,9 +65,10 @@ See [HR testing](../testing.md) for runtime checks.
 | `/hr/leave-policies` | 14 | page |
 | `/hr/payrollPolicies` | 14 | page |
 | `/hr/policies` | 0 | page |
-| `/hr/dashboard` | 11 | page |
+| `/hr/dashboard` | 9 | page |
 | `/hr/hr-notification` | 0 | page |
 | `/hr/performance` | 0 | page |
+| `/hr/professional-management/appraisals` | 19 | page |
 | `/hr/professional-management/cpd-verification` | 16 | page |
 | `/hr/professional-management/cycles` | 0 | redirect |
 | `/hr/professional-management/my-work` | 17 | page |
@@ -77,7 +78,7 @@ See [HR testing](../testing.md) for runtime checks.
 | `/hr/professional-management/pilot-setup` | 16 | page |
 | `/hr/professional-management/reports` | 0 | redirect |
 | `/hr/professional-management/reviews` | 0 | redirect |
-| `/hr/professional-management/school-cpd` | 4 | page |
+| `/hr/professional-management/school-cpd` | 18 | page |
 | `/hr/professional-management/settings` | 0 | redirect |
 | `/hr/professional-management/settings/setup` | 0 | redirect |
 | `/hr/professional-management/setup` | 0 | redirect |
@@ -120,7 +121,8 @@ See [HR testing](../testing.md) for runtime checks.
 | Editable salary components / I-card staff selection | Shared per-column controls remain; existing configuration/selected-card export restrictions remain. |
 | Charts, calendars and official documents | Purpose-specific presentation remains; read-only chart data disclosures use typed shared tables. |
 
-The two raw editing grids are enumerated column-by-column in the capability matrix. They are not silently counted as ordinary sortable record tables. Unreachable demo raw-table owners are: `src/screens/hr/attendance-dashboard/components/AttendanceProblemDetection.tsx`, `src/screens/hr/dashboard/app-new-invoice.tsx`, `src/screens/hr/hr-dashboard/components/HREmployeeDirectory.tsx`. They are not activated. Legacy routes remain explicitly labelled where their data is demonstration-only.
+See the [column matrix](hr-column-capabilities.md) for the two editing grids.
+Only reachable tables count toward coverage.
 
 ## Export ownership and access
 
@@ -144,4 +146,9 @@ I-card staff selection uses `employee-icard-selection-table` with the same exist
 
 ## Acceptance limits
 
-Static route/table/column coverage is separate from functional tests and browser acceptance. The current matrix documents the import-status projection subset blocked by automatic approval review; do not describe it as completed. Exact final test, lint, type, build and browser results must accompany the PR heads. Main-only CI policy is unchanged; absent feature-branch runs do not mean CI passed. Authenticated tenant runtime/deployment identity is not established by synthetic browser tests or by the screenshot alone.
+Staff appraisals apply column criteria to authorized reviews before pagination.
+The breakdown, professional development and competency tables work on complete report data.
+Download CSV exports the full authorized report independently of local filters.
+The import-status projection remains unverified after the earlier approval block.
+Record build, lint, type, test and browser results against the reviewed revisions.
+Verify authenticated flows separately from synthetic tests.

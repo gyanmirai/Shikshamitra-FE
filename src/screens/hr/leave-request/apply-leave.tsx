@@ -36,7 +36,7 @@ import {
   useCancelMyLeaveRequestMutation,
 } from 'src/redux/hr/leaveApi';
 
-import AddLeaveRequest from './leave-requst';
+import AddLeaveRequest from './leave-request-form';
 import LeaveCalender, { LeaveRequestForm } from './leave-calender';
 import {
   getLeaveStatusColor,

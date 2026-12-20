@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { Box } from '@mui/material';
 import { Label } from 'src/components/label';
 import { hrPaths } from 'src/constants/hr-menus';
@@ -47,7 +46,6 @@ const HrAttendanceNotificationScreen = () => {
         columns={[
           { id: 'name', label: 'Name' },
           { id: 'date', filterType: 'date', label: 'Date' },
-          // { id: 'recipient', label: 'Recipient' },
           { id: 'notificationType', label: 'Notification Type' },
           {
             id: 'status',

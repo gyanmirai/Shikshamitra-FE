@@ -33,8 +33,6 @@ export const personalInformationInitialValues = (
   firstName: editData ? editData.firstName : '',
   middleName: editData ? editData.middleName : '',
   shortName: editData ? editData.shortName : '',
-  // employeeStatusType: editData ? editData?.employeeStatusType : EmployeeStatusType.Active,
-  // subject: editData ? editData.subject || [] : [],
   dob: editData ? dayjs(editData.dob, 'YYYY-MM-DD') : null,
   familyCast: editData ? editData.familyCaste : '',
   castType: editData ? editData.casteType : '',

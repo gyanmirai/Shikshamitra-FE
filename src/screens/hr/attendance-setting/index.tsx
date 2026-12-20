@@ -1,7 +1,7 @@
 'use client';
 
 import { Add } from '@mui/icons-material';
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { hrPaths } from 'src/constants/hr-menus';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -27,30 +27,12 @@ const TABS = [
     icon: <Iconify icon="mdi:account-clock-outline" width={20} />,
     component: () => <AttendancePolicyBridge />,
   },
-  // {
-  //   value: 'method',
-  //   label: 'Notification Method',
-  //   icon: <Iconify icon="hugeicons:configuration-02" width={20} />,
-  //   component: () => <NotificationMethod />,
-  // },
-  // {
-  //   value: 'rule',
-  //   label: 'Attendance Rule',
-  //   icon: <Iconify icon="carbon:rule-draft" width={20} />,
-  //   component: (props: any) => <AttendanceRule {...props} />,
-  // },
   {
     value: 'deviceIntegration',
     label: 'Device Integration',
     icon: <Iconify icon="mdi:fingerprint" width={20} />,
     component: () => <DeviceIntegrationBridge />,
   },
-  // {
-  //   value: 'lateArrivalPolicy',
-  //   label: 'Late Arrival Policy',
-  //   icon: <Iconify icon="fluent-mdl2:date-time-mirrored" width={20} />,
-  //   component: () => <LateArrivalPolicy />,
-  // },
 ];
 
 const HrAttendanceSettingScreen = () => {
@@ -121,11 +103,6 @@ const HrAttendanceSettingScreen = () => {
 
   const [isBackClick, setIsBackClick] = useState(false);
 
-  //
-  // const handleClose = () => {
-  //   setEditData(null);
-  //   dialog.onFalse();
-  // };
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <CustomBreadcrumbs
@@ -178,8 +155,6 @@ const HrAttendanceSettingScreen = () => {
             <currentActiveComponent.component
               attendanceRuleDialog={attendanceRuleDialog}
               shiftManagementDialog={shiftManagementDialog}
-              // searchParams={searchParams}
-              // setSearchParams={setSearchParams}
             />
           )}{' '}
         </Box>

@@ -943,7 +943,6 @@ describe('Run Payroll preview feedback', () => {
       if (change === 'month') mocks.query = 'month=2026-09';
       else {
         mocks.state.globalState.currentYear = { id: 'year-2', name: '2027-28' };
-        // The preview hook clears data immediately for a different year.
         mocks.preview = { ...mocks.preview, data: undefined, isCurrent: false };
       }
       ui.rerender(view());

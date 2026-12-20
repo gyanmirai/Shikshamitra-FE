@@ -41,8 +41,7 @@ const baseCalendar: WorkCalendarPolicy = {
   version: 1,
 };
 
-const basePayroll: PayrollPolicy = {
-  id: 'payroll-1',
+const basePayrollPayload = {
   academicYearId: 'year-1',
   workCalendarPolicyId: 'calendar-1',
   name: 'Standard Payroll',
@@ -53,74 +52,40 @@ const basePayroll: PayrollPolicy = {
   manualMonthDays: [],
   saturdayWorkPolicy: 'full-day',
   holidayOverrides: [],
-  version: 1,
-};
+} satisfies CreateUpdatePayrollPolicy;
 
-const basePayrollPayload: CreateUpdatePayrollPolicy = {
+const basePayroll: PayrollPolicy = { ...basePayrollPayload, id: 'payroll-1', version: 1 };
+
+const baseAttendancePayload = {
   academicYearId: 'year-1',
   workCalendarPolicyId: 'calendar-1',
-  name: 'Standard Payroll',
+  name: 'Standard Attendance',
   status: 'active',
   isDefault: true,
-  dayCalculationType: 'working-days',
-  manualDays: null,
-  manualMonthDays: [],
-  saturdayWorkPolicy: 'full-day',
-  holidayOverrides: [],
-};
+  captureMode: 'integrated',
+  fullDayThresholdPercentage: 75,
+  halfDayThresholdPercentage: 50,
+  absentThresholdPercentage: 0,
+  missingPunchBehavior: 'requires_review',
+  manualCorrectionAllowed: true,
+  graceTime: 0,
+  maxLateAllowedPerMonth: 0,
+  penaltyType: 'none',
+  penaltyCountThreshold: 0,
+  penaltyDeductionAmount: null,
+  earlyExitEnabled: false,
+  earlyExitGraceTime: 0,
+  overtimeEnabled: false,
+  overtimeRate: null,
+  minOvertimeMinutes: null,
+  holidayWorkBehavior: 'paid',
+  payrollPreviewEnabled: true,
+} satisfies CreateUpdateAttendancePolicy;
 
 const baseAttendance: AttendancePolicy = {
+  ...baseAttendancePayload,
   id: 'attendance-1',
-  academicYearId: 'year-1',
-  workCalendarPolicyId: 'calendar-1',
-  name: 'Standard Attendance',
-  status: 'active',
-  isDefault: true,
-  captureMode: 'integrated',
-  fullDayThresholdPercentage: 75,
-  halfDayThresholdPercentage: 50,
-  absentThresholdPercentage: 0,
-  missingPunchBehavior: 'requires_review',
-  manualCorrectionAllowed: true,
-  graceTime: 0,
-  maxLateAllowedPerMonth: 0,
-  penaltyType: 'none',
-  penaltyCountThreshold: 0,
-  penaltyDeductionAmount: null,
-  earlyExitEnabled: false,
-  earlyExitGraceTime: 0,
-  overtimeEnabled: false,
-  overtimeRate: null,
-  minOvertimeMinutes: null,
-  holidayWorkBehavior: 'paid',
-  payrollPreviewEnabled: true,
   version: 1,
-};
-
-const baseAttendancePayload: CreateUpdateAttendancePolicy = {
-  academicYearId: 'year-1',
-  workCalendarPolicyId: 'calendar-1',
-  name: 'Standard Attendance',
-  status: 'active',
-  isDefault: true,
-  captureMode: 'integrated',
-  fullDayThresholdPercentage: 75,
-  halfDayThresholdPercentage: 50,
-  absentThresholdPercentage: 0,
-  missingPunchBehavior: 'requires_review',
-  manualCorrectionAllowed: true,
-  graceTime: 0,
-  maxLateAllowedPerMonth: 0,
-  penaltyType: 'none',
-  penaltyCountThreshold: 0,
-  penaltyDeductionAmount: null,
-  earlyExitEnabled: false,
-  earlyExitGraceTime: 0,
-  overtimeEnabled: false,
-  overtimeRate: null,
-  minOvertimeMinutes: null,
-  holidayWorkBehavior: 'paid',
-  payrollPreviewEnabled: true,
 };
 
 describe('hr policy change utilities', () => {
@@ -174,28 +139,9 @@ describe('hr policy change utilities', () => {
   it('detects unchanged attendance payloads with normalized null values', () => {
     expect(
       isAttendancePolicyUnchanged(baseAttendance, {
-        academicYearId: 'year-1',
-        workCalendarPolicyId: 'calendar-1',
-        name: 'Standard Attendance',
-        status: 'active',
-        isDefault: true,
-        captureMode: 'integrated',
-        fullDayThresholdPercentage: 75,
-        halfDayThresholdPercentage: 50,
-        absentThresholdPercentage: 0,
-        missingPunchBehavior: 'requires_review',
-        manualCorrectionAllowed: true,
-        graceTime: 0,
-        maxLateAllowedPerMonth: 0,
-        penaltyType: 'none',
-        penaltyCountThreshold: 0,
-        earlyExitEnabled: false,
-        earlyExitGraceTime: 0,
-        overtimeEnabled: false,
+        ...baseAttendancePayload,
+        penaltyDeductionAmount: undefined,
         overtimeRate: '',
-        minOvertimeMinutes: null,
-        holidayWorkBehavior: 'paid',
-        payrollPreviewEnabled: true,
       })
     ).toBe(true);
 
@@ -215,8 +161,7 @@ describe('hr policy change utilities', () => {
   });
 
   it('detects unchanged attendance payloads with backend advanced rule values', () => {
-    const advancedAttendance: AttendancePolicy = {
-      ...baseAttendance,
+    const rules = {
       penaltyType: 'deduct_half_day',
       penaltyCountThreshold: 2,
       penaltyDeductionAmount: null,
@@ -226,21 +171,12 @@ describe('hr policy change utilities', () => {
       overtimeRate: '1.5x',
       minOvertimeMinutes: 30,
       holidayWorkBehavior: 'ot_payout',
-    };
-
+    } as const;
     expect(
-      isAttendancePolicyUnchanged(advancedAttendance, {
-        ...baseAttendancePayload,
-        penaltyType: 'deduct_half_day',
-        penaltyCountThreshold: 2,
-        penaltyDeductionAmount: null,
-        earlyExitEnabled: true,
-        earlyExitGraceTime: 5,
-        overtimeEnabled: true,
-        overtimeRate: '1.5x',
-        minOvertimeMinutes: 30,
-        holidayWorkBehavior: 'ot_payout',
-      })
+      isAttendancePolicyUnchanged(
+        { ...baseAttendance, ...rules },
+        { ...baseAttendancePayload, ...rules }
+      )
     ).toBe(true);
   });
 

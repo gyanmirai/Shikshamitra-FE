@@ -1,4 +1,3 @@
-// Keep aligned with the backend HrSetupPermissions operator actions.
 export const hrSetupOperatorPermissions = [
   'HR.Employee.EmployeeList.Add',
   'HR.Employee.EmployeeList.Edit',

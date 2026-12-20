@@ -146,8 +146,6 @@ export function useAttendanceImportRowDraft() {
     },
     [change]
   );
-  // Only an explicit post-save refetch can replace the frozen page during saving,
-  // and only after every local change was acknowledged (pending/unmapped rows may remain).
   const receiveSavedRows = useCallback(
     (rows: EditableAttendanceImportRow[], totalCount: number) => {
       change((current) =>

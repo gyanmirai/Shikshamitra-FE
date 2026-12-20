@@ -34,9 +34,10 @@ vi.mock('src/redux/hr/salary-template-api', () => ({
     refetch: mocks.refetch,
   }),
 }));
-vi.mock('src/screens/hr/payroll/setting/earning-component', () => ({
-  EarningComponentForm: () => {
+vi.mock('src/screens/hr/payroll/setting/payroll-component-form', () => ({
+  PayrollComponentForm: ({ kind }: { kind: string }) => {
     const [draft, setDraft] = useState('');
+    if (kind !== 'earning') return null;
     return (
       <input
         aria-label="Earning draft"
@@ -62,9 +63,6 @@ vi.mock('src/screens/hr/payroll/setting/pf', () => ({ PFForm: () => null }));
 vi.mock('src/screens/hr/payroll/setting/esi-policies', () => ({ EsiPolicyEditor: () => null }));
 vi.mock('src/screens/hr/payroll/setting/professional-tax', () => ({
   ProfessionalTaxForm: () => null,
-}));
-vi.mock('src/screens/hr/payroll/setting/deduction-component', () => ({
-  DeductionComponentForm: () => null,
 }));
 vi.mock('src/screens/hr/attendance-setting/shift-management', () => ({
   ShiftManagementForm: () => null,

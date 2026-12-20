@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Box, Tab, Paper } from '@mui/material';
 import { hrPaths } from 'src/constants/hr-menus';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -13,9 +13,6 @@ import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import EmployeeNotificationManagement from './Components/EmployeeNoticationManagement';
 import AttendanceLeaveNotificationManagement from './Components/AttendanceLeaveNotificationManagement';
 
-// ----------------------------------------------------
-// TABS CONFIG
-// ----------------------------------------------------
 const TABS = [
   {
     value: 'employee',
@@ -31,9 +28,6 @@ const TABS = [
   },
 ];
 
-// ----------------------------------------------------
-// MAIN SCREEN
-// ----------------------------------------------------
 const HRNotificationScreen = () => {
   const [searchParams, setSearchParams] = useSearchParam({ tab: 'employee' });
   const dialog = useBoolean(false);
@@ -75,7 +69,6 @@ const HRNotificationScreen = () => {
         />
       )}
 
-      {/* Tabs */}
       <Paper sx={{ flexShrink: 0 }}>
         {!dialog.value && (
           <CustomTabs
@@ -106,7 +99,6 @@ const HRNotificationScreen = () => {
         )}
       </Paper>
 
-      {/* Slider Content */}
       <FormSlider
         steps={TABS}
         isBackClick={isBackClick}

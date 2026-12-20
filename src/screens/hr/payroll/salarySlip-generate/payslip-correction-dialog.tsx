@@ -100,7 +100,6 @@ export default function PayslipCorrectionDialog({
   const baseline = useRef<Values>(empty);
   const focusedSubmit = useRef(0);
   const current = history.currentData?.find((item) => activeStatuses.includes(item.status));
-  // An acknowledged write is usable even if its follow-up history refresh fails.
   const correction = saved && (!current || saved.id === current.id) ? saved : current;
   const form = useFormik<Values>({
     initialValues: empty,
@@ -125,7 +124,6 @@ export default function PayslipCorrectionDialog({
                 [context.parent],
                 correction?.attendance ?? []
               )[0];
-              // Validate the submitted timestamps, including seconds retained on untouched punches.
               return dayjs(punches.timeOut).isAfter(dayjs(punches.timeIn));
             }),
         })
@@ -165,7 +163,6 @@ export default function PayslipCorrectionDialog({
   function accept(result: PayslipCorrection) {
     setSaved(result);
     observed.current = latestHistory.current;
-    // An already-started read cannot replace the calculation or review just acknowledged.
     ignoredReadRequestId.current = latestReadRequestId.current;
     baseline.current = {
       reason: result.reason,

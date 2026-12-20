@@ -226,21 +226,23 @@ vi.mock('src/redux/hr/compensation-revision-api', () => ({
 }));
 
 const theme = createTheme(defaultSettings);
+const renderWithTheme = (ui: React.ReactElement) =>
+  render(ui, {
+    wrapper: ({ children }) => <ThemeProvider theme={theme}>{children}</ThemeProvider>,
+  });
 const formik = {
   values: { quotedMonthlyAmount: null },
   setFieldValue: vi.fn(),
 } as unknown as FormikProps<any>;
 
 const renderBuilder = (props: Partial<React.ComponentProps<typeof SalaryStructureBuilder>> = {}) =>
-  render(
-    <ThemeProvider theme={theme}>
-      <SalaryStructureBuilder
-        formik={formik}
-        employeeId="employee-1"
-        dateOfJoining="2026-11-18"
-        {...props}
-      />
-    </ThemeProvider>
+  renderWithTheme(
+    <SalaryStructureBuilder
+      formik={formik}
+      employeeId="employee-1"
+      dateOfJoining="2026-11-18"
+      {...props}
+    />
   );
 
 function OnboardingBuilder({
@@ -358,10 +360,8 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     const user = userEvent.setup();
     const onSalaryChange = vi.fn();
     const onReadinessChange = vi.fn();
-    render(
-      <ThemeProvider theme={theme}>
-        <OnboardingBuilder onSalaryChange={onSalaryChange} onReadinessChange={onReadinessChange} />
-      </ThemeProvider>
+    renderWithTheme(
+      <OnboardingBuilder onSalaryChange={onSalaryChange} onReadinessChange={onReadinessChange} />
     );
     await user.click(screen.getByLabelText('Monthly cost to school (CTC)'));
     await user.paste('18000');
@@ -417,10 +417,8 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     mocks[flag] = true;
     const onReadinessChange = vi.fn();
     const onSalaryChange = vi.fn();
-    render(
-      <ThemeProvider theme={theme}>
-        <OnboardingBuilder onSalaryChange={onSalaryChange} onReadinessChange={onReadinessChange} />
-      </ThemeProvider>
+    renderWithTheme(
+      <OnboardingBuilder onSalaryChange={onSalaryChange} onReadinessChange={onReadinessChange} />
     );
     await waitFor(() =>
       expect(onReadinessChange).toHaveBeenLastCalledWith(
@@ -435,10 +433,8 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     const user = userEvent.setup();
     const onReadinessChange = vi.fn();
     const onSalaryChange = vi.fn();
-    render(
-      <ThemeProvider theme={theme}>
-        <OnboardingBuilder onSalaryChange={onSalaryChange} onReadinessChange={onReadinessChange} />
-      </ThemeProvider>
+    renderWithTheme(
+      <OnboardingBuilder onSalaryChange={onSalaryChange} onReadinessChange={onReadinessChange} />
     );
     await user.type(screen.getByLabelText('Monthly cost to school (CTC)'), '18000');
     await user.click(screen.getByLabelText('Apply PF'));
@@ -465,11 +461,9 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     const onReadinessChange = vi.fn();
     const onSalaryChange = vi.fn();
     const content = () => (
-      <ThemeProvider theme={theme}>
-        <OnboardingBuilder onSalaryChange={onSalaryChange} onReadinessChange={onReadinessChange} />
-      </ThemeProvider>
+      <OnboardingBuilder onSalaryChange={onSalaryChange} onReadinessChange={onReadinessChange} />
     );
-    const mounted = render(content());
+    const mounted = renderWithTheme(content());
     await user.type(screen.getByLabelText('Monthly cost to school (CTC)'), '18000');
     mocks.pfRuleAvailable = false;
     mounted.rerender(content());
@@ -486,14 +480,12 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     const user = userEvent.setup();
     const onSalaryChange = vi.fn();
     const content = (invalidatePreviewKey = 0) => (
-      <ThemeProvider theme={theme}>
-        <OnboardingBuilder
-          onSalaryChange={onSalaryChange}
-          invalidatePreviewKey={invalidatePreviewKey}
-        />
-      </ThemeProvider>
+      <OnboardingBuilder
+        onSalaryChange={onSalaryChange}
+        invalidatePreviewKey={invalidatePreviewKey}
+      />
     );
-    const mounted = render(content());
+    const mounted = renderWithTheme(content());
     await user.type(screen.getByLabelText('Monthly cost to school (CTC)'), '18000');
     await user.click(screen.getByRole('button', { name: 'Preview salary' }));
     await waitFor(() =>
@@ -515,10 +507,8 @@ describe('SalaryStructureBuilder initialization and activation', () => {
   it('publishes the customization-reason target even after the salary customization section is collapsed', async () => {
     const user = userEvent.setup();
     const onReadinessChange = vi.fn();
-    render(
-      <ThemeProvider theme={theme}>
-        <OnboardingBuilder onSalaryChange={vi.fn()} onReadinessChange={onReadinessChange} />
-      </ThemeProvider>
+    renderWithTheme(
+      <OnboardingBuilder onSalaryChange={vi.fn()} onReadinessChange={onReadinessChange} />
     );
     await user.type(screen.getByLabelText('Monthly cost to school (CTC)'), '18000');
     const customization = screen.getByRole('button', { name: 'Staff-specific customization' });
@@ -538,12 +528,8 @@ describe('SalaryStructureBuilder initialization and activation', () => {
   it('navigates salary sections and refreshes options without discarding salary or statutory drafts', async () => {
     const user = userEvent.setup();
     const onSalaryChange = vi.fn();
-    const content = () => (
-      <ThemeProvider theme={theme}>
-        <OnboardingBuilder onSalaryChange={onSalaryChange} />
-      </ThemeProvider>
-    );
-    const view = render(content());
+    const content = () => <OnboardingBuilder onSalaryChange={onSalaryChange} />;
+    const view = renderWithTheme(content());
     expect(screen.getByText('Enter a monthly amount greater than zero.')).toBeVisible();
     await user.type(screen.getByLabelText('Monthly cost to school (CTC)'), '18000');
     await user.type(screen.getByLabelText('UAN'), '123456789012');
@@ -591,11 +577,7 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     expect(screen.queryByText('No active salary templates')).not.toBeInTheDocument();
     mocks.templatesLoading = false;
     mocks.templatesError = true;
-    const content = () => (
-      <ThemeProvider theme={theme}>
-        <SalaryStructureBuilder formik={formik} employeeId="employee-1" />
-      </ThemeProvider>
-    );
+    const content = () => <SalaryStructureBuilder formik={formik} employeeId="employee-1" />;
     view.rerender(content());
     expect(screen.getByText('Salary templates could not be loaded')).toBeVisible();
     mocks.templateErrorStatus = 403;
@@ -614,11 +596,7 @@ describe('SalaryStructureBuilder initialization and activation', () => {
 
   it('prepares onboarding salary before an employee exists without saving or activating', async () => {
     const onSalaryChange = vi.fn();
-    render(
-      <ThemeProvider theme={theme}>
-        <OnboardingBuilder onSalaryChange={onSalaryChange} />
-      </ThemeProvider>
-    );
+    renderWithTheme(<OnboardingBuilder onSalaryChange={onSalaryChange} />);
     await waitFor(() => expect(screen.getByLabelText('Effective month')).toHaveValue('2026-11'));
     expect(screen.getByLabelText('Effective month')).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Save salary' })).not.toBeInTheDocument();
@@ -659,11 +637,7 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     mocks.pfHandledExternally = true;
     mocks.pfRuleAvailable = false;
     const onSalaryChange = vi.fn();
-    render(
-      <ThemeProvider theme={theme}>
-        <OnboardingBuilder onSalaryChange={onSalaryChange} />
-      </ThemeProvider>
-    );
+    renderWithTheme(<OnboardingBuilder onSalaryChange={onSalaryChange} />);
     expect(screen.getByText(/PF is handled outside ShikshaMitra/)).toBeVisible();
     expect(screen.queryByText('Apply PF')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('PF rule')).not.toBeInTheDocument();
@@ -680,11 +654,7 @@ describe('SalaryStructureBuilder initialization and activation', () => {
 
   it('explains missing employee context once, preserves onboarding choices and retries without saving staff', async () => {
     const onSalaryChange = vi.fn();
-    render(
-      <ThemeProvider theme={theme}>
-        <OnboardingBuilder onSalaryChange={onSalaryChange} />
-      </ThemeProvider>
-    );
+    renderWithTheme(<OnboardingBuilder onSalaryChange={onSalaryChange} />);
     fireEvent.change(screen.getByLabelText('Monthly cost to school (CTC)'), {
       target: { value: '18000' },
     });
@@ -719,11 +689,7 @@ describe('SalaryStructureBuilder initialization and activation', () => {
 
   it('requires the existing explicit PF enrollment choice for onboarding above the threshold', async () => {
     const onSalaryChange = vi.fn();
-    render(
-      <ThemeProvider theme={theme}>
-        <OnboardingBuilder onSalaryChange={onSalaryChange} />
-      </ThemeProvider>
-    );
+    renderWithTheme(<OnboardingBuilder onSalaryChange={onSalaryChange} />);
     await waitFor(() => expect(screen.getByLabelText('Effective month')).toHaveValue('2026-11'));
     fireEvent.click(screen.getByRole('radio', { name: /^Monthly salary/ }));
     fireEvent.change(screen.getByLabelText('Monthly salary'), { target: { value: '50000' } });
@@ -748,11 +714,7 @@ describe('SalaryStructureBuilder initialization and activation', () => {
         .fn()
         .mockRejectedValue({ status: 500, data: { detail: 'Synthetic preview failure' } }),
     });
-    render(
-      <ThemeProvider theme={theme}>
-        <OnboardingBuilder onSalaryChange={onSalaryChange} />
-      </ThemeProvider>
-    );
+    renderWithTheme(<OnboardingBuilder onSalaryChange={onSalaryChange} />);
     await waitFor(() => expect(screen.getByLabelText('Effective month')).toHaveValue('2026-11'));
     fireEvent.change(screen.getByLabelText('Monthly cost to school (CTC)'), {
       target: { value: '18000' },
@@ -1173,11 +1135,7 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     mocks.revisions = [{ ...mocks.revisions[0], quotedMonthlyAmount: 20000 }];
     mocks.revisionsFetching = false;
     const rerender = () =>
-      result.rerender(
-        <ThemeProvider theme={theme}>
-          <SalaryStructureBuilder formik={formik} employeeId="employee-1" />
-        </ThemeProvider>
-      );
+      result.rerender(<SalaryStructureBuilder formik={formik} employeeId="employee-1" />);
     rerender();
     expect(await screen.findByLabelText('Monthly cost to school (CTC)')).toHaveValue('₹ 20,000');
     const user = userEvent.setup();
@@ -1302,11 +1260,9 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     async (failure) => {
       const user = userEvent.setup();
       const editor = () => (
-        <ThemeProvider theme={theme}>
-          <SalaryStructureBuilder formik={formik} employeeId="employee-1" initialMonth="2026-11" />
-        </ThemeProvider>
+        <SalaryStructureBuilder formik={formik} employeeId="employee-1" initialMonth="2026-11" />
       );
-      const view = render(editor());
+      const view = renderWithTheme(editor());
       await user.type(screen.getByLabelText('Monthly cost to school (CTC)'), '10000');
       await user.click(screen.getByRole('button', { name: 'Preview salary' }));
       const save = screen.getByRole('button', { name: 'Save salary' });
@@ -1350,13 +1306,7 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     expect(screen.getByRole('button', { name: 'Save salary' })).toBeEnabled();
     mocks.esiRuleVersionId = 'esi-rule-2';
     view.rerender(
-      <ThemeProvider theme={theme}>
-        <SalaryStructureBuilder
-          formik={formik}
-          employeeId="employee-1"
-          dateOfJoining="2026-11-18"
-        />
-      </ThemeProvider>
+      <SalaryStructureBuilder formik={formik} employeeId="employee-1" dateOfJoining="2026-11-18" />
     );
     expect(screen.getByRole('button', { name: 'Save salary' })).toBeDisabled();
     expect(screen.getByText('Your changes need a new preview.')).toBeVisible();
@@ -1761,10 +1711,6 @@ it('keeps form-shaped loading and removes the routine salary banner', () => {
   expect(screen.getByText('Deductions')).toBeVisible();
   expect(screen.getByRole('button', { name: /^(Preview salary|Refresh preview)$/ })).toBeDisabled();
   mocks.templatesLoading = false;
-  result.rerender(
-    <ThemeProvider theme={theme}>
-      <SalaryStructureBuilder formik={formik} employeeId="employee-1" />
-    </ThemeProvider>
-  );
+  result.rerender(<SalaryStructureBuilder formik={formik} employeeId="employee-1" />);
   expect(screen.queryByText(/Salary saves immediately/)).not.toBeInTheDocument();
 });

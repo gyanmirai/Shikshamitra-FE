@@ -114,7 +114,6 @@ export default function EmployeeSalaryStructureScreen() {
       if (value) next.set(key, value);
       else next.delete(key);
     });
-    // Staff and month are client-side query inputs on this route.
     window.history.replaceState(null, '', hrPaths.payroll.structure + (next.size ? `?${next}` : ''));
   };
   const returnParams = new URLSearchParams(params.toString());

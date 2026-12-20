@@ -70,7 +70,7 @@ import {
   staffDirectoryCacheFreshnessSeconds,
 } from './staff-directory-query';
 
-const EmployeeFrom = dynamic(() => import('./employee-form'), {
+const EmployeeForm = dynamic(() => import('./employee-form'), {
   loading: () => <LoadingScreen />,
 });
 
@@ -534,7 +534,7 @@ const HrEmployee = () => {
             ) : requestedEditId && !formEmployee ? (
               <LoadingScreen />
             ) : (
-              <EmployeeFrom
+              <EmployeeForm
                 key={formEmployee?.id || 'new'}
                 initialStep={requestedEditId && searchParams.step === 'payroll' ? 5 : 0}
                 onBusyChange={setStaffFormBusy}
@@ -742,9 +742,6 @@ const HrEmployee = () => {
               status={editData?.status}
             />
           </CustomDialog>
-          {/* <CustomDialog maxWidth="xl" open={open} handleClose={handleClose} title="Add Employee"> */}
-          {/*  <EmployeeFrom editData={editData} handleClose={handleClose} /> */}
-          {/* </CustomDialog> */}
         </>
       ) : (
         <EmployeeProfile

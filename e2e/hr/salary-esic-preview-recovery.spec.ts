@@ -1,8 +1,19 @@
+import type { Locator } from '@playwright/test';
+
 import { test, expect } from '@playwright/test';
+
+function effectiveDate(dialog: Locator) {
+  return dialog.getByRole('group', { name: 'Changes effective from' });
+}
+
+async function expectOctober(dialog: Locator) {
+  const date = effectiveDate(dialog);
+  await expect(date.getByRole('spinbutton', { name: 'Month' })).toHaveText('October');
+  await expect(date.getByRole('spinbutton', { name: 'Year' })).toHaveText('2026');
+}
 
 const previewClockTime = new Date('2026-10-31T06:00:00Z');
 
-// Real editor, recovery middleware and treatment dialog; all APIs are local synthetic fixtures.
 [
   { width: 1440, height: 900 },
   { width: 768, height: 1024 },
@@ -93,7 +104,10 @@ const previewClockTime = new Date('2026-10-31T06:00:00Z');
     });
     await page.getByRole('button', { name: 'Review ESIC treatment', exact: true }).click();
     await expect(dialog.getByRole('combobox', { name: /^Earning / })).toHaveText(/HRA/);
-    await dialog.getByLabel('Changes effective from').fill('2026-11');
+    await expectOctober(dialog);
+    const month = effectiveDate(dialog).getByRole('spinbutton', { name: 'Month' });
+    await month.press('ArrowUp');
+    await expect(month).toHaveText('November');
     await expect(dialog.getByRole('combobox', { name: /^ESIC wage treatment/ })).toHaveText(
       'Included in ESIC wages'
     );
@@ -106,7 +120,7 @@ const previewClockTime = new Date('2026-10-31T06:00:00Z');
       'ESIC treatment needed: HRA (Oct 2026).'
     );
     await page.getByRole('button', { name: 'Review ESIC treatment', exact: true }).click();
-    await expect(dialog.getByLabel('Changes effective from')).toHaveValue('2026-10');
+    await expectOctober(dialog);
     await classify();
     await expect(page.getByRole('button', { name: 'Create Template', exact: true })).toBeDisabled();
     await page.getByRole('button', { name: 'Refresh preview', exact: true }).click();
@@ -168,7 +182,7 @@ const previewClockTime = new Date('2026-10-31T06:00:00Z');
     await expect(page.getByRole('button', { name: 'Create Template', exact: true })).toBeDisabled();
     await page.getByRole('button', { name: 'Review ESIC treatment', exact: true }).click();
     const treatment = page.getByRole('dialog', { name: 'ESIC wage treatment', exact: true });
-    await expect(treatment.getByLabel('Changes effective from')).toHaveValue('2026-10');
+    await expectOctober(treatment);
     await treatment.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Template name' })).toHaveValue(
       'Retained synthetic salary'

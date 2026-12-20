@@ -45,11 +45,8 @@ export const hrRecoveryMiddleware: Middleware = (store) => {
     if (failure && endpoint === 'confirmAttendance') {
       const status = Number(event.payload?.status);
       const { errorCode } = parseApiProblemDetail(event.payload);
-      // The preview displays confirmation failures without covering the operator's review.
       if (status !== 401 && (status !== 403 || attendanceImportNeedsNewPreview(errorCode))) return result;
     }
-    // Only this explicitly owned, read-only calculation's known business failures are local.
-    // Additional field validation, access, transport and unrelated failures retain global recovery.
     if (inlineOwned && endpoint === 'previewSalaryTemplate' && failure?.kind === 'salaryPreview' &&
       failure.fields.length === 0 && [400, 422].includes(Number(event.payload?.status))) return result;
     emitHrRecovery({

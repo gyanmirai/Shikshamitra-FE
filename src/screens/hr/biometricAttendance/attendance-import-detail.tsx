@@ -68,7 +68,6 @@ const segmentBtnBase = {
   transition: 'all 0.2s',
 };
 
-// ─── Preview table columns (defined outside component to be stable refs) ───────
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports
 const PREVIEW_COLUMNS: import('src/components/customizabaleTable/types').IColumn[] = [
@@ -158,7 +157,6 @@ const PREVIEW_COLUMNS: import('src/components/customizabaleTable/types').IColumn
 
 const ImportDetailSkeleton = () => (
   <Box>
-    {/* Summary Card Skeleton */}
     <Paper
       variant="outlined"
       sx={{
@@ -167,7 +165,6 @@ const ImportDetailSkeleton = () => (
         overflow: 'hidden',
       }}
     >
-      {/* Header */}
       <Box
         sx={{
           p: 1.5,
@@ -201,22 +198,18 @@ const ImportDetailSkeleton = () => (
       </CardContent>
     </Paper>
 
-    {/* Table Header Skeleton */}
     <Stack direction="row" alignItems="center" justifyContent="space-between" mb={1}>
       <Skeleton variant="text" width={140} height={28} />
       <Skeleton variant="rounded" width={90} height={32} />
     </Stack>
 
-    {/* Status summary skeleton */}
     <Stack direction="row" spacing={2} mb={1}>
       {Array.from({ length: 4 }).map((_, i) => (
         <Skeleton key={i} variant="text" width={80} height={18} />
       ))}
     </Stack>
 
-    {/* Table skeleton */}
     <Paper variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }}>
-      {/* Table head */}
       <Box
         sx={{
           display: 'grid',
@@ -233,7 +226,6 @@ const ImportDetailSkeleton = () => (
           <Skeleton key={i} variant="text" width="70%" height={18} />
         ))}
       </Box>
-      {/* Table rows */}
       {Array.from({ length: 6 }).map((_row, i) => (
         <Box
           key={i}
@@ -305,7 +297,6 @@ export const AttendanceImportDetail = ({
     popupConfig: { error: false },
   });
 
-  // API call 2: fetch detail by id
   const { data: detail, isLoading: detailLoading } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetAttendanceImportByIdQuery,
@@ -320,7 +311,6 @@ export const AttendanceImportDetail = ({
   const isReadOnly =
     !canEdit || isPayrollLocked || status !== AttendanceImportBatchStatus.Confirmed;
 
-  // API call 3: fetch employee rows for this import
   const {
     data: rowsData,
     isLoading: rowsLoading,
@@ -399,7 +389,7 @@ export const AttendanceImportDetail = ({
       try {
         refreshed = await refetchImportRows?.();
       } catch {
-        // The write succeeded. Keep its acknowledged values if the read fails.
+        // Keep the acknowledged write if the refresh fails.
       }
       if (refreshed?.isError || refreshed?.error || !refreshed?.data?.items) {
         shikshaMitraToast.warning({
@@ -428,7 +418,6 @@ export const AttendanceImportDetail = ({
     }
   };
 
-  // Attendance column — defined here so updateRow closure is fresh
   const attendanceColumn = useMemo(
     () => ({
       id: 'attendanceStatus',
@@ -734,7 +723,6 @@ export const AttendanceImportDetail = ({
         <ImportDetailSkeleton />
       ) : detail ? (
         <>
-          {/* Summary Card */}
           <Paper
             variant="outlined"
             sx={{
@@ -867,7 +855,6 @@ export const AttendanceImportDetail = ({
             </Collapse>
           </Paper>
 
-          {/* Row Preview Table — API call 3 */}
           <Box display="flex" alignItems="center" justifyContent="space-between" mb={1}>
             <Typography variant="h6">Staff Rows</Typography>
             {!isReadOnly && (

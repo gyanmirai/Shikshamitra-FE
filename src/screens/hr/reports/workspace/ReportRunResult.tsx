@@ -3,8 +3,12 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'src/routes/hooks';
 import { hrReportPaths } from 'src/constants/hr-report-paths';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
-import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import { Box, Chip, Alert, Stack, Button, Typography, LinearProgress } from '@mui/material';
+import {
+  isReportPending,
+  useHrTableExport,
+  reportPollInterval,
+} from 'src/screens/hr/hooks/use-hr-table-export';
 import {
   useGetReportingRunQuery,
   useGetReportingRowsQuery,
@@ -37,7 +41,7 @@ export function ReportRunResult({ id }: { id: string }) {
     data: run,
     error: loadError,
     isLoading,
-  } = useGetReportingRunQuery(id, { pollingInterval: poll ? 2000 : 0 });
+  } = useGetReportingRunQuery(id, { pollingInterval: poll ? reportPollInterval : 0 });
   const {
     currentData: page,
     isFetching,
@@ -51,11 +55,7 @@ export function ReportRunResult({ id }: { id: string }) {
   const [retry, retryState] = useRetryReportingRunMutation();
   useEffect(() => {
     if (run)
-      setPoll(
-        ['Queued', 'Running'].includes(run.status) ||
-          run.excelStatus === 'Queued' ||
-          run.pdfStatus === 'Queued'
-      );
+      setPoll(isReportPending(run) || run.excelStatus === 'Queued' || run.pdfStatus === 'Queued');
   }, [run]);
   if (loadError) return <Alert severity="error">{reportError(loadError)}</Alert>;
   if (isLoading || !run) return <LinearProgress aria-label="Loading generated report" />;
@@ -87,7 +87,7 @@ export function ReportRunResult({ id }: { id: string }) {
           period.
         </HrNotice>
       )}
-      {['Queued', 'Running'].includes(run.status) && (
+      {isReportPending(run) && (
         <>
           <LinearProgress aria-label="Report generation in progress" />
           <Typography variant="body2" role="status">
