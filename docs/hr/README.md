@@ -11,7 +11,7 @@ audience: humans-and-agents
 # Understand HR frontend integration
 
 TL;DR: Start with the route and permission, then trace the screen to its RTK Query client.
-[Backend HR](../../../Shikshamitra-BE/docs/modules/hr/README.md) owns product rules, authorization and API contracts.
+[Backend HR](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/README.md) owns product rules, authorization and API contracts.
 
 ## Read order
 
