@@ -35,8 +35,8 @@ describe('attendance import row save utils', () => {
     ...overrides,
   });
 
-  it('uses current saved legacy punches for classification after another editor changes the logged punches', () => {
-    const currentIn = '2026-04-11T08:22:43.123456+05:30';
+  it('keeps current saved legacy punches across the UTC date boundary when changing classification', () => {
+    const currentIn = '2026-04-10T20:22:43.123456+00:00';
     const row = toEditableImportRow(buildRow({
       hasSavedAttendance: true,
       savedAttendanceStatus: 'Present',
@@ -46,13 +46,39 @@ describe('attendance import row save utils', () => {
       timeOut: '17:30',
     }));
 
-    expect(importPunchClock(row.timeIn)).toBe('08:22:43.123456');
+    expect(importPunchClock(row.timeIn)).toBe('20:22:43.123456');
     expect(row.timeOut).toBe('');
     const [entry] = buildAttendanceImportRowsSaveEntries([{
       ...row, attendanceStatus: IMPORT_ROW_STATUS.HalfDay,
     }]);
-    expect(entry).toMatchObject({ inTime: currentIn, statusWire: 'HalfDay' });
-    expect(entry.outTime).toBeUndefined();
+    expect(entry).toMatchObject({
+      statusWire: 'HalfDay',
+      inPunchEdit: { operation: 'keep' },
+      outPunchEdit: { operation: 'keep' },
+    });
+    expect(entry).not.toHaveProperty('inTime');
+    expect(entry).not.toHaveProperty('outTime');
+  });
+
+  it.each([
+    ['17:30', { operation: 'replace', value: '17:30' }],
+    ['', { operation: 'clear' }],
+  ])('edits only the changed side (%s) when the other punch was saved on the prior UTC date', (timeOut, outPunchEdit) => {
+    const row = toEditableImportRow(buildRow({
+      hasSavedAttendance: true,
+      savedAttendanceStatus: 'Present',
+      savedAttendanceTimeIn: '2026-04-10T20:22:43.123456+00:00',
+      savedAttendanceTimeOut: '2026-04-11T10:00:00+00:00',
+    }));
+    const [entry] = buildAttendanceImportRowsSaveEntries([{ ...row, timeOut }]);
+
+    expect(entry).toMatchObject({
+      statusWire: 'Present',
+      inPunchEdit: { operation: 'keep' },
+      outPunchEdit,
+    });
+    expect(entry).not.toHaveProperty('inTime');
+    expect(entry).not.toHaveProperty('outTime');
   });
 
   it('uses live canonical clock evidence and leaves a cleared protected side empty', () => {
@@ -76,7 +102,7 @@ describe('attendance import row save utils', () => {
     });
   });
 
-  it('omits historical punches from an ordinary status-only classification', () => {
+  it('clears both saved punches in an ordinary status-only classification', () => {
     const row = toEditableImportRow(buildRow({
       hasSavedAttendance: true,
       savedAttendanceStatus: 'Present',
@@ -88,9 +114,13 @@ describe('attendance import row save utils', () => {
     const [entry] = buildAttendanceImportRowsSaveEntries([{
       ...row, attendanceStatus: IMPORT_ROW_STATUS.Absent,
     }]);
-    expect(entry.statusWire).toBe('Absent');
-    expect(entry.inTime).toBeUndefined();
-    expect(entry.outTime).toBeUndefined();
+    expect(entry).toMatchObject({
+      statusWire: 'Absent',
+      inPunchEdit: { operation: 'clear' },
+      outPunchEdit: { operation: 'clear' },
+    });
+    expect(entry).not.toHaveProperty('inTime');
+    expect(entry).not.toHaveProperty('outTime');
   });
 
   it('maps backend status codes and text to editable UI statuses', () => {

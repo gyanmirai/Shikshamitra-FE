@@ -93,9 +93,7 @@ export const buildAttendanceImportRowsSaveEntries = (
     if (!statusWire || !row.employeeId || row.canEditAttendance === false) return;
 
     const statusChanged = !row.hasSavedAttendance || row.attendanceStatus !== mapImportRowStatusToUi(null, row.savedAttendanceStatus);
-    const punchesChanged = (row.timeIn || '') !== (row.savedTimeIn || '') ||
-      (row.timeOut || '') !== (row.savedTimeOut || '');
-    if (row.requiresExplicitPunchEdit || (!statusChanged && !punchesChanged)) {
+    if (row.requiresExplicitPunchEdit || row.hasSavedAttendance) {
       const side = (value: string, original?: string): AttendanceImportRowsSaveEntry['inPunchEdit'] => {
         if ((value || '') === (original || '')) return { operation: 'keep' };
         return value ? { operation: 'replace', value } : { operation: 'clear' };
