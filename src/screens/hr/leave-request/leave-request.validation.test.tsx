@@ -48,6 +48,10 @@ vi.mock('src/redux/hr/hr-policy-api', () => ({
     },
 }));
 vi.mock('src/redux/hr/leaveApi', () => ({
+  useGetLeaveHalfDayCapabilityQuery: () => ({ currentData: { shiftRelativeHalfDayWritesEnabled: false } }),
+  useGetLeaveHalfDayPreviewQuery: () => ({}),
+  useGetLeaveApprovalHalfDayPreviewQuery: () => ({}),
+  useGetLeaveRequestByIdQuery: () => ({}),
   useGetSelfLeaveBalanceQuery: ({ academicYearId }: { academicYearId: string }) =>
     academicYearId === 'year-2'
       ? { data: mocks.balance, isFetching: false, isError: true, error: { status: 503 } }

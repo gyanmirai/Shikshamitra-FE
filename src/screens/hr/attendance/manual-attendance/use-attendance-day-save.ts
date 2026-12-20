@@ -3,6 +3,7 @@ import type { Dayjs } from 'dayjs';
 import { useRef, useState } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useSaveDayAttendanceMutation } from 'src/redux/hr/attendanceApi';
 
 import { buildManualAttendanceSaveEntries } from './status-mapper';
@@ -14,6 +15,7 @@ type SaveDayOptions = {
   rows: ManualAttendanceSaveRow[];
   reload: () => Promise<ManualAttendanceApiDayResponse>;
   apply: (day: ManualAttendanceApiDayResponse) => void;
+  refreshDraft: () => Promise<void>;
 };
 
 export function useAttendanceDaySave() {
@@ -25,7 +27,7 @@ export function useAttendanceDaySave() {
   const [isUpdating, setUpdating] = useState(false);
   const pending = useRef(false);
 
-  const saveDay = async ({ date, rows, reload, apply }: SaveDayOptions): Promise<boolean> => {
+  const saveDay = async ({ date, rows, reload, apply, refreshDraft }: SaveDayOptions): Promise<boolean> => {
     if (pending.current) return false;
     const entries = buildManualAttendanceSaveEntries(rows);
     pending.current = true;
@@ -34,7 +36,21 @@ export function useAttendanceDaySave() {
       if (entries.length) {
         try {
           await write({ attendanceDate: date.format('YYYY-MM-DD'), entries }).unwrap();
-        } catch {
+        } catch (error) {
+          const { errorCode } = parseApiProblemDetail(error);
+          if (errorCode === 'HR:Attendance:TakeAttendanceEditorRefreshRequired') {
+            try {
+              await refreshDraft();
+              shikshaMitraToast.warning({
+                message: 'Attendance changed while you were editing. Review your draft against the refreshed day before saving.',
+              });
+            } catch {
+              shikshaMitraToast.error({
+                message: 'The day could not be refreshed. Your draft is still open.',
+              });
+            }
+            return false;
+          }
           shikshaMitraToast.error({
             message: 'Attendance could not be confirmed. Check your changes before trying again.',
           });

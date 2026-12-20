@@ -1,5 +1,7 @@
 import type { Dayjs } from 'dayjs';
+import type { FormikProps } from 'formik';
 import type { RootState } from 'src/redux/store';
+import type { LeaveShiftHalf } from 'src/redux/hr/leaveApi';
 import type { FileData } from 'src/components/custom-upload';
 
 import dayjs from 'dayjs';
@@ -17,7 +19,9 @@ import {
   useGetMyLeaveBalanceQuery,
   useGetSelfLeaveBalanceQuery,
   useCreateLeaveRequestMutation,
+  useGetLeaveHalfDayPreviewQuery,
   useCreateMyLeaveRequestMutation,
+  useGetLeaveHalfDayCapabilityQuery,
 } from 'src/redux/hr/leaveApi';
 
 import {
@@ -59,6 +63,7 @@ export type AddLeaveRequestProps = {
 
 interface FormValues extends LeaveRequestFormValuesForPayload {
   halfDaySession: HalfDayLeaveSession | null;
+  shiftHalf: LeaveShiftHalf | null;
   docs: File | FileData | undefined;
 }
 
@@ -118,7 +123,7 @@ export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveReques
   );
   const shouldUseAdminSelectionRules = isAdminUser && !isSelfMode;
 
-  const form = useFormik<FormValues>({
+  const form: FormikProps<FormValues> = useFormik<FormValues>({
     enableReinitialize: true,
     initialValues: {
       employee: shouldUseAdminSelectionRules ? null : SELF_OPTION,
@@ -128,6 +133,7 @@ export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveReques
       endDate: null,
       halfDay: false,
       halfDaySession: null,
+      shiftHalf: null,
       docs: undefined,
     },
     validationSchema: Yup.object().shape({
@@ -196,8 +202,13 @@ export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveReques
                 HALF_DAY_SESSION_OPTIONS.map(({ id }) => id),
                 'Select a half-day session.'
               )
-              .required('Select a half-day session.'),
+              .test('legacy-half-required', 'Select a half-day session.', (value) => shiftRelativeEnabled || value != null),
         }),
+      shiftHalf: Yup.string().nullable().oneOf(['first', 'second', null]).test(
+        'shift-half-required',
+        'Select a half of the shift.',
+        (value, context) => !context.parent.halfDay || !shiftRelativeEnabled || value != null
+      ),
       paidType: Yup.string().required('Paid type is required'),
       reason: Yup.string()
         .trim()
@@ -244,11 +255,32 @@ export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveReques
         report('paidType', 'Selected paid type is not available for the effective leave policy.');
         return;
       }
+      if (formValues.halfDay && (halfDayCapability.isFetching || halfDayCapability.isError)) {
+        report('shiftHalf', 'Leave settings are unavailable. Refresh the settings and try again.');
+        return;
+      }
+      if (formValues.halfDay && shiftRelativeEnabled && (!halfDayPreview || shiftPreviewQuery.isFetching || shiftPreviewQuery.isError)) {
+        report('shiftHalf', 'Review the shift hours before submitting.');
+        return;
+      }
       const result = await addLeave({
         academicYearId: resolvedAcademicYearId,
-        body: buildCreateLeaveRequestFormData(formValues),
+        body: buildCreateLeaveRequestFormData(
+          formValues,
+          formValues.halfDay && shiftRelativeEnabled ? halfDayPreview : undefined,
+          formValues.halfDay && shiftRelativeEnabled && !isSelfMode ? effectivePreviewEmployeeId : undefined
+        ),
       });
       if (result?.error) {
+        const { errorCode } = parseApiProblemDetail(result.error);
+        if (errorCode === 'HR:Leave:HalfDayPreviewStale') {
+          await shiftPreviewQuery.refetch();
+          report('shiftHalf', 'The shift hours changed. Review the refreshed hours and submit again.');
+          return;
+        }
+        if (errorCode === 'HR:Leave:HalfDayClientRefreshRequired' || errorCode === 'HR:Leave:HalfDayWritesDisabled') {
+          await halfDayCapability.refetch();
+        }
         assignLeaveError(result.error, leaveNoticePeriodMessage, report);
         return;
       }
@@ -302,6 +334,26 @@ export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveReques
     values.startDate?.isValid?.() && values.startDate
       ? values.startDate.format('YYYY-MM-DD')
       : dayjs().format('YYYY-MM-DD');
+  const capabilityTarget = { selfService: isSelfMode, employeeId: effectivePreviewEmployeeId };
+  const halfDayCapability = useGetLeaveHalfDayCapabilityQuery(capabilityTarget, {
+    skip: !values.halfDay || (!isSelfMode && !effectivePreviewEmployeeId),
+    refetchOnMountOrArgChange: true,
+  });
+  const shiftRelativeEnabled = halfDayCapability.currentData?.shiftRelativeHalfDayWritesEnabled === true;
+  const shiftPreviewQuery = useGetLeaveHalfDayPreviewQuery(
+    {
+      ...capabilityTarget,
+      academicYearId: catalogAcademicYearId ?? '',
+      date: effectivePreviewDate,
+      shiftHalf: values.shiftHalf ?? 'first',
+    },
+    {
+      skip: !values.halfDay || !shiftRelativeEnabled || !values.shiftHalf ||
+        !values.startDate?.isValid() || !catalogAcademicYearId,
+      refetchOnMountOrArgChange: true,
+    }
+  );
+  const halfDayPreview = shiftPreviewQuery.currentData;
   const skipPolicy = !catalogAcademicYearId || !effectivePreviewEmployeeId;
   const {
     currentData: effectivePolicyPreview,
@@ -450,6 +502,10 @@ export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveReques
     leaveNoticePeriodMessage,
     requestedUnits,
     leaveBalanceWarning,
+    halfDayCapability,
+    shiftRelativeEnabled,
+    shiftPreviewQuery,
+    halfDayPreview,
     isLeaveRequestSubmitting: isSubmitting || isLoading,
   };
 }

@@ -16,6 +16,23 @@ export const IMPORT_ROW_STATUS = {
 
 export type EditableAttendanceImportRow = AttendanceImportRow & {
   attendanceStatus: ImportRowStatusType;
+  savedTimeIn?: string;
+  savedTimeOut?: string;
+};
+
+export const toEditableImportRow = (row: AttendanceImportRow): EditableAttendanceImportRow => {
+  const timeIn = row.schoolLocalTimeIn ?? row.timeIn ?? '';
+  const timeOut = row.schoolLocalTimeOut ?? row.timeOut ?? '';
+  return {
+    ...row,
+    timeIn,
+    timeOut,
+    savedTimeIn: timeIn,
+    savedTimeOut: timeOut,
+    attendanceStatus: row.requiresExplicitPunchEdit && row.hasSavedAttendance
+      ? mapImportRowStatusToUi(null, row.savedAttendanceStatus)
+      : mapImportRowStatusToUi(row.statusCode, row.status),
+  };
 };
 
 export const isValidAttendanceImportTime = (value?: string | null): boolean =>
@@ -70,7 +87,28 @@ export const buildAttendanceImportRowsSaveEntries = (
 
   rows.forEach((row) => {
     const statusWire = mapImportRowStatusToWire(row.attendanceStatus);
-    if (!statusWire || !row.employeeId) return;
+    if (!statusWire || !row.employeeId || row.canEditAttendance === false) return;
+
+    if (row.requiresExplicitPunchEdit) {
+      const side = (value: string, original?: string): AttendanceImportRowsSaveEntry['inPunchEdit'] => {
+        if ((value || '') === (original || '')) return { operation: 'keep' };
+        return value ? { operation: 'replace', value } : { operation: 'clear' };
+      };
+      const statusChanged = !row.hasSavedAttendance || row.attendanceStatus !== mapImportRowStatusToUi(null, row.savedAttendanceStatus);
+      const clearBoth = statusChanged && row.attendanceStatus === IMPORT_ROW_STATUS.Absent && !row.timeIn && !row.timeOut;
+      const inPunchEdit = clearBoth ? { operation: 'clear' as const } : side(row.timeIn, row.savedTimeIn);
+      const outPunchEdit = clearBoth ? { operation: 'clear' as const } : side(row.timeOut, row.savedTimeOut);
+      entries.push({
+        rowId: row.id,
+        employeeId: row.employeeId,
+        attendanceDate: row.attendanceDate,
+        ...(statusChanged || inPunchEdit?.operation !== 'keep' || outPunchEdit?.operation !== 'keep' ? { statusWire } : {}),
+        inPunchEdit,
+        outPunchEdit,
+        remarks: row.remarks ?? '',
+      });
+      return;
+    }
 
     entries.push({
       rowId: row.id,

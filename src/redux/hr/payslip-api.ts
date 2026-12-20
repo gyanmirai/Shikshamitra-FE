@@ -77,6 +77,23 @@ export type PayslipCorrectionAttendance = {
   status: 0 | 1 | 2;
   timeIn: string | null;
   timeOut: string | null;
+  recordPresent?: boolean | null;
+  schoolLocalTimeIn?: string | null;
+  schoolLocalTimeOut?: string | null;
+  requiresExplicitPunchEdit?: boolean;
+  attendanceReadOnly?: boolean;
+  canRestoreOriginalPunches?: boolean;
+  hasApprovedHalfDay?: boolean;
+  canEditPunches?: boolean;
+};
+export type PayslipPunchOperation = 'keep' | 'clear' | 'replace' | 'restoreOriginal';
+type PayslipPunchEdit = { operation: PayslipPunchOperation; value?: string };
+export type PayslipAttendanceEdit = {
+  date: string;
+  status: PayslipCorrectionAttendance['status'];
+  recordPresent: boolean;
+  inPunchEdit: PayslipPunchEdit;
+  outPunchEdit: PayslipPunchEdit;
 };
 export type PayslipCorrection = {
   id: string;
@@ -86,6 +103,7 @@ export type PayslipCorrection = {
   status: 'DRAFT' | 'CALCULATED' | 'REVIEWED' | 'APPLIED' | 'CANCELLED';
   concurrencyStamp: string;
   attendance: PayslipCorrectionAttendance[];
+  attendanceEvidenceVersion?: number | null;
   originalEarnings: number;
   originalDeductions: number;
   originalNetPay: number;
@@ -136,7 +154,7 @@ export const payslipApi = api.injectEndpoints({
     }),
     calculatePayslipCorrection: builder.mutation<
       PayslipCorrection,
-      CorrectionAction & { attendance: PayslipCorrectionAttendance[] }
+      CorrectionAction & ({ attendance: PayslipCorrectionAttendance[] } | { attendanceEdits: PayslipAttendanceEdit[] })
     >({
       query: ({ id, ...body }) => ({
         url: `/payroll/payslip-corrections/${id}/calculate`,

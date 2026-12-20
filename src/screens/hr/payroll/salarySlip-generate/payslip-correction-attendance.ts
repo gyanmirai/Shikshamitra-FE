@@ -1,4 +1,4 @@
-import type { PayslipCorrectionAttendance } from 'src/redux/hr/payslip-api';
+import type { PayslipAttendanceEdit, PayslipPunchOperation, PayslipCorrectionAttendance } from 'src/redux/hr/payslip-api';
 
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -8,12 +8,36 @@ dayjs.extend(utc);
 export type CorrectionAttendanceDraft = Omit<PayslipCorrectionAttendance, 'timeIn' | 'timeOut'> & {
   timeIn: string;
   timeOut: string;
+  inOperation?: PayslipPunchOperation;
+  outOperation?: PayslipPunchOperation;
 };
 
 const clock = (value: string | null) => value ? dayjs(value).utc().format('HH:mm') : '';
 
 export function correctionAttendanceDraft(records: PayslipCorrectionAttendance[]): CorrectionAttendanceDraft[] {
-  return records.map((record) => ({ ...record, timeIn: clock(record.timeIn), timeOut: clock(record.timeOut) }));
+  return records.filter((record) => record.recordPresent !== false || record.hasApprovedHalfDay)
+    .map((record) => ({ ...record, timeIn: record.schoolLocalTimeIn ?? clock(record.timeIn), timeOut: record.schoolLocalTimeOut ?? clock(record.timeOut) }));
+}
+
+export function frozenCorrectionAttendanceEdits(
+  drafts: CorrectionAttendanceDraft[], recorded: PayslipCorrectionAttendance[]
+): PayslipAttendanceEdit[] {
+  const original = new Map(recorded.map((record) => [record.date, record]));
+  return drafts.flatMap((draft) => {
+    if (draft.attendanceReadOnly) return [];
+    const saved = original.get(draft.date);
+    const inOperation = draft.inOperation ?? 'keep';
+    const outOperation = draft.outOperation ?? 'keep';
+    if (saved?.recordPresent && draft.status === saved.status && inOperation === 'keep' && outOperation === 'keep')
+      return [];
+    return [{
+      date: draft.date,
+      status: draft.status,
+      recordPresent: true,
+      inPunchEdit: { operation: inOperation, ...(inOperation === 'replace' && { value: draft.timeIn.trim() }) },
+      outPunchEdit: { operation: outOperation, ...(outOperation === 'replace' && { value: draft.timeOut.trim() }) },
+    }];
+  });
 }
 
 export function correctionAttendancePayload(drafts: CorrectionAttendanceDraft[], recorded: PayslipCorrectionAttendance[]): PayslipCorrectionAttendance[] {

@@ -1,11 +1,15 @@
 import { safeHrText } from '../recovery/hr-failure';
 
+import type { PunchOperation } from './attendance-register-model';
+
 export type AttendanceDraft = {
   status: string;
   inTime: string;
   outTime: string;
   remarks: string;
   reason: string;
+  inPunchOperation?: PunchOperation;
+  outPunchOperation?: PunchOperation;
 };
 
 export type AttendanceDraftErrors = {
@@ -18,6 +22,7 @@ export type AttendanceDraftErrors = {
 type AttendanceCaptureRow = {
   captureMode?: 'manual_status' | 'manual_with_time' | 'integrated';
   canEdit: boolean;
+  requiresExplicitPunchEdit?: boolean;
 };
 
 export const usesAttendanceAdjustmentTimes = (rows: AttendanceCaptureRow[]) =>
@@ -32,6 +37,8 @@ export const getAttendanceAdjustmentTimes = (
     : { inTime: '', outTime: '' };
 
 const isClockTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+const isExactPunchTime = (value: string) =>
+  /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?$/.test(value);
 
 export const validateAttendanceDraft = (
   draft: AttendanceDraft,
@@ -41,6 +48,13 @@ export const validateAttendanceDraft = (
   if (draft.remarks.length > 500) errors.remarks = 'Keep remarks to 500 characters or fewer.';
   if (draft.reason.length > 500) errors.reason = 'Keep the reason to 500 characters or fewer.';
   if (!usesAttendanceAdjustmentTimes(rows)) return errors;
+  if (rows.some((row) => row.requiresExplicitPunchEdit)) {
+    if (draft.inPunchOperation === 'replace' && !isExactPunchTime(draft.inTime.trim()))
+      errors.inTime = 'Enter a valid school-local clock time.';
+    if (draft.outPunchOperation === 'replace' && !isExactPunchTime(draft.outTime.trim()))
+      errors.outTime = 'Enter a valid school-local clock time.';
+    return errors;
+  }
 
   const inTime = draft.inTime.trim();
   const outTime = draft.outTime.trim();
@@ -75,6 +89,7 @@ type AttendanceAdjustmentResult = {
     attendanceDate?: string | null;
     updated?: boolean;
     reason?: string | null;
+    reasonCode?: string | null;
   }[];
 };
 

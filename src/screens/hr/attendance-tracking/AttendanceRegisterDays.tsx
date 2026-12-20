@@ -16,11 +16,30 @@ import {
   getDayLockLabel,
   normalizeStatus,
   getDayIdentifier,
+  formatRegisterDuration,
   type AttendanceRegisterRow,
   type GroupedAttendanceRegisterRow,
 } from './attendance-register-model';
 
 const REGISTER_DAY_TABLE_MIN_WIDTH = 1120;
+
+const timingMessages: Partial<Record<string, string>> = {
+  approvedFullDayLeave: 'Approved full-day leave',
+  noScheduledWork: 'No scheduled work',
+  legacyHalfDayUnresolved: 'Approved half-day has no recorded hours',
+  shiftLeaveConflict: 'Current shift differs from approved leave hours',
+  shiftUnavailable: 'No usable shift for this date',
+  calendarUnavailable: 'Work calendar unavailable',
+  attendancePolicyUnavailable: 'Attendance policy unavailable',
+  attendanceTimeZoneConflict: 'Saved punch and leave time zones differ',
+  attendanceTimeZoneUnavailable: 'Required time zone unavailable',
+  punchInvalid: 'Invalid punch evidence',
+  scheduledClockUnavailable: 'Scheduled hours are ambiguous in the saved time zone',
+  statusOnlyTimingUnavailable: 'Status-only attendance',
+  canonicalPunchEvidenceUnavailable: 'School-local punch evidence unavailable',
+  punchMissing: 'No punches recorded',
+  punchIncomplete: 'One punch is missing',
+};
 
 type Props = {
   group: GroupedAttendanceRegisterRow;
@@ -112,7 +131,7 @@ export function AttendanceRegisterDays({
       filterType: 'string',
       isSort: true,
       isFilter: true,
-      render: (value) => toTimeValue(value) || '-',
+      render: (value, row) => (row as AttendanceRegisterRow).timing?.schoolLocalTimeIn ?? (toTimeValue(value) || '-'),
     },
     {
       id: 'outTime',
@@ -123,7 +142,7 @@ export function AttendanceRegisterDays({
       filterType: 'string',
       isSort: true,
       isFilter: true,
-      render: (value) => toTimeValue(value) || '-',
+      render: (value, row) => (row as AttendanceRegisterRow).timing?.schoolLocalTimeOut ?? (toTimeValue(value) || '-'),
     },
     {
       id: 'hoursWorked',
@@ -138,6 +157,48 @@ export function AttendanceRegisterDays({
       isFilter: true,
       render: (value) => value || '-',
     },
+    ...(group.days.some((day) => day.timing) ? ([
+      {
+        id: 'expectedWork',
+        label: 'Expected work',
+        align: 'left',
+        minWidth: 150,
+        render: (_value, item) => {
+          const {timing} = (item as AttendanceRegisterRow);
+          return timing?.expectedStart && timing.expectedEnd
+            ? `${timing.expectedStart} to ${timing.expectedEnd}`
+            : '-';
+        },
+      },
+      {
+        id: 'missedTime',
+        label: 'Missed time',
+        align: 'left',
+        minWidth: 146,
+        sortValue: (_value, item) => (item as AttendanceRegisterRow).timing?.countedMissedSeconds ?? null,
+        isSort: true,
+        render: (_value, item) => {
+          const {timing} = (item as AttendanceRegisterRow);
+          if (!timing) return '-';
+          const details = [
+            timingMessages[timing.reason],
+            timing.countedLateSeconds == null ? null : `Late ${formatRegisterDuration(timing.countedLateSeconds)}`,
+            timing.countedEarlySeconds == null || timing.earlyExitState === 'disabled'
+              ? null
+              : `Early exit ${formatRegisterDuration(timing.countedEarlySeconds)}`,
+            timing.earlyExitState === 'disabled' ? 'Early exit counting is disabled' : null,
+          ].filter(Boolean).join(' · ');
+          return (
+            <Stack spacing={0.5} alignItems="flex-start">
+              <CustomTooltip title={details}>
+                <Box component="span">{formatRegisterDuration(timing.countedMissedSeconds)}</Box>
+              </CustomTooltip>
+              {timing.attendanceCoverageReviewRequired && <Label color="warning">Review coverage</Label>}
+            </Stack>
+          );
+        },
+      },
+    ] satisfies IColumn[]) : []),
     {
       id: 'source',
       label: 'Source',

@@ -36,7 +36,9 @@ import {
 } from 'src/redux/hr/attendanceApi';
 import {
   toAttendanceTableTimeValue,
+  canEditManualAttendanceRow,
   restoreManualAttendanceRows,
+  reapplyManualAttendanceDraft,
   getDirtyManualAttendanceRows,
   canMutateManualAttendanceDay,
   applyManualAttendanceRowStatus,
@@ -64,6 +66,7 @@ type EditingCell = {
   rowId: string;
   field: 'timeIn' | 'timeOut';
   value: Dayjs | null;
+  changed?: boolean;
 } | null;
 
 const attendanceCacheFreshnessSeconds = 30;
@@ -90,6 +93,8 @@ const ManualAttendanceScreen = () => {
   const [editingCell, setEditingCell] = useState<EditingCell>(null);
 
   const originalDataRef = useRef<any[]>([]);
+  const draftRefreshRef = useRef(false);
+  const appliedDraftRefreshRef = useRef<unknown>(null);
   const hasMountedRef = useRef(false);
   const previousAcademicYearRangeRef = useRef<string | null>(null);
   const [pendingDate, setPendingDate] = useState<Dayjs | null>(null);
@@ -234,6 +239,7 @@ const ManualAttendanceScreen = () => {
   const clearDaySpecificState = useCallback(() => {
     setEmployeeData([]);
     originalDataRef.current = [];
+    appliedDraftRefreshRef.current = null;
     setEditingCell(null);
     setIsLocked(false);
   }, []);
@@ -249,6 +255,7 @@ const ManualAttendanceScreen = () => {
   );
 
   useEffect(() => {
+    if (draftRefreshRef.current || dayAttendanceData === appliedDraftRefreshRef.current) return;
     if (isError || dayAttendanceData === undefined) {
       clearDaySpecificState();
       return;
@@ -296,7 +303,7 @@ const ManualAttendanceScreen = () => {
   const updateRow = React.useCallback((id: string, patch: any) => {
     setEmployeeData((prev) =>
       prev.map((emp) =>
-        emp.id === id && !emp.isApprovedLeave && emp.status !== STATUS.OnLeave
+        emp.id === id && canEditManualAttendanceRow(emp)
           ? { ...emp, ...patch }
           : emp
       )
@@ -388,6 +395,20 @@ const ManualAttendanceScreen = () => {
       rows: dirtyRows,
       reload: () => refetchDayAttendance().unwrap(),
       apply: syncRowsFromDayResponse,
+      refreshDraft: async () => {
+        const originals = originalDataRef.current;
+        draftRefreshRef.current = true;
+        try {
+          const refreshed = await refetchDayAttendance().unwrap();
+          appliedDraftRefreshRef.current = refreshed;
+          const updated = mapManualAttendanceDayResponseToRows(refreshed);
+          setEmployeeData(reapplyManualAttendanceDraft(updated, changedRows, originals));
+          originalDataRef.current = updated;
+          setIsLocked(refreshed.isDayLocked);
+        } finally {
+          draftRefreshRef.current = false;
+        }
+      },
     });
   };
 
@@ -473,7 +494,7 @@ const ManualAttendanceScreen = () => {
                 return <Typography variant="body2">-</Typography>;
               }
 
-              const displayTime = toAttendanceTableTimeValue(value);
+              const displayTime = row.requiresExplicitPunchEdit ? value : toAttendanceTableTimeValue(value);
               const isEditing = editingCell?.rowId === row.id && editingCell?.field === field;
               if (isEditing) {
                 return (
@@ -482,9 +503,10 @@ const ManualAttendanceScreen = () => {
                       value={editingCell.value}
                       disabled={!canMutateCurrentDay}
                       onChange={(newVal) =>
-                        setEditingCell((prev) => prev && { ...prev, value: newVal })
+                        setEditingCell((prev) => prev && { ...prev, value: newVal, changed: true })
                       }
-                      format="HH:mm"
+                      format={row.requiresExplicitPunchEdit ? 'HH:mm:ss' : 'HH:mm'}
+                      views={row.requiresExplicitPunchEdit ? ['hours', 'minutes', 'seconds'] : ['hours', 'minutes']}
                       ampm={false}
                       slotProps={{
                         textField: {
@@ -516,10 +538,13 @@ const ManualAttendanceScreen = () => {
                         disabled={!canMutateCurrentDay}
                         onClick={() => {
                           if (!canMutateCurrentDay) return;
-                          const formatted = editingCell.value?.isValid()
-                            ? editingCell.value.format('HH:mm')
-                            : null;
-                          updateRow(row.id, { [field]: formatted });
+                          if (!row.requiresExplicitPunchEdit || editingCell.changed) {
+                            if (editingCell.value && !editingCell.value.isValid()) return;
+                            const formatted = editingCell.value?.format(
+                              row.requiresExplicitPunchEdit ? 'HH:mm:ss' : 'HH:mm'
+                            ) ?? '';
+                            updateRow(row.id, { [field]: formatted });
+                          }
                           setEditingCell(null);
                         }}
                         sx={{ p: 0.4 }}
@@ -559,8 +584,7 @@ const ManualAttendanceScreen = () => {
                     !isHoliday &&
                     !isFutureDate &&
                     !isOutsideAcademicYear &&
-                    !row.isApprovedLeave &&
-                    row.status !== STATUS.OnLeave && (
+                    canEditManualAttendanceRow(row) && (
                       <CustomTooltip
                         title={`Edit ${field === 'timeIn' ? 'In-Time' : 'Out-Time'}`}
                         arrow
@@ -604,7 +628,7 @@ const ManualAttendanceScreen = () => {
           },
         },
         render: (val: any, row: any) =>
-          row.status === STATUS.Absent ? (
+          row.status === STATUS.Absent || (row.requiresExplicitPunchEdit && row.hasSavedAttendance) ? (
             <TextField
               size="small"
               fullWidth
@@ -614,7 +638,7 @@ const ManualAttendanceScreen = () => {
                 isHoliday ||
                 isFutureDate ||
                 isOutsideAcademicYear ||
-                row.isApprovedLeave
+                !canEditManualAttendanceRow(row)
               }
               value={val || ''}
               onChange={(e) => updateRow(row.id, { remarks: e.target.value })}

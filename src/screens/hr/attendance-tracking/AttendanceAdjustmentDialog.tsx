@@ -24,6 +24,7 @@ import { usesAttendanceAdjustmentTimes } from './adjustment-state';
 import {
   STATUS_OPTIONS,
   type RegisterStatus,
+  type PunchOperation,
   type AttendanceDraft,
   type AttendanceRegisterRow,
 } from './attendance-register-model';
@@ -64,6 +65,7 @@ export function AttendanceAdjustmentDialog({
   onSave,
 }: Props) {
   const showAdjustmentTimes = usesAttendanceAdjustmentTimes(adjustmentRows);
+  const explicitEdits = adjustmentRows.some((row) => row.requiresExplicitPunchEdit);
   return (
     <CustomDialog
       open={open}
@@ -113,7 +115,10 @@ export function AttendanceAdjustmentDialog({
                   setDraft((prev) => ({
                     ...prev,
                     status: nextStatus,
-                    ...(nextStatus === 'FullDayLeave' ? { inTime: '', outTime: '' } : {}),
+                    ...(nextStatus === 'FullDayLeave' ? {
+                      inTime: '', outTime: '',
+                      ...(explicitEdits && { inPunchOperation: 'clear', outPunchOperation: 'clear' }),
+                    } : {}),
                   }));
                   setDraftErrors((prev) => ({
                     ...prev,
@@ -143,7 +148,35 @@ export function AttendanceAdjustmentDialog({
                 no punch times.
               </Typography>
             )}
-          {showAdjustmentTimes && (
+          {showAdjustmentTimes && explicitEdits && (
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+              {(['inTime', 'outTime'] as const).map((field) => {
+                const operation = field === 'inTime' ? 'inPunchOperation' : 'outPunchOperation';
+                const label = field === 'inTime' ? 'In punch' : 'Out punch';
+                return (
+                  <Stack spacing={1} key={field} sx={{ flex: 1 }}>
+                    <TextField
+                      select fullWidth size="small" label={label} value={draft[operation] ?? 'keep'}
+                      disabled={savingAdjustment}
+                      onChange={(event) => setDraft((previous) => ({ ...previous, [operation]: event.target.value as PunchOperation }))}
+                    >
+                      <MenuItem value="keep">Keep saved punch</MenuItem>
+                      <MenuItem value="replace">Replace punch</MenuItem>
+                      <MenuItem value="clear">Clear punch</MenuItem>
+                    </TextField>
+                    {draft[operation] === 'replace' && (
+                      <TextField
+                        size="small" label={`${label} school time`} value={draft[field]} placeholder="HH:mm:ss"
+                        disabled={savingAdjustment} error={Boolean(draftErrors[field])} helperText={draftErrors[field]}
+                        onChange={(event) => setDraft((previous) => ({ ...previous, [field]: event.target.value }))}
+                      />
+                    )}
+                  </Stack>
+                );
+              })}
+            </Stack>
+          )}
+          {showAdjustmentTimes && !explicitEdits && (
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
               {(['inTime', 'outTime'] as const).map((field) => (
                 <ShakingTextField key={field} error={Boolean(draftErrors[field])}>

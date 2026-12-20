@@ -32,6 +32,7 @@ import {
 import {
   Box,
   Card,
+  Alert,
   Button,
   MenuItem,
   MenuList,
@@ -41,13 +42,15 @@ import {
 } from '@mui/material';
 import {
   useGetLeaveRequestsQuery,
+  useGetLeaveRequestByIdQuery,
   useRejectLeaveRequestMutation,
   useApproveLeaveRequestMutation,
+  useGetLeaveApprovalHalfDayPreviewQuery,
 } from 'src/redux/hr/leaveApi';
 
 import { LeaveRequestForm } from './leave-calender';
 import { leaveRemarksSchema } from './leave-decision-validation';
-import { formatLeaveCalendarDateForDisplay } from './leave-request.utils';
+import { parseApiProblemDetail, buildHalfDayConfirmation, formatLeaveCalendarDateForDisplay } from './leave-request.utils';
 import {
   getLeaveStatusColor,
   getLeaveStatusLabel,
@@ -174,7 +177,7 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
               sx={{ color: 'success.main' }}
             >
               <Iconify icon="mdi:approve" sx={{ height: '16px', width: '16px' }} />
-              Approve
+              {row?.shiftHalf ? 'Review shift hours' : 'Approve'}
             </MenuItem>
           )}
           {canAct && (
@@ -482,6 +485,22 @@ export const ApproveRejectForm = ({
     type: 'mutation',
     currentQueryAndMutation: useRejectLeaveRequestMutation,
   });
+  const isApproval = editData.type === EmployeeLeaveStatusType.Approved;
+  const requiresShiftConfirmation = isApproval && Boolean(editData.shiftHalf || editData.approvedSchoolTimeZoneId);
+  const detailQuery = useGetLeaveRequestByIdQuery(
+    { id: editData.id },
+    { skip: !requiresShiftConfirmation, refetchOnMountOrArgChange: true }
+  );
+  const detail = detailQuery.currentData;
+  const canReviewShift = detail?.canApprove === true && detail?.shiftRelativeHalfDayWritesEnabled === true;
+  const previewQuery = useGetLeaveApprovalHalfDayPreviewQuery(editData.id, {
+    skip: !requiresShiftConfirmation || !canReviewShift,
+    refetchOnMountOrArgChange: true,
+  });
+  const preview = previewQuery.currentData;
+  const approvalBlocked = requiresShiftConfirmation &&
+    (!canReviewShift || detailQuery.isFetching || detailQuery.isError || !preview ||
+      previewQuery.isFetching || previewQuery.isError);
 
   const { values, handleChange, errors, touched, handleSubmit } = useFormik({
     initialValues: {
@@ -492,11 +511,13 @@ export const ApproveRejectForm = ({
     }),
     onSubmit: async (formikValues) => {
       try {
-        if (editData.type === EmployeeLeaveStatusType.Approved) {
+        if (isApproval) {
+          if (approvalBlocked) return;
           await approveLeaveRequest({
             id: editData?.id,
             body: {
               remarks: formikValues.rejectionReason.trim(),
+              ...(requiresShiftConfirmation && preview ? buildHalfDayConfirmation(preview) : {}),
             },
           }).unwrap();
         } else if (editData.type === EmployeeLeaveStatusType.Rejected) {
@@ -509,7 +530,9 @@ export const ApproveRejectForm = ({
         }
         handleClose(null, true);
       } catch (error) {
-        console.error(error);
+        if (requiresShiftConfirmation && parseApiProblemDetail(error).errorCode === 'HR:Leave:HalfDayPreviewStale') {
+          await previewQuery.refetch();
+        }
       }
     },
   });
@@ -517,6 +540,22 @@ export const ApproveRejectForm = ({
   return (
     <>
       <DialogScrollContent>
+        {requiresShiftConfirmation && (
+          detailQuery.isFetching || previewQuery.isFetching ? (
+            <Typography role="status" variant="body2">Loading shift hours…</Typography>
+          ) : detailQuery.isError || !canReviewShift ? (
+            <Alert severity="warning">Approval is unavailable for this request.</Alert>
+          ) : previewQuery.isError || !preview ? (
+            <Alert severity="warning" action={<Button onClick={() => previewQuery.refetch()}>Retry</Button>}>
+              Shift hours are unavailable for this date.
+            </Alert>
+          ) : (
+            <Typography variant="body2" aria-live="polite">
+              Leave {preview.leaveStart} to {preview.leaveEnd}. Expected work {preview.expectedWorkStart} to {preview.expectedWorkEnd}
+              {' '}({preview.schoolTimeZoneId}).
+            </Typography>
+          )
+        )}
         <TextField
           fullWidth
           multiline
@@ -542,6 +581,7 @@ export const ApproveRejectForm = ({
         <LoadingButton
           variant="contained"
           loading={isApproveLeaveRequestLoading || isRejectLeaveRequestLoading}
+          disabled={approvalBlocked}
           onClick={(e: any) => handleSubmit(e)}
           size="small"
           startIcon={

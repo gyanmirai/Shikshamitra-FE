@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
 
 export const stages = [
   { id: 'division-a', label: 'Primary / English' },
@@ -27,7 +27,8 @@ export const useRouter = () => ({ push() {}, replace() {}, prefetch() {} });
 export default function queryOrLink(props: any) {
   if (props.currentQueryAndMutation)
     return props.currentQueryAndMutation(props.params, props.options);
-  return <a {...props} />;
+  const { children, ...link } = props;
+  return <a {...link}>{children}</a>;
 }
 export const shikshaMitraToast = { error: console.error, success() {}, warning() {}, info() {} };
 export const useLazyGetEmployeeQuery = () => [
@@ -96,6 +97,22 @@ export function useGetGroupedAttendanceRegisterQuery(query: any, options?: { ski
         isDayLocked: false,
         isPayrollLocked: false,
         captureMode: 'manual_with_time',
+        ...(row.id === 'staff-1' && new URLSearchParams(window.location.search).has('timing') && {
+          requiresExplicitPunchEdit: true,
+          isMarked: true,
+          timing: {
+            expectedStart: '09:00:00',
+            expectedEnd: '17:00:00',
+            schoolLocalTimeIn: '09:07:30.123456',
+            schoolLocalTimeOut: '17:00:00',
+            countedMissedSeconds: 450.123456,
+            countedLateSeconds: 450.123456,
+            countedEarlySeconds: 0,
+            reason: 'timingAvailable',
+            earlyExitState: 'enabled',
+            attendanceCoverageReviewRequired: false,
+          },
+        }),
         ...edits.get(`${row.id}-day`),
       };
       return {
@@ -136,15 +153,16 @@ export function useGetGroupedAttendanceRegisterQuery(query: any, options?: { ski
 const mutate = (body: any) => ({
   unwrap: async () => {
     fixture.adjustments.push(body);
-    for (const id of body.attendanceIds || [body.attendanceId])
+    const ids = body.attendanceIds || [body.attendanceId];
+    ids.forEach((id: string) => {
       if (id)
         edits.set(id, {
-          status: body.statusWire === 'ABSENT' ? 'FullDayLeave' : 'Present',
+          ...(body.statusWire && { status: body.statusWire === 'ABSENT' ? 'FullDayLeave' : 'Present' }),
           remarks: body.remarks,
         });
+    });
     revision += 1;
     listeners.forEach((listener) => listener());
-    const ids = body.attendanceIds || [body.attendanceId];
     return {
       updatedCount: ids.length,
       skippedCount: 0,

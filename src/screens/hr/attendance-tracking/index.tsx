@@ -444,8 +444,8 @@ const AttendanceTrackingScreen = () => {
     setAdjustmentError(null);
     setDraft({
       status: toEditableStatus(row.status),
-      inTime: toTimeValue(row.inTime),
-      outTime: toTimeValue(row.outTime),
+      inTime: row.timing?.schoolLocalTimeIn ?? toTimeValue(row.inTime),
+      outTime: row.timing?.schoolLocalTimeOut ?? toTimeValue(row.outTime),
       remarks: row.remarks || '',
       reason: '',
     });
@@ -464,8 +464,15 @@ const AttendanceTrackingScreen = () => {
   const savingAdjustment = isSavingAdjustment || isAdjusting || isBulkAdjusting;
 
   const adjustmentTimes = getAttendanceAdjustmentTimes(draft, adjustmentRows);
+  const explicitEdits = adjustmentRows.some((row) => row.requiresExplicitPunchEdit);
 
-  const buildAdjustmentPayload = (row?: AttendanceRegisterRow) => ({
+  const buildAdjustmentPayload = (row?: AttendanceRegisterRow) => {
+    const keepStatus = row?.isMarked && draft.status === toEditableStatus(row.status);
+    const statusOnly = adjustmentRows.every((item) => item.captureMode === 'manual_status');
+    const inOperation = statusOnly && !keepStatus ? 'clear' : draft.inPunchOperation ?? 'keep';
+    const outOperation = statusOnly && !keepStatus ? 'clear' : draft.outPunchOperation ?? 'keep';
+    const keepOnly = inOperation === 'keep' && outOperation === 'keep';
+    return ({
     ...(row
       ? row.attendanceId
         ? { attendanceId: row.attendanceId }
@@ -474,12 +481,18 @@ const AttendanceTrackingScreen = () => {
           attendanceIds: editableSelectedIds,
           employeeDates: editableSelectedEmployeeDates,
         }),
-    statusWire: editableStatusMeta(draft.status).wire,
-    inTime: toWireTime(adjustmentTimes.inTime),
-    outTime: toWireTime(adjustmentTimes.outTime),
+    ...(!explicitEdits || !keepStatus || !keepOnly ? { statusWire: editableStatusMeta(draft.status).wire } : {}),
+    ...(explicitEdits ? {
+      inPunchEdit: { operation: inOperation, ...(inOperation === 'replace' && { value: draft.inTime.trim() }) },
+      outPunchEdit: { operation: outOperation, ...(outOperation === 'replace' && { value: draft.outTime.trim() }) },
+    } : {
+      inTime: toWireTime(adjustmentTimes.inTime),
+      outTime: toWireTime(adjustmentTimes.outTime),
+    }),
     remarks: draft.remarks,
     reason: draft.reason,
-  });
+    });
+  };
 
   const saveInline = async () => {
     if (!editRow || adjustmentInFlight.current) return;
@@ -496,6 +509,21 @@ const AttendanceTrackingScreen = () => {
       const result = await adjustAttendance(buildAdjustmentPayload(editRow)).unwrap();
       const failure = getSingleAttendanceAdjustmentFailure(result);
       if (failure) {
+        if (result?.rows?.some((row: { reasonCode?: string }) => row.reasonCode === 'HR:Attendance:AttendanceRegisterEditorRefreshRequired')) {
+          const refreshed = await retryTable().unwrap() as { items: GroupedAttendanceRegisterRow[] };
+          const latest = refreshed.items.flatMap((group) => group.days)
+            .find((day) => getDayIdentifier(day) === getDayIdentifier(editRow));
+          if (latest) {
+            setEditRow(latest);
+            setDraft((previous) => ({
+              ...previous,
+              inPunchOperation: previous.inTime !== toTimeValue(editRow.inTime)
+                ? previous.inTime ? 'replace' : 'clear' : 'keep',
+              outPunchOperation: previous.outTime !== toTimeValue(editRow.outTime)
+                ? previous.outTime ? 'replace' : 'clear' : 'keep',
+            }));
+          }
+        }
         setAdjustmentError(failure);
         return;
       }

@@ -3,6 +3,7 @@
 import type {
   PayslipDocument,
   PayslipCorrection,
+  PayslipPunchOperation,
   PayslipCorrectionAttendance,
 } from 'src/redux/hr/payslip-api';
 
@@ -42,6 +43,7 @@ import PayslipSettlementControls from './payslip-settlement-controls';
 import {
   correctionAttendanceDraft,
   correctionAttendancePayload,
+  frozenCorrectionAttendanceEdits,
 } from './payslip-correction-attendance';
 
 import type { CorrectionAttendanceDraft } from './payslip-correction-attendance';
@@ -101,22 +103,27 @@ export default function PayslipCorrectionDialog({
   const focusedSubmit = useRef(0);
   const current = history.currentData?.find((item) => activeStatuses.includes(item.status));
   const correction = saved && (!current || saved.id === current.id) ? saved : current;
+  const usesFrozenAttendance = correction?.attendanceEvidenceVersion === 2;
+  const clockPattern = usesFrozenAttendance
+    ? /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?$/
+    : /^([01]\d|2[0-3]):[0-5]\d$/;
   const form = useFormik<Values>({
     initialValues: empty,
     validationSchema: Yup.object({
       reason: Yup.string().trim().required('Enter a correction reason.').max(1000),
       attendance: Yup.array().of(
         Yup.object({
-          timeIn: Yup.string().matches(/^([01]\d|2[0-3]):[0-5]\d$/, {
+          timeIn: Yup.string().matches(clockPattern, {
             message: 'Enter a valid time.',
             excludeEmptyString: true,
           }),
           timeOut: Yup.string()
-            .matches(/^([01]\d|2[0-3]):[0-5]\d$/, {
+            .matches(clockPattern, {
               message: 'Enter a valid time.',
               excludeEmptyString: true,
             })
             .test('after-time-in', 'Time out must be after time in.', (value, context) => {
+              if (usesFrozenAttendance) return true;
               const { timeIn, status } = context.parent;
               if (!value || !timeIn || (status === 2 && value === '00:00' && timeIn === '00:00'))
                 return true;
@@ -142,7 +149,9 @@ export default function PayslipCorrectionDialog({
           result = await calculate({
             id: correction.id,
             concurrencyStamp: correction.concurrencyStamp,
-            attendance: correctionAttendancePayload(values.attendance, correction.attendance),
+            ...(usesFrozenAttendance
+              ? { attendanceEdits: frozenCorrectionAttendanceEdits(values.attendance, correction.attendance) }
+              : { attendance: correctionAttendancePayload(values.attendance, correction.attendance) }),
           }).unwrap();
         else {
           const payload = JSON.stringify({ documentId: document.id, reason: values.reason.trim() });
@@ -250,10 +259,12 @@ export default function PayslipCorrectionDialog({
     !canEdit || !!disabledReason || saving || blockingHistoryLoad || (!saved && history.isError);
   const addAttendance = () => {
     if (!correction || !newDate || newStatus === '' || blocked) return;
+    const original = correction.attendance.find((record) => record.date === newDate);
     if (
       dayjs(newDate).format('YYYY-MM-DD') !== newDate ||
       newDate.slice(0, 7) !== correction.sourceMonth ||
-      form.values.attendance.some((record) => record.date === newDate)
+      form.values.attendance.some((record) => record.date === newDate) ||
+      (usesFrozenAttendance && (!original || original.attendanceReadOnly))
     ) {
       setError('Choose an unrecorded date in the original pay period.');
       return;
@@ -262,7 +273,7 @@ export default function PayslipCorrectionDialog({
       'attendance',
       [
         ...form.values.attendance,
-        { date: newDate, status: newStatus, timeIn: '', timeOut: '' },
+        { ...original, date: newDate, status: newStatus, recordPresent: true, timeIn: '', timeOut: '' },
       ].sort((first, second) => first.date.localeCompare(second.date))
     );
     setNewDate('');
@@ -347,7 +358,7 @@ export default function PayslipCorrectionDialog({
                               size="small"
                               label={dayjs(record.date).format('DD MMM')}
                               value={record.status}
-                              disabled={blocked}
+                              disabled={blocked || record.attendanceReadOnly}
                               sx={{ flex: 1, minWidth: 0 }}
                               onChange={(event) =>
                                 form.setFieldValue(
@@ -361,7 +372,45 @@ export default function PayslipCorrectionDialog({
                               <MenuItem value={2}>Full-day leave</MenuItem>
                             </TextField>
                             <Stack direction="row" spacing={1} sx={{ flex: 2, minWidth: 0 }}>
-                              {(['timeIn', 'timeOut'] as const).map((field) => {
+                              {record.attendanceReadOnly && (
+                                <Typography variant="body2" color="text.secondary">
+                                  {record.hasApprovedHalfDay ? 'Approved leave hours' : 'Attendance unavailable for editing'}
+                                </Typography>
+                              )}
+                              {usesFrozenAttendance && !record.attendanceReadOnly && record.canEditPunches !== false &&
+                                (['timeIn', 'timeOut'] as const).map((field) => {
+                                  const operation = field === 'timeIn' ? 'inOperation' : 'outOperation';
+                                  const label = field === 'timeIn' ? 'Time in' : 'Time out';
+                                  const name = `attendance[${index}].${field}`;
+                                  const fieldError = getIn(form.touched, name) && getIn(form.errors, name);
+                                  return (
+                                    <Stack key={field} spacing={1} sx={{ flex: 1 }}>
+                                      <TextField
+                                        select size="small" fullWidth label={label} disabled={blocked}
+                                        value={record[operation] ?? 'keep'}
+                                        onChange={(event) => form.setFieldValue(
+                                          `attendance[${index}].${operation}`, event.target.value as PayslipPunchOperation
+                                        )}
+                                      >
+                                        <MenuItem value="keep">{record[field] ? `Keep ${record[field]}` : 'Keep empty'}</MenuItem>
+                                        <MenuItem value="replace">Replace punch</MenuItem>
+                                        <MenuItem value="clear">Clear punch</MenuItem>
+                                        {record.canRestoreOriginalPunches && (
+                                          <MenuItem value="restoreOriginal">Restore original punch</MenuItem>
+                                        )}
+                                      </TextField>
+                                      {record[operation] === 'replace' && (
+                                        <TextField
+                                          size="small" fullWidth label={`${label} school time`} placeholder="HH:mm:ss"
+                                          name={name} value={record[field]} disabled={blocked}
+                                          onChange={form.handleChange} onBlur={form.handleBlur}
+                                          error={!!fieldError} helperText={fieldError || undefined}
+                                        />
+                                      )}
+                                    </Stack>
+                                  );
+                                })}
+                              {!usesFrozenAttendance && (['timeIn', 'timeOut'] as const).map((field) => {
                                 const name = `attendance[${index}].${field}`;
                                 const fieldError =
                                   getIn(form.touched, name) && getIn(form.errors, name);

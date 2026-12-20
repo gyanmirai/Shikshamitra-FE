@@ -10,6 +10,12 @@ audience: humans-and-agents
 
 # Attendance register workspace
 
+Expand a staff member to review the expected work interval, recorded school-local punches and missed time at the precision returned by the backend.
+The Missed time cell displays a reason when the full duration cannot be determined.
+The day editor for protected records offers Keep saved punch, Replace punch and Clear punch separately for In and Out.
+Keep preserves the saved clock and instant during a remarks-only correction.
+Register timing refreshes after accepted changes.
+
 Backend query, scope and export semantics are owned by [the HR API contract](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/api.md#attendance-register-query-composition).
 
 The register at `src/screens/hr/attendance-tracking/index.tsx` starts with 50 staff per page and keeps its expandable staff/day tables and adjustment dialogs.

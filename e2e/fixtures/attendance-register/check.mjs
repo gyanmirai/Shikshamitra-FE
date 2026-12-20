@@ -145,6 +145,23 @@ try {
     page.getByRole('button', { name: 'Adjust attendance for Synthetic Staff 01', exact: true })
   ).toBeDisabled();
   checks.push('view-only staff can read the register with adjustment actions disabled');
+  fixtureUrl.search = '?timing';
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(fixtureUrl.href);
+  await page.getByRole('button', { name: 'Expand row 1', exact: true }).click();
+  await expect(page.getByText('00:07:30.123456', { exact: true })).toBeVisible();
+  await expect(page.getByText('09:00:00 to 17:00:00', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Adjust', exact: true }).click();
+  await dialog.getByRole('combobox', { name: /In punch/ }).click();
+  await page.getByRole('option', { name: 'Replace punch', exact: true }).click();
+  await dialog.getByRole('textbox', { name: 'In punch school time' }).fill('09:04:45');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(async () => (await state()).adjustments.length).toBe(1);
+  const [timingEdit] = (await state()).adjustments;
+  expect(timingEdit.inPunchEdit).toEqual({ operation: 'replace', value: '09:04:45' });
+  expect(timingEdit.outPunchEdit).toEqual({ operation: 'keep' });
+  expect(timingEdit).not.toHaveProperty('outTime');
+  checks.push('exact missed time and independent punch intent on the actual register screen');
   expect(errors).toEqual([]);
   await fs.writeFile(`${output}/results.json`, JSON.stringify({ checks, errors }, null, 2));
   console.log(JSON.stringify({ passed: checks.length, checks, errors }, null, 2));

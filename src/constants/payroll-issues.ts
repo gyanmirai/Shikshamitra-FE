@@ -7,6 +7,12 @@ export const PAYROLL_ISSUE_LABELS: Record<
     color: 'warning' | 'error' | 'info';
   }
 > = {
+  ATTENDANCE_COVERAGE_REVIEW_REQUIRED: {
+    label: 'Attendance and approved leave need review.',
+    guidance: 'Review the dated shift, approved leave hours, and accepted punches before locking payroll.',
+    severity: 'CRITICAL',
+    color: 'error',
+  },
   PF_APPLY_DISABLED: {
     label: 'PF turned off. No employee or employer contribution will apply.',
     severity: 'WARNING',

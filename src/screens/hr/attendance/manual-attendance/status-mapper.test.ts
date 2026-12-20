@@ -630,6 +630,28 @@ describe('manual attendance status mapper', () => {
     expect(applyManualAttendanceRowStatus(saved, MANUAL_ATTENDANCE_UI_STATUS.Pending)).toBe(saved);
   });
 
+  it('sends explicit punch intent for new timed rows when canonical writing is enabled', () => {
+    const [timed, statusOnly] = mapManualAttendanceDayResponseToRows({
+      canonicalPunchWritesEnabled: true,
+      items: [
+        { employeeId: 'timed', status: TAKE_ATTENDANCE_STATUS.NotMarked, captureMode: 'manual_with_time' },
+        { employeeId: 'status-only', status: TAKE_ATTENDANCE_STATUS.NotMarked, captureMode: 'manual_status' },
+      ],
+    });
+
+    const present = applyManualAttendanceRowStatus(timed, MANUAL_ATTENDANCE_UI_STATUS.Present);
+    expect(buildManualAttendanceSaveEntries([{ ...present, timeIn: '09:05:30' }])).toEqual([
+      {
+        employeeId: 'timed',
+        statusWire: 'PRESENT',
+        inPunchEdit: { operation: 'replace', value: '09:05:30' },
+        outPunchEdit: { operation: 'keep' },
+        remarks: '',
+      },
+    ]);
+    expect(statusOnly.requiresExplicitPunchEdit).toBeUndefined();
+  });
+
   it('strips times from manual status rows before saving', () => {
     const entries = buildManualAttendanceSaveEntries([
       {
