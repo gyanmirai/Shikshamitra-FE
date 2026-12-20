@@ -3,6 +3,7 @@
 import type { RootState } from 'src/redux/store';
 import type { ComponentProps } from 'react';
 import type { CommunicationAcademicScope } from 'src/redux/communication/communicationTypes';
+import { CommunicationChannelType } from 'src/redux/communication/communicationTypes';
 import type {
   ScheduleScope,
   ScheduleDetail,
@@ -34,6 +35,7 @@ import { CompactHeaderHelpContext } from 'src/components/custom-tooltip/header-h
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import {
   useGetSchoolScheduleQuery,
+  useGetScheduleDeliverySummaryQuery,
   useLazyGetSchoolScheduleQuery,
   useCancelSchoolScheduleMutation,
   useGetScheduleManageAccessQuery,
@@ -274,6 +276,9 @@ function ScheduleDetails({
   academicYear?: string;
 }) {
   const { form, occurrence } = detail;
+  const deliverySummary = useGetScheduleDeliverySummaryQuery(
+    detail.canManage ? form.id : skipToken
+  );
   const resourceFiles = detail.resourceFiles ?? [];
   const eventPhotos = form.kind === 'Event' ? resourceFiles.filter(isSchedulePhoto) : [];
   const attachments = [
@@ -505,6 +510,58 @@ function ScheduleDetails({
             />
           </DetailSection>
         )}
+        {detail.canManage && (
+          <DetailSection
+            title="Delivery and Receipts"
+            icon={scheduleSections.channels.icon}
+            helpText="Delivery totals are grouped by channel. Read and acknowledgement receipts are counted from the in-app inbox."
+          >
+            {deliverySummary.isError ? (
+              <Stack direction="row" alignItems="center" spacing={1}>
+                <Typography variant="body2" color="text.secondary">
+                  Receipt counts are unavailable.
+                </Typography>
+                <Button size="small" onClick={() => deliverySummary.refetch()}>
+                  Retry
+                </Button>
+              </Stack>
+            ) : (
+              <Stack spacing={2}>
+                <DetailField
+                  label="Total recipients"
+                  value={deliverySummary.isFetching ? <Skeleton width={28} /> : deliverySummary.currentData?.recipientCount ?? 0}
+                />
+                {form.channels.length ? (
+                  <DetailGrid>
+                    {form.channels.map((channel) => {
+                      const counts = deliverySummary.currentData?.channelDeliveryCounts.find(
+                        (row) => row.channel === channel
+                      );
+                      return (
+                        <Paper key={channel} variant="outlined" sx={{ p: 1.5, borderRadius: 1.5 }}>
+                          <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                            {channelLabel(channel)}
+                          </Typography>
+                          <DetailGrid>
+                            <DetailField label="Sent" value={deliverySummary.isFetching ? <Skeleton width={28} /> : counts?.sentCount ?? 0} />
+                            <DetailField label="Failed" value={deliverySummary.isFetching ? <Skeleton width={28} /> : counts?.failedCount ?? 0} />
+                            <DetailField label="Queued" value={deliverySummary.isFetching ? <Skeleton width={28} /> : counts?.queuedCount ?? 0} />
+                            {channel === CommunicationChannelType.InApp && <>
+                              <DetailField label="Read" value={deliverySummary.isFetching ? <Skeleton width={28} /> : deliverySummary.currentData?.readCount ?? 0} />
+                              <DetailField label="Acknowledged" value={deliverySummary.isFetching ? <Skeleton width={28} /> : deliverySummary.currentData?.acknowledgedCount ?? 0} />
+                            </>}
+                          </DetailGrid>
+                        </Paper>
+                      );
+                    })}
+                  </DetailGrid>
+                ) : (
+                  <Typography variant="body2" color="text.secondary">No delivery channels selected.</Typography>
+                )}
+              </Stack>
+            )}
+          </DetailSection>
+        )}
         {detail.myResponse && (
           <DetailSection
             title="Response"
@@ -578,9 +635,9 @@ function ScheduleCancellationDialog({
         occurrenceKey: needsOccurrence ? occurrenceKey : undefined,
       }).unwrap();
       shikshaMitraToast.success({
-        message: isDraft ? 'Draft deleted' : 'Cancellation saved',
+        message: isDraft ? 'Draft cancelled' : 'Cancellation saved',
       });
-      if (!isDraft) onCancelled(scope);
+      onCancelled(scope);
       onClose();
     } catch (failure) {
       setError(scheduleError(failure));

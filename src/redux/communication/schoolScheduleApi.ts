@@ -8,7 +8,7 @@ import { api } from '../service';
 import { communicationType, meetingTypeOptionsType } from '../tagTypes';
 
 export type ScheduleKind = 'Meeting' | 'Event';
-export type ScheduleState = 'Draft' | 'Scheduled' | 'Ongoing' | 'Completed' | 'Cancelled';
+export type ScheduleState = 'Draft' | 'Scheduled' | 'Sending' | 'Ongoing' | 'Failed' | 'Completed' | 'Cancelled';
 export type ScheduleScope = 'Occurrence' | 'Following' | 'Series';
 export type Frequency = 'Daily' | 'Weekdays' | 'Weekly' | 'Monthly' | 'Yearly';
 
@@ -160,6 +160,20 @@ export interface ScheduleDetail {
   remainingUpcoming?: number | null;
 }
 
+export interface ScheduleChannelDeliveryCount {
+  channel: number;
+  sentCount: number;
+  failedCount: number;
+  queuedCount: number;
+}
+
+export interface ScheduleDeliverySummary {
+  recipientCount: number;
+  readCount: number;
+  acknowledgedCount: number;
+  channelDeliveryCounts: ScheduleChannelDeliveryCount[];
+}
+
 interface ScheduleSave {
   form: ScheduleInput;
   schedule: boolean;
@@ -232,6 +246,10 @@ const scheduleApi = api
       }),
       getSchoolSchedule: builder.query<ScheduleDetail, { id: string; occurrenceKey?: string }>({
         query: ({ id, occurrenceKey }) => ({ url: `${baseUrl}/${id}`, params: { occurrenceKey } }),
+        providesTags: ['SchoolSchedule'],
+      }),
+      getScheduleDeliverySummary: builder.query<ScheduleDeliverySummary, string>({
+        query: (id) => ({ url: `${baseUrl}/${id}/delivery-summary` }),
         providesTags: ['SchoolSchedule'],
       }),
       previewSchoolSchedule: builder.mutation<SchedulePreview, ScheduleInput>({
@@ -314,6 +332,7 @@ export const {
   useGetSchoolScheduleRoomsQuery,
   useSuggestSchoolScheduleMutation,
   useGetSchoolScheduleQuery,
+  useGetScheduleDeliverySummaryQuery,
   useLazyGetSchoolScheduleQuery,
   usePreviewSchoolScheduleMutation,
   useSaveSchoolScheduleMutation,
