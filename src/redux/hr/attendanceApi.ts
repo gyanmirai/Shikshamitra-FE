@@ -50,7 +50,6 @@ export interface GetDayAttendanceParams {
 }
 
 export interface TakeAttendanceDayResponse {
-  canonicalPunchWritesEnabled?: boolean;
   totalCount: number;
   date: string;
   isDayLocked: boolean;

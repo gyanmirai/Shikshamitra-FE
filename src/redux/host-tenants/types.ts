@@ -47,3 +47,14 @@ export interface TenantPage {
   totalCount: number;
   items: HostTenant[];
 }
+export type HrAvailability = {
+  isAvailable: boolean;
+  source: 'productDefault' | 'schoolOverride';
+  revision: string;
+};
+
+export type UpdateHrAvailability = {
+  isAvailable: boolean;
+  expectedRevision: string;
+  reason: string;
+};

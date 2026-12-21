@@ -87,7 +87,6 @@ export type ManualAttendanceDayActionState = {
 };
 
 export type ManualAttendanceApiDayResponse = {
-  canonicalPunchWritesEnabled?: boolean;
   isDayLocked?: boolean;
   isHoliday?: boolean;
   holidayName?: string | null;
@@ -157,7 +156,7 @@ export const mapManualAttendanceDayResponseToRows = (
       savedTimeOut: savedPunchDisplay(item.outTime, item.schoolLocalTimeOut, item.requiresExplicitPunchEdit),
     }),
     ...((item.requiresExplicitPunchEdit ||
-      (data?.canonicalPunchWritesEnabled && item.captureMode !== 'manual_status')) && {
+      isTimeBasedCaptureMode(item.captureMode ?? data?.captureMode)) && {
       requiresExplicitPunchEdit: true,
     }),
     shiftStartTime: item.shiftStartTime,

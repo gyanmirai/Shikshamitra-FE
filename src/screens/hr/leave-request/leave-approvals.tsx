@@ -498,7 +498,7 @@ export const ApproveRejectForm = ({
     { skip: !requiresShiftAuthorization, refetchOnMountOrArgChange: true }
   );
   const detail = detailQuery.currentData;
-  const canReviewShift = detail?.canApprove === true && detail?.shiftRelativeHalfDayWritesEnabled === true;
+  const canReviewShift = detail?.canApprove === true;
   const previewQuery = useGetLeaveApprovalHalfDayPreviewQuery(editData.id, {
     skip: !requiresShiftConfirmation || !canReviewShift,
     refetchOnMountOrArgChange: true,

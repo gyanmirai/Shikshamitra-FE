@@ -49,8 +49,22 @@ vi.mock('src/redux/hr/hr-policy-api', () => ({
     },
 }));
 vi.mock('src/redux/hr/leaveApi', () => ({
-  useGetLeaveHalfDayCapabilityQuery: () => ({ currentData: { shiftRelativeHalfDayWritesEnabled: false } }),
-  useGetLeaveHalfDayPreviewQuery: () => ({}),
+  useGetLeaveHalfDayPreviewQuery: (
+    { date, shiftHalf }: { date: string; shiftHalf: 'first' | 'second' },
+    { skip }: { skip: boolean }
+  ) => ({
+    currentData: skip ? undefined : {
+      date,
+      shiftHalf,
+      schoolTimeZoneId: 'Asia/Kolkata',
+      shiftStart: '07:00:00',
+      shiftEnd: '17:00:00',
+      leaveStart: shiftHalf === 'first' ? '07:00:00' : '12:00:00',
+      leaveEnd: shiftHalf === 'first' ? '12:00:00' : '17:00:00',
+      expectedWorkStart: shiftHalf === 'first' ? '12:00:00' : '07:00:00',
+      expectedWorkEnd: shiftHalf === 'first' ? '17:00:00' : '12:00:00',
+    },
+  }),
   useGetLeaveApprovalHalfDayPreviewQuery: () => ({}),
   useGetLeaveRequestByIdQuery: () => ({}),
   useGetSelfLeaveBalanceQuery: ({ academicYearId }: { academicYearId: string }) =>
@@ -232,17 +246,17 @@ describe('Leave request policy-aware validation', () => {
     expect(response.data).toContainEqual(expect.objectContaining({ id: 'riya', label: 'Riya Qualitytest (OFF260001)' }));
   });
   it.each([
-    ['Morning', '1'],
-    ['Afternoon', '2'],
-  ])('requires a session and submits %s as half-day leave', async (session, value) => {
+    ['First half', 'first', '07:00:00'],
+    ['Second half', 'second', '12:00:00'],
+  ])('requires a shift selection and submits %s as half-day leave', async (session, value, leaveStart) => {
     render(<AddLeaveRequest mode="self" />);
     await fillRequest('2026-11-09');
     fireEvent.click(screen.getByLabelText('Half day'));
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    expect(await screen.findByText('Select a half-day session.')).toBeVisible();
+    expect(await screen.findByText('Select a half of the shift.')).toBeVisible();
     expect(mocks.create).not.toHaveBeenCalled();
 
-    const field = screen.getByLabelText('Half-day session');
+    const field = screen.getByLabelText('Half of the shift');
     expect(field).toHaveValue('');
     expect(screen.getByRole('option', { name: session })).toHaveValue(value);
     fireEvent.change(field, { target: { value } });
@@ -250,7 +264,9 @@ describe('Leave request policy-aware validation', () => {
     await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
     const { body }: { body: FormData } = mocks.create.mock.calls[0][0];
     expect(body.get('halfDay')).toBe('true');
-    expect(body.get('halfDaySession')).toBe(value);
+    expect(body.get('shiftHalf')).toBe(value);
+    expect(body.get('confirmedLeaveStart')).toBe(leaveStart);
+    expect(body.has('halfDaySession')).toBe(false);
     expect(body.get('endDate')).toBe('2026-11-09');
   });
 
@@ -269,21 +285,22 @@ describe('Leave request policy-aware validation', () => {
     expect(mocks.create.mock.calls[0][0].body.get('reason')).toBe('Family appointment');
   });
 
-  it('clears the session when changing a request to full-day leave', async () => {
+  it('clears the shift selection when changing a request to full-day leave', async () => {
     render(<AddLeaveRequest mode="self" />);
     await fillRequest('2026-11-09');
     const halfDay = screen.getByLabelText('Half day');
     fireEvent.click(halfDay);
-    fireEvent.change(screen.getByLabelText('Half-day session'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Half of the shift'), { target: { value: 'first' } });
     fireEvent.click(halfDay);
-    expect(screen.queryByLabelText('Half-day session')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Half of the shift')).not.toBeInTheDocument();
     fireEvent.click(halfDay);
-    expect(screen.getByLabelText('Half-day session')).toHaveValue('');
+    expect(screen.getByLabelText('Half of the shift')).toHaveValue('');
     fireEvent.click(halfDay);
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
     const { body }: { body: FormData } = mocks.create.mock.calls[0][0];
     expect(body.get('halfDay')).toBe('false');
+    expect(body.has('shiftHalf')).toBe(false);
     expect(body.has('halfDaySession')).toBe(false);
   });
 
