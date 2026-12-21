@@ -504,7 +504,10 @@ const AttendanceTrackingScreen = () => {
       }
 
       const refreshed = new Map<string, AttendanceRegisterRow>();
-      const employees = [...new Set(adjustmentRows.map((row) => row.employeeId))];
+      const refreshedPage = await retryTable().unwrap() as { items: GroupedAttendanceRegisterRow[] };
+      const visibleEmployees = new Set(refreshedPage.items.map((group) => group.employeeId));
+      const employees = [...new Set(adjustmentRows.map((row) => row.employeeId))]
+        .filter((employeeId) => visibleEmployees.has(employeeId));
       await employees.reduce(async (previous, employeeId) => {
         await previous;
         const result = await fetchEmployeeDays(getEmployeeDayParams(employeeId)).unwrap() as {
@@ -514,7 +517,6 @@ const AttendanceTrackingScreen = () => {
         rememberDays(employeeId, days);
         days.forEach((day) => refreshed.set(attendanceTargetKey(day), day));
       }, Promise.resolve());
-      await retryTable();
       return refreshed;
     } catch {
       return null;
