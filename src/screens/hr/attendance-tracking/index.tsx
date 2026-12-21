@@ -2,11 +2,9 @@
 
 import type { Dayjs } from 'dayjs';
 import type { RootState } from 'src/redux/store';
-import type { IColumn } from 'src/components/customizabaleTable/types';
 
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
-import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { useSearchParams } from 'next/navigation';
 import CustomSelect from 'src/components/custom-select';
@@ -36,7 +34,6 @@ import {
   Button,
   Select,
   Collapse,
-  Checkbox,
   MenuItem,
   TextField,
   IconButton,
@@ -45,8 +42,9 @@ import {
   FormControl,
 } from '@mui/material';
 
+import { registerColumns } from './register-columns';
 import { isRegisterQueryLocked } from './table-query-guard';
-import { AttendanceRegisterDays } from './AttendanceRegisterDays';
+import { bulkAdjustmentTargets } from './register-selection';
 import { AttendanceAdjustmentDialog } from './AttendanceAdjustmentDialog';
 import {
   validateAttendanceDraft,
@@ -55,7 +53,16 @@ import {
   getSingleAttendanceAdjustmentFailure,
 } from './adjustment-state';
 import {
-  statusMeta,
+  PAYROLL_STATES,
+  getDefaultFilters,
+  EXCEPTION_FILTERS,
+  getDashboardFilters,
+  registerFilterLabels,
+  MAX_REGISTER_DATE_SPAN,
+  type RegisterFilterKey,
+  appliedRegisterFilterLabel,
+} from './register-filters';
+import {
   toWireTime,
   toTimeValue,
   STATUS_OPTIONS,
@@ -69,24 +76,6 @@ import {
 } from './attendance-register-model';
 
 import type { AttendanceDraftErrors } from './adjustment-state';
-
-type PayrollState = 'All' | 'Editable' | 'Locked';
-type ExceptionFilter = 'All' | 'NeedsAttention' | 'Absent' | 'HalfDay' | 'MissingPunch' | 'Locked';
-
-const PAYROLL_STATES: Array<{ label: string; value: PayrollState }> = [
-  { label: 'All payroll states', value: 'All' },
-  { label: 'Editable only', value: 'Editable' },
-  { label: 'Locked only', value: 'Locked' },
-];
-
-const EXCEPTION_FILTERS: Array<{ label: string; value: ExceptionFilter }> = [
-  { label: 'All', value: 'All' },
-  { label: 'Needs attention', value: 'NeedsAttention' },
-  { label: 'Absent', value: 'Absent' },
-  { label: 'Half day', value: 'HalfDay' },
-  { label: 'Missing punch', value: 'MissingPunch' },
-  { label: 'Locked', value: 'Locked' },
-];
 
 const REGISTER_TABLE_MIN_WIDTH = 1080;
 
@@ -108,46 +97,8 @@ const getEmployeeOptionLabel = (option: any) => {
   return [name, code ? `(${code})` : ''].filter(Boolean).join(' ').trim();
 };
 
-const getDefaultFilters = () => ({
-  startDate: dayjs().startOf('month') as Dayjs | null,
-  endDate: dayjs() as Dayjs | null,
-  educationMediumStageIds: [] as string[],
-  employeeId: '',
-  employeeGroup: 'all' as 'all' | 'Teaching' | 'NonTeaching',
-  department: '',
-  status: 'all' as 'all' | (typeof STATUS_OPTIONS)[number]['value'],
-  payrollState: 'All' as PayrollState,
-  exceptionFilter: 'All' as ExceptionFilter,
-  search: '',
-});
-
-const MAX_REGISTER_DATE_SPAN = 366;
 const REGISTER_CACHE_FRESHNESS_SECONDS = 30;
 const REGISTER_SORT_COLUMNS = ['employeeName', 'present', 'employeeGroup', 'department'];
-
-function getDashboardFilters(start: string | null, end: string | null, employeeId: string | null) {
-  const startDate = dayjs(start);
-  const endDate = dayjs(end);
-  if (
-    !startDate.isValid() ||
-    !endDate.isValid() ||
-    startDate.format('YYYY-MM-DD') !== start ||
-    endDate.format('YYYY-MM-DD') !== end ||
-    endDate.isBefore(startDate, 'day') ||
-    endDate.diff(startDate, 'day') > MAX_REGISTER_DATE_SPAN
-  )
-    return null;
-
-  return {
-    startDate,
-    endDate,
-    employeeId:
-      employeeId && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(employeeId)
-        ? employeeId
-        : '',
-  };
-}
-
 const AttendanceTrackingScreen = () => {
   const dashboardParams = useSearchParams();
   const { currentYear } = useSelector((state: RootState) => state.globalState);
@@ -324,25 +275,11 @@ const AttendanceTrackingScreen = () => {
     [allDayRows, selectedIdSet]
   );
   const bulkTargetRows = bulkRows ?? selectedRows;
-  const blockedSelectedCount = bulkTargetRows.filter((row) => !row.canEdit).length;
-  const editableSelectedIds = useMemo(
-    () =>
-      bulkTargetRows
-        .filter((row) => row.canEdit && row.attendanceId)
-        .map((row) => row.attendanceId as string),
-    [bulkTargetRows]
-  );
-  const editableSelectedEmployeeDates = useMemo(
-    () =>
-      bulkTargetRows
-        .filter((row) => row.canEdit && !row.attendanceId)
-        .map((row) => ({
-          employeeId: row.employeeId,
-          attendanceDate: row.attendanceDate,
-        })),
-    [bulkTargetRows]
-  );
 
+  const { blockedSelectedCount, editableSelectedIds, editableSelectedEmployeeDates } = useMemo(
+    () => bulkAdjustmentTargets(bulkTargetRows),
+    [bulkTargetRows]
+  );
   const resetPaging = () => {
     setPage(1);
     setSelectedIds([]);
@@ -416,20 +353,12 @@ const AttendanceTrackingScreen = () => {
           },
         ]
       : []),
-    ...(
-      [
-        'employeeGroup',
-        'department',
-        'status',
-        'payrollState',
-        'exceptionFilter',
-        'search',
-      ] as const
-    )
+
+    ...(Object.keys(registerFilterLabels) as RegisterFilterKey[])
       .filter((key) => filters[key] && !['all', 'All'].includes(filters[key]))
       .map((key) => ({
         key,
-        label: `${{ employeeGroup: 'Group', department: 'Department contains', status: 'Attendance status', payrollState: 'Payroll state', exceptionFilter: 'Exceptions', search: 'Search' }[key]}: ${key === 'status' ? statusMeta(filters[key]).label : key === 'exceptionFilter' ? EXCEPTION_FILTERS.find((option) => option.value === filters[key])?.label : key === 'employeeGroup' && filters[key] === 'NonTeaching' ? 'Non teaching' : filters[key]}`,
+        label: appliedRegisterFilterLabel(key, filters),
         clear: () => {
           if (key === 'department') setDepartmentInput('');
           setFilter(key, getDefaultFilters()[key]);
@@ -550,37 +479,6 @@ const AttendanceTrackingScreen = () => {
     }
   };
 
-  const getEditableDayIds = (group: GroupedAttendanceRegisterRow) =>
-    (group.days || []).filter((day) => day.canEdit).map(getDayIdentifier);
-
-  const isGroupSelected = (group: GroupedAttendanceRegisterRow) => {
-    const editableIds = getEditableDayIds(group);
-    return editableIds.length > 0 && editableIds.every((id) => selectedIdSet.has(id));
-  };
-
-  const isGroupIndeterminate = (group: GroupedAttendanceRegisterRow) => {
-    const editableIds = getEditableDayIds(group);
-    const selectedEditableCount = editableIds.filter((id) => selectedIdSet.has(id)).length;
-    return selectedEditableCount > 0 && selectedEditableCount < editableIds.length;
-  };
-
-  const toggleGroupSelection = (group: GroupedAttendanceRegisterRow, checked: boolean) => {
-    const editableIds = getEditableDayIds(group);
-    setSelectedIds((prev) =>
-      checked
-        ? Array.from(new Set([...prev, ...editableIds]))
-        : prev.filter((id) => !editableIds.includes(id))
-    );
-  };
-
-  const toggleDaySelection = (attendanceId: string, checked: boolean) => {
-    setSelectedIds((prev) =>
-      checked
-        ? Array.from(new Set([...prev, attendanceId]))
-        : prev.filter((id) => id !== attendanceId)
-    );
-  };
-
   const openBulk = (targets: AttendanceRegisterRow[]) => {
     if (!canEditRows || !targets.some((row) => row.canEdit)) return;
     setBulkRows(targets);
@@ -591,233 +489,14 @@ const AttendanceTrackingScreen = () => {
     setBulkOpen(true);
   };
 
-  const columns: IColumn[] = [
-    {
-      id: 'select',
-      excludeFromExport: true,
-      sticky: true,
-      label: (
-        <Checkbox
-          size="small"
-          inputProps={{
-            'aria-label': 'Select editable attendance on this page',
-          }}
-          disabled={!canEditRows || !selectableDayRows.length}
-          checked={
-            selectableDayRows.length > 0 &&
-            selectableDayRows.every((row) => selectedIdSet.has(getDayIdentifier(row)))
-          }
-          indeterminate={
-            selectedIds.length > 0 &&
-            !selectableDayRows.every((row) => selectedIdSet.has(getDayIdentifier(row)))
-          }
-          onChange={(event) => {
-            setSelectedIds(
-              event.target.checked ? selectableDayRows.map((row) => getDayIdentifier(row)) : []
-            );
-          }}
-        />
-      ),
-      width: 36,
-      minWidth: 36,
-      stickyPosition: 'left',
-      isSort: false,
-      isFilter: false,
-      headerSx: {
-        px: 0.5,
-      },
-      cellSx: {
-        px: 0.5,
-      },
-      render: (_value, row: any) => (
-        <Checkbox
-          size="small"
-          disabled={!canEditRows || getEditableDayIds(row).length === 0}
-          inputProps={{
-            'aria-label': `Select editable attendance for ${row.employeeName}`,
-          }}
-          checked={isGroupSelected(row)}
-          indeterminate={isGroupIndeterminate(row)}
-          onChange={(event) => toggleGroupSelection(row, event.target.checked)}
-        />
-      ),
-    },
-    {
-      id: 'employeeName',
-      label: 'Staff',
-      width: 220,
-      minWidth: 220,
-      sticky: true,
-      align: 'left',
-      stickyPosition: 'left',
-      filterType: 'string',
-      isSort: true,
-      isFilter: true,
-      render: (value, row: any) => (
-        <Stack spacing={0.35}>
-          <Typography variant="body2" sx={{ fontWeight: 700, lineHeight: 1.25 }}>
-            {value}
-          </Typography>
-          <Typography variant="caption" color="text.secondary" noWrap>
-            {[row.employeeCode, row.educationMediumStageName].filter(Boolean).join(' / ')}
-          </Typography>
-        </Stack>
-      ),
-      children: (row) => (
-        <AttendanceRegisterDays
-          group={row as GroupedAttendanceRegisterRow}
-          canEditRows={canEditRows}
-          selectedIdSet={selectedIdSet}
-          toggleDaySelection={toggleDaySelection}
-          openEdit={openEdit}
-        />
-      ),
-    },
-    {
-      id: 'present',
-      label: 'Attendance',
-      align: 'left',
-      width: 140,
-      minWidth: 140,
-      filterType: 'number',
-      isSort: true,
-      isFilter: true,
-      render: (_value, row: any) => (
-        <Stack spacing={0.35}>
-          <Typography variant="body2" sx={{ fontWeight: 700, lineHeight: 1.25 }}>
-            {row.present} / {row.recordedDays}
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            Present days
-          </Typography>
-        </Stack>
-      ),
-    },
-    {
-      id: 'exceptions',
-      label: 'Exceptions',
-      align: 'left',
-      width: 190,
-      minWidth: 190,
-      isSort: true,
-      isFilter: true,
-      filterType: 'string',
-      render: (_value, row: any) => (
-        <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
-          {row.absent > 0 && (
-            <Label color="error" variant="soft">
-              Absent {row.absent}
-            </Label>
-          )}
-          {row.halfDay > 0 && (
-            <Label color="warning" variant="soft">
-              Half day {row.halfDay}
-            </Label>
-          )}
-          {row.missingPunch > 0 && (
-            <Label color="warning" variant="soft">
-              Missing {row.missingPunch}
-            </Label>
-          )}
-          {row.locked > 0 && (
-            <Label color="error" variant="soft">
-              Locked {row.locked}
-            </Label>
-          )}
-          {!row.hasExceptions && (
-            <Label color="success" variant="soft">
-              Clear
-            </Label>
-          )}
-        </Stack>
-      ),
-    },
-    {
-      id: 'employeeGroup',
-      label: 'Group',
-      width: 130,
-      minWidth: 130,
-      align: 'left',
-      filterType: 'enum',
-      enumOptions: [
-        { label: 'Teaching', value: 'Teaching' },
-        { label: 'Non teaching', value: 'NonTeaching' },
-      ],
-      render: (value) => (value === 'NonTeaching' ? 'Non teaching' : value),
-      isSort: true,
-      isFilter: true,
-    },
-    {
-      id: 'department',
-      label: 'Department',
-      width: 120,
-      minWidth: 120,
-      align: 'left',
-      filterType: 'string',
-      isSort: true,
-      isFilter: true,
-      defaultHidden: true,
-    },
-    {
-      id: 'editability',
-      label: 'Editability',
-      align: 'left',
-      width: 145,
-      minWidth: 145,
-      isSort: true,
-      isFilter: true,
-      filterType: 'string',
-      render: (_value, row: any) => (
-        <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
-          <Label color="info" variant="soft">
-            {row.editable} editable
-          </Label>
-          {row.locked > 0 && (
-            <Label color="error" variant="soft">
-              {row.locked} locked
-            </Label>
-          )}
-        </Stack>
-      ),
-    },
-    {
-      excludeFromExport: true,
-      id: 'actions',
-      label: 'Actions',
-      width: 96,
-      minWidth: 96,
-      align: 'left',
-      isSort: false,
-      isFilter: false,
-      sticky: true,
-      stickyPosition: 'right',
-      headerSx: {
-        right: 0,
-        boxShadow: '-4px 0 8px rgba(0,0,0,0.08)',
-      },
-      cellSx: {
-        right: 0,
-        bgcolor: 'background.paper',
-        boxShadow: '-4px 0 8px rgba(0,0,0,0.08)',
-      },
-      render: (_value, row: any) => (
-        <CustomTooltip title="Bulk adjust editable days for this staff member" arrow>
-          <span>
-            <IconButton
-              size="small"
-              aria-label={`Adjust attendance for ${row.employeeName || 'staff member'}`}
-              disabled={!canEditRows || getEditableDayIds(row).length === 0}
-              onClick={() =>
-                openBulk((row.days || []).filter((day: AttendanceRegisterRow) => day.canEdit))
-              }
-            >
-              <Iconify icon="solar:pen-2-bold" width={18} />
-            </IconButton>
-          </span>
-        </CustomTooltip>
-      ),
-    },
-  ];
+  const columns = registerColumns({
+    canEditRows,
+    selectableDayRows,
+    selectedIdSet,
+    setSelectedIds,
+    openEdit,
+    openBulk,
+  });
 
   const renderAdjustmentDialog = (isBulk: boolean) => (
     <AttendanceAdjustmentDialog

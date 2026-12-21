@@ -44,6 +44,10 @@ Backend endpoint behavior is canonical in `https://github.com/gyanmirai/Shiksham
 `hr-setup-review-api.ts` supplies on-demand evidence for the Policies & Rules overview.
 
 Policy screens request only the current workspace's data and required policy lookups.
+`hr-policy-api.ts` defines RTK Query endpoints and re-exports the types in `hr-policy-contracts.ts`.
+`use-policy-assignment-data.ts` owns assignment pagination and employee and group lookups.
+`use-policy-audit.ts` loads history for the selected target.
+`use-policy-impact.ts` owns impact previews and prevents concurrent confirmation submissions within the workspace.
 The policy assignment editor owns the draft and resolution preview reads, while the assignment commands share the same payload for impact preview and save.
 The policy version workflow owns history, comparison, and restore requests and their permission checks.
 Archive lists and leave year-end settlements load when opened.

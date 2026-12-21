@@ -10,6 +10,7 @@ import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { RestartAlt } from '@mui/icons-material';
 import { Iconify } from 'src/components/iconify';
+import { DatePicker } from '@mui/x-date-pickers';
 import { useSearchParams } from 'next/navigation';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useSelector, useDispatch } from 'react-redux';
@@ -23,19 +24,14 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
-import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
-import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
+import { Box, Stack, Button, TextField, Typography } from '@mui/material';
 import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
-import { DatePicker, TimePicker, renderTimeViewClock } from '@mui/x-date-pickers';
 import { indiaToday } from 'src/screens/hr/hr-dashboard/operational-dashboard-state';
-import { Box, Stack, Button, TextField, Typography, IconButton } from '@mui/material';
 import {
-  useGetDayAttendanceQuery,
   useLockDayAttendanceMutation,
   useUnlockDayAttendanceMutation,
 } from 'src/redux/hr/attendanceApi';
 import {
-  toAttendanceTableTimeValue,
   restoreManualAttendanceRows,
   getDirtyManualAttendanceRows,
   canMutateManualAttendanceDay,
@@ -50,8 +46,10 @@ import {
 
 import { useAttendanceDaySave } from './use-attendance-day-save';
 import { useHrSubstitution } from './substitution/use-hr-substitution';
+import { useManualAttendanceTable } from './use-manual-attendance-table';
 import { HrSubstitutionAction } from './substitution/HrSubstitutionAction';
 import { HrSubstitutionDrawer } from './substitution/HrSubstitutionDrawer';
+import { type EditingCell, AttendanceTimeCell } from './attendance-time-cell';
 import {
   AttendanceStatusHeader,
   AttendanceStatusButtons,
@@ -59,14 +57,6 @@ import {
 } from './attendance-status-controls';
 
 type AttendanceStatusType = (typeof STATUS)[keyof typeof STATUS];
-
-type EditingCell = {
-  rowId: string;
-  field: 'timeIn' | 'timeOut';
-  value: Dayjs | null;
-} | null;
-
-const attendanceCacheFreshnessSeconds = 30;
 
 const toAttendanceDateParam = (value: Dayjs | null) => (value ? value.format('YYYY-MM-DD') : '');
 
@@ -115,13 +105,6 @@ const ManualAttendanceScreen = () => {
     group: 'all',
     department: '',
   });
-  const [query, setQuery] = useState({
-    skipCount: 0,
-    maxResultCount: 25,
-    search: '',
-    department: '',
-    isTeaching: undefined as boolean | undefined,
-  });
 
   const changedRows = useMemo(
     () => getDirtyManualAttendanceRows(employeeData, originalDataRef.current),
@@ -129,13 +112,10 @@ const ManualAttendanceScreen = () => {
   );
   const isDirty = changedRows.length > 0;
 
-  const exportTable = useHrTableExport('hr-manual-attendance', {
-    attendanceDate: toAttendanceDateParam(date),
-    search: query.search,
-    department: query.department,
-    isTeaching: query.isTeaching,
-  });
-
+  const { query, setQuery, exportTable, table } = useManualAttendanceTable(
+    toAttendanceDateParam(date),
+    isDirty
+  );
   const {
     currentData: dayAttendanceData,
     isLoading,
@@ -145,41 +125,7 @@ const ManualAttendanceScreen = () => {
     refetch: refetchDayAttendance,
     tableProps: operationalTableProps,
     resetCriteria,
-  } = useHrTableQuery(
-    {
-      table: 'hr-manual-attendance',
-      query: {
-        attendanceDate: toAttendanceDateParam(date),
-        search: query.search,
-        department: query.department,
-        isTeaching: query.isTeaching,
-      },
-      page: Math.floor(query.skipCount / query.maxResultCount),
-      size: query.maxResultCount,
-      resetPage: () => setQuery((current) => ({ ...current, skipCount: 0 })),
-      skip: !date,
-      locked: isDirty,
-      freshnessSeconds: attendanceCacheFreshnessSeconds,
-    },
-    useQueryAndMutation({
-      type: 'query',
-      currentQueryAndMutation: useGetDayAttendanceQuery,
-      params: {
-        attendanceDate: toAttendanceDateParam(date),
-        search: query.search,
-        department: query.department,
-        isTeaching: query.isTeaching,
-        skipCount: query.skipCount,
-        maxResultCount: query.maxResultCount,
-      },
-      options: {
-        skip: !date,
-        refetchOnMountOrArgChange: attendanceCacheFreshnessSeconds,
-      },
-      popupConfig: { error: false },
-    })
-  );
-
+  } = table;
   const dayReady = canMutateManualAttendanceDay({
     hasDate: Boolean(date),
     hasCurrentData: dayAttendanceData !== undefined,
@@ -283,6 +229,7 @@ const ManualAttendanceScreen = () => {
       }
     },
     [
+      setQuery,
       academicYearEnd,
       academicYearStart,
       clearDaySpecificState,
@@ -303,8 +250,10 @@ const ManualAttendanceScreen = () => {
     );
   }, []);
 
+  const statusReadOnly =
+    !canMutateCurrentDay || isLocked || isHoliday || isFutureDate || isOutsideAcademicYear;
   const setRowStatus = (id: string, status: AttendanceStatusType) => {
-    if (!canMutateCurrentDay || isLocked || isHoliday || isFutureDate || isOutsideAcademicYear) {
+    if (statusReadOnly) {
       return;
     }
     setEmployeeData((prev) =>
@@ -313,7 +262,7 @@ const ManualAttendanceScreen = () => {
   };
 
   const setAllStatus = (status: AttendanceStatusType) => {
-    if (!canMutateCurrentDay || isLocked || isHoliday || isFutureDate || isOutsideAcademicYear) {
+    if (statusReadOnly) {
       return;
     }
     setEmployeeData((prev) => applyManualAttendanceBulkStatus(prev, status));
@@ -468,127 +417,18 @@ const ManualAttendanceScreen = () => {
             minWidth: '140px',
             isSort: false,
             isFilter: false,
-            render: (value: string, row: any) => {
-              if (row.captureMode === 'manual_status') {
-                return <Typography variant="body2">-</Typography>;
-              }
-
-              const displayTime = toAttendanceTableTimeValue(value);
-              const isEditing = editingCell?.rowId === row.id && editingCell?.field === field;
-              if (isEditing) {
-                return (
-                  <Stack direction="row" spacing={0.5} alignItems="center">
-                    <TimePicker
-                      value={editingCell.value}
-                      disabled={!canMutateCurrentDay}
-                      onChange={(newVal) =>
-                        setEditingCell((prev) => prev && { ...prev, value: newVal })
-                      }
-                      format="HH:mm"
-                      ampm={false}
-                      slotProps={{
-                        textField: {
-                          size: 'small',
-                          autoFocus: true,
-                          inputProps: {
-                            'data-testid': `manual-attendance-${row.id}-${field}-input`,
-                          },
-                          sx: {
-                            width: '120px',
-                            '& input': { fontSize: '0.8rem', p: '4px 6px' },
-                          },
-                        },
-                      }}
-                      viewRenderers={{
-                        hours: renderTimeViewClock,
-                        minutes: renderTimeViewClock,
-                        seconds: renderTimeViewClock,
-                      }}
-                    />
-                    <CustomTooltip title="Save" arrow placement="top">
-                      <IconButton
-                        size="small"
-                        color="primary"
-                        aria-label={`Save ${field === 'timeIn' ? 'In-Time' : 'Out-Time'} for ${
-                          row.employeeCode || row.fullName || row.id
-                        }`}
-                        data-testid={`manual-attendance-${row.id}-${field}-save`}
-                        disabled={!canMutateCurrentDay}
-                        onClick={() => {
-                          if (!canMutateCurrentDay) return;
-                          const formatted = editingCell.value?.isValid()
-                            ? editingCell.value.format('HH:mm')
-                            : null;
-                          updateRow(row.id, { [field]: formatted });
-                          setEditingCell(null);
-                        }}
-                        sx={{ p: 0.4 }}
-                      >
-                        <Iconify icon="eva:checkmark-fill" width={16} />
-                      </IconButton>
-                    </CustomTooltip>
-                    <CustomTooltip title="Cancel" arrow placement="top">
-                      <IconButton
-                        size="small"
-                        aria-label={`Cancel ${
-                          field === 'timeIn' ? 'In-Time' : 'Out-Time'
-                        } edit for ${row.employeeCode || row.fullName || row.id}`}
-                        data-testid={`manual-attendance-${row.id}-${field}-cancel`}
-                        onClick={() => setEditingCell(null)}
-                        sx={{ p: 0.4 }}
-                      >
-                        <Iconify icon="eva:close-fill" width={16} />
-                      </IconButton>
-                    </CustomTooltip>
-                  </Stack>
-                );
-              }
-              return (
-                <Stack
-                  direction="row"
-                  spacing={0.5}
-                  alignItems="center"
-                  sx={{
-                    '& .edit-btn': { opacity: 0, transition: 'opacity 0.15s' },
-                    '&:hover .edit-btn': { opacity: 1 },
-                  }}
-                >
-                  <Typography variant="body2">{displayTime || '\u2014'}</Typography>
-                  {canMutateCurrentDay &&
-                    !isLocked &&
-                    !isHoliday &&
-                    !isFutureDate &&
-                    !isOutsideAcademicYear &&
-                    !row.isApprovedLeave &&
-                    row.status !== STATUS.OnLeave && (
-                      <CustomTooltip
-                        title={`Edit ${field === 'timeIn' ? 'In-Time' : 'Out-Time'}`}
-                        arrow
-                        placement="top"
-                      >
-                        <IconButton
-                          className="edit-btn"
-                          size="small"
-                          aria-label={`Edit ${field === 'timeIn' ? 'In-Time' : 'Out-Time'} for ${
-                            row.employeeCode || row.fullName || row.id
-                          }`}
-                          data-testid={`manual-attendance-${row.id}-${field}-edit`}
-                          onClick={() =>
-                            setEditingCell({
-                              rowId: row.id,
-                              field,
-                              value: displayTime ? dayjs(`1970-01-01T${displayTime}`) : null,
-                            })
-                          }
-                          sx={{ p: 0.3 }}
-                        >
-                          <Iconify icon="eva:edit-2-outline" width={14} />
-                        </IconButton>
-                      </CustomTooltip>
-                    )}
-                </Stack>
-              );
-            },
+            render: (value: string, row: AttendanceStatusRow) => (
+              <AttendanceTimeCell
+                value={value}
+                row={row}
+                field={field}
+                editingCell={editingCell}
+                setEditingCell={setEditingCell}
+                canMutateCurrentDay={canMutateCurrentDay}
+                statusReadOnly={statusReadOnly}
+                updateRow={updateRow}
+              />
+            ),
           }))
         : []),
 
@@ -687,7 +527,7 @@ const ManualAttendanceScreen = () => {
           );
         },
       },
-      ...(!canMutateCurrentDay || isLocked || isHoliday || isFutureDate || isOutsideAcademicYear
+      ...(statusReadOnly
         ? [
             {
               id: 'status' as const,
@@ -784,6 +624,7 @@ const ManualAttendanceScreen = () => {
 
       isFutureDate,
       isOutsideAcademicYear,
+      statusReadOnly,
       showTimeColumns,
       timeIssuesByStaff,
       editingCell,

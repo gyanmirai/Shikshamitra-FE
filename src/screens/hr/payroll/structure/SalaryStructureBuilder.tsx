@@ -44,6 +44,8 @@ import { SalaryAmountFields } from './SalaryAmountFields';
 import { salarySaveFailure } from './salary-save-failure';
 import { SalarySetupProgress } from './SalarySetupProgress';
 import { useSalaryStatutory } from './use-salary-statutory';
+import { useOnboardingValue } from './use-onboarding-value';
+import { useSalaryOperation } from './use-salary-operation';
 import { SalaryCustomization } from './salary-customization';
 import { SalaryEditorActions } from './salary-editor-actions';
 import { EsiPolicyFields } from '../setting/esi-policy-fields';
@@ -209,11 +211,8 @@ export function SalaryStructureBuilder({
   const [operationFailure, setOperationFailure] = useState<HrFailure | null>(null);
   const [operationSection, setOperationSection] = useState<'salary' | 'statutory'>('salary');
   const [hasConflict, setHasConflict] = useState(false);
-  const [localBusy, setLocalBusy] = useState(false);
-  const [setupRefreshing, setSetupRefreshing] = useState(false);
-  const [historyRefreshing, setHistoryRefreshing] = useState(false);
+  const { tryBegin, finish, operation, setupRefreshing, historyRefreshing } = useSalaryOperation();
   const [historyReloadError, setHistoryReloadError] = useState('');
-  const [operation, setOperation] = useState<'calculate' | 'save' | null>(null);
   const [setupStep, setSetupStep] = useState(0);
   const [customizationExpanded, setCustomizationExpanded] = useState(false);
   const [focusRequest, setFocusRequest] = useState<{
@@ -230,7 +229,6 @@ export function SalaryStructureBuilder({
   const statutoryFields = useRef<HTMLDivElement>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
   const previewSection = useRef<HTMLDivElement>(null);
-  const operationPending = useRef(false);
   const initializedRef = useRef('');
   const suggestedMonthRef = useRef('');
   const operationKeyRef = useRef('');
@@ -360,7 +358,7 @@ export function SalaryStructureBuilder({
     calculation,
   });
   const busy =
-    localBusy ||
+    operation !== null ||
     setupRefreshing ||
     historyRefreshing ||
     calculationState.isLoading ||
@@ -393,9 +391,7 @@ export function SalaryStructureBuilder({
     });
   }, [baseline, signature, busy, esiEditorState.dirty, esiEditorState.busy, onEditorStateChange]);
   const refreshSetup = async () => {
-    if (operationPending.current) throw new Error('A salary operation is already in progress.');
-    operationPending.current = true;
-    setSetupRefreshing(true);
+    if (!tryBegin('setup')) throw new Error('A salary operation is already in progress.');
     // Refetch options only: never reset salary/statutory drafts or advance a saved revision.
     setCalculation(null);
     setCalculatedSignature('');
@@ -407,14 +403,11 @@ export function SalaryStructureBuilder({
         ...(canManage ? [refetchPfManagement().unwrap()] : []),
       ]);
     } finally {
-      operationPending.current = false;
-      setSetupRefreshing(false);
+      finish();
     }
   };
   const reloadSalaryHistory = async () => {
-    if (operationPending.current || !employeeId || !canReadCompensation) return;
-    operationPending.current = true;
-    setHistoryRefreshing(true);
+    if (!employeeId || !canReadCompensation || !tryBegin('history')) return;
     setHistoryReloadError('');
     setCalculation(null);
     setCalculatedSignature('');
@@ -431,8 +424,7 @@ export function SalaryStructureBuilder({
         'Salary history could not be refreshed. Your entries are still here. Retry salary history.'
       );
     } finally {
-      operationPending.current = false;
-      setHistoryRefreshing(false);
+      finish();
     }
   };
   useEffect(() => {
@@ -497,10 +489,7 @@ export function SalaryStructureBuilder({
   } = salaryReadiness;
 
   const calculateSalary = async () => {
-    if (operationPending.current || !canPreview || !selectedVersion) return;
-    operationPending.current = true;
-    setOperation('calculate');
-    setLocalBusy(true);
+    if (!canPreview || !selectedVersion || !tryBegin('calculate')) return;
     setOperationError('');
     setOperationFailure(null);
     try {
@@ -524,15 +513,12 @@ export function SalaryStructureBuilder({
       );
       setCalculation(null);
     } finally {
-      operationPending.current = false;
-      setOperation(null);
-      setLocalBusy(false);
+      finish();
     }
   };
 
   const save = async () => {
-    if (operationPending.current || !canSave || !employeeId || !selectedVersion || !calculation)
-      return;
+    if (!canSave || !employeeId || !selectedVersion || !calculation) return;
     if (reasonInvalid) {
       setReasonTouched(true);
       if (guidedSetup) setSetupStep(0);
@@ -540,9 +526,7 @@ export function SalaryStructureBuilder({
       setFocusRequest({ section: 'salary', selector: '[name="customizationReason"]' });
       return;
     }
-    operationPending.current = true;
-    setOperation('save');
-    setLocalBusy(true);
+    if (!tryBegin('save')) return;
     setOperationError('');
     setOperationFailure(null);
     operationKeyRef.current ||= newKey();
@@ -590,9 +574,7 @@ export function SalaryStructureBuilder({
       setOperationFailure(failure.failure);
       setOperationSection(failure.section);
     } finally {
-      operationPending.current = false;
-      setOperation(null);
-      setLocalBusy(false);
+      finish();
     }
   };
 
@@ -650,13 +632,7 @@ export function SalaryStructureBuilder({
           expectedRevision: null,
         }
       : null;
-  const onboardingSalarySignature = JSON.stringify(onboardingSalary);
-  const onboardingChange = useRef(onboarding?.onSalaryChange);
-  onboardingChange.current = onboarding?.onSalaryChange;
-  useEffect(() => {
-    onboardingChange.current?.(JSON.parse(onboardingSalarySignature));
-  }, [onboardingSalarySignature]);
-
+  useOnboardingValue(onboardingSalary, onboarding?.onSalaryChange);
   const onboardingIssues = onboarding
     ? getOnboardingSalaryIssues(editorState, salaryReadiness, {
         templatesLoading: templatesLoading || templatesFetching,
@@ -665,12 +641,7 @@ export function SalaryStructureBuilder({
         operationError,
       })
     : [];
-  const onboardingIssuesSignature = JSON.stringify(onboardingIssues);
-  const readinessChange = useRef(onboarding?.onReadinessChange);
-  readinessChange.current = onboarding?.onReadinessChange;
-  useEffect(() => {
-    readinessChange.current?.(JSON.parse(onboardingIssuesSignature));
-  }, [onboardingIssuesSignature]);
+  useOnboardingValue(onboardingIssues, onboarding?.onReadinessChange);
 
   if (
     templatesLoading ||
