@@ -24,7 +24,7 @@ git diff --check
 
 ## Coverage map
 
-For the module overview dashboard, run `operational-dashboard-state.test.ts`, professional-management utilities, permission catalogue tests, and `e2e/hr/hr-dashboard-standard-design.spec.ts`.
+For the module overview dashboard, run `OperationalDashboard.test.tsx`, `operational-dashboard-state.test.ts`, professional-management utilities, permission catalogue tests, and `e2e/hr/hr-dashboard-standard-design.spec.ts`.
 The browser suite covers four primary modules, exact partial grants, scoped onboarding, absence of workflow shortcuts, date changes and reload, retired URL keys, complete IST payroll timestamps, empty and failed sections, read-only refresh, and revoked access.
 Verify the actual active light or dark theme at 390, 768, 1366, and 1440 pixels, with keyboard date input, accessible trend counts, reduced motion, and no page overflow.
 Module counts come from overview data and must not request or depend on a staff page.

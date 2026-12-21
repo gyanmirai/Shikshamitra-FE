@@ -2,7 +2,6 @@
 
 import type { RootState } from 'src/redux/store';
 import type {
-  HrPolicyType,
   PayrollPolicy,
   AttendancePolicy,
   WorkCalendarPolicy,
@@ -17,14 +16,11 @@ import { useSelector } from 'react-redux';
 import { useTheme } from '@mui/material/styles';
 import { useSearchParams } from 'next/navigation';
 import { hrPermissions } from 'src/constants/hr-menus';
+import { useMemo, useState, useCallback } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
 import { useGetLeavePoliciesQuery } from 'src/redux/hr/leaveApi';
-import { useMemo, useState, useEffect, useCallback } from 'react';
-import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { hrLeavePolicyPermissions } from 'src/constants/hr-policy-permissions';
 import { hasGrantedPermission, hasNavigationPermission } from 'src/utils/permissions';
-import { useGetGroupsQuery } from 'src/redux/calendar/GroupManagement/groupManagementApi';
-import { useGetEmployeeQuery, EMPLOYEE_LIST_MAX_PAGE_SIZE } from 'src/redux/hr/employeeApi';
 import {
   isPayrollPolicyUnchanged,
   filterPoliciesByArchiveView,
@@ -44,10 +40,6 @@ import {
   useGetPayrollPoliciesQuery,
   useClonePayrollPolicyMutation,
   useGetAttendancePoliciesQuery,
-  useGetPolicyAuditSummaryQuery,
-  useGetHrEntityAuditEventsQuery,
-  useGetHrPolicyAssignmentsQuery,
-  usePreviewPolicyImpactMutation,
   useCreatePayrollPolicyMutation,
   useGetWorkCalendarPoliciesQuery,
   useCloneAttendancePolicyMutation,
@@ -62,7 +54,10 @@ import {
   useUpdateWorkCalendarPolicyWithTokenMutation,
 } from 'src/redux/hr/hr-policy-api';
 
+import { usePolicyAudit } from './use-policy-audit';
+import { usePolicyImpact } from './use-policy-impact';
 import { useWorkCalendarDraft } from './use-work-calendar-draft';
+import { usePolicyAssignmentData } from './use-policy-assignment-data';
 import { usePolicyVersionWorkflow } from './use-policy-version-workflow';
 import { usePolicyAssignmentEditor } from './use-policy-assignment-editor';
 import { usePolicyLifecycleCommands } from './use-policy-lifecycle-commands';
@@ -95,19 +90,13 @@ import type { AttendanceNumericField } from '../hr-policy-ui-utils';
 import type {
   DrawerKind,
   DrawerState,
-  AuditTarget,
   PayrollForm,
   WorkspaceTab,
-  LookupOption,
   AttendanceForm,
   PolicyArchiveView,
   AssignmentTableRow,
-  PendingImpactAction,
-  PolicyOperationState,
-  HrPolicyImpactPreview,
   PolicyAssignmentTargetType,
 } from '../types/hr-policy-workspace.types';
-
 
 export type { AttendanceNumericField };
 
@@ -135,7 +124,6 @@ function resolveInitialTab(
   return 'calendars';
 }
 
-
 function hasCustomAttendanceAdvancedSettings(form: AttendanceForm): boolean {
   const defaults = defaultAttendanceForm(form.workCalendarPolicyId);
   return ATTENDANCE_ADVANCED_KEYS.some((key) => form[key] !== defaults[key]);
@@ -152,7 +140,6 @@ function getLeavePolicyName(item: any): string {
 function isActiveLeavePolicy(item: any): boolean {
   return String(item?.status || '').toLowerCase() === 'active' || item?.isActive === true;
 }
-
 
 export function useHRPolicyWorkspace({
   focus,
@@ -205,15 +192,24 @@ export function useHRPolicyWorkspace({
     { calendar: 'current', payroll: 'current', attendance: 'current', assignment: 'current' }
   );
 
-  const [impactDrawerOpen, setImpactDrawerOpen] = useState(false);
-  const [impactPreview, setImpactPreview] = useState<HrPolicyImpactPreview | null>(null);
-  const [impactPreviewError, setImpactPreviewError] = useState('');
-  const [pendingImpactAction, setPendingImpactAction] = useState<PendingImpactAction>(null);
-
-  const [auditTarget, setAuditTarget] = useState<AuditTarget>(null);
-  const [employeeLookupSearch, setEmployeeLookupSearch] = useState('');
-
-  const [activePolicyOperation, setActivePolicyOperation] = useState<PolicyOperationState>(null);
+  const {
+    activePolicyOperation,
+    isPolicyOperationActive,
+    runPolicyOperation,
+    impactDrawerOpen,
+    impactPreview,
+    impactPreviewError,
+    pendingImpactAction,
+    previewPolicyImpact,
+    previewPolicyImpactState,
+    openImpactDrawerLoading,
+    closeImpactDrawer,
+    confirmPendingImpactAction,
+    previewPolicyRowImpact,
+    runWithImpactConfirmation,
+    setImpactPreview,
+    setImpactPreviewError,
+  } = usePolicyImpact();
 
   const [holidayFilters, setHolidayFilters] = useState({
     workCalendarPolicyId: '',
@@ -230,41 +226,29 @@ export function useHRPolicyWorkspace({
   const needsPayrollPolicies =
     embedded || showAssignments || showHolidayImpact || tab === 'payroll';
   const needsAttendancePolicies = embedded || showAssignments || showHolidayImpact;
-  const skipAssignments = !academicYearId || !showAssignments;
-  const listArgs = { academicYearId, maxResultCount: 200, isArchived: false };
-  const [assignmentPage, setAssignmentPage] = useState({ number: 1, size: 20 });
-  useEffect(() => {
-    setAssignmentPage((current) => ({ ...current, number: 1 }));
-  }, [academicYearId, assignmentSearch]);
-  const assignmentListArgs = {
+  const audit = usePolicyAudit();
+  const {
+    assignments,
+    assignmentsLoading,
+    assignmentsError,
+    refetchAssignments,
+    assignmentTableProps,
+    assignmentPage,
+    setAssignmentPage,
+    assignmentListArgs,
+    employeeOptions,
+    employeeLookupSearch,
+    setEmployeeLookupSearch,
+    employeeSearchLoading,
+    groupOptions,
+    lookupsLoading,
+  } = usePolicyAssignmentData({
     academicYearId,
-    maxResultCount: assignmentPage.size,
-    skipCount: (assignmentPage.number - 1) * assignmentPage.size,
-    search: assignmentSearch,
-  };
-
-  const { currentData: employees, isFetching: employeesLoading } = useGetEmployeeQuery(
-    { page: 1, pageSize: EMPLOYEE_LIST_MAX_PAGE_SIZE },
-    { skip: skipAssignments }
-  );
-  const { currentData: employeeSearchResults, isFetching: employeeSearchLoading } =
-    useGetEmployeeQuery(
-      {
-        page: 1,
-        pageSize: 100,
-        search: employeeLookupSearch.trim(),
-      },
-      {
-        skip:
-          skipAssignments ||
-          drawer?.kind !== 'assignment' ||
-          employeeLookupSearch.trim().length < 2,
-      }
-    );
-  const { data: groups, isFetching: groupsLoading } = useGetGroupsQuery(
-    { academicYearId, maxResultCount: 200, includeDetails: false },
-    { skip: skipAssignments || drawer?.kind !== 'assignment' }
-  );
+    showAssignments,
+    assignmentSearch,
+    editing: drawer?.kind === 'assignment',
+  });
+  const listArgs = { academicYearId, maxResultCount: 200, isArchived: false };
   const {
     currentData: workCalendarPolicies,
     isFetching: calendarsLoading,
@@ -298,40 +282,6 @@ export function useHRPolicyWorkspace({
         !hasGrantedPermission(permissions, hrLeavePolicyPermissions.view),
     }
   );
-  const {
-    currentData: assignments,
-    isFetching: assignmentsLoading,
-    error: assignmentsError,
-    refetch: refetchAssignments,
-    tableProps: assignmentTableProps,
-  } = useHrTableQuery(
-    {
-      table: 'hr-policy-assignments',
-      query: assignmentListArgs,
-      page: assignmentPage.number - 1,
-      size: assignmentPage.size,
-      resetPage: () => setAssignmentPage((current) => ({ ...current, number: 1 })),
-      skip: skipAssignments,
-    },
-    useGetHrPolicyAssignmentsQuery(assignmentListArgs, { skip: skipAssignments })
-  );
-
-  const policyAuditTarget =
-    auditTarget?.policyType && auditTarget.policyId
-      ? { policyType: auditTarget.policyType, id: auditTarget.policyId }
-      : null;
-  const { currentData: auditSummary, isFetching: auditLoading } = useGetPolicyAuditSummaryQuery(
-    policyAuditTarget || { policyType: 'work_calendar', id: '' },
-    { skip: !policyAuditTarget }
-  );
-  const { currentData: auditEvents, isFetching: auditEventsLoading } =
-    useGetHrEntityAuditEventsQuery(
-      auditTarget
-        ? { entityType: auditTarget.entityType, entityId: auditTarget.entityId, maxResultCount: 50 }
-        : { entityType: 'work_calendar_policy', entityId: '' },
-      { skip: !auditTarget }
-    );
-
 
   const {
     data: holidayImpact,
@@ -370,8 +320,6 @@ export function useHRPolicyWorkspace({
     useUpdateAttendancePolicyWithTokenMutation();
   const [cloneAttendancePolicy, cloneAttendanceState] = useCloneAttendancePolicyMutation();
 
-  const [previewPolicyImpact, previewPolicyImpactState] = usePreviewPolicyImpactMutation();
-
   const calendars = useMemo(() => workCalendarPolicies?.items || [], [workCalendarPolicies?.items]);
 
   const payroll = useMemo(() => payrollPolicies?.items || [], [payrollPolicies?.items]);
@@ -392,8 +340,6 @@ export function useHRPolicyWorkspace({
   const activePayroll = payroll.filter((item) => item.status === 'active');
   const activeAttendance = attendance.filter((item) => item.status === 'active');
   const activeLeavePolicies = leavePolicies.filter(isActiveLeavePolicy);
-
-  const isPolicyOperationActive = Boolean(activePolicyOperation);
 
   const drawerTransitionDuration = useMemo(
     () => ({
@@ -438,15 +384,6 @@ export function useHRPolicyWorkspace({
     permissions,
     hrPermissions.policies.attendance
   );
-
-  const employeeOptions = useMemo(() => {
-    const options = [
-      ...getItems<LookupOption>(employees),
-      ...getItems<LookupOption>(employeeSearchResults),
-    ];
-    return Array.from(new Map(options.map((option) => [option.id, option])).values());
-  }, [employeeSearchResults, employees]);
-  const groupOptions = getItems<LookupOption>(groups);
 
   const assignmentRows = useMemo<AssignmentTableRow[]>(() => {
     const payrollNameById = new Map(payroll.map((item) => [item.id, item.name]));
@@ -516,7 +453,6 @@ export function useHRPolicyWorkspace({
     `${hrPermissions.attendance.attendanceTracking}.View`
   );
   const canViewAudit = hasGrantedPermission(permissions, hrPermissions.policyActions.viewAudit);
-
 
   const buildPayrollPayload = useCallback((): CreateUpdatePayrollPolicy | null => {
     if (!academicYearId) return null;
@@ -603,22 +539,6 @@ export function useHRPolicyWorkspace({
     drawer.item &&
     attendancePayload &&
     isAttendancePolicyUnchanged(drawer.item as AttendancePolicy, attendancePayload)
-  );
-
-  const runPolicyOperation = useCallback(
-    async <T>(
-      operation: Exclude<PolicyOperationState, null>,
-      task: () => Promise<T>
-    ): Promise<T | undefined> => {
-      if (isPolicyOperationActive) return undefined;
-      setActivePolicyOperation(operation);
-      try {
-        return await task();
-      } finally {
-        setActivePolicyOperation(null);
-      }
-    },
-    [isPolicyOperationActive]
   );
 
   const clearDrawer = useCallback(() => {
@@ -737,50 +657,12 @@ export function useHRPolicyWorkspace({
       defaultAttendancePolicy?.id,
       defaultLeavePolicy?.id,
       defaultPayroll?.id,
+      setEmployeeLookupSearch,
       setAssignmentConflict,
       setAssignmentDateError,
       setAssignmentForm,
       setAssignmentSampleEmployeeId,
     ]
-  );
-
-  const clearImpactDrawer = useCallback(() => {
-    setImpactDrawerOpen(false);
-    setImpactPreview(null);
-    setImpactPreviewError('');
-    setPendingImpactAction(null);
-  }, []);
-
-  const closeImpactDrawer = useCallback(() => {
-    if (isPolicyOperationActive) return;
-    clearImpactDrawer();
-  }, [clearImpactDrawer, isPolicyOperationActive]);
-
-  const openImpactDrawerLoading = useCallback(() => {
-    setImpactDrawerOpen(true);
-    setImpactPreview(null);
-    setImpactPreviewError('');
-    setPendingImpactAction(null);
-  }, []);
-
-  const runWithImpactConfirmation = useCallback(
-    async (
-      preview: HrPolicyImpactPreview,
-      label: string,
-      run: (token?: string) => Promise<void>
-    ) => {
-      setImpactPreviewError('');
-      if (preview.blockingWarnings?.length || preview.requiresConfirmation) {
-        setImpactDrawerOpen(true);
-        setImpactPreview(preview);
-        setPendingImpactAction({ label, run });
-        return;
-      }
-      setPendingImpactAction(null);
-      await run();
-      clearImpactDrawer();
-    },
-    [clearImpactDrawer]
   );
 
   const {
@@ -802,86 +684,6 @@ export function useHRPolicyWorkspace({
     runWithImpactConfirmation,
     setImpactPreviewError,
   });
-
-  const confirmPendingImpactAction = useCallback(async () => {
-    if (!pendingImpactAction || !impactPreview) return;
-    if (impactPreview.blockingWarnings?.length) return;
-    await runPolicyOperation(
-      {
-        key: 'confirm-impact',
-        title: pendingImpactAction.label,
-        message: 'Applying the confirmed policy change...',
-      },
-      async () => {
-        try {
-          await pendingImpactAction.run(impactPreview.confirmationToken || undefined);
-          clearImpactDrawer();
-        } catch (error) {
-          shikshaMitraToast.error({
-            message: getErrorMessage(error, 'Could not complete confirmed policy action.'),
-          });
-        }
-      }
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clearImpactDrawer, impactPreview, pendingImpactAction]);
-
-
-  const previewPolicyRowImpact = useCallback(
-    async (
-      policyType: 'work_calendar' | 'payroll' | 'attendance',
-      item: WorkCalendarPolicy | PayrollPolicy | AttendancePolicy,
-      action = 'update'
-    ) => {
-      openImpactDrawerLoading();
-      await runPolicyOperation(
-        {
-          key: 'preview-impact',
-          title: 'Checking impact',
-          message:
-            'Finding staff, assignments, and locked payroll periods affected by this action...',
-        },
-        async () => {
-          try {
-            const response = await previewPolicyImpact({
-              policyType,
-              policyId: item.id,
-              academicYearId: item.academicYearId,
-              action,
-            }).unwrap();
-            setImpactPreview(response);
-          } catch (error) {
-            setImpactPreviewError(getErrorMessage(error, 'Could not preview policy impact.'));
-          }
-        }
-      );
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [openImpactDrawerLoading, previewPolicyImpact]
-  );
-
-  const openPolicyAudit = useCallback(
-    (policyType: HrPolicyType, item: WorkCalendarPolicy | PayrollPolicy | AttendancePolicy) => {
-      const entityType =
-        policyType === 'work_calendar'
-          ? 'work_calendar_policy'
-          : policyType === 'payroll'
-            ? 'payroll_policy'
-            : 'attendance_policy';
-      setAuditTarget({
-        entityType,
-        entityId: item.id,
-        title: item.name,
-        policyType,
-        policyId: item.id,
-      });
-    },
-    []
-  );
-
-  const openEntityAudit = useCallback((entityType: string, entityId: string, title: string) => {
-    setAuditTarget({ entityType, entityId, title });
-  }, []);
 
   const versionWorkflow = usePolicyVersionWorkflow({
     academicYearId,
@@ -1330,6 +1132,7 @@ export function useHRPolicyWorkspace({
     canPreviewImpact,
     canOpenPayrollWorkbench,
     canOpenAttendanceRegister,
+    ...audit,
     canViewAudit,
 
     isLoading:
@@ -1338,9 +1141,7 @@ export function useHRPolicyWorkspace({
       attendanceLoading ||
       leavePoliciesLoading ||
       assignmentsLoading ||
-      employeesLoading ||
-      employeeSearchLoading ||
-      groupsLoading,
+      lookupsLoading,
     calendarsLoading,
     payrollLoading,
     attendanceLoading,
@@ -1406,12 +1207,6 @@ export function useHRPolicyWorkspace({
     confirmPendingImpactAction,
     previewPolicyImpactState,
 
-    auditTarget,
-    setAuditTarget,
-    auditSummary,
-    auditEvents,
-    auditLoading: auditLoading || auditEventsLoading,
-
     ...versionWorkflow,
 
     holidayFilters,
@@ -1428,8 +1223,6 @@ export function useHRPolicyWorkspace({
     setDefaultWithImpact,
     clonePolicy,
     previewPolicyRowImpact,
-    openPolicyAudit,
-    openEntityAudit,
 
     getAttendanceNumericFieldProps,
 

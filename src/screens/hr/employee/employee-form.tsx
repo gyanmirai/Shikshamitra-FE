@@ -2,45 +2,31 @@ import type { RootState } from 'src/redux/store';
 
 import dayjs from 'dayjs';
 import { GlobalIcons } from 'src/utils/icons';
-import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
-import { Scrollbar } from 'src/components/scrollbar';
 import { useDispatch, useSelector } from 'react-redux';
 import { shikshaMitraToast } from 'src/components/toast';
 import { useGetBoardsQuery } from 'src/redux/board/boardApi';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import ShakingTextField from 'src/components/shaking-text-field';
+import { Box, Alert, Button, Typography } from '@mui/material';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { dateFormat, dateConvertor } from 'src/utils/dateConvertor';
 import { normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import { CustomStepperWithFormik } from 'src/components/custom-stepper';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { Box, Grid, Alert, Slide, Button, TextField, Typography } from '@mui/material';
+import { compressExplicitAcademicSelection } from 'src/utils/academicHierarchyUtils';
 import { buildUserScopeBulkAssignPayload } from 'src/utils/userScopeBulkAssignPayload';
 import {
-  expandAccessibleHierarchy,
-  compressExplicitAcademicSelection,
-} from 'src/utils/academicHierarchyUtils';
-import {
-  useGetBankDetailsQuery,
-  useGetAccessControlQuery,
   useUpdateEmployeeMutation,
-  useGetWorkExperienceQuery,
-  useGetBasicInformationQuery,
   useAddAccessControlMutation,
-  useGetFamilyInformationQuery,
   useAddBasicInformationMutation,
-  useGetAdditionalInformationQuery,
   useUpdateFamilyInformationMutation,
   useUpdateAdditionalInformationMutation,
   useUpdateExperienceInformationMutation,
-  useGetReportingManagerByEmployeeIdQuery,
   useUpdateReportingManagerByEmployeeIdMutation,
 } from 'src/redux/hr/employeeApi';
 
-import { allFields } from './employee-form-fields';
-import { StepSkeleton } from './employee-form-skeleton';
+import { FormSlider } from './employee-form-slider';
 import { PayrollProfileWorkspace } from './payroll-profile-workspace';
 import { buildWorkExperiencePayload } from './work-experience-payload';
 import { applyEmployeeCreateResponseToFormValues } from './employee-form-state';
@@ -51,215 +37,45 @@ import {
   type PayrollEditHandle,
 } from './payroll-edit-details';
 import {
+  steps,
+  getEmployeeUserId,
+  getSavedEmployeeId,
+  getResolvedEmployeeIdentity,
+} from './employee-form-steps';
+import {
   validations,
   reportingManagerValidationSchema,
   getPersonalInformationValidationSchema,
 } from './employee-form-validation';
-import { buildFamilyInfoRequest, buildPersonalInfoCreatePayload, buildProfilePersonalInfoUpdatePayload } from './personal-info-update-payload';
+import {
+  buildFamilyInfoRequest,
+  buildPersonalInfoCreatePayload,
+  buildProfilePersonalInfoUpdatePayload,
+} from './personal-info-update-payload';
+import {
+  payrollInitialValues,
+  documentsInitialValues,
+  workExperienceInitialValues,
+  familyInformationInitialValues,
+  additionalDetailsInitialValues,
+  academicPermissionInitialValues,
+  assignReportingManagerInitialValues,
+} from './employee-form-initial-values';
 
 import type { StatutoryProfileEditHandle } from './statutory-profile-editor';
-import type {
-  IPayrollInformation,
-  IWorkExperienceResponse,
-  IFamilyInformationResponse,
-  IReportingInformationResponse,
-  IAdditionalInformationResponse,
-} from './types';
 
 export { personalInformationInitialValues } from './personal-info-initial-values';
 
-export const familyInformationInitialValues = (editData?: IFamilyInformationResponse) => ({
-  sameAsFatherAddressForMother: false,
-  sameAsFatherAddressForSpouse: false,
-  sameAsEmployeeAddressForFather: false,
-
-  fatherName: editData?.fatherDetails?.name ?? '',
-  fatherOccupation: editData?.fatherDetails?.occupation ?? '',
-  fatherContactNo: editData?.fatherDetails?.mobileNo ?? null,
-  fatherAddress1: editData?.fatherDetails?.address1 ?? '',
-  fatherAddress2: editData?.fatherDetails?.address2 ?? '',
-  fatherAddress3: editData?.fatherDetails?.address3 ?? '',
-
-  fatherCountry: editData?.fatherDetails?.country
-    ? {
-        name: editData?.fatherDetails?.country.name,
-        isoCode: editData?.fatherDetails?.country.isoCode,
-      }
-    : { name: 'India', isoCode: 'IN' },
-
-  fatherState: editData?.fatherDetails?.state
-    ? {
-        name: editData?.fatherDetails?.state.name,
-        isoCode: editData?.fatherDetails?.state.isoCode,
-        countryCode: editData?.fatherDetails?.country?.isoCode,
-      }
-    : { name: '', isoCode: '' },
-
-  fatherCity: editData?.fatherDetails?.city ? { name: editData.fatherDetails.city } : { name: '' },
-
-  fatherPinCode: editData?.fatherDetails?.pincode ?? '',
-
-  motherName: editData?.motherDetails?.name ?? '',
-  motherOccupation: editData?.motherDetails?.occupation ?? '',
-  motherContactNo: editData?.motherDetails?.mobileNo ?? '',
-  motherAddress1: editData?.motherDetails?.address1 ?? '',
-  motherAddress2: editData?.motherDetails?.address2 ?? '',
-  motherAddress3: editData?.motherDetails?.address3 ?? '',
-
-  motherCountry: editData?.motherDetails?.country
-    ? {
-        name: editData?.motherDetails?.country.name,
-        isoCode: editData?.motherDetails?.country.isoCode,
-      }
-    : { name: 'India', isoCode: 'IN' },
-
-  motherState: editData?.motherDetails?.state
-    ? {
-        name: editData?.motherDetails?.state.name,
-        isoCode: editData?.motherDetails?.state.isoCode,
-        countryCode: editData?.motherDetails?.country?.isoCode,
-      }
-    : { name: '', isoCode: '' },
-
-  motherCity: editData?.motherDetails?.city ? { name: editData.motherDetails.city } : { name: '' },
-
-  motherPinCode: editData?.motherDetails?.pincode ?? '',
-
-  spouseName: editData?.spouseDetails?.name ?? '',
-  spouseOccupation: editData?.spouseDetails?.occupation ?? '',
-  spouseContactNo: editData?.spouseDetails?.mobileNo ?? '',
-  spouseAddress1: editData?.spouseDetails?.address1 ?? '',
-  spouseAddress2: editData?.spouseDetails?.address2 ?? '',
-  spouseAddress3: editData?.spouseDetails?.address3 ?? '',
-
-  spouseCountry: editData?.spouseDetails?.country
-    ? {
-        name: editData?.spouseDetails?.country.name,
-        isoCode: editData?.spouseDetails?.country.isoCode,
-      }
-    : { name: 'India', isoCode: 'IN' },
-
-  spouseState: editData?.spouseDetails?.state
-    ? {
-        name: editData?.spouseDetails?.state.name,
-        isoCode: editData?.spouseDetails?.state.isoCode,
-        countryCode: editData?.spouseDetails?.country?.isoCode,
-      }
-    : { name: '', isoCode: '' },
-
-  spouseCity: editData?.spouseDetails?.city ? { name: editData.spouseDetails.city } : { name: '' },
-
-  spousePinCode: editData?.spouseDetails?.pincode ?? '',
-});
-
-export const additionalDetailsInitialValues = (editData?: IAdditionalInformationResponse) => ({
-  bplCardNo: editData?.bplCardNo ?? '',
-  personWithDisability:
-    editData?.personWithDisability != null ? (editData.personWithDisability ? 'Yes' : 'No') : 'No',
-
-  secondLanguage: editData?.secondLanguage ?? '',
-
-  libraryMember: editData?.isLibraryMember ?? false,
-  transportMember: editData?.isTransportMember ?? false,
-});
-
-export const documentsInitialValues = () => ({ documents: new FormData() });
-
-export const workExperienceInitialValues = (editData?: IWorkExperienceResponse[]) => ({
-  experiences: editData
-    ? editData?.map((i: any) => ({
-        ...i,
-        mediumStageName: i.mediumStageName || i.organizationName || '',
-        startDate: i?.startDate ? dayjs(i.startDate) : null,
-        endDate: i?.endDate ? dayjs(i.endDate) : null,
-        city: i?.city ? { name: i.city } : { name: '' },
-      }))
-    : [],
-});
-
-export const payrollInitialValues = (editData?: IPayrollInformation) => ({
-  bankName: editData?.bankDetails?.bankName ?? '',
-  branchName: editData?.bankDetails?.branchName ?? '',
-  accountHolderName: editData?.bankDetails?.accountHolderName ?? '',
-  accountNumber: editData?.bankDetails?.accountNumber ?? '',
-  ifscCode: editData?.bankDetails?.ifscCode ?? '',
-
-  pfRule: editData?.salaryDetails?.pfRuleId != null ? String(editData.salaryDetails.pfRuleId) : '',
-
-  epfNumber: editData?.salaryDetails?.epfNumber ?? '',
-  uanNumber: editData?.salaryDetails?.uanNumber ?? '',
-
-  punchId: editData?.salaryDetails?.punchId ?? '',
-
-  totalWorkingHourPerMonth:
-    editData?.salaryDetails?.totalWorkingHourPerMonth != null
-      ? editData.salaryDetails.totalWorkingHourPerMonth
-      : 0,
-  quotedSalaryBasis: editData?.salaryDetails?.quotedSalaryBasis ?? '',
-  quotedMonthlyAmount: editData?.salaryDetails?.quotedMonthlyAmount ?? null,
-  sourceSalaryTemplateId: editData?.salaryDetails?.sourceSalaryTemplateId ?? null,
-  sourceSalaryTemplateVersionId: editData?.salaryDetails?.sourceSalaryTemplateVersionId ?? null,
-  sourceSalaryTemplateVersion: editData?.salaryDetails?.sourceSalaryTemplateVersion ?? null,
-  salaryGeneratedAt: editData?.salaryDetails?.salaryGeneratedAt ?? null,
-  wasModifiedAfterGeneration: editData?.salaryDetails?.wasModifiedAfterGeneration ?? false,
-
-  earningComponents: editData?.earningComponents ?? [],
-  deductionComponents: editData?.deductionComponents ?? [],
-  policyOverrideEnabled: false,
-  policyOverrideWasEnabled: false,
-  policyOverrideAssignmentId: '',
-  policyOverridePayrollPolicyId: '',
-  policyOverrideAttendancePolicyId: '',
-  policyOverrideLeavePolicyId: '',
-  policyOverrideEffectiveFrom: dayjs().format('YYYY-MM-DD'),
-  policyOverrideAssignmentReason: '',
-});
-
-export const getEmployeeUserId = (values: any, editData?: any) =>
-  values?.userId || editData?.userId || null;
-const getSavedEmployeeId = (values: any, editData?: any) =>
-  values?.employeeId || editData?.id || '';
-const getResolvedEmployeeIdentity = (values: any, editData?: any) => ({
-  employeeId: getSavedEmployeeId(values, editData),
-  userId: getEmployeeUserId(values, editData),
-});
-
-export const assignReportingManagerInitialValues = (editData?: IReportingInformationResponse) => ({
-  reportingManager: editData?.reportingManager?.id ?? '',
-  reportingManagerName: editData?.reportingManager?.fullName ?? '',
-  reportingManagerKind: editData?.reportingManager?.kind ?? 'Employee',
-  reportingManagerStatus: editData?.reportingManager?.status ?? null,
-  reportingManagerEmail: editData?.reportingManager?.email ?? '',
-});
-
-export const academicPermissionInitialValues = (editData?: any) => ({
-  academicPermission: editData || {
-    boards: [],
-    mediums: [],
-    organizations: [],
-    standards: [],
-    divisions: [],
-  },
-  academicPermissionSelectedData: editData || {
-    boards: [],
-    mediums: [],
-    organizations: [],
-    standards: [],
-    divisions: [],
-  },
-});
-
-const steps = [
-  'Personal Information',
-  'Family Information',
-  'Additional Details',
-  'Documents',
-  'Work Experience',
-  'Payroll',
-  'Assign Reporting Manager',
-  'Academic Permission',
-];
-
+export {
+  getEmployeeUserId,
+  payrollInitialValues,
+  documentsInitialValues,
+  workExperienceInitialValues,
+  familyInformationInitialValues,
+  additionalDetailsInitialValues,
+  academicPermissionInitialValues,
+  assignReportingManagerInitialValues,
+};
 const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBusyChange }: any) => {
   const dispatch = useDispatch();
   const { currentYear } = useSelector((state: RootState) => state.globalState);
@@ -861,368 +677,6 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
 };
 
 export default EmployeeForm;
-
-const FormSlider = ({
-  step,
-  formik,
-  editData,
-  resetCurrentStepRef,
-  isSubmitted,
-  onAcademicPermissionReadyChange,
-}: any) => {
-  const containerRef = React.useRef<HTMLElement>(null);
-  const initialAccessControlUserId = getEmployeeUserId(formik.values, editData);
-  const { currentYear } = useSelector((state: RootState) => state.globalState);
-
-  // Always keep a ref to the latest formik instance to avoid stale closures in effects
-  const formikRef = React.useRef(formik);
-  formikRef.current = formik;
-
-  const initializedStepsRef = React.useRef<Record<number, boolean>>({});
-
-  React.useEffect(() => {
-    if (resetCurrentStepRef) {
-      resetCurrentStepRef.current = () => {
-        initializedStepsRef.current[step] = false;
-      };
-    }
-  }, [step, resetCurrentStepRef]);
-  useEffect(() => {
-    initializedStepsRef.current = {};
-  }, [editData?.id]);
-  useEffect(() => {
-    initializedStepsRef.current[7] = false;
-  }, [currentYear?.id]);
-
-  const { data: basicDetails, isLoading: basicDetailsLoading } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetBasicInformationQuery,
-    params: editData?.id,
-    options: {
-      skip: !(editData?.id && (step === 0 || (step === 7 && !initialAccessControlUserId))),
-    },
-  });
-  const accessControlUserId = initialAccessControlUserId || basicDetails?.userId || null;
-
-  const { data: familyDetails, isLoading: familyDetailsLoading } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetFamilyInformationQuery,
-    params: editData?.id,
-    options: {
-      skip: !(editData?.id && step === 1),
-    },
-  });
-  const { data: additionalDetails, isLoading: additionalDetailsLoading } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetAdditionalInformationQuery,
-    params: editData?.id,
-    options: {
-      skip: !(editData?.id && step === 2),
-    },
-  });
-  const { data: workExperience, isLoading: workExperienceLoading } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetWorkExperienceQuery,
-    params: { id: editData?.id, page: 1, pageSize: 100 },
-    options: {
-      skip: !(editData?.id && step === 4),
-    },
-  });
-  const { data: bankDetails, isLoading: bankDetailsLoading } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetBankDetailsQuery,
-    params: editData?.id,
-    options: {
-      skip: !(editData?.id && step === 5),
-    },
-  });
-
-  const { data: reportingManagerDetails, isLoading: reportingManagerDetailsLoading } =
-    useQueryAndMutation({
-      type: 'query',
-      currentQueryAndMutation: useGetReportingManagerByEmployeeIdQuery,
-      params: editData?.id,
-      options: {
-        skip: !(editData?.id && step === 6),
-      },
-    });
-
-  const {
-    data: accessControl,
-    currentData: currentAccessControl,
-    isLoading: accessControlLoading,
-    isFetching: accessControlFetching,
-  } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetAccessControlQuery,
-    params: {
-      userId: accessControlUserId,
-      academicYearId: currentYear?.id,
-      employeeId: getSavedEmployeeId(formik.values, editData),
-    },
-    options: { skip: !(accessControlUserId && currentYear?.id && step === 7) },
-  });
-  const activeAccessControl =
-    currentAccessControl ?? (!accessControlFetching ? accessControl : undefined);
-
-  const {
-    data: boardsData,
-    currentData: currentBoardsData,
-    isLoading: boardsLoading,
-    isFetching: boardsFetching,
-  } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetBoardsQuery,
-    options: { skip: step !== 7 },
-  });
-  const activeBoardsData = currentBoardsData ?? (!boardsFetching ? boardsData : undefined);
-  const allBoardsForYear = useMemo(
-    () => activeBoardsData?.items?.filter((b: any) => b.academicYearId === currentYear?.id),
-    [activeBoardsData?.items, currentYear?.id]
-  );
-  const isAcademicPermissionInitialLoading =
-    step === 7 &&
-    ((Boolean(accessControlUserId && currentYear?.id) &&
-      !activeAccessControl &&
-      (accessControlLoading || accessControlFetching)) ||
-      (!activeBoardsData && (boardsLoading || boardsFetching)));
-  const isAcademicPermissionSubmitReady =
-    step === 7 &&
-    Boolean(
-      accessControlUserId &&
-      currentYear?.id &&
-      Array.isArray(allBoardsForYear) &&
-      allBoardsForYear.length > 0 &&
-      !isAcademicPermissionInitialLoading
-    );
-  useEffect(() => {
-    onAcademicPermissionReadyChange?.(isAcademicPermissionSubmitReady);
-    return () => {
-      if (step === 7) {
-        onAcademicPermissionReadyChange?.(false);
-      }
-    };
-  }, [isAcademicPermissionSubmitReady, onAcademicPermissionReadyChange, step]);
-  useEffect(() => {
-    if (initializedStepsRef.current[step]) return;
-    if (!editData?.id) return;
-    if (basicDetails?.userId && step === 7 && !formikRef.current.values.userId) {
-      formikRef.current.setFieldValue('userId', basicDetails.userId, false);
-    }
-
-    if (basicDetails && step === 0) {
-      const updatedFields = personalInformationInitialValues(basicDetails);
-      formikRef.current.resetForm({
-        values: {
-          ...formikRef.current.values,
-          ...updatedFields,
-        },
-      });
-      initializedStepsRef.current[step] = true;
-    } else if (familyDetails && step === 1) {
-      const updatedFields = familyInformationInitialValues(familyDetails);
-      formikRef.current.resetForm({
-        values: {
-          ...formikRef.current.values,
-          ...updatedFields,
-        },
-      });
-      initializedStepsRef.current[step] = true;
-    } else if (additionalDetails && step === 2) {
-      const updatedFields = additionalDetailsInitialValues(additionalDetails);
-      formikRef.current.resetForm({
-        values: {
-          ...formikRef.current.values,
-          ...updatedFields,
-        },
-      });
-      initializedStepsRef.current[step] = true;
-    } else if (workExperience && step === 4) {
-      const updatedFields = workExperienceInitialValues(workExperience);
-      formikRef.current.resetForm({
-        values: {
-          ...formikRef.current.values,
-          ...updatedFields,
-        },
-      });
-      initializedStepsRef.current[step] = true;
-    } else if (bankDetails && step === 5) {
-      const updatedFields = payrollInitialValues(bankDetails);
-      formikRef.current.resetForm({
-        values: {
-          ...formikRef.current.values,
-          ...updatedFields,
-        },
-      });
-      initializedStepsRef.current[step] = true;
-    } else if (reportingManagerDetails && step === 6) {
-      const updatedFields = assignReportingManagerInitialValues(reportingManagerDetails);
-      formikRef.current.resetForm({
-        values: {
-          ...formikRef.current.values,
-          ...updatedFields,
-        },
-      });
-      initializedStepsRef.current[step] = true;
-    } else if (activeAccessControl && step === 7 && allBoardsForYear) {
-      if (activeAccessControl?.accessibleHierarchy) {
-        const data = expandAccessibleHierarchy(activeAccessControl, allBoardsForYear);
-        const updatedFields = academicPermissionInitialValues(
-          compressExplicitAcademicSelection(data, allBoardsForYear)
-        );
-
-        formikRef.current.resetForm({
-          values: {
-            ...formikRef.current.values,
-            ...updatedFields,
-            academicPermission: data,
-          },
-        });
-        initializedStepsRef.current[step] = true;
-      }
-    }
-  }, [
-    editData?.id,
-    basicDetails,
-    familyDetails,
-    additionalDetails,
-    workExperience,
-    bankDetails,
-    reportingManagerDetails,
-    activeAccessControl,
-    allBoardsForYear,
-    currentYear?.id,
-    step,
-  ]);
-  return (
-    <Box ref={containerRef} sx={{ overflowX: 'hidden', height: '100%' }}>
-      {steps.map(
-        (_, index) =>
-          index === step && (
-            <Slide
-              in={index === step}
-              container={containerRef.current}
-              direction="left"
-              key={index}
-            >
-              <Box display="flex" height="100%">
-                <Scrollbar>
-                  <Box
-                    p={2}
-                    display={step === 2 || step === 1 || step === 3 ? 'block' : 'flex'}
-                    flexWrap="wrap"
-                    gap={1}
-                    width="100%"
-                    height="100%"
-                  >
-                    {basicDetailsLoading ||
-                    familyDetailsLoading ||
-                    additionalDetailsLoading ||
-                    workExperienceLoading ||
-                    bankDetailsLoading ||
-                    reportingManagerDetailsLoading ||
-                    isAcademicPermissionInitialLoading ? (
-                      <StepSkeleton step={step} />
-                    ) : (
-                      <>
-                        {step === 7 && !accessControlUserId && (
-                          <Grid size={{ xs: 12 }}>
-                            <Typography variant="body2" color="text.secondary">
-                              Academic permissions can be assigned after this staff member is linked
-                              to a user account.
-                            </Typography>
-                          </Grid>
-                        )}
-                        <Grid container spacing={0} sx={{ height: '100%', width: '100%' }}>
-                          {allFields[step].map((field) => (
-                            <Grid
-                              size={{
-                                xs: [1, 2, 3, 4].includes(step) ? 12 : 4,
-                                md: [1, 2, 3, 4].includes(step) ? 12 : 4,
-                              }}
-                              key={step === 7 ? `${field.name}:${currentYear?.id}` : field.name}
-                              {...field.gridProps}
-                            >
-                              {field.renderComp ? (
-                                field.renderComp({
-                                  formik,
-                                  field,
-                                  isMainForm: true,
-                                  editData,
-                                  allBoards: step === 7 ? allBoardsForYear : undefined,
-                                  isLoading:
-                                    step === 7 && (accessControlFetching || boardsFetching),
-                                })
-                              ) : field.type === 'date' ? (
-                                <DatePicker
-                                  label={field.label}
-                                  name={field.name}
-                                  value={formik.values[field.name] ?? null}
-                                  format="DD-MM-YYYY"
-                                  onChange={(newValue) =>
-                                    formik.setFieldValue(field.name, newValue)
-                                  }
-                                  sx={{
-                                    ...((field?.sx as any) || {}),
-                                  }}
-                                  slotProps={{
-                                    textField: {
-                                      placeholder: field.placeholder,
-                                      fullWidth: true,
-                                      size: 'small',
-                                      helperText:
-                                        formik.touched[field.name] && formik.errors[field.name],
-                                      error:
-                                        formik.touched[field.name] &&
-                                        Boolean(formik.errors[field.name]),
-                                    },
-                                  }}
-                                />
-                              ) : (
-                                <ShakingTextField
-                                  error={
-                                    formik.touched[field.name] && Boolean(formik.errors[field.name])
-                                  }
-                                >
-                                  <TextField
-                                    key={field.name}
-                                    type={field.type}
-                                    size="small"
-                                    label={field.label}
-                                    name={field.name}
-                                    placeholder={field.placeholder}
-                                    value={formik.values[field.name] ?? ''}
-                                    onChange={formik.handleChange}
-                                    onBlur={formik.handleBlur}
-                                    error={
-                                      formik.touched[field.name] &&
-                                      Boolean(formik.errors[field.name])
-                                    }
-                                    helperText={
-                                      formik.touched[field.name] && formik.errors[field.name]
-                                    }
-                                    fullWidth
-                                    sx={{ ...(field?.sx || {}) }}
-                                    {...((typeof field?.otherProps === 'function'
-                                      ? field?.otherProps({ formik })
-                                      : field?.otherProps) || {})}
-                                  />
-                                </ShakingTextField>
-                              )}
-                            </Grid>
-                          ))}
-                        </Grid>
-                      </>
-                    )}
-                  </Box>
-                </Scrollbar>
-              </Box>
-            </Slide>
-          )
-      )}
-    </Box>
-  );
-};
 
 const SyncReduxDirty = ({ formik, dirtyOverride }: { formik: any; dirtyOverride?: boolean }) => {
   const dispatch = useDispatch();

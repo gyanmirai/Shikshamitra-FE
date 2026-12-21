@@ -1,25 +1,17 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import type { RootState } from 'src/redux/store';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { EmployeeApplication } from 'src/redux/hr/employeeOnboardingApi';
 import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions';
 
-import dayjs from 'dayjs';
 import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
-import { varAlpha } from 'src/theme/styles';
 import { useRouter } from 'src/routes/hooks';
-import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import PhoneInput from 'src/components/phone-input';
-import { Scrollbar } from 'src/components/scrollbar';
 import { employeeApi } from 'src/redux/hr/employeeApi';
-import CustomDialog from 'src/components/customDialog';
 import { hrPermissions } from 'src/constants/hr-menus';
 import { shikshaMitraToast } from 'src/components/toast';
-import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -29,77 +21,52 @@ import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
-import WorkAssignmentField from 'src/screens/hr/employee-onboarding/work-assignment-field';
 import {
   Box,
   Card,
-  Chip,
-  Grid,
-  Paper,
   Stack,
   Button,
   Select,
-  Divider,
   MenuItem,
-  TextField,
   Typography,
   InputLabel,
   FormControl,
-  DialogActions,
-  DialogContent,
-  InputAdornment,
 } from '@mui/material';
 import {
   useGetEmployeeApplicationQuery,
   useGetEmployeeApplicationsQuery,
   useDeleteEmployeeApplicationMutation,
-  useLazyGetEmployeeApplicationPhotoQuery,
-  useLazyGetEmployeeApplicationResumeQuery,
-  useCreateEmployeeApplicationInviteMutation,
-  useUpdateEmployeeApplicationStatusMutation,
   useRegenerateEmployeeApplicationLinkMutation,
 } from 'src/redux/hr/employeeOnboardingApi';
 
+import { InviteDialog } from './invite-dialog';
+import { workAssignmentText } from './work-assignment';
 import { getOnboardingErrorMessage } from './error-message';
+import { formatDate, StatusChip } from './application-display';
+import { EmployeeOnboardingDetailView } from './application-detail';
 import { resolveCurrentEmployeeApplication } from './employee-application-query-state';
+import { copyToClipboard, buildPublicLink, showInviteEmailDeliveryToast } from './invite-delivery';
 import {
   onboardingReturnHref,
   onboardingFinalizeHref,
   readOnboardingListContext,
 } from './finalize-navigation';
 import {
-  workAssignmentText,
-  emptyWorkAssignment,
-  workAssignmentRequest,
-  type EmployeeWorkAssignment,
-} from './work-assignment';
-import {
   staffDirectoryQuery,
   initialStaffDirectoryFilters,
   staffDirectoryCacheFreshnessSeconds,
 } from '../employee/staff-directory-query';
 import {
-  getValidNextStatuses,
   EmployeeApplicationStatus,
   EMPLOYEE_APPLICATION_STATUSES,
-  isEmployeeApplicationTerminal,
   canFinalizeEmployeeApplication,
   canCopyEmployeeApplicationLink,
-  getEmployeeApplicationStatusColor,
   getEmployeeApplicationStatusLabel,
   normalizeEmployeeApplicationStatus,
   canRegenerateEmployeeApplicationLink,
 } from './status';
 
-type InviteFormState = {
-  firstName: string;
-  middleName: string;
-  lastName: string;
-  email: string;
-  mobileNo: string;
-  positionAppliedFor: string;
-  workAssignment: EmployeeWorkAssignment;
-};
+export { InviteDialog };
 
 type EmployeeOnboardingListParams = {
   page: number;
@@ -107,852 +74,6 @@ type EmployeeOnboardingListParams = {
   search: string;
   status: string;
 };
-
-const defaultInviteForm: InviteFormState = {
-  firstName: '',
-  middleName: '',
-  lastName: '',
-  email: '',
-  mobileNo: '',
-  positionAppliedFor: '',
-  workAssignment: emptyWorkAssignment(),
-};
-
-
-const formatDate = (value?: string | null) => {
-  if (!value) {
-    return '-';
-  }
-
-  const parsedDate = dayjs(value);
-
-  return parsedDate.isValid() ? parsedDate.format('DD MMM YYYY') : '-';
-};
-
-const formatBoolean = (value?: boolean | null) => {
-  if (value === true) return 'Yes';
-  if (value === false) return 'No';
-  return '-';
-};
-
-const copyToClipboard = async (value: string, label = 'Link') => {
-  try {
-    await navigator.clipboard.writeText(value);
-    shikshaMitraToast.success({ message: `${label} copied` });
-    return true;
-  } catch {
-    shikshaMitraToast.warning({ message: `${label} could not be copied` });
-    return false;
-  }
-};
-
-const buildPublicLink = (path: string) =>
-  typeof window === 'undefined' ? path : `${window.location.origin}${path}`;
-
-const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
-const showInviteEmailDeliveryToast = (
-  emailDeliverySucceeded: boolean,
-  successMessage: string,
-  failureMessage: string,
-  emailDeliveryMessage?: string | null
-) => {
-  if (emailDeliverySucceeded) {
-    shikshaMitraToast.success({ message: successMessage });
-    return;
-  }
-
-  shikshaMitraToast.warning({ message: emailDeliveryMessage || failureMessage });
-};
-
-const downloadBlob = (blob: Blob, filename: string) => {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-};
-
-function StatusChip({ status }: { status: EmployeeApplication['status'] }) {
-  return (
-    <Chip
-      size="small"
-      label={getEmployeeApplicationStatusLabel(status)}
-      color={getEmployeeApplicationStatusColor(status)}
-      variant="outlined"
-    />
-  );
-}
-
-export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [form, setForm] = useState<InviteFormState>(defaultInviteForm);
-  const [createInvite, { isLoading }] = useCreateEmployeeApplicationInviteMutation();
-  const emailError = Boolean(form.email) && !isValidEmail(form.email);
-  const [workAssignmentValid, setWorkAssignmentValid] = useState(true);
-  const { currentYear } = useSelector((state: RootState) => state.globalState);
-  const canCreateInvite = isValidEmail(form.email) && workAssignmentValid;
-
-  const updateField = (field: keyof InviteFormState, value: string | EmployeeWorkAssignment) =>
-    setForm((current) => ({ ...current, [field]: value }));
-
-  const handleCreate = async () => {
-    if (!canCreateInvite || isLoading) return;
-    try {
-      const result = await createInvite({
-        ...form,
-        email: form.email.trim(),
-        workAssignment: workAssignmentRequest(form.workAssignment),
-      }).unwrap();
-      await copyToClipboard(buildPublicLink(result.publicPath), 'Application link');
-      showInviteEmailDeliveryToast(
-        result.emailDeliverySucceeded,
-        'Invite created and emailed',
-        'Invite created, but email failed',
-        result.emailDeliveryMessage
-      );
-      setForm(defaultInviteForm);
-      onClose();
-    } catch (error) {
-      shikshaMitraToast.error({
-        message: getOnboardingErrorMessage(error, 'Could not create invite'),
-      });
-    }
-  };
-
-  return (
-    <CustomDialog
-      open={open}
-      handleClose={onClose}
-      maxWidth="sm"
-      data-testid="employee-onboarding-invite-dialog"
-      title={
-        <Box display="flex" alignItems="center" gap={1}>
-          Create onboarding invite
-          <CustomTooltip
-            arrow
-            placement="right"
-            sx={{ textAlign: 'justify' }}
-            title="Create an invite link to onboard a new staff."
-          >
-            <Iconify icon="lucide:info" sx={{ cursor: 'pointer' }} color="info.main" />
-          </CustomTooltip>
-        </Box>
-      }
-    >
-      <DialogContent>
-        <Grid container spacing={2} sx={{ pt: 2 }}>
-          <Grid size={{ xs: 12, md: 4 }}>
-            <TextField
-              fullWidth
-              size="small"
-              label="First name"
-              value={form.firstName}
-              onChange={(e) => {
-                const val = e.target.value;
-                const newName = val ? val.charAt(0).toUpperCase() + val.slice(1) : '';
-                if (/^[A-Za-z ]*$/.test(newName)) {
-                  updateField('firstName', newName);
-                }
-              }}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, md: 4 }}>
-            <TextField
-              fullWidth
-              size="small"
-              label="Middle name"
-              value={form.middleName}
-              onChange={(e) => {
-                const val = e.target.value;
-                const newName = val ? val.charAt(0).toUpperCase() + val.slice(1) : '';
-                if (/^[A-Za-z ]*$/.test(newName)) {
-                  updateField('middleName', newName);
-                }
-              }}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, md: 4 }}>
-            <TextField
-              fullWidth
-              size="small"
-              label="Last name"
-              value={form.lastName}
-              onChange={(e) => {
-                const val = e.target.value;
-                const newName = val ? val.charAt(0).toUpperCase() + val.slice(1) : '';
-                if (/^[A-Za-z ]*$/.test(newName)) {
-                  updateField('lastName', newName);
-                }
-              }}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <TextField
-              fullWidth
-              size="small"
-              label="Email"
-              required
-              value={form.email}
-              onChange={(event) => updateField('email', event.target.value)}
-              error={emailError}
-              helperText={emailError ? 'Enter a valid email address.' : ' '}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mr: 0.5 }}>
-                      <Iconify icon="mdi-light:email" width={22} color="text.disabled" />
-                      <Divider orientation="vertical" flexItem sx={{ height: 20, my: 'auto' }} />
-                    </Box>
-                  </InputAdornment>
-                ),
-              }}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <PhoneInput
-              name="mobileNo"
-              value={form.mobileNo || ''}
-              onChange={(value) => updateField('mobileNo', value ?? '')}
-              label="Primary Contact No. (optional)"
-            />
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <TextField
-              fullWidth
-              size="small"
-              label="Position"
-              value={form.positionAppliedFor}
-              onChange={(event) => updateField('positionAppliedFor', event.target.value)}
-            />
-          </Grid>
-          <Grid size={{ xs: 12 }}>
-            <WorkAssignmentField
-              value={form.workAssignment}
-              currentYear={currentYear}
-              disabled={isLoading}
-              onChange={(value) => updateField('workAssignment', value)}
-              onValidityChange={setWorkAssignmentValid}
-            />
-          </Grid>
-        </Grid>
-      </DialogContent>
-      <Divider sx={{ pb: 2 }} />
-      <DialogActions sx={{ p: 2, boxShadow: 'var(--shadows-10)' }}>
-        <Button
-          onClick={onClose}
-          variant="outlined"
-          size="small"
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-        >
-          Cancel
-        </Button>
-        <LoadingButton
-          variant="contained"
-          onClick={handleCreate}
-          disabled={!canCreateInvite}
-          loading={isLoading}
-          size="small"
-          startIcon={<Iconify icon="mdi:link-plus" />}
-        >
-          Create link
-        </LoadingButton>
-      </DialogActions>
-    </CustomDialog>
-  );
-}
-
-function DetailField({
-  label,
-  value,
-  multiline = false,
-}: {
-  label: string;
-  value?: string | number | null;
-  multiline?: boolean;
-}) {
-  return (
-    <Stack spacing={0.5}>
-      <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.2 }}>
-        {label}
-      </Typography>
-      <Typography
-        variant="body2"
-        sx={{
-          whiteSpace: multiline ? 'pre-wrap' : 'normal',
-          wordBreak: 'break-word',
-          color: value ? 'text.primary' : 'text.disabled',
-        }}
-      >
-        {value || '-'}
-      </Typography>
-    </Stack>
-  );
-}
-
-function DetailSection({
-  title,
-  children,
-  testId,
-}: {
-  title: string;
-  children: ReactNode;
-  testId?: string;
-}) {
-  return (
-    <Card sx={{ p: { xs: 1.5, md: 2 }, borderRadius: 2, height: '100%' }} data-testid={testId}>
-      <Stack spacing={1.5}>
-        <Typography
-          variant="subtitle2"
-          fontWeight={600}
-          color="text.secondary"
-          textTransform="uppercase"
-        >
-          {title}
-        </Typography>
-        {children}
-      </Stack>
-    </Card>
-  );
-}
-
-function EmployeeOnboardingDetailView({
-  application,
-  onBack,
-  onFinalize,
-  onCopyInviteLink,
-  onRegenerateLink,
-  onDelete,
-  regenerateLoading,
-  deleteLoading,
-}: {
-  application?: EmployeeApplication;
-  onBack: () => void;
-  onFinalize: (application: EmployeeApplication) => void;
-  onCopyInviteLink: (application: EmployeeApplication) => Promise<void>;
-  onRegenerateLink: (application: EmployeeApplication) => Promise<void>;
-  onDelete: (application: EmployeeApplication, onDeleted?: () => void) => void;
-  regenerateLoading: boolean;
-  deleteLoading: boolean;
-}) {
-  const [status, setStatus] = useState<EmployeeApplicationStatus>(
-    EmployeeApplicationStatus.Screening
-  );
-  const [reason, setReason] = useState('');
-  const [updateStatus, { isLoading: statusLoading }] = useUpdateEmployeeApplicationStatusMutation();
-  const [downloadResume] = useLazyGetEmployeeApplicationResumeQuery();
-  const [downloadPhoto] = useLazyGetEmployeeApplicationPhotoQuery();
-  const permissions = useSelector((state: RootState) => state.auth.permissions);
-  const mayFinalize = hasGrantedPermission(
-    permissions,
-    `${hrPermissions.employee.onboarding}.Finalize`
-  );
-  useEffect(() => {
-    if (application) {
-      setStatus(normalizeEmployeeApplicationStatus(application.status));
-      setReason('');
-    }
-  }, [application]);
-
-  if (!application) {
-    return (
-      <Box
-        data-testid="employee-onboarding-detail-view"
-        sx={{ height: '100%', minWidth: 0, overflowX: 'hidden' }}
-      >
-        <CustomBreadcrumbs
-          heading="Staff Onboarding"
-          description="Review candidate information and complete staff enrollment."
-          links={[{ name: 'Staff Onboarding', onClick: onBack }, { name: 'Application details' }]}
-          isBack
-          onBack={onBack}
-        />
-        <Card sx={{ p: 2 }}>
-          <Typography variant="body2" color="text.secondary">
-            Loading application details...
-          </Typography>
-        </Card>
-      </Box>
-    );
-  }
-
-  const normalizedStatus = normalizeEmployeeApplicationStatus(application.status);
-  const canUpdateStatus = !isEmployeeApplicationTerminal(normalizedStatus);
-  const canRegenerateLink =
-    canRegenerateEmployeeApplicationLink(normalizedStatus) && !application.submittedAt;
-  const canCopyLink = canCopyEmployeeApplicationLink(normalizedStatus);
-  const canDelete = normalizedStatus !== EmployeeApplicationStatus.Finalized;
-  const hasStatusChanged = status !== normalizedStatus;
-  const submittedPersonal = application.personalInfo;
-  const { familyInfo } = application;
-  const { additionalInfo } = application;
-  const candidateName =
-    application.fullName ||
-    [submittedPersonal?.firstName, submittedPersonal?.middleName, submittedPersonal?.lastName]
-      .filter(Boolean)
-      .join(' ') ||
-    'Candidate';
-  const candidateEmail = submittedPersonal?.email || application.email;
-  const candidateMobile = submittedPersonal?.mobileNo || application.mobileNo;
-  const candidateSecondaryMobile =
-    submittedPersonal?.secondaryMobileNo || application.secondaryMobileNo;
-  const submittedPosition = submittedPersonal?.designation || application.positionAppliedFor;
-  const submittedDepartment = submittedPersonal?.department;
-  const submittedQualification =
-    submittedPersonal?.qualification || application.qualificationSummary;
-  const submittedIdentificationMark = submittedPersonal?.identificationMark1;
-  const address =
-    [
-      submittedPersonal?.address1 || application.address1,
-      submittedPersonal?.address2 || application.address2,
-      submittedPersonal?.city || application.city,
-      submittedPersonal?.state?.name || application.state?.name,
-      submittedPersonal?.country?.name || application.country?.name,
-    ]
-      .filter(Boolean)
-      .join(', ') || '-';
-
-  const handleStatusUpdate = async (nextStatus = status) => {
-    const isForwardOrTerminal =
-      nextStatus === EmployeeApplicationStatus.Rejected ||
-      nextStatus === EmployeeApplicationStatus.Withdrawn ||
-      nextStatus >= normalizedStatus;
-
-    if (!isForwardOrTerminal) {
-      shikshaMitraToast.error({ message: 'Cannot move to a previous workflow status' });
-      return;
-    }
-
-    try {
-      await updateStatus({ id: application.id, body: { status: nextStatus, reason } }).unwrap();
-      shikshaMitraToast.success({ message: 'Status updated' });
-    } catch (error) {
-      shikshaMitraToast.error({
-        message: getOnboardingErrorMessage(error, 'Could not update status'),
-      });
-    }
-  };
-
-  const handleDownload = async (kind: 'resume' | 'photo') => {
-    try {
-      const response =
-        kind === 'resume'
-          ? await downloadResume(application.id).unwrap()
-          : await downloadPhoto(application.id).unwrap();
-      downloadBlob(
-        response,
-        kind === 'resume'
-          ? application.resumeFileName || `${application.applicationNumber}-resume`
-          : application.photoFileName || `${application.applicationNumber}-photo`
-      );
-    } catch {
-      shikshaMitraToast.error({ message: `Could not download ${kind}` });
-    }
-  };
-
-  return (
-    <Box
-      data-testid="employee-onboarding-detail-view"
-      sx={{
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        minWidth: 0,
-        maxWidth: '1440px',
-        mx: 'auto',
-        width: '100%',
-        overflow: 'hidden',
-      }}
-    >
-      <CustomBreadcrumbs
-        heading={`${candidateName} Application`}
-        links={[
-          { name: 'Staff Onboarding', onClick: onBack },
-          { name: `${candidateName} Application` },
-        ]}
-        description={application.applicationNumber || 'Candidate onboarding application details.'}
-        isBack
-        onBack={onBack}
-        action={
-          <Stack direction="row" spacing={1} flexWrap="wrap" justifyContent="flex-end">
-            {application.publicPath && (
-              <Button
-                size="small"
-                variant="outlined"
-                disabled={!canCopyLink}
-                onClick={() => onCopyInviteLink(application)}
-                startIcon={<Iconify icon="mdi:content-copy" />}
-                data-testid="employee-onboarding-copy-link"
-              >
-                Copy link
-              </Button>
-            )}
-            <Button
-              size="small"
-              variant="outlined"
-              onClick={() => onRegenerateLink(application)}
-              disabled={regenerateLoading || !canRegenerateLink}
-              startIcon={<Iconify icon="mdi:link-variant-plus" />}
-              data-testid="employee-onboarding-regenerate-link"
-            >
-              Regenerate
-            </Button>
-            <Button
-              size="small"
-              variant="contained"
-              color="success"
-              onClick={() => onFinalize(application)}
-              disabled={!mayFinalize || !canFinalizeEmployeeApplication(application.status)}
-              startIcon={<Iconify icon="mdi:account-check-outline" />}
-              data-testid="employee-onboarding-detail-finalize"
-            >
-              Finalize
-            </Button>
-            <Button
-              size="small"
-              variant="text"
-              color="error"
-              onClick={() => onDelete(application, onBack)}
-              disabled={deleteLoading || !canDelete}
-              startIcon={<Iconify icon="mdi:delete-outline" />}
-            >
-              Delete
-            </Button>
-          </Stack>
-        }
-      />
-
-      <Scrollbar
-        sx={{
-          flex: '1 1 0',
-          minHeight: 0,
-          '& .simplebar-content': {
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 1,
-            p: 1,
-            minWidth: 0,
-            overflowX: 'hidden',
-          },
-          '& .simplebar-track.simplebar-vertical': {
-            width: 8,
-            bgcolor: (theme) => varAlpha(theme.vars.palette.text.disabledChannel, 0.08),
-          },
-          '& .simplebar-track.simplebar-vertical .simplebar-scrollbar:before': {
-            left: 1,
-            right: 1,
-            opacity: 1,
-            bgcolor: (theme) => varAlpha(theme.vars.palette.text.disabledChannel, 0.4),
-          },
-          '& .simplebar-track.simplebar-vertical .simplebar-scrollbar:hover:before': {
-            bgcolor: (theme) => varAlpha(theme.vars.palette.text.disabledChannel, 0.6),
-          },
-        }}
-      >
-        <Paper sx={{ p: { xs: 2, md: 2 }, borderRadius: 2 }}>
-          <Stack
-            direction={{ xs: 'column', md: 'row' }}
-            spacing={2}
-            justifyContent="space-between"
-            alignItems={{ xs: 'flex-start', md: 'center' }}
-          >
-            <Stack spacing={0.5}>
-              <Typography variant="h5" fontWeight={700}>
-                {candidateName}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {[candidateEmail, candidateMobile].filter(Boolean).join(' / ') || '-'}
-              </Typography>
-            </Stack>
-            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-              <StatusChip status={application.status} />
-              <Typography variant="caption" color="text.secondary">
-                Expires {formatDate(application.tokenExpiresAt)}
-              </Typography>
-            </Stack>
-          </Stack>
-        </Paper>
-
-        <Grid container spacing={1}>
-          <Grid size={{ xs: 12, lg: 8 }}>
-            <Grid container spacing={1}>
-              <Grid size={{ xs: 12, md: 6 }}>
-                <DetailSection title="Application">
-                  <Grid container spacing={2}>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField label="Position" value={submittedPosition} />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField label="Functional department" value={submittedDepartment} />
-                      <DetailField
-                        label="Organization / work assignment"
-                        value={workAssignmentText(application)}
-                      />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField label="Submitted" value={formatDate(application.submittedAt)} />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField
-                        label="Link expires"
-                        value={formatDate(application.tokenExpiresAt)}
-                      />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField label="Application no." value={application.applicationNumber} />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField label="Mobile" value={candidateMobile} />
-                    </Grid>
-                  </Grid>
-                </DetailSection>
-              </Grid>
-
-              <Grid size={{ xs: 12, md: 6 }}>
-                <DetailSection title="Candidate details">
-                  <Grid container spacing={2}>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField label="Email" value={candidateEmail} />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField label="Secondary mobile" value={candidateSecondaryMobile} />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField
-                        label="Date of birth"
-                        value={formatDate(
-                          submittedPersonal?.dateOfBirth || application.dateOfBirth
-                        )}
-                      />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField label="Qualification" value={submittedQualification} multiline />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField
-                        label="Identification mark"
-                        value={submittedIdentificationMark}
-                        multiline
-                      />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField label="Address" value={address} multiline />
-                    </Grid>
-                  </Grid>
-                </DetailSection>
-              </Grid>
-
-              <Grid size={{ xs: 12, md: 6 }}>
-                <DetailSection title="Family information">
-                  <Grid container spacing={2}>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField label="Father name" value={familyInfo?.fatherDetails?.name} />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField
-                        label="Father mobile"
-                        value={familyInfo?.fatherDetails?.mobileNo}
-                      />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField label="Mother name" value={familyInfo?.motherDetails?.name} />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField
-                        label="Mother mobile"
-                        value={familyInfo?.motherDetails?.mobileNo}
-                      />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField label="Spouse name" value={familyInfo?.spouseDetails?.name} />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField
-                        label="Spouse mobile"
-                        value={familyInfo?.spouseDetails?.mobileNo}
-                      />
-                    </Grid>
-                  </Grid>
-                </DetailSection>
-              </Grid>
-
-              <Grid size={{ xs: 12, md: 6 }}>
-                <DetailSection title="Additional details">
-                  <Grid container spacing={2}>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField
-                        label="Person with disability"
-                        value={formatBoolean(additionalInfo?.personWithDisability)}
-                      />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField label="Second language" value={additionalInfo?.secondLanguage} />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField
-                        label="Library member"
-                        value={formatBoolean(additionalInfo?.isLibraryMember)}
-                      />
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <DetailField
-                        label="Transport member"
-                        value={formatBoolean(additionalInfo?.isTransportMember)}
-                      />
-                    </Grid>
-                  </Grid>
-                </DetailSection>
-              </Grid>
-
-              <Grid size={{ xs: 12 }}>
-                <DetailSection
-                  title="Work experience"
-                  testId="employee-onboarding-work-experience-list"
-                >
-                  {(application.workExperiences || []).length ? (
-                    <Grid container spacing={2}>
-                      {application.workExperiences?.map((experience, index) => (
-                        <Grid
-                          key={`${experience.mediumStageName || 'experience'}-${index}`}
-                          size={{ xs: 12, md: 6 }}
-                        >
-                          <Card variant="outlined" sx={{ p: 1.5, borderRadius: 1 }}>
-                            <Stack spacing={0.5}>
-                              <Typography variant="subtitle2">
-                                {experience.mediumStageName || '-'}
-                                {experience.designation ? `, ${experience.designation}` : ''}
-                              </Typography>
-                              <Typography variant="caption" color="text.secondary">
-                                {[experience.department, experience.city]
-                                  .filter(Boolean)
-                                  .join(' - ') || '-'}
-                              </Typography>
-                              <Typography variant="caption" color="text.secondary">
-                                {[formatDate(experience.startDate), formatDate(experience.endDate)]
-                                  .filter((value) => value !== '-')
-                                  .join(' to ') || '-'}
-                              </Typography>
-                            </Stack>
-                          </Card>
-                        </Grid>
-                      ))}
-                    </Grid>
-                  ) : (
-                    <Typography variant="body2" color="text.secondary">
-                      No work experience submitted.
-                    </Typography>
-                  )}
-                </DetailSection>
-              </Grid>
-            </Grid>
-          </Grid>
-
-          <Grid size={{ xs: 12, lg: 4 }}>
-            <Stack spacing={1} sx={{ position: { lg: 'sticky' }, top: { lg: 8 } }}>
-              <DetailSection title="Documents">
-                <Stack direction="column" spacing={1.5}>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    disabled={!application.hasResume}
-                    onClick={() => handleDownload('resume')}
-                    startIcon={<Iconify icon="mdi:file-document-outline" />}
-                    endIcon={application.hasResume ? <Iconify icon="mdi:download" /> : undefined}
-                    fullWidth
-                    sx={{
-                      justifyContent: 'flex-start',
-                      color: 'text.secondary',
-                      borderColor: 'divider',
-                    }}
-                  >
-                    Applicant Resume
-                  </Button>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    disabled={!application.hasPhoto}
-                    onClick={() => handleDownload('photo')}
-                    startIcon={<Iconify icon="mdi:image-outline" />}
-                    endIcon={application.hasPhoto ? <Iconify icon="mdi:download" /> : undefined}
-                    fullWidth
-                    sx={{
-                      justifyContent: 'flex-start',
-                      color: 'text.secondary',
-                      borderColor: 'divider',
-                    }}
-                  >
-                    Applicant Photo
-                  </Button>
-                </Stack>
-              </DetailSection>
-
-              <DetailSection title="Status action">
-                <Stack spacing={2}>
-                  <FormControl size="small" fullWidth>
-                    <InputLabel>Status</InputLabel>
-                    <Select
-                      label="Status"
-                      value={status}
-                      disabled={!canUpdateStatus || statusLoading}
-                      onChange={(event) =>
-                        setStatus(Number(event.target.value) as EmployeeApplicationStatus)
-                      }
-                    >
-                      {getValidNextStatuses(normalizedStatus).map((item) => (
-                        <MenuItem key={item} value={item}>
-                          {getEmployeeApplicationStatusLabel(item)}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-                  <TextField
-                    size="small"
-                    label="Reason"
-                    value={reason}
-                    onChange={(event) => setReason(event.target.value)}
-                    multiline
-                    minRows={3}
-                  />
-                  <Stack direction="row" spacing={1} flexWrap="wrap" pt={0.5}>
-                    <Button
-                      size="small"
-                      variant="contained"
-                      onClick={() => handleStatusUpdate()}
-                      disabled={statusLoading || !canUpdateStatus || !hasStatusChanged}
-                      sx={{ flex: 1 }}
-                      startIcon={<Iconify icon="mdi:check-circle-outline" />}
-                    >
-                      Update
-                    </Button>
-                    <Button
-                      size="small"
-                      color="error"
-                      variant="outlined"
-                      onClick={() => handleStatusUpdate(EmployeeApplicationStatus.Rejected)}
-                      disabled={statusLoading || !canUpdateStatus}
-                      startIcon={<Iconify icon="mdi:close-circle-outline" />}
-                    >
-                      Reject
-                    </Button>
-                    <Button
-                      size="small"
-                      variant="text"
-                      color="inherit"
-                      onClick={() => handleStatusUpdate(EmployeeApplicationStatus.Withdrawn)}
-                      disabled={statusLoading || !canUpdateStatus}
-                      startIcon={<Iconify icon="mdi:minus-circle-outline" />}
-                    >
-                      Withdraw
-                    </Button>
-                  </Stack>
-                </Stack>
-              </DetailSection>
-            </Stack>
-          </Grid>
-        </Grid>
-      </Scrollbar>
-    </Box>
-  );
-}
 
 export default function EmployeeOnboardingScreen() {
   const router = useRouter();
@@ -1258,41 +379,53 @@ export default function EmployeeOnboardingScreen() {
               onClick: () => handleOpenApplication(application.id),
             },
             ...(canFinalize
-              ? [{
-                  id: 'finalize',
-                  label: 'Finalize',
-                  ariaLabel: `Finalize ${name}`,
-                  icon: 'mdi:account-check-outline',
-                  onClick: () => handleOpenFinalize(application),
-                }]
+              ? [
+                  {
+                    id: 'finalize',
+                    label: 'Finalize',
+                    ariaLabel: `Finalize ${name}`,
+                    icon: 'mdi:account-check-outline',
+                    onClick: () => handleOpenFinalize(application),
+                  },
+                ]
               : []),
             ...(canRegenerate
-              ? [{
-                  id: 'regenerate-link',
-                  label: 'Regenerate link',
-                  ariaLabel: `Regenerate link for ${name}`,
-                  icon: 'mdi:link-variant-plus',
-                  onClick: () => { handleRegenerateLink(application).catch(() => undefined); },
-                }]
+              ? [
+                  {
+                    id: 'regenerate-link',
+                    label: 'Regenerate link',
+                    ariaLabel: `Regenerate link for ${name}`,
+                    icon: 'mdi:link-variant-plus',
+                    onClick: () => {
+                      handleRegenerateLink(application).catch(() => undefined);
+                    },
+                  },
+                ]
               : []),
             ...(application.publicPath && canCopyEmployeeApplicationLink(normalizedStatus)
-              ? [{
-                  id: 'copy-invite-link',
-                  label: 'Copy invite link',
-                  ariaLabel: `Copy invite link for ${name}`,
-                  icon: 'mdi:content-copy',
-                  onClick: () => { handleCopyInviteLink(application).catch(() => undefined); },
-                }]
+              ? [
+                  {
+                    id: 'copy-invite-link',
+                    label: 'Copy invite link',
+                    ariaLabel: `Copy invite link for ${name}`,
+                    icon: 'mdi:content-copy',
+                    onClick: () => {
+                      handleCopyInviteLink(application).catch(() => undefined);
+                    },
+                  },
+                ]
               : []),
             ...(canDelete
-              ? [{
-                  id: 'delete',
-                  label: 'Delete',
-                  ariaLabel: `Delete ${name}`,
-                  icon: 'mdi:delete-outline',
-                  color: 'error.main',
-                  onClick: () => requestDeleteApplication(application),
-                }]
+              ? [
+                  {
+                    id: 'delete',
+                    label: 'Delete',
+                    ariaLabel: `Delete ${name}`,
+                    icon: 'mdi:delete-outline',
+                    color: 'error.main',
+                    onClick: () => requestDeleteApplication(application),
+                  },
+                ]
               : []),
           ];
 
@@ -1378,7 +511,11 @@ export default function EmployeeOnboardingScreen() {
             mb: 1,
           }}
         >
-          <FormControl size="small" fullWidth sx={{ width: { xs: '100%', sm: 280 }, maxWidth: '100%' }}>
+          <FormControl
+            size="small"
+            fullWidth
+            sx={{ width: { xs: '100%', sm: 280 }, maxWidth: '100%' }}
+          >
             <InputLabel>Status</InputLabel>
             <Select
               label="Status"
