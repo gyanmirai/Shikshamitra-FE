@@ -408,6 +408,31 @@ test.describe('HR UI polish', () => {
     await noOverflow(page);
   });
 
+  for (const width of [1280, 1440]) {
+    test(`desktop directory layout and filter recovery at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/hr/employee');
+      const main = page.getByRole('main');
+      const filters = main.getByTestId('hr-employee-list-filters');
+      const table = main.getByTestId('employee-table');
+      const header = main.locator('[data-layout="inline"]').filter({
+        has: page.getByRole('heading', { name: 'Staff Directory', exact: true }),
+      });
+      await expect(header.getByText('Staff Directory', { exact: true })).toHaveCount(1);
+      await expect(table.getByText('No staff in the directory yet.')).toBeVisible();
+      const filterBox = await filters.boundingBox();
+      const tableBox = await table.boundingBox();
+      expect(filterBox!.height).toBeLessThan(64);
+      expect(tableBox!.y - filterBox!.y - filterBox!.height).toBeCloseTo(8, 0);
+      await filters.getByRole('combobox').last().click();
+      await page.getByRole('option').nth(1).click();
+      await table.getByRole('button', { name: 'Clear filters' }).click();
+      await expect(filters.getByText('All Statuses')).toBeVisible();
+      await expect(table.getByText('No staff in the directory yet.')).toBeVisible();
+      await noOverflow(page);
+    });
+  }
+
   for (const width of [390, 768, 1440]) {
     test(`HR workspaces fit ${width}px @visual`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
@@ -425,6 +450,7 @@ test.describe('HR UI polish', () => {
         await expect(page.getByRole('main').getByText('HR/Staff', { exact: true })).toHaveCount(0);
         await noOverflow(page);
         await page.screenshot({
+          animations: 'disabled',
           path: testInfo.outputPath(`${screen.heading.replaceAll(' ', '-')}-${width}.png`),
         });
       }

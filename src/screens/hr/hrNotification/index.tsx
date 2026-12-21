@@ -45,7 +45,7 @@ const HRNotificationScreen = () => {
       {dialog.value ? (
         <CustomBreadcrumbs
           heading={isViewMode ? 'View Notification' : 'Edit Notification'}
-          description="Configure notifications for staff, attendance, and leave management."
+          description="Check template availability for staff, attendance and leave notifications."
           links={[
             {
               name: 'Notification',
@@ -64,12 +64,13 @@ const HRNotificationScreen = () => {
         <CustomBreadcrumbs
           heading="Notification"
           description="Configure notifications for staff, attendance, and leave management."
+          hideRedundantLink
           links={[{ name: 'Notification' }]}
           sx={{ px: 1 }}
         />
       )}
 
-      <Paper sx={{ flexShrink: 0 }}>
+      <Paper sx={{ flexShrink: 0, mb: 1 }}>
         {!dialog.value && (
           <CustomTabs
             value={activeTab.value}

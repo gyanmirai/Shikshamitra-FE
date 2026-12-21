@@ -166,7 +166,7 @@ describe('Payroll overview readiness', () => {
     ];
     mocks.data = page({ lockedCount: 3 });
     renderHome();
-    expect(screen.getAllByRole('link', { name: 'Open payroll workbench' })[0]).toHaveAttribute(
+    expect(screen.getAllByRole('link', { name: 'Open payroll' })[0]).toHaveAttribute(
       'href',
       '/hr/payroll/run-payroll?month=2026-09'
     );
@@ -218,9 +218,9 @@ describe('Payroll overview readiness', () => {
     mocks.isCurrent = false;
     renderHome();
     expect(
-      screen.getByText('Open the payroll workbench to calculate and review the updated payroll.')
+      screen.getByText('Open payroll to calculate and review the updated payroll.')
     ).toBeVisible();
-    expect(screen.getAllByRole('link', { name: 'Open payroll workbench' })[0]).toHaveAttribute(
+    expect(screen.getAllByRole('link', { name: 'Open payroll' })[0]).toHaveAttribute(
       'href',
       '/hr/payroll/run-payroll?month=2026-09'
     );
@@ -243,11 +243,10 @@ describe('Payroll overview readiness', () => {
 
   it('preserves the selected month in both overview navigation actions', () => {
     renderHome();
-    screen
-      .getAllByRole('link', { name: 'Open payroll workbench' })
-      .forEach((link) =>
-        expect(link).toHaveAttribute('href', '/hr/payroll/run-payroll?month=2026-09')
-      );
+    expect(screen.getByRole('link', { name: 'Open payroll' })).toHaveAttribute(
+      'href',
+      '/hr/payroll/run-payroll?month=2026-09'
+    );
     expect(screen.getByRole('link', { name: 'Open payslips' })).toHaveAttribute(
       'href',
       '/hr/payroll/payslip-generation?month=2026-09'

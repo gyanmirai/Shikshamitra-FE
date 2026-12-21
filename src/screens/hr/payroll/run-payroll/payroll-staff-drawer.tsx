@@ -358,7 +358,7 @@ export function PayrollStaffDrawer({
                 data={activeRow.earningComponents}
                 tableId="payroll-workbench-earnings"
                 nameColumnLabel="Earning"
-                noDataText="No earnings found"
+                noDataText="No earnings found."
               />
               <SalaryDetailsTableCard
                 title="Deductions"
@@ -367,7 +367,7 @@ export function PayrollStaffDrawer({
                 data={activeRow.deductionComponents}
                 tableId="payroll-workbench-deductions"
                 nameColumnLabel="Deduction"
-                noDataText="No deductions found"
+                noDataText="No deductions found."
               />
               {activeRow.employerContributions.length ? (
                 <SalaryDetailsTableCard
@@ -377,7 +377,7 @@ export function PayrollStaffDrawer({
                   data={activeRow.employerContributions}
                   tableId="payroll-workbench-employer-contributions"
                   nameColumnLabel="Contribution"
-                  noDataText="No employer contributions found"
+                  noDataText="No employer contributions found."
                 />
               ) : null}
             </Stack>

@@ -119,6 +119,12 @@ export function PayrollComponentScreen({ kind }: { kind: ComponentKind }) {
   );
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
   const dispatch = useDispatch();
+  const addComponent = () => {
+    setEditData(null);
+    setEditorSession((value) => value + 1);
+    dispatch(setIsChanges(false));
+    editor.onTrue();
+  };
   const closeEditor = () => {
     editor.onFalse();
     setEditData(null);
@@ -160,12 +166,7 @@ export function PayrollComponentScreen({ kind }: { kind: ComponentKind }) {
                 startIcon={<Add />}
                 size="small"
                 disabled={editorBusy || deleteComponentLoading}
-                onClick={() => {
-                  setEditData(null);
-                  setEditorSession((value) => value + 1);
-                  dispatch(setIsChanges(false));
-                  editor.onTrue();
-                }}
+                onClick={addComponent}
               >
                 Add {kind}
               </Button>
@@ -278,6 +279,19 @@ export function PayrollComponentScreen({ kind }: { kind: ComponentKind }) {
         showExport
         showFullScreen
         exportScope="all"
+        noDataText={earning ? 'No earnings configured yet.' : 'No deductions configured yet.'}
+        emptyAction={
+          canManage && (
+            <Button
+              size="small"
+              variant="outlined"
+              disabled={editorBusy || deleteComponentLoading}
+              onClick={addComponent}
+            >
+              Add {kind}
+            </Button>
+          )
+        }
         tableId={table}
         tableTitle={`${label} components`}
         onExport={exportTable}

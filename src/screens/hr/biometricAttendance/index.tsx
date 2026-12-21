@@ -535,7 +535,7 @@ const AttendanceImportHistoryScreen = () => {
       {viewImportDialog.value ? (
         <CustomBreadcrumbs
           heading="Attendance Import Details"
-          description="Review imported attendance batches and keep device sync placeholders visible until vendor requirements are finalized."
+          description="Review the imported attendance records and check individual entries."
           links={[
             { name: 'Attendance Management', href: hrPaths.attendance.dashboard },
             { name: 'Device Integration', onClick: () => detailCloseHandler.current?.() },
@@ -547,7 +547,7 @@ const AttendanceImportHistoryScreen = () => {
       ) : (
         <CustomBreadcrumbs
           heading="Device Integration"
-          description="Excel import is available now. Biometric, RFID, and vendor-specific sync will be enabled after device requirements are confirmed."
+          description="Import attendance from Excel. Automatic device sync is unavailable."
           links={[
             { name: 'Attendance Management', href: hrPaths.attendance.dashboard },
             { name: 'Device Integration' },
@@ -597,8 +597,8 @@ const AttendanceImportHistoryScreen = () => {
             alignItems="center"
             sx={{
               p: 1,
-              gap: 2,
-              borderRadius: '12px',
+              gap: 1,
+              borderRadius: 2,
               bgcolor: 'background.paper',
               boxShadow: 'var(--shadows-3)',
               mb: 1,
@@ -616,7 +616,7 @@ const AttendanceImportHistoryScreen = () => {
               format="MMM YYYY"
               slotProps={{ textField: { size: 'small' } }}
             />
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               {canDownloadTemplate && (
                 <LoadingButton
                   loading={isDownLoadingTemplate.value}
@@ -624,9 +624,8 @@ const AttendanceImportHistoryScreen = () => {
                   size="small"
                   startIcon={<Iconify icon="eva:download-fill" />}
                   onClick={handleDownloadTemplate}
-                  sx={{ px: '32px' }}
                 >
-                  Download Sample File
+                  Download sample file
                 </LoadingButton>
               )}
 

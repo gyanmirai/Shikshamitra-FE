@@ -3,7 +3,7 @@ module: hr
 domain: workflows
 content_type: Reference
 status: canonical
-updated_on: 2026-12-18
+updated_on: 2026-12-21
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -15,6 +15,19 @@ Open Archive from an eligible ESIC policy. The confirmation loads a fresh depend
 # Trace HR frontend workflows
 
 TL;DR: use this page to connect HR screens, clients, and browser tests.
+
+## Desktop lists and payroll navigation
+
+Show the page title once when the only breadcrumb repeats the heading.
+Keep navigable ancestors and the current item on detail screens.
+Use one spacing unit between the filter card and table, including any reserved refresh space.
+The [Staff Directory](../../src/screens/hr/employee/employee.tsx) offers Add staff to authorized users on first use.
+Clearing search and filters returns to the first page and preserves the page size.
+The [desktop checks](../../e2e/hr/hr-ui-polish.guest.spec.ts) cover the directory at 1280 and 1440 pixels.
+
+Open payroll takes the user to Run Payroll from Payroll Overview or Payroll Dashboard.
+Payroll Overview passes the selected month.
+Generate payroll remains a separate action.
 
 ## Recover from HR validation errors
 

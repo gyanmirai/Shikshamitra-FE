@@ -116,6 +116,7 @@ function BatchDetails({
         tableId="payroll-approval-staff"
         isFilter={false}
         tableTitle="Staff in payroll approval batch"
+        noDataText="No staff in this approval batch."
         variant="embedded"
         isPagination={false}
         isSearch={false}

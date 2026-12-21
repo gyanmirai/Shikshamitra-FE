@@ -66,12 +66,13 @@ function AttendanceDashboardScreen() {
   const title = 'Attendance Dashboard';
 
   return (
-    <Stack spacing={2} sx={{ minWidth: 0, pb: 2 }}>
+    <Stack spacing={1} sx={{ minWidth: 0, pb: 2 }}>
       <CustomBreadcrumbs
         layout="inline"
         heading={title}
         headingComponent="h1"
         description="Check staff attendance and find records that need follow-up."
+        hideRedundantLink
         links={[{ name: title }]}
         action={
           !denied && (
@@ -82,7 +83,7 @@ function AttendanceDashboardScreen() {
                 onClick={() => query.refetch()}
                 disabled={query.isFetching}
                 startIcon={<Iconify icon="mdi:refresh" aria-hidden />}
-                sx={{ minHeight: 44 }}
+                sx={{ minHeight: { xs: 44, md: 30 } }}
               >
                 Refresh
               </Button>
@@ -96,7 +97,7 @@ function AttendanceDashboardScreen() {
                     size="small"
                     variant="contained"
                     startIcon={<Iconify icon="mdi:calendar-check-outline" aria-hidden />}
-                    sx={{ minHeight: 44 }}
+                    sx={{ minHeight: { xs: 44, md: 30 } }}
                   >
                     Mark attendance
                   </Button>

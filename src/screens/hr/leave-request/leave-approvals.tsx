@@ -395,7 +395,7 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
         showExport
         showFullScreen
         exportScope="all"
-        noDataText="No Leave Requests Found"
+        noDataText="No leave requests found."
         isLoading={isLoading || (isFetching && !data)}
         isRefreshing={isFetching && Boolean(data)}
         paginationDisabled={isFetching}

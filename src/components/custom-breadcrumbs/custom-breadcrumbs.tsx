@@ -17,7 +17,8 @@ import type { CustomBreadcrumbsProps } from './types';
 // ----------------------------------------------------------------------
 
 export function CustomBreadcrumbs({
-  links,
+  links: trail,
+  hideRedundantLink = false,
   action,
   heading,
   headingComponent = 'h6',
@@ -35,6 +36,11 @@ export function CustomBreadcrumbs({
   showDivider = false,
   ...other
 }: CustomBreadcrumbsProps) {
+  const onlyLink = trail.length === 1 ? trail[0] : undefined;
+  const links =
+    hideRedundantLink && onlyLink && onlyLink.name === heading && !onlyLink.href && !onlyLink.onClick
+      ? []
+      : trail;
   const lastLink = links[links.length - 1]?.name;
 
   const renderLinks = (separator: ReactNode) => (
@@ -181,6 +187,7 @@ export function CustomBreadcrumbs({
       data-layout="inline"
       direction={{ xs: 'column', md: 'row' }}
       alignItems={{ xs: 'stretch', md: 'center' }}
+      justifyContent={hideRedundantLink && !links.length ? { md: 'space-between' } : undefined}
       spacing={{ xs: 1, md: 2 }}
       sx={{
         pb: 0,

@@ -218,6 +218,7 @@ const HrSetting = () => {
           moreLink: {},
           breadcrumbs: {},
         }}
+        hideRedundantLink
         links={[{ name: 'Document Types' }]}
         sx={{ px: 1 }}
         description="Add, update or delete documents associated with a staff member."
@@ -239,19 +240,11 @@ const HrSetting = () => {
         showExport
         showFullScreen
         exportScope="all"
-        noDataText={
-          <>
-            No document types configured.
-            <Button
-              size="small"
-              variant="outlined"
-              color="primary"
-              sx={{ display: 'flex', mx: 'auto', mt: 1 }}
-              onClick={() => setEditor({})}
-            >
-              Add Document
-            </Button>
-          </>
+        noDataText="No document types configured."
+        emptyAction={
+          <Button size="small" variant="outlined" onClick={() => setEditor({})}>
+            Add Document
+          </Button>
         }
         tableId="hr-document-settings"
         tableTitle="Staff document types"

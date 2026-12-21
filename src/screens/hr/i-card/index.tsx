@@ -147,6 +147,7 @@ const EmployeeIcardScreen = () => {
           <CustomBreadcrumbs
             heading="Staff I-Card"
             description="Manage templates, check readiness, and export staff cards."
+            hideRedundantLink
             links={[{ name: 'Staff I-Card' }]}
             action={
               <Button
@@ -260,7 +261,7 @@ const EmployeeIcardScreen = () => {
               },
             ]}
             data={rows}
-            noDataText="No Staff I-card templates found."
+            noDataText="No staff ID card templates found."
             {...operationalTableProps}
           />
         </>

@@ -8,11 +8,10 @@ const EmployeeNotificationManagement = () => (
         <Iconify icon="solar:bell-off-linear" width={24} />
         <Box>
           <Typography variant="subtitle2">
-            Staff notification templates are not connected.
+            Staff notification templates are unavailable.
           </Typography>
           <Alert severity="info" sx={{ mt: 1 }}>
-            This screen is disabled until the HR notification-template API is available. Delivery
-            history must come from backend notification events, not hardcoded templates.
+            You cannot edit staff templates or view delivery history here.
           </Alert>
         </Box>
       </Stack>

@@ -268,7 +268,7 @@ const PayrollSummary = ({ employee }: any) => {
                       iconColor={{ bgcolor: 'success.lighter', color: 'success.main' }}
                       nameColumnLabel="Earning Type"
                       tableId="earning-section"
-                      noDataText="No Data Found For Earning Section"
+                      noDataText="No earnings found."
                       data={earnings}
                     />
                   </Grid>
@@ -281,7 +281,7 @@ const PayrollSummary = ({ employee }: any) => {
                       iconColor={{ bgcolor: 'error.lighter', color: 'error.main' }}
                       nameColumnLabel="Deduction Type"
                       tableId="deduction-section"
-                      noDataText="No Data Found For Deduction"
+                      noDataText="No deductions found."
                       data={deductions}
                     />
                   </Grid>

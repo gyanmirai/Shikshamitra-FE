@@ -188,7 +188,7 @@ export const RenderDocuments = ({ employeeId }: RenderDocumentsProps) => {
         showExport
         showFullScreen
         exportScope="all"
-        noDataText={<>No Document Found </>}
+        noDataText="No documents uploaded."
         isLoading={isLoading || isEmployeeDocLoading}
         tableId="hr-employee-documents"
         tableTitle="Staff documents"

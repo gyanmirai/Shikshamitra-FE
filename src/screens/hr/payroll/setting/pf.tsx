@@ -5,12 +5,12 @@ import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots
 
 import { useState } from 'react';
 import { LoadingButton } from '@mui/lab';
+import { Box, Button } from '@mui/material';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { fDate } from 'src/utils/format-time';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
-import { Box, Stack, Button } from '@mui/material';
 import { useDispatch, useSelector } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
 import { formatNumber } from 'src/utils/formate_number';
@@ -141,7 +141,7 @@ const PF = () => {
                 dialog.onTrue();
               }}
             >
-              PF Rule
+              Add PF rule
             </Button>
           ) : undefined
         }
@@ -220,22 +220,20 @@ const PF = () => {
         showExport
         showFullScreen
         exportScope="all"
-        noDataText={
-          <Stack spacing={1} alignItems="center">
-            <span>No PF rules found.</span>
-            {canManage && (
-              <Button
-                size="small"
-                onClick={() => {
-                  setEditData(null);
-                  dialog.onTrue();
-                }}
-                startIcon={<Iconify icon={GlobalIcons.addIcon} />}
-              >
-                Add PF rule
-              </Button>
-            )}
-          </Stack>
+        noDataText="No PF rules configured."
+        emptyAction={
+          canManage && (
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={() => {
+                setEditData(null);
+                dialog.onTrue();
+              }}
+            >
+              Add PF rule
+            </Button>
+          )
         }
         wrapperProps={{ sx: { flex: 1, minHeight: 0, overflow: 'hidden' } }}
         tableContainerProps={{ sx: { height: 1 } }}

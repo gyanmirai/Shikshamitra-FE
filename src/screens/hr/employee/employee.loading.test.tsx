@@ -1,5 +1,5 @@
 import { vi, it, expect, describe } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 
 import HrEmployee from './employee';
 
@@ -62,6 +62,21 @@ vi.mock('src/components/customizabaleTable', () => ({
 }));
 
 describe('staff directory loading', () => {
+  it('clears directory criteria without losing the selected page size', () => {
+    state.query = { currentData: { items: [], totalCount: 0 }, data: undefined, isFetching: false };
+    state.params = { employee: '', reportingManagerStatus: 'missing' };
+    render(<HrEmployee />);
+    const table = () => state.table.mock.lastCall![0];
+    expect(table().externalFiltersActive).toBe(true);
+    act(() => table().onServerPagination(2, 25));
+    act(() => table().onClearCriteria());
+    expect(table().externalFiltersActive).toBe(false);
+    expect(table().page).toBe(0);
+    expect(table().rowsPerPage).toBe(25);
+    expect(table().emptyAction).toBeFalsy();
+    state.params = { employee: '' };
+  });
+
   it('gives every directory data column a global sort/filter capability and useful categorical options', () => {
     state.query = { currentData: { items: [], totalCount: 0 }, data: undefined, isFetching: false };
     render(<HrEmployee />);

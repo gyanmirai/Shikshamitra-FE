@@ -8,11 +8,10 @@ const AttendanceLeaveNotificationManagement = () => (
         <Iconify icon="solar:bell-off-linear" width={24} />
         <Box>
           <Typography variant="subtitle2">
-            Attendance and leave notification templates are not connected.
+            Attendance and leave notification templates are unavailable.
           </Typography>
           <Alert severity="info" sx={{ mt: 1 }}>
-            This screen is disabled until template configuration is backed by a real HR notification
-            API.
+            You cannot edit attendance or leave templates here.
           </Alert>
         </Box>
       </Stack>

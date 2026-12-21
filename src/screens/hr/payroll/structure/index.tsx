@@ -133,7 +133,7 @@ export default function EmployeeSalaryStructureScreen() {
   }, [legacySetup, employeeId, from, returnHref, router, month, hasRequestedMonth]);
 
   return (
-    <Stack spacing={2.5} sx={{ minWidth: 0 }}>
+    <Stack spacing={1} sx={{ minWidth: 0 }}>
       <CustomBreadcrumbs
         heading="Staff Salaries"
         headingComponent="h1"
@@ -175,7 +175,7 @@ export default function EmployeeSalaryStructureScreen() {
         <Alert severity="error">You do not have permission to view salary details.</Alert>
       ) : (
         <>
-          <Card sx={{ p: 1, display: 'flex', gap: 1.5, flexWrap: 'wrap', overflow: 'visible' }}>
+          <Card sx={{ p: 1, display: 'flex', gap: 1, flexWrap: 'wrap', overflow: 'visible' }}>
             <PaginatedSearchSelect
               label="Staff"
               fetchOptions={fetchEmployees}
@@ -206,7 +206,7 @@ export default function EmployeeSalaryStructureScreen() {
             />
           </Card>
           {!employeeId ? (
-            <Paper variant="outlined" sx={{ p: 3 }}>
+            <Paper variant="outlined" sx={{ p: 2 }}>
               <Typography variant="body2" color="text.secondary">
                 Select a staff member to review salary and statutory deductions.
               </Typography>

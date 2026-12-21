@@ -614,7 +614,7 @@ test.describe('Payroll interface consistency', () => {
 
   test.use({ storageState: { cookies: [], origins: [] } });
   const screens = [
-    ['/hr/payroll', 'Overview'],
+    ['/hr/payroll', 'Payroll Overview'],
     ['/hr/payroll/dashboard', 'Payroll Dashboard'],
     ['/hr/payroll/run-payroll', 'Run Payroll'],
     ['/hr/payroll/payslip-generation', 'Monthly Payslips'],
@@ -656,6 +656,21 @@ test.describe('Payroll interface consistency', () => {
       });
     }
   }
+
+  test('desktop payroll overview keeps one navigation action and a single-line refresh', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockPayroll(page);
+    await page.goto('/hr/payroll');
+    const main = page.getByRole('main');
+    await expect(main.getByText('Missing salary structure (2)')).toBeVisible();
+    await expect(main.getByRole('link', { name: 'Open payroll', exact: true })).toHaveCount(1);
+    const refresh = main.getByRole('button', { name: 'Refresh status' });
+    await expect(refresh).toBeVisible();
+    expect(await refresh.evaluate((button) => button.scrollHeight <= button.clientHeight)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('overview-1280.png'), animations: 'disabled' });
+  });
 
   test('readiness blockers lead to salary setup and payroll policy workflows', async ({ page }) => {
     await mockPayroll(page);
