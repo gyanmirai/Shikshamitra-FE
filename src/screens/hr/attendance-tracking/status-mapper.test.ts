@@ -13,6 +13,8 @@ describe('attendance tracking status mapper', () => {
     expect(getAttendanceTrackingStatusLabel(ATTENDANCE_TRACKING_STATUS.RejectedLeave)).toBe(
       'Rejected Leave'
     );
+    expect(getAttendanceTrackingStatusLabel(ATTENDANCE_TRACKING_STATUS.ApprovedHalfDayLeave)).toBe('Approved half-day leave');
+    expect(getAttendanceTrackingStatusLabel(ATTENDANCE_TRACKING_STATUS.OutsideEmployment)).toBe('Outside employment');
   });
 
   it('returns Unknown for invalid status values', () => {

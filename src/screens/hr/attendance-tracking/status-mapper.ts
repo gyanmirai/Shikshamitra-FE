@@ -6,6 +6,8 @@ export const ATTENDANCE_TRACKING_STATUS = {
   NotMarked: 4,
   Holiday: 5,
   ApprovedLeave: 6,
+  ApprovedHalfDayLeave: 7,
+  OutsideEmployment: 8,
 } as const;
 
 export const ATTENDANCE_TRACKING_FILTERS = [
@@ -31,6 +33,10 @@ export const getAttendanceTrackingStatusLabel = (status?: number) => {
       return 'Holiday';
     case ATTENDANCE_TRACKING_STATUS.ApprovedLeave:
       return 'Approved leave';
+    case ATTENDANCE_TRACKING_STATUS.ApprovedHalfDayLeave:
+      return 'Approved half-day leave';
+    case ATTENDANCE_TRACKING_STATUS.OutsideEmployment:
+      return 'Outside employment';
     default:
       return 'Unknown';
   }

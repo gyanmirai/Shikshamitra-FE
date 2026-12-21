@@ -32,7 +32,7 @@ import {
   buildEmployeeSelectOptions,
 } from './leave-request.utils';
 
-type EmployeeSearchResult = Omit<EmployeeOption, 'label'> & { fullName: string };
+type EmployeeSearchResult = Omit<EmployeeOption, 'label'> & { fullName: string; employeeIdentifier?: string | null };
 
 const AddLeaveRequest = (props: AddLeaveRequestProps) => {
   const { handleClose } = props;
@@ -122,7 +122,7 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
                       const items: EmployeeOption[] = (
                         Array.isArray(res) ? res : res?.items || []
                       ).map((item: EmployeeSearchResult) => ({
-                        label: item.fullName,
+                        label: item.employeeIdentifier ? `${item.fullName} (${item.employeeIdentifier})` : item.fullName,
                         id: item.id,
                         status: item.status ?? item.employeeStatusType,
                       }));
@@ -143,7 +143,7 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
                     onChange={(_, value) => setFieldValue('employee', value)}
                     debounceMs={400}
                     error={!!touched.employee && !!errors.employee}
-                    helperText={(touched.employee && (errors.employee as string)) || ''}
+                    helperText={(touched.employee && (errors.employee as string)) || 'Search by staff name or code.'}
                     size="small"
                   />
                 </ShakingTextField>

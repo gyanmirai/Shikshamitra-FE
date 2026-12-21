@@ -9,6 +9,7 @@ import AddLeaveRequest from './leave-request-form';
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
+  fetchStaff: undefined as undefined | ((query: string, page: number) => Promise<{ data: { label: string; id: string }[]; hasMore: boolean }>),
   preview: {} as any,
   previewForDate: undefined as ((date: string) => any) | undefined,
   stalePreview: undefined as any,
@@ -66,7 +67,12 @@ vi.mock('src/utils/icons', () => ({ GlobalIcons: {} }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('src/components/custom-upload', () => ({ default: () => null }));
 vi.mock('src/hooks/use-formik-error-focus', () => ({ useFormikErrorFocus: vi.fn() }));
-vi.mock('src/components/paginated-search-select', () => ({ PaginatedSearchSelect: () => null }));
+vi.mock('src/components/paginated-search-select', () => ({
+  PaginatedSearchSelect: ({ fetchOptions }: any) => {
+    mocks.fetchStaff = fetchOptions;
+    return null;
+  },
+}));
 vi.mock('src/screens/hr/recovery/hr-setup-controls', () => ({
   HrSetupLink: () => null,
   HrSetupRefresh: () => null,
@@ -218,6 +224,13 @@ afterEach(() => {
 });
 
 describe('Leave request policy-aware validation', () => {
+  it('includes the staff identifier in the searchable option returned for a code lookup', async () => {
+    mocks.create.mockReturnValueOnce({ unwrap: () => Promise.resolve({ items: [{ id: 'riya', fullName: 'Riya Qualitytest', employeeIdentifier: 'OFF260001', status: 0 }] }) });
+    render(<AddLeaveRequest mode="hr" />);
+    const response = await mocks.fetchStaff!('OFF260001', 1);
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ search: 'OFF260001' }));
+    expect(response.data).toContainEqual(expect.objectContaining({ id: 'riya', label: 'Riya Qualitytest (OFF260001)' }));
+  });
   it.each([
     ['Morning', '1'],
     ['Afternoon', '2'],

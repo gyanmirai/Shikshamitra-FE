@@ -1,4 +1,5 @@
 import { employeeType } from 'src/redux/tagTypes';
+import { formatWallClockTime } from 'src/utils/time-of-day';
 
 import { employeeApi } from '../hr/employeeApi';
 
@@ -65,8 +66,8 @@ export const buildEmployeeWiseAttendanceParams = ({
 
 export const mapEmployeeWiseAttendanceRow = (row: any) => ({
   date: row?.date,
-  inTime: row?.inTime,
-  outTime: row?.outTime,
+  inTime: formatWallClockTime(row?.inTime),
+  outTime: formatWallClockTime(row?.outTime),
   hoursWorked: row?.hoursWorked,
   status: row?.status,
   description: row?.description,

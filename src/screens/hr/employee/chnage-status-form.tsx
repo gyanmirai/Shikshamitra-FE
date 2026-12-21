@@ -38,7 +38,7 @@ import { StaffLibraryClearanceNotice } from './StaffLibraryClearanceNotice';
 import {
   getEmployeeStatusOptions,
   isNonActiveEmployeeStatus,
-  changeStatusValidationSchema,
+  createChangeStatusValidationSchema,
 } from './change-status-utils';
 
 const MANAGER_DEACTIVATION_WARNING =
@@ -55,12 +55,14 @@ const ChangeStatusForm = ({
   status,
   employeeName,
   lastWorkingDay,
+  joiningDate,
 }: {
   handleClose: () => void;
   employeeId: string;
   status: EmployeeStatusType;
   employeeName: string;
   lastWorkingDay?: string;
+  joiningDate?: string;
 }) => {
   const options = getEmployeeStatusOptions(status);
   const defaultEffectiveDate = lastWorkingDay && !dayjs(lastWorkingDay).isAfter(dayjs(), 'day')
@@ -86,7 +88,7 @@ const ChangeStatusForm = ({
       effectiveDate: status === EmployeeStatusType.Active ? null : defaultEffectiveDate,
       remarks: '',
     },
-    validationSchema: changeStatusValidationSchema,
+    validationSchema: createChangeStatusValidationSchema(joiningDate),
     onSubmit: async (values) => {
       if (disableStatusUpdate) return;
       setActivationError('');
@@ -285,6 +287,7 @@ const ChangeStatusForm = ({
             <DatePicker
               label="Effective Date"
               disableFuture
+              minDate={joiningDate ? dayjs(joiningDate.slice(0, 10)) : undefined}
               value={formik.values.effectiveDate}
               onChange={(newValue) => formik.setFieldValue('effectiveDate', newValue)}
               slotProps={{

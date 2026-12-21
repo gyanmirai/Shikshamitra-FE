@@ -741,6 +741,7 @@ const HrEmployee = () => {
               employeeId={editData?.id}
               employeeName={editData?.fullName}
               status={editData?.status}
+              joiningDate={editData?.doj}
             />
           </CustomDialog>
         </>

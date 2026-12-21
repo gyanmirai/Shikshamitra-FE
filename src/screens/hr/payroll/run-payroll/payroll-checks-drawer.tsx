@@ -23,6 +23,7 @@ export function getPayrollChecks(preview: CheckPreview, selectedMonthKey: string
     preview.data?.readiness?.month === selectedMonthKey ? preview.data.readiness : undefined;
   const previewError = preview.error;
   const previewIsGenerated = preview.data?.isGenerated || false;
+  const hasCalculatedPreview = Boolean(preview.data?.previewRunId);
   const blockingIssues = Array.isArray(previewReadiness?.blockingIssues)
     ? [...new Set(previewReadiness.blockingIssues)]
     : [];
@@ -51,9 +52,9 @@ export function getPayrollChecks(preview: CheckPreview, selectedMonthKey: string
   ].map((check) => ({
     ...check,
     isAvailable:
-      typeof check.count === 'number' && Number.isFinite(check.count) && check.count >= 0,
+      hasCalculatedPreview && typeof check.count === 'number' && Number.isFinite(check.count) && check.count >= 0,
     needsAttention:
-      (check.count ?? 0) > 0 || check.issueCodes.some((code) => blockingIssues.includes(code)),
+      hasCalculatedPreview && ((check.count ?? 0) > 0 || check.issueCodes.some((code) => blockingIssues.includes(code))),
   }));
   const additionalBlockingIssues = blockingIssues.filter(
     (code) => !readinessChecks.some((check) => check.issueCodes.includes(code))
