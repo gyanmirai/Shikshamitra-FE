@@ -128,6 +128,7 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
           heading="HR Dashboard"
           headingComponent="h1"
           description="Workforce, leave, onboarding and appraisals within your permitted scope."
+          hideRedundantLink
           links={[{ name: 'HR Dashboard' }]}
           action={
             canView && (

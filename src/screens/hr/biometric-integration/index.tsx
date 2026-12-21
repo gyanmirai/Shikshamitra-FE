@@ -142,10 +142,10 @@ const BiometricIntegrationScreen = () => {
     []
   );
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       <CustomBreadcrumbs
         heading="Import Attendance"
-        description="Configure Attendance Types, Leave Policies, and Late Arrival Rules for accurate tracking and enforcement."
+        description="Download the sample file and upload attendance records for review."
         links={[
           { name: 'Attendance Management', href: hrPaths.attendance.dashboard },
           { name: 'Import Attendance' },
@@ -157,23 +157,21 @@ const BiometricIntegrationScreen = () => {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 2,
-          p: 2,
-          pl: 1,
+          gap: 1,
+          p: 1,
           flexWrap: 'wrap',
           mb: 1,
         }}
       >
-        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
           <LoadingButton
             loading={isDownLoadingTemplate.value}
             variant="outlined"
             size="small"
             startIcon={<Iconify icon="eva:download-fill" />}
             onClick={handleDownloadTemplate}
-            sx={{ px: '32px' }}
           >
-            Download Sample File
+            Download sample file
           </LoadingButton>
 
           <AttendanceImportUpload
@@ -213,7 +211,9 @@ const BiometricIntegrationScreen = () => {
       )}
 
       <CustomizableTable
-        noDataText={<>No Import Attendance Data Found </>}
+        noDataText={importResults ? 'No attendance rows found.' : 'Upload an attendance file to preview records.'}
+        wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
+        tableContainerProps={{ sx: { height: 1 } }}
         tableId="biometric-integration-table"
         tableTitle="Biometric attendance preview"
         columns={columns}

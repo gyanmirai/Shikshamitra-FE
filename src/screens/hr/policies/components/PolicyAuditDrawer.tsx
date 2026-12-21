@@ -159,6 +159,7 @@ function AuditTrailEventCard({
                   <CustomizableTable
                     tableId={`hr-audit-changes-${event.id || index}`}
                     tableTitle="Audit changes"
+                    noDataText="No field changes recorded."
                     variant="embedded"
                     showColumns
                     showExport

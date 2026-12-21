@@ -15,6 +15,7 @@ export type BreadcrumbsLinkProps = {
 export type CustomBreadcrumbsProps = BreadcrumbsProps & {
   heading?: string | React.ReactNode;
   headingComponent?: ElementType;
+  hideRedundantLink?: boolean;
   layout?: 'inline' | 'stacked';
   description?: React.ReactNode;
   descriptionDisplay?: 'tooltip' | 'visible';

@@ -75,6 +75,12 @@ const EmployeeForm = dynamic(() => import('./employee-form'), {
   loading: () => <LoadingScreen />,
 });
 
+const directoryFilterSx = {
+  width: { xs: '100%', sm: 280 },
+  flex: { md: '1 1 180px' },
+  maxWidth: { xs: '100%', md: 280 },
+};
+
 const HrEmployee = () => {
   const router = useRouter();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
@@ -222,6 +228,16 @@ const HrEmployee = () => {
       },
     })
   );
+  const hasDirectoryFilters =
+    employeeParams.mediumStageId !== 'All' ||
+    employeeParams.isTeaching !== 'All' ||
+    employeeParams.status !== 'All' ||
+    Boolean(employeeParams.reportingManagerStatus);
+  const clearDirectoryCriteria = () => {
+    operationalTableProps.onServerFilter?.([]);
+    setEmployeeParams({ ...initialStaffDirectoryFilters, pageSize: employeeParams.pageSize });
+    if (employeeParams.reportingManagerStatus) deleteParam('reportingManagerStatus');
+  };
   const exportTable = useHrTableExport('employee-table', processedEmployeeParams);
   const handleClose = useCallback(
     (_e?: any, isSubmit?: boolean) => {
@@ -557,9 +573,8 @@ const HrEmployee = () => {
               moreLink: {},
               breadcrumbs: {},
             }}
-            links={[
-              { name: 'Staff Directory' },
-            ]}
+            hideRedundantLink
+            links={[{ name: 'Staff Directory' }]}
             action={canOpenAdd ? (
               <Button
                 data-testid="hr-employee-add-button"
@@ -572,7 +587,7 @@ const HrEmployee = () => {
                 Staff
               </Button>
             ) : undefined}
-            description="This section displays the staff list. Click 'View' to see their detailed profile information."
+            description="Find staff by organization, group or status and open a profile to view details."
           />
           {probationDialog.value && (
             <StaffProbationDialog onClose={probationDialog.onFalse} onOpenBook={(employeeId) => {
@@ -583,7 +598,6 @@ const HrEmployee = () => {
           <Card
             data-testid="hr-employee-list-filters"
             sx={{
-              mb: 1,
               p: 1,
               display: 'flex',
               flexWrap: 'wrap',
@@ -591,7 +605,7 @@ const HrEmployee = () => {
               gap: 1,
             }}
           >
-            <Box sx={{ width: { xs: '100%', sm: 280 }, maxWidth: '100%' }}>
+            <Box sx={directoryFilterSx}>
               <CustomSelect
                 fullWidth
                 label="Organization"
@@ -610,7 +624,7 @@ const HrEmployee = () => {
                 }}
               />
             </Box>
-            <FormControl size="small" fullWidth sx={{ width: { xs: '100%', sm: 280 }, maxWidth: '100%' }}>
+            <FormControl size="small" fullWidth sx={directoryFilterSx}>
               <InputLabel>Group</InputLabel>
               <Select
                 label="Group"
@@ -632,7 +646,7 @@ const HrEmployee = () => {
                 ))}
               </Select>
             </FormControl>
-            <FormControl size="small" fullWidth sx={{ width: { xs: '100%', sm: 280 }, maxWidth: '100%' }}>
+            <FormControl size="small" fullWidth sx={directoryFilterSx}>
               <InputLabel>Status</InputLabel>
               <Select
                 label="Status"
@@ -659,7 +673,7 @@ const HrEmployee = () => {
               </Button>
             )}
           </Card>
-          <Box sx={{ height: 4, flexShrink: 0 }}>
+          <Box sx={{ height: (theme) => theme.spacing(1), flexShrink: 0, display: 'grid', alignItems: 'center' }}>
             {isFetching && Boolean(employee) && (
               <LinearProgress aria-label="Refreshing staff directory" />
             )}
@@ -669,21 +683,15 @@ const HrEmployee = () => {
             showExport
             showFullScreen
             exportScope="all"
-            noDataText={
-              <>
-                No staff match the selected filters.
-                {canOpenAdd && (
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    color="primary"
-                    sx={{ display: 'flex', mx: 'auto', mt: 1 }}
-                    onClick={() => setOpen(true)}
-                  >
-                    Add Staff
-                  </Button>
-                )}
-              </>
+            externalFiltersActive={hasDirectoryFilters}
+            onClearCriteria={clearDirectoryCriteria}
+            noDataText="No staff in the directory yet."
+            emptyAction={
+              canOpenAdd && (
+                <Button size="small" variant="outlined" onClick={() => setOpen(true)}>
+                  Add staff
+                </Button>
+              )
             }
             onSendNotification={handlerSendNotification}
             isLoading={isFetching && !employee}

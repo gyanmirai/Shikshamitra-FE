@@ -160,13 +160,11 @@ const ProfessionalTax = () => {
         showExport
         showFullScreen
         exportScope="all"
-        noDataText={
-          <>
-            No Tax Range Found{' '}
-            <Button size="small" onClick={dialog.onTrue} startIcon={<Add />}>
-              Add tax range
-            </Button>
-          </>
+        noDataText="No professional tax ranges configured."
+        emptyAction={
+          <Button size="small" variant="outlined" onClick={dialog.onTrue}>
+            Add tax range
+          </Button>
         }
         tableId="professional-table"
         tableTitle="Professional tax ranges"

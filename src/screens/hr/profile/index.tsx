@@ -10,7 +10,7 @@ const HrProfile = () => {
   const { employee } = useSelector((store: any) => store.auth);
   return (
     <Box>
-      <CustomBreadcrumbs heading="Profile" links={[{ name: 'Profile' }]} />
+      <CustomBreadcrumbs hideRedundantLink heading="Profile" links={[{ name: 'Profile' }]} />
       <EmployeeCard employee={employee || {}} setSearchParams={() => {}} />
     </Box>
   );

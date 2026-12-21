@@ -30,6 +30,11 @@ import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import {
+  SetupEditorBody,
+  SetupEditorActions,
+  useHrSetupEditorState,
+} from 'src/screens/hr/setup/hr-setup-editor-context';
+import {
   Box,
   Grid,
   Alert,
@@ -39,11 +44,6 @@ import {
   DialogActions,
   FormControlLabel,
 } from '@mui/material';
-import {
-  SetupEditorBody,
-  SetupEditorActions,
-  useHrSetupEditorState,
-} from 'src/screens/hr/setup/hr-setup-editor-context';
 import {
   useGetWorkShiftsQuery,
   useAddWorkShiftMutation,
@@ -210,21 +210,13 @@ const ShiftManagement = () => {
         wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
         tableContainerProps={{ sx: { height: 1 } }}
         isLoading={isLoading || tableFetching}
-        noDataText={
-          <>
-            No shifts configured.
-            {canAdd && (
-              <Button
-                size="small"
-                variant="outlined"
-                color="primary"
-                sx={{ display: 'flex', mx: 'auto', mt: 1 }}
-                onClick={shiftDialog.onTrue}
-              >
-                Create work shift
-              </Button>
-            )}
-          </>
+        noDataText="No shifts configured."
+        emptyAction={
+          canAdd && (
+            <Button size="small" variant="outlined" onClick={shiftDialog.onTrue}>
+              Create work shift
+            </Button>
+          )
         }
         columns={[
           { id: 'shiftName', label: 'Shift Name' },

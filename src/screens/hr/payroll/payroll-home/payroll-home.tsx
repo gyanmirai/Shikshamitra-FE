@@ -88,7 +88,7 @@ const PayrollHome = () => {
   const hasBlockers = issues.length > 0 || Boolean(data?.blockingIssues.length);
   const workbenchAction = {
     href: forMonth(hrPaths.payroll.runPayroll),
-    label: 'Open payroll workbench',
+    label: 'Open payroll',
     icon: 'solar:play-circle-bold',
   };
   const payslipsAction = {
@@ -96,6 +96,14 @@ const PayrollHome = () => {
     label: 'Open payslips',
     icon: 'solar:file-send-linear',
   };
+  const fullyLocked =
+    hasCurrentReadiness && data?.employeeCount && data.lockedCount === data.employeeCount;
+  const nextAction =
+    canViewPayslips && (fullyLocked || !canViewReadiness)
+      ? payslipsAction
+      : canViewReadiness
+        ? workbenchAction
+        : undefined;
   const quickActions = [
     ...(canViewReadiness ? [workbenchAction] : []),
     ...(canViewPayslips ? [payslipsAction] : []),
@@ -108,15 +116,7 @@ const PayrollHome = () => {
           },
         ]
       : []),
-  ];
-  const fullyLocked =
-    hasCurrentReadiness && data?.employeeCount && data.lockedCount === data.employeeCount;
-  const nextAction =
-    canViewPayslips && (fullyLocked || !canViewReadiness)
-      ? payslipsAction
-      : canViewReadiness
-        ? workbenchAction
-        : undefined;
+  ].filter((action) => action !== nextAction);
   const blockerMessages = [
     ...new Set(
       (data?.blockingIssues ?? []).map((code) => {
@@ -124,8 +124,8 @@ const PayrollHome = () => {
           ? PAYROLL_ISSUE_LABELS[code]
           : undefined;
         if (!issue)
-          return 'A payroll setup issue needs attention. Open the payroll workbench to review the affected staff.';
-        return `${issue.label.replace(/[.!?]$/, '')}. ${issue.guidance ?? 'Open the payroll workbench to review the affected staff.'}`;
+          return 'A payroll setup issue needs attention. Open payroll to review the affected staff.';
+        return `${issue.label.replace(/[.!?]$/, '')}. ${issue.guidance ?? 'Open payroll to review the affected staff.'}`;
       })
     ),
   ];
@@ -142,8 +142,9 @@ const PayrollHome = () => {
   return (
     <Box sx={{ minWidth: 0, pb: 2 }}>
       <CustomBreadcrumbs
-        heading="Overview"
-        links={[{ name: 'Overview' }]}
+        heading="Payroll Overview"
+        hideRedundantLink
+        links={[{ name: 'Payroll Overview' }]}
         description={
           canViewReadiness
             ? 'Check monthly payroll readiness, resolve setup issues, and open the next action.'
@@ -167,11 +168,11 @@ const PayrollHome = () => {
       {(canViewReadiness || canViewPayslips) && (
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
-          spacing={1.5}
+          spacing={1}
           alignItems={{ xs: 'flex-start', sm: 'center' }}
           sx={{
-            mb: 2,
-            p: 1.5,
+            mb: 1,
+            p: 1,
             border: 1,
             borderColor: 'divider',
             borderRadius: 1.5,
@@ -192,6 +193,7 @@ const PayrollHome = () => {
               <Button
                 size="small"
                 variant="outlined"
+                sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
                 loading={isFetching}
                 disabled={
                   !canLoad || preview.isLookingUp || preview.busy || preview.refreshingStatus
@@ -202,8 +204,7 @@ const PayrollHome = () => {
                 Refresh status
               </Button>
               <Typography variant="body2" color="text.secondary">
-                Checks the existing preview without recalculating or clearing reviews. Open the
-                payroll workbench to calculate updated amounts.
+                Refresh checks saved results without recalculating payroll or clearing reviews.
               </Typography>
             </>
           )}
@@ -211,28 +212,28 @@ const PayrollHome = () => {
       )}
 
       {!canViewReadiness && (
-        <HrNotice severity="info" sx={{ mb: 2 }}>
+        <HrNotice severity="info" sx={{ mb: 1 }}>
           Viewing monthly payroll readiness requires Run Payroll access.
         </HrNotice>
       )}
       {canViewReadiness && !canLoad && (
-        <HrNotice severity="info" sx={{ mb: 2 }}>
+        <HrNotice severity="info" sx={{ mb: 1 }}>
           Select an academic year and a valid payroll month to check readiness.
         </HrNotice>
       )}
       {canViewReadiness && preview.error && (
-        <Alert severity="error" sx={{ mb: 2 }}>
+        <Alert severity="error" sx={{ mb: 1 }}>
           Could not load payroll readiness for this month. Use Refresh status to check saved
           payroll, or open Run Payroll for calculation and recovery actions.
         </Alert>
       )}
       {canLoad && !isLoading && !preview.error && !preview.requestedRunId && (
-        <HrNotice severity="info" sx={{ mb: 2 }}>
-          No payroll has been generated for this month. Open the payroll workbench to generate it.
+        <HrNotice severity="info" sx={{ mb: 1 }}>
+          No payroll has been generated for this month. Open payroll to generate it.
         </HrNotice>
       )}
       {!preview.isCurrent && data && (
-        <HrNotice severity="info" sx={{ mb: 2 }}>
+        <HrNotice severity="info" sx={{ mb: 1 }}>
           These are the last completed results. Calculate and review the current month before
           locking.
         </HrNotice>
@@ -241,7 +242,7 @@ const PayrollHome = () => {
       <Grid container spacing={2}>
         {canViewReadiness && (
           <>
-            <Grid size={{ xs: 12, md: 4 }}>
+            <Grid size={{ xs: 12, md: quickActions.length ? 4 : 6 }}>
               <Card variant="outlined" sx={{ height: '100%', p: 2, boxShadow: 'none' }}>
                 <Typography variant="subtitle1">Current cycle</Typography>
                 <Typography variant="h5" sx={{ mt: 0.5 }}>
@@ -270,7 +271,7 @@ const PayrollHome = () => {
                 </Stack>
               </Card>
             </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
+            <Grid size={{ xs: 12, md: quickActions.length ? 4 : 6 }}>
               <Card
                 variant="outlined"
                 sx={{
@@ -328,7 +329,7 @@ const PayrollHome = () => {
                     <Typography variant="body2" color="text.secondary">
                       {hasCurrentReadiness
                         ? 'No readiness blockers detected. Review the payroll register before locking.'
-                        : 'Open the payroll workbench to calculate and review the updated payroll.'}
+                        : 'Open payroll to calculate and review the updated payroll.'}
                     </Typography>
                   )}
                 </Stack>
@@ -337,7 +338,7 @@ const PayrollHome = () => {
           </>
         )}
         {quickActions.length > 0 && (
-          <Grid size={{ xs: 12, md: 4 }}>
+          <Grid size={{ xs: 12, md: canViewReadiness ? 4 : 12 }}>
             <Card variant="outlined" sx={{ height: '100%', p: 2, boxShadow: 'none' }}>
               <Typography variant="subtitle1">Quick actions</Typography>
               <Stack spacing={1} alignItems="flex-start" sx={{ mt: 1.5 }}>

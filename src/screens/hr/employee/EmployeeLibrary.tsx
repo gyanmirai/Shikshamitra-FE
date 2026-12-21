@@ -104,7 +104,7 @@ const EmployeeLibrary = ({ employee }: EmployeeLibraryProps) => {
               tableId="employee-borrowed-books-table"
               tableTitle="Borrowed books"
               exportContext={['Demonstration library records; not staff records.']}
-              noDataText="No Borrowed Books Data Found"
+              noDataText="No books currently borrowed."
               isLoading={borrowedLoading}
               error={borrowedError}
               onRetry={borrowedRetry}
@@ -131,7 +131,7 @@ const EmployeeLibrary = ({ employee }: EmployeeLibraryProps) => {
               tableId="employee-reserved-books-table"
               tableTitle="Reserved books"
               exportContext={['Demonstration library records; not staff records.']}
-              noDataText="No Reserved Books Data Found"
+              noDataText="No books reserved."
               isLoading={reservedLoading}
               error={reservedError}
               onRetry={reservedRetry}
@@ -157,7 +157,7 @@ const EmployeeLibrary = ({ employee }: EmployeeLibraryProps) => {
               tableId="employee-fines-charges-table"
               tableTitle="Library charges"
               exportContext={['Demonstration library records; not staff records.']}
-              noDataText="No Fines or Charges Data Found"
+              noDataText="No fines or charges found."
               isLoading={finesChargesLoading}
               error={chargesError}
               onRetry={chargesRetry}
@@ -217,7 +217,7 @@ const EmployeeLibrary = ({ employee }: EmployeeLibraryProps) => {
               tableId="employee-issued-books-table"
               tableTitle="Borrowing history"
               exportContext={['Demonstration library records; not staff records.']}
-              noDataText="No Borrowed History Data Found"
+              noDataText="No borrowing history found."
               isLoading={borrowHistoryLoading}
               error={historyError}
               onRetry={historyRetry}

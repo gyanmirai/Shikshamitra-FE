@@ -26,7 +26,7 @@ test('overview access alone never fetches payroll previews, even with a saved ru
 
   await page.goto('/hr/payroll?month=2026-09&actor=overview-only');
   await expect(page.getByRole('status')).toContainText('requires Run Payroll access');
-  await expect(page.getByRole('link', { name: 'Open payroll workbench' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Open payroll' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Refresh status' })).toHaveCount(0);
 
   await page.goto('/hr/payroll?month=2026-09&previewRunId=run-1&actor=overview-payslips');
@@ -160,7 +160,7 @@ test('the full register can recover while the first names request is still pendi
 
 test('overview navigation retains the selected month', async ({ page }) => {
   await page.goto('/hr/payroll?month=2026-09');
-  await expect(page.getByRole('link', { name: 'Open payroll workbench' }).first()).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'Open payroll' }).first()).toHaveAttribute(
     'href',
     /month=2026-09/
   );
@@ -197,7 +197,7 @@ test('blockers explain the action and hide unknown internal codes', async ({ pag
   ).toBeVisible();
   await expect(page.getByText('NEW_UNKNOWN_BLOCKER')).toHaveCount(0);
   await expect(
-    page.getByText(/Open the payroll workbench to review the affected staff/)
+    page.getByText(/Open payroll to review the affected staff/)
   ).toBeVisible();
 });
 

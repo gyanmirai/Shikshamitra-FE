@@ -297,7 +297,7 @@ describe('HR breadcrumb route contract', () => {
   });
 
   it('shows loaded onboarding application context after its guarded list ancestor', () => {
-    const links = trails(`${screenRoot}employee-onboarding/index.tsx`)[1];
+    const links = trails(`${screenRoot}employee-onboarding/application-detail.tsx`)[1];
     expect(links.map((link) => link.name)).toEqual([
       'Staff Onboarding',
       'Review Candidate Application',

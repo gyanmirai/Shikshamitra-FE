@@ -495,6 +495,7 @@ export default function EmployeeOnboardingScreen() {
     >
       <CustomBreadcrumbs
         heading="Staff Onboarding"
+        hideRedundantLink
         links={[{ name: 'Staff Onboarding' }]}
         description="Candidate applications and final staff enrollment."
       />

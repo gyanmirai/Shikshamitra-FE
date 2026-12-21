@@ -146,7 +146,7 @@ const PayrollDashboard = () => {
               size="small"
               startIcon={<Iconify icon="solar:calculator-linear" />}
             >
-              Run payroll
+              Open payroll
             </Button>
           )
         }

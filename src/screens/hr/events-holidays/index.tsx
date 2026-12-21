@@ -125,13 +125,14 @@ const HrEventsAndHolidaysScreen = () => {
     return null;
   }, [calendarData, currentDateClick]);
   return (
-    <Box>
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: 1, minHeight: 0 }}>
       <CustomBreadcrumbs
         heading="Events & Holidays"
+        hideRedundantLink
         links={[{ name: 'Events & Holidays' }]}
-        description="On the Create Event and Holiday screen, you can add new events and holidays to the calendar. The screen also allows you to view and manage the list of existing events and holidays."
+        description="Review and add events and holidays for the selected month."
       />
-      <Card sx={{ display: 'flex', justifyContent: 'space-between', p: 1.5 }}>
+      <Card sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1, gap: 1, mb: 1 }}>
         <DatePicker
           format="MMM-YYYY"
           views={['year', 'month']}
@@ -143,43 +144,19 @@ const HrEventsAndHolidaysScreen = () => {
           slotProps={{ textField: { size: 'small' } }}
         />
         <Button onClick={dialog.onTrue} startIcon={<Add />} variant="contained" size="small">
-          Event & Holiday
+          Add event or holiday
         </Button>
       </Card>
       {view === 'list' ? (
         <CustomizableTable
-          noDataText={
-            <>
-              No Events & Holidays Found{' '}
-              <Box
-                component="button"
-                type="button"
-                onClick={() => {
-                  dialog.onTrue();
-                }}
-                color="primary.main"
-                fontWeight={600}
-                sx={{
-                  border: 0,
-                  p: 0,
-                  bgcolor: 'transparent',
-                  font: 'inherit',
-                  '&:focus-visible': {
-                    outline: '2px solid',
-                    outlineColor: 'primary.main',
-                    outlineOffset: 2,
-                  },
-                  '&:hover': {
-                    cursor: 'pointer',
-                    color: 'primary.main',
-                    textDecoration: 'underline',
-                  },
-                }}
-              >
-                Events & Holidays
-              </Box>
-            </>
+          noDataText="No events or holidays for this month."
+          emptyAction={
+            <Button size="small" variant="outlined" onClick={dialog.onTrue}>
+              Add event or holiday
+            </Button>
           }
+          wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
+          tableContainerProps={{ sx: { height: 1 } }}
           tableId="events-holidays-table"
           tableTitle="Events and holidays"
           isLoading={isLoading}

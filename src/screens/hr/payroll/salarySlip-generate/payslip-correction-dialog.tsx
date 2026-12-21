@@ -502,6 +502,7 @@ export default function PayslipCorrectionDialog({
                             <CustomizableTable
                               tableId="hr-payslip-correction-comparison"
                               tableTitle="Correction comparison"
+                              noDataText="No changes to compare."
                               variant="embedded"
                               showColumns
                               showExport

@@ -36,6 +36,7 @@ function BreakdownTable({ title, rows }: { title: string; rows: Breakdown[] }) {
       showExport={false}
       tableId={`hr-appraisal-${title.toLowerCase().replace(' ', '-')}`}
       tableTitle={title}
+      noDataText="No appraisals match this selection."
       data={rows.map((row) => ({ ...row, pending: row.total - row.completed }))}
       columns={[
         { id: 'name', label: title, rowHeader: true },
@@ -107,6 +108,7 @@ function Report({ years }: { years: AppraisalYearReport[] }) {
         showExport={false}
         tableId="hr-appraisal-development"
         tableTitle="Yearly development"
+        noDataText="No development records for this year."
         data={years.map(({ year, completedPlans, plans, verifiedCpdMinutes }) => ({
           year,
           completedPlans,
@@ -148,6 +150,7 @@ function Report({ years }: { years: AppraisalYearReport[] }) {
             showExport={false}
             tableId="hr-appraisal-competencies"
             tableTitle="Competency scores"
+            noDataText="No competency scores recorded."
             data={Array.from(names, ([key, name]) => ({
               name,
               ...Object.fromEntries(scores.map((year, i) => [`score${i}`, year.get(key) ?? null])),

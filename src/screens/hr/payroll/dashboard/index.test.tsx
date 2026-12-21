@@ -105,7 +105,7 @@ describe('Payroll dashboard page shell', () => {
       'href',
       '/hr/payroll'
     );
-    expect(screen.getByRole('link', { name: 'Run payroll' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Open payroll' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Refresh HR dashboard' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Page description' })).toBeVisible();
   });
@@ -126,7 +126,7 @@ describe('Payroll dashboard page shell', () => {
     expect(screen.getByText('Prepare a current preview.')).toBeVisible();
     expect(screen.getByText('Refresh failed. Showing saved data')).toBeVisible();
     expect(screen.queryByText(/ready to lock/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Run payroll' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open payroll' })).not.toBeInTheDocument();
     expect(screen.getAllByText('17')).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: 'Refresh HR dashboard' }));
     expect(mocks.refresh).toHaveBeenCalledWith('Payroll');
