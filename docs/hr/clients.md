@@ -350,6 +350,8 @@ See [backend contracts](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/d
 Only creation sends the initial shift assignment.
 
 Both the Staff Directory edit form and profile Information tab use `personalInformationInitialValues` from `src/screens/hr/employee/personal-info-initial-values.ts` (re-exported by `employee-form.tsx`) and the shared update payload builder.
+`personal-info-update-payload.ts` and `work-experience-payload.ts` send calendar-only `YYYY-MM-DD` values for date of birth, date of joining and work-experience dates. Edit forms and the directory read these values with the shared `date-only` utilities.
+The shared address selector uses `city-catalog.ts` to filter district-only Gujarat entries, consolidate known aliases and retain distinct towns with district qualifiers. Existing saved city values remain editable without automatically rewriting them.
 `personal-info-supplementary-fields.ts` retains loaded designation, qualification, and identification-mark values, including explicit nulls, without inventing blank defaults for fields absent from a response.
 The update builder includes known values and leaves undefined fields out of serialized JSON.
 The [backend personal-info contract](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/api.md#employee-api-families) owns omission-versus-clear behavior for older clients.

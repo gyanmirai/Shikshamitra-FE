@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { parseDateOnly } from 'src/utils/date-only';
 import { convertBase64Format } from 'src/utils/base64Formate';
 import { ReligionType, ReligionTypeArray } from 'src/enums/religion';
 
@@ -33,7 +34,7 @@ export const personalInformationInitialValues = (
   firstName: editData ? editData.firstName : '',
   middleName: editData ? editData.middleName : '',
   shortName: editData ? editData.shortName : '',
-  dob: editData ? dayjs(editData.dob, 'YYYY-MM-DD') : null,
+  dob: parseDateOnly(editData?.dob),
   familyCast: editData ? editData.familyCaste : '',
   castType: editData ? editData.casteType : '',
   gender: editData?.gender ?? '',
@@ -52,7 +53,7 @@ export const personalInformationInitialValues = (
   secondaryMobileNo: editData ? editData?.secondaryMobileNo : null,
   email: editData ? editData.email : '',
   department: editData ? editData.department : '',
-  dateOfJoining: editData ? dayjs(editData.doj, 'YYYY-MM-DD') : dayjs(),
+  dateOfJoining: editData ? parseDateOnly(editData.doj) : dayjs(),
   employeeGroup: editData ? (editData.isTeaching ? 0 : 1) : '',
   ...getPersonalInfoSupplementaryFields(editData),
   role: editData ? editData?.roleId : '',

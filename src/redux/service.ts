@@ -8,6 +8,8 @@ import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import { setWebPushOwner } from 'src/hooks/notifications/web-push-device';
 
 import { tagTypes } from './tagTypes';
+import { SESSION_EXPIRY_EVENT } from './session-draft-recovery';
+import { isHostSessionContext } from './host-tenants/session-context';
 import { normalizePermissionResponse } from './normalize-permission-response';
 import {
   getCachedAuthSession,
@@ -28,8 +30,29 @@ const rawBaseQuery = fetchBaseQuery({
 // 🔹 Custom baseQuery (like interceptors)
 const baseQueryWithAuth: typeof rawBaseQuery = async (args, api, extraOptions) => {
   try {
+    const signOutCurrentSession = async (inactiveTenant = false) => {
+      const retainedDraft = !inactiveTenant && typeof window !== 'undefined' &&
+        !window.dispatchEvent(new Event(SESSION_EXPIRY_EVENT, { cancelable: true }));
+      clearCachedAuthSession();
+      if (inactiveTenant) {
+        api.dispatch({ type: 'auth/clearUser' });
+        api.dispatch({ type: 'globalState/setCurrentYear', payload: {} });
+        api.dispatch({ type: 'globalState/setCurrentBoard', payload: {} });
+        api.dispatch({ type: 'globalState/setCurrentMedium', payload: {} });
+      }
+      const expiryMessage = retainedDraft
+        ? 'Your session has expired. Sign in again in this tab and reopen the chapter to recover your draft.'
+        : 'Your session has expired. Sign in again.';
+      toast.error(inactiveTenant ? 'This school is inactive. Contact the platform administrator.' : expiryMessage);
+      await setWebPushOwner(null).catch(() => undefined);
+      await signOut({
+        callbackUrl: inactiveTenant ? '/login?reason=tenant-inactive' : '/login',
+        ...(retainedDraft ? { redirect: false } : {}),
+      });
+    };
     const sessionRevision = getAuthSessionCacheRevision();
     let sessionAccessToken: string | undefined;
+    let sessionOwner: string | undefined;
     //  Request interceptor logic
     const headers: any = {
       accept: '*/*',
@@ -56,6 +79,7 @@ const baseQueryWithAuth: typeof rawBaseQuery = async (args, api, extraOptions) =
         };
       }
       sessionAccessToken = token;
+      sessionOwner = profile?.sub ? `${profile.tenantid}:${profile.sub}` : undefined;
 
       if (token) {
         headers.Authorization = `Bearer ${token}`;
@@ -98,21 +122,48 @@ const baseQueryWithAuth: typeof rawBaseQuery = async (args, api, extraOptions) =
         typeof window === 'undefined' ||
         isAuthSessionCacheCurrent(sessionRevision, sessionAccessToken);
       if (isCurrentSession && status === 403 && data?.errorCode === 'TENANT_INACTIVE') {
-        clearCachedAuthSession();
-        api.dispatch({ type: 'auth/clearUser' });
-        api.dispatch({ type: 'globalState/setCurrentYear', payload: {} });
-        api.dispatch({ type: 'globalState/setCurrentBoard', payload: {} });
-        api.dispatch({ type: 'globalState/setCurrentMedium', payload: {} });
-        toast.error('This school is inactive. Contact the platform administrator.');
-        await setWebPushOwner(null).catch(() => undefined);
-        await signOut({ callbackUrl: '/login?reason=tenant-inactive' });
+        await signOutCurrentSession(true);
       }
 
-      if (isCurrentSession && status === 401) {
-        clearCachedAuthSession();
-        toast.error('Unauthorized access');
-        await setWebPushOwner(null).catch(() => undefined);
-        await signOut({ callbackUrl: '/login' });
+      const unauthorized =
+        status === 401 || (status === 'PARSING_ERROR' && result.error.originalStatus === 401);
+      if (isCurrentSession && unauthorized && typeof window !== 'undefined') {
+        const current = await getCachedAuthSession(true).catch(() => undefined);
+        if (current === undefined || !isAuthSessionCacheCurrent(sessionRevision, current?.accessToken)) {
+          return result;
+        }
+        const currentOwner = current?.profile?.sub
+          ? `${current.profile.tenantid}:${current.profile.sub}`
+          : undefined;
+        const usable = Boolean(current?.accessToken && !current.error);
+        if (usable && (!currentOwner || currentOwner !== sessionOwner)) return result;
+
+        const context = usable
+          ? await rawBaseQuery(
+              { url: '/host/session-context', headers: { Authorization: `Bearer ${current?.accessToken}` } },
+              api,
+              extraOptions
+            )
+          : undefined;
+        if (!isAuthSessionCacheCurrent(sessionRevision, current?.accessToken)) return result;
+
+        if (!usable || context?.meta?.response?.status === 401) {
+          result.error = { status: 401, data: { ...data, errorCode: 'SESSION_EXPIRED' } };
+          await signOutCurrentSession();
+        } else if (
+          context?.error?.status === 403 &&
+          (context.error.data as { errorCode?: string } | undefined)?.errorCode === 'TENANT_INACTIVE'
+        ) {
+          result.error = context.error;
+          await signOutCurrentSession(true);
+        } else {
+          const verified = isHostSessionContext(context?.data) &&
+            context.data.tenantId === (current?.profile?.tenantid ?? null);
+          const detail = verified
+            ? 'Your session is still active. Please try the request again.'
+            : 'Authentication could not be verified. Check your connection and try again.';
+          result.error = { status: 401, data: { ...data, detail } };
+        }
       }
 
       result.error = await normalizePermissionResponse(result.error, api.endpoint);

@@ -58,15 +58,23 @@ export function useSalaryStatutory({
     refetch: refetchPfManagement,
   } = useGetSchoolPfManagementQuery(monthlyPayload(effectiveMonth), {
     skip: !canManage || !/^\d{4}-(0[1-9]|1[0-2])$/.test(effectiveMonth),
+    refetchOnMountOrArgChange: true,
   });
   const pfHandledExternally = schoolPfManagement?.isHandledExternally === true;
+  const schoolPfCovered = schoolPfManagement?.isCovered;
+  const pfCoverageNotApplicable =
+    schoolPfCovered === false &&
+    pfEnrollment.membership !== 'EXISTING_MEMBER' &&
+    calculation?.pfEligibility?.status !== 'CONTINUING_MEMBER';
   const pfManagementUnavailable = canManage && (!schoolPfManagement || pfManagementError);
+  const pfManagementPending = pfManagementUnavailable || pfManagementFetching;
   const esiInvalid = esiMode === 'IN_PLATFORM' ? !esiPolicyId : !esiReason.trim();
   const [existingStatutoryDraft, setStatutoryDraft] = useState<StatutoryProfileDraft | null>(null);
   const onboardingGross = salaryBasis === 'GROSS' ? monthlyAmount : calculation?.grossSalary;
   const onboardingPfChoiceRequired =
     Boolean(onboardingForm) &&
     !pfHandledExternally &&
+    !pfCoverageNotApplicable &&
     onboardingGross != null &&
     onboardingGross > 25000;
   const statutoryDraft = useMemo<StatutoryProfileDraft | null>(
@@ -94,6 +102,7 @@ export function useSalaryStatutory({
   const { pfRequired, pfApplicable, pfChoiceMissing, continuingPfMember } = getSalaryPfState({
     employeeId,
     pfHandledExternally,
+    schoolPfCovered,
     calculation,
     pfEnrollment,
     salaryBasis,
@@ -101,7 +110,7 @@ export function useSalaryStatutory({
     statutoryDraft,
     pfChoice,
   });
-  const pfOptions = usePfRuleOptions(effectiveMonth, pfRuleId, pfApplicable);
+  const pfOptions = usePfRuleOptions(effectiveMonth, pfRuleId, pfApplicable && !pfManagementPending);
   const {
     data: esiPolicies,
     isError: esiPoliciesError,
@@ -122,10 +131,11 @@ export function useSalaryStatutory({
   const esiConfigurationInvalid = Boolean(
     esiMode === 'IN_PLATFORM' && (!effectiveEsiVersion || esiPoliciesError || esiPoliciesFetching)
   );
-  const pfManagementPending = pfManagementUnavailable || pfManagementFetching;
   const calculationPolicyCurrent = Boolean(
     calculation &&
     !pfManagementPending &&
+    (pfHandledExternally || schoolPfCovered == null ||
+      (calculation.pfEligibility?.status === 'NOT_APPLICABLE') === pfCoverageNotApplicable) &&
     (esiMode === 'EXTERNAL' ||
       (calculation.employeeStateInsurance.ruleId &&
         calculation.employeeStateInsurance.ruleId === effectiveEsiVersion?.id))
@@ -134,6 +144,7 @@ export function useSalaryStatutory({
     pfManagementError,
     pfManagementPending,
     pfHandledExternally,
+    pfCoverageNotApplicable,
     refetchPfManagement,
     statutoryDraft,
     setStatutoryDraft,

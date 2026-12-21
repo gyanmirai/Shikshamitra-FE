@@ -21,10 +21,26 @@ vi.mock('src/screens/academic/components/language-typing', () => ({
 
 const academicYear = { startDate: '2026-06-01', endDate: '2027-06-01' };
 
-function ChapterForm({ submit }: { submit: (values: IChapterFormValues) => void }) {
+function ChapterForm({
+  submit,
+  savedDates,
+}: {
+  submit: (values: IChapterFormValues) => void;
+  savedDates?: Pick<IChapterFormValues, 'startDate' | 'endDate'>;
+}) {
   const formik = useFormik<IChapterFormValues>({
-    initialValues: { ...getChapterInitialValues(), chapterNo: 1, chapterName: 'Gujarati chapter' },
-    validationSchema: getChapterValidationSchema(academicYear),
+    initialValues: {
+      ...getChapterInitialValues(),
+      chapterNo: 1,
+      chapterName: 'Gujarati chapter',
+      ...savedDates,
+    },
+    validationSchema: getChapterValidationSchema(
+      academicYear,
+      [],
+      savedDates ? 'chapter-id' : undefined,
+      savedDates
+    ),
     onSubmit: submit,
   });
 
@@ -34,7 +50,7 @@ function ChapterForm({ submit }: { submit: (values: IChapterFormValues) => void 
         <form onSubmit={formik.handleSubmit}>
           <ChapterDetailsSection
             formik={formik}
-            isEditing={false}
+            isEditing={Boolean(savedDates)}
             academicYearStart={academicYear.startDate}
             academicYearEnd={academicYear.endDate}
             additionalFieldsCount={0}
@@ -107,5 +123,23 @@ describe('Chapter teaching dates', () => {
     expect(screen.queryByText('Start Date is required')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => expect(submit).toHaveBeenCalledOnce());
+  });
+
+  it('publishes a draft with its original, elapsed expected teaching dates', async () => {
+    const submit = vi.fn();
+    const savedDates = {
+      startDate: dayjs('2026-10-01'),
+      endDate: dayjs('2026-10-15'),
+    };
+    render(<ChapterForm submit={submit} savedDates={savedDates} />);
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Publication status' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Published' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+    await waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    expect(submit.mock.calls[0][0]).toMatchObject({ ...savedDates, publishStatus: 'Published' });
+    expect(screen.queryByText('Start Date cannot be in the past')).not.toBeInTheDocument();
+    expect(screen.queryByText('End Date cannot be in the past')).not.toBeInTheDocument();
   });
 });

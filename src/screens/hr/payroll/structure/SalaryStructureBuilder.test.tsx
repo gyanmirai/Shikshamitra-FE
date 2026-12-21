@@ -50,6 +50,8 @@ const mocks = vi.hoisted(() => ({
   esiRuleVersionId: 'esi-rule-1',
   pfRuleAvailable: true,
   pfHandledExternally: false,
+  pfCovered: true,
+  pfManagementFetching: false,
   esiPolicyAvailable: true,
   esiPoliciesError: false,
   pfRulesError: false,
@@ -145,9 +147,13 @@ vi.mock('src/redux/PF/PFApi', () => ({
 }));
 vi.mock('src/redux/hr/pf-coverage-api', () => ({
   useGetSchoolPfManagementQuery: () => ({
-    currentData: { isHandledExternally: mocks.pfHandledExternally },
+    currentData: { isHandledExternally: mocks.pfHandledExternally, isCovered: mocks.pfCovered },
+    isFetching: mocks.pfManagementFetching,
     refetch: mocks.refetchSetup,
   }),
+}));
+vi.mock('../setting/pf-rule-form', () => ({
+  PFForm: () => <input aria-label="PF rule name" />,
 }));
 vi.mock('src/redux/hr/employeeApi', () => ({
   useUpdateEmployeeStatusMutation: () => [mocks.activate, { isLoading: false }],
@@ -288,6 +294,8 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     mocks.esiRuleVersionId = 'esi-rule-1';
     mocks.pfRuleAvailable = true;
     mocks.pfHandledExternally = false;
+    mocks.pfCovered = true;
+    mocks.pfManagementFetching = false;
     mocks.esiPolicyAvailable = true;
     mocks.esiPoliciesError = false;
     mocks.pfRulesError = false;
@@ -354,6 +362,103 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     expect(screen.getByRole('heading', { name: 'Salary Details' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Save salary' })).not.toBeInTheDocument();
     expect(mocks.calculate).not.toHaveBeenCalled();
+  });
+
+  it('can save a ₹25,000 monthly salary without a PF rule when the school is not covered', async () => {
+    mocks.pfCovered = false;
+    mocks.pfRuleAvailable = false;
+    const calculation = await mocks.calculate().unwrap();
+    mocks.calculate.mockClear();
+    mocks.calculate.mockReturnValue({
+      unwrap: vi.fn().mockResolvedValue({
+        ...calculation,
+        grossSalary: 25000,
+        pfEligibility: {
+          grossSalary: 25000,
+          wages: 15000,
+          coverageCeiling: 25000,
+          status: 'NOT_APPLICABLE',
+          enrollmentRequired: false,
+          canSave: true,
+        },
+      }),
+    });
+    const user = userEvent.setup();
+    renderBuilder({ guided: true });
+    await user.click(screen.getByRole('radio', { name: /^Monthly salary/ }));
+    await user.type(screen.getByLabelText('Monthly salary'), '25000');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText(/This school is not covered under PF/)).toBeVisible();
+    expect(screen.queryByRole('combobox', { name: 'PF rule' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Preview salary' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save salary' })).toBeEnabled());
+    expect(mocks.calculate).toHaveBeenCalledWith(
+      expect.objectContaining({ monthlyAmount: 25000, pfApplicable: false, pfRuleId: null })
+    );
+    await user.click(screen.getByRole('button', { name: 'Save salary' }));
+    expect(mocks.saveSalary).toHaveBeenCalled();
+  });
+
+  it('offers inline PF rule recovery while keeping required PF enrollment blocked', async () => {
+    mocks.pfRuleAvailable = false;
+    const user = userEvent.setup();
+    renderBuilder({ guided: true });
+    await user.click(screen.getByRole('radio', { name: /^Monthly salary/ }));
+    await user.type(screen.getByLabelText('Monthly salary'), '25000');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('button', { name: 'Add PF rule' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByLabelText('Monthly salary')).toHaveValue('₹ 25,000');
+  });
+
+  it('waits for effective school coverage before rendering PF rule or enrollment assumptions', async () => {
+    mocks.pfManagementFetching = true;
+    const user = userEvent.setup();
+    const view = renderBuilder({ guided: true });
+    await user.click(screen.getByRole('radio', { name: /^Monthly salary/ }));
+    await user.type(screen.getByLabelText('Monthly salary'), '25000');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Checking school PF coverage for this salary month.')).toBeVisible();
+    expect(screen.queryByRole('switch', { name: 'Apply PF' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'PF rule' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    mocks.pfCovered = false;
+    mocks.pfManagementFetching = false;
+    view.rerender(
+      <SalaryStructureBuilder
+        formik={formik}
+        employeeId="employee-1"
+        dateOfJoining="2026-11-18"
+        guided
+      />
+    );
+    await waitFor(() => expect(screen.getByText(/This school is not covered under PF/)).toBeVisible());
+    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
+  });
+
+  it('preserves the inline PF rule draft when the catalogue and management settings refresh', async () => {
+    mocks.pfRuleAvailable = false;
+    const user = userEvent.setup();
+    const view = renderBuilder({ guided: true });
+    await user.click(screen.getByRole('radio', { name: /^Monthly salary/ }));
+    await user.type(screen.getByLabelText('Monthly salary'), '25000');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Add PF rule' }));
+    const dialog = screen.getByRole('dialog', { name: 'Create PF Rule' });
+    await user.type(within(dialog).getByLabelText('PF rule name'), 'Draft rule');
+    mocks.pfManagementFetching = true;
+    view.rerender(
+      <SalaryStructureBuilder
+        formik={formik}
+        employeeId="employee-1"
+        dateOfJoining="2026-11-18"
+        guided
+      />
+    );
+    expect(screen.getByRole('dialog', { name: 'Create PF Rule' })).toBeVisible();
+    expect(within(dialog).getByLabelText('PF rule name')).toHaveValue('Draft rule');
   });
 
   it('requires both off reasons and a fresh preview, while allowing off-mode salary without registration numbers', async () => {

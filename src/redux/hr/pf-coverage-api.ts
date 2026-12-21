@@ -17,7 +17,7 @@ export const pfCoverageApi = api.injectEndpoints({
       query: () => endpoint,
       providesTags: [employeeType.pf],
     }),
-    getSchoolPfManagement: builder.query<{ isHandledExternally: boolean }, string>({
+    getSchoolPfManagement: builder.query<{ isHandledExternally: boolean; isCovered: boolean | null }, string>({
       query: (effectiveMonth) => ({ url: `${endpoint}/management`, params: { effectiveMonth } }),
       providesTags: [employeeType.pf],
     }),

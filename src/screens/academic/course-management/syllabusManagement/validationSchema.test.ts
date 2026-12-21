@@ -73,10 +73,13 @@ describe('getChapterValidationSchema', () => {
     ).rejects.toThrow('End Date cannot be in the past');
   });
 
-  it('rejects past chapter dates during updates', async () => {
-    const schema = getChapterValidationSchema(currentYear, [], 'chapter-id');
+  it('rejects newly selected past chapter dates during updates', async () => {
     const startDate = dayjs().subtract(2, 'day');
     const endDate = dayjs().subtract(1, 'day');
+    const schema = getChapterValidationSchema(currentYear, [], 'chapter-id', {
+      startDate: dayjs().subtract(3, 'day'),
+      endDate: dayjs().add(1, 'day'),
+    });
 
     await expect(schema.validateAt('startDate', { startDate })).rejects.toThrow(
       'Start Date cannot be in the past'
@@ -84,6 +87,36 @@ describe('getChapterValidationSchema', () => {
     await expect(schema.validateAt('endDate', { startDate, endDate })).rejects.toThrow(
       'End Date cannot be in the past'
     );
+  });
+
+  it('allows publishing an existing chapter whose saved teaching dates have passed', async () => {
+    const savedDates = {
+      startDate: dayjs().subtract(7, 'day'),
+      endDate: dayjs().subtract(2, 'day'),
+    };
+    const schema = getChapterValidationSchema(currentYear, [], 'chapter-id', savedDates);
+
+    await expect(
+      schema.validate({
+        chapterNo: 1,
+        chapterName: 'Linear algebra',
+        publishStatus: 'Published',
+        startDate: savedDates.startDate.startOf('day'),
+        endDate: savedDates.endDate.startOf('day'),
+      })
+    ).resolves.toMatchObject({ publishStatus: 'Published' });
+  });
+
+  it('allows extending a teaching window with an unchanged past start date', async () => {
+    const startDate = dayjs().subtract(7, 'day');
+    const schema = getChapterValidationSchema(currentYear, [], 'chapter-id', {
+      startDate,
+      endDate: dayjs().subtract(2, 'day'),
+    });
+    const endDate = dayjs().add(5, 'day');
+
+    await expect(schema.validateAt('startDate', { startDate })).resolves.toEqual(startDate);
+    await expect(schema.validateAt('endDate', { startDate, endDate })).resolves.toEqual(endDate);
   });
 
   it("allows today's chapter dates during updates", async () => {

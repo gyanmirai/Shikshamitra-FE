@@ -19,12 +19,16 @@ vi.mock('src/components/toast', () => ({
 }));
 vi.mock('src/components/confirm-dialog', () => ({ ConfirmDialog: () => null }));
 vi.mock('./employee-form-fields', () => ({ allFields: [] }));
+vi.mock('./employee-form-slider', () => ({ FormSlider: () => null }));
+vi.mock('src/screens/hr/setup/hr-setup-coordinator', () => ({
+  HrSetupCoordinator: () => <button type="button">Check HR setup</button>,
+}));
 vi.mock('./payroll-profile-workspace', () => ({ PayrollProfileWorkspace: () => null }));
 vi.mock('./payroll-edit-details', () => ({ PayrollEditDetails: () => null }));
 vi.mock('src/components/custom-stepper', async () => {
   const { useFormik } = await import('formik');
   return {
-    CustomStepperWithFormik: ({ initialValues, validationSchema, handleNext, activeStep }: any) => {
+    CustomStepperWithFormik: ({ initialValues, validationSchema, handleNext, activeStep, renderItem }: any) => {
       const formik = useFormik({
         initialValues: { ...initialValues, ...mocks.values },
         validationSchema,
@@ -36,11 +40,33 @@ vi.mock('src/components/custom-stepper', async () => {
         <form onSubmit={formik.handleSubmit}>
           <output data-testid="step">{activeStep}</output>
           <output data-testid="errors">{JSON.stringify(formik.errors)}</output>
+          {renderItem({ activeStep, formik })}
           <button type="submit">Save & Next</button>
         </form>
       );
     },
   };
+});
+
+it('preserves personal information and exposes setup recovery for a confirmed invalid shift', async () => {
+  mocks.create.mockReturnValueOnce({
+    unwrap: async () => {
+      throw Object.assign(new Error('Invalid work shift'), {
+        status: 400,
+        data: { errorCode: 'HR:WorkShift:030001' },
+      });
+    },
+  });
+  render(<EmployeeForm handleClose={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Save & Next' }));
+  await waitFor(() => expect(screen.getByText(/Select an active work shift for this school/)).toBeVisible());
+  expect(screen.getByRole('button', { name: 'Check HR setup' })).toBeVisible();
+  expect(screen.getByTestId('step')).toHaveTextContent('0');
+  fireEvent.click(screen.getByRole('button', { name: 'Save & Next' }));
+  await waitFor(() => expect(screen.getByTestId('step')).toHaveTextContent('1'));
+  expect(mocks.create).toHaveBeenCalledTimes(2);
+  const data = (call: number) => JSON.parse(mocks.create.mock.calls[call][0].body.get('Data'));
+  expect(data(1)).toEqual(data(0));
 });
 
 beforeEach(() => {

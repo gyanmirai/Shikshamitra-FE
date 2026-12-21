@@ -78,6 +78,15 @@ describe('On-demand HR setup checks', () => {
     expect(onChecked).toHaveBeenCalledOnce();
   });
 
+  it('opens setup on demand from an inline recovery action', () => {
+    render(<HrSetupCoordinator recovery />);
+    expect(screen.queryByText('No current HR setup result for this academic year.')).toBeNull();
+    expect(mocks.read.mock.lastCall?.[1].skip).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Check HR setup' }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(mocks.read.mock.lastCall?.[1].skip).toBe(false);
+  });
+
   it.each(['user', 'tenant', 'year'])('closes the check when the %s changes', (change) => {
     const view = render(<HrSetupCoordinator />);
     fireEvent.click(screen.getByRole('button', { name: 'Check HR setup' }));

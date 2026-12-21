@@ -44,6 +44,7 @@ import {
 import { getChapterInitialValues } from './initialValues';
 import { getChapterNumberApiError } from './chapterNumber';
 import { getChapterValidationSchema } from './validationSchema';
+import { useChapterSessionDraft } from './useChapterSessionDraft';
 import { buildChapterMultipartPayload } from './chapterMultipartPayload';
 import { bloomOptions, difficultyOptions } from './syllabusPlanningData';
 import { ChapterContextHeader } from './components/ChapterContextHeader';
@@ -69,6 +70,12 @@ export const AddNewChapter: React.FC<IAddNewChapterProps> = ({
   // State for tracking files that have been uploaded but not yet processed
   const theme = useTheme();
   const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const user = useSelector((state: RootState) => state.auth.user);
+  const draftOwner = user?.tenantid && user?.sub ? `${user.tenantid}:${user.sub}` : undefined;
+  const draftKey = draftOwner && currentYear?.id && classId && subjectId && initialValues?.id
+    ? JSON.stringify([currentYear.id, classId, subjectId, initialValues.id])
+    : undefined;
+  const chapterVersion = initialValues?.lastModificationTime ?? initialValues?.creationTime;
 
   const [previewFile, setPreviewFile] = useState<File | string | null>(null);
   const [previewDoc, setPreviewDoc] = useState<string | null>(null);
@@ -153,10 +160,16 @@ export const AddNewChapter: React.FC<IAddNewChapterProps> = ({
     return rawName;
   };
 
+  const chapterInitialValues = getChapterInitialValues(initialValues);
   const formik = useFormik<IChapterFormValues>({
-    initialValues: getChapterInitialValues(initialValues),
+    initialValues: chapterInitialValues,
     enableReinitialize: true,
-    validationSchema: getChapterValidationSchema(currentYear, existingChapters, initialValues?.id),
+    validationSchema: getChapterValidationSchema(
+      currentYear,
+      existingChapters,
+      initialValues?.id,
+      initialValues ? chapterInitialValues : undefined
+    ),
     onSubmit: async (values, helpers) => {
       try {
         if (!classId || !subjectId) {
@@ -222,12 +235,15 @@ export const AddNewChapter: React.FC<IAddNewChapterProps> = ({
           return;
         }
 
-        shikshaMitraToast.error({
-          message: parseApiProblemDetail(error).detail,
-        });
+        const problem = parseApiProblemDetail(error);
+        if (problem.errorCode !== 'SESSION_EXPIRED') {
+          shikshaMitraToast.error({ message: problem.detail });
+        }
       }
     },
   });
+
+  useChapterSessionDraft(formik, draftOwner, draftKey, chapterVersion);
 
   const handleDropzoneChange = (droppedFiles: any[]) => {
     const newFiles = droppedFiles.filter((f): f is File => f instanceof File);

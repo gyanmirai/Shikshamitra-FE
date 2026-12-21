@@ -17,10 +17,12 @@ export function HrSetupCoordinator({
   savedReady,
   checkingSavedStatus,
   onChecked,
+  recovery = false,
 }: {
   savedReady?: boolean | null;
   checkingSavedStatus?: boolean;
   onChecked?: () => void;
+  recovery?: boolean;
 }) {
   const { user, loading, permissionsInitialized, permissions, sessionContext } = useSelector(
     (state: RootState) => state.auth
@@ -61,19 +63,18 @@ export function HrSetupCoordinator({
     if (query.currentData) onChecked?.();
   };
   if (!allowed) return null;
+  const checkButton = (
+    <Button
+      size="small"
+      variant="outlined"
+      onClick={() => setOpenContext({ identity, yearId })}
+    >
+      Check HR setup
+    </Button>
+  );
   return (
     <>
-      <HrNotice
-        action={
-          <Button
-            size="small"
-            variant="outlined"
-            onClick={() => setOpenContext({ identity, yearId })}
-          >
-            Check HR setup
-          </Button>
-        }
-      >
+      {recovery ? checkButton : <HrNotice action={checkButton}>
         {checkingSavedStatus
           ? 'Checking saved HR setup status…'
           : savedReady === true
@@ -81,7 +82,7 @@ export function HrSetupCoordinator({
             : savedReady === false
               ? 'Your school has HR setup items remaining.'
               : 'No current HR setup result for this academic year.'}
-      </HrNotice>
+      </HrNotice>}
       {open && (
         <Wizard
           key={key}

@@ -11,6 +11,7 @@ import { Label } from 'src/components/label';
 import { useRouter } from 'src/routes/hooks';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
+import { formatDateOnly } from 'src/utils/date-only';
 import { getRoleColor } from 'src/utils/role-colors';
 import { useDispatch, useSelector } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
@@ -258,9 +259,9 @@ const HrEmployee = () => {
 
         return {
           ...item,
-          dob: dayjs(item?.dob).format('DD-MM-YYYY'),
+          dob: formatDateOnly(item?.dob),
           genderValue: item?.gender,
-          doi: dayjs(item?.doj).format('DD-MM-YYYY'),
+          doi: formatDateOnly(item?.doj),
           roleValue: item?.roleName || 'Not Assigned',
           statusValue: getEmployeeStatusDisplayValue(item?.status, item?.doj),
           shiftName: item?.shift?.name ? `${item.shift.name}${shiftTime}` : 'Not Assigned',
