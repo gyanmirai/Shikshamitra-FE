@@ -10,14 +10,22 @@ import { clearCachedAuthSession } from '../session-cache';
 import { useGetShiftsQuery } from '../shiftManagement/shift-management-api';
 
 const auth = vi.hoisted(() => ({
+  status: 'authenticated',
+  lookup: vi.fn(),
   session: {
     accessToken: 'tenant-a',
-    profile: { sub: 'same-user', tenantid: 'tenant-a', role: 'admin' },
+    profile: { sub: 'same-user', tenantid: 'tenant-a', role: 'admin', exp: 0 },
   },
 }));
 vi.mock('next-auth/react', () => ({
-  getSession: async () => auth.session,
-  useSession: () => ({ data: auth.session, status: 'authenticated' }),
+  getSession: async () => {
+    auth.lookup();
+    return auth.session;
+  },
+  useSession: () => ({
+    data: auth.status === 'loading' ? null : auth.session,
+    status: auth.status,
+  }),
   signOut: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
@@ -27,6 +35,7 @@ vi.mock('next/navigation', () => ({
 afterEach(() => {
   cleanup();
   clearCachedAuthSession();
+  auth.lookup.mockReset();
   vi.unstubAllGlobals();
 });
 
@@ -35,11 +44,18 @@ function ShiftProbe() {
   return <div>{data?.items?.map((shift: { shiftName: string }) => shift.shiftName).join(',')}</div>;
 }
 
-it('uses the new tenant token for the grid immediately after the same user changes tenant', async () => {
+it.each([
+  ['fresh provider response', 'loading', 3600, 0],
+  ['existing session props', 'authenticated', 3600, 1],
+  ['nearly expired token', 'loading', 30, 1],
+  ['unknown expiration', 'loading', 0, 1],
+] as const)('switches tenant safely with %s', async (_, status, ttl, lookups) => {
   clearCachedAuthSession();
+  auth.status = status;
+  const exp = ttl ? Math.floor(Date.now() / 1000) + ttl : 0;
   auth.session = {
     accessToken: 'tenant-a',
-    profile: { sub: 'same-user', tenantid: 'tenant-a', role: 'admin' },
+    profile: { sub: 'same-user', tenantid: 'tenant-a', role: 'admin', exp },
   };
   const shiftTokens: string[] = [];
   vi.stubGlobal(
@@ -61,6 +77,8 @@ it('uses the new tenant token for the grid immediately after the same user chang
         };
       } else if (request.url.includes('/permission-management/permissions')) {
         body = { groups: [] };
+      } else if (request.url.includes('/employees/me')) {
+        body = { id: token };
       } else if (request.url.includes('/app/shift-management')) {
         shiftTokens.push(token);
         body = { totalCount: 1, items: [{ id: token, shiftName: `${token} shift` }] };
@@ -80,19 +98,26 @@ it('uses the new tenant token for the grid immediately after the same user chang
   const tree = () => (
     <Provider store={store}>
       <LoadSession />
-      <ShiftProbe />
+      {auth.status === 'authenticated' && <ShiftProbe />}
     </Provider>
   );
   const view = render(tree());
+  if (status === 'loading') {
+    auth.status = 'authenticated';
+    view.rerender(tree());
+  }
   await screen.findByText('tenant-a shift');
+  expect(auth.lookup).toHaveBeenCalledTimes(lookups);
   await waitFor(() => expect(store.getState().auth.permissionsInitialized).toBe(true));
 
   auth.session = {
     accessToken: 'tenant-b',
-    profile: { sub: 'same-user', tenantid: 'tenant-b', role: 'admin' },
+    profile: { sub: 'same-user', tenantid: 'tenant-b', role: 'staff', exp },
   };
   view.rerender(tree());
   await screen.findByText('tenant-b shift');
   expect(screen.queryByText('tenant-a shift')).toBeNull();
   expect(shiftTokens.at(-1)).toBe('tenant-b');
+  await waitFor(() => expect(store.getState().auth.employee).toEqual({ id: 'tenant-b' }));
+  expect(auth.lookup.mock.calls.length).toBeGreaterThan(lookups);
 });

@@ -64,6 +64,15 @@ export const clearCachedAuthSession = () => {
   pendingSession = null;
 };
 
+// Only the initial provider fetch can prime this cache, never retained session props.
+export const primeTenantSession = (session: AuthSession) => {
+  if (!session.accessToken || !session.profile?.tenantid || !session.profile.sub) return;
+  const expiresAt = getTokenExpiresAt(session);
+  if (!expiresAt || expiresAt <= Date.now() + TOKEN_REFRESH_BUFFER_MS) return;
+  cachedSession = session;
+  cacheExpiresAt = getCacheExpiresAt(session);
+};
+
 export const getCachedAuthSession = async () => {
   const now = Date.now();
 

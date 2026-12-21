@@ -3,7 +3,7 @@ module: security
 domain: permissions
 content_type: Troubleshooting
 status: canonical
-updated_on: 2026-11-17
+updated_on: 2026-12-20
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -87,6 +87,11 @@ npm run ts
 The global loader previously ran private verification on public pages and signed out after every bootstrap failure. A red regression run reproduced that behavior (16 failed / five passed before the loader fix). Because Auth.js sign-out broadcasts across tabs, a public-page failure could also invalidate an open staff workspace. The original browser incident did not retain its failing HTTP response, so its exact transport status is not claimed.
 
 The recovery suite covers anonymous/valid/invalid sessions on both public route families, context and permission failures, explicit retry, malformed responses, genuine 401/inactive-school invalidation, token/tenant transitions, A-to-B-to-A races, employee-response ownership, and cancellation on public navigation/unmount. Guard tests verify fail-closed retry UI, unchanged host/school/setup landing, and same-user tenant changes. Cache/service regressions preserve current-session invalidation while rejecting stale auth side effects; refresh and credential-request regressions preserve the existing policies.
+
+For cold authenticated entry, `src/redux/auth/load-session.test.tsx` verifies that the first protected query reuses the initial tenant session received after loading.
+Retained session props, unknown expiry and tokens within the refresh buffer must still trigger a lookup.
+Changing tenant and role must invalidate the previous query and recheck the new employee and permissions.
+Check the session request count separately from server latency because NextAuth can refresh its provider after a broadcast.
 
 Run these focused files with one worker on memory-constrained Windows workstations:
 

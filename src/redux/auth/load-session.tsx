@@ -11,9 +11,9 @@ import { api } from '../service';
 import { yearApi } from '../year/yearApi';
 import { boardApi } from '../board/boardApi';
 import { userScopeApi } from '../userScope/userScopeApi';
-import { clearCachedAuthSession } from '../session-cache';
 import { openLibraryApi } from '../library/LibraryDataSearch';
 import { loadUser, clearUser, getEmployee } from './authSlice';
+import { primeTenantSession, clearCachedAuthSession } from '../session-cache';
 import { setCurrentYear, setCurrentBoard, setCurrentMedium } from '../globalState/globalSlice';
 
 import type { RootState, AppDispatch } from '../store';
@@ -44,6 +44,7 @@ export default function LoadSession() {
   const loadedVersion = useRef<number | null>(null);
   const invalidatedToken = useRef<string | null>(null);
   const previousToken = useRef<string | undefined>(undefined);
+  const awaitingInitialSession = useRef(status === 'loading');
   const userId = session?.profile?.sub;
   const tenantId = session?.profile?.tenantid;
   const accessToken = session?.accessToken;
@@ -63,6 +64,8 @@ export default function LoadSession() {
 
   useEffect(() => {
     const currentSession = sessionRef.current;
+    const freshProviderSession = awaitingInitialSession.current;
+    if (status !== 'loading') awaitingInitialSession.current = false;
     const identity = userId ? `${userId}:${tenantId ?? 'host'}` : null;
     const usable = status === 'authenticated' && Boolean(userId && accessToken) && !sessionError;
     let active = true;
@@ -123,6 +126,7 @@ export default function LoadSession() {
     } else if (usable && identity && !isPublicRoute) {
       if (loadedIdentity.current !== identity || loadedVersion.current !== initializationVersion) {
         clear();
+        if (freshProviderSession && currentSession) primeTenantSession(currentSession);
         contextRequest = dispatch(loadUser(currentSession));
         contextRequest
           .unwrap()
