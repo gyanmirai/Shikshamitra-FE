@@ -7,6 +7,7 @@ import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
+import { RouterLink } from 'src/routes/components';
 import { useResponsive } from 'src/hooks/use-responsive';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
@@ -198,8 +199,9 @@ function PayrollWorkbench() {
     () => selectedRows.filter((row) => row.status === 'REVIEWED').map((row) => row.id),
     [selectedRows]
   );
+  const schoolDetailsReady = previewReadiness?.payslipSchoolDetailsReady !== false;
   const lockableRows = selectedRows.filter(
-    (row) => row.status === 'REVIEWED' && row.issueSeverity !== 'CRITICAL'
+    (row) => schoolDetailsReady && row.status === 'REVIEWED' && row.issueSeverity !== 'CRITICAL'
   );
   const lockableIds = lockableRows.map((row) => row.id);
   const reviewRemovalRows = selectedRows.filter(
@@ -623,7 +625,19 @@ function PayrollWorkbench() {
               </Box>
             )}
 
-            {registerGuidance && (
+            {!schoolDetailsReady && (
+              <Stack direction="row" alignItems="center" flexWrap="wrap" sx={{ px: 1, mb: 0.75 }}>
+                <Typography variant="body2" color="error.main">
+                  Complete school identity and payslip settings before finalizing payroll.
+                </Typography>
+                {hasGrantedPermission(permissions, hrPermissions.payroll.settings.payrollDocuments) && (
+                  <Button component={RouterLink} href={hrPaths.payroll.settings.payrollDocuments} size="small">
+                    Open payslip settings
+                  </Button>
+                )}
+              </Stack>
+            )}
+            {schoolDetailsReady && registerGuidance && (
               <Typography
                 id="payroll-lock-explanation"
                 variant="body2"

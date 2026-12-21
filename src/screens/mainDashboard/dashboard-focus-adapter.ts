@@ -4,7 +4,7 @@ import { isRecord, readDate, readEnum, readList, readText, readNumber } from './
 import type { DashboardFocus, DashboardFocusItem, DashboardFocusMetric, DashboardFocusSeries, DashboardStudentOption, DashboardPresentationRole } from './dashboard-focus-types';
 
 const units = ['INR', 'percent', 'count'] as const;
-const roles: readonly DashboardPresentationRole[] = ['leadership', 'principal', 'admissions', 'teacher', 'finance', 'hr', 'financeHr', 'student', 'parent'];
+const roles: readonly DashboardPresentationRole[] = ['leadership', 'principal', 'admissions', 'staff', 'teacher', 'finance', 'hr', 'financeHr', 'student', 'parent'];
 export const parseDashboardPresentationRole = (value: unknown) => readEnum(value, roles);
 
 function parseMetric(value: unknown): DashboardFocusMetric | undefined {

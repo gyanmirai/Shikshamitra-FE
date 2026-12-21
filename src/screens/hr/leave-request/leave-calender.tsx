@@ -552,6 +552,7 @@ export const LeaveRequestForm = ({
           <InfoRow label="Organization" value={organizationLabel} />
           <InfoRow label="Staff code" value={detail?.employeeCode || '-'} />
           <InfoRow label="Submitted by" value={submittedByLabel} />
+          <InfoRow label="Applied date" value={formatLeaveCalendarDateForDisplay(detail?.appliedDate)} />
         </Stack>
       </Box>
 

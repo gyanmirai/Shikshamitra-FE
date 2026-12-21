@@ -69,6 +69,10 @@ export const runPayrollApi = employeeApi.injectEndpoints({
       providesTags: [employeeType.runPayroll],
     }),
 
+    getPayrollAdjustmentEarningOptions: builder.query<{ id: string; name: string }[], void>({
+      query: () => '/payroll/run/adjustments/earning-options',
+      providesTags: [employeeType.runPayroll],
+    }),
     createPayrollAdjustment: builder.mutation({
       query: (body) => ({
         url: '/payroll/run/adjustments',
@@ -132,6 +136,7 @@ export const {
   useMarkPayrollReviewedMutation,
   useUnmarkPayrollReviewedMutation,
   useCreatePayrollAdjustmentMutation,
+  useGetPayrollAdjustmentEarningOptionsQuery,
   useUpdatePayrollAdjustmentMutation,
   useDeletePayrollAdjustmentMutation,
   useGetEmployeeSalarySlipQuery,

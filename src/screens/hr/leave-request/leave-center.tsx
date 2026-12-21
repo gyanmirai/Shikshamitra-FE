@@ -48,7 +48,7 @@ const LeaveCenter = ({ context, initialTab = 'balance' }: LeaveCenterProps) => {
   const isAdminUser = isAdminFromProfile((session as any)?.profile);
   const hasApprovalPermission = permissions?.some(
     (permission: any) =>
-      permission?.name === hrPermissions.leaveManagement.approvals && permission?.isGranted
+      permission?.name === `${hrPermissions.leaveManagement.approvals}.Add` && permission?.isGranted
   );
   const shouldCheckReports = !isSelfContext && !isAdminUser && !hasApprovalPermission;
   const { data: myReportsData } = useGetMyEmployeesUnderManagerQuery(undefined, {

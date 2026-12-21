@@ -24,6 +24,7 @@ describe('credential response classification', () => {
     [400, { error: 'invalid_grant', errorCode: 'TENANT_NOT_FOUND' }, 'invalid_school_code'],
     [400, { error: 'invalid_grant', errorCode: 'TENANT_INACTIVE' }, 'tenant-inactive'],
     [400, { error: 'invalid_grant' }, 'invalid_credentials'],
+    [400, { error: 'invalid_grant', error_description: 'PASSWORD_CHANGE_REQUIRED' }, 'password_change_required'],
     [503, { error: 'invalid_grant' }, 'authentication_unavailable'],
   ])('maps status %s and response %j to %s', async (status, payload, code) => {
     vi.stubGlobal(

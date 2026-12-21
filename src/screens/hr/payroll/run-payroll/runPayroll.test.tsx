@@ -156,6 +156,7 @@ vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
   useGenerateAndLockPayrollMutation: () => mocks.lock,
   useLazyGetPayrollLockResultQuery: () => [mocks.lookup, { isFetching: false }],
   useCreatePayrollAdjustmentMutation: () => mocks.adjustment,
+  useGetPayrollAdjustmentEarningOptionsQuery: () => ({ data: [{ id: 'qa-bonus-component', name: 'Bonus' }], isFetching: false, isError: false }),
   useUpdatePayrollAdjustmentMutation: () => mocks.adjustment,
   useDeletePayrollAdjustmentMutation: () => mocks.adjustment,
 }));
@@ -251,6 +252,23 @@ beforeEach(() => {
 });
 
 describe('Run Payroll preview feedback', () => {
+  it('sends the selected statutory earning component with a bonus adjustment', async () => {
+    mocks.adjustment.mockReturnValue({ unwrap: () => Promise.resolve({}) });
+    render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Performance bonus' } });
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '500' } });
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Monthly bonus' } });
+    await userEvent.click(screen.getByRole('combobox', { name: 'Earning component' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Bonus' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add adjustment' }));
+    expect(mocks.adjustment).toHaveBeenCalledWith(expect.objectContaining({
+      earningComponentId: 'qa-bonus-component',
+      isEarning: true,
+      amount: 500,
+    }));
+  });
+
   it('offers an explicit first generation after the month lookup finds no saved payroll', async () => {
     mocks.preview.data = undefined;
     mocks.preview.requestedRunId = '';
@@ -624,6 +642,17 @@ describe('Run Payroll preview feedback', () => {
     ui.rerender(view());
     expect(screen.getByRole('button', { name: 'Lock Reviewed' })).toBeDisabled();
     expect(screen.getByText(/You do not have permission to lock payroll/)).toBeVisible();
+  });
+
+  it('blocks locking reviewed payroll when required school details are missing', async () => {
+    mocks.preview.data.readiness.payslipSchoolDetailsReady = false;
+    mocks.state.auth.permissions.push({ name: hrPermissions.payroll.settings.payrollDocuments, isGranted: true });
+    render(view());
+    expect(screen.getByText(/Complete school identity and payslip settings/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Open payslip settings' })).toBeVisible();
+    await userEvent.click(screen.getByRole('checkbox'));
+    expect(screen.getByRole('button', { name: 'Lock Reviewed' })).toBeDisabled();
+    expect(mocks.lock).not.toHaveBeenCalled();
   });
 
   it.each(['NO_WORKING_DAYS', 'ATTENDANCE_SALARY_DEDUCTION_CONFIGURATION'])(

@@ -34,7 +34,7 @@ export function EmployeeCardPreview({
     <Stack spacing={1.5} sx={{ minWidth: 0, width: 1 }}>
       {!employee && (
         <Typography variant="caption" color="text.secondary">
-          Sample layout. Select staff to review their card data.
+          Sample layout with placeholder staff details.
         </Typography>
       )}
       {(['front', ...(state.backSideEnabled ? ['back'] : [])] as Array<'front' | 'back'>).map(

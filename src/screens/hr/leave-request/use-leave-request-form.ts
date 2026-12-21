@@ -354,7 +354,7 @@ export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveReques
     }
   );
   const halfDayPreview = shiftPreviewQuery.currentData;
-  const skipPolicy = !catalogAcademicYearId || !effectivePreviewEmployeeId;
+  const skipPolicy = !catalogAcademicYearId || (!isSelfMode && !effectivePreviewEmployeeId);
   const {
     currentData: effectivePolicyPreview,
     isFetching: isEffectivePolicyFetching,
@@ -362,6 +362,7 @@ export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveReques
     refetch: refetchEffectivePolicy,
   } = useGetPolicyAssignmentPreviewQuery(
     {
+      selfService: isSelfMode,
       academicYearId: catalogAcademicYearId,
       date: effectivePreviewDate,
       employeeId: effectivePreviewEmployeeId,

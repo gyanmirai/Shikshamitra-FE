@@ -2,6 +2,7 @@ import { LoadingButton } from '@mui/lab';
 import { Iconify } from 'src/components/iconify';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
+import { useGetPayrollAdjustmentEarningOptionsQuery } from 'src/redux/runPayroll/runPayrollApi';
 import {
   Box,
   Card,
@@ -53,6 +54,9 @@ export function PayrollAdjustmentsCard({
     startEditingAdjustment,
     cancelEditingAdjustment,
   } = adjustments;
+  const earningOptions = useGetPayrollAdjustmentEarningOptionsQuery(undefined, {
+    skip: !activeRowCanAdjust || adjustmentDraft.isEarning !== 'true',
+  });
   return (
     <Card variant="outlined" sx={{ p: { xs: 1, sm: 1.25 } }}>
       <Stack spacing={{ xs: 1, sm: 1.25 }}>
@@ -228,6 +232,23 @@ export function PayrollAdjustmentsCard({
                 helperText={amountError}
               />
             </Grid>
+            {adjustmentDraft.isEarning === 'true' && (
+              <Grid size={12}>
+                <TextField
+                  select
+                  fullWidth
+                  size="small"
+                  label="Earning component"
+                  value={adjustmentDraft.earningComponentId}
+                  onChange={(event) => setAdjustmentDraft((prev) => ({ ...prev, earningComponentId: event.target.value }))}
+                  helperText={earningOptions.isError ? 'Unable to load earning components. Retry before choosing a classified earning.' : 'Choose a configured component to apply its statutory wage classification.'}
+                  disabled={earningOptions.isFetching || earningOptions.isError}
+                >
+                  <MenuItem value="">Custom earning</MenuItem>
+                  {earningOptions.data?.map((option) => <MenuItem key={option.id} value={option.id}>{option.name}</MenuItem>)}
+                </TextField>
+              </Grid>
+            )}
             <Grid size={12}>
               <TextField
                 fullWidth

@@ -63,7 +63,9 @@ const ChangeStatusForm = ({
   lastWorkingDay?: string;
 }) => {
   const options = getEmployeeStatusOptions(status);
-  const defaultEffectiveDate = lastWorkingDay ? dayjs(lastWorkingDay) : dayjs().endOf('month');
+  const defaultEffectiveDate = lastWorkingDay && !dayjs(lastWorkingDay).isAfter(dayjs(), 'day')
+    ? dayjs(lastWorkingDay)
+    : dayjs();
   const [warningOpen, setWarningOpen] = useState(false);
   const [activationError, setActivationError] = useState('');
   const [rejectedBlockers, setRejectedBlockers] = useState<string[]>([]);
@@ -282,6 +284,7 @@ const ChangeStatusForm = ({
           {formik.values.status.value !== EmployeeStatusType.Active && (
             <DatePicker
               label="Effective Date"
+              disableFuture
               value={formik.values.effectiveDate}
               onChange={(newValue) => formik.setFieldValue('effectiveDate', newValue)}
               slotProps={{

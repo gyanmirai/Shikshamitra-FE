@@ -604,10 +604,12 @@ export const hrPolicyApi = api.injectEndpoints({
       PolicyAssignmentPreviewArgs
     >({
       query: (params) => ({
-        url: '/hr/policy-assignment-preview',
+        url: params.selfService ? '/leave-management/my/effective-policy' : '/hr/policy-assignment-preview',
         method: 'GET',
-        params: buildPolicyAssignmentPreviewParams(params),
+        params: params.selfService ? { academicYearId: params.academicYearId, date: params.date } : buildPolicyAssignmentPreviewParams(params),
       }),
+      transformResponse: (response: EffectiveEmployeePolicies | EffectiveEmployeePolicies['leavePolicy'], _meta, params) =>
+        params.selfService ? ({ leavePolicy: response } as EffectiveEmployeePolicies) : response as EffectiveEmployeePolicies,
       providesTags: policyTags,
     }),
     getPolicyAssignmentResolutionPreview: builder.query<
