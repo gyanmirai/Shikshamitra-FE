@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { useId, useState } from 'react';
 import { createFilterOptions } from '@mui/material/Autocomplete';
 import { Stack, TextField, Typography, CircularProgress } from '@mui/material';
@@ -50,7 +52,7 @@ export function SavedInquirySourcePicker({
 }
 
 /** One identity-based picker for saved versions, retained connections and published choices. */
-export function InquirySourcePicker() {
+export function InquirySourcePicker({ action }: { action?: ReactNode } = {}) {
   const inheritance = useFormInheritance()!;
   const inputId = useId();
   const [selected, setSelected] = useState<SourceOption | null>(null);
@@ -103,7 +105,11 @@ export function InquirySourcePicker() {
       searchOnValueReset={false}
       value={value}
       disabled={inheritance.formik.isSubmitting}
-      isLoading={inheritance.sourceLoading}
+      isLoading={Boolean(
+        inheritance.sourceLoading ||
+          inheritance.loading ||
+          (inheritance.connectionsLoading && !inheritance.hasMoreConnections)
+      )}
       loadingLabel="Loading Inquiry Forms"
       fetchOptions={
         inheritance.canViewSources
@@ -144,9 +150,12 @@ export function InquirySourcePicker() {
 
   return (
     <Stack spacing={0.5} sx={{ minWidth: 0 }}>
-      <Typography component="label" htmlFor={inputId} variant="body2">
-        Preview inquiry form
-      </Typography>
+      <Stack direction="row" alignItems="center" justifyContent="space-between" gap={0.5}>
+        <Typography component="label" htmlFor={inputId} variant="body2">
+          Preview inquiry form
+        </Typography>
+        {action}
+      </Stack>
       {picker}
     </Stack>
   );

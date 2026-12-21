@@ -19,6 +19,11 @@ import {
   FormControlLabel,
 } from '@mui/material';
 
+import {
+  type PublicInquiryReceipt,
+  readPublicInquirySubmission,
+} from './public-inquiry-submission';
+
 type VerifiedChild = { studentId: string; studentName: string; relationship: 'father' | 'mother' };
 
 export type SiblingReview = {
@@ -47,7 +52,7 @@ export function VerifiedSiblingDialog({
   inquiryUrl: string;
   review: SiblingReview;
   onClose: () => void;
-  onSubmitted: () => void;
+  onSubmitted: (receipt: PublicInquiryReceipt) => void;
 }) {
   const [step, setStep] = useState<'checking' | 'signIn' | 'retry' | 'children'>('checking');
   const [attempt, setAttempt] = useState(0);
@@ -152,13 +157,12 @@ export function VerifiedSiblingDialog({
         return;
       }
       const response = await review.submit(studentId, accessToken);
-      if (response.ok) onSubmitted();
-      else if (response.status === 401 || response.status === 403) {
+      if (response.status === 401 || response.status === 403) {
         checkAgain();
         setMessage('Please review your sibling selection and try again.');
-      } else setMessage(submitMessage);
-    } catch {
-      setMessage(submitMessage);
+      } else onSubmitted(await readPublicInquirySubmission(response, submitMessage));
+    } catch (failure) {
+      setMessage(failure instanceof Error ? failure.message : submitMessage);
     } finally {
       action.current = false;
       setBusy(false);

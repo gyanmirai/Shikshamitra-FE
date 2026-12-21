@@ -1,5 +1,5 @@
-import { shikshaMitraToast } from 'src/components/toast';
 import userEvent from '@testing-library/user-event';
+import { shikshaMitraToast } from 'src/components/toast';
 import { vi, it, expect, describe, afterEach, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
@@ -418,7 +418,7 @@ describe('public admission availability gate', () => {
     fireEvent.click(screen.getByRole('checkbox'));
     const send = screen.getByRole('button', { name: 'Send' });
     const linkSibling = screen.getByRole('button', { name: 'Link a sibling' });
-    expect(linkSibling.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(linkSibling.compareDocumentPosition(send)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     screen.getByRole('textbox', { name: 'Note' }).focus();
     await userEvent.setup().keyboard('{Enter}');
     await waitFor(() =>
@@ -452,5 +452,112 @@ describe('public admission availability gate', () => {
     expect(
       screen.getByText('Your inquiry has been received. The school will contact you soon.')
     ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Submit Another Inquiry' })).toBeEnabled();
+    expect(screen.queryByText('Inquiry number')).not.toBeInTheDocument();
+  });
+
+  it('shows the received inquiry number and starts a fresh inquiry with current link context', async () => {
+    const payloads: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, options?: RequestInit) => {
+        if (options?.method === 'POST') {
+          payloads.push(JSON.parse(String(options.body)));
+          return {
+            ok: true,
+            json: async () => ({ inquiryNumber: `INQ-2026-00000${payloads.length}` }),
+          };
+        }
+        return {
+          ok: true,
+          json: async () => (url.includes('?offeringId=') ? { ...context, form } : context),
+        };
+      })
+    );
+    render(<PublicAdmissionInquiryScreen token="public-token" />);
+    const chooseOffering = async () => {
+      await screen.findByRole('combobox', { name: 'Board' });
+      await select('CBSE', 'Board');
+      await select('English', 'Medium');
+      await select('Class 1', 'Class');
+      await screen.findByRole('textbox', { name: 'Student name' });
+    };
+    const fillAndSend = (student: string) => {
+      [
+        ['Student name', student],
+        ['Guardian name', 'Meera'],
+        ['Mobile', '9876543210'],
+      ].forEach(([name, value]) =>
+        fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } })
+      );
+      fireEvent.click(screen.getByRole('checkbox'));
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    };
+    await chooseOffering();
+    fillAndSend('Riya');
+    expect(await screen.findByText('INQ-2026-000001')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Another Inquiry' }));
+    expect(await screen.findByRole('heading', { name: 'Admission inquiry' })).toBeVisible();
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.filter(
+            ([url, options]) => String(url).endsWith('/public-token') && options?.method !== 'POST'
+          )
+      ).toHaveLength(2)
+    );
+    expect(screen.queryByText('INQ-2026-000001')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Student name' })).not.toBeInTheDocument();
+    await chooseOffering();
+    expect(screen.getByRole('textbox', { name: 'Student name' })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'Guardian name' })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'Mobile' })).toHaveValue('');
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    fillAndSend('Diya');
+    expect(await screen.findByText('INQ-2026-000002')).toBeVisible();
+    expect(payloads).toHaveLength(2);
+    expect(payloads[0].requestId).toEqual(expect.any(String));
+    expect(payloads[1].requestId).not.toBe(payloads[0].requestId);
+  });
+
+  it('keeps the parent on the form with public guidance when an inquiry already exists', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, options?: RequestInit) => {
+        if (options?.method === 'POST') {
+          return {
+            ok: false,
+            status: 400,
+            json: async () => ({
+              errorCode: 'Admissions.PublicInquiry.DuplicateStudent',
+              title: 'Business rule violated',
+            }),
+          };
+        }
+        return {
+          ok: true,
+          json: async () => (url.includes('?offeringId=') ? { ...context, form } : context),
+        };
+      })
+    );
+    render(<PublicAdmissionInquiryScreen token="public-token" />);
+    await screen.findByRole('combobox', { name: 'Board' });
+    await select('CBSE', 'Board');
+    await select('English', 'Medium');
+    await select('Class 1', 'Class');
+    await screen.findByRole('textbox', { name: 'Student name' });
+    [
+      ['Student name', 'Riya'],
+      ['Guardian name', 'Meera'],
+      ['Mobile', '9876543210'],
+    ].forEach(([name, value]) =>
+      fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } })
+    );
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText(/An inquiry for this student already exists/)).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Student name' })).toHaveValue('Riya');
+    expect(screen.queryByRole('heading', { name: 'Thank you!' })).not.toBeInTheDocument();
   });
 });

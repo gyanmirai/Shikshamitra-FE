@@ -342,7 +342,7 @@ describe('Inherited Registration field settings', () => {
       screen.getByRole('region', { name: 'Collapse Inquiry Questions' })
     ).toContainElement(screen.getByRole('button', { name: 'More options' }));
     expect(screen.getByRole('button', { name: 'More options' }).parentElement).toContainElement(
-      screen.getByRole('combobox', { name: 'Preview inquiry form' })
+      screen.getByText('Preview inquiry form')
     );
     expect(screen.queryByText('Questions are ready to use.')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Allow These Questions' })).toBeEnabled();

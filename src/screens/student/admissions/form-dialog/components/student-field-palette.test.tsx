@@ -36,6 +36,35 @@ const fields = [
 ];
 
 describe('StudentFieldPalette', () => {
+  it('uses concise profile labels while preserving the original catalogue binding', async () => {
+    const user = userEvent.setup();
+    const onAdd = vi.fn();
+    const profileFields = [
+      ['FirstName', 'First name'],
+      ['MiddleName', 'Middle name'],
+      ['LastName', 'Last name'],
+      ['DateOfBirth', 'Date of birth'],
+      ['Gender', 'Gender'],
+      ['ProfilePhoto', 'Profile photo'],
+    ].map(([key, label]) => ({
+      key: `Applicant.${key}`,
+      displayName: `Student ${label.toLowerCase()}`,
+      description: '',
+      fieldType: 0 as const,
+      readOnly: false,
+    }));
+    render(
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <StudentFieldPalette fields={profileFields} onAdd={onAdd} />
+      </ThemeProvider>
+    );
+    await user.click(screen.getByRole('button', { name: 'Student profile (6)' }));
+    ['First name', 'Middle name', 'Last name', 'Date of birth', 'Gender', 'Profile photo'].forEach((label) => {
+      expect(screen.getByRole('button', { name: `Add ${label}` })).toBeVisible();
+    });
+    await user.click(screen.getByRole('button', { name: 'Add Profile photo' }));
+    expect(onAdd).toHaveBeenCalledWith(profileFields[5]);
+  });
   it('offers each academic selector and keeps standalone preferences out of the bulk section', async () => {
     const user = userEvent.setup();
     const onAdd = vi.fn();

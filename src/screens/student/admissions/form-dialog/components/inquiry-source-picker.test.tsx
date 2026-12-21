@@ -30,6 +30,16 @@ function setup() {
 }
 
 describe('Inquiry source picker', () => {
+  it('shows a single field loader while source and compatibility requests overlap', () => {
+    context.value = {
+      ...context.value,
+      sourceLoading: true,
+      loading: true,
+      connectionsLoading: true,
+    };
+    setup();
+    expect(screen.getAllByRole('progressbar', { name: 'Loading Inquiry Forms' })).toHaveLength(1);
+  });
   it('shows loading before the controller is initialized without consuming its placeholder loader', async () => {
     const fetchSources = vi.fn();
     context.value = { ...context.value, initializingSources: true, fetchSources };
