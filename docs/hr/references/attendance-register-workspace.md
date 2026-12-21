@@ -31,13 +31,16 @@ Present, half day and absent filter attendance days before calculating staff tot
 Every filter, search, or sort change resets paging and day selection.
 Page changes clear day selection, and expanded details follow the staff ID.
 Single-column sorts on Staff, Attendance, Group, and Department use the grouped register endpoint with stable employee-ID tie ordering.
-Column filters and other sorts use the operational table endpoint, with only one register endpoint subscribed for any given view.
+Column filters and other sorts use the operational table endpoint for the staff list.
+Each list route requests staff summaries without day rows.
+Expand an employee to load attendance days for that employee and the active register range.
 New scopes use `currentData` so previous-scope rows do not appear under the new criteria.
 A 30-second read timeout exposes the table's retry action.
 Reopening either register view revalidates its scoped query.
 Attendance, staff, policy, and payroll updates invalidate the cache.
 Adjustment controls require the Attendance Tracking Add permission and server `canEdit`.
-The per-staff action targets that staff member's editable days, and the header action targets the list selection.
+The per-staff adjustment and selection controls become available after attendance days load for that employee.
+The page checkbox selects editable days already loaded on that page.
 
 Excel/PDF use the existing complete HR export workflow with the same query, including the division array and sort. The backend export source calls the same grouped reader and replaces paging with each export batch. Selection/action controls are excluded from the exported columns. Expanded day tables retain their existing filtered day export.
 

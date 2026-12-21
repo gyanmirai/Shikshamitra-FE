@@ -3,6 +3,7 @@
 import type { Dayjs } from 'dayjs';
 import type { RootState } from 'src/redux/store';
 import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { GetGroupedAttendanceRegisterParams } from 'src/redux/hr/attendanceApi';
 
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
@@ -25,11 +26,6 @@ import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
 import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
 import { useAcademicOrganizationOptions } from 'src/screens/hr/hooks/useAcademicOrganizationOptions';
 import {
-  useAdjustAttendanceRegisterMutation,
-  useGetGroupedAttendanceRegisterQuery,
-  useBulkAdjustAttendanceRegisterMutation,
-} from 'src/redux/hr/attendanceApi';
-import {
   Box,
   Chip,
   Stack,
@@ -44,10 +40,16 @@ import {
   Typography,
   FormControl,
 } from '@mui/material';
+import {
+  useAdjustAttendanceRegisterMutation,
+  useGetGroupedAttendanceRegisterQuery,
+  useBulkAdjustAttendanceRegisterMutation,
+  useLazyGetGroupedAttendanceRegisterQuery,
+} from 'src/redux/hr/attendanceApi';
 
 import { isRegisterQueryLocked } from './table-query-guard';
-import { AttendanceRegisterDays } from './AttendanceRegisterDays';
 import { AttendanceAdjustmentDialog } from './AttendanceAdjustmentDialog';
+import { AttendanceRegisterExpandedDays } from './AttendanceRegisterExpandedDays';
 import {
   statusMeta,
   toWireTime,
@@ -274,9 +276,10 @@ const AttendanceTrackingScreen = () => {
   });
   const missingYear = !academicYearId && !isDashboardEmployee;
   const skipRegister = missingYear || changingYear;
+  const summaryParams = useMemo(() => ({ ...queryParams, includeDays: false }), [queryParams]);
   const { active, filtered, nativeSort, tableProps } = useHrTableCriteria({
     table: 'hr-attendance-register',
-    query: queryParams,
+    query: summaryParams,
     page: page - 1,
     size: pageSize,
     resetPage: () => {
@@ -288,7 +291,7 @@ const AttendanceTrackingScreen = () => {
     nativeSortColumns: REGISTER_SORT_COLUMNS,
   });
   const registerParams = { ...queryParams, sorting: nativeSort };
-  const registerQuery = useGetGroupedAttendanceRegisterQuery(registerParams, {
+  const registerQuery = useGetGroupedAttendanceRegisterQuery({ ...registerParams, includeDays: false }, {
     skip: skipRegister || active,
     refetchOnMountOrArgChange: true,
     refetchOnReconnect: true,
@@ -299,6 +302,7 @@ const AttendanceTrackingScreen = () => {
     isFetching,
     error: tableError,
     refetch: retryTable,
+    fulfilledTimeStamp: pageVersion,
   } = active ? filtered : registerQuery;
   const data = currentData as
     { items: GroupedAttendanceRegisterRow[]; totalCount: number } | undefined;
@@ -319,7 +323,38 @@ const AttendanceTrackingScreen = () => {
     };
     setSelectedEmployeeOption(option);
   }, [rows, filters.employeeId, selectedEmployeeOption?.id]);
-  const allDayRows = useMemo(() => rows.flatMap((row) => row.days || []), [rows]);
+  const [fetchEmployeeDays] = useLazyGetGroupedAttendanceRegisterQuery();
+  const detailScope = JSON.stringify(queryParams);
+  const [loadedDetails, setLoadedDetails] = useState<{
+    scope: string;
+    pageVersion?: number;
+    days: Record<string, AttendanceRegisterRow[]>;
+  }>({ scope: '', days: {} });
+  const getEmployeeDayParams = (employeeId: string): GetGroupedAttendanceRegisterParams => ({
+    ...queryParams,
+    employeeId,
+    skipCount: 0,
+    maxResultCount: 1,
+    includeDays: true,
+  });
+  const rememberDays = useCallback((employeeId: string, days: AttendanceRegisterRow[]) => {
+    setLoadedDetails((previous) => ({
+      scope: detailScope,
+      pageVersion,
+      days: {
+        ...(previous.scope === detailScope && previous.pageVersion === pageVersion ? previous.days : {}),
+        [employeeId]: days,
+      },
+    }));
+  }, [detailScope, pageVersion]);
+  const allDayRows = useMemo(
+    () => rows.flatMap((row) =>
+      (loadedDetails.scope === detailScope && loadedDetails.pageVersion === pageVersion ? loadedDetails.days[row.employeeId] : undefined) ?? row.days ?? []
+    ),
+    [detailScope, loadedDetails, pageVersion, rows]
+  );
+  const getLoadedDays = (group: GroupedAttendanceRegisterRow) =>
+    (loadedDetails.scope === detailScope && loadedDetails.pageVersion === pageVersion ? loadedDetails.days[group.employeeId] : undefined) ?? group.days ?? [];
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
   const selectableDayRows = useMemo(() => allDayRows.filter((row) => row.canEdit), [allDayRows]);
@@ -462,9 +497,25 @@ const AttendanceTrackingScreen = () => {
 
   const refreshAdjustmentTargets = async () => {
     try {
-      const refreshed = await retryTable().unwrap() as { items: GroupedAttendanceRegisterRow[] };
-      return new Map(refreshed.items.flatMap((group) => group.days)
-        .map((row) => [attendanceTargetKey(row), row]));
+      if (rows.some((group) => group.days?.length)) {
+        const refreshed = await retryTable().unwrap() as { items: GroupedAttendanceRegisterRow[] };
+        return new Map(refreshed.items.flatMap((group) => group.days)
+          .map((row) => [attendanceTargetKey(row), row]));
+      }
+
+      const refreshed = new Map<string, AttendanceRegisterRow>();
+      const employees = [...new Set(adjustmentRows.map((row) => row.employeeId))];
+      await employees.reduce(async (previous, employeeId) => {
+        await previous;
+        const result = await fetchEmployeeDays(getEmployeeDayParams(employeeId)).unwrap() as {
+          items: GroupedAttendanceRegisterRow[];
+        };
+        const days = result.items.find((group) => group.employeeId === employeeId)?.days ?? [];
+        rememberDays(employeeId, days);
+        days.forEach((day) => refreshed.set(attendanceTargetKey(day), day));
+      }, Promise.resolve());
+      await retryTable();
+      return refreshed;
     } catch {
       return null;
     }
@@ -613,7 +664,7 @@ const AttendanceTrackingScreen = () => {
   };
 
   const getEditableDayIds = (group: GroupedAttendanceRegisterRow) =>
-    (group.days || []).filter((day) => day.canEdit).map(getDayIdentifier);
+    getLoadedDays(group).filter((day) => day.canEdit).map(getDayIdentifier);
 
   const isGroupSelected = (group: GroupedAttendanceRegisterRow) => {
     const editableIds = getEditableDayIds(group);
@@ -667,7 +718,7 @@ const AttendanceTrackingScreen = () => {
         <Checkbox
           size="small"
           inputProps={{
-            'aria-label': 'Select editable attendance on this page',
+            'aria-label': 'Select loaded editable attendance on this page',
           }}
           disabled={!canEditRows || !selectableDayRows.length}
           checked={
@@ -731,8 +782,10 @@ const AttendanceTrackingScreen = () => {
         </Stack>
       ),
       children: (row) => (
-        <AttendanceRegisterDays
+        <AttendanceRegisterExpandedDays
           group={row as GroupedAttendanceRegisterRow}
+          params={getEmployeeDayParams(row.employeeId)}
+          onLoaded={rememberDays}
           canEditRows={canEditRows}
           selectedIdSet={selectedIdSet}
           toggleDaySelection={toggleDaySelection}
@@ -868,14 +921,14 @@ const AttendanceTrackingScreen = () => {
         boxShadow: '-4px 0 8px rgba(0,0,0,0.08)',
       },
       render: (_value, row: any) => (
-        <CustomTooltip title="Bulk adjust editable days for this staff member" arrow>
+        <CustomTooltip title={getLoadedDays(row).length ? "Bulk adjust editable days for this staff member" : "Expand staff to load attendance days"} arrow>
           <span>
             <IconButton
               size="small"
               aria-label={`Adjust attendance for ${row.employeeName || 'staff member'}`}
               disabled={!canEditRows || getEditableDayIds(row).length === 0}
               onClick={() =>
-                openBulk((row.days || []).filter((day: AttendanceRegisterRow) => day.canEdit))
+                openBulk(getLoadedDays(row).filter((day) => day.canEdit))
               }
             >
               <Iconify icon="solar:pen-2-bold" width={18} />

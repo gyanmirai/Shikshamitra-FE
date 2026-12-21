@@ -106,6 +106,7 @@ export interface GetAttendanceRegisterParams {
 }
 
 export interface GetGroupedAttendanceRegisterParams extends GetAttendanceRegisterParams {
+  includeDays?: boolean;
   exceptionFilter?: 'All' | 'NeedsAttention' | 'Absent' | 'HalfDay' | 'MissingPunch' | 'Locked';
 }
 
@@ -339,6 +340,7 @@ export const {
   useGetDayAttendanceQuery,
   useGetAttendanceRegisterQuery,
   useGetGroupedAttendanceRegisterQuery,
+  useLazyGetGroupedAttendanceRegisterQuery,
   useAdjustAttendanceRegisterMutation,
   useBulkAdjustAttendanceRegisterMutation,
 } = attendanceApi;

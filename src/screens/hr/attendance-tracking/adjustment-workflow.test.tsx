@@ -10,9 +10,12 @@ dayjs.extend(customParseFormat);
 
 const state = vi.hoisted(() => ({
   rows: [] as any[],
+  details: [] as any[],
+  deferExpansion: false,
   adjust: vi.fn(),
   bulk: vi.fn(),
   refetch: vi.fn(),
+  fetchEmployeeDays: vi.fn(),
   registerQuery: vi.fn(),
   tableCriteria: vi.fn(),
   success: vi.fn(),
@@ -75,8 +78,10 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
   default: ({ currentQueryAndMutation }: any) => currentQueryAndMutation(),
 }));
 vi.mock('src/redux/hr/attendanceApi', () => ({
-  useGetGroupedAttendanceRegisterQuery: (params: unknown, options: unknown) => {
+  useLazyGetGroupedAttendanceRegisterQuery: () => [state.fetchEmployeeDays],
+  useGetGroupedAttendanceRegisterQuery: (params: { includeDays?: boolean }, options: { skip?: boolean }) => {
     state.registerQuery(params, options);
+    if (params.includeDays) return { currentData: options.skip ? undefined : { items: state.details } };
     return {
       currentData: { items: state.rows, totalCount: state.rows.length },
       refetch: state.refetch,
@@ -86,16 +91,23 @@ vi.mock('src/redux/hr/attendanceApi', () => ({
   useBulkAdjustAttendanceRegisterMutation: () => [state.bulk, { isLoading: false }],
 }));
 vi.mock('src/components/customizabaleTable', () => ({
-  default: ({ columns, data }: any) => (
-    <div>
-      {data.map((row: any, index: number) => (
-        <div key={index}>
-          {columns.find((column: any) => column.id === 'actions')?.render?.(null, row)}
-          {columns.find((column: any) => column.id === 'employeeName')?.children?.(row)}
-        </div>
-      ))}
-    </div>
-  ),
+  default: function Table({ columns, data }: any) {
+    const [expanded, setExpanded] = React.useState(false);
+    return (
+      <div>
+        {data.map((row: any, index: number) => (
+          <div key={index}>
+            {columns.find((column: any) => column.id === 'actions')?.render?.(null, row)}
+            {state.deferExpansion && row.days && (
+              <button type="button" onClick={() => setExpanded((value) => !value)}>Expand staff</button>
+            )}
+            {(!state.deferExpansion || expanded) &&
+              columns.find((column: any) => column.id === 'employeeName')?.children?.(row)}
+          </div>
+        ))}
+      </div>
+    );
+  },
 }));
 vi.mock('@mui/material', () => {
   const Container = ({ children, role }: any) => <div role={role}>{children}</div>;
@@ -105,6 +117,8 @@ vi.mock('@mui/material', () => {
     </button>
   );
   return {
+    Alert: Container,
+    CircularProgress: () => null,
     Box: Container,
     Stack: Container,
     Typography: Container,
@@ -645,4 +659,25 @@ it('replaces diagnostics in a skipped row with safe recovery guidance', async ()
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Refresh the register');
   expect(screen.queryByText(/Exception/)).toBeNull();
+});
+
+
+it('requests only summaries until an employee row expands, then loads that employee', async () => {
+  state.deferExpansion = true;
+  const currentDay = day('manual_with_time');
+  state.rows = [{ employeeId: currentDay.employeeId, employeeName: currentDay.employeeName, days: [] }];
+  state.details = [{ ...state.rows[0], days: [currentDay] }];
+  try {
+    render(<AttendanceTrackingScreen />);
+    expect(state.registerQuery.mock.calls.every(([params]) => params.includeDays === false)).toBe(true);
+    expect(screen.getByRole('button', { name: 'Adjust attendance for Synthetic staff' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Expand staff' }));
+    await waitFor(() => expect(state.registerQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ includeDays: true, employeeId: 'employee-1', maxResultCount: 1, skipCount: 0 }),
+      expect.objectContaining({ skip: false })
+    ));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Adjust attendance for Synthetic staff' })).toBeEnabled());
+  } finally {
+    state.deferExpansion = false;
+  }
 });
