@@ -146,7 +146,7 @@ export const dashboardWidgetRegistry: DashboardWidgetRegistry = {
     zone: DASHBOARD_ZONE_KEYS.actions,
     owner: 'HR',
     drilldownUrl: hrPaths.leaveManagement.approvals,
-    requiredPermissions: hrPermissions.leaveManagement.approvals,
+    requiredPermissions: [`${hrPermissions.leaveManagement.approvals}.View`, `${hrPermissions.leaveManagement.approvals}.Add`],
   },
   'principal-transport-applications': {
     id: 'principal-transport-applications',
@@ -248,7 +248,7 @@ export const dashboardWidgetRegistry: DashboardWidgetRegistry = {
     zone: DASHBOARD_ZONE_KEYS.actions,
     owner: 'HR',
     drilldownUrl: hrPaths.leaveManagement.approvals,
-    requiredPermissions: hrPermissions.leaveManagement.approvals,
+    requiredPermissions: [`${hrPermissions.leaveManagement.approvals}.View`, `${hrPermissions.leaveManagement.approvals}.Add`],
   },
   'finance-concession-impact': {
     id: 'finance-concession-impact',

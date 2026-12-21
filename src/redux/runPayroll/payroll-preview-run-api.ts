@@ -23,6 +23,7 @@ export type PayrollReadiness = {
   month: string;
   canPreview: boolean;
   canLock: boolean;
+  payslipSchoolDetailsReady?: boolean;
   employeeCount: number;
   snapshotCount: number;
   reviewedCount: number;

@@ -248,6 +248,7 @@ export const RenderDocuments = ({ employeeId }: RenderDocumentsProps) => {
             isSort: false,
             excludeFromExport: true,
             render(value, row) {
+              if (row.isUnclassified) return null;
               const isUploading = uploadingRows[row.id];
               return (
                 <Box display="flex" alignItems="center">

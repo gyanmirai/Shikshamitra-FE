@@ -45,6 +45,7 @@ Backend endpoint behavior is canonical in `https://github.com/gyanmirai/Shiksham
 
 Policy screens request only the current workspace's data and required policy lookups.
 `hr-policy-api.ts` defines RTK Query endpoints and re-exports the types in `hr-policy-contracts.ts`.
+The leave request form uses `/leave-management/my/effective-policy` for self-service, with no employee ID in the request. HR-managed leave retains the policy assignment preview client.
 `use-policy-assignment-data.ts` owns assignment pagination and employee and group lookups.
 `use-policy-audit.ts` loads history for the selected target.
 `use-policy-impact.ts` owns impact previews and prevents concurrent confirmation submissions within the workspace.
@@ -176,6 +177,7 @@ The register column builder owns table presentation, selection controls, and row
 The policy lifecycle hook owns archive, restore, and default commands and uses the existing policy impact confirmation.
 Onboarding finalization builds form defaults and the submitted API request in separate modules.
 The workbench still owns the selected period and staff selection, and the adjustments card renders the current staff draft.
+The adjustment editor loads active earning options only while an authorized reviewed row is open and an earning is being edited. It sends the selected `earningComponentId` with the adjustment and retains it during edit. Register readiness blocks finalization when `payslipSchoolDetailsReady` is false.
 The Run Payroll register reads the selected month through `/payroll/run/register` and passes the same criteria to the generic export.
 On direct entry, the academic year, boards, and signed-in user's scope requests start alongside session initialization.
 When the first register page is missing from the session cache, the client requests `rowsOnly=true` and the full register in parallel.

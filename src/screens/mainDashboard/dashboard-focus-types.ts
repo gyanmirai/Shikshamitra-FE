@@ -1,5 +1,5 @@
 export type DashboardPresentationRole =
-  | 'leadership' | 'principal' | 'admissions' | 'teacher' | 'finance' | 'hr'
+  | 'leadership' | 'principal' | 'admissions' | 'staff' | 'teacher' | 'finance' | 'hr'
   | 'financeHr' | 'student' | 'parent';
 
 export type DashboardFocusKind = 'collections' | 'attendance' | 'pipeline' | 'timetable' | 'payroll' | 'results';

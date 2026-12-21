@@ -1,4 +1,5 @@
 import * as Yup from 'yup';
+import dayjs from 'dayjs';
 import {
   EmployeeStatusType,
   EmployeeStatusTypeArray,
@@ -28,7 +29,11 @@ export const changeStatusValidationSchema = Yup.object({
   effectiveDate: Yup.mixed().when('status', {
     is: (statusValue: { value: EmployeeStatusType } | null) =>
       statusValue?.value !== EmployeeStatusType.Active,
-    then: (schema) => schema.required('Effective date is required'),
+    then: (schema) => schema.required('Effective date is required').test(
+      'non-future-effective-date',
+      'Effective date must be today or earlier',
+      (value) => value != null && dayjs(value as dayjs.Dayjs).isValid() && !dayjs(value as dayjs.Dayjs).isAfter(dayjs(), 'day')
+    ),
     otherwise: (schema) => schema.nullable(),
   }),
   remarks: Yup.string()

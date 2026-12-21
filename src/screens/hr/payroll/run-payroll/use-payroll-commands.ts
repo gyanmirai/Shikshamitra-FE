@@ -21,6 +21,7 @@ import type { PayrollLockOptions } from './use-payroll-lock';
 import type { PayrollAdjustmentLike } from './run-payroll-adjustment-utils';
 
 export type PayrollAdjustment = PayrollAdjustmentLike & {
+  earningComponentId?: string | null;
   id: string;
   name: string;
   amount: number;
@@ -55,6 +56,7 @@ export function usePayrollCommands(options: Props) {
   } | null>(null);
   const [reviewRefreshFailed, setReviewRefreshFailed] = useState(false);
   const [adjustmentDraft, setAdjustmentDraft] = useState({
+    earningComponentId: '',
     name: '',
     amount: '',
     isEarning: 'true',
@@ -128,7 +130,7 @@ export function usePayrollCommands(options: Props) {
 
   useEffect(() => {
     setAmountTouched(false);
-    setAdjustmentDraft({ name: '', amount: '', isEarning: 'true', reason: '' });
+    setAdjustmentDraft({ earningComponentId: '', name: '', amount: '', isEarning: 'true', reason: '' });
     setEditingAdjustmentId(null);
   }, [activeRow?.id]);
 
@@ -264,6 +266,9 @@ export function usePayrollCommands(options: Props) {
         name: adjustmentDraft.name.trim(),
         amount: Number(adjustmentDraft.amount),
         isEarning: adjustmentDraft.isEarning === 'true',
+        ...(adjustmentDraft.isEarning === 'true' && adjustmentDraft.earningComponentId
+          ? { earningComponentId: adjustmentDraft.earningComponentId }
+          : {}),
         reason: adjustmentDraft.reason.trim(),
       };
       if (editingAdjustmentId) {
@@ -276,7 +281,7 @@ export function usePayrollCommands(options: Props) {
         message: editingAdjustmentId ? 'Payroll adjustment updated.' : 'Payroll adjustment added.',
       });
       setAmountTouched(false);
-      setAdjustmentDraft({ name: '', amount: '', isEarning: 'true', reason: '' });
+      setAdjustmentDraft({ earningComponentId: '', name: '', amount: '', isEarning: 'true', reason: '' });
       setEditingAdjustmentId(null);
       await loadPreview(true);
     } catch (error) {
@@ -336,7 +341,7 @@ export function usePayrollCommands(options: Props) {
         shikshaMitraToast.success({ message: 'Payroll adjustment removed.' });
         if (editingAdjustmentId === id) {
           setAmountTouched(false);
-          setAdjustmentDraft({ name: '', amount: '', isEarning: 'true', reason: '' });
+          setAdjustmentDraft({ earningComponentId: '', name: '', amount: '', isEarning: 'true', reason: '' });
           setEditingAdjustmentId(null);
         }
         await loadPreview(true);
@@ -375,6 +380,7 @@ export function usePayrollCommands(options: Props) {
 
       setEditingAdjustmentId(adjustment.id);
       setAdjustmentDraft({
+        earningComponentId: adjustment.earningComponentId || '',
         name: adjustment.name || '',
         amount: String(adjustment.amount ?? ''),
         isEarning: adjustment.isEarning ? 'true' : 'false',
@@ -387,7 +393,7 @@ export function usePayrollCommands(options: Props) {
   const cancelEditingAdjustment = useCallback(() => {
     setEditingAdjustmentId(null);
     setAmountTouched(false);
-    setAdjustmentDraft({ name: '', amount: '', isEarning: 'true', reason: '' });
+    setAdjustmentDraft({ earningComponentId: '', name: '', amount: '', isEarning: 'true', reason: '' });
   }, []);
 
   return {

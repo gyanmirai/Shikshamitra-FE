@@ -2,6 +2,7 @@ export const AUTH_ERROR_CODE = {
   invalidCredentials: 'invalid_credentials',
   invalidSchoolCode: 'invalid_school_code',
   authenticationUnavailable: 'authentication_unavailable',
+  passwordChangeRequired: 'password_change_required',
 } as const;
 
 export const getLoginErrorMessage = (code?: string) => {
@@ -10,6 +11,8 @@ export const getLoginErrorMessage = (code?: string) => {
       return 'School code was not found. Please check it and try again.';
     case AUTH_ERROR_CODE.authenticationUnavailable:
       return 'The authentication service is unavailable. Please try again shortly.';
+    case AUTH_ERROR_CODE.passwordChangeRequired:
+      return 'Set a new password before signing in. Use Forgot password to receive a secure reset link.';
     case AUTH_ERROR_CODE.invalidCredentials:
     default:
       return 'Invalid email, username, or password.';

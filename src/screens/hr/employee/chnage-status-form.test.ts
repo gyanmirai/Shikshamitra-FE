@@ -9,6 +9,13 @@ import {
 } from './change-status-utils';
 
 describe('staff change status form', () => {
+  it('rejects a future exit effective date', async () => {
+    await expect(changeStatusValidationSchema.validate({
+      status: { value: EmployeeStatusType.Left },
+      effectiveDate: dayjs().add(1, 'day'),
+      remarks: 'Future exit',
+    })).rejects.toThrow('Effective date must be today or earlier');
+  });
   it('requires remarks for Left or Retired status', async () => {
     await expect(
       changeStatusValidationSchema.validate({

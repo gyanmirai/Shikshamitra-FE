@@ -532,6 +532,7 @@ export type PolicyHolidayImpactPreviewArgs = {
 };
 
 export type PolicyAssignmentPreviewArgs = {
+  selfService?: boolean;
   academicYearId?: string;
   date?: string;
   employeeId?: string;

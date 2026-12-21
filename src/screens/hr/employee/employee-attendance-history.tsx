@@ -37,6 +37,7 @@ const getStatusColor = (status: number | string): LabelColor => {
   if (statusLabel === 'Absent') return 'error';
   if (statusLabel === 'Half Day') return 'info';
   if (statusLabel === 'Rejected Leave') return 'warning';
+  if (statusLabel === 'Approved leave') return 'info';
 
   return 'default';
 };
@@ -56,6 +57,11 @@ const summaryCards = [
     key: 'halfDay',
     label: 'Half Day',
     color: 'warning',
+  },
+  {
+    key: 'approvedLeave',
+    label: 'Approved leave',
+    color: 'info',
   },
   {
     key: 'rejectedLeave',
@@ -158,7 +164,7 @@ const EmployeeAttendanceHistory = ({ employeeId }: EmployeeAttendanceHistoryProp
           gridTemplateColumns: {
             xs: '1fr',
             sm: 'repeat(2, minmax(0, 1fr))',
-            md: 'repeat(4, minmax(0, 1fr))',
+            md: 'repeat(5, minmax(0, 1fr))',
           },
           gap: 2,
         }}

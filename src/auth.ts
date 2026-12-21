@@ -73,6 +73,9 @@ async function requestPasswordToken({
       if (errorData?.errorCode === 'TENANT_NOT_FOUND') {
         throw new SchoolSignInError(AUTH_ERROR_CODE.invalidSchoolCode);
       }
+      if (errorData?.error_description === 'PASSWORD_CHANGE_REQUIRED') {
+        throw new SchoolSignInError(AUTH_ERROR_CODE.passwordChangeRequired);
+      }
       apiError = errorData?.error;
     } catch (error) {
       if (error instanceof CredentialsSignin) throw error;

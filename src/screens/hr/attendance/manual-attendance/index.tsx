@@ -219,6 +219,7 @@ const ManualAttendanceScreen = () => {
 
   const handleDateChange = useCallback(
     (val: Dayjs | null) => {
+      if (val?.isAfter(dayjs(), 'day')) return;
       if (toAttendanceDateParam(val) === toAttendanceDateParam(date)) return;
       if (isDirty) {
         setPendingDate(val);
@@ -739,7 +740,7 @@ const ManualAttendanceScreen = () => {
               onChange={handleDateChange}
               format="DD-MM-YYYY"
               minDate={dayjs(currentYear?.startDate)}
-              maxDate={dayjs(currentYear?.endDate)}
+              maxDate={dayjs(currentYear?.endDate).isBefore(dayjs(), 'day') ? dayjs(currentYear?.endDate) : dayjs()}
               slotProps={{
                 textField: {
                   size: 'small',

@@ -23,6 +23,7 @@ type DashboardShellProps = {
 const roleTitles: Record<string, string> = {
   leadership: 'Leadership',
   principal: 'Principal',
+  staff: 'Staff',
   admissions: 'Admissions',
   teacher: 'Teacher',
   finance: 'Finance',
