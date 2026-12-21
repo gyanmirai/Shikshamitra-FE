@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { defaultSettings } from 'src/components/settings/config-settings';
@@ -47,10 +47,12 @@ it('renders formatted content and offers read-only access to all saved attachmen
   expect(screen.queryByText(/alert\(1\)/)).not.toBeInTheDocument();
   expect(screen.getByText('School Admin')).toBeVisible();
   expect(screen.getByText('Total recipients').parentElement).toHaveTextContent('25');
-  expect(screen.getByText('In-app notifications sent').parentElement).toHaveTextContent('20');
-  expect(screen.getByText('Emails sent').parentElement).toHaveTextContent('15');
-  expect(screen.getByText('Read receipts').parentElement).toHaveTextContent('10');
-  expect(screen.getByText('Acknowledgements received').parentElement).toHaveTextContent('0');
+  const inApp = within(screen.getByRole('heading', { name: 'In-App' }).parentElement!);
+  const email = within(screen.getByRole('heading', { name: 'Email' }).parentElement!);
+  expect(inApp.getByText('Sent').parentElement).toHaveTextContent('20');
+  expect(email.getByText('Sent').parentElement).toHaveTextContent('15');
+  expect(inApp.getByText('Read').parentElement).toHaveTextContent('10');
+  expect(inApp.getByText('Acknowledged').parentElement).toHaveTextContent('0');
   expect(screen.getByRole('button', { name: 'Download Instructions.pdf' })).toBeEnabled();
   expect(screen.getByRole('button', { name: 'Download Hall.png' })).toBeEnabled();
   expect(screen.queryByRole('button', { name: /remove/i })).not.toBeInTheDocument();

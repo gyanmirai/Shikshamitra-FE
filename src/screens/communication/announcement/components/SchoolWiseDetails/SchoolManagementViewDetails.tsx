@@ -1,6 +1,7 @@
 'use client';
 
 import type { AnnouncementReceiptSummary } from 'src/redux/communication/communicationTypes';
+import { CommunicationChannelType } from 'src/redux/communication/communicationTypes';
 
 import { useId } from 'react';
 import { Label } from 'src/components/label';
@@ -17,7 +18,7 @@ import {
   AnnouncementStatus,
   AnnouncementStatusColor,
 } from 'src/enums/communication_announcement_status_type';
-import { channelLabel } from 'src/redux/communication/communicationMappers';
+import { channelLabel, toChannelValue } from 'src/redux/communication/communicationMappers';
 
 import { announcementPriorityOptions } from '../../announcementPriority';
 import { formatAnnouncementDateTime } from '../../announcementDateTime';
@@ -56,31 +57,12 @@ export default function SchoolManagementViewDetails({
     announcement.audienceMode === 'AutoGroup'
       ? announcement.autoGroup?.roles.join(', ')
       : announcement.audience.map(({ label }) => label).join(', ');
-  const inAppSelected = announcement.notification_preferences.includes('In-App');
-  const emailSelected = announcement.notification_preferences.includes('Email');
-  const receiptFields = [
-    { label: 'Total recipients', value: receiptSummary?.recipientCount },
-    {
-      label: 'In-app notifications sent',
-      value: receiptSummary?.inAppSentCount,
-      secondary: inAppSelected ? undefined : 'Channel not selected',
-    },
-    {
-      label: 'Emails sent',
-      value: receiptSummary?.emailSentCount,
-      secondary: emailSelected ? undefined : 'Channel not selected',
-    },
-    {
-      label: 'Read receipts',
-      value: receiptSummary?.readCount,
-      secondary: inAppSelected ? undefined : 'In-app tracking unavailable',
-    },
-    {
-      label: 'Acknowledgements received',
-      value: receiptSummary?.acknowledgedCount,
-      secondary: announcement.isAllowAcknoledgement ? undefined : 'Acknowledgement not required',
-    },
-  ];
+  const selectedChannels = [...new Set(announcement.notification_preferences
+    .map((channel) => toChannelValue(channel)).filter((channel): channel is CommunicationChannelType => channel !== undefined))];
+  const channelCount = (channel: CommunicationChannelType) =>
+    receiptSummary?.channelDeliveryCounts?.find((row) => row.channel === channel);
+  const legacySentCount = (channel: CommunicationChannelType) => channel === CommunicationChannelType.InApp
+    ? receiptSummary?.inAppSentCount : channel === CommunicationChannelType.Email ? receiptSummary?.emailSentCount : undefined;
   const attachments = announcement.attachments?.length
     ? announcement.attachments.map((file) => ({
         filePath: file.url,
@@ -209,17 +191,31 @@ export default function SchoolManagementViewDetails({
                   )}
                 </Stack>
               ) : (
-                <DetailGrid>
-                  {receiptFields.map(({ label, value, secondary }) => (
-                    <DetailField
-                      key={label}
-                      label={label}
-                      value={receiptsLoading ? <Skeleton width={36} /> : value}
-                      secondary={secondary}
-                      labelAppearance="standard"
-                    />
-                  ))}
-                </DetailGrid>
+                <Stack spacing={2}>
+                  <DetailField label="Total recipients" value={receiptSummary?.recipientCount} labelAppearance="standard" />
+                  {selectedChannels.length ? (
+                    <DetailGrid>
+                      {selectedChannels.map((channel) => {
+                        const counts = channelCount(channel);
+                        const sent = counts?.sentCount ?? legacySentCount(channel) ?? 0;
+                        return (
+                          <Box key={channel} sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1.5, minWidth: 0 }}>
+                            <Typography variant="subtitle2" sx={{ mb: 1 }}>{channelLabel(channel)}</Typography>
+                            <DetailGrid>
+                              <DetailField label="Sent" value={receiptsLoading ? <Skeleton width={28} /> : sent} labelAppearance="standard" />
+                              <DetailField label="Failed" value={receiptsLoading ? <Skeleton width={28} /> : counts?.failedCount ?? 0} labelAppearance="standard" />
+                              {(counts?.queuedCount ?? 0) > 0 && <DetailField label="Queued" value={receiptsLoading ? <Skeleton width={28} /> : counts?.queuedCount} labelAppearance="standard" />}
+                              {channel === CommunicationChannelType.InApp && <>
+                                <DetailField label="Read" value={receiptsLoading ? <Skeleton width={28} /> : receiptSummary?.readCount ?? 0} labelAppearance="standard" />
+                                <DetailField label="Acknowledged" value={receiptsLoading ? <Skeleton width={28} /> : receiptSummary?.acknowledgedCount ?? 0} secondary={announcement.isAllowAcknoledgement ? undefined : 'Not required'} labelAppearance="standard" />
+                              </>}
+                            </DetailGrid>
+                          </Box>
+                        );
+                      })}
+                    </DetailGrid>
+                  ) : <Typography variant="body2" color="text.secondary">No delivery channels selected.</Typography>}
+                </Stack>
               )}
             </DetailSection>
             <DetailSection
@@ -261,19 +257,13 @@ export default function SchoolManagementViewDetails({
               >
                 <Stack spacing={1.5}>
                   {announcement.channelFormats.map((format) => (
-                    <DetailField
-                      key={format.channel}
-                      label={channelLabel(format.channel)}
-                      labelAppearance="standard"
-                      value={
-                        <Stack spacing={0.5}>
-                          {format.subject && (
-                            <Typography variant="subtitle2">{format.subject}</Typography>
-                          )}
-                          {format.body && <Typography variant="body2">{format.body}</Typography>}
-                        </Stack>
-                      }
-                    />
+                    <Box key={format.channel} sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1.5, bgcolor: 'background.neutral' }}>
+                      <Typography variant="subtitle2" sx={{ mb: 1 }}>{channelLabel(format.channel)}</Typography>
+                      <Stack spacing={0.75}>
+                        {format.subject && <Box><Typography variant="caption" color="text.secondary">Subject</Typography><Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{format.subject}</Typography></Box>}
+                        {format.body && <Box><Typography variant="caption" color="text.secondary">Message</Typography><Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{format.body}</Typography></Box>}
+                      </Stack>
+                    </Box>
                   ))}
                 </Stack>
               </DetailSection>

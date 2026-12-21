@@ -134,6 +134,7 @@ export interface AnnouncementReceiptSummary {
   emailSentCount: number;
   readCount: number;
   acknowledgedCount: number;
+  channelDeliveryCounts?: { channel: CommunicationChannelType; sentCount: number; failedCount: number; queuedCount: number }[];
 }
 
 export interface CommunicationCampaignDto {

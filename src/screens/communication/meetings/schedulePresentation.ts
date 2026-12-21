@@ -6,7 +6,9 @@ import { GlobalIcons } from 'src/utils/icons';
 export const scheduleStatusColors: Record<ScheduleState, LabelColor> = {
   Draft: 'default',
   Scheduled: 'warning',
+  Sending: 'info',
   Ongoing: 'success',
+  Failed: 'error',
   Completed: 'info',
   Cancelled: 'error',
 };
