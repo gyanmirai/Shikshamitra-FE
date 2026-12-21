@@ -104,4 +104,14 @@ describe('attendanceTrackingApi contract helpers', () => {
       description: 'On time',
     });
   });
+
+  it('formats stored punch wall-clock values without shifting their offset', () => {
+    const row = mapEmployeeWiseAttendanceRow({
+      inTime: '2026-12-21T08:00:00.0000000+00:00',
+      outTime: '2026-12-21T15:00:00.0000000+00:00',
+    });
+    expect(row.inTime).toBe('08:00 AM');
+    expect(row.outTime).toBe('03:00 PM');
+    expect(mapEmployeeWiseAttendanceRow({}).inTime).toBe('-');
+  });
 });

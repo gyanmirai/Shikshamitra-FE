@@ -1069,6 +1069,18 @@ describe('Run Payroll preview feedback', () => {
     expect(screen.queryByText('₹0')).not.toBeInTheDocument();
   });
 
+  it('does not present zero-count placeholders as completed payroll checks before generation', async () => {
+    mocks.preview.data.previewRunId = undefined;
+    mocks.preview.data.items = [];
+    mocks.preview.data.readiness.snapshotCount = 0;
+    mocks.preview.data.readiness.canPreview = false;
+    render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'Payroll checks' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Preview not generated');
+    expect(within(screen.getByRole('region', { name: 'Readiness checks' })).getAllByText('Unavailable')).toHaveLength(3);
+    expect(screen.queryByText('No missing salary structures.')).not.toBeInTheDocument();
+  });
+
   it('reports zero staff without claiming that payroll is ready', async () => {
     Object.assign(mocks.preview.data.readiness, {
       employeeCount: 0,

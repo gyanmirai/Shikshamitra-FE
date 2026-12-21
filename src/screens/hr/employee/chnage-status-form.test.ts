@@ -6,9 +6,16 @@ import {
   getEmployeeStatusOptions,
   isNonActiveEmployeeStatus,
   changeStatusValidationSchema,
+  createChangeStatusValidationSchema,
 } from './change-status-utils';
 
 describe('staff change status form', () => {
+  it('rejects an exit before joining but permits the joining date', async () => {
+    const schema = createChangeStatusValidationSchema('2026-01-21');
+    const values = { status: { value: EmployeeStatusType.Left }, remarks: 'Test exit' };
+    await expect(schema.validate({ ...values, effectiveDate: dayjs('2026-01-20') })).rejects.toThrow('date of joining');
+    await expect(schema.validate({ ...values, effectiveDate: dayjs('2026-01-21') })).resolves.toBeTruthy();
+  });
   it('rejects a future exit effective date', async () => {
     await expect(changeStatusValidationSchema.validate({
       status: { value: EmployeeStatusType.Left },

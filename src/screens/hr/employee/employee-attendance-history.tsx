@@ -8,6 +8,7 @@ import { useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
+import { parseWallClockTime } from 'src/utils/time-of-day';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Box, Card, Stack, Typography } from '@mui/material';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
@@ -37,7 +38,7 @@ const getStatusColor = (status: number | string): LabelColor => {
   if (statusLabel === 'Absent') return 'error';
   if (statusLabel === 'Half Day') return 'info';
   if (statusLabel === 'Rejected Leave') return 'warning';
-  if (statusLabel === 'Approved leave') return 'info';
+  if (statusLabel === 'Approved leave' || statusLabel === 'Approved half-day leave') return 'info';
 
   return 'default';
 };
@@ -109,8 +110,12 @@ const EmployeeAttendanceHistory = ({ employeeId }: EmployeeAttendanceHistoryProp
         },
       },
       { id: 'day', label: 'Day' },
-      { id: 'inTime', label: 'In-Time' },
-      { id: 'outTime', label: 'Out-Time' },
+      ...[{ id: 'inTime', label: 'In-Time' }, { id: 'outTime', label: 'Out-Time' }].map(
+        (column): IColumn => ({
+          ...column,
+          sortValue: (value) => parseWallClockTime(typeof value === 'string' ? value : null)?.format('HH:mm:ss') ?? null,
+        })
+      ),
       {
         id: 'hoursWorked',
         label: 'Hours Worked',

@@ -191,7 +191,9 @@ Section review handoff reuses the selected generation and staff IDs.
 The same client reads scoped batch details and uses the server’s allowed actions.
 The existing lock client accepts a section review override reason when an authorized payroll issuer provides it.
 Pending review sheets reuse the HR table export client with an exact selection or submission version.
-The monthly workbench and Payroll Overview consume the same background-run contract instead of invoking synchronous readiness calculations.
+The monthly workbench and Payroll Overview consume the same background-run contract instead of invoking synchronous readiness calculations. Payroll Checks treats zero-count placeholders without a calculated preview as unavailable.
+
+Staff attendance history maps the employee-wise lifecycle and approved half-day statuses from the backend contract and displays stored punch values as wall-clock times. The Leave Center staff selector includes the employee code in its searchable option label.
 Only the requested employee page is fetched, and the backend summary remains unfiltered.
 Payroll Structure and Payslips staff pickers use `getEmployeeOptions` at `/employees/options`, returning only ID, name, status, and `hasMore`.
 Payroll Structure requests 25 active staff per page; Payslips requests 10 staff per page without a status filter so historical staff remain selectable.

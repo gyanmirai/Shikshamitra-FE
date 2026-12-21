@@ -22,18 +22,24 @@ export const isNonActiveEmployeeStatus = (status?: EmployeeStatusType | number |
   status === EmployeeStatusType.Left ||
   status === EmployeeStatusType.Retired;
 
-export const changeStatusValidationSchema = Yup.object({
+export const createChangeStatusValidationSchema = (joiningDate?: string) => Yup.object({
   status: Yup.object({
     value: Yup.number().required('Status is required'),
   }).required('Status is required'),
   effectiveDate: Yup.mixed().when('status', {
     is: (statusValue: { value: EmployeeStatusType } | null) =>
       statusValue?.value !== EmployeeStatusType.Active,
-    then: (schema) => schema.required('Effective date is required').test(
-      'non-future-effective-date',
-      'Effective date must be today or earlier',
-      (value) => value != null && dayjs(value as dayjs.Dayjs).isValid() && !dayjs(value as dayjs.Dayjs).isAfter(dayjs(), 'day')
-    ),
+    then: (schema) => schema.required('Effective date is required')
+      .test(
+        'non-future-effective-date',
+        'Effective date must be today or earlier',
+        (value) => value != null && dayjs(value as dayjs.Dayjs).isValid() && !dayjs(value as dayjs.Dayjs).isAfter(dayjs(), 'day')
+      )
+      .test(
+        'effective-date-after-joining',
+        'Effective date cannot be before the staff member’s date of joining.',
+        (value) => !joiningDate || !value || !dayjs(value as dayjs.Dayjs).isBefore(dayjs(joiningDate.slice(0, 10)), 'day')
+      ),
     otherwise: (schema) => schema.nullable(),
   }),
   remarks: Yup.string()
@@ -46,3 +52,5 @@ export const changeStatusValidationSchema = Yup.object({
       otherwise: (schema) => schema.nullable(),
     }),
 });
+
+export const changeStatusValidationSchema = createChangeStatusValidationSchema();
