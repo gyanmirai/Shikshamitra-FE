@@ -4,8 +4,8 @@ import {
   type GroupedAttendanceRegisterRow,
 } from './attendance-register-model';
 
-export function getEditableDayIds(group: GroupedAttendanceRegisterRow) {
-  return (group.days || []).filter((day) => day.canEdit).map(getDayIdentifier);
+export function getEditableDayIds(group: GroupedAttendanceRegisterRow, days = group.days ?? []) {
+  return days.filter((day) => day.canEdit).map(getDayIdentifier);
 }
 
 export function selectionState(ids: string[], selected: ReadonlySet<string>) {

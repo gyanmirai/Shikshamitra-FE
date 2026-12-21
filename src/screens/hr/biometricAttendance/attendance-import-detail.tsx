@@ -13,6 +13,7 @@ import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { TimePicker, renderTimeViewClock } from '@mui/x-date-pickers';
 import { normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
@@ -36,6 +37,7 @@ import {
   Button,
   Collapse,
   Skeleton,
+  TextField,
   IconButton,
   Typography,
   CardContent,
@@ -49,8 +51,9 @@ import {
 
 import { useAttendanceImportRowDraft } from './use-attendance-import-row-draft';
 import {
+  importPunchClock,
   IMPORT_ROW_STATUS,
-  mapImportRowStatusToUi,
+  toEditableImportRow,
   type ImportRowStatusType,
   buildAttendanceImportRowsSaveEntries,
 } from './attendance-import-row-save-utils';
@@ -345,11 +348,7 @@ export const AttendanceImportDetail = ({
   React.useEffect(() => {
     if (!rowsError && rowsData?.items) {
       receiveRows(
-        rowsData.items.map((r: any) => ({
-          ...r,
-          id: r.id,
-          attendanceStatus: mapImportRowStatusToUi(r.statusCode, r.status),
-        })),
+        rowsData.items.map(toEditableImportRow),
         rowsData.totalCount || 0
       );
     }
@@ -357,12 +356,17 @@ export const AttendanceImportDetail = ({
 
   const handleSubmitAttendance = async () => {
     if (isReadOnly || draft.isSaving || rowsLoading || rowsFetching) return;
-    const rowsForSubmit = draft.prepareRows();
+    const rowsForSubmit = draft.prepareRows(true);
+    if (rowsForSubmit.some((row) => row.isStatusOnly &&
+      ((row.timeIn || '') !== (row.savedTimeIn || '') || (row.timeOut || '') !== (row.savedTimeOut || '')))) {
+      shikshaMitraToast.error({ message: 'A row switched to status-only attendance. Discard the draft punch changes before saving.' });
+      return;
+    }
 
     const nonPendingRows = rowsForSubmit.filter(
       (r) => r.attendanceStatus !== IMPORT_ROW_STATUS.Pending
     );
-    const submitReadyRows = nonPendingRows.filter((r) => !!r.employeeId);
+    const submitReadyRows = nonPendingRows.filter((r) => Boolean(r.employeeId) && r.canEditAttendance !== false);
     const entries = buildAttendanceImportRowsSaveEntries(submitReadyRows);
     if (!importData?.id) {
       shikshaMitraToast.error({
@@ -398,10 +402,7 @@ export const AttendanceImportDetail = ({
         return;
       }
       draft.receiveSavedRows(
-        refreshed.data.items.map((row: any) => ({
-          ...row,
-          attendanceStatus: mapImportRowStatusToUi(row.statusCode, row.status),
-        })),
+        refreshed.data.items.map(toEditableImportRow),
         refreshed.data.totalCount || 0
       );
       const unresolvedCount = nonPendingRows.length - submitReadyRows.length;
@@ -412,6 +413,17 @@ export const AttendanceImportDetail = ({
             : `Attendance saved successfully for ${submitReadyRows.length} staff members.`,
       });
     } catch (error) {
+      if (parseApiProblemDetail(error).errorCode === 'HR:Attendance:ImportEditorRefreshRequired') {
+        try {
+          const refreshed = await refetchImportRows?.();
+          if (!refreshed?.data?.items) throw new Error('Attendance rows could not be refreshed.');
+          draft.refreshDraft(refreshed.data.items.map(toEditableImportRow), refreshed.data.totalCount || 0);
+          shikshaMitraToast.warning({ message: 'Attendance was refreshed. Review the retained edits before saving.' });
+        } catch {
+          shikshaMitraToast.error({ message: 'Attendance could not be refreshed. Your edits are still open.' });
+        }
+        return;
+      }
       shikshaMitraToast.error({ message: normalizeHrFailure(error).message });
     } finally {
       draft.endSave();
@@ -435,7 +447,7 @@ export const AttendanceImportDetail = ({
       isSort: false,
       isFilter: false,
       render: (value: ImportRowStatusType, row: any) => {
-        const isRowEditable = !isReadOnly && !draft.isSaving && !!row.employeeId;
+        const isRowEditable = !isReadOnly && !draft.isSaving && !!row.employeeId && row.canEditAttendance !== false;
         return (
           <Box
             sx={{
@@ -603,8 +615,8 @@ export const AttendanceImportDetail = ({
       isSort: false,
       isFilter: false,
       render: (value: string, row: any) => {
-        const isEditing = editingCell?.rowId === row.id && editingCell?.field === field;
-        const isRowEditable = !isReadOnly && !draft.isSaving && !!row.employeeId;
+        const isEditing = !row.isStatusOnly && editingCell?.rowId === row.id && editingCell?.field === field;
+        const isRowEditable = !row.isStatusOnly && !isReadOnly && !draft.isSaving && !!row.employeeId && row.canEditAttendance !== false;
 
         if (isEditing) {
           return (
@@ -612,8 +624,9 @@ export const AttendanceImportDetail = ({
               <TimePicker
                 disabled={draft.isSaving}
                 value={editingCell.value}
-                onChange={(newVal) => setEditingCell((prev) => prev && { ...prev, value: newVal })}
-                format="HH:mm"
+                onChange={(newVal) => setEditingCell((prev) => prev && { ...prev, value: newVal, changed: true })}
+                format={row.requiresExplicitPunchEdit ? 'HH:mm:ss' : 'HH:mm'}
+                views={row.requiresExplicitPunchEdit ? ['hours', 'minutes', 'seconds'] : ['hours', 'minutes']}
                 ampm={false}
                 slotProps={{
                   textField: {
@@ -668,7 +681,7 @@ export const AttendanceImportDetail = ({
               '&:focus-within .edit-btn': { opacity: 1 },
             }}
           >
-            <Typography variant="body2">{value || '—'}</Typography>
+            <Typography variant="body2">{importPunchClock(value || '') || '-'}</Typography>
             {isRowEditable && (
               <CustomTooltip title={`Edit ${label}`} arrow placement="top">
                 <IconButton
@@ -680,7 +693,7 @@ export const AttendanceImportDetail = ({
                     setEditingCell({
                       rowId: row.id,
                       field,
-                      value: value ? dayjs(`1970-01-01T${value}`) : null,
+                      value: value ? dayjs(`1970-01-01T${importPunchClock(value)}`) : null,
                     })
                   }
                   sx={{ p: 0.3 }}
@@ -712,9 +725,28 @@ export const AttendanceImportDetail = ({
   );
 
   const previewColumns = useMemo(
-    () =>
-      isReadOnly ? PREVIEW_COLUMNS_WITH_EDIT : [...PREVIEW_COLUMNS_WITH_EDIT, attendanceColumn],
-    [attendanceColumn, isReadOnly, PREVIEW_COLUMNS_WITH_EDIT]
+    () => isReadOnly ? PREVIEW_COLUMNS_WITH_EDIT : [
+      ...PREVIEW_COLUMNS_WITH_EDIT,
+      {
+        id: 'remarks',
+        label: 'Remarks',
+        minWidth: 180,
+        isSort: false,
+        isFilter: false,
+        render: (value: string, row: { id: string; employeeCode?: string; canEditAttendance?: boolean }) => (
+          <TextField
+            size="small"
+            fullWidth
+            aria-label={`Remarks for ${row.employeeCode || row.id}`}
+            value={value ?? ''}
+            disabled={draft.isSaving || row.canEditAttendance === false}
+            onChange={(event) => updateRow(row.id, { remarks: event.target.value })}
+          />
+        ),
+      },
+      attendanceColumn,
+    ],
+    [attendanceColumn, draft.isSaving, isReadOnly, PREVIEW_COLUMNS_WITH_EDIT, updateRow]
   );
 
   return (

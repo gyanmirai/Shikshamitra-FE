@@ -16,7 +16,27 @@ export const IMPORT_ROW_STATUS = {
 
 export type EditableAttendanceImportRow = AttendanceImportRow & {
   attendanceStatus: ImportRowStatusType;
+  savedTimeIn?: string;
+  savedTimeOut?: string;
 };
+
+export const toEditableImportRow = (row: AttendanceImportRow): EditableAttendanceImportRow => {
+  const timeIn = (row.hasSavedAttendance ? row.schoolLocalTimeIn ?? row.savedAttendanceTimeIn : row.timeIn) ?? '';
+  const timeOut = (row.hasSavedAttendance ? row.schoolLocalTimeOut ?? row.savedAttendanceTimeOut : row.timeOut) ?? '';
+  return {
+    ...row,
+    timeIn,
+    timeOut,
+    savedTimeIn: timeIn,
+    savedTimeOut: timeOut,
+    attendanceStatus: row.hasSavedAttendance
+      ? mapImportRowStatusToUi(null, row.savedAttendanceStatus)
+      : mapImportRowStatusToUi(row.statusCode, row.status),
+  };
+};
+
+export const importPunchClock = (value: string): string =>
+  value.match(/T(\d{2}:\d{2}:\d{2}(?:\.\d+)?)/)?.[1] ?? value;
 
 export const isValidAttendanceImportTime = (value?: string | null): boolean =>
   typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value.trim());
@@ -70,15 +90,37 @@ export const buildAttendanceImportRowsSaveEntries = (
 
   rows.forEach((row) => {
     const statusWire = mapImportRowStatusToWire(row.attendanceStatus);
-    if (!statusWire || !row.employeeId) return;
+    if (!statusWire || !row.employeeId || row.canEditAttendance === false) return;
+
+    const statusChanged = !row.hasSavedAttendance || row.attendanceStatus !== mapImportRowStatusToUi(null, row.savedAttendanceStatus);
+    if (row.requiresExplicitPunchEdit || row.hasSavedAttendance) {
+      const side = (value: string, original?: string): AttendanceImportRowsSaveEntry['inPunchEdit'] => {
+        if ((value || '') === (original || '')) return { operation: 'keep' };
+        return value ? { operation: 'replace', value } : { operation: 'clear' };
+      };
+      const clearBoth = statusChanged && (row.isStatusOnly ||
+        (row.attendanceStatus === IMPORT_ROW_STATUS.Absent && !row.timeIn && !row.timeOut));
+      const inPunchEdit = clearBoth ? { operation: 'clear' as const } : side(row.timeIn, row.savedTimeIn);
+      const outPunchEdit = clearBoth ? { operation: 'clear' as const } : side(row.timeOut, row.savedTimeOut);
+      entries.push({
+        rowId: row.id,
+        employeeId: row.employeeId,
+        attendanceDate: row.attendanceDate,
+        ...(statusChanged || inPunchEdit?.operation !== 'keep' || outPunchEdit?.operation !== 'keep' ? { statusWire } : {}),
+        inPunchEdit,
+        outPunchEdit,
+        remarks: row.remarks ?? '',
+      });
+      return;
+    }
 
     entries.push({
       rowId: row.id,
       employeeId: row.employeeId,
       attendanceDate: row.attendanceDate || '',
       statusWire,
-      inTime: row.timeIn || undefined,
-      outTime: row.timeOut || undefined,
+      inTime: row.isStatusOnly ? undefined : row.timeIn || undefined,
+      outTime: row.isStatusOnly ? undefined : row.timeOut || undefined,
       remarks: row.remarks || undefined,
     });
   });

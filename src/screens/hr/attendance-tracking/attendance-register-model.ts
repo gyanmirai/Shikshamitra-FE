@@ -3,6 +3,38 @@ import dayjs from 'dayjs';
 export type RegisterStatus =
   'NotMarked' | 'Present' | 'HalfDay' | 'Absent' | 'HalfDayLeave' | 'FullDayLeave';
 
+export type AttendanceRegisterTiming = {
+  scheduledStart?: string | null;
+  scheduledEnd?: string | null;
+  expectedStart?: string | null;
+  expectedEnd?: string | null;
+  approvedLeaveStart?: string | null;
+  approvedLeaveEnd?: string | null;
+  schoolLocalTimeIn?: string | null;
+  schoolLocalTimeOut?: string | null;
+  elapsedPunchSeconds?: number | null;
+  coveredScheduledSeconds?: number | null;
+  uncoveredStartSeconds?: number | null;
+  uncoveredEndSeconds?: number | null;
+  countedLateSeconds?: number | null;
+  countedEarlySeconds?: number | null;
+  countedMissedSeconds?: number | null;
+  reason: string;
+  earlyExitState: 'enabled' | 'disabled' | 'unavailable';
+  attendanceCoverageReviewRequired: boolean;
+};
+
+export const formatRegisterDuration = (seconds?: number | null) => {
+  if (seconds == null) return '-';
+  const micros = Math.round(seconds * 1_000_000);
+  const whole = Math.floor(micros / 1_000_000);
+  const fraction = String(micros % 1_000_000).padStart(6, '0').replace(/0+$/, '');
+  const clock = [Math.floor(whole / 3600), Math.floor(whole / 60) % 60, whole % 60]
+    .map((unit) => String(unit).padStart(2, '0'))
+    .join(':');
+  return fraction ? `${clock}.${fraction}` : clock;
+};
+
 export type AttendanceRegisterRow = {
   attendanceId?: string | null;
   employeeId: string;
@@ -17,6 +49,8 @@ export type AttendanceRegisterRow = {
   inTime?: string | null;
   outTime?: string | null;
   hoursWorked?: string | null;
+  timing?: AttendanceRegisterTiming | null;
+  requiresExplicitPunchEdit?: boolean;
   remarks?: string | null;
   captureMode?: 'manual_status' | 'manual_with_time' | 'integrated';
   source?: string | null;
@@ -128,7 +162,11 @@ export type AttendanceDraft = {
   outTime: string;
   remarks: string;
   reason: string;
+  inPunchOperation?: PunchOperation;
+  outPunchOperation?: PunchOperation;
 };
+
+export type PunchOperation = 'keep' | 'replace' | 'clear';
 export const getDayIdentifier = (day: AttendanceRegisterRow) =>
   day.attendanceId || `${day.employeeId}_${day.attendanceDate}`;
 

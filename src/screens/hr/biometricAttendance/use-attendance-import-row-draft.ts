@@ -11,6 +11,7 @@ export type ImportEditingCell = {
   rowId: string;
   field: 'timeIn' | 'timeOut';
   value: Dayjs | null;
+  changed?: boolean;
 } | null;
 
 type Draft = {
@@ -23,22 +24,24 @@ type Draft = {
 
 const signature = (rows: EditableAttendanceImportRow[]) =>
   JSON.stringify(
-    rows.map(({ id, attendanceStatus, timeIn, timeOut }) => [
+    rows.map(({ id, attendanceStatus, timeIn, timeOut, remarks }) => [
       id,
       attendanceStatus,
       timeIn || '',
       timeOut || '',
+      remarks || '',
     ])
   );
 const dirty = (draft: Draft) => signature(draft.rows) !== signature(draft.baseline);
 const locked = (draft: Draft) => dirty(draft) || Boolean(draft.editingCell) || draft.saving;
 const applyTime = (rows: EditableAttendanceImportRow[], cell: ImportEditingCell) =>
   rows.map((row) =>
-    !cell || row.id !== cell.rowId
+    !cell || row.id !== cell.rowId || !cell.changed ||
+      (cell.value && !cell.value.isValid())
       ? row
       : promotePendingImportRowToPresentWhenTimesComplete({
           ...row,
-          [cell.field]: cell.value?.isValid() ? cell.value.format('HH:mm') : null,
+          [cell.field]: cell.value?.format(row.requiresExplicitPunchEdit ? 'HH:mm:ss' : 'HH:mm') ?? '',
         })
   );
 
@@ -119,8 +122,8 @@ export function useAttendanceImportRowDraft() {
     [change]
   );
   const prepareRows = useCallback(
-    () =>
-      change((current) =>
+    (editedOnly = false) => {
+      const prepared = change((current) =>
         current.saving
           ? current
           : {
@@ -128,7 +131,14 @@ export function useAttendanceImportRowDraft() {
               rows: applyTime(current.rows, current.editingCell),
               editingCell: null,
             }
-      ).rows,
+      );
+      if (!editedOnly) return prepared.rows;
+      const previousById = new Map(prepared.baseline.map((row) => [row.id, row]));
+      return prepared.rows.filter((row) => {
+        const previous = previousById.get(row.id);
+        return !row.hasSavedAttendance || !previous || signature([row]) !== signature([previous]);
+      });
+    },
     [change]
   );
   const beginSave = useCallback(() => {
@@ -161,6 +171,28 @@ export function useAttendanceImportRowDraft() {
     },
     [change]
   );
+  const refreshDraft = useCallback(
+    (rows: EditableAttendanceImportRow[], totalCount: number) => {
+      change((current) => ({
+        ...current,
+        totalCount,
+        baseline: rows,
+        rows: rows.map((row) => {
+          const previous = current.baseline.find((item) => item.id === row.id);
+          const edited = current.rows.find((item) => item.id === row.id);
+          if (!previous || !edited || row.canEditAttendance === false) return row;
+          return {
+            ...row,
+            ...(edited.timeIn !== previous.timeIn && { timeIn: edited.timeIn }),
+            ...(edited.timeOut !== previous.timeOut && { timeOut: edited.timeOut }),
+            ...(edited.remarks !== previous.remarks && { remarks: edited.remarks }),
+            ...(edited.attendanceStatus !== previous.attendanceStatus && { attendanceStatus: edited.attendanceStatus }),
+          };
+        }),
+      }));
+    },
+    [change]
+  );
   const endSave = useCallback(() => change((current) => ({ ...current, saving: false })), [change]);
   const discard = useCallback(() => {
     change((current) =>
@@ -188,6 +220,7 @@ export function useAttendanceImportRowDraft() {
     beginSave,
     markSaved,
     receiveSavedRows,
+    refreshDraft,
     endSave,
     discard,
   };

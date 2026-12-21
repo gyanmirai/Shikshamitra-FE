@@ -20,10 +20,11 @@ import {
   DialogActions,
 } from '@mui/material';
 
-import { usesAttendanceAdjustmentTimes } from './adjustment-state';
+import { usesAttendanceAdjustmentTimes, usesExplicitAttendanceAdjustments } from './adjustment-state';
 import {
   STATUS_OPTIONS,
   type RegisterStatus,
+  type PunchOperation,
   type AttendanceDraft,
   type AttendanceRegisterRow,
 } from './attendance-register-model';
@@ -36,7 +37,8 @@ type Props = {
   editableCount: number;
   blockedSelectedCount: number;
   savingAdjustment: boolean;
-  bulkRetryBlocked: boolean;
+  adjustmentRetryBlocked: boolean;
+  remarksOnly: boolean;
   adjustmentRows: AttendanceRegisterRow[];
   adjustmentError: string | null;
   draft: AttendanceDraft;
@@ -53,7 +55,8 @@ export function AttendanceAdjustmentDialog({
   editableCount,
   blockedSelectedCount,
   savingAdjustment,
-  bulkRetryBlocked,
+  adjustmentRetryBlocked,
+  remarksOnly,
   adjustmentRows,
   adjustmentError,
   draft,
@@ -63,7 +66,8 @@ export function AttendanceAdjustmentDialog({
   onClose,
   onSave,
 }: Props) {
-  const showAdjustmentTimes = usesAttendanceAdjustmentTimes(adjustmentRows);
+  const showAdjustmentTimes = !remarksOnly && usesAttendanceAdjustmentTimes(adjustmentRows);
+  const explicitEdits = usesExplicitAttendanceAdjustments(draft, adjustmentRows);
   return (
     <CustomDialog
       open={open}
@@ -92,7 +96,9 @@ export function AttendanceAdjustmentDialog({
       <DialogScrollContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           <Typography variant="body2" color="text.secondary">
-            {isBulk
+            {remarksOnly
+              ? 'You can update remarks while the approved half-day leave has no recorded hours.'
+              : isBulk
               ? 'Apply one adjustment across selected editable days. Any locked day remains unchanged.'
               : 'Use this form to correct attendance details for the selected day.'}
           </Typography>
@@ -106,14 +112,17 @@ export function AttendanceAdjustmentDialog({
               <InputLabel>Status</InputLabel>
               <Select
                 label="Status"
-                disabled={savingAdjustment}
+                disabled={savingAdjustment || remarksOnly}
                 value={draft.status}
                 onChange={(event) => {
                   const nextStatus = event.target.value as RegisterStatus;
                   setDraft((prev) => ({
                     ...prev,
                     status: nextStatus,
-                    ...(nextStatus === 'FullDayLeave' ? { inTime: '', outTime: '' } : {}),
+                    ...(nextStatus === 'FullDayLeave' && (!isBulk || !explicitEdits) ? {
+                      inTime: '', outTime: '',
+                      ...(explicitEdits && { inPunchOperation: 'clear', outPunchOperation: 'clear' }),
+                    } : {}),
                   }));
                   setDraftErrors((prev) => ({
                     ...prev,
@@ -143,7 +152,35 @@ export function AttendanceAdjustmentDialog({
                 no punch times.
               </Typography>
             )}
-          {showAdjustmentTimes && (
+          {showAdjustmentTimes && explicitEdits && (
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+              {(['inTime', 'outTime'] as const).map((field) => {
+                const operation = field === 'inTime' ? 'inPunchOperation' : 'outPunchOperation';
+                const label = field === 'inTime' ? 'In punch' : 'Out punch';
+                return (
+                  <Stack spacing={1} key={field} sx={{ flex: 1 }}>
+                    <TextField
+                      select fullWidth size="small" label={label} value={draft[operation] ?? 'keep'}
+                      disabled={savingAdjustment}
+                      onChange={(event) => setDraft((previous) => ({ ...previous, [operation]: event.target.value as PunchOperation }))}
+                    >
+                      <MenuItem value="keep">Keep saved punch</MenuItem>
+                      <MenuItem value="replace">Replace punch</MenuItem>
+                      <MenuItem value="clear">Clear punch</MenuItem>
+                    </TextField>
+                    {draft[operation] === 'replace' && (
+                      <TextField
+                        size="small" label={`${label} school time`} value={draft[field]} placeholder="HH:mm:ss"
+                        disabled={savingAdjustment} error={Boolean(draftErrors[field])} helperText={draftErrors[field]}
+                        onChange={(event) => setDraft((previous) => ({ ...previous, [field]: event.target.value }))}
+                      />
+                    )}
+                  </Stack>
+                );
+              })}
+            </Stack>
+          )}
+          {showAdjustmentTimes && !explicitEdits && (
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
               {(['inTime', 'outTime'] as const).map((field) => (
                 <ShakingTextField key={field} error={Boolean(draftErrors[field])}>
@@ -242,7 +279,7 @@ export function AttendanceAdjustmentDialog({
           variant="contained"
           size="small"
           startIcon={<Iconify icon={GlobalIcons.submit} />}
-          disabled={savingAdjustment || (isBulk && bulkRetryBlocked)}
+          disabled={savingAdjustment || adjustmentRetryBlocked}
           onClick={onSave}
         >
           Save

@@ -56,6 +56,17 @@ export enum AttendanceImportRowStatusCode {
 export interface AttendanceImportRow {
   id: string;
   employeeId?: string | null;
+  canEditAttendance?: boolean;
+  requiresExplicitPunchEdit?: boolean;
+  isStatusOnly?: boolean;
+  schoolLocalTimeIn?: string | null;
+  schoolLocalTimeOut?: string | null;
+  acceptedSchoolTimeZoneId?: string | null;
+  hasSavedAttendance?: boolean;
+  savedAttendanceStatus?: string | null;
+  savedAttendanceTimeIn?: string | null;
+  savedAttendanceTimeOut?: string | null;
+  editUnavailableReason?: 'employeeIdentityUnavailable' | null;
   rowNumber: number;
   action: string;
   attendanceDate: string;
@@ -80,9 +91,11 @@ export interface AttendanceImportRowsSaveEntry {
   rowId: string;
   employeeId: string;
   attendanceDate: string;
-  statusWire: string;
+  statusWire?: string;
   inTime?: string;
   outTime?: string;
+  inPunchEdit?: { operation: 'keep' | 'clear' | 'replace'; value?: string };
+  outPunchEdit?: { operation: 'keep' | 'clear' | 'replace'; value?: string };
   remarks?: string;
 }
 

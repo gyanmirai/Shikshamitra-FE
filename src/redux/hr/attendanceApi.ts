@@ -50,6 +50,7 @@ export interface GetDayAttendanceParams {
 }
 
 export interface TakeAttendanceDayResponse {
+  canonicalPunchWritesEnabled?: boolean;
   totalCount: number;
   date: string;
   isDayLocked: boolean;
@@ -67,6 +68,13 @@ export interface TakeAttendanceDayResponse {
     approvedLeaveId?: string | null;
     approvedLeaveKind?: 'FullDay' | 'HalfDay' | null;
     approvedLeaveLabel?: string | null;
+    schoolLocalTimeIn?: string | null;
+    schoolLocalTimeOut?: string | null;
+    approvedExpectedWorkStart?: string | null;
+    approvedExpectedWorkEnd?: string | null;
+    hasApprovedShiftRelativeHalfDay?: boolean;
+    hasSavedAttendance?: boolean;
+    requiresExplicitPunchEdit?: boolean;
     captureMode?: 'manual_status' | 'manual_with_time' | 'integrated';
     source?: string;
     [key: string]: unknown;
@@ -98,6 +106,7 @@ export interface GetAttendanceRegisterParams {
 }
 
 export interface GetGroupedAttendanceRegisterParams extends GetAttendanceRegisterParams {
+  includeDays?: boolean;
   exceptionFilter?: 'All' | 'NeedsAttention' | 'Absent' | 'HalfDay' | 'MissingPunch' | 'Locked';
 }
 
@@ -331,6 +340,7 @@ export const {
   useGetDayAttendanceQuery,
   useGetAttendanceRegisterQuery,
   useGetGroupedAttendanceRegisterQuery,
+  useLazyGetGroupedAttendanceRegisterQuery,
   useAdjustAttendanceRegisterMutation,
   useBulkAdjustAttendanceRegisterMutation,
 } = attendanceApi;

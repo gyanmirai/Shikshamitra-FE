@@ -44,6 +44,7 @@ export type LessonLogHeatmapPeriod = LessonLogPeriodAssignment & {
     | 'approvedAfternoonLeave'
     | 'confirmedSubstitution'
     | null;
+  leaveCoverageReviewReason?: 'approvedLeavePartialOverlap' | 'approvedLeaveIntervalUnavailable' | null;
 };
 
 export type LessonLogHeatmapRow = {

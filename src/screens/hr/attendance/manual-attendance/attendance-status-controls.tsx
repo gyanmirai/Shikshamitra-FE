@@ -5,6 +5,7 @@ import { Box, Stack, Typography } from '@mui/material';
 import CustomTooltip from 'src/components/custom-tooltip';
 import {
   APPROVED_LEAVE_EDIT_REASON,
+  canEditManualAttendanceRow,
   MANUAL_ATTENDANCE_UI_STATUS as STATUS,
   getManualAttendanceStatusDisabledReason,
 } from 'src/screens/hr/attendance/manual-attendance/status-mapper';
@@ -16,6 +17,8 @@ export type AttendanceStatusRow = ManualAttendanceSaveRow & {
   employeeCode?: string;
   fullName?: string;
   approvedLeaveLabel?: string;
+  approvedExpectedWorkStart?: string | null;
+  approvedExpectedWorkEnd?: string | null;
 };
 
 const options = [
@@ -247,7 +250,7 @@ type RowProps = {
 };
 
 export function AttendanceStatusButtons({ row, value, onMark }: RowProps) {
-  if (row.isApprovedLeave || value === STATUS.OnLeave) {
+  if (!canEditManualAttendanceRow(row) || (value === STATUS.OnLeave && !row.hasApprovedShiftRelativeHalfDay)) {
     return (
       <CustomTooltip title={APPROVED_LEAVE_EDIT_REASON} arrow>
         <Box>
@@ -257,7 +260,13 @@ export function AttendanceStatusButtons({ row, value, onMark }: RowProps) {
     );
   }
   return (
-    <Box sx={controls}>
+    <Stack spacing={0.5}>
+      {row.approvedExpectedWorkStart && row.approvedExpectedWorkEnd && (
+        <Typography variant="caption" color="text.secondary">
+          Expected work {row.approvedExpectedWorkStart} to {row.approvedExpectedWorkEnd}
+        </Typography>
+      )}
+      <Box sx={controls}>
       {options.map((option) => {
         const reason = getManualAttendanceStatusDisabledReason(row, option.status);
         return (
@@ -272,6 +281,7 @@ export function AttendanceStatusButtons({ row, value, onMark }: RowProps) {
           />
         );
       })}
-    </Box>
+      </Box>
+    </Stack>
   );
 }

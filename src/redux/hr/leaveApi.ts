@@ -28,6 +28,23 @@ type LeaveRequestQueryArgs = {
   employeeId?: string;
 };
 
+export type LeaveShiftHalf = 'first' | 'second';
+
+export type LeaveHalfDayPreview = {
+  date: string;
+  shiftHalf: LeaveShiftHalf;
+  schoolTimeZoneId: string;
+  shiftStart: string;
+  shiftEnd: string;
+  leaveStart: string;
+  leaveEnd: string;
+  expectedWorkStart: string;
+  expectedWorkEnd: string;
+  shiftRelativeHalfDayWritesEnabled: boolean;
+};
+
+type LeaveHalfDayTarget = { selfService: boolean; employeeId?: string };
+
 export type LeavePolicyQueryArgs = {
   academicYearId?: string;
   page?: number;
@@ -250,6 +267,27 @@ export const leaveApi = api.injectEndpoints({
       ],
     }),
 
+    getLeaveHalfDayCapability: builder.query<
+      { shiftRelativeHalfDayWritesEnabled: boolean },
+      LeaveHalfDayTarget
+    >({
+      query: ({ selfService, employeeId }) => ({
+        url: selfService ? '/leave-management/my/half-day-capability' : '/leave-management/half-day-capability',
+        params: selfService ? undefined : { employeeId },
+      }),
+    }),
+    getLeaveHalfDayPreview: builder.query<
+      LeaveHalfDayPreview,
+      LeaveHalfDayTarget & { academicYearId: string; date: string; shiftHalf: LeaveShiftHalf }
+    >({
+      query: ({ selfService, employeeId, ...context }) => ({
+        url: selfService ? '/leave-management/my/half-day-preview' : '/leave-management/half-day-preview',
+        params: selfService ? context : { ...context, employeeId },
+      }),
+    }),
+    getLeaveApprovalHalfDayPreview: builder.query<LeaveHalfDayPreview, string>({
+      query: (id) => ({ url: `/leave-management/${id}/half-day-preview` }),
+    }),
     getLeaveRequests: builder.query({
       query: (args) => ({
         url: '/leave-management',
@@ -445,6 +483,9 @@ export const {
   useDeleteLeavePolicyMutation,
   useUnarchiveLeavePolicyMutation,
   useGetLeaveRequestsQuery,
+  useGetLeaveHalfDayCapabilityQuery,
+  useGetLeaveHalfDayPreviewQuery,
+  useGetLeaveApprovalHalfDayPreviewQuery,
   useGetMyLeaveRequestsQuery,
   useLazyGetMyLeaveRequestsQuery,
   useLazyGetLeaveRequestsQuery,

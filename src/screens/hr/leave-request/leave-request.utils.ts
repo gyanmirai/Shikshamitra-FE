@@ -1,4 +1,5 @@
 import type { AcademicYear } from 'src/types/school';
+import type { LeaveHalfDayPreview } from 'src/redux/hr/leaveApi';
 
 import dayjs from 'dayjs';
 import { EmployeeStatusType } from 'src/enums/employee-status-type';
@@ -308,11 +309,15 @@ export function getLeaveRequestBalanceWarning(
 }
 
 export function buildCreateLeaveRequestFormData(
-  values: LeaveRequestFormValuesForPayload
+  values: LeaveRequestFormValuesForPayload,
+  preview?: LeaveHalfDayPreview,
+  confirmedEmployeeId?: string
 ): FormData {
   const formData = new FormData();
 
-  if (values.employee && values.employee.id !== SELF_EMPLOYEE_ID) {
+  if (confirmedEmployeeId) {
+    formData.append('forEmployeeId', confirmedEmployeeId);
+  } else if (values.employee && values.employee.id !== SELF_EMPLOYEE_ID) {
     formData.append('forEmployeeId', values.employee.id);
   }
 
@@ -320,7 +325,11 @@ export function buildCreateLeaveRequestFormData(
   formData.append('startDate', formatLeaveCalendarDateForPayload(values.startDate));
   formData.append('endDate', formatLeaveCalendarDateForPayload(values.endDate));
   formData.append('halfDay', String(values.halfDay));
-  if (values.halfDay && values.halfDaySession != null) {
+  if (values.halfDay && preview) {
+    Object.entries(buildHalfDayConfirmation(preview)).forEach(([field, value]) => {
+      formData.append(field, value);
+    });
+  } else if (values.halfDay && values.halfDaySession != null) {
     formData.append('halfDaySession', String(values.halfDaySession));
   }
   formData.append('reason', values.reason.trim());
@@ -333,6 +342,18 @@ export function buildCreateLeaveRequestFormData(
   }
 
   return formData;
+}
+
+export function buildHalfDayConfirmation(preview: LeaveHalfDayPreview) {
+  return {
+    confirmedDate: preview.date,
+    shiftHalf: preview.shiftHalf,
+    confirmedSchoolTimeZoneId: preview.schoolTimeZoneId,
+    confirmedLeaveStart: preview.leaveStart,
+    confirmedLeaveEnd: preview.leaveEnd,
+    confirmedExpectedWorkStart: preview.expectedWorkStart,
+    confirmedExpectedWorkEnd: preview.expectedWorkEnd,
+  };
 }
 
 export function countLeaveUnits(

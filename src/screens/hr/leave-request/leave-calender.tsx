@@ -594,8 +594,21 @@ export const LeaveRequestForm = ({
           </Box>
           <InfoRow
             label="Session"
-            value={getLeaveRequestSessionLabel(detail?.halfDay, detail?.halfDaySession)}
+            value={
+              detail?.shiftHalf === 'first' ? 'First half'
+                : detail?.shiftHalf === 'second' ? 'Second half'
+                  : getLeaveRequestSessionLabel(detail?.halfDay, detail?.halfDaySession)
+            }
           />
+          {detail?.approvedLeaveStart && detail?.approvedLeaveEnd && (
+            <InfoRow
+              label="Approved leave hours"
+              value={`${detail.approvedLeaveStart} to ${detail.approvedLeaveEnd} (${detail.approvedSchoolTimeZoneId})`}
+            />
+          )}
+          {detail?.approvedExpectedWorkStart && detail?.approvedExpectedWorkEnd && (
+            <InfoRow label="Expected work hours" value={`${detail.approvedExpectedWorkStart} to ${detail.approvedExpectedWorkEnd}`} />
+          )}
         </Stack>
       </Box>
 

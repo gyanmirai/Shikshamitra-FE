@@ -13,9 +13,10 @@ import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
-import { hrPaths } from 'src/constants/hr-menus';
 import { useBoolean } from 'src/hooks/use-boolean';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { hasGrantedPermission } from 'src/utils/permissions';
+import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { useMemo, useState, useEffect, useCallback } from 'react';
@@ -32,6 +33,7 @@ import {
 import {
   Box,
   Card,
+  Alert,
   Button,
   MenuItem,
   MenuList,
@@ -41,13 +43,15 @@ import {
 } from '@mui/material';
 import {
   useGetLeaveRequestsQuery,
+  useGetLeaveRequestByIdQuery,
   useRejectLeaveRequestMutation,
   useApproveLeaveRequestMutation,
+  useGetLeaveApprovalHalfDayPreviewQuery,
 } from 'src/redux/hr/leaveApi';
 
 import { LeaveRequestForm } from './leave-calender';
 import { leaveRemarksSchema } from './leave-decision-validation';
-import { formatLeaveCalendarDateForDisplay } from './leave-request.utils';
+import { parseApiProblemDetail, buildHalfDayConfirmation, formatLeaveCalendarDateForDisplay } from './leave-request.utils';
 import {
   getLeaveStatusColor,
   getLeaveStatusLabel,
@@ -62,7 +66,8 @@ type LeaveApprovalsProps = {
 const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const skipLeaveRequests = !currentYear?.id;
-  const { employee } = useSelector((state: RootState) => state.auth);
+  const { employee, permissions } = useSelector((state: RootState) => state.auth);
+  const canActOnShiftLeave = hasGrantedPermission(permissions, `${hrPermissions.leaveManagement.leaveCenter}.Add`);
   const { byId: organizationById } = useAcademicOrganizationOptions(currentYear?.id);
   const [date, setDate] = useState<Dayjs | null>(() => {
     const today = dayjs();
@@ -150,7 +155,8 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
       const normalizedStatus = normalizeLeaveStatus(row?.status);
       const isOwnLeave = String(row?.employeeId ?? '') === String(employee?.id ?? '');
       const canAct =
-        !isOwnLeave && (normalizedStatus === 'PENDING' || normalizedStatus === 'REVIEWED');
+        !isOwnLeave && (normalizedStatus === 'PENDING' || normalizedStatus === 'REVIEWED') &&
+        (!(row.shiftHalf || row.approvedSchoolTimeZoneId) || canActOnShiftLeave);
 
       return (
         <MenuList>
@@ -174,7 +180,7 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
               sx={{ color: 'success.main' }}
             >
               <Iconify icon="mdi:approve" sx={{ height: '16px', width: '16px' }} />
-              Approve
+              {row?.shiftHalf ? 'Review shift hours' : 'Approve'}
             </MenuItem>
           )}
           {canAct && (
@@ -193,7 +199,7 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
         </MenuList>
       );
     },
-    [employee?.id, viewDialog, approveOrRejectConfirmation]
+    [employee?.id, viewDialog, approveOrRejectConfirmation, canActOnShiftLeave]
   );
 
   const tableData = useMemo(() => {
@@ -213,6 +219,8 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
           '-',
         description: item.description,
         remarks: item.remarks,
+        shiftHalf: item.shiftHalf,
+        approvedSchoolTimeZoneId: item.approvedSchoolTimeZoneId,
         status: getLeaveStatusFilterValue(item.status),
       })) || [];
 
@@ -482,6 +490,25 @@ export const ApproveRejectForm = ({
     type: 'mutation',
     currentQueryAndMutation: useRejectLeaveRequestMutation,
   });
+  const isApproval = editData.type === EmployeeLeaveStatusType.Approved;
+  const requiresShiftAuthorization = Boolean(editData.shiftHalf || editData.approvedSchoolTimeZoneId);
+  const requiresShiftConfirmation = isApproval && requiresShiftAuthorization;
+  const detailQuery = useGetLeaveRequestByIdQuery(
+    { id: editData.id },
+    { skip: !requiresShiftAuthorization, refetchOnMountOrArgChange: true }
+  );
+  const detail = detailQuery.currentData;
+  const canReviewShift = detail?.canApprove === true && detail?.shiftRelativeHalfDayWritesEnabled === true;
+  const previewQuery = useGetLeaveApprovalHalfDayPreviewQuery(editData.id, {
+    skip: !requiresShiftConfirmation || !canReviewShift,
+    refetchOnMountOrArgChange: true,
+  });
+  const preview = previewQuery.currentData;
+  const authorizationBlocked = requiresShiftAuthorization &&
+    (detailQuery.isFetching || detailQuery.isError || detail?.canApprove !== true);
+  const approvalBlocked = requiresShiftConfirmation &&
+    (!canReviewShift || detailQuery.isFetching || detailQuery.isError || !preview ||
+      previewQuery.isFetching || previewQuery.isError);
 
   const { values, handleChange, errors, touched, handleSubmit } = useFormik({
     initialValues: {
@@ -492,11 +519,14 @@ export const ApproveRejectForm = ({
     }),
     onSubmit: async (formikValues) => {
       try {
-        if (editData.type === EmployeeLeaveStatusType.Approved) {
+        if (authorizationBlocked) return;
+        if (isApproval) {
+          if (approvalBlocked) return;
           await approveLeaveRequest({
             id: editData?.id,
             body: {
               remarks: formikValues.rejectionReason.trim(),
+              ...(requiresShiftConfirmation && preview ? buildHalfDayConfirmation(preview) : {}),
             },
           }).unwrap();
         } else if (editData.type === EmployeeLeaveStatusType.Rejected) {
@@ -509,7 +539,9 @@ export const ApproveRejectForm = ({
         }
         handleClose(null, true);
       } catch (error) {
-        console.error(error);
+        if (requiresShiftConfirmation && parseApiProblemDetail(error).errorCode === 'HR:Leave:HalfDayPreviewStale') {
+          await previewQuery.refetch();
+        }
       }
     },
   });
@@ -517,6 +549,25 @@ export const ApproveRejectForm = ({
   return (
     <>
       <DialogScrollContent>
+        {requiresShiftAuthorization && !isApproval && authorizationBlocked && (
+          <Alert severity="warning">Rejection is unavailable for this request.</Alert>
+        )}
+        {requiresShiftConfirmation && (
+          detailQuery.isFetching || previewQuery.isFetching ? (
+            <Typography role="status" variant="body2">Loading shift hours…</Typography>
+          ) : detailQuery.isError || !canReviewShift ? (
+            <Alert severity="warning">Approval is unavailable for this request.</Alert>
+          ) : previewQuery.isError || !preview ? (
+            <Alert severity="warning" action={<Button onClick={() => previewQuery.refetch()}>Retry</Button>}>
+              Shift hours are unavailable for this date.
+            </Alert>
+          ) : (
+            <Typography variant="body2" aria-live="polite">
+              Leave {preview.leaveStart} to {preview.leaveEnd}. Expected work {preview.expectedWorkStart} to {preview.expectedWorkEnd}
+              {' '}({preview.schoolTimeZoneId}).
+            </Typography>
+          )
+        )}
         <TextField
           fullWidth
           multiline
@@ -542,6 +593,7 @@ export const ApproveRejectForm = ({
         <LoadingButton
           variant="contained"
           loading={isApproveLeaveRequestLoading || isRejectLeaveRequestLoading}
+          disabled={authorizationBlocked || approvalBlocked}
           onClick={(e: any) => handleSubmit(e)}
           size="small"
           startIcon={

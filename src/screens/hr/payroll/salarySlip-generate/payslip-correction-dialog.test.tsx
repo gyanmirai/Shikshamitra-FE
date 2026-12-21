@@ -84,6 +84,37 @@ describe('payroll correction controls', () => {
   });
   afterEach(cleanup);
 
+  it('submits a protected restore and keeps the approval-only date read-only', async () => {
+    const correction: PayslipCorrection = {
+      ...draft,
+      attendanceEvidenceVersion: 2,
+      attendance: [
+        { date: '2026-10-01', status: 0, recordPresent: true, timeIn: null, timeOut: null,
+          requiresExplicitPunchEdit: true, canRestoreOriginalPunches: true },
+        { date: '2026-10-02', status: 2, recordPresent: false, timeIn: null, timeOut: null,
+          hasApprovedHalfDay: true, attendanceReadOnly: true },
+      ],
+    };
+    state.records = [correction];
+    state.calculate.mockReturnValue({
+      unwrap: () => Promise.resolve({ ...correction, status: 'CALCULATED', candidate }),
+    });
+    renderDialog();
+    expect(await screen.findByRole('combobox', { name: '02 Oct' })).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Time in' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Restore original punch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Recalculate' }));
+    await waitFor(() => expect(state.calculate).toHaveBeenCalledExactlyOnceWith({
+      id: correction.id, concurrencyStamp: correction.concurrencyStamp,
+      attendanceEdits: [
+        { date: '2026-10-01', status: 0, recordPresent: true,
+          inPunchEdit: { operation: 'restoreOriginal' }, outPunchEdit: { operation: 'keep' } },
+        { date: '2026-10-02', status: null, recordPresent: false,
+          inPunchEdit: { operation: 'keep' }, outPunchEdit: { operation: 'keep' } },
+      ],
+    }));
+  });
+
   it('uses the payroll issue labels and omits routine comparison information', async () => {
     state.records = [
       {

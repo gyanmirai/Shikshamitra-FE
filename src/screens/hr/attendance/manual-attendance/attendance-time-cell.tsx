@@ -8,7 +8,7 @@ import { Stack, Typography, IconButton } from '@mui/material';
 import { TimePicker, renderTimeViewClock } from '@mui/x-date-pickers';
 import {
   toAttendanceTableTimeValue,
-  MANUAL_ATTENDANCE_UI_STATUS as STATUS,
+  canEditManualAttendanceRow,
 } from 'src/screens/hr/attendance/manual-attendance/status-mapper';
 
 import { type AttendanceStatusRow } from './attendance-status-controls';
@@ -17,6 +17,7 @@ export type EditingCell = {
   rowId: string;
   field: 'timeIn' | 'timeOut';
   value: Dayjs | null;
+  changed?: boolean;
 } | null;
 
 export function AttendanceTimeCell({
@@ -42,7 +43,7 @@ export function AttendanceTimeCell({
     return <Typography variant="body2">-</Typography>;
   }
 
-  const displayTime = toAttendanceTableTimeValue(value);
+  const displayTime = row.requiresExplicitPunchEdit ? value : toAttendanceTableTimeValue(value);
   const isEditing = editingCell?.rowId === row.id && editingCell?.field === field;
   if (isEditing) {
     return (
@@ -50,8 +51,9 @@ export function AttendanceTimeCell({
         <TimePicker
           value={editingCell.value}
           disabled={!canMutateCurrentDay}
-          onChange={(newVal) => setEditingCell((prev) => prev && { ...prev, value: newVal })}
-          format="HH:mm"
+          onChange={(newVal) => setEditingCell((prev) => prev && { ...prev, value: newVal, changed: true })}
+          format={row.requiresExplicitPunchEdit ? 'HH:mm:ss' : 'HH:mm'}
+          views={row.requiresExplicitPunchEdit ? ['hours', 'minutes', 'seconds'] : ['hours', 'minutes']}
           ampm={false}
           slotProps={{
             textField: {
@@ -83,10 +85,13 @@ export function AttendanceTimeCell({
             disabled={!canMutateCurrentDay}
             onClick={() => {
               if (!canMutateCurrentDay) return;
-              const formatted = editingCell.value?.isValid()
-                ? editingCell.value.format('HH:mm')
-                : null;
-              updateRow(row.id, { [field]: formatted });
+              if (!row.requiresExplicitPunchEdit || editingCell.changed) {
+                if (editingCell.value && !editingCell.value.isValid()) return;
+                const formatted = editingCell.value?.format(
+                  row.requiresExplicitPunchEdit ? 'HH:mm:ss' : 'HH:mm'
+                ) ?? '';
+                updateRow(row.id, { [field]: formatted });
+              }
               setEditingCell(null);
             }}
             sx={{ p: 0.4 }}
@@ -121,7 +126,7 @@ export function AttendanceTimeCell({
       }}
     >
       <Typography variant="body2">{displayTime || '\u2014'}</Typography>
-      {!statusReadOnly && !row.isApprovedLeave && row.status !== STATUS.OnLeave && (
+      {!statusReadOnly && canMutateCurrentDay && canEditManualAttendanceRow(row) && (
         <CustomTooltip
           title={`Edit ${field === 'timeIn' ? 'In-Time' : 'Out-Time'}`}
           arrow

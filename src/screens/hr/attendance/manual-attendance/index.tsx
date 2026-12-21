@@ -32,7 +32,9 @@ import {
   useUnlockDayAttendanceMutation,
 } from 'src/redux/hr/attendanceApi';
 import {
+  canEditManualAttendanceRow,
   restoreManualAttendanceRows,
+  reapplyManualAttendanceDraft,
   getDirtyManualAttendanceRows,
   canMutateManualAttendanceDay,
   applyManualAttendanceRowStatus,
@@ -80,6 +82,8 @@ const ManualAttendanceScreen = () => {
   const [editingCell, setEditingCell] = useState<EditingCell>(null);
 
   const originalDataRef = useRef<any[]>([]);
+  const draftRefreshRef = useRef(false);
+  const appliedDraftRefreshRef = useRef<unknown>(null);
   const hasMountedRef = useRef(false);
   const previousAcademicYearRangeRef = useRef<string | null>(null);
   const [pendingDate, setPendingDate] = useState<Dayjs | null>(null);
@@ -180,6 +184,7 @@ const ManualAttendanceScreen = () => {
   const clearDaySpecificState = useCallback(() => {
     setEmployeeData([]);
     originalDataRef.current = [];
+    appliedDraftRefreshRef.current = null;
     setEditingCell(null);
     setIsLocked(false);
   }, []);
@@ -195,6 +200,7 @@ const ManualAttendanceScreen = () => {
   );
 
   useEffect(() => {
+    if (draftRefreshRef.current || dayAttendanceData === appliedDraftRefreshRef.current) return;
     if (isError || dayAttendanceData === undefined) {
       clearDaySpecificState();
       return;
@@ -243,7 +249,7 @@ const ManualAttendanceScreen = () => {
   const updateRow = React.useCallback((id: string, patch: any) => {
     setEmployeeData((prev) =>
       prev.map((emp) =>
-        emp.id === id && !emp.isApprovedLeave && emp.status !== STATUS.OnLeave
+        emp.id === id && canEditManualAttendanceRow(emp)
           ? { ...emp, ...patch }
           : emp
       )
@@ -321,6 +327,12 @@ const ManualAttendanceScreen = () => {
     }
 
     if (timeIssuesByStaff.size > 0) {
+      if (Array.from(timeIssuesByStaff.values()).some((issue) => issue.missingAttendanceStatus)) {
+        shikshaMitraToast.error({
+          message: 'Check the Errors column and choose an attendance status for the edited punches.',
+        });
+        return false;
+      }
       const hasShiftIssue = Array.from(timeIssuesByStaff.values()).some(
         (issue) => issue.missingShiftTime || issue.invalidShiftTime
       );
@@ -337,6 +349,20 @@ const ManualAttendanceScreen = () => {
       rows: dirtyRows,
       reload: () => refetchDayAttendance().unwrap(),
       apply: syncRowsFromDayResponse,
+      refreshDraft: async () => {
+        const originals = originalDataRef.current;
+        draftRefreshRef.current = true;
+        try {
+          const refreshed = await refetchDayAttendance().unwrap();
+          appliedDraftRefreshRef.current = refreshed;
+          const updated = mapManualAttendanceDayResponseToRows(refreshed);
+          setEmployeeData(reapplyManualAttendanceDraft(updated, changedRows, originals));
+          originalDataRef.current = updated;
+          setIsLocked(refreshed.isDayLocked);
+        } finally {
+          draftRefreshRef.current = false;
+        }
+      },
     });
   };
 
@@ -444,7 +470,7 @@ const ManualAttendanceScreen = () => {
           },
         },
         render: (val: any, row: any) =>
-          row.status === STATUS.Absent ? (
+          row.status === STATUS.Absent || row.hasSavedAttendance ? (
             <TextField
               size="small"
               fullWidth
@@ -454,7 +480,7 @@ const ManualAttendanceScreen = () => {
                 isHoliday ||
                 isFutureDate ||
                 isOutsideAcademicYear ||
-                row.isApprovedLeave
+                !canEditManualAttendanceRow(row)
               }
               value={val || ''}
               onChange={(e) => updateRow(row.id, { remarks: e.target.value })}
@@ -499,7 +525,8 @@ const ManualAttendanceScreen = () => {
           if (!timeIssue) return savedErrors ?? '-';
 
           let message = 'Enter both attendance times.';
-          if (timeIssue.missingShiftTime) message = 'No work shift for this date.';
+          if (timeIssue.missingAttendanceStatus) message = 'Choose an attendance status before saving punches.';
+          else if (timeIssue.missingShiftTime) message = 'No work shift for this date.';
           else if (timeIssue.invalidShiftTime) message = 'Check the assigned shift hours.';
 
           return (

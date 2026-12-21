@@ -132,6 +132,10 @@ Organization changes clear staff selection. Staff pagination and filtering retai
 
 ## Leave Center balance and history
 
+When shift-relative half days are enabled, choose First half or Second half once and review the displayed leave and work hours.
+If the shift or time zone changes before confirmation, reload the displayed hours and confirm the updated choice.
+Approved hours remain visible in the request even if the employee's shift changes later.
+
 My Balance uses compact leave-type cards with the shared section header, contextual help, balance status, entitlement-usage bar, and grouped used/pending days.
 Finite leave cards reveal accrued days through Balance details; unlimited types explain their unbounded tracking in the same disclosure.
 Apply Leave and the active panel actions share the contained tab row, with actions wrapping below the tabs on narrow screens.
@@ -667,6 +671,10 @@ Saving, archiving, assigning, and changing defaults still use impact previews, c
 Attendance templates use Staff Code and Staff Name; imports accept Employee aliases, including mixed aliases for different fields, and reject duplicate aliases for one field.
 
 ## Payslip completion requirements
+
+Version 2 correction displays the frozen school-local time on dates with accepted punch evidence.
+Use Restore original punch on an eligible side to restore that side from the first issued document and leave the other side available for an independent edit.
+Approval-only dates remain visible as read-only attendance.
 
 Before issuance, monthly and employee-profile payslip views explain whether payroll needs preparation, review, locking or document investigation instead of requesting an unavailable official summary.
 The availability notice periodically rechecks the selected employee and month and reloads document metadata when issuance becomes available.

@@ -6,7 +6,6 @@ import { Iconify } from 'src/components/iconify';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { Stack, Checkbox, IconButton, Typography } from '@mui/material';
 
-import { AttendanceRegisterDays } from './AttendanceRegisterDays';
 import { selectionState, updateSelection, getEditableDayIds } from './register-selection';
 import {
   getDayIdentifier,
@@ -19,7 +18,11 @@ type RegisterColumnOptions = {
   selectableDayRows: AttendanceRegisterRow[];
   selectedIdSet: Set<string>;
   setSelectedIds: React.Dispatch<React.SetStateAction<string[]>>;
-  openEdit: (row: AttendanceRegisterRow) => void;
+  getLoadedDays: (row: GroupedAttendanceRegisterRow) => AttendanceRegisterRow[];
+  renderExpandedDays: (
+    row: GroupedAttendanceRegisterRow,
+    toggleDaySelection: (id: string, checked: boolean) => void
+  ) => React.ReactNode;
   openBulk: (rows: AttendanceRegisterRow[]) => void;
 };
 export function registerColumns({
@@ -27,7 +30,8 @@ export function registerColumns({
   selectableDayRows,
   selectedIdSet,
   setSelectedIds,
-  openEdit,
+  getLoadedDays,
+  renderExpandedDays,
   openBulk,
 }: RegisterColumnOptions): IColumn[] {
   const toggleSelection = (ids: string[], checked: boolean) =>
@@ -70,7 +74,8 @@ export function registerColumns({
       },
 
       render: (_value, row) => {
-        const ids = getEditableDayIds(row as GroupedAttendanceRegisterRow);
+        const group = row as GroupedAttendanceRegisterRow;
+        const ids = getEditableDayIds(group, getLoadedDays(group));
         return (
           <Checkbox
             size="small"
@@ -106,15 +111,8 @@ export function registerColumns({
           </Stack>
         );
       },
-      children: (row) => (
-        <AttendanceRegisterDays
-          group={row as GroupedAttendanceRegisterRow}
-          canEditRows={canEditRows}
-          selectedIdSet={selectedIdSet}
-          toggleDaySelection={toggleDaySelection}
-          openEdit={openEdit}
-        />
-      ),
+      children: (row) =>
+        renderExpandedDays(row as GroupedAttendanceRegisterRow, toggleDaySelection),
     },
     {
       id: 'present',
@@ -254,14 +252,22 @@ export function registerColumns({
       },
       render: (_value, data) => {
         const row = data as GroupedAttendanceRegisterRow;
+        const days = getLoadedDays(row);
         return (
-          <CustomTooltip title="Bulk adjust editable days for this staff member" arrow>
+          <CustomTooltip
+            title={
+              days.length
+                ? 'Bulk adjust editable days for this staff member'
+                : 'Expand staff to load attendance days'
+            }
+            arrow
+          >
             <span>
               <IconButton
                 size="small"
                 aria-label={`Adjust attendance for ${row.employeeName || 'staff member'}`}
-                disabled={!canEditRows || getEditableDayIds(row).length === 0}
-                onClick={() => openBulk((row.days || []).filter((day) => day.canEdit))}
+                disabled={!canEditRows || getEditableDayIds(row, days).length === 0}
+                onClick={() => openBulk(days.filter((day) => day.canEdit))}
               >
                 <Iconify icon="solar:pen-2-bold" width={18} />
               </IconButton>

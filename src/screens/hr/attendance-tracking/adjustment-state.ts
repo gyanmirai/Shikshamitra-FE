@@ -1,4 +1,7 @@
 import { safeHrText } from '../recovery/hr-failure';
+import { toWireTime, toTimeValue, toEditableStatus, editableStatusMeta } from './attendance-register-model';
+
+import type { PunchOperation, AttendanceRegisterRow } from './attendance-register-model';
 
 export type AttendanceDraft = {
   status: string;
@@ -6,6 +9,8 @@ export type AttendanceDraft = {
   outTime: string;
   remarks: string;
   reason: string;
+  inPunchOperation?: PunchOperation;
+  outPunchOperation?: PunchOperation;
 };
 
 export type AttendanceDraftErrors = {
@@ -18,10 +23,33 @@ export type AttendanceDraftErrors = {
 type AttendanceCaptureRow = {
   captureMode?: 'manual_status' | 'manual_with_time' | 'integrated';
   canEdit: boolean;
+  requiresExplicitPunchEdit?: boolean;
 };
 
 export const usesAttendanceAdjustmentTimes = (rows: AttendanceCaptureRow[]) =>
   rows.some((row) => row.canEdit && row.captureMode !== 'manual_status');
+
+export const usesExplicitAttendanceAdjustments = (draft: AttendanceDraft, rows: AttendanceCaptureRow[]) =>
+  Boolean(draft.inPunchOperation || draft.outPunchOperation || rows.some((row) => row.canEdit && row.requiresExplicitPunchEdit));
+
+export const isUnresolvedLegacyHalfDayAdjustment = (row?: AttendanceRegisterRow | null) =>
+  Boolean(row?.canEdit && row.attendanceId && row.timing?.reason === 'legacyHalfDayUnresolved');
+
+export const adjustmentInTime = (row: AttendanceRegisterRow) => row.timing?.schoolLocalTimeIn ?? toTimeValue(row.inTime);
+export const adjustmentOutTime = (row: AttendanceRegisterRow) => row.timing?.schoolLocalTimeOut ?? toTimeValue(row.outTime);
+
+export const preservesAttendanceAdjustmentPunches = (
+  draft: AttendanceDraft, row: AttendanceRegisterRow, isBulk = false
+) => {
+  if (row.captureMode === 'manual_status') return true;
+  if (usesExplicitAttendanceAdjustments(draft, [row])) {
+    return (draft.inPunchOperation ?? 'keep') === 'keep' && (draft.outPunchOperation ?? 'keep') === 'keep';
+  }
+
+  if (isBulk) return !draft.inTime && !draft.outTime;
+
+  return draft.inTime === adjustmentInTime(row) && draft.outTime === adjustmentOutTime(row);
+};
 
 export const getAttendanceAdjustmentTimes = (
   draft: AttendanceDraft,
@@ -32,6 +60,8 @@ export const getAttendanceAdjustmentTimes = (
     : { inTime: '', outTime: '' };
 
 const isClockTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+const isExactPunchTime = (value: string) =>
+  /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?$/.test(value);
 
 export const validateAttendanceDraft = (
   draft: AttendanceDraft,
@@ -41,6 +71,13 @@ export const validateAttendanceDraft = (
   if (draft.remarks.length > 500) errors.remarks = 'Keep remarks to 500 characters or fewer.';
   if (draft.reason.length > 500) errors.reason = 'Keep the reason to 500 characters or fewer.';
   if (!usesAttendanceAdjustmentTimes(rows)) return errors;
+  if (usesExplicitAttendanceAdjustments(draft, rows)) {
+    if (draft.inPunchOperation === 'replace' && !isExactPunchTime(draft.inTime.trim()))
+      errors.inTime = 'Enter a valid school-local clock time.';
+    if (draft.outPunchOperation === 'replace' && !isExactPunchTime(draft.outTime.trim()))
+      errors.outTime = 'Enter a valid school-local clock time.';
+    return errors;
+  }
 
   const inTime = draft.inTime.trim();
   const outTime = draft.outTime.trim();
@@ -66,7 +103,7 @@ export const validateAttendanceDraft = (
   return errors;
 };
 
-type AttendanceAdjustmentResult = {
+export type AttendanceAdjustmentResult = {
   updatedCount?: number;
   skippedCount?: number;
   rows?: {
@@ -75,8 +112,16 @@ type AttendanceAdjustmentResult = {
     attendanceDate?: string | null;
     updated?: boolean;
     reason?: string | null;
+    reasonCode?: string | null;
   }[];
 };
+
+const isEditorRefreshRequired = (reasonCode?: string | null) =>
+  reasonCode === 'attendanceEditorRefreshRequired' ||
+  reasonCode === 'HR:Attendance:AttendanceRegisterEditorRefreshRequired';
+
+export const needsAttendanceAdjustmentRefresh = (result?: AttendanceAdjustmentResult | null) =>
+  result?.rows?.some((row) => row.updated === false && isEditorRefreshRequired(row.reasonCode)) === true;
 
 export const getSingleAttendanceAdjustmentFailure = (
   result?: AttendanceAdjustmentResult | null
@@ -97,28 +142,76 @@ type AttendanceAdjustmentTarget = {
   employeeCode?: string;
 };
 
+type BulkAdjustmentKind = 'remarksOnly' | 'statusOnly' | 'timed' | 'legacyStatusOnly' | 'legacyTimed';
+
+export const buildBulkAttendanceAdjustmentBatches = (draft: AttendanceDraft, rows: AttendanceRegisterRow[]) => {
+  const explicit = usesExplicitAttendanceAdjustments(draft, rows);
+  const inOperation = draft.inPunchOperation ?? 'keep';
+  const outOperation = draft.outPunchOperation ?? 'keep';
+  const partitions = new Map<BulkAdjustmentKind, AttendanceRegisterRow[]>();
+  rows.forEach((row) => {
+    const statusOnly = row.captureMode === 'manual_status';
+    const statusUnchanged = row.isMarked && toEditableStatus(row.status) === draft.status;
+    const remarksOnly = statusUnchanged && preservesAttendanceAdjustmentPunches(draft, row, true);
+    let kind: BulkAdjustmentKind;
+    if (remarksOnly) kind = 'remarksOnly';
+    else if (statusOnly) kind = explicit ? 'statusOnly' : 'legacyStatusOnly';
+    else kind = explicit ? 'timed' : 'legacyTimed';
+    const partition = partitions.get(kind);
+    if (partition) partition.push(row);
+    else partitions.set(kind, [row]);
+  });
+
+  const statusWire = editableStatusMeta(toEditableStatus(draft.status)).wire;
+  const punchEdit = (operation: PunchOperation, time: string) => ({
+    operation, ...(operation === 'replace' && { value: time.trim() }),
+  });
+  return Array.from(partitions, ([kind, targets]) => {
+    const explicitIn = kind === 'remarksOnly' ? 'keep' : kind === 'statusOnly' ? 'clear' : inOperation;
+    const explicitOut = kind === 'remarksOnly' ? 'keep' : kind === 'statusOnly' ? 'clear' : outOperation;
+    return {
+      targets,
+      payload: {
+        attendanceIds: targets.flatMap((row) => row.attendanceId ? [row.attendanceId] : []),
+        employeeDates: targets.filter((row) => !row.attendanceId)
+          .map(({ employeeId, attendanceDate }) => ({ employeeId, attendanceDate })),
+        ...((kind === 'legacyStatusOnly' || kind === 'legacyTimed') ? {
+          inTime: kind === 'legacyTimed' ? toWireTime(draft.inTime) : null,
+          outTime: kind === 'legacyTimed' ? toWireTime(draft.outTime) : null,
+        } : {
+          inPunchEdit: punchEdit(explicitIn, draft.inTime),
+          outPunchEdit: punchEdit(explicitOut, draft.outTime),
+        }),
+        ...(kind !== 'remarksOnly' && { statusWire }),
+        remarks: draft.remarks,
+        reason: draft.reason,
+      },
+    };
+  });
+};
+
 export const reconcileBulkAttendanceAdjustment = <TRow extends AttendanceAdjustmentTarget>(
-  submittedRows: TRow[],
-  result?: AttendanceAdjustmentResult | null
+  batches: { targets: TRow[]; result?: AttendanceAdjustmentResult | null }[]
 ) => {
-  const outcomes = submittedRows.map((target) => {
-    const matches = (result?.rows ?? []).filter((row) =>
-      target.attendanceId
-        ? row.attendanceId === target.attendanceId
-        : row.employeeId === target.employeeId && row.attendanceDate === target.attendanceDate
-    );
-    const response = matches.length === 1 ? matches[0] : undefined;
-    return { target, response };
+  let retryBlocked = batches.length === 0;
+  const outcomes = batches.flatMap(({ targets, result }) => {
+    const rows = targets.map((target) => {
+      const matches = (result?.rows ?? []).filter((row) =>
+        target.attendanceId
+          ? row.attendanceId === target.attendanceId
+          : row.employeeId === target.employeeId && row.attendanceDate === target.attendanceDate
+      );
+      return { target, response: matches.length === 1 ? matches[0] : undefined };
+    });
+    retryBlocked ||= targets.length === 0 || result?.rows?.length !== targets.length ||
+      result?.updatedCount !== rows.filter(({ response }) => response?.updated === true).length ||
+      result?.skippedCount !== rows.filter(({ response }) => response?.updated === false).length ||
+      rows.some(({ response }) => typeof response?.updated !== 'boolean');
+    return rows;
   });
   const updatedCount = outcomes.filter(({ response }) => response?.updated === true).length;
   const skippedCount = outcomes.filter(({ response }) => response?.updated === false).length;
   const pending = outcomes.filter(({ response }) => response?.updated !== true);
-  const retryBlocked =
-    submittedRows.length === 0 ||
-    updatedCount + skippedCount !== submittedRows.length ||
-    result?.rows?.length !== submittedRows.length ||
-    result?.updatedCount !== updatedCount ||
-    result?.skippedCount !== skippedCount;
   const complete = !retryBlocked && pending.length === 0;
   const details = pending.map(({ target, response }) => {
     const staff = target.employeeName || target.employeeCode || 'Staff';
@@ -128,11 +221,13 @@ export const reconcileBulkAttendanceAdjustment = <TRow extends AttendanceAdjustm
         : "The server did not confirm this row's outcome.";
     return `${staff} (${target.attendanceDate}): ${reason}`;
   });
-  const summary = `Confirmed ${updatedCount} of ${submittedRows.length} update(s); ${skippedCount} skipped.`;
+  const summary = `Confirmed ${updatedCount} of ${outcomes.length} update(s); ${skippedCount} skipped.`;
   return {
     complete,
     updatedCount,
     pendingRows: pending.map(({ target }) => target),
+    refreshRows: pending.filter(({ response }) => isEditorRefreshRequired(response?.reasonCode))
+      .map(({ target }) => target),
     retryBlocked,
     message: complete
       ? null

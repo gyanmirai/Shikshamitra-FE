@@ -2,6 +2,7 @@
 
 import type { Dayjs } from 'dayjs';
 import type { RootState } from 'src/redux/store';
+import type { GetGroupedAttendanceRegisterParams } from 'src/redux/hr/attendanceApi';
 
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
@@ -23,11 +24,6 @@ import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
 import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
 import { useAcademicOrganizationOptions } from 'src/screens/hr/hooks/useAcademicOrganizationOptions';
 import {
-  useAdjustAttendanceRegisterMutation,
-  useGetGroupedAttendanceRegisterQuery,
-  useBulkAdjustAttendanceRegisterMutation,
-} from 'src/redux/hr/attendanceApi';
-import {
   Box,
   Chip,
   Stack,
@@ -41,17 +37,17 @@ import {
   Typography,
   FormControl,
 } from '@mui/material';
+import {
+  useAdjustAttendanceRegisterMutation,
+  useGetGroupedAttendanceRegisterQuery,
+  useBulkAdjustAttendanceRegisterMutation,
+  useLazyGetGroupedAttendanceRegisterQuery,
+} from 'src/redux/hr/attendanceApi';
 
 import { registerColumns } from './register-columns';
 import { isRegisterQueryLocked } from './table-query-guard';
-import { bulkAdjustmentTargets } from './register-selection';
 import { AttendanceAdjustmentDialog } from './AttendanceAdjustmentDialog';
-import {
-  validateAttendanceDraft,
-  getAttendanceAdjustmentTimes,
-  reconcileBulkAttendanceAdjustment,
-  getSingleAttendanceAdjustmentFailure,
-} from './adjustment-state';
+import { AttendanceRegisterExpandedDays } from './AttendanceRegisterExpandedDays';
 import {
   PAYROLL_STATES,
   getDefaultFilters,
@@ -64,7 +60,6 @@ import {
 } from './register-filters';
 import {
   toWireTime,
-  toTimeValue,
   STATUS_OPTIONS,
   getDayIdentifier,
   toEditableStatus,
@@ -74,8 +69,20 @@ import {
   type AttendanceRegisterRow,
   type GroupedAttendanceRegisterRow,
 } from './attendance-register-model';
+import {
+  adjustmentInTime,
+  adjustmentOutTime,
+  validateAttendanceDraft,
+  getAttendanceAdjustmentTimes,
+  needsAttendanceAdjustmentRefresh,
+  reconcileBulkAttendanceAdjustment,
+  isUnresolvedLegacyHalfDayAdjustment,
+  getSingleAttendanceAdjustmentFailure,
+  buildBulkAttendanceAdjustmentBatches,
+  preservesAttendanceAdjustmentPunches,
+} from './adjustment-state';
 
-import type { AttendanceDraftErrors } from './adjustment-state';
+import type { AttendanceDraftErrors, AttendanceAdjustmentResult } from './adjustment-state';
 
 const REGISTER_TABLE_MIN_WIDTH = 1080;
 
@@ -97,7 +104,10 @@ const getEmployeeOptionLabel = (option: any) => {
   return [name, code ? `(${code})` : ''].filter(Boolean).join(' ').trim();
 };
 
-const REGISTER_CACHE_FRESHNESS_SECONDS = 30;
+const attendanceTargetKey = (row: AttendanceRegisterRow) => `${row.employeeId}_${row.attendanceDate}`;
+const refreshedAdjustmentMessage = 'Attendance refreshed. Review the retained draft before saving again.';
+const unavailableAdjustmentMessage = 'The affected attendance could not be refreshed in the current view. Your draft is retained. Check the register filters and current access before trying again.';
+
 const REGISTER_SORT_COLUMNS = ['employeeName', 'present', 'employeeGroup', 'department'];
 const AttendanceTrackingScreen = () => {
   const dashboardParams = useSearchParams();
@@ -132,7 +142,7 @@ const AttendanceTrackingScreen = () => {
   const [editRow, setEditRow] = useState<AttendanceRegisterRow | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkRows, setBulkRows] = useState<AttendanceRegisterRow[] | null>(null);
-  const [bulkRetryBlocked, setBulkRetryBlocked] = useState(false);
+  const [adjustmentRetryBlocked, setAdjustmentRetryBlocked] = useState(false);
   const [isSavingAdjustment, setIsSavingAdjustment] = useState(false);
   const adjustmentInFlight = React.useRef(false);
   const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false);
@@ -217,9 +227,10 @@ const AttendanceTrackingScreen = () => {
   });
   const missingYear = !academicYearId && !isDashboardEmployee;
   const skipRegister = missingYear || changingYear;
+  const summaryParams = useMemo(() => ({ ...queryParams, includeDays: false }), [queryParams]);
   const { active, filtered, nativeSort, tableProps } = useHrTableCriteria({
     table: 'hr-attendance-register',
-    query: queryParams,
+    query: summaryParams,
     page: page - 1,
     size: pageSize,
     resetPage: () => {
@@ -228,13 +239,12 @@ const AttendanceTrackingScreen = () => {
     },
     skip: skipRegister,
     locked: queryLocked,
-    freshnessSeconds: REGISTER_CACHE_FRESHNESS_SECONDS,
     nativeSortColumns: REGISTER_SORT_COLUMNS,
   });
   const registerParams = { ...queryParams, sorting: nativeSort };
-  const registerQuery = useGetGroupedAttendanceRegisterQuery(registerParams, {
+  const registerQuery = useGetGroupedAttendanceRegisterQuery({ ...registerParams, includeDays: false }, {
     skip: skipRegister || active,
-    refetchOnMountOrArgChange: REGISTER_CACHE_FRESHNESS_SECONDS,
+    refetchOnMountOrArgChange: true,
     refetchOnReconnect: true,
   });
   const {
@@ -243,6 +253,7 @@ const AttendanceTrackingScreen = () => {
     isFetching,
     error: tableError,
     refetch: retryTable,
+    fulfilledTimeStamp: pageVersion,
   } = active ? filtered : registerQuery;
   const data = currentData as
     { items: GroupedAttendanceRegisterRow[]; totalCount: number } | undefined;
@@ -263,7 +274,38 @@ const AttendanceTrackingScreen = () => {
     };
     setSelectedEmployeeOption(option);
   }, [rows, filters.employeeId, selectedEmployeeOption?.id]);
-  const allDayRows = useMemo(() => rows.flatMap((row) => row.days || []), [rows]);
+  const [fetchEmployeeDays] = useLazyGetGroupedAttendanceRegisterQuery();
+  const detailScope = JSON.stringify(queryParams);
+  const [loadedDetails, setLoadedDetails] = useState<{
+    scope: string;
+    pageVersion?: number;
+    days: Record<string, AttendanceRegisterRow[]>;
+  }>({ scope: '', days: {} });
+  const getEmployeeDayParams = (employeeId: string): GetGroupedAttendanceRegisterParams => ({
+    ...queryParams,
+    employeeId,
+    skipCount: 0,
+    maxResultCount: 1,
+    includeDays: true,
+  });
+  const rememberDays = useCallback((employeeId: string, days: AttendanceRegisterRow[]) => {
+    setLoadedDetails((previous) => ({
+      scope: detailScope,
+      pageVersion,
+      days: {
+        ...(previous.scope === detailScope && previous.pageVersion === pageVersion ? previous.days : {}),
+        [employeeId]: days,
+      },
+    }));
+  }, [detailScope, pageVersion]);
+  const allDayRows = useMemo(
+    () => rows.flatMap((row) =>
+      (loadedDetails.scope === detailScope && loadedDetails.pageVersion === pageVersion ? loadedDetails.days[row.employeeId] : undefined) ?? row.days ?? []
+    ),
+    [detailScope, loadedDetails, pageVersion, rows]
+  );
+  const getLoadedDays = (group: GroupedAttendanceRegisterRow) =>
+    (loadedDetails.scope === detailScope && loadedDetails.pageVersion === pageVersion ? loadedDetails.days[group.employeeId] : undefined) ?? group.days ?? [];
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
   const selectableDayRows = useMemo(() => allDayRows.filter((row) => row.canEdit), [allDayRows]);
@@ -275,11 +317,9 @@ const AttendanceTrackingScreen = () => {
     [allDayRows, selectedIdSet]
   );
   const bulkTargetRows = bulkRows ?? selectedRows;
+  const editableBulkRows = bulkTargetRows.filter((row) => row.canEdit);
+  const blockedSelectedCount = bulkTargetRows.length - editableBulkRows.length;
 
-  const { blockedSelectedCount, editableSelectedIds, editableSelectedEmployeeDates } = useMemo(
-    () => bulkAdjustmentTargets(bulkTargetRows),
-    [bulkTargetRows]
-  );
   const resetPaging = () => {
     setPage(1);
     setSelectedIds([]);
@@ -373,8 +413,8 @@ const AttendanceTrackingScreen = () => {
     setAdjustmentError(null);
     setDraft({
       status: toEditableStatus(row.status),
-      inTime: toTimeValue(row.inTime),
-      outTime: toTimeValue(row.outTime),
+      inTime: adjustmentInTime(row),
+      outTime: adjustmentOutTime(row),
       remarks: row.remarks || '',
       reason: '',
     });
@@ -384,36 +424,76 @@ const AttendanceTrackingScreen = () => {
     setEditRow(null);
     setBulkOpen(false);
     setBulkRows(null);
-    setBulkRetryBlocked(false);
+    setAdjustmentRetryBlocked(false);
     setDraftErrors({});
     setAdjustmentError(null);
   };
 
   const adjustmentRows = editRow ? [editRow] : bulkTargetRows;
   const savingAdjustment = isSavingAdjustment || isAdjusting || isBulkAdjusting;
+  const remarksOnlyAdjustment = isUnresolvedLegacyHalfDayAdjustment(editRow);
+  const singleMetadataOnly = remarksOnlyAdjustment || Boolean(editRow?.isMarked &&
+    draft.status === toEditableStatus(editRow.status) && preservesAttendanceAdjustmentPunches(draft, editRow));
 
   const adjustmentTimes = getAttendanceAdjustmentTimes(draft, adjustmentRows);
+  const explicitEdits = singleMetadataOnly || adjustmentRows.some((row) => row.requiresExplicitPunchEdit);
 
-  const buildAdjustmentPayload = (row?: AttendanceRegisterRow) => ({
-    ...(row
-      ? row.attendanceId
-        ? { attendanceId: row.attendanceId }
-        : { employeeId: row.employeeId, attendanceDate: row.attendanceDate }
-      : {
-          attendanceIds: editableSelectedIds,
-          employeeDates: editableSelectedEmployeeDates,
-        }),
-    statusWire: editableStatusMeta(draft.status).wire,
-    inTime: toWireTime(adjustmentTimes.inTime),
-    outTime: toWireTime(adjustmentTimes.outTime),
+  const refreshAdjustmentTargets = async () => {
+    try {
+      if (rows.some((group) => group.days?.length)) {
+        const refreshed = await retryTable().unwrap() as { items: GroupedAttendanceRegisterRow[] };
+        return new Map(refreshed.items.flatMap((group) => group.days)
+          .map((row) => [attendanceTargetKey(row), row]));
+      }
+
+      const refreshed = new Map<string, AttendanceRegisterRow>();
+      const refreshedPage = await retryTable().unwrap() as { items: GroupedAttendanceRegisterRow[] };
+      const visibleEmployees = new Set(refreshedPage.items.map((group) => group.employeeId));
+      const employees = [...new Set(adjustmentRows.map((row) => row.employeeId))]
+        .filter((employeeId) => visibleEmployees.has(employeeId));
+      await employees.reduce(async (previous, employeeId) => {
+        await previous;
+        const result = await fetchEmployeeDays(getEmployeeDayParams(employeeId)).unwrap() as {
+          items: GroupedAttendanceRegisterRow[];
+        };
+        const days = result.items.find((group) => group.employeeId === employeeId)?.days ?? [];
+        rememberDays(employeeId, days);
+        days.forEach((day) => refreshed.set(attendanceTargetKey(day), day));
+      }, Promise.resolve());
+      return refreshed;
+    } catch {
+      return null;
+    }
+  };
+
+  const buildAdjustmentPayload = (row: AttendanceRegisterRow) => {
+    const keepStatus = row.isMarked && draft.status === toEditableStatus(row.status);
+    const statusOnly = row.captureMode === 'manual_status';
+    const clearStatusOnlyPunches = statusOnly && !keepStatus;
+    const inOperation = singleMetadataOnly ? 'keep' : clearStatusOnlyPunches ? 'clear' : draft.inPunchOperation ?? 'keep';
+    const outOperation = singleMetadataOnly ? 'keep' : clearStatusOnlyPunches ? 'clear' : draft.outPunchOperation ?? 'keep';
+    const keepOnly = inOperation === 'keep' && outOperation === 'keep';
+    return ({
+    ...(row.attendanceId
+      ? { attendanceId: row.attendanceId }
+      : { employeeId: row.employeeId, attendanceDate: row.attendanceDate }),
+    ...(!singleMetadataOnly && (!explicitEdits || !keepStatus || !keepOnly) ? { statusWire: editableStatusMeta(draft.status).wire } : {}),
+    ...(explicitEdits ? {
+      inPunchEdit: { operation: inOperation, ...(inOperation === 'replace' && { value: draft.inTime.trim() }) },
+      outPunchEdit: { operation: outOperation, ...(outOperation === 'replace' && { value: draft.outTime.trim() }) },
+    } : {
+      inTime: toWireTime(adjustmentTimes.inTime),
+      outTime: toWireTime(adjustmentTimes.outTime),
+    }),
     remarks: draft.remarks,
     reason: draft.reason,
-  });
+    });
+  };
 
   const saveInline = async () => {
-    if (!editRow || adjustmentInFlight.current) return;
+    if (!editRow || adjustmentInFlight.current || adjustmentRetryBlocked) return;
 
-    const errors = validateAttendanceDraft(draft, adjustmentRows);
+    const errors = validateAttendanceDraft(draft, singleMetadataOnly ? [] : adjustmentRows);
     if (Object.keys(errors).length) {
       setDraftErrors(errors);
       return;
@@ -425,6 +505,31 @@ const AttendanceTrackingScreen = () => {
       const result = await adjustAttendance(buildAdjustmentPayload(editRow)).unwrap();
       const failure = getSingleAttendanceAdjustmentFailure(result);
       if (failure) {
+        if (needsAttendanceAdjustmentRefresh(result)) {
+          const refreshed = await refreshAdjustmentTargets();
+          const latest = refreshed?.get(attendanceTargetKey(editRow));
+          if (latest?.canEdit && latest.requiresExplicitPunchEdit) {
+            setEditRow(latest);
+            setDraft((previous) => {
+              const inChanged = previous.inTime !== adjustmentInTime(editRow);
+              const outChanged = previous.outTime !== adjustmentOutTime(editRow);
+              return {
+                ...previous,
+                status: previous.status === toEditableStatus(editRow.status) ? toEditableStatus(latest.status) : previous.status,
+                remarks: previous.remarks === (editRow.remarks || '') ? latest.remarks || '' : previous.remarks,
+                inTime: inChanged ? previous.inTime : adjustmentInTime(latest),
+                outTime: outChanged ? previous.outTime : adjustmentOutTime(latest),
+                inPunchOperation: inChanged ? previous.inTime ? 'replace' : 'clear' : 'keep',
+                outPunchOperation: outChanged ? previous.outTime ? 'replace' : 'clear' : 'keep',
+              };
+            });
+            setAdjustmentError(refreshedAdjustmentMessage);
+          } else {
+            setAdjustmentRetryBlocked(true);
+            setAdjustmentError(unavailableAdjustmentMessage);
+          }
+          return;
+        }
         setAdjustmentError(failure);
         return;
       }
@@ -440,36 +545,60 @@ const AttendanceTrackingScreen = () => {
   };
 
   const saveBulk = async () => {
-    if (adjustmentInFlight.current || bulkRetryBlocked) return;
-    if (!editableSelectedIds.length && !editableSelectedEmployeeDates.length) {
+    if (adjustmentInFlight.current || adjustmentRetryBlocked) return;
+    if (!editableBulkRows.length) {
       shikshaMitraToast.error({ message: 'No editable rows selected.' });
       return;
     }
 
-    const errors = validateAttendanceDraft(draft, adjustmentRows);
+    const batches = buildBulkAttendanceAdjustmentBatches(draft, editableBulkRows);
+    const classificationRows = batches.flatMap(({ targets, payload }) => payload.statusWire ? targets : []);
+    const errors = validateAttendanceDraft(draft, classificationRows);
     if (Object.keys(errors).length) {
       setDraftErrors(errors);
       return;
     }
 
-    const submittedRows = bulkTargetRows.filter((row) => row.canEdit);
     adjustmentInFlight.current = true;
     setIsSavingAdjustment(true);
     try {
-      const result = await bulkAdjustAttendance(buildAdjustmentPayload()).unwrap();
-      const outcome = reconcileBulkAttendanceAdjustment(submittedRows, result);
+      const empty = Promise.resolve<{ targets: AttendanceRegisterRow[]; result?: AttendanceAdjustmentResult }[]>([]);
+      const acknowledgements = await batches
+        .reduce(async (previous, { targets, payload }) => {
+          const completedRequests = await previous;
+          const result = await bulkAdjustAttendance(payload).unwrap().catch(() => undefined);
+          return [...completedRequests, { targets, result }];
+        }, empty);
+      const outcome = reconcileBulkAttendanceAdjustment(acknowledgements);
       if (!outcome.complete) {
-        setBulkRows(outcome.pendingRows);
-        setSelectedIds(outcome.pendingRows.map(getDayIdentifier));
-        setBulkRetryBlocked(outcome.retryBlocked);
-        setAdjustmentError(outcome.message);
+        let { pendingRows, retryBlocked, message } = outcome;
+        if (!retryBlocked && outcome.refreshRows.length) {
+          const refreshed = await refreshAdjustmentTargets();
+          if (!refreshed || outcome.refreshRows.some((row) => !refreshed.get(attendanceTargetKey(row))?.requiresExplicitPunchEdit)) {
+            retryBlocked = true;
+            message = `${message}\n${unavailableAdjustmentMessage}`;
+          } else {
+            pendingRows = pendingRows.map((row) => refreshed.get(attendanceTargetKey(row)) ?? row);
+            setDraft((previous) => ({
+              ...previous,
+              inPunchOperation: previous.inPunchOperation ?? (previous.inTime ? 'replace' : 'keep'),
+              outPunchOperation: previous.outPunchOperation ?? (previous.outTime ? 'replace' : 'keep'),
+            }));
+            retryBlocked = !pendingRows.some((row) => row.canEdit);
+            message = `${message}\n${retryBlocked ? unavailableAdjustmentMessage : refreshedAdjustmentMessage}`;
+          }
+        }
+        setBulkRows(pendingRows);
+        setSelectedIds(pendingRows.map(getDayIdentifier));
+        setAdjustmentRetryBlocked(retryBlocked);
+        setAdjustmentError(message);
         return;
       }
       shikshaMitraToast.success({ message: `Updated ${outcome.updatedCount} row(s).` });
       setSelectedIds([]);
       closeDialogs();
     } catch {
-      setBulkRetryBlocked(true);
+      setAdjustmentRetryBlocked(true);
       setAdjustmentError(
         'The bulk adjustment outcome could not be confirmed. Your draft is retained. Close and refresh the register before submitting again to avoid repeating successful updates.'
       );
@@ -482,9 +611,14 @@ const AttendanceTrackingScreen = () => {
   const openBulk = (targets: AttendanceRegisterRow[]) => {
     if (!canEditRows || !targets.some((row) => row.canEdit)) return;
     setBulkRows(targets);
-    setBulkRetryBlocked(false);
+    setAdjustmentRetryBlocked(false);
     setAdjustmentError(null);
-    setDraft({ status: 'Present', inTime: '', outTime: '', remarks: '', reason: '' });
+    setDraft({
+      status: 'Present', inTime: '', outTime: '', remarks: '', reason: '',
+      ...(targets.some((row) => row.canEdit && row.requiresExplicitPunchEdit) && {
+        inPunchOperation: 'keep', outPunchOperation: 'keep',
+      }),
+    });
     setDraftErrors({});
     setBulkOpen(true);
   };
@@ -494,7 +628,18 @@ const AttendanceTrackingScreen = () => {
     selectableDayRows,
     selectedIdSet,
     setSelectedIds,
-    openEdit,
+    getLoadedDays,
+    renderExpandedDays: (row, toggleDaySelection) => (
+      <AttendanceRegisterExpandedDays
+        group={row}
+        params={getEmployeeDayParams(row.employeeId)}
+        onLoaded={rememberDays}
+        canEditRows={canEditRows}
+        selectedIdSet={selectedIdSet}
+        toggleDaySelection={toggleDaySelection}
+        openEdit={openEdit}
+      />
+    ),
     openBulk,
   });
 
@@ -502,10 +647,11 @@ const AttendanceTrackingScreen = () => {
     <AttendanceAdjustmentDialog
       open={isBulk ? bulkOpen : Boolean(editRow)}
       isBulk={isBulk}
-      editableCount={editableSelectedIds.length + editableSelectedEmployeeDates.length}
+      editableCount={editableBulkRows.length}
       blockedSelectedCount={blockedSelectedCount}
       savingAdjustment={savingAdjustment}
-      bulkRetryBlocked={bulkRetryBlocked}
+      adjustmentRetryBlocked={adjustmentRetryBlocked}
+      remarksOnly={remarksOnlyAdjustment}
       adjustmentRows={adjustmentRows}
       adjustmentError={adjustmentError}
       draft={draft}

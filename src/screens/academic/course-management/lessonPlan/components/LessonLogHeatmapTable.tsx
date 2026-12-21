@@ -36,6 +36,11 @@ const excuseLabels = {
   confirmedSubstitution: 'Confirmed substitution',
 };
 
+const leaveReviewLabels = {
+  approvedLeavePartialOverlap: 'Approved leave covers part of this lesson. Review coverage.',
+  approvedLeaveIntervalUnavailable: 'Approved leave hours are unavailable. Review coverage.',
+};
+
 const statusIcons = {
   logged: CheckIcon,
   missing: ErrorOutlineIcon,
@@ -91,6 +96,11 @@ function PeriodDetails({ period, teacher }: { period: LessonLogHeatmapPeriod; te
         {[teacher, periodClassName(period), periodLabel(period), periodTime(period)].filter(Boolean).join(' · ')}
       </Typography>
       {period.excuseReason && <Typography variant="caption">{excuseLabels[period.excuseReason]}</Typography>}
+      {period.leaveCoverageReviewReason && (
+        <Typography variant="caption" color="warning.main">
+          {leaveReviewLabels[period.leaveCoverageReviewReason]}
+        </Typography>
+      )}
       {period.isSubstitution && period.excuseReason !== 'confirmedSubstitution' && (
         <Typography variant="caption">Substitution</Typography>
       )}

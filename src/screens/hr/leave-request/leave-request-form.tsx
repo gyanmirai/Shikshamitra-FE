@@ -56,6 +56,10 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
     leaveNoticePeriodMessage,
     requestedUnits,
     leaveBalanceWarning,
+    halfDayCapability,
+    shiftRelativeEnabled,
+    shiftPreviewQuery,
+    halfDayPreview,
     isLeaveRequestSubmitting,
   } = useLeaveRequestForm(props);
   const {
@@ -72,6 +76,7 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
   } = form;
   const submitDisabled = isLeaveRequestSubmitting || hasLeaveNoticePeriodError;
   const halfDaySessionError = touched.halfDaySession ? errors.halfDaySession : undefined;
+  const shiftHalfError = touched.shiftHalf ? errors.shiftHalf : undefined;
   return (
     <Box
       component="form"
@@ -315,10 +320,14 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
                           ...previous,
                           halfDay: checked,
                           halfDaySession: checked ? previous.halfDaySession : null,
+                          shiftHalf: checked ? previous.shiftHalf : null,
                           endDate:
                             checked && previous.startDate ? previous.startDate : previous.endDate,
                         }));
-                        if (!checked) setFieldTouched('halfDaySession', false, false);
+                        if (!checked) {
+                          setFieldTouched('halfDaySession', false, false);
+                          setFieldTouched('shiftHalf', false, false);
+                        }
                       }}
                     />
                   }
@@ -330,7 +339,49 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
               </Stack>
             </Grid>
 
-            {values.halfDay && (
+            {values.halfDay && shiftRelativeEnabled && (
+              <Grid size={{ xs: 12 }}>
+                <ShakingTextField error={Boolean(shiftHalfError)}>
+                  <CustomSelect
+                    name="shiftHalf"
+                    label="Half of the shift"
+                    value={values.shiftHalf ?? ''}
+                    options={[
+                      { id: 'first', name: 'First half' },
+                      { id: 'second', name: 'Second half' },
+                    ]}
+                    valueKey="id"
+                    labelKey="name"
+                    required
+                    fullWidth
+                    size="small"
+                    disabled={isLeaveRequestSubmitting}
+                    error={Boolean(shiftHalfError)}
+                    helperText={shiftHalfError}
+                    onBlur={() => setFieldTouched('shiftHalf')}
+                    onChange={(value) =>
+                      setFieldValue('shiftHalf', value === 'first' || value === 'second' ? value : null)
+                    }
+                  />
+                </ShakingTextField>
+                {shiftPreviewQuery.isFetching ? (
+                  <Typography role="status" variant="body2" color="text.secondary">
+                    Loading shift hours…
+                  </Typography>
+                ) : shiftPreviewQuery.isError ? (
+                  <Alert severity="warning" action={<Button onClick={() => shiftPreviewQuery.refetch()}>Retry</Button>}>
+                    Shift hours are unavailable for this date.
+                  </Alert>
+                ) : halfDayPreview ? (
+                  <Typography variant="body2" color="text.secondary" aria-live="polite">
+                    Leave {halfDayPreview.leaveStart} to {halfDayPreview.leaveEnd}.
+                    {' '}Expected work {halfDayPreview.expectedWorkStart} to {halfDayPreview.expectedWorkEnd}
+                    {' '}({halfDayPreview.schoolTimeZoneId}).
+                  </Typography>
+                ) : null}
+              </Grid>
+            )}
+            {values.halfDay && !shiftRelativeEnabled && !halfDayCapability.isFetching && !halfDayCapability.isError && (
               <Grid size={{ xs: 12 }}>
                 <ShakingTextField error={Boolean(halfDaySessionError)}>
                   <CustomSelect
@@ -355,6 +406,13 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
                     }}
                   />
                 </ShakingTextField>
+              </Grid>
+            )}
+            {values.halfDay && halfDayCapability.isError && (
+              <Grid size={{ xs: 12 }}>
+                <Alert severity="warning" action={<Button onClick={() => halfDayCapability.refetch()}>Retry</Button>}>
+                  Leave settings are unavailable.
+                </Alert>
               </Grid>
             )}
 
