@@ -40,7 +40,6 @@ export type LeaveHalfDayPreview = {
   leaveEnd: string;
   expectedWorkStart: string;
   expectedWorkEnd: string;
-  shiftRelativeHalfDayWritesEnabled: boolean;
 };
 
 type LeaveHalfDayTarget = { selfService: boolean; employeeId?: string };
@@ -267,15 +266,6 @@ export const leaveApi = api.injectEndpoints({
       ],
     }),
 
-    getLeaveHalfDayCapability: builder.query<
-      { shiftRelativeHalfDayWritesEnabled: boolean },
-      LeaveHalfDayTarget
-    >({
-      query: ({ selfService, employeeId }) => ({
-        url: selfService ? '/leave-management/my/half-day-capability' : '/leave-management/half-day-capability',
-        params: selfService ? undefined : { employeeId },
-      }),
-    }),
     getLeaveHalfDayPreview: builder.query<
       LeaveHalfDayPreview,
       LeaveHalfDayTarget & { academicYearId: string; date: string; shiftHalf: LeaveShiftHalf }
@@ -483,7 +473,6 @@ export const {
   useDeleteLeavePolicyMutation,
   useUnarchiveLeavePolicyMutation,
   useGetLeaveRequestsQuery,
-  useGetLeaveHalfDayCapabilityQuery,
   useGetLeaveHalfDayPreviewQuery,
   useGetLeaveApprovalHalfDayPreviewQuery,
   useGetMyLeaveRequestsQuery,

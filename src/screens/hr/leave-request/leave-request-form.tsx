@@ -6,6 +6,7 @@ import FileUploader from 'src/components/custom-upload';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { DialogScrollContent } from 'src/components/customDialog';
 import { EmployeeStatusType } from 'src/enums/employee-status-type';
+import { attendanceSetupMessage } from 'src/screens/hr/recovery/hr-failure';
 import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { HrSetupLink, HrSetupRefresh } from 'src/screens/hr/recovery/hr-setup-controls';
@@ -28,7 +29,7 @@ import {
 import { useLeaveRequestForm, type AddLeaveRequestProps } from './use-leave-request-form';
 import {
   type EmployeeOption,
-  HALF_DAY_SESSION_OPTIONS,
+  parseApiProblemDetail,
   buildEmployeeSelectOptions,
 } from './leave-request.utils';
 
@@ -56,8 +57,6 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
     leaveNoticePeriodMessage,
     requestedUnits,
     leaveBalanceWarning,
-    halfDayCapability,
-    shiftRelativeEnabled,
     shiftPreviewQuery,
     halfDayPreview,
     isLeaveRequestSubmitting,
@@ -75,7 +74,6 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
     isSubmitting,
   } = form;
   const submitDisabled = isLeaveRequestSubmitting || hasLeaveNoticePeriodError;
-  const halfDaySessionError = touched.halfDaySession ? errors.halfDaySession : undefined;
   const shiftHalfError = touched.shiftHalf ? errors.shiftHalf : undefined;
   return (
     <Box
@@ -319,13 +317,11 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
                         setValues((previous) => ({
                           ...previous,
                           halfDay: checked,
-                          halfDaySession: checked ? previous.halfDaySession : null,
                           shiftHalf: checked ? previous.shiftHalf : null,
                           endDate:
                             checked && previous.startDate ? previous.startDate : previous.endDate,
                         }));
                         if (!checked) {
-                          setFieldTouched('halfDaySession', false, false);
                           setFieldTouched('shiftHalf', false, false);
                         }
                       }}
@@ -339,7 +335,7 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
               </Stack>
             </Grid>
 
-            {values.halfDay && shiftRelativeEnabled && (
+            {values.halfDay && (
               <Grid size={{ xs: 12 }}>
                 <ShakingTextField error={Boolean(shiftHalfError)}>
                   <CustomSelect
@@ -370,7 +366,8 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
                   </Typography>
                 ) : shiftPreviewQuery.isError ? (
                   <Alert severity="warning" action={<Button onClick={() => shiftPreviewQuery.refetch()}>Retry</Button>}>
-                    Shift hours are unavailable for this date.
+                    {attendanceSetupMessage(parseApiProblemDetail(shiftPreviewQuery.error).errorCode)
+                      ?? 'Shift hours are unavailable for this date.'}
                   </Alert>
                 ) : halfDayPreview ? (
                   <Typography variant="body2" color="text.secondary" aria-live="polite">
@@ -379,40 +376,6 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
                     {' '}({halfDayPreview.schoolTimeZoneId}).
                   </Typography>
                 ) : null}
-              </Grid>
-            )}
-            {values.halfDay && !shiftRelativeEnabled && !halfDayCapability.isFetching && !halfDayCapability.isError && (
-              <Grid size={{ xs: 12 }}>
-                <ShakingTextField error={Boolean(halfDaySessionError)}>
-                  <CustomSelect
-                    name="halfDaySession"
-                    label="Half-day session"
-                    value={values.halfDaySession ?? ''}
-                    options={HALF_DAY_SESSION_OPTIONS}
-                    valueKey="id"
-                    labelKey="name"
-                    required
-                    fullWidth
-                    size="small"
-                    disabled={isLeaveRequestSubmitting}
-                    error={Boolean(halfDaySessionError)}
-                    helperText={halfDaySessionError}
-                    onBlur={() => setFieldTouched('halfDaySession')}
-                    onChange={(value) => {
-                      const selected = HALF_DAY_SESSION_OPTIONS.find(
-                        ({ id }) => id === Number(value)
-                      );
-                      setFieldValue('halfDaySession', selected?.id ?? null);
-                    }}
-                  />
-                </ShakingTextField>
-              </Grid>
-            )}
-            {values.halfDay && halfDayCapability.isError && (
-              <Grid size={{ xs: 12 }}>
-                <Alert severity="warning" action={<Button onClick={() => halfDayCapability.refetch()}>Retry</Button>}>
-                  Leave settings are unavailable.
-                </Alert>
               </Grid>
             )}
 

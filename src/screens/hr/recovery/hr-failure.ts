@@ -37,6 +37,20 @@ const terminalAttendanceImportErrors = new Set([
 export const attendanceImportNeedsNewPreview = (code?: string) =>
   terminalAttendanceImportErrors.has(code ?? '');
 
+export function attendanceSetupMessage(code?: string) {
+  switch (code) {
+    case 'HR:WorkShift:030005':
+    case 'HR:Leave:HalfDayShiftRequired':
+      return 'This employee needs a work shift assigned for the selected date.';
+    case 'HR:Attendance:AttendanceTimeZoneUnavailable':
+      return 'Verify the school time zone and any time zone saved with this attendance or leave record.';
+    case 'HR:Attendance:AttendanceTimeZoneConflict':
+      return 'The saved attendance and leave time zones disagree. Review the records before continuing.';
+    default:
+      return undefined;
+  }
+}
+
 const staffCreationSetupMessages: Record<string, string> = {
   'HR:Employee:010014': 'The selected staff role is no longer available. Review the approved staff roles in HR setup.',
   'HR:Employee:010035': 'The selected role cannot be assigned to staff. Review the staff role audience in HR setup.',

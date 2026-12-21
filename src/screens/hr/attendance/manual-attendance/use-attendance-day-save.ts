@@ -5,6 +5,7 @@ import { shikshaMitraToast } from 'src/components/toast';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useSaveDayAttendanceMutation } from 'src/redux/hr/attendanceApi';
+import { attendanceSetupMessage } from 'src/screens/hr/recovery/hr-failure';
 
 import { buildManualAttendanceSaveEntries } from './status-mapper';
 
@@ -51,8 +52,15 @@ export function useAttendanceDaySave() {
             }
             return false;
           }
+          let message = attendanceSetupMessage(errorCode);
+          if (errorCode === 'HR:Attendance:WritesPaused') {
+            message = 'Attendance and leave writes are paused for this school.';
+          }
+          if (errorCode === 'HR:Attendance:AvailabilityUnavailable') {
+            message = 'The school’s HR availability could not be verified. Try again shortly.';
+          }
           shikshaMitraToast.error({
-            message: 'Attendance could not be confirmed. Check your changes before trying again.',
+            message: message ?? 'Attendance could not be confirmed. Check your changes before trying again.',
           });
           return false;
         }

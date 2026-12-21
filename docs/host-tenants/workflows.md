@@ -38,3 +38,11 @@ Table row actions use the shared AdaptiveThreeDotsActions component.
 Deactivation requests a reason and explains that records remain intact.
 Status is updated only after the backend succeeds and the table refetches.
 Search and status filtering reset to the first page.
+
+## HR availability
+
+Open the school's row actions and select **HR availability**.
+The dialog shows **Available** or **Paused** and identifies whether the state comes from the product default or a school override.
+If you can edit tenants, enter a reason and choose **Pause attendance and leave writes** or **Resume attendance and leave writes**.
+Reload the saved state if another operator made a change before you saved.
+School setup, authorized reads, Academic and payroll remain available while these writes are paused.

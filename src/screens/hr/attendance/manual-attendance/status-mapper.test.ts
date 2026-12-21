@@ -632,7 +632,6 @@ describe('manual attendance status mapper', () => {
 
   it('sends explicit punch intent for new timed rows when canonical writing is enabled', () => {
     const [timed, statusOnly] = mapManualAttendanceDayResponseToRows({
-      canonicalPunchWritesEnabled: true,
       items: [
         { employeeId: 'timed', status: TAKE_ATTENDANCE_STATUS.NotMarked, captureMode: 'manual_with_time' },
         { employeeId: 'status-only', status: TAKE_ATTENDANCE_STATUS.NotMarked, captureMode: 'manual_status' },

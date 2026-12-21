@@ -8,7 +8,8 @@ import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions
 export function tenantColumns(
   context: HostSessionContext,
   edit: (tenant: HostTenant) => void,
-  changeStatus: (tenant: HostTenant) => void
+  changeStatus: (tenant: HostTenant) => void,
+  showHrAvailability: (tenant: HostTenant) => void
 ): IColumn[] {
   return [
     {
@@ -86,6 +87,12 @@ export function tenantColumns(
             moreLabel={`More actions for ${tenant.instituteName}`}
             sx={{ justifyContent: 'flex-end' }}
             actions={[
+              {
+                id: 'hr-availability',
+                label: 'HR availability',
+                icon: 'mdi:calendar-check-outline',
+                onClick: () => showHrAvailability(tenant),
+              },
               {
                 id: 'edit',
                 label: `Edit ${tenant.instituteName}`,

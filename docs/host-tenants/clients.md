@@ -17,7 +17,7 @@ TL;DR: the module uses the existing shared RTK API and verifies account mode dur
 | Account-context validation | `src/redux/host-tenants/session-context.ts` |
 | Context and permission bootstrap | `src/redux/auth/authSlice.ts` |
 | Endpoint namespace | `src/redux/host-tenants/host-tenant-module-api.ts` |
-| List, detail, create, edit, status | `src/redux/host-tenants/host-tenant-api.ts` |
+| List, detail, create, edit, status, HR availability | `src/redux/host-tenants/host-tenant-api.ts` |
 | DTO types | `src/redux/host-tenants/types.ts` |
 | Cache tag | `src/redux/tagTypes.ts`; HostTenants |
 | Form serializer | `src/screens/host-tenants/services/tenant-form.ts` |
@@ -27,6 +27,8 @@ TL;DR: the module uses the existing shared RTK API and verifies account mode dur
 Successful writes invalidate both list and detail reads through the module tag.
 Failed writes preserve form values and do not claim success.
 A status/detail concurrency error offers an explicit latest-record reload.
+The HR availability query loads when its row dialog opens and does not fetch per-school settings for the tenant table.
+Availability updates send the viewed revision and preserve the reason if a reload is required.
 Identity changes clear school selectors and API caches through ReduxProvider.
 Host initialization uses the four backend-confirmed tenant capabilities and does not request school module grants.
 School sessions retain their effective-permission initialization.

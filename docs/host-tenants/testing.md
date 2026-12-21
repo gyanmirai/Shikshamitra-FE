@@ -49,8 +49,11 @@ The full shared error-parser suite retains an existing Admissions.FormMakerCheck
 
 ## Limits
 
+The December HR availability smoke used the live local Next.js app and HTTPS API with a disposable PostgreSQL database.
+Two synthetic schools opened with the product default, and the first showed a persisted pause and resume while the second stayed available.
+
 The browser fixture uses synthetic credentials and data; native token, authorization and persistence evidence belongs to backend tests.
-Deployment, a combined native API/browser environment and production performance profiling have not been run.
+Deployment and production performance profiling are outside these local checks.
 Generated screenshots, traces and preview output remain ignored under `.artifacts/host-tenant-browser/` and `.artifacts/host-tenant-next/`.
 
 [Backend testing](../../../Shikshamitra-BE/docs/modules/host-tenants/testing.md) owns token, persistence and permission checks.

@@ -24,6 +24,7 @@ import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
+import { attendanceSetupMessage } from 'src/screens/hr/recovery/hr-failure';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { useAcademicOrganizationOptions } from 'src/screens/hr/hooks/useAcademicOrganizationOptions';
 import {
@@ -498,7 +499,7 @@ export const ApproveRejectForm = ({
     { skip: !requiresShiftAuthorization, refetchOnMountOrArgChange: true }
   );
   const detail = detailQuery.currentData;
-  const canReviewShift = detail?.canApprove === true && detail?.shiftRelativeHalfDayWritesEnabled === true;
+  const canReviewShift = detail?.canApprove === true;
   const previewQuery = useGetLeaveApprovalHalfDayPreviewQuery(editData.id, {
     skip: !requiresShiftConfirmation || !canReviewShift,
     refetchOnMountOrArgChange: true,
@@ -559,7 +560,8 @@ export const ApproveRejectForm = ({
             <Alert severity="warning">Approval is unavailable for this request.</Alert>
           ) : previewQuery.isError || !preview ? (
             <Alert severity="warning" action={<Button onClick={() => previewQuery.refetch()}>Retry</Button>}>
-              Shift hours are unavailable for this date.
+              {attendanceSetupMessage(parseApiProblemDetail(previewQuery.error).errorCode)
+                ?? 'Shift hours are unavailable for this date.'}
             </Alert>
           ) : (
             <Typography variant="body2" aria-live="polite">

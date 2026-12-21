@@ -18,14 +18,16 @@ import { tenantColumns } from './components/tenant-columns';
 import TenantFormDialog from './components/tenant-form-dialog';
 import TenantStatusDialog from './components/tenant-status-dialog';
 import { tenantTouchStyles } from './services/tenant-accessibility';
+import TenantHrAvailabilityDialog from './components/tenant-hr-availability-dialog';
 
 export default function HostTenantsScreen() {
   const context = useSelector((state: RootState) => state.auth.sessionContext);
   const [form, setForm] = useState<{ tenant?: HostTenant } | null>(null);
   const [statusTenant, setStatusTenant] = useState<HostTenant | null>(null);
+  const [hrTenant, setHrTenant] = useState<HostTenant | null>(null);
   const table = useTenantTable(context?.accountMode === 'host' && context.canViewTenants);
   const columns = context
-    ? tenantColumns(context, (tenant) => setForm({ tenant }), setStatusTenant)
+    ? tenantColumns(context, (tenant) => setForm({ tenant }), setStatusTenant, setHrTenant)
     : [];
   return (
     <Box
@@ -118,6 +120,14 @@ export default function HostTenantsScreen() {
           key={statusTenant.id}
           tenant={statusTenant}
           onClose={() => setStatusTenant(null)}
+        />
+      )}
+      {hrTenant && context?.accountMode === 'host' && context.canViewTenants && (
+        <TenantHrAvailabilityDialog
+          key={hrTenant.id}
+          tenant={hrTenant}
+          canUpdate={context.canUpdateTenants}
+          onClose={() => setHrTenant(null)}
         />
       )}
     </Box>

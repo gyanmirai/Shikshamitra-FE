@@ -6,9 +6,11 @@ import type { TenantPasswordPolicy } from './password-policy';
 import type {
   HostTenant,
   TenantPage,
+  HrAvailability,
   TenantListQuery,
   CreateTenantInput,
   UpdateTenantInput,
+  UpdateHrAvailability,
 } from './types';
 
 export const hostTenantApi = hostTenantModuleApi.injectEndpoints({
@@ -27,6 +29,20 @@ export const hostTenantApi = hostTenantModuleApi.injectEndpoints({
     getHostTenant: builder.query<HostTenant, string>({
       query: (id) => `/host/tenants/${id}`,
       providesTags: [hostTenantType.tenants],
+    }),
+    getHostTenantHrAvailability: builder.query<HrAvailability, string>({
+      query: (id) => `/host/tenants/${id}/hr-availability`,
+      keepUnusedDataFor: 0,
+    }),
+    updateHostTenantHrAvailability: builder.mutation<
+      HrAvailability,
+      { id: string; input: UpdateHrAvailability }
+    >({
+      query: ({ id, input }) => ({
+        url: `/host/tenants/${id}/hr-availability`,
+        method: 'PUT',
+        body: input,
+      }),
     }),
     createHostTenant: builder.mutation<HostTenant, CreateTenantInput>({
       query: (body) => ({ url: '/host/tenants', method: 'POST', body }),
@@ -55,6 +71,8 @@ export const {
   useGetHostTenantsQuery,
   useGetHostTenantQuery,
   useLazyGetHostTenantQuery,
+  useGetHostTenantHrAvailabilityQuery,
+  useUpdateHostTenantHrAvailabilityMutation,
   useCreateHostTenantMutation,
   useUpdateHostTenantMutation,
   useChangeHostTenantStatusMutation,
