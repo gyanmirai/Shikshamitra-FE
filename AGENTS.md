@@ -24,8 +24,9 @@ Approval applies only to the specific pull requests and scope the user approved.
 ## GitHub Actions policy
 
 GitHub Actions jobs must run only for `refs/heads/main` to conserve credits.
-Only pushes to `main`, normally after a merge, may start CI and deployment.
-Do not add pull-request, feature-branch, tag, scheduled, or manual-dispatch triggers.
+Pushes to `main` start validation.
+Staging deployment requires a manual run of `.github/workflows/deploy.yml` on `main`.
+Do not add pull-request, feature-branch, tag, scheduled, or other manual-dispatch triggers.
 Every job, including reusable workflow callers and called jobs, must have `if: github.ref == 'refs/heads/main'` to reject calls from every other ref.
 Keep optional validation workflows reusable-only; do not add standalone triggers.
 Keep security and release gates on `main`, and run relevant checks locally before merging feature work.
