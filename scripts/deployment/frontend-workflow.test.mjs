@@ -8,15 +8,16 @@ const yaml = (path) => load(readFileSync(new URL('../../' + path, import.meta.ur
 const workflow = yaml('.github/workflows/deploy.yml');
 const { build, typecheck, deploy } = workflow.jobs;
 
-test('a main push builds and typechecks in parallel, then deploys only after both succeed', () => {
-  assert.deepEqual(workflow.on, { push: { branches: ['main'] } });
+test('main checks run on push and deploy requires a manual main run with passing checks', () => {
+  assert.deepEqual(workflow.on, { push: { branches: ['main'] }, workflow_dispatch: null });
   assert.equal(workflow.concurrency['cancel-in-progress'], false);
   assert.deepEqual(Object.keys(workflow.jobs).sort(), ['build', 'deploy', 'typecheck']);
-  for (const job of Object.values(workflow.jobs)) {
+  for (const job of [build, typecheck]) {
     assert.equal(job.if, "github.ref == 'refs/heads/main'");
   }
   assert.equal(typecheck.needs, undefined);
   assert.equal(build.needs, undefined);
+  assert.equal(deploy.if, "github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'");
   assert.deepEqual(deploy.needs, ['build', 'typecheck']);
   for (const job of [build, typecheck]) {
     assert.ok(!job['continue-on-error']);

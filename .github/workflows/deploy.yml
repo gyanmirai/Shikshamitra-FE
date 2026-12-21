@@ -1,9 +1,10 @@
-name: Build and deploy Next.js app to Azure Web App
+name: Frontend main checks and staging deployment
 
 on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 env:
   WEBAPP_NAME: 'shikshamitra-dev-fe'
@@ -88,7 +89,7 @@ jobs:
           overwrite: true
 
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     needs: [build, typecheck]
     runs-on: ubuntu-latest
     timeout-minutes: 30
