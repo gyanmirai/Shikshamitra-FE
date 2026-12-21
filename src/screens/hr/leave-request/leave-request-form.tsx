@@ -6,6 +6,7 @@ import FileUploader from 'src/components/custom-upload';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { DialogScrollContent } from 'src/components/customDialog';
 import { EmployeeStatusType } from 'src/enums/employee-status-type';
+import { attendanceSetupMessage } from 'src/screens/hr/recovery/hr-failure';
 import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { HrSetupLink, HrSetupRefresh } from 'src/screens/hr/recovery/hr-setup-controls';
@@ -33,11 +34,6 @@ import {
 } from './leave-request.utils';
 
 type EmployeeSearchResult = Omit<EmployeeOption, 'label'> & { fullName: string; employeeIdentifier?: string | null };
-
-const shiftPreviewErrors: Record<string, string> = {
-  'HR:Leave:HalfDayShiftRequired': 'This employee needs a work shift assigned for the selected date.',
-  'HR:Attendance:AttendanceTimeZoneUnavailable': 'The school time zone must be valid before you can request half-day leave.',
-};
 
 const AddLeaveRequest = (props: AddLeaveRequestProps) => {
   const { handleClose } = props;
@@ -370,7 +366,7 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
                   </Typography>
                 ) : shiftPreviewQuery.isError ? (
                   <Alert severity="warning" action={<Button onClick={() => shiftPreviewQuery.refetch()}>Retry</Button>}>
-                    {shiftPreviewErrors[parseApiProblemDetail(shiftPreviewQuery.error).errorCode ?? '']
+                    {attendanceSetupMessage(parseApiProblemDetail(shiftPreviewQuery.error).errorCode)
                       ?? 'Shift hours are unavailable for this date.'}
                   </Alert>
                 ) : halfDayPreview ? (

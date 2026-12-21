@@ -6,16 +6,56 @@ import { mswServer } from 'src/test/mswServer';
 import { configureStore } from '@reduxjs/toolkit';
 import { act, render, waitFor } from '@testing-library/react';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { EmployeeLeaveStatusType } from 'src/enums/employee-leave-status';
 import confirmPopupReducer from 'src/redux/confirmPopup/confirmPopupSlice';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import globalStateReducer, { setCurrentYear } from 'src/redux/globalState/globalSlice';
 
-import LeaveApprovals from './leave-approvals';
+import LeaveApprovals, { ApproveRejectForm } from './leave-approvals';
 
 const captureLeaveTable = vi.hoisted(() => vi.fn());
 
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_API_URL = 'http://localhost:5000';
+});
+
+it.each([
+  ['HR:Leave:HalfDayShiftRequired', 'This employee needs a work shift assigned for the selected date.'],
+  ['HR:Attendance:AttendanceTimeZoneUnavailable', 'Verify the school time zone and any time zone saved with this attendance or leave record.'],
+  ['HR:Attendance:AttendanceTimeZoneConflict', 'The saved attendance and leave time zones disagree. Review the records before continuing.'],
+])('shows the setup prerequisite for %s and still allows an authorized rejection', async (errorCode, message) => {
+  const previewCalls = vi.fn();
+  mswServer.use(
+    http.get('*/api/auth/session', () => HttpResponse.json(null)),
+    http.get('*/api/leave-management/marked-leave', () => HttpResponse.json({ canApprove: true })),
+    http.get('*/api/leave-management/marked-leave/half-day-preview', () => {
+      previewCalls();
+      return HttpResponse.json({ errorCode }, { status: 409 });
+    })
+  );
+  const store = configureStore({
+    reducer: { [api.reducerPath]: api.reducer },
+    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(api.middleware),
+  });
+  const handleClose = vi.fn();
+  const editData = { id: 'marked-leave', shiftHalf: 'first', type: EmployeeLeaveStatusType.Approved };
+  const screen = render(
+    <Provider store={store}><ApproveRejectForm editData={editData} handleClose={handleClose} /></Provider>
+  );
+  try {
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
+    screen.rerender(
+      <Provider store={store}>
+        <ApproveRejectForm editData={{ ...editData, type: EmployeeLeaveStatusType.Rejected }} handleClose={handleClose} />
+      </Provider>
+    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled());
+    expect(previewCalls).toHaveBeenCalledTimes(1);
+  } finally {
+    screen.unmount();
+    store.dispatch(api.util.resetApiState());
+  }
 });
 
 vi.mock('src/components/customizabaleTable', () => ({
