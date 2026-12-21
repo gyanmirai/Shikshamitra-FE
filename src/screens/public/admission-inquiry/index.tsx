@@ -11,8 +11,8 @@ import type {
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { GlobalIcons } from 'src/utils/icons';
-import { useRef, useState, useEffect } from 'react';
 import { Iconify } from 'src/components/iconify';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { FormSectionCard, FormFieldSpacing } from 'src/components/form-section-card';
 import AdmissionRuntimeField from 'src/screens/student/admissions/admission-runtime-field';
@@ -47,6 +47,10 @@ import {
 
 import { projectPublicInquirySections } from './public-inquiry-schema';
 import { type SiblingReview, VerifiedSiblingDialog } from './verified-sibling-dialog';
+import {
+  type PublicInquiryReceipt,
+  readPublicInquirySubmission,
+} from './public-inquiry-submission';
 import {
   publicAcademicError,
   PublicAcademicField,
@@ -125,7 +129,7 @@ const serializeValue = (field: PublicField, value: string) => {
 export default function PublicAdmissionInquiryScreen({ token }: { token: string }) {
   const [context, setContext] = useState<PublicContext | null>(null);
   const [loading, setLoading] = useState(true);
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState<PublicInquiryReceipt | null>(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [boardId, setBoardId] = useState('');
@@ -138,16 +142,30 @@ export default function PublicAdmissionInquiryScreen({ token }: { token: string 
   const [saving, setSaving] = useState(false);
   const draft = useRef<PublicInquiryDraft | null>(null);
 
-  useEffect(() => {
+  const resetInquiry = useCallback(() => {
     draft.current = null;
+    setContext(null);
+    setLoading(true);
+    setError('');
     setBoardId('');
     setMediumId('');
     setStandardId('');
     setOfferingId('');
     setFormContext(null);
-    setSubmitted(false);
+    setFormLoading(false);
+    setFormError('');
+    setSubmitted(null);
     setSaving(false);
-  }, [token]);
+  }, []);
+
+  useEffect(() => {
+    resetInquiry();
+  }, [token, resetInquiry]);
+
+  const startAnotherInquiry = () => {
+    resetInquiry();
+    setRetry((value) => value + 1);
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -400,7 +418,7 @@ export default function PublicAdmissionInquiryScreen({ token }: { token: string 
                       draft.current = value;
                     }}
                     onBusy={setSaving}
-                    onSubmitted={() => setSubmitted(true)}
+                    onSubmitted={setSubmitted}
                   />
                 )}
             </>
@@ -425,6 +443,25 @@ export default function PublicAdmissionInquiryScreen({ token }: { token: string 
               <Typography variant="body2" color="text.secondary">
                 Your inquiry has been received. The school will contact you soon.
               </Typography>
+              {submitted.inquiryNumber && (
+                <>
+                  <Stack spacing={0.5}>
+                    <Typography variant="body2" color="text.secondary">
+                      Inquiry number
+                    </Typography>
+                    <Typography variant="h6" sx={{ overflowWrap: 'anywhere' }}>
+                      {submitted.inquiryNumber}
+                    </Typography>
+                  </Stack>
+                  <Typography variant="body2" color="text.secondary">
+                    If you provided an email address, look for a confirmation email with your
+                    inquiry number.
+                  </Typography>
+                </>
+              )}
+              <Button size="small" variant="contained" onClick={startAnotherInquiry}>
+                Submit Another Inquiry
+              </Button>
             </Stack>
           )}
         </Stack>
@@ -448,7 +485,7 @@ function InquiryForm({
   draft: PublicInquiryDraft | null;
   onDraft: (value: PublicInquiryDraft) => void;
   onBusy: (busy: boolean) => void;
-  onSubmitted: () => void;
+  onSubmitted: (receipt: PublicInquiryReceipt) => void;
 }) {
   const { readingPhoto, onPhotoReading } = useAdmissionPhotoReads();
   const formRef = useRef<HTMLFormElement>(null);
@@ -612,14 +649,12 @@ function InquiryForm({
 
       try {
         const response = await sendInquiry();
-        if (!response.ok) {
-          const failure = await response.json().catch(() => ({}));
-          throw new Error(
-            failure.error?.message ||
-              'We could not receive your inquiry. Check the details and try again.'
-          );
-        }
-        onSubmitted();
+        onSubmitted(
+          await readPublicInquirySubmission(
+            response,
+            'We could not receive your inquiry. Check the details and try again.'
+          )
+        );
       } catch (failure) {
         setRequestError(
           failure instanceof Error

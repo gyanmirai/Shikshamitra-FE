@@ -12,6 +12,12 @@ const addressFormats: Record<string, 'country' | 'state' | 'city' | 'pincode'> =
   postalcode: 'pincode',
 };
 
+export function studentFieldLabel(metadata: AdmissionFormSystemFieldMetadata): string {
+  if (!metadata.key.startsWith('Applicant.')) return metadata.displayName;
+  const label = metadata.displayName.replace(/^Student\s+/i, '');
+  return label === metadata.displayName ? label : label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 // Applied only when adding new fields, never when opening an existing saved form.
 export function configureStudentField(
   field: AdmissionFormField,

@@ -16,7 +16,7 @@ import { newField, nextFieldOrder, nextFieldDisplayOrder } from '../form-dialog-
 import { addressOrderMessage, getAddressLocationField } from '../form-address-dependencies';
 import { classInterestOptions, isClassInterestQuestion } from '../../admission-class-question';
 import { nextStepNumber, nextSectionNumber, getAdmissionFormStepGroups } from '../form-step-groups';
-import { configureStudentField, connectStudentAddressFields } from '../student-field-configuration';
+import { studentFieldLabel, configureStudentField, connectStudentAddressFields } from '../student-field-configuration';
 import {
   getInquiryFieldPlacementTarget,
   placeBuilderFieldsInInquirySection,
@@ -370,7 +370,7 @@ export function useFormBuilderCommands(
     }
     if (metadata) {
       field.code = metadata.key.replace(/[^A-Za-z0-9]+/g, '_').toUpperCase();
-      field.label = metadata.displayName;
+      field.label = studentFieldLabel(metadata);
       field.bindingType = 0;
       field.bindingKey = metadata.key;
       field.readOnly = metadata.readOnly;
@@ -445,7 +445,7 @@ export function useFormBuilderCommands(
       }
       usedCodes.add(code);
       field.code = code;
-      field.label = metadata.displayName;
+      field.label = studentFieldLabel(metadata);
       field.bindingType = 0;
       field.bindingKey = metadata.key;
       field.readOnly = metadata.readOnly;

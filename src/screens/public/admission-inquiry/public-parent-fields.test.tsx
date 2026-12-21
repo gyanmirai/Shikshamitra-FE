@@ -141,7 +141,7 @@ describe('public parent inquiry with real configured fields', () => {
                       { studentId: 'child-1', studentName: 'Aarav Shah', relationship: 'mother' },
                     ],
                   }
-                : {},
+                : { inquiryNumber: 'INQ-2026-000003' },
           };
         }
         return {
@@ -179,6 +179,8 @@ describe('public parent inquiry with real configured fields', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add as sibling' }));
     await screen.findByRole('heading', { name: 'Thank you!' });
+    expect(screen.getByText('INQ-2026-000003')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Submit Another Inquiry' })).toBeEnabled();
     expect(requests).toHaveLength(2);
     expect(requests[1].url).toMatch(/public-token\/verified-parent-submissions$/);
     expect(JSON.parse(String(requests[1].options.body))).toMatchObject({
@@ -276,6 +278,47 @@ describe('public parent inquiry with real configured fields', () => {
       requestId: expect.any(String),
     });
     expect(payloads[1]).toEqual(payloads[0]);
+  });
+
+  it('shows duplicate inquiry guidance in the verified sibling dialog and retains the form', async () => {
+    auth.getSession.mockResolvedValue({ accessToken: 'parent-token' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.endsWith('/verified-parent-context')) {
+          return {
+            ok: true,
+            json: async () => ({
+              children: [{ studentId: 'first', studentName: 'Aarav Shah', relationship: 'mother' }],
+            }),
+          };
+        }
+        if (url.endsWith('/verified-parent-submissions')) {
+          return {
+            ok: false,
+            status: 400,
+            json: async () => ({ error: { code: 'Admissions.PublicInquiry.DuplicateStudent' } }),
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            admissionCycleName: '2026',
+            source: 0,
+            offerings: [offering],
+            form,
+          }),
+        };
+      })
+    );
+    await openForm();
+    completeForm();
+    fireEvent.click(screen.getByRole('button', { name: 'Link a sibling' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add as sibling' }));
+    expect(await screen.findByText(/An inquiry for this student already exists/)).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Thank you!' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to form' }));
+    expect(screen.getByRole('textbox', { name: 'Student name' })).toHaveValue('Riya');
   });
 
   it.each(['missing', 'throwing'] as const)(

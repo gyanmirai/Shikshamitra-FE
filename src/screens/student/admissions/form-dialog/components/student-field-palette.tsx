@@ -19,7 +19,7 @@ import { groupStudentFields } from '../student-field-groups';
 import { getAddressGroupChoice } from '../address-field-group';
 import { addressOrderMessage } from '../form-address-dependencies';
 import { getAcademicGroupChoice } from '../academic-class-selector';
-import { matchesStudentField, studentFieldDestination } from '../student-field-configuration';
+import { studentFieldLabel, matchesStudentField, studentFieldDestination } from '../student-field-configuration';
 
 type Props = {
   fields: AdmissionFormSystemFieldMetadata[];
@@ -206,7 +206,7 @@ export function StudentFieldPalette({
                       {group.fields.map((field) => (
                         <PaletteFieldButton
                           key={field.key}
-                          label={field.displayName}
+                          label={studentFieldLabel(field)}
                           icon={fieldTypeIcon(field.fieldType)}
                           description={
                             getAcademicGroupChoice(field.key)

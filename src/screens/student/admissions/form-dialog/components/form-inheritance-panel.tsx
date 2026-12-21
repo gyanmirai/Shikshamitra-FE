@@ -22,11 +22,11 @@ import {
   Button,
   Drawer,
   Switch,
+  Tooltip,
   MenuItem,
   TextField,
   IconButton,
   Typography,
-  CircularProgress,
   FormControlLabel,
 } from '@mui/material';
 
@@ -116,18 +116,19 @@ export function FormInheritancePanel({
     </Typography>
   );
   const moreOptions = (
-    <Button
-      size="small"
-      aria-label="More options"
-      aria-haspopup="menu"
-      aria-expanded={Boolean(menuAnchor)}
-      aria-controls={menuAnchor ? 'inquiry-question-options' : undefined}
-      disabled={formik.isSubmitting}
-      onClick={(event) => setMenuAnchor(event.currentTarget)}
-      sx={{ flexShrink: 0, ...(compact && { minHeight: 44 }) }}
-    >
-      More options
-    </Button>
+    <Tooltip title="More options">
+      <IconButton
+        aria-label="More options"
+        aria-haspopup="menu"
+        aria-expanded={Boolean(menuAnchor)}
+        aria-controls={menuAnchor ? 'inquiry-question-options' : undefined}
+        disabled={formik.isSubmitting}
+        onClick={(event) => setMenuAnchor(event.currentTarget)}
+        sx={{ flexShrink: 0, width: 44, height: 44 }}
+      >
+        <Iconify icon="mdi:dots-vertical" width={20} />
+      </IconButton>
+    </Tooltip>
   );
   const approval = inheritance.approved && checkedPreview?.isValid && (
     <Chip
@@ -147,13 +148,6 @@ export function FormInheritancePanel({
   );
   const actions = (
     <>
-      {inheritance.connectionsLoading && !inheritance.hasMoreConnections && (
-        <CircularProgress
-          size={16}
-          aria-label="Loading retained inquiry versions"
-          sx={{ alignSelf: compact ? 'center' : 'flex-start', color: 'text.secondary' }}
-        />
-      )}
       {inheritance.hasMoreConnections && (
         <Button
           size="small"
@@ -164,13 +158,6 @@ export function FormInheritancePanel({
         >
           Load More Inquiry Versions
         </Button>
-      )}
-      {inheritance.loading && (
-        <CircularProgress
-          size={16}
-          aria-label="Checking inquiry questions"
-          sx={{ alignSelf: compact ? 'center' : 'flex-start', color: 'text.secondary' }}
-        />
       )}
       {checkedPreview && !inheritance.approved && (
         <Button
@@ -309,12 +296,7 @@ export function FormInheritancePanel({
       {savedApprovals}
       {enabled && (
         <>
-          <Stack direction="row" gap={0.5} alignItems="center">
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <InquirySourcePicker />
-            </Box>
-            {moreOptions}
-          </Stack>
+          <InquirySourcePicker action={moreOptions} />
           {approval}
           {sourceAccess}
           {actions}
