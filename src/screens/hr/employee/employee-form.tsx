@@ -9,9 +9,10 @@ import { useGetBoardsQuery } from 'src/redux/board/boardApi';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { Box, Alert, Button, Typography } from '@mui/material';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { dateFormat, dateConvertor } from 'src/utils/dateConvertor';
-import { normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
+import { parseApiProblemDetail } from 'src/utils/api-problem-details';
+import { HrSetupCoordinator } from 'src/screens/hr/setup/hr-setup-coordinator';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
+import { normalizeHrFailure, staffCreationSetupMessage } from 'src/screens/hr/recovery/hr-failure';
 import { CustomStepperWithFormik } from 'src/components/custom-stepper';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { compressExplicitAcademicSelection } from 'src/utils/academicHierarchyUtils';
@@ -98,7 +99,11 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
   const [pendingStep, setPendingStep] = useState<number | null>(null);
   const [saveError, setSaveError] = useState('');
-  useEffect(() => setSaveError(''), [activeStep, editData?.id]);
+  const [showSetupRecovery, setShowSetupRecovery] = useState(false);
+  useEffect(() => {
+    setSaveError('');
+    setShowSetupRecovery(false);
+  }, [activeStep, editData?.id]);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [academicPermissionSubmitReady, setAcademicPermissionSubmitReady] = useState(false);
   const formikRef = React.useRef<any>(null);
@@ -263,9 +268,7 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
 
       const res = await updateExperienceInfo({
         employeeId,
-        body: values.experiences.map((i: any) =>
-          buildWorkExperiencePayload(i, (date) => dateConvertor(date.format(dateFormat)))
-        ),
+        body: values.experiences.map(buildWorkExperiencePayload),
       }).unwrap();
       return res;
     },
@@ -375,6 +378,7 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
         return;
       }
       setSaveError('');
+      setShowSetupRecovery(false);
       let saveSucceeded = false;
       let resolvedEmployeeId = values.employeeId;
       let resolvedUserId = getEmployeeUserId(values, editData);
@@ -464,10 +468,15 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
         }
       } catch (error) {
         const failure = normalizeHrFailure(error);
+        const creatingStaff = activeStep === 0 && !editData && !values.employeeId;
+        const setupMessage = creatingStaff && failure.kind !== 'unconfirmed'
+          ? staffCreationSetupMessage(parseApiProblemDetail(error).errorCode)
+          : undefined;
+        setShowSetupRecovery(creatingStaff && (Boolean(setupMessage) || failure.kind === 'unconfirmed'));
         setSaveError(
-          failure.kind === 'unconfirmed'
+          setupMessage ?? (failure.kind === 'unconfirmed'
             ? 'We could not confirm the save. Check the staff directory before retrying to avoid a duplicate.'
-            : failure.message
+            : failure.message)
         );
         setIsLoading(false);
         return;
@@ -629,6 +638,11 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
                   sx={{ position: 'sticky', bottom: 0, zIndex: 1, overflowWrap: 'anywhere' }}
                 >
                   {saveError}
+                  {showSetupRecovery && (
+                    <Box sx={{ mt: 1 }}>
+                      <HrSetupCoordinator recovery />
+                    </Box>
+                  )}
                 </Alert>
               )}
             </>

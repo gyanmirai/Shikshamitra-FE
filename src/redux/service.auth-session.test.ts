@@ -5,6 +5,7 @@ import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 
 import { api } from './service';
 import { schoolCpdApi } from './hr/school-cpd-api';
+import { SESSION_EXPIRY_EVENT } from './session-draft-recovery';
 import { staffSelfServiceApi } from './hr/staff-self-service-api';
 import { getCachedAuthSession, clearCachedAuthSession } from './session-cache';
 
@@ -36,6 +37,11 @@ const jsonResponse = (status: number, data: unknown) =>
     status,
     headers: { 'Content-Type': 'application/json' },
   });
+
+const verifiedContext = {
+  accountMode: 'tenant', tenantId: 'tenant-a-token', setupCompleted: true,
+  canViewTenants: false, canCreateTenants: false, canUpdateTenants: false, canManageTenantStatus: false,
+};
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -205,19 +211,110 @@ describe('authentication response ownership', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it('preserves logout and feedback for the current session 401', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(jsonResponse(401, { detail: 'Expired token' }))
-    );
+  it('signs out once when a fresh session is also rejected by the account-context endpoint', async () => {
+    const fetch = vi.fn(async (_request: Request) => jsonResponse(401, { detail: 'Expired token' }));
+    vi.stubGlobal('fetch', fetch);
 
     const result = await store.dispatch(
       authProbeApi.endpoints.authSessionResponseProbe.initiate({ id: 'current' })
     );
 
     expect(result.error).toMatchObject({ status: 401, data: { detail: 'Expired token' } });
+    expect(mockedGetSession).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect((fetch.mock.calls[1][0] as Request).url).toContain('/api/host/session-context');
     expect(signOut).toHaveBeenCalledExactlyOnceWith({ callbackUrl: '/login' });
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith('Unauthorized access');
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith('Your session has expired. Sign in again.');
+  });
+
+  it('retains the tab when a dirty form captures its draft before confirmed expiry signs out', async () => {
+    const fetch = vi.fn(async (_request: Request) => jsonResponse(401, { detail: 'Expired token' }));
+    vi.stubGlobal('fetch', fetch);
+    const retainDraft = vi.fn((event: Event) => event.preventDefault());
+    window.addEventListener(SESSION_EXPIRY_EVENT, retainDraft);
+    try {
+      const result = await store.dispatch(authProbeApi.endpoints.authSessionResponseProbe.initiate({ id: 'dirty-chapter' }));
+      expect(retainDraft).toHaveBeenCalledOnce();
+      expect(result.error).toMatchObject({ status: 401, data: { errorCode: 'SESSION_EXPIRED' } });
+      expect(signOut).toHaveBeenCalledExactlyOnceWith({ callbackUrl: '/login', redirect: false });
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith('Your session has expired. Sign in again in this tab and reopen the chapter to recover your draft.');
+    } finally {
+      window.removeEventListener(SESSION_EXPIRY_EVENT, retainDraft);
+    }
+  });
+
+  it('retains a valid session after one failed write and never automatically replays the write', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(401, { detail: 'Authentication is required', traceId: 'transient' }))
+      .mockResolvedValueOnce(jsonResponse(200, verifiedContext))
+      .mockResolvedValueOnce(jsonResponse(200, { saved: true }));
+    vi.stubGlobal('fetch', fetch);
+    const body = { publishStatus: 'Published' };
+
+    const result = await store.dispatch(authProbeApi.endpoints.authSessionResponseProbe.initiate({ id: 'first', body }));
+    expect(result.error).toMatchObject({ status: 401, data: {
+      detail: 'Your session is still active. Please try the request again.', traceId: 'transient',
+    } });
+    expect(signOut).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect((fetch.mock.calls[0][0] as Request).method).toBe('POST');
+    expect((fetch.mock.calls[1][0] as Request).method).toBe('GET');
+
+    const retry = await store.dispatch(authProbeApi.endpoints.authSessionResponseProbe.initiate({ id: 'first', body }, { forceRefetch: true }));
+    expect(retry.data).toEqual({ saved: true });
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect((fetch.mock.calls[2][0] as Request).headers.get('Authorization')).toBe('Bearer tenant-a-token');
+  });
+
+  it('uses a refreshed token for verification and leaves the session active', async () => {
+    mockedGetSession.mockResolvedValueOnce(buildSession()).mockResolvedValueOnce({
+      ...buildSession(), accessToken: 'new-token',
+    });
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(401, {}))
+      .mockResolvedValueOnce(jsonResponse(200, verifiedContext));
+    vi.stubGlobal('fetch', fetch);
+
+    await store.dispatch(authProbeApi.endpoints.authSessionResponseProbe.initiate({ id: 'refreshed' }));
+
+    expect((fetch.mock.calls[1][0] as Request).headers.get('Authorization')).toBe('Bearer new-token');
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it('does not treat an unavailable verification endpoint as confirmed expiry', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(401, {}))
+      .mockResolvedValueOnce(jsonResponse(503, {}));
+    vi.stubGlobal('fetch', fetch);
+
+    const result = await store.dispatch(authProbeApi.endpoints.authSessionResponseProbe.initiate({ id: 'unavailable' }));
+
+    expect(result.error).toMatchObject({ status: 401, data: {
+      detail: 'Authentication could not be verified. Check your connection and try again.',
+    } });
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it('does not verify or replay an earlier request under a replacement account', async () => {
+    mockedGetSession.mockResolvedValueOnce(buildSession()).mockResolvedValueOnce(buildSession('tenant-b-token'));
+    const fetch = vi.fn().mockResolvedValueOnce(jsonResponse(401, {}));
+    vi.stubGlobal('fetch', fetch);
+
+    await store.dispatch(authProbeApi.endpoints.authSessionResponseProbe.initiate({ id: 'changed-account' }));
+
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it('handles a deactivated school discovered during authentication verification', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(jsonResponse(401, {}))
+      .mockResolvedValueOnce(jsonResponse(403, { errorCode: 'TENANT_INACTIVE' })));
+
+    const result = await store.dispatch(authProbeApi.endpoints.authSessionResponseProbe.initiate({ id: 'inactive-verification' }));
+    expect(result.error).toMatchObject({ status: 403, data: { errorCode: 'TENANT_INACTIVE' } });
+    expect(signOut).toHaveBeenCalledExactlyOnceWith({ callbackUrl: '/login?reason=tenant-inactive' });
+    expect(dispatchedTypes.filter((type) => resetTypes.includes(type))).toEqual(resetTypes);
   });
 
   it('preserves current inactive-school logout and state resets', async () => {

@@ -4,6 +4,7 @@ import { getSalaryPfState } from './salary-pf-state';
 
 const profile = {
   pfHandledExternally: false,
+  schoolPfCovered: true,
   calculation: null,
   pfEnrollment: { membership: 'NOT_MEMBER' },
   salaryBasis: 'GROSS',
@@ -13,6 +14,20 @@ const profile = {
 } as const;
 
 describe('Salary PF readiness', () => {
+  it.each([24999, 25000, 25001])('does not require PF for uncovered schools at gross %s', (monthlyAmount) => {
+    expect(getSalaryPfState({ ...profile, schoolPfCovered: false, monthlyAmount })).toMatchObject({
+      pfRequired: false,
+      pfApplicable: false,
+      pfChoiceMissing: false,
+    });
+  });
+  it('retains existing member enrollment at an uncovered school', () => {
+    expect(getSalaryPfState({
+      ...profile,
+      schoolPfCovered: false,
+      pfEnrollment: { membership: 'EXISTING_MEMBER' },
+    })).toMatchObject({ pfRequired: true, pfApplicable: true });
+  });
   it('distinguishes the exact gross threshold from voluntary enrollment', () => {
     expect(getSalaryPfState(profile)).toMatchObject({
       pfRequired: true,

@@ -11,6 +11,7 @@ import { api } from '../service';
 import { yearApi } from '../year/yearApi';
 import { boardApi } from '../board/boardApi';
 import { userScopeApi } from '../userScope/userScopeApi';
+import { discardSessionDraftForOtherOwner } from '../session-draft-recovery';
 import { openLibraryApi } from '../library/LibraryDataSearch';
 import { loadUser, clearUser, getEmployee } from './authSlice';
 import { primeTenantSession, clearCachedAuthSession } from '../session-cache';
@@ -68,6 +69,7 @@ export default function LoadSession() {
     if (status !== 'loading') awaitingInitialSession.current = false;
     const identity = userId ? `${userId}:${tenantId ?? 'host'}` : null;
     const usable = status === 'authenticated' && Boolean(userId && accessToken) && !sessionError;
+    if (usable && userId) discardSessionDraftForOtherOwner(`${tenantId}:${userId}`);
     let active = true;
     let contextRequest: ReturnType<ReturnType<typeof loadUser>> | undefined;
     let employeeRequest: ReturnType<ReturnType<typeof getEmployee>> | undefined;

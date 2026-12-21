@@ -52,10 +52,14 @@ export function PFForm({
   editData,
   handleClose,
   onBusyChange,
+  initialEffectiveFrom,
+  onSavedRule,
 }: {
   editData: Partial<EditablePfRule> | null;
   handleClose: (event?: unknown, saved?: boolean) => void;
   onBusyChange?: (busy: boolean) => void;
+  initialEffectiveFrom?: string;
+  onSavedRule?: (id: string) => void;
 }) {
   const [addPF, { isLoading }] = useQueryAndMutation({
     type: 'mutation',
@@ -79,7 +83,10 @@ export function PFForm({
       employerPercentage: String(editData?.employerPercentage ?? ''),
       contributionBasis: editData?.contributionBasis ?? 0,
       wageCeiling: String(editData?.wageCeiling ?? ''),
-      effectiveFrom: editData?.effectiveFrom?.slice(0, 10) || new Date().toISOString().slice(0, 10),
+      effectiveFrom:
+        editData?.effectiveFrom?.slice(0, 10) ||
+        initialEffectiveFrom ||
+        new Date().toISOString().slice(0, 10),
       effectiveTo: editData?.effectiveTo?.slice(0, 10) || '',
       isActive: editData?.isActive ?? true,
     },
@@ -122,15 +129,16 @@ export function PFForm({
         effectiveTo: values.effectiveTo || null,
       };
       try {
-        if (editData)
-          await updatePF({
+        const result = editData
+          ? await updatePF({
             body: { ...body, academicYearId: currentYear?.id },
             id: editData.id,
-          }).unwrap();
-        else await addPF({ body, academicYearId: currentYear?.id }).unwrap();
+          }).unwrap()
+          : await addPF({ body, academicYearId: currentYear?.id }).unwrap();
         shikshaMitraToast.success({
           message: `PF rule "${values.name}" ${editData ? 'updated' : 'created'} successfully`,
         });
+        onSavedRule?.(result.id);
         handleClose(undefined, true);
       } catch (error) {
         setFormError(parseApiProblemDetail(error).detail);

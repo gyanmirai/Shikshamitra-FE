@@ -9,10 +9,13 @@ import {
   CHAPTER_NUMBER_REQUIRED_MESSAGE,
 } from './chapterNumber';
 
+import type { IChapterFormValues } from './type';
+
 export const getChapterValidationSchema = (
   currentYear: { startDate: string; endDate: string },
   existingChapters: Array<{ chapterNumber: number; id: string }> = [],
-  editingChapterId?: string
+  editingChapterId?: string,
+  savedDates?: Pick<IChapterFormValues, 'startDate' | 'endDate'>
 ) =>
   Yup.object({
     chapterNo: Yup.number()
@@ -84,7 +87,10 @@ export const getChapterValidationSchema = (
       .test(
         'no-past-date',
         'Start Date cannot be in the past',
-        (value) => !value || !dayjs(value as any).isBefore(dayjs(), 'day')
+        (value) =>
+          !value ||
+          Boolean(savedDates?.startDate && dayjs(value as any).isSame(savedDates.startDate, 'day')) ||
+          !dayjs(value as any).isBefore(dayjs(), 'day')
       ),
 
     endDate: Yup.mixed()
@@ -104,7 +110,10 @@ export const getChapterValidationSchema = (
       .test(
         'no-past-date',
         'End Date cannot be in the past',
-        (value) => !value || !dayjs(value as any).isBefore(dayjs(), 'day')
+        (value) =>
+          !value ||
+          Boolean(savedDates?.endDate && dayjs(value as any).isSame(savedDates.endDate, 'day')) ||
+          !dayjs(value as any).isBefore(dayjs(), 'day')
       )
       .test(
         'min-date',

@@ -2,8 +2,15 @@ import type { ICity, IState, ICountry } from 'country-state-city';
 import type { TextFieldProps, AutocompleteProps } from '@mui/material';
 
 import React, { useMemo } from 'react';
-import { City, State } from 'country-state-city';
-import { TextField, Typography, Autocomplete } from '@mui/material';
+import { State } from 'country-state-city';
+import { TextField, Typography, Autocomplete, createFilterOptions } from '@mui/material';
+
+import {
+  getCityOptions,
+  cityOptionLabel,
+  canonicalCityName,
+  cityOptionSearchText,
+} from './city-catalog';
 
 export const resolveCityComponentStateCode = (
   stateValue?: Partial<IState>,
@@ -29,24 +36,6 @@ export const resolveCityComponentStateCode = (
     )?.isoCode || ''
   );
 };
-
-function cityDisplayName(name: string, countryCode: string, stateCode: string) {
-  const trimmed = name.trim().replace(/,+$/, '').trimEnd();
-  if (countryCode === 'IN' && stateCode === 'GJ' && trimmed.toLowerCase() === 'dangs (india)') {
-    return 'Dangs';
-  }
-  return trimmed;
-}
-
-export function getCityOptions(countryCode: string, stateCode: string) {
-  const cities = new Map<string, ICity>();
-  City.getCitiesOfState(countryCode, stateCode).forEach((city) => {
-    const name = cityDisplayName(city.name, countryCode, stateCode);
-    const key = name.toLowerCase();
-    if (!cities.has(key) || city.name === name) cities.set(key, { ...city, name });
-  });
-  return Array.from(cities.values()).sort((a, b) => a.name.localeCompare(b.name));
-}
 
 const CityComponent = ({
   onChange,
@@ -76,6 +65,13 @@ const CityComponent = ({
       stateValue?.name && countryCode && stateCode ? getCityOptions(countryCode, stateCode) : [],
     [countryCode, stateCode, stateValue?.name]
   );
+  const filterOptions = useMemo(
+    () =>
+      createFilterOptions<Partial<ICity>>({
+        stringify: (option) => cityOptionSearchText(option.name ?? '', countryCode, stateCode),
+      }),
+    [countryCode, stateCode]
+  );
   return (
     <Autocomplete
       noOptionsText={
@@ -88,7 +84,7 @@ const CityComponent = ({
       onChange={onChange}
       isOptionEqualToValue={(option, val) =>
         option.name?.toLowerCase() ===
-        cityDisplayName(val.name ?? '', countryCode, stateCode).toLowerCase()
+        canonicalCityName(val.name ?? '', countryCode, stateCode).toLowerCase()
       }
       getOptionKey={(option: any) =>
         `${option?.countryCode || ''}-${option?.stateCode || ''}-${option?.name || ''}`
@@ -102,13 +98,14 @@ const CityComponent = ({
             }
             {...optionProps}
           >
-            {`${option?.name}`}
+            {cityOptionLabel(option?.name ?? '', countryCode, stateCode)}
           </li>
         );
       }}
       disabled={!stateValue?.name || !countryCode || !stateCode}
       options={allCities || []}
-      getOptionLabel={(option) => cityDisplayName(option.name ?? '', countryCode, stateCode)}
+      filterOptions={filterOptions}
+      getOptionLabel={(option) => cityOptionLabel(option.name ?? '', countryCode, stateCode)}
       renderInput={(params) => (
         <TextField
           {...params}

@@ -161,6 +161,7 @@ export function SalaryStructureBuilder({
     pfManagementError,
     pfManagementPending,
     pfHandledExternally,
+    pfCoverageNotApplicable,
     refetchPfManagement,
     statutoryDraft,
     setStatutoryDraft,
@@ -849,6 +850,9 @@ export function SalaryStructureBuilder({
                 School PF settings could not be loaded.
               </Alert>
             )}
+            {pfManagementPending && !pfManagementError && (
+              <Alert severity="info">Checking school PF coverage for this salary month.</Alert>
+            )}
             <EsiPolicyFields
               mode={esiMode}
               policyId={esiPolicyId}
@@ -870,6 +874,8 @@ export function SalaryStructureBuilder({
                   grossSalary={salaryBasis === 'GROSS' ? monthlyAmount : calculation?.grossSalary}
                   pfSettings={pfSettings}
                   pfHandledExternally={pfHandledExternally}
+                  pfCoverageNotApplicable={pfCoverageNotApplicable}
+                  pfCoveragePending={pfManagementPending}
                   pfChoiceRequired={onboardingPfChoiceRequired}
                   pfChoice={statutoryDraft?.pfChoice}
                   onPfChoice={(apply) => {
@@ -886,6 +892,8 @@ export function SalaryStructureBuilder({
                   draftMode
                   pfSettings={pfSettings}
                   pfHandledExternally={pfHandledExternally}
+                  pfCoverageNotApplicable={pfCoverageNotApplicable}
+                  pfCoveragePending={pfManagementPending}
                   pfEnrollmentRecorded={Boolean(currentRevision)}
                   disabled={!canManage || busy}
                   grossSalary={salaryBasis === 'GROSS' ? monthlyAmount : calculation?.grossSalary}

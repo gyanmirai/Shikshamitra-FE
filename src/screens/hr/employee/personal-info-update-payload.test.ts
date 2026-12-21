@@ -52,6 +52,25 @@ describe('profile personal-info update payload', () => {
     expect(update).not.toHaveProperty('panNo');
   });
 
+  it('serializes DOB and date of joining as calendar dates on create and update', () => {
+    const values = buildValues({ dob: dayjs('1974-06-12'), dateOfJoining: dayjs('2024-06-01') });
+
+    expect(buildPersonalInfoCreatePayload(values)).toMatchObject({
+      dob: '1974-06-12',
+      doj: '2024-06-01',
+    });
+
+    const saved = personalInformationInitialValues({
+      dob: '1974-06-12T00:00:00+05:30',
+      doj: '2024-06-01T23:30:00-07:00',
+    });
+
+    expect(buildProfilePersonalInfoUpdatePayload({ ...values, ...saved })).toMatchObject({
+      dob: '1974-06-12',
+      doj: '2024-06-01',
+    });
+  });
+
   it('keeps separate family addresses and normalizes each contact', () => {
     const values = {
       fatherContactNo: '+91 98765 43210',

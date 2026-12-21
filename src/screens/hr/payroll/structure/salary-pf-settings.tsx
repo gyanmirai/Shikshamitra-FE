@@ -2,11 +2,12 @@ import type { PfEnrollment, SalaryTemplateCalculation } from 'src/redux/hr/salar
 
 import { useId } from 'react';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
-import { Stack, Alert, MenuItem, TextField } from '@mui/material';
+import { Stack, MenuItem, TextField } from '@mui/material';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import { HrSetupLink } from 'src/screens/hr/recovery/hr-setup-controls';
 
 import { PfRulePicker } from '../setting/pf-rule-picker';
+import { SalaryPfRuleRecovery } from './salary-pf-rule-recovery';
 import { contractLabel } from './salary-structure-builder-utils';
 
 import type { usePfRuleOptions } from '../setting/pf-rule-picker';
@@ -54,12 +55,12 @@ export function SalaryPfSettings({
             disabled={!canManage || busy || ruleDisabled}
             onChange={onRuleChange}
           />
-          {!pfOptions.pending && !pfOptions.failed && !pfOptions.items.length && (
-            <Alert severity="warning">
-              No PF rules are effective for this payroll month.
-              <HrSetupLink setup="pf" disabled={busy} />
-            </Alert>
-          )}
+          <SalaryPfRuleRecovery
+            effectiveMonth={effectiveMonth}
+            missingRules={!pfOptions.pending && !pfOptions.failed && !pfOptions.items.length}
+            disabled={busy || !canManage}
+            onRuleCreated={onRuleChange}
+          />
         </>
       )}
       <TextField

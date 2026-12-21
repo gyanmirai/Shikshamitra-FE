@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { parseDateOnly } from 'src/utils/date-only';
 
 import type {
   IPayrollInformation,
@@ -110,8 +111,8 @@ export const workExperienceInitialValues = (editData?: IWorkExperienceResponse[]
     ? editData?.map((i: any) => ({
         ...i,
         mediumStageName: i.mediumStageName || i.organizationName || '',
-        startDate: i?.startDate ? dayjs(i.startDate) : null,
-        endDate: i?.endDate ? dayjs(i.endDate) : null,
+        startDate: parseDateOnly(i?.startDate),
+        endDate: parseDateOnly(i?.endDate),
         city: i?.city ? { name: i.city } : { name: '' },
       }))
     : [],

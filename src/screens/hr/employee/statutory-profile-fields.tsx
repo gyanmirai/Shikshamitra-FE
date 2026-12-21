@@ -74,6 +74,8 @@ export function StatutoryProfileFields({
   grossSalary,
   pfSettings,
   pfHandledExternally = false,
+  pfCoverageNotApplicable = false,
+  pfCoveragePending = false,
   compact = false,
   pfChoiceRequired = false,
   pfChoice = null,
@@ -88,6 +90,8 @@ export function StatutoryProfileFields({
   grossSalary?: number;
   pfSettings?: ReactNode;
   pfHandledExternally?: boolean;
+  pfCoverageNotApplicable?: boolean;
+  pfCoveragePending?: boolean;
   compact?: boolean;
   pfChoiceRequired?: boolean;
   pfChoice?: boolean | null;
@@ -160,11 +164,23 @@ export function StatutoryProfileFields({
         alignItems: 'start',
       }}
     >
-      {pfHandledExternally && (
+      {!pfCoveragePending && pfHandledExternally && (
         <Alert severity="info">PF is handled outside ShikshaMitra for this salary month.</Alert>
       )}
+      {!pfCoveragePending && !pfHandledExternally && pfCoverageNotApplicable && (
+        <Stack spacing={1.5}>
+          <Alert severity="info">
+            This school is not covered under PF for this salary month. A new PF enrollment is not required.
+          </Alert>
+          {pfSettings}
+        </Stack>
+      )}
       {schemes
-        .filter((scheme) => scheme.view && (scheme.code !== 'PF' || !pfHandledExternally))
+        .filter(
+          (scheme) =>
+            scheme.view &&
+            (scheme.code !== 'PF' || (!pfHandledExternally && !pfCoverageNotApplicable))
+        )
         .map((scheme) => {
           const apply = form.values[scheme.apply];
           const registered = hasStatutoryNumber(form.values[scheme.number]);
@@ -173,7 +189,12 @@ export function StatutoryProfileFields({
             <Paper
               key={scheme.code}
               variant="outlined"
-              sx={{ borderRadius: 1.5, overflow: 'hidden', minWidth: 0 }}
+              sx={{
+                borderRadius: 1.5,
+                overflow: 'hidden',
+                minWidth: 0,
+                display: scheme.code === 'PF' && pfCoveragePending ? 'none' : undefined,
+              }}
             >
               <Stack
                 spacing={0.5}

@@ -1,3 +1,5 @@
+import { toDateOnly } from 'src/utils/date-only';
+
 type LocationOption = {
   name?: string | null;
   isoCode?: string | null;
@@ -10,10 +12,7 @@ const normalizeLocationOption = (value: LocationOption) => {
   return name && isoCode ? { name, isoCode } : null;
 };
 
-export const buildWorkExperiencePayload = (
-  experience: any,
-  formatDate: (value: any) => string | null
-) => ({
+export const buildWorkExperiencePayload = (experience: any) => ({
   id: experience.id,
   mediumStageName: experience.mediumStageName ?? '',
   designation: experience.designation,
@@ -21,6 +20,6 @@ export const buildWorkExperiencePayload = (
   country: normalizeLocationOption(experience.country),
   state: normalizeLocationOption(experience.state),
   city: experience.city?.name ?? '',
-  startDate: experience.startDate ? formatDate(experience.startDate) : null,
-  endDate: experience.endDate ? formatDate(experience.endDate) : null,
+  startDate: toDateOnly(experience.startDate) || null,
+  endDate: toDateOnly(experience.endDate) || null,
 });

@@ -1,5 +1,5 @@
+import { toDateOnly } from 'src/utils/date-only';
 import { ReligionType } from 'src/enums/religion';
-import { dateFormat, dateConvertor } from 'src/utils/dateConvertor';
 
 import { getPersonalInfoSupplementaryFields } from './personal-info-supplementary-fields';
 
@@ -36,7 +36,7 @@ function personalInfo(values: Record<string, any>, religion: unknown) {
     firstName: values.firstName,
     middleName: values.middleName || '',
     shortName: values.shortName || '',
-    dob: dateConvertor(values.dob.format(dateFormat)),
+    dob: toDateOnly(values.dob) || null,
     familyCaste: values.familyCast,
     casteType: values.castType,
     gender: values.gender,
@@ -46,7 +46,7 @@ function personalInfo(values: Record<string, any>, religion: unknown) {
     mobileNo: toRawMobile(values.mobileNo),
     email: values.email,
     department: values.department,
-    doj: dateConvertor(values.dateOfJoining.format(dateFormat)),
+    doj: toDateOnly(values.dateOfJoining),
     isTeaching: values.employeeGroup === 0,
     roleId: values.role,
     address1: values.addressLine1,

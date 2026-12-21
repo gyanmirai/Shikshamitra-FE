@@ -2,8 +2,8 @@ import type { Middleware } from '@reduxjs/toolkit';
 
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { emitHrRecovery, hrRecoveryScope } from 'src/screens/hr/recovery/hr-recovery-events';
-import { normalizeHrFailure, attendanceImportNeedsNewPreview } from 'src/screens/hr/recovery/hr-failure';
 import { takeInlineSalaryPreviewRecovery } from 'src/screens/hr/recovery/inline-salary-preview-recovery';
+import { normalizeHrFailure, staffCreationSetupMessage, attendanceImportNeedsNewPreview } from 'src/screens/hr/recovery/hr-failure';
 
 /** Observe mutation outcomes only. Never retry commands or retain their arguments. */
 export const hrRecoveryMiddleware: Middleware = (store) => {
@@ -47,6 +47,9 @@ export const hrRecoveryMiddleware: Middleware = (store) => {
       const { errorCode } = parseApiProblemDetail(event.payload);
       if (status !== 401 && (status !== 403 || attendanceImportNeedsNewPreview(errorCode))) return result;
     }
+    if (failure && endpoint === 'addBasicInformation' &&
+      [400, 404, 422].includes(Number(event.payload?.status)) &&
+      staffCreationSetupMessage(parseApiProblemDetail(event.payload).errorCode)) return result;
     if (inlineOwned && endpoint === 'previewSalaryTemplate' && failure?.kind === 'salaryPreview' &&
       failure.fields.length === 0 && [400, 422].includes(Number(event.payload?.status))) return result;
     emitHrRecovery({

@@ -2,6 +2,7 @@ import { getSession } from 'next-auth/react';
 
 type AuthSession = {
   accessToken?: string;
+  error?: string;
   profile?: {
     exp?: number | string;
     sub?: string;
@@ -73,10 +74,10 @@ export const primeTenantSession = (session: AuthSession) => {
   cacheExpiresAt = getCacheExpiresAt(session);
 };
 
-export const getCachedAuthSession = async () => {
+export const getCachedAuthSession = async (forceRefresh = false) => {
   const now = Date.now();
 
-  if (cachedSession !== undefined && now < cacheExpiresAt) {
+  if (!forceRefresh && cachedSession !== undefined && now < cacheExpiresAt) {
     return cachedSession;
   }
 
@@ -85,7 +86,8 @@ export const getCachedAuthSession = async () => {
   }
 
   const revision = cacheRevision;
-  pendingSession = getSession()
+  cacheExpiresAt = 0;
+  pendingSession = getSession(forceRefresh ? { broadcast: false } : undefined)
     .then((session) => {
       if (revision !== cacheRevision) return null;
       cachedSession = session as AuthSession | null;

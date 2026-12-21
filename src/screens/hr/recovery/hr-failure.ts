@@ -37,6 +37,20 @@ const terminalAttendanceImportErrors = new Set([
 export const attendanceImportNeedsNewPreview = (code?: string) =>
   terminalAttendanceImportErrors.has(code ?? '');
 
+const staffCreationSetupMessages: Record<string, string> = {
+  'HR:Employee:010014': 'The selected staff role is no longer available. Review the approved staff roles in HR setup.',
+  'HR:Employee:010035': 'The selected role cannot be assigned to staff. Review the staff role audience in HR setup.',
+  'HR:Employee:010036': 'The selected role is not available for this staff group. Review the staff roles in HR setup.',
+  'HR:Employee:010038': 'The selected role is not approved for staff onboarding. Review the staff roles in HR setup.',
+  'HR:WorkShift:030001': 'Select an active work shift for this school. Review the staff shifts in HR setup.',
+};
+
+export function staffCreationSetupMessage(code?: string) {
+  return code && Object.hasOwn(staffCreationSetupMessages, code)
+    ? staffCreationSetupMessages[code]
+    : undefined;
+}
+
 // Exception details, permission identifiers and infrastructure diagnostics are never recovery copy.
 export function safeHrText(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;

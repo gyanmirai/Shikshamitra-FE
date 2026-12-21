@@ -70,6 +70,22 @@ describe('HR mutation recovery observer', () => {
     dispatch(action('fulfilled', 'two'));
     expect((receive.mock.calls[1][0] as CustomEvent).detail.failure).toBeUndefined();
   });
+  it.each([
+    { status: 400, code: 'HR:WorkShift:030001', global: false },
+    { status: 400, code: 'HR:Employee:010038', global: false },
+    { status: 400, code: 'HR:Employee:010004', global: true },
+    { status: 500, code: undefined, global: true },
+  ])('handles staff creation failure $status ($code) in the appropriate surface', ({ status, code, global }) => {
+    const pending = action('pending');
+    pending.meta.arg.endpointName = 'addBasicInformation';
+    dispatch(pending);
+    dispatch({
+      ...pending,
+      type: 'api/executeMutation/rejected',
+      payload: { status, data: { errorCode: code } },
+    });
+    expect(receive).toHaveBeenCalledTimes(global ? 1 : 0);
+  });
   it('ignores stale outcomes after route, tenant or user changes', () => {
     dispatch(action('pending'));
     window.history.replaceState(null, '', '/hr/payroll');

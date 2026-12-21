@@ -9,6 +9,7 @@ import { type StatutoryProfileDraft } from 'src/screens/hr/employee/statutory-pr
 type PfStateInput = {
   employeeId?: string;
   pfHandledExternally: boolean;
+  schoolPfCovered: boolean | null | undefined;
   calculation: SalaryTemplateCalculation | null;
   pfEnrollment: PfEnrollment;
   salaryBasis: SalaryBasis;
@@ -20,6 +21,7 @@ type PfStateInput = {
 export function getSalaryPfState({
   employeeId,
   pfHandledExternally,
+  schoolPfCovered,
   calculation,
   pfEnrollment,
   salaryBasis,
@@ -27,11 +29,13 @@ export function getSalaryPfState({
   statutoryDraft,
   pfChoice,
 }: PfStateInput) {
-  const pfNotApplicable =
-    pfHandledExternally || calculation?.pfEligibility?.status === 'NOT_APPLICABLE';
   const continuingPfMember =
     pfEnrollment.membership === 'EXISTING_MEMBER' ||
     calculation?.pfEligibility?.status === 'CONTINUING_MEMBER';
+  const pfNotApplicable =
+    pfHandledExternally ||
+    (!continuingPfMember && schoolPfCovered === false) ||
+    (schoolPfCovered == null && calculation?.pfEligibility?.status === 'NOT_APPLICABLE');
   const pfRequired =
     !pfNotApplicable &&
     (continuingPfMember ||
@@ -50,5 +54,5 @@ export function getSalaryPfState({
           pfChoice === null &&
           ((salaryBasis === 'GROSS' && monthlyAmount > 25000) ||
             calculation?.pfEligibility?.status === 'VOLUNTARY');
-  return { pfRequired, pfApplicable, pfChoiceMissing, continuingPfMember };
+  return { pfRequired, pfApplicable, pfChoiceMissing, continuingPfMember, pfNotApplicable };
 }

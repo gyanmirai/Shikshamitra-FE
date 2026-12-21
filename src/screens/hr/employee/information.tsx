@@ -8,7 +8,6 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { useCustomSearchParams } from 'src/hooks/use-search-param';
 import { Box, Card, Grid, Button, TextField } from '@mui/material';
-import { dateFormat, dateConvertor } from 'src/utils/dateConvertor';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import {
   useGetBankDetailsQuery,
@@ -250,9 +249,7 @@ const EmployeeInformation = ({ editData }: { editData: any }) => {
     async (values: any, formik: any, id?: any) => {
       const res = await updateExperienceInfo({
         employeeId: values.employeeId || id,
-        body: values.experiences.map((i: any) =>
-          buildWorkExperiencePayload(i, (date) => dateConvertor(date.format(dateFormat)))
-        ),
+        body: values.experiences.map(buildWorkExperiencePayload),
       }).unwrap();
       return res;
     },

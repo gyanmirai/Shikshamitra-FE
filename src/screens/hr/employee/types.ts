@@ -1,4 +1,3 @@
-import type { Dayjs } from 'dayjs';
 import type { SalaryBasis } from 'src/redux/hr/salary-template-api';
 
 export interface IPersonalInformationResponse {
@@ -91,14 +90,14 @@ export interface IWorkExperienceResponse {
   country: {
     name: string;
     isoCode: string;
-  };
+  } | null;
   state: {
     name: string;
     isoCode: string;
-  };
+  } | null;
   city: string;
-  startDate: Dayjs | null;
-  endDate: Dayjs | null;
+  startDate: string | null;
+  endDate: string | null;
 }
 
 export interface IBankDetails {

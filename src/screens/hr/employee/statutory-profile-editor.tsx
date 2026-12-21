@@ -34,6 +34,8 @@ export function StatutoryProfileEditor({
   grossSalary,
   pfSettings,
   pfHandledExternally = false,
+  pfCoverageNotApplicable = false,
+  pfCoveragePending = false,
   draftMode = false,
   pfEnrollmentRecorded = false,
   disabled = false,
@@ -49,6 +51,8 @@ export function StatutoryProfileEditor({
   grossSalary?: number;
   pfSettings?: ReactNode;
   pfHandledExternally?: boolean;
+  pfCoverageNotApplicable?: boolean;
+  pfCoveragePending?: boolean;
   draftMode?: boolean;
   pfEnrollmentRecorded?: boolean;
   disabled?: boolean;
@@ -79,6 +83,7 @@ export function StatutoryProfileEditor({
   const choiceRequired =
     draftMode &&
     !pfHandledExternally &&
+    !pfCoverageNotApplicable &&
     grossSalary != null &&
     grossSalary > 25000 &&
     !pfEnrollmentRecorded;
@@ -107,7 +112,7 @@ export function StatutoryProfileEditor({
           effectiveMonth: baselineMonth.current,
           concurrencyStamp: baselineStamp.current,
           idempotencyKey: requestId.current,
-          updatePf: data.canManagePf && !pfHandledExternally,
+          updatePf: data.canManagePf && !pfHandledExternally && !pfCoverageNotApplicable,
           updateEsic: data.canManageEsic,
         }).unwrap();
         ignoredRead.current = query.requestId;
@@ -193,14 +198,14 @@ export function StatutoryProfileEditor({
           effectiveMonth: data.effectiveMonth,
           profile: values,
           concurrencyStamp: baselineStamp.current,
-          updatePf: data.canManagePf && !pfHandledExternally,
+          updatePf: data.canManagePf && !pfHandledExternally && !pfCoverageNotApplicable,
           updateEsic: data.canManageEsic,
           valid:
             !query.isError &&
             !query.isFetching &&
             statutoryProfileSchema.isValidSync({
               ...values,
-              ...(data.canViewPf && !pfHandledExternally
+              ...(data.canViewPf && !pfHandledExternally && !pfCoverageNotApplicable
                 ? {}
                 : { applyPf: true, pfNumber: null, uanNumber: null, pfDisabledReason: null }),
               ...(data.canViewEsic ? {} : { applyEsic: true, esicInsuranceNumber: null }),
@@ -228,6 +233,8 @@ export function StatutoryProfileEditor({
         compact={draftMode}
         pfSettings={pfSettings}
         pfHandledExternally={pfHandledExternally}
+        pfCoverageNotApplicable={pfCoverageNotApplicable}
+        pfCoveragePending={pfCoveragePending}
         grossSalary={grossSalary}
         canManagePf={data.canManagePf}
         canManageEsic={data.canManageEsic}
