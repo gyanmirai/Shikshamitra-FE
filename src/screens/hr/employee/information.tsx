@@ -183,7 +183,7 @@ const EmployeeInformationForm = ({ editData }: { editData: any }) => {
   const handleUpdateEmployee = useCallback(
     async (values: any, formik: any, id: any) => {
       const body = buildProfilePersonalInfoUpdatePayload(values, {
-        initialValues: formik.initialValues,
+        initialValues: { panNo: formik.initialValues.panNo, adharNo: formik.initialValues.adharNo },
       });
 
       const res = await updateEmployee({
@@ -260,7 +260,7 @@ const EmployeeInformationForm = ({ editData }: { editData: any }) => {
   const onSubmit = async (values: any) => {
     try {
       if (activeTabIndex === 0) {
-        await handleUpdateEmployee(formik.values, formik, editData?.id);
+        await handleUpdateEmployee(values, formik, editData?.id);
         shikshaMitraToast.success({ message: 'Staff details updated successfully' });
       } else if (activeTabIndex === 1) {
         await handleFamilyInformation(values, formik, editData?.id);
@@ -350,12 +350,16 @@ const EmployeeInformationForm = ({ editData }: { editData: any }) => {
                 {activeTabIndex === 0 && !isEdit && editData?.id && (
                   <EmployeeAccountEmailAction employeeId={editData.id} />
                 )}
-                <form onSubmit={formik.handleSubmit} aria-busy={formik.isSubmitting} inert={formik.isSubmitting}>
+                <form
+                  onSubmit={activeTabIndex < 2 ? (event) => event.preventDefault() : formik.handleSubmit}
+                  aria-busy={formik.isSubmitting}
+                  inert={formik.isSubmitting}
+                >
                   <ViewInformationScreen
                     isBackClick={isBackClick}
                     activeTabIndex={activeTabIndex}
                     allFields={fields}
-                    saveFamily={onSubmit}
+                    saveProfileCard={onSubmit}
                     formik={formik}
                     editData={editData}
                     isEdit={isEdit}

@@ -82,13 +82,13 @@ const actionButtonsVariant = {
 };
 export const CardActions = ({
   isEdit,
-  onCancel = () => {},
-  onSave = async () => {},
+  onCancel,
+  onSave,
   isLoading = false,
 }: {
   isEdit: UseBooleanReturn;
-  onSave?: () => Promise<void | boolean>;
-  onCancel?: () => void;
+  onSave: () => Promise<void | boolean>;
+  onCancel: () => void;
   isLoading?: boolean;
 }) => {
   const [saving, setSaving] = useState(false);

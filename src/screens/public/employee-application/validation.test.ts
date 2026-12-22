@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { validateYupSchema } from 'formik';
 import { it, expect, describe } from 'vitest';
 
 import {
@@ -145,6 +146,51 @@ describe('employee application validation schema', () => {
 
     expect(paths).toContain('workExperiences[0].endDate');
   });
+
+  it.each([
+    ['startDate', dayjs('invalid')],
+    ['endDate', dayjs('invalid')],
+    ['startDate', '2023-02-29'],
+  ] as const)('blocks an invalid %s in work history', async (field, invalid) => {
+    const values = validValues();
+    values.workExperiences = [
+      {
+        ...emptyWorkExperience(),
+        mediumStageName: 'School',
+        designation: 'Teacher',
+        startDate: dayjs('2020-01-01'),
+        [field]: invalid,
+      },
+    ];
+    await expect(
+      validateYupSchema(values, employeeApplicationValidationSchema)
+    ).rejects.toMatchObject({
+      inner: expect.arrayContaining([
+        expect.objectContaining({ path: `workExperiences[0].${field}` }),
+      ]),
+    });
+  });
+
+  it.each([null, dayjs('2020-01-01')])(
+    'accepts a cleared end picker or a same-day appointment',
+    async (endDate) => {
+      const values = validValues();
+      values.workExperiences = [
+        {
+          ...emptyWorkExperience(),
+          mediumStageName: 'School',
+          designation: 'Teacher',
+          startDate: dayjs('2020-01-01T15:00'),
+          endDate,
+        },
+      ];
+      await validateYupSchema(values, employeeApplicationValidationSchema);
+      expect(buildEmployeeApplicationSubmitPayload(values).workExperiences[0]).toMatchObject({
+        startDate: '2020-01-01',
+        endDate: endDate ? '2020-01-01' : null,
+      });
+    }
+  );
 
   it('requires family caste wherever category is required', async () => {
     const values = validValues();

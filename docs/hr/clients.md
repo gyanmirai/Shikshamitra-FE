@@ -355,7 +355,10 @@ See [backend contracts](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/d
 `personal-info-update-payload.ts` builds create, profile update, and family requests for both employee forms.
 Only creation sends the initial shift assignment.
 The family editor treats an untouched India default as an empty contact and sends null to clear an empty relation.
-Cancel restores only the selected family member or work history section.
+Personal and family cards use `profile-card-actions.ts` to save the selected fields together with the saved values of other cards on the same tab.
+Cancel restores only the selected card or work history section.
+Only the multipart creation request includes a profile photo.
+The personal information update accepts JSON, so the existing staff photo is read-only in the editor.
 Failed saves leave edits open for correction.
 Profile and public onboarding share `staff-location-validation.ts` for optional state and country fields.
 Use `staff-record-integrity.test.ts` and `staff-record-editor.test.tsx` to verify incomplete rows, calendar dates and cancellation.
