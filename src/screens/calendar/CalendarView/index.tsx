@@ -45,7 +45,7 @@ const CalendarView = () => {
     holidayType: ['ALL'],
     status: ['ALL'],
   });
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{ id: string; requestId?: string } | null>(null);
   const selectedStatuses = filters.status.filter((item) => item !== 'ALL');
   const selectedEventTypeIds = filters.eventType.filter((item) => item !== 'ALL');
   const selectedHolidayTypeIds = filters.holidayType.filter((item) => item !== 'ALL');
@@ -53,12 +53,14 @@ const CalendarView = () => {
   const selectedStatusValues = selectedStatuses
     .map((status) => statusMap[status])
     .filter((status): status is number => status !== undefined);
-  const { currentData, isFetching, isUninitialized, isError, refetch } = useCalendarView({
-    eventTypeIds: selectedEventTypeIds.length ? selectedEventTypeIds : undefined,
-    holidayTypeIds: selectedHolidayTypeIds.length ? selectedHolidayTypeIds : undefined,
-    status: selectedStatusValues.length === 1 ? selectedStatusValues[0] : undefined,
-    statuses: selectedStatusValues.length > 1 ? selectedStatusValues : undefined,
-  });
+  const { currentData, requestId, isFetching, isUninitialized, isError, refetch } = useCalendarView(
+    {
+      eventTypeIds: selectedEventTypeIds.length ? selectedEventTypeIds : undefined,
+      holidayTypeIds: selectedHolidayTypeIds.length ? selectedHolidayTypeIds : undefined,
+      status: selectedStatusValues.length === 1 ? selectedStatusValues[0] : undefined,
+      statuses: selectedStatusValues.length > 1 ? selectedStatusValues : undefined,
+    }
+  );
   const calendarViewData = isError || isUninitialized ? undefined : currentData;
 
   const calendarData = useMemo(
@@ -67,15 +69,19 @@ const CalendarView = () => {
   );
 
   const currentDateClick =
-    calendarViewData?.items.find((item) => calendarRowId(item) === selectedId) ?? null;
+    !isFetching && selection && selection.requestId === requestId
+      ? (calendarViewData?.items.find((item) => calendarRowId(item) === selection.id) ?? null)
+      : null;
 
   const handleApply = (currentFilters: Filters) => {
+    setSelection(null);
     setFilters(currentFilters);
   };
 
   const isAllSelected = (arr: string[]) => arr.includes('ALL');
 
   const handleRemoveFilter = (type: keyof Filters, value: string) => {
+    setSelection(null);
     setFilters((prevFilters) => {
       const current = prevFilters[type];
       if (isAllSelected(current)) return prevFilters;
@@ -175,7 +181,7 @@ const CalendarView = () => {
                 <Iconify icon="solar:trash-bin-trash-bold" sx={{ width: '16px', height: '16px' }} />
               }
               onClick={() =>
-                setFilters({ eventType: ['ALL'], holidayType: ['ALL'], status: ['ALL'] })
+                handleApply({ eventType: ['ALL'], holidayType: ['ALL'], status: ['ALL'] })
               }
               sx={{ ml: 'auto' }}
             >
@@ -203,7 +209,7 @@ const CalendarView = () => {
         showCalendarToolbar
         initialView="timeGridWeek"
         onDateClick={(e) => {
-          setSelectedId(e.event.id);
+          setSelection({ id: e.event.id, requestId });
         }}
         showCalendarFilter={false}
         containerProps={{
@@ -222,7 +228,7 @@ const CalendarView = () => {
 
       <CalendarViewDialog
         open={Boolean(currentDateClick)}
-        onClose={() => setSelectedId(null)}
+        onClose={() => setSelection(null)}
         data={currentDateClick}
       />
     </Box>
