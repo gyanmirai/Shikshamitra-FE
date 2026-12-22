@@ -1,8 +1,10 @@
+import dayjs from 'dayjs';
 import { Label } from 'src/components/label';
 import React, { useMemo, useEffect } from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
 import { sanitizeHtml } from 'src/utils/sanitize-html';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { eventDisplayDates } from 'src/redux/calendar/event-schedule';
 import { useGetEventByIdQuery } from 'src/redux/calendar/events/eventApi';
 import {
   Close,
@@ -61,8 +63,7 @@ const EventDetailsComponent = ({
   const eventType = eventData.eventType?.name || eventData.typeName || eventData.type || 'General';
   const mode = getEventMode(eventData);
   const isOnline = mode === 'Online';
-  const startDate = eventData.meetingDate || eventData.startDate;
-  const endDate = eventData.endDate || eventData.meetingDate || eventData.startDate;
+  const { startDate, endDate } = eventDisplayDates(eventData);
   const audienceCount = eventData.audienceIds?.length ?? eventData.audience?.length ?? 0;
   const meetingTarget = isOnline ? eventData.onlineLink || eventData.link : eventData.venue;
   const attachment = useMemo(() => resolveAttachment(eventData), [eventData]);
@@ -345,7 +346,7 @@ const formatDate = (value?: string | null) => {
     return '-';
   }
 
-  const date = new Date(value);
+  const date = dayjs(value).toDate();
   if (Number.isNaN(date.getTime())) {
     return value;
   }
