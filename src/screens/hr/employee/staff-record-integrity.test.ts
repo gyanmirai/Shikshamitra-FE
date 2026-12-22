@@ -1,12 +1,40 @@
 import dayjs from 'dayjs';
 import { vi, it, expect, describe, afterEach } from 'vitest';
 
-import { buildFamilyInfoRequest } from './personal-info-update-payload';
 import { familyInformationInitialValues } from './employee-form-initial-values';
 import { infoValidations, workExperienceValidationSchema } from './employee-form-validation';
+import { buildFamilyInfoRequest, buildProfilePersonalInfoUpdatePayload } from './personal-info-update-payload';
 
 const family = infoValidations[1];
 const empty = familyInformationInitialValues();
+
+describe('staff profile storage limits', () => {
+  it.each(['country', 'state'])('rejects missing or oversized %s details', (field) => {
+    const check = (value: object) => infoValidations[0].validateSyncAt(field, { [field]: value });
+    expect(() => check({ name: 'Test' })).toThrow();
+    expect(() => check({ name: 'Test', isoCode: '   ' })).toThrow();
+    expect(() => check({ name: 'Test', isoCode: 'ABCD' })).toThrow();
+    expect(() => check({ name: 'x'.repeat(129), isoCode: 'AB' })).toThrow();
+    expect(() => check({ name: 'x'.repeat(128), isoCode: 'ABC' })).not.toThrow();
+  });
+
+  it('submits the same trimmed location values that passed validation', () => {
+    const country = { name: ' India ', isoCode: ' IN ' };
+    const city = { name: ' Pune ' };
+    const expected = { country: { name: 'India', isoCode: 'IN' }, city: 'Pune' };
+    expect(buildProfilePersonalInfoUpdatePayload({ country, city })).toMatchObject(expected);
+    const values = { ...empty, fatherName: 'Alex', fatherCountry: country, fatherCity: city };
+    expect(family.isValidSync(values)).toBe(true);
+    expect(buildFamilyInfoRequest(values, 'staff').body.fatherDetails).toMatchObject(expected);
+  });
+
+  it('limits the city name to the stored length', () => {
+    const check = (length: number) =>
+      infoValidations[0].validateSyncAt('city', { city: { name: 'x'.repeat(length) } });
+    expect(() => check(129)).toThrow();
+    expect(() => check(128)).not.toThrow();
+  });
+});
 
 describe('family replacement', () => {
   it('sends explicit clears for empty rows despite default India', () => {

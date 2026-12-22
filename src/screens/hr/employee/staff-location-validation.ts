@@ -1,5 +1,13 @@
 import * as Yup from 'yup';
 
+export const requiredLocationSchema = (label: string) =>
+  Yup.object({
+    name: Yup.string().trim().required(`${label} is required.`).max(128, `${label} must be at most 128 characters.`),
+    isoCode: Yup.string().trim().required(`${label} code is required.`).max(3, `${label} code must be at most 3 characters.`),
+  })
+    .nullable()
+    .required(`${label} is required.`);
+
 export const optionalLocationSchema = (label: string) =>
   Yup.mixed<{ name: string; isoCode: string }>()
     .nullable()

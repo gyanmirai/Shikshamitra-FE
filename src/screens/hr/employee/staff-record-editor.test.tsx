@@ -169,6 +169,21 @@ describe('staff profile edits', () => {
     expect(organization).toHaveValue('New School');
   });
 
+  it('blocks an oversized second language before saving and accepts the limit', async () => {
+    profile.tab = 'additionalFields';
+    renderWithProviders(<EmployeeInformation editData={{ id: 'staff' }} />);
+    await screen.findByDisplayValue('Old');
+    fireEvent.click(screen.getByLabelText('Edit staff information'));
+    const input = screen.getByLabelText('Second Language');
+    fireEvent.change(input, { target: { value: 'x'.repeat(51) } });
+    fireEvent.click(await screen.findByLabelText('Save staff information'));
+    expect(await screen.findByText('Second language must be at most 50 characters.')).toBeVisible();
+    expect(profile.save).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: 'x'.repeat(50) } });
+    fireEvent.click(screen.getByLabelText('Save staff information'));
+    await waitFor(() => expect(profile.save).toHaveBeenCalledOnce());
+  });
+
   it('keeps rejected additional details editable and restores the loaded value on cancel', async () => {
     profile.tab = 'additionalFields';
     profile.save.mockRejectedValueOnce(new Error('offline'));

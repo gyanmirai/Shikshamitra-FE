@@ -3,8 +3,8 @@ import * as Yup from 'yup';
 
 import { hasFamilyDetails } from './family-member';
 import { indiaToday } from '../hr-dashboard/operational-dashboard-state';
-import { optionalCitySchema, optionalLocationSchema } from './staff-location-validation';
 import { birthDate, joiningDate, staffContactFields } from './staff-personal-validation';
+import { optionalCitySchema, optionalLocationSchema, requiredLocationSchema } from './staff-location-validation';
 
 import type { FamilyMember } from './family-member';
 
@@ -99,19 +99,14 @@ export const getPersonalInformationValidationSchema = (
     addressLine1: Yup.string().required('Building No./Flat/House No. is required'),
     addressLine2: Yup.string().required('Area/Locality/Road Name is required'),
     addressLine3: Yup.string().nullable(),
-    country: Yup.object()
-      .shape({ name: Yup.string().required('Country is required') })
-      .default(() => ({ name: '' }))
-      .required('Country is required'),
-
-    city: Yup.object()
-      .shape({ name: Yup.string().required('City is required') })
-      .default(() => ({ name: '' }))
-      .required('City is required'),
-    state: Yup.object()
-      .shape({ name: Yup.string().required('State is required') })
-      .default(() => ({ name: '' }))
-      .required('State is required'),
+    country: requiredLocationSchema('Country'),
+    city: Yup.object({
+      name: Yup.string()
+        .trim()
+        .required('City is required')
+        .max(128, 'City must be at most 128 characters.'),
+    }).required('City is required'),
+    state: requiredLocationSchema('State'),
     pincode: Yup.string().test('picode', 'Enter a 6-digit PIN code', isValidPincode),
     shiftEffectiveFrom: Yup.string().when('employeeId', { is: (id: string) => !id, then: schema => schema.required('Shift effective date is required') }),
     shift: Yup.string().when('employeeId', { is: (id: string) => !id, then: schema => schema.required('Work shift is required') }),
@@ -193,7 +188,7 @@ const familyInformationValidationSchema = Yup.object({
 export const additionalDetailsValidationSchema = Yup.object({
   bplCardNo: Yup.string().nullable().max(50, 'BPL Card No cannot exceed 50 characters'),
   personWithDisability: Yup.string().nullable(),
-  secondLanguage: Yup.string().nullable(),
+  secondLanguage: Yup.string().nullable().max(50, 'Second language must be at most 50 characters.'),
   libraryMember: Yup.boolean(),
   transportMember: Yup.boolean(),
 });
