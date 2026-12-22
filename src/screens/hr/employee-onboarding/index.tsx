@@ -15,12 +15,13 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { useMemo, useState, useEffect, useCallback } from 'react';
 import { useCustomSearchParams } from 'src/hooks/use-search-param';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
+import { useStaffSessionOwner } from 'src/screens/hr/staff-self-service/use-staff-session-owner';
 import {
   Box,
   Card,
@@ -78,6 +79,11 @@ type EmployeeOnboardingListParams = {
 export default function EmployeeOnboardingScreen() {
   const router = useRouter();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const owner = useStaffSessionOwner();
+  const regenerating = useRef(false);
+  const mayManageLinks =
+    hasGrantedPermission(permissions, `${hrPermissions.employee.onboarding}.View`) &&
+    hasGrantedPermission(permissions, `${hrPermissions.employee.onboarding}.Edit`);
   const mayFinalize = hasGrantedPermission(
     permissions,
     `${hrPermissions.employee.onboarding}.Finalize`
@@ -174,17 +180,19 @@ export default function EmployeeOnboardingScreen() {
   }, [deleteParam]);
 
   const handleCopyInviteLink = useCallback(async (application: EmployeeApplication) => {
-    if (!application.publicPath) {
+    if (!mayManageLinks || !application.publicPath) {
       return;
     }
 
     await copyToClipboard(buildPublicLink(application.publicPath), 'Application link');
-  }, []);
+  }, [mayManageLinks]);
 
   const handleRegenerateLink = useCallback(
     async (application: EmployeeApplication) => {
+      if (!mayManageLinks || !owner || regenerating.current) return;
+      regenerating.current = true;
       try {
-        const result = await regenerateLink(application.id).unwrap();
+        const result = await regenerateLink({ id: application.id, owner }).unwrap();
         await copyToClipboard(buildPublicLink(result.publicPath), 'New application link');
         showInviteEmailDeliveryToast(
           result.emailDeliverySucceeded,
@@ -193,10 +201,12 @@ export default function EmployeeOnboardingScreen() {
           result.emailDeliveryMessage
         );
       } catch {
-        shikshaMitraToast.error({ message: 'Could not regenerate link' });
+        shikshaMitraToast.error({ message: 'Link replacement was not confirmed. Check the latest invitation before trying again.' });
+      } finally {
+        regenerating.current = false;
       }
     },
-    [regenerateLink]
+    [mayManageLinks, owner, regenerateLink]
   );
 
   const requestDeleteApplication = useCallback(
@@ -367,6 +377,7 @@ export default function EmployeeOnboardingScreen() {
           const canFinalize = mayFinalize && canFinalizeEmployeeApplication(application.status);
           const normalizedStatus = normalizeEmployeeApplicationStatus(application.status);
           const canRegenerate =
+            mayManageLinks && !regenerateLoading &&
             canRegenerateEmployeeApplicationLink(normalizedStatus) && !application.submittedAt;
           const canDelete = normalizedStatus !== EmployeeApplicationStatus.Finalized;
           const name = String(row.fullName || row.id);
@@ -402,7 +413,7 @@ export default function EmployeeOnboardingScreen() {
                   },
                 ]
               : []),
-            ...(application.publicPath && canCopyEmployeeApplicationLink(normalizedStatus)
+            ...(mayManageLinks && application.publicPath && canCopyEmployeeApplicationLink(normalizedStatus)
               ? [
                   {
                     id: 'copy-invite-link',
@@ -451,6 +462,8 @@ export default function EmployeeOnboardingScreen() {
       handleRegenerateLink,
       requestDeleteApplication,
       handleOpenFinalize,
+      mayManageLinks,
+      regenerateLoading,
       mayFinalize,
     ]
   );

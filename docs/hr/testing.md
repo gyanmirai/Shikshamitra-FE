@@ -32,7 +32,7 @@ Keep simulated errors separate from signed-in checks.
 
 | Area | Acceptance checks |
 | --- | --- |
-| Staff and onboarding | Create directly and through onboarding, inspect captured credentials, verify first sign-in and reset, discard an invite, retry a failed invite and prevent a second submission. |
+| Staff and onboarding | Create directly and through onboarding, inspect the setup email, verify wrong-school denial, password setup, replay rejection and first sign-in, discard an invite, retry a failed invite and prevent a second submission. |
 | Calendar, policies and leave | Check retired bookmarks, restricted navigation, holiday dates, half-day details and overlapping leave. |
 | Attendance | Check missing status, explicit keep, clear and replace, wrong school dates, locked rows and scope boundaries. |
 | Components and compensation | Duplicate both names on add and edit, retain the draft, correct and save, then verify PF month boundaries, paging and retry in template and staff editors. |

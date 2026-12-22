@@ -203,7 +203,8 @@ export const employeeOnboardingApi = api.injectEndpoints({
       invalidatesTags: [employeeType.employeeApplication],
     }),
     getEmployeeApplication: builder.query<EmployeeApplication, string>({
-      query: (id) => ({ url: `/employee-applications/${id}` }),
+      query: (id) => ({ url: `/employee-applications/${id}`, cache: 'no-store' }),
+      keepUnusedDataFor: 0,
       providesTags: [employeeType.employeeApplication],
     }),
     updateEmployeeApplicationStatus: builder.mutation<
@@ -217,10 +218,14 @@ export const employeeOnboardingApi = api.injectEndpoints({
       }),
       invalidatesTags: [employeeType.employeeApplication],
     }),
-    regenerateEmployeeApplicationLink: builder.mutation<EmployeeApplicationInviteResponse, string>({
-      query: (id) => ({
+    regenerateEmployeeApplicationLink: builder.mutation<
+      EmployeeApplicationInviteResponse,
+      { id: string; owner: string }
+    >({
+      query: ({ id, owner }) => ({
         url: `/employee-applications/${id}/regenerate-link`,
         method: 'POST',
+        expectedSessionOwner: owner,
       }),
       invalidatesTags: [employeeType.employeeApplication],
     }),

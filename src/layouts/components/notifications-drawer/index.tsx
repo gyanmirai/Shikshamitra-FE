@@ -57,13 +57,13 @@ function OwnedNotificationsDrawer({ owner }: { owner: string }) {
     drawer.onFalse();
   };
   const unread = usePersonalNotificationUnreadCountQuery(owner, {
-    refetchOnFocus: true, refetchOnMountOrArgChange: true, pollingInterval: 60000, skipPollingIfUnfocused: true,
+    refetchOnFocus: true, refetchOnMountOrArgChange: 15, pollingInterval: 60000, skipPollingIfUnfocused: true,
   });
   const canReadAppraisals = useSelector((state: RootState) =>
     appraisalPermissions.some(permission => hasGrantedPermission(state.auth.permissions, permission))
   );
   const deadlines = useAppraisalDeadlinesQuery(owner, {
-    skip: !canReadAppraisals, refetchOnFocus: true, refetchOnMountOrArgChange: true,
+    skip: !canReadAppraisals, refetchOnFocus: true, refetchOnMountOrArgChange: 30,
     pollingInterval: 300000, skipPollingIfUnfocused: true,
   });
   const reminders = canReadAppraisals && !deadlines.isError ? deadlines.currentData ?? [] : [];

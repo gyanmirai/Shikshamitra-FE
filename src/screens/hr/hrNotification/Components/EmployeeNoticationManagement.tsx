@@ -1,22 +1,62 @@
-import { Iconify } from 'src/components/iconify';
-import { Box, Card, Alert, Stack, Typography } from '@mui/material';
+import Link from 'next/link';
+import { useState } from 'react';
+import { hrPaths } from 'src/constants/hr-menus';
+import { fDateTime } from 'src/utils/format-time';
+import { Alert, Stack, Button, Divider, ListItem, ListItemText } from '@mui/material';
+import { usePendingStaffInvitationsQuery } from 'src/redux/hr/notification-history-api';
 
-const EmployeeNotificationManagement = () => (
-  <Box sx={{ height: '100%' }}>
-    <Card variant="outlined" sx={{ p: 2 }}>
-      <Stack direction="row" spacing={1.5} alignItems="flex-start">
-        <Iconify icon="solar:bell-off-linear" width={24} />
-        <Box>
-          <Typography variant="subtitle2">
-            Staff notification templates are unavailable.
-          </Typography>
-          <Alert severity="info" sx={{ mt: 1 }}>
-            You cannot edit staff templates or view delivery history here.
-          </Alert>
-        </Box>
-      </Stack>
-    </Card>
-  </Box>
-);
+import { InvitationIntroduction } from './invitation-introduction';
+import { NotificationHistory, useNotificationAccess } from './notification-history';
 
-export default EmployeeNotificationManagement;
+export default function EmployeeNotificationManagement() {
+  const { owner, view, invitations, edit } = useNotificationAccess();
+  if (!view || !owner || !invitations)
+    return (
+      <Alert severity="info">
+        Sign in with staff onboarding and notification access to review invitations.
+      </Alert>
+    );
+  return (
+    <Stack key={owner} spacing={2} divider={<Divider />}>
+      <InvitationIntroduction owner={owner} editable={edit} />
+      <PendingInvitations owner={owner} />
+    </Stack>
+  );
+}
+
+function PendingInvitations({ owner }: { owner: string }) {
+  const [page, setPage] = useState(1);
+  const query = usePendingStaffInvitationsQuery(
+    { owner, page },
+    { refetchOnMountOrArgChange: true }
+  );
+  return (
+    <NotificationHistory
+      title="Pending Staff Invitations"
+      page={page}
+      setPage={setPage}
+      query={query}
+      description="These applicants have not submitted their forms. Link issue dates do not confirm email delivery. Review an application before replacing its link."
+      empty="No invitations are awaiting submission. Refresh after inviting a staff member."
+    >
+      {query.currentData?.items.map((row) => (
+        <ListItem key={row.id} divider disableGutters sx={{ gap: 1, flexWrap: 'wrap' }}>
+          <ListItemText
+            sx={{ flexBasis: 200, overflowWrap: 'anywhere' }}
+            primary={row.fullName || row.applicationNumber}
+            secondary={`Issued ${fDateTime(row.linkLastIssuedAt, 'DD MMM YYYY h:mm a [UTC]Z')} · Expiry ${fDateTime(row.tokenExpiresAt, 'DD MMM YYYY h:mm a [UTC]Z')}`}
+          />
+          <Button
+            color="inherit"
+            component={Link}
+            prefetch={false}
+            aria-label={`Review ${row.fullName || row.applicationNumber}`}
+            href={`${hrPaths.employee.onboarding}?application=${encodeURIComponent(row.id)}`}
+          >
+            Review
+          </Button>
+        </ListItem>
+      ))}
+    </NotificationHistory>
+  );
+}

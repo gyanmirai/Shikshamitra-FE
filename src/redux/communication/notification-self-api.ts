@@ -95,7 +95,7 @@ export const notificationSelfApi = api.enhanceEndpoints({ addTagTypes: [inboxTag
     personalNotificationUnreadCount: builder.query<{ unreadCount: number }, string>({
       query: (owner) => ({ url: `${root}/unread-count`, cache: 'no-store', expectedSessionOwner: owner }),
       providesTags: (_, __, owner) => [{ type: inboxTag, id: owner }],
-      keepUnusedDataFor: 0,
+      keepUnusedDataFor: 15,
     }),
     personalNotificationStudentRecord: builder.query<NotificationStudentRecord, OwnedInboxItem>({
       query: ({ owner, id }) => ({

@@ -2,6 +2,7 @@ import { Provider } from 'react-redux';
 import { api } from 'src/redux/service';
 import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
+import { SessionProvider } from 'next-auth/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { employeeApi } from 'src/redux/hr/employeeApi';
 import { hrPermissions } from 'src/constants/hr-menus';
@@ -63,6 +64,11 @@ vi.mock('src/components/customizabaleTable', () => ({
   ),
 }));
 
+const session = {
+  accessToken: 'synthetic-token',
+  expires: '2099-01-01T00:00:00.000Z',
+  profile: { sub: 'operator', tenantid: 'school' },
+};
 let requests: URL[];
 let directoryRequests: URL[];
 let fail: boolean;
@@ -87,7 +93,7 @@ beforeEach(() => {
   filterBodies = [];
   fail = false;
   mswServer.use(
-    http.get('*/api/auth/session', () => HttpResponse.json({ accessToken: 'synthetic-token' })),
+    http.get('*/api/auth/session', () => HttpResponse.json(session)),
     http.get('*/api/employee-applications', ({ request }) => {
       const url = new URL(request.url);
       requests.push(url);
@@ -128,7 +134,9 @@ const mount = (permissions: Parameters<typeof createTestStore>[0] = []) => {
   store = createTestStore(permissions);
   return render(
     <Provider store={store}>
-      <EmployeeOnboardingScreen />
+      <SessionProvider session={session} refetchOnWindowFocus={false}>
+        <EmployeeOnboardingScreen />
+      </SessionProvider>
     </Provider>
   );
 };

@@ -1,55 +1,41 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
-import type { LabelColor } from 'src/components/label';
-import type { IColumn } from 'src/components/customizabaleTable/types';
 
 import dayjs from 'dayjs';
 import dynamic from 'next/dynamic';
 import Add from '@mui/icons-material/Add';
-import { Label } from 'src/components/label';
 import { useRouter } from 'src/routes/hooks';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { formatDateOnly } from 'src/utils/date-only';
-import { getRoleColor } from 'src/utils/role-colors';
 import { useDispatch, useSelector } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
 import CustomSelect from 'src/components/custom-select';
 import CustomTooltip from 'src/components/custom-tooltip';
-import { convertBase64Format } from 'src/utils/base64Formate';
 import { LoadingScreen } from 'src/components/loading-screen';
-import UserHoverProfile from 'src/components/student-popover';
 import { RouterLink } from 'src/routes/components/router-link';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
-import ThreeDotsActions from 'src/components/three-dots-actions';
 import { useMemo, useState, useEffect, useCallback } from 'react';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { useCustomSearchParams } from 'src/hooks/use-search-param';
+import { EmployeeGroupTypeFilter } from 'src/enums/employee-group';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
+import { EmployeeStatusTypeOptions } from 'src/enums/employee-status-type';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
-import { RoleColorIndicator } from 'src/components/role-color/RoleColorIndicator';
 import { hasGrantedPermission, hasNavigationPermission } from 'src/utils/permissions';
-import { EmployeeGroupType, EmployeeGroupTypeFilter } from 'src/enums/employee-group';
 import { useGetEmployeeQuery, useGetEmployeeByIdQuery } from 'src/redux/hr/employeeApi';
 import { useAcademicOrganizationOptions } from 'src/screens/hr/hooks/useAcademicOrganizationOptions';
-import {
-  EmployeeStatusType,
-  EmployeeStatusTypeColor,
-  EmployeeStatusTypeOptions,
-} from 'src/enums/employee-status-type';
 import {
   Box,
   Card,
   Alert,
   Stack,
   Button,
-  Avatar,
   Select,
-  MenuList,
   MenuItem,
   InputLabel,
   Typography,
@@ -62,9 +48,9 @@ import {
 import EmployeeProfile from './employee-profile';
 import ChangeStatusForm from './chnage-status-form';
 import StaffProbationDialog from './staff-probation-dialog';
+import { useDirectoryColumns } from './use-directory-columns';
 import { getEmployeeStatusDisplayValue } from './employee-status-display';
 import { salaryEditorHref } from '../payroll/structure/salary-editor-navigation';
-import { withStaffDirectoryCapabilities } from './staff-directory-column-capabilities';
 import {
   staffDirectoryQuery,
   initialStaffDirectoryFilters,
@@ -157,39 +143,6 @@ const HrEmployee = () => {
   }, [employeeParams.mediumStageId, organizationOptions, organizationOptionsLoading]);
 
   const salaryReturnHref = `${hrPaths.employee.list}?${new URLSearchParams(searchParams)}`;
-
-  const actions = useCallback(
-    ({ popover: pop, row }: any) => (
-      <MenuList>
-        {canOpenSalary && (
-          <MenuItem
-            component={RouterLink}
-            href={salaryEditorHref(row.id, salaryReturnHref)}
-            onClick={() => pop.onClose()}
-          >
-            <Iconify
-              icon="material-symbols:payments-outline-sharp"
-              sx={{ height: '16px', width: '16px' }}
-            />
-            Salary Structure
-          </MenuItem>
-        )}
-        {canOpenEdit && (
-          <MenuItem
-            onClick={() => {
-              pop.onClose();
-              openStatusDialog();
-              setEditData(row);
-            }}
-          >
-            <Iconify icon="mdi:form-dropdown" sx={{ height: '16px', width: '16px' }} />
-            Change Status
-          </MenuItem>
-        )}
-      </MenuList>
-    ),
-    [canOpenEdit, canOpenSalary, openStatusDialog, salaryReturnHref]
-  );
 
   const handleServerPagination = useCallback((page: number, rowsPerPage: number) => {
     setEmployeeParams((pre) => ({ ...pre, page, pageSize: rowsPerPage }));
@@ -303,221 +256,29 @@ const HrEmployee = () => {
     }
   };
 
-  const columns: IColumn[] = useMemo(
-    () =>
-      withStaffDirectoryCapabilities([
-        {
-          id: 'fullName',
-          label: 'Name',
-          width: 260,
-          minWidth: 240,
-          sticky: true,
-          stickyOnMobile: false,
-          align: 'left',
-          render(value, row) {
-            return (
-              <Box
-                display="flex"
-                alignItems="center"
-                gap={1}
-                sx={{
-                  cursor: 'pointer',
-                  minWidth: 0,
-                  maxWidth: '100%',
-                  overflow: 'hidden',
-                  whiteSpace: 'nowrap',
-                  textOverflow: 'ellipsis',
-                  '&:hover': { color: 'primary.main', textDecoration: 'underline' },
-                }}
-              >
-                <UserHoverProfile
-                  user={{
-                    name: value,
-                    email: row.email,
-                    role: row.roleValue,
-                    avatarUrl: convertBase64Format(row.profilePicture),
-                    organization: row.organization,
-                    mobileNo: row.mobileNo,
-                    department: row.department,
-                    shift: row.shiftName,
-                    joinDate: row.doi,
-                    employeeId: row.employeeIdentifier,
-                  }}
-                  onViewProfile={() => setSearchParams('employee', row?.id)}
-                  avatarComp={
-                    <Avatar
-                      alt={value}
-                      src={convertBase64Format(row.profilePicture)}
-                      sx={{
-                        height: 32,
-                        width: 32,
-                        border: (theme) => `1px solid ${theme.vars.palette.grey[400]}`,
-                      }}
-                    />
-                  }
-                />{' '}
-                <Button
-                  type="button"
-                  size="small"
-                  aria-label={`View ${value} (${row.employeeIdentifier})`}
-                  onClick={() => setSearchParams('employee', row?.id)}
-                  sx={{
-                    minWidth: 0,
-                    justifyContent: 'flex-start',
-                    textAlign: 'left',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {value} ({row.employeeIdentifier})
-                </Button>
-              </Box>
-            );
-          },
-        },
-        {
-          id: 'roleValue',
-          label: 'Role',
-          align: 'left',
-          sticky: false,
-          width: 170,
-          minWidth: 140,
-          maxWidth: 180,
-          render(value, row) {
-            return (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                <RoleColorIndicator color={getRoleColor(value)} />
-                <Label variant="soft">{value}</Label>
-              </Box>
-            );
-          },
-        },
-        {
-          id: 'organization',
-          label: 'Organization',
-          align: 'left',
-          width: 180,
-          minWidth: 160,
-          cellSx: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-        },
-        {
-          id: 'shiftName',
-          label: 'Shift',
-          align: 'left',
-          width: 240,
-          minWidth: 200,
-          maxWidth: 280,
-          cellSx: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-        },
-        { id: 'mobileNo', label: 'Mobile', width: 128, minWidth: 120, align: 'left' },
-        {
-          id: 'email',
-          label: 'Email',
-          align: 'left',
-          width: 220,
-          minWidth: 180,
-          maxWidth: 260,
-          cellSx: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-        },
-        {
-          id: 'isTeaching',
-          filterType: 'enum',
-          enumOptions: [
-            { label: 'Teaching', value: true },
-            { label: 'Non-teaching', value: false },
-          ],
-          label: 'Group',
-          width: 120,
-          minWidth: 110,
-          align: 'left',
-          isFilter: false,
-          render(value, row) {
-            return EmployeeGroupType[value === true ? 0 : 1];
-          },
-        },
-        {
-          id: 'doi',
-          label: 'DOJ',
-          width: 120,
-          minWidth: 110,
-          filterType: 'date',
-          align: 'left',
-        },
-        {
-          id: 'dob',
-          label: 'DOB',
-          width: 120,
-          minWidth: 110,
-          filterType: 'date',
-          align: 'left',
-        },
-        {
-          id: 'genderValue',
-          label: 'Gender',
-          align: 'left',
-          width: 96,
-          minWidth: 90,
-          filterType: 'enum',
-          enumOptions: [
-            { label: 'Male', value: 'Male' },
-            { label: 'Female', value: 'Female' },
-          ],
-        },
-        {
-          id: 'statusValue',
-          filterType: 'enum',
-          enumOptions: ['Active', 'Upcoming', 'Inactive', 'Left', 'Retired'].map((value) => ({
-            label: value,
-            value,
-          })),
-          label: 'Status',
-          isFilter: false,
-          sticky: true,
-          stickyPosition: 'right' as const,
-          width: 92,
-          minWidth: 84,
-          align: 'left',
-          render(value, row) {
-            const color =
-              value === 'Upcoming'
-                ? 'info'
-                : (EmployeeStatusTypeColor[row.status as EmployeeStatusType] as LabelColor);
-            return <Label color={color}>{String(value || '-')}</Label>;
-          },
-        },
-        {
-          id: 'actions',
-          label: 'Actions',
-          isSort: false,
-          sticky: true,
-          stickyPosition: 'right' as const,
-          isFilter: false,
-          width: 112,
-          minWidth: 104,
-          headerSx: { px: 1.5 },
-          cellSx: { px: 1.5 },
-          render(value, row) {
-            return (
-              <ThreeDotsActions
-                actions={(props) => actions({ ...props, row })}
-                placement="right-top"
-                showViewIcon
-                showEditIcon={canOpenEdit}
-                showThreeDots={canOpenEdit || canOpenSalary}
-                handleViewClick={() => {
-                  setSearchParams('employee', row?.id);
-                }}
-                handleEditClick={() => {
-                  setEditData(row);
-                  setOpen(true);
-                }}
-              />
-            );
-          },
-        },
-      ]),
-    [actions, canOpenEdit, canOpenSalary, setOpen, setSearchParams]
+  const onView = useCallback((id: string) => setSearchParams('employee', id), [setSearchParams]);
+  const onEdit = useCallback(
+    (row: any) => {
+      setEditData(row);
+      setOpen(true);
+    },
+    [setOpen]
   );
+  const onChangeStatus = useCallback(
+    (row: any) => {
+      openStatusDialog();
+      setEditData(row);
+    },
+    [openStatusDialog]
+  );
+  const columns = useDirectoryColumns({
+    canOpenEdit,
+    canOpenSalary,
+    salaryReturnHref,
+    onView,
+    onEdit,
+    onChangeStatus,
+  });
   return (
     <Box
       data-testid="hr-employee-page"
@@ -587,26 +348,33 @@ const HrEmployee = () => {
             }}
             hideRedundantLink
             links={[{ name: 'Staff Directory' }]}
-            action={canOpenAdd ? (
-              <CustomTooltip title="Add Staff">
-                <Button
-                  data-testid="hr-employee-add-button"
-                  variant="contained"
-                  size="small"
-                  startIcon={<Add />}
-                  onClick={() => setOpen(true)}
-                >
-                  Add Staff
-                </Button>
-              </CustomTooltip>
-            ) : undefined}
+            action={
+              canOpenAdd ? (
+                <CustomTooltip title="Add Staff">
+                  <Button
+                    data-testid="hr-employee-add-button"
+                    variant="contained"
+                    size="small"
+                    startIcon={<Add />}
+                    onClick={() => setOpen(true)}
+                  >
+                    Add Staff
+                  </Button>
+                </CustomTooltip>
+              ) : undefined
+            }
             description="Find staff by organization, group or status and open a profile to view details."
           />
           {probationDialog.value && (
-            <StaffProbationDialog onClose={probationDialog.onFalse} onOpenBook={(employeeId) => {
-              probationDialog.onFalse();
-              router.push(`${hrPaths.employee.list}?${new URLSearchParams({ employee: employeeId, tab: 'serviceBook' })}`);
-            }} />
+            <StaffProbationDialog
+              onClose={probationDialog.onFalse}
+              onOpenBook={(employeeId) => {
+                probationDialog.onFalse();
+                router.push(
+                  `${hrPaths.employee.list}?${new URLSearchParams({ employee: employeeId, tab: 'serviceBook' })}`
+                );
+              }}
+            />
           )}
           <Card
             data-testid="hr-employee-list-filters"
@@ -681,12 +449,24 @@ const HrEmployee = () => {
               </Select>
             </FormControl>
             {hasGrantedPermission(permissions, `${hrPermissions.employee.list}.View`) && (
-              <Button size="small" variant="outlined" onClick={probationDialog.onTrue} sx={{ ml: 'auto' }}>
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={probationDialog.onTrue}
+                sx={{ ml: 'auto' }}
+              >
                 Probation decisions
               </Button>
             )}
           </Card>
-          <Box sx={{ height: (theme) => theme.spacing(1), flexShrink: 0, display: 'grid', alignItems: 'center' }}>
+          <Box
+            sx={{
+              height: (theme) => theme.spacing(1),
+              flexShrink: 0,
+              display: 'grid',
+              alignItems: 'center',
+            }}
+          >
             {isFetching && Boolean(employee) && (
               <LinearProgress aria-label="Refreshing staff directory" />
             )}
@@ -701,7 +481,12 @@ const HrEmployee = () => {
             noDataText="No staff in the directory yet."
             emptyAction={
               canOpenAdd && (
-                <Button size="small" variant="outlined" startIcon={<Add />} onClick={() => setOpen(true)}>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<Add />}
+                  onClick={() => setOpen(true)}
+                >
                   Add Staff
                 </Button>
               )
@@ -714,8 +499,12 @@ const HrEmployee = () => {
             onExport={exportTable}
             error={tableError}
             onRetry={refetch}
-            wrapperProps={{ sx: { flex: { xs: '0 0 auto', sm: 1 }, minHeight: { xs: 320, sm: 0 } } }}
-            tableContainerProps={{ sx: { height: { xs: 'auto', sm: 1 }, minHeight: { xs: 144, sm: 0 } } }}
+            wrapperProps={{
+              sx: { flex: { xs: '0 0 auto', sm: 1 }, minHeight: { xs: 320, sm: 0 } },
+            }}
+            tableContainerProps={{
+              sx: { height: { xs: 'auto', sm: 1 }, minHeight: { xs: 144, sm: 0 } },
+            }}
             serverSidePagination
             totalCount={employee?.totalCount}
             maxServerRowsPerPage={500}
