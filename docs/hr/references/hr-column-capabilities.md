@@ -3,7 +3,7 @@ module: hr
 domain: reference
 content_type: Reference
 status: active
-updated_on: 2026-10-26
+updated_on: 2026-12-22
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -25,7 +25,6 @@ All listed data columns sort ascending/descending and have the shown filter. Glo
 
 | Table / context | Columns and filters | Population / rule |
 | --- | --- | --- |
-| [hr-attendance-notification / HrAttendanceNotificationScreen](../../../src/screens/hr/attendance-notification/index.tsx) | `name`: text, `date`: date, `notificationType`: text, `status`: choice | Complete returned local collection |
 | [hr-attendance-shift-management / ShiftManagement](../../../src/screens/hr/attendance-setting/shift-management.tsx) | `shiftName`: text, `startTime`: text, `endTime`: text, `isActive`: display-only status, `action`: control | hr-shifts; global criteria before pagination |
 | [hr-attendance-register-days-{group.employeeId // group.employeeCode} / renderDailyRows](../../../src/screens/hr/attendance-tracking/index.tsx) | `select`: control, `attendanceDate`: date, `status`: choice, `inTime`: text, `outTime`: text, `hoursWorked`: number, `source`: text, `remarks`: text, `lockInfo`: choice, `actions`: control | Complete returned local collection |
 | [hr-attendance-register / AttendanceTrackingScreen](../../../src/screens/hr/attendance-tracking/index.tsx) | `select`: control, `employeeName`: text, `present`: number, `exceptions`: text, `employeeGroup`: choice, `department`: text, `editability`: text, `actions`: control | hr-attendance-register; global criteria before pagination |
