@@ -46,6 +46,17 @@ Upload and row edits require the Biometric Attendance Add grant, and only confir
 The [browser suite](../../e2e/hr/hr-attendance-import.guest.spec.ts) covers mixed batches, view-only actions, preview and recovery.
 Backend workflow rules are canonical in `https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/workflows.md`.
 
+## Staff profile replacements
+
+Both Add Staff and the profile editor require a name when contact, occupation or address details are entered for a relative.
+A blank relative with only the default India selection sends an explicit clear.
+Clear the entire row to remove a contact.
+Each work history row needs an organization, designation and start date.
+Dates cannot exceed today in India.
+An assignment can start and finish on the same day or remain open without an end date.
+Changing country clears the previous state and city.
+Cancel restores the loaded or last saved data.
+
 ## Core workflows
 
 The employee status dialog shows advisory Library clearance when Left or Retired is selected. It uses the current employee's deactivation check and distinguishes a school-wide total from a limited or restricted view. HR saves the status through its existing workflow. Library records actual returns.
@@ -144,6 +155,10 @@ Finished width and height are configured in millimetres independently of the des
 Organization changes clear staff selection. Staff pagination and filtering retain explicitly selected cards, and the preview offers one card or a searchable list of selected staff. A global academic-year change retains the original draft and blocks save/export until that year is restored or the operator closes and discards the draft. Missing sample values and images remain visibly unavailable. Back and internal navigation use the shared unsaved-change confirmation; save, upload, and export lock the editor until settlement. Failed saves retain the draft. Exporting a PDF does not record physical printing or distribution.
 
 ## Leave Center balance and history
+
+My Leave reads the signed-in staff member without a selectable employee ID.
+A rejected link or forbidden request hides cached history and balances and directs the user to HR.
+Only a staff-link error asks HR to verify the profile link.
 
 When shift-relative half days are enabled, choose First half or Second half once and review the displayed leave and work hours.
 If the shift or time zone changes before confirmation, reload the displayed hours and confirm the updated choice.

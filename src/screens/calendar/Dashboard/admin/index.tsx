@@ -6,12 +6,14 @@ import dayjs from 'dayjs';
 import React, { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useTheme } from '@mui/material/styles';
-import { Box, Grid, Card, CardHeader } from '@mui/material';
 import { DashboardCard } from 'src/components/dashboard-card';
 import { Chart, useChart, ChartLegends } from 'src/components/chart';
-import { useGetCalendarViewQuery } from 'src/redux/calendar/calendarApi';
+import { Box, Grid, Card, CardHeader, LinearProgress } from '@mui/material';
 import { useGetGroupsQuery } from 'src/redux/calendar/GroupManagement/groupManagementApi';
 import { AnalyticsWebsiteVisits } from 'src/sections/overview/analytics/analytics-website-visits';
+
+import { useCalendarView } from '../../use-calendar-view';
+import { CalendarLoadError } from '../../calendar-load-error';
 
 type CalendarDashboardItem = {
   id: string;
@@ -48,16 +50,21 @@ const isHoliday = (item: CalendarDashboardItem) =>
 const AdminDashboard = () => {
   const theme = useTheme();
   const { currentYear } = useSelector((state: RootState) => state.globalState);
-  const { data: calendarViewData } = useGetCalendarViewQuery(
+  const {
+    currentData: calendarViewData,
+    isError,
+    isFetching,
+    isUninitialized,
+    refetch,
+  } = useCalendarView();
+  const { currentData: groupData, isError: groupError } = useGetGroupsQuery(
     {
       academicYearId: currentYear?.id,
-      maxResultCount: 500,
+      includeDetails: false,
+      maxResultCount: 1,
+      columnFilters: [{ column: 'memberCount', type: 'greaterThan', value: 0 }],
     },
-    { skip: !currentYear?.id }
-  );
-  const { data: groupData } = useGetGroupsQuery(
-    { academicYearId: currentYear?.id, includeDetails: true, maxResultCount: 500 },
-    { skip: !currentYear?.id }
+    { skip: isUninitialized || !currentYear?.id }
   );
 
   const items = useMemo<CalendarDashboardItem[]>(
@@ -76,8 +83,7 @@ const AdminDashboard = () => {
     const start = dayjs(item.startDate);
     return start.isAfter(now.subtract(1, 'day')) && start.isBefore(now.add(8, 'day'));
   }).length;
-  const activeGroups =
-    groupData?.items?.filter((group: any) => (group.memberCount || 0) > 0).length || 0;
+  const activeGroups = groupError ? 'Unavailable' : (groupData?.totalCount ?? 'Loading');
 
   const eventTypeData = useMemo(() => {
     const counts = new Map<string, number>();
@@ -181,8 +187,12 @@ const AdminDashboard = () => {
     plotOptions: { pie: { donut: { labels: { show: false } } } },
   });
 
+  if (isError) return <CalendarLoadError onRetry={refetch} />;
+  if (isUninitialized || !calendarViewData) return <LinearProgress aria-label="Loading calendar" />;
+
   return (
     <Box sx={{ flexGrow: 1 }}>
+      {isFetching && <LinearProgress aria-label="Refreshing calendar" />}
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, sm: 4 }}>
           <DashboardCard

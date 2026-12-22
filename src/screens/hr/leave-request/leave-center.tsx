@@ -42,7 +42,7 @@ const LeaveCenter = ({ context, initialTab = 'balance' }: LeaveCenterProps) => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data: session } = useSession();
-  const { permissions, employee } = useSelector((state: RootState) => state.auth);
+  const { permissions, employee, user } = useSelector((state: RootState) => state.auth);
   const { currentYear } = useSelector((state: RootState) => state.globalState);
 
   const isAdminUser = isAdminFromProfile((session as any)?.profile);
@@ -211,7 +211,11 @@ const LeaveCenter = ({ context, initialTab = 'balance' }: LeaveCenterProps) => {
               variant="contained"
               color="inherit"
               size="small"
-              disabled={!currentYear?.id || Boolean(leaveOverviewState.selfAccessError)}
+              disabled={
+                !currentYear?.id ||
+                Boolean(leaveOverviewState.selfAccessError) ||
+                (isSelfContext && (leaveOverviewState.isLoadingBalance || leaveOverviewState.isLoadingHistory))
+              }
               startIcon={<Iconify icon={GlobalIcons.addIcon} />}
               onClick={(event) => {
                 setOpenCreateOnMount(true);
@@ -226,7 +230,7 @@ const LeaveCenter = ({ context, initialTab = 'balance' }: LeaveCenterProps) => {
 
       {leaveOverviewState.selfAccessError && (
         <Alert severity="warning">
-          Your user is not linked to an employee profile. Contact admin/HR.
+          {leaveOverviewState.selfAccessError}
         </Alert>
       )}
 
@@ -243,6 +247,7 @@ const LeaveCenter = ({ context, initialTab = 'balance' }: LeaveCenterProps) => {
       >
         {activeTab === 'my-requests' && (
           <ApplyLeave
+            key={JSON.stringify([context, user?.tenantid, user?.sub, currentYear?.id])}
             mode={isSelfContext ? 'self' : 'hr'}
             showBreadcrumbs={false}
             actionsContainer={actionsContainer}

@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import dayjs from 'dayjs';
+import { useState } from 'react';
 import { setNestedObjectValues } from 'formik';
 import { DatePicker } from '@mui/x-date-pickers';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -10,8 +11,15 @@ import { Box, Paper, Button, TextField, IconButton } from '@mui/material';
 import CityComponent from 'src/components/stardard-address/city-component';
 import StateComponent from 'src/components/stardard-address/state-component';
 import CountryComponent from 'src/components/stardard-address/country-component';
+import { focusFirstFormikError } from 'src/components/custom-stepper/formik-validation';
 
 import { CardActions } from './employee-form-fields/InformationFields';
+import { indiaToday } from '../hr-dashboard/operational-dashboard-state';
+
+const locationTextFieldProps = {
+  FormHelperTextProps: { sx: { margin: 0, position: 'static', whiteSpace: 'normal' } },
+  InputLabelProps: { sx: { lineHeight: '1.2em' } },
+};
 
 const WorkExperiences = (props: any) => {
   const deleteExperienceDialog = useBoolean();
@@ -19,27 +27,29 @@ const WorkExperiences = (props: any) => {
   const { formik, isMainForm } = props;
   const { values, setFieldValue } = formik;
   const isEditable = useBoolean(isMainForm);
-  const [snapshot, setSnapshot] = useState<any>(null);
-
-  useEffect(() => {
-    if (isEditable.value) {
-      setSnapshot(values.experiences);
-    }
-  }, [isEditable.value, values.experiences]);
+  const today = dayjs(indiaToday());
+  const fieldFeedback = (index: number, name: string) => {
+    const message = formik.errors.experiences?.[index]?.[name];
+    const helperText =
+      formik.touched.experiences?.[index]?.[name] && typeof message === 'string' ? message : undefined;
+    return { error: Boolean(helperText), helperText };
+  };
 
   const handleSave = async (): Promise<void | false | undefined> => {
     const validation = await formik.validateForm();
     if (Object.keys(validation).length > 0) {
       formik.setTouched(setNestedObjectValues(validation, true));
+      focusFirstFormikError(validation);
       return false;
     }
-    await formik?.submitForm?.();
+    if ((await formik.submitForm()) === false) return false;
+    formik.resetForm({ values: formik.values });
     return undefined;
   };
   const handleCancel = () => {
-    if (snapshot) {
-      setFieldValue('experiences', snapshot);
-    }
+    setFieldValue('experiences', formik.initialValues.experiences, false);
+    formik.setFieldTouched('experiences', false, false);
+    formik.setFieldError('experiences', undefined);
   };
   return (
     <Box width="100%">
@@ -56,6 +66,7 @@ const WorkExperiences = (props: any) => {
       <Box width="100%" display="flex" justifyContent="flex-end">
         {isEditable.value && (
           <Button
+            disabled={formik.isSubmitting}
             variant="contained"
             size="small"
             startIcon={<Add />}
@@ -126,20 +137,17 @@ const WorkExperiences = (props: any) => {
               <Box sx={{ width: '100%' }}>
                 <ShakingTextField
                   error={
-                    formik?.touched?.experiences?.[index] && formik?.errors?.experiences?.[index]
+                    formik?.touched?.experiences?.[index]?.mediumStageName && formik?.errors?.experiences?.[index]?.mediumStageName
                   }
                 >
                   <TextField
                     fullWidth
                     size="small"
                     name={`experiences.${index}.mediumStageName`}
-                    label="Organization Name *"
+                    label="Organization Name"
+                    required
                     value={experience.mediumStageName}
-                    onChange={(e) => {
-                      const sanitizedValue = e.target.value.replace(/[^a-zA-Z0-9-_\s]/g, '');
-                      const capitalized = sanitizedValue.replace(/\b\w/g, (c) => c.toUpperCase());
-                      formik.setFieldValue(`experiences.${index}.mediumStageName`, capitalized);
-                    }}
+                    onChange={formik.handleChange}
                     onBlur={(e) => {
                       formik.setFieldValue(
                         `experiences.${index}.mediumStageName`,
@@ -163,7 +171,7 @@ const WorkExperiences = (props: any) => {
                       },
                     }}
                     InputLabelProps={{ sx: { lineHeight: '1.2em' } }}
-                    disabled={!isEditable.value}
+                    disabled={formik.isSubmitting || !isEditable.value}
                   />
                 </ShakingTextField>
               </Box>
@@ -179,12 +187,10 @@ const WorkExperiences = (props: any) => {
                     size="small"
                     name={`experiences.${index}.designation`}
                     label="Designation"
+                    required
                     value={experience.designation}
-                    disabled={!isEditable.value}
-                    onChange={(e) => {
-                      const value = e.target.value.replace(/[^a-zA-Z\s]/g, '');
-                      setFieldValue(`experiences.${index}.designation`, value);
-                    }}
+                    disabled={formik.isSubmitting || !isEditable.value}
+                    onChange={formik.handleChange}
                     onBlur={(e) => {
                       formik.setFieldValue(
                         `experiences.${index}.designation`,
@@ -217,13 +223,10 @@ const WorkExperiences = (props: any) => {
                   size="small"
                   name={`experiences.${index}.department`}
                   label="Department"
-                  value={experience.department}
-                  disabled={!isEditable.value}
-                  onChange={(e) => {
-                    const onlyLetters = e.target.value.replace(/[^a-zA-Z0-9-_\s]/g, '');
-                    const capitalized = onlyLetters.replace(/\b\w/g, (c) => c.toUpperCase());
-                    formik.setFieldValue(`experiences.${index}.department`, capitalized);
-                  }}
+                  value={experience.department ?? ''}
+                  {...fieldFeedback(index, 'department')}
+                  disabled={formik.isSubmitting || !isEditable.value}
+                  onChange={formik.handleChange}
                   onBlur={(e) => {
                     formik.setFieldValue(`experiences.${index}.department`, e.target.value.trim());
                     formik.handleBlur(e);
@@ -244,17 +247,18 @@ const WorkExperiences = (props: any) => {
                   value={experience.country}
                   onChange={(e, value) => {
                     setFieldValue(`experiences.${index}.country`, value);
+                    if (experience.country?.isoCode !== value?.isoCode) {
+                      setFieldValue(`experiences.${index}.state`, null);
+                      setFieldValue(`experiences.${index}.city`, { name: '' });
+                    }
                   }}
-                  disabled={!isEditable.value}
-                  textFieldProps={{ label: 'Country' }}
-                  FormHelperTextProps={{
-                    sx: {
-                      margin: 0,
-                      position: 'static',
-                      whiteSpace: 'normal',
-                    },
+                  disabled={formik.isSubmitting || !isEditable.value}
+                  {...fieldFeedback(index, 'country')}
+                  textFieldProps={{
+                    ...locationTextFieldProps,
+                    label: 'Country',
+                    name: `experiences.${index}.country`,
                   }}
-                  InputLabelProps={{ sx: { lineHeight: '1.2em' } }}
                 />
               </Box>
               <Box sx={{ width: '100%' }}>
@@ -264,17 +268,14 @@ const WorkExperiences = (props: any) => {
                     setFieldValue(`experiences.${index}.state`, value);
                     setFieldValue(`experiences.${index}.city`, { name: '' });
                   }}
-                  disabled={!isEditable.value || !experience.country}
+                  disabled={formik.isSubmitting || !isEditable.value || !experience.country}
                   countryValue={experience.country}
-                  textFieldProps={{ label: 'State' }}
-                  FormHelperTextProps={{
-                    sx: {
-                      margin: 0,
-                      position: 'static',
-                      whiteSpace: 'normal',
-                    },
+                  {...fieldFeedback(index, 'state')}
+                  textFieldProps={{
+                    ...locationTextFieldProps,
+                    label: 'State',
+                    name: `experiences.${index}.state`,
                   }}
-                  InputLabelProps={{ sx: { lineHeight: '1.2em' } }}
                 />
               </Box>
               <Box sx={{ width: '100%' }}>
@@ -283,17 +284,15 @@ const WorkExperiences = (props: any) => {
                   onChange={(e, value) => {
                     setFieldValue(`experiences.${index}.city`, value);
                   }}
-                  disabled={!isEditable.value || !experience.state}
+                  disabled={formik.isSubmitting || !isEditable.value || !experience.state?.isoCode}
                   stateValue={experience.state}
-                  textFieldProps={{ label: 'City' }}
-                  FormHelperTextProps={{
-                    sx: {
-                      margin: 0,
-                      position: 'static',
-                      whiteSpace: 'normal',
-                    },
+                  {...fieldFeedback(index, 'city')}
+                  textFieldProps={{
+                    ...locationTextFieldProps,
+                    label: 'City',
+                    name: `experiences.${index}.city`,
                   }}
-                  InputLabelProps={{ sx: { lineHeight: '1.2em' } }}
+                  countryValue={experience.country}
                 />
               </Box>
               <Box sx={{ width: '100%' }}>
@@ -304,17 +303,18 @@ const WorkExperiences = (props: any) => {
                   }
                 >
                   <DatePicker
-                    label="Start Date *"
+                    label="Start Date"
                     name={`experiences.${index}.startDate`}
-                    disableFuture
-                    format="DD-MM-YYYY"
+                    maxDate={today}
+                    format="DD/MM/YYYY"
                     value={experience.startDate}
                     onChange={(date) => {
                       setFieldValue(`experiences.${index}.startDate`, date);
                     }}
-                    disabled={!isEditable.value}
+                    disabled={formik.isSubmitting || !isEditable.value}
                     slotProps={{
                       textField: {
+                        required: true,
                         size: 'small',
                         fullWidth: true,
                         error:
@@ -347,15 +347,16 @@ const WorkExperiences = (props: any) => {
                   }
                 >
                   <DatePicker
-                    label="End Date *"
+                    label="End Date"
+                    minDate={experience.startDate?.isValid() ? experience.startDate : undefined}
                     name={`experiences.${index}.endDate`}
-                    format="DD-MM-YYYY"
-                    disableFuture
+                    format="DD/MM/YYYY"
+                    maxDate={today}
                     value={experience.endDate}
                     onChange={(date) => {
                       setFieldValue(`experiences.${index}.endDate`, date);
                     }}
-                    disabled={!isEditable.value}
+                    disabled={formik.isSubmitting || !isEditable.value}
                     slotProps={{
                       textField: {
                         size: 'small',
@@ -385,7 +386,7 @@ const WorkExperiences = (props: any) => {
             </Box>
             <Box>
               <IconButton
-                disabled={!isEditable.value}
+                disabled={formik.isSubmitting || !isEditable.value}
                 onClick={() => {
                   deleteExperienceDialog.onTrue();
                   setSelectedExperience(index);

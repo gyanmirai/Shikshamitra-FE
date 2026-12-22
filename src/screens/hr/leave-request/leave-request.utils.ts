@@ -7,6 +7,17 @@ import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 
 export const LEAVE_TARGET_EMPLOYEE_REQUIRED = 'HR:Leave:020033';
 export const LEAVE_EMPLOYEE_NOT_FOUND = 'HR:Leave:020006';
+
+export function selfLeaveAccessMessage(...errors: unknown[]): string | null {
+  if (errors.some((error) => parseApiProblemDetail(error).errorCode === LEAVE_EMPLOYEE_NOT_FOUND)) {
+    return 'HR needs to verify the staff profile linked to your account. Contact HR for help.';
+  }
+  if (errors.some((error) => (error as { status?: unknown } | null)?.status === 403)) {
+    return 'You do not have access to My Leave. Contact HR for help.';
+  }
+  return null;
+}
+
 export const LEAVE_POLICY_NOT_FOUND = 'HR:Leave:020015';
 export const LEAVE_MAX_DAYS_EXCEEDED = 'HR:Leave:020016';
 export const LEAVE_INSUFFICIENT_BALANCE = 'HR:Leave:020017';

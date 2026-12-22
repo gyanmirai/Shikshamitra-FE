@@ -121,11 +121,6 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
     createdOn: Yup.mixed().nullable(),
     status: Yup.number().required('Status is required'),
 
-    day: Yup.string().when('isMeeting', {
-      is: (isMeeting: boolean) => isMeeting,
-      then: (schema) => schema.required('Day is required'),
-      otherwise: (schema) => schema.nullable(),
-    }),
     meetingDate: Yup.mixed().when('isMeeting', {
       is: (isMeeting: boolean) => isMeeting,
       then: (schema) =>
@@ -152,9 +147,9 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
         if (isMeeting && !value) {
           return this.createError({ message: 'Start Time is required' });
         }
-        if (!value || !endTime) return true;
+        if (!isMeeting || !value || !endTime) return true;
 
-        return (value as Dayjs).isBefore(endTime);
+        return (value as Dayjs).format('HH:mm') < endTime.format('HH:mm');
       }),
     endTime: Yup.mixed()
       .nullable()
@@ -165,9 +160,8 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
         if (isMeeting && !value) {
           return this.createError({ message: 'End Time is required' });
         }
-        if (!value || !startTime) return true;
-        // Compare times as HH:mm
-        return (value as Dayjs).isAfter(startTime);
+        if (!isMeeting || !value || !startTime) return true;
+        return (value as Dayjs).format('HH:mm') > startTime.format('HH:mm');
       }),
     isRecurring: Yup.boolean().when('isMeeting', {
       is: (isMeeting: boolean) => isMeeting,

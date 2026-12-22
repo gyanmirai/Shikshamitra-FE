@@ -1,9 +1,9 @@
 import React, { useEffect } from 'react';
-import { Box, Grid, TextField } from '@mui/material';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { Box, Grid, Alert, Button, TextField } from '@mui/material';
 import {
   useGetBankDetailsQuery,
   useGetWorkExperienceQuery,
@@ -58,13 +58,14 @@ export const ViewInformationScreen = ({
   isBackClick,
   activeTabIndex,
   allFields,
+  saveProfileCard,
   formik,
   editData,
   isEdit,
   setIsEdit,
 }: any) => {
   const initializedStepsRef = React.useRef<Record<number, boolean>>({});
-  const { data: basicDetails, isLoading: basicDetailsLoading } = useQueryAndMutation({
+  const basicDetailsQuery = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetBasicInformationQuery,
     params: editData?.id,
@@ -73,7 +74,7 @@ export const ViewInformationScreen = ({
     },
   });
 
-  const { data: familyDetails, isLoading: familyDetailsLoading } = useQueryAndMutation({
+  const familyDetailsQuery = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetFamilyInformationQuery,
     params: editData?.id,
@@ -81,7 +82,7 @@ export const ViewInformationScreen = ({
       skip: !(editData?.id && activeTabIndex === 1),
     },
   });
-  const { data: additionalDetails, isLoading: additionalDetailsLoading } = useQueryAndMutation({
+  const additionalDetailsQuery = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetAdditionalInformationQuery,
     params: editData?.id,
@@ -89,7 +90,7 @@ export const ViewInformationScreen = ({
       skip: !(editData?.id && activeTabIndex === 2),
     },
   });
-  const { data: workExperience, isLoading: workExperienceLoading } = useQueryAndMutation({
+  const workExperienceQuery = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetWorkExperienceQuery,
     params: editData?.id,
@@ -97,7 +98,7 @@ export const ViewInformationScreen = ({
       skip: !(editData?.id && activeTabIndex === 3),
     },
   });
-  const { data: bankDetails, isLoading: bankDetailsLoading } = useQueryAndMutation({
+  const bankDetailsQuery = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetBankDetailsQuery,
     params: editData?.id,
@@ -106,7 +107,7 @@ export const ViewInformationScreen = ({
     },
   });
 
-  const { data: reportingManagerDetails, isLoading: reportingManagerDetailsLoading } =
+  const reportingManagerDetailsQuery =
     useQueryAndMutation({
       type: 'query',
       currentQueryAndMutation: useGetReportingManagerByEmployeeIdQuery,
@@ -116,56 +117,41 @@ export const ViewInformationScreen = ({
       },
     });
 
-  useEffect(() => {
-    if (initializedStepsRef.current[activeTabIndex]) return;
-    if (basicDetails && activeTabIndex === 0) {
-      formik.setValues((pre: any) => ({
-        ...pre,
-        ...personalInformationInitialValues(basicDetails),
-      }));
-      initializedStepsRef.current[activeTabIndex] = true;
-    } else if (familyDetails && activeTabIndex === 1) {
-      formik.setValues((pre: any) => ({
-        ...pre,
-        ...familyInformationInitialValues(familyDetails),
-      }));
-      initializedStepsRef.current[activeTabIndex] = true;
-    } else if (additionalDetails && activeTabIndex === 2) {
-      formik.setValues((pre: any) => ({
-        ...pre,
-        ...additionalDetailsInitialValues(additionalDetails),
-      }));
-      initializedStepsRef.current[activeTabIndex] = true;
-    } else if (workExperience && activeTabIndex === 3) {
-      formik.setValues((pre: any) => ({
-        ...pre,
-        ...workExperienceInitialValues(workExperience),
-      }));
-      initializedStepsRef.current[activeTabIndex] = true;
-    } else if (bankDetails && activeTabIndex === 4) {
-      formik.setValues((pre: any) => ({
-        ...pre,
-        ...payrollInitialValues(bankDetails),
-      }));
-      initializedStepsRef.current[activeTabIndex] = true;
-    } else if (reportingManagerDetails && activeTabIndex === 5) {
-      formik.setValues((pre: any) => ({
-        ...pre,
-        ...assignReportingManagerInitialValues(reportingManagerDetails),
-      }));
-      initializedStepsRef.current[activeTabIndex] = true;
-    }
+  const request = [
+    basicDetailsQuery,
+    familyDetailsQuery,
+    additionalDetailsQuery,
+    workExperienceQuery,
+    bankDetailsQuery,
+    reportingManagerDetailsQuery,
+  ][activeTabIndex];
+  const { currentData, isError, isFetching, isLoading } = request;
+  const waitingForRead = isLoading || (isFetching && !initializedStepsRef.current[activeTabIndex]);
 
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    basicDetails,
-    familyDetails,
-    additionalDetails,
-    workExperience,
-    bankDetails,
-    reportingManagerDetails,
-    activeTabIndex,
-  ]);
+  useEffect(() => {
+    if (initializedStepsRef.current[activeTabIndex] || waitingForRead || isError || currentData == null) return;
+    const values = [
+      personalInformationInitialValues,
+      familyInformationInitialValues,
+      additionalDetailsInitialValues,
+      workExperienceInitialValues,
+      payrollInitialValues,
+      assignReportingManagerInitialValues,
+    ][activeTabIndex](currentData);
+
+    // Establish the cancel baseline only once, before the first edit. Background
+    // invalidations must not overwrite a draft while its owner is editing.
+    initializedStepsRef.current[activeTabIndex] = true;
+    formik.resetForm({ values: { ...formik.initialValues, ...values } });
+  }, [activeTabIndex, currentData, isError, waitingForRead, formik]);
+
+  if (isError) {
+    return (
+      <Alert severity="error" action={<Button color="inherit" onClick={() => request.refetch()}>Retry</Button>}>
+        Could not load staff details. Try again.
+      </Alert>
+    );
+  }
 
   return (
     <AnimatePresence mode="wait">
@@ -178,12 +164,7 @@ export const ViewInformationScreen = ({
         style={{ height: '100%' }}
       >
         <Box sx={{ height: '100%' }}>
-          {basicDetailsLoading ||
-          familyDetailsLoading ||
-          additionalDetailsLoading ||
-          workExperienceLoading ||
-          bankDetailsLoading ||
-          reportingManagerDetailsLoading ? (
+          {waitingForRead ? (
             <TabSkeleton activeTabIndex={activeTabIndex} />
           ) : (
             <Grid container spacing={2}>
@@ -201,6 +182,7 @@ export const ViewInformationScreen = ({
                   {field.renderComp ? (
                     field.renderComp({
                       formik,
+                      saveProfileCard,
                       field,
                       editData,
                     })

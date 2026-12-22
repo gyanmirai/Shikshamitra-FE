@@ -3,7 +3,7 @@ module: hr
 domain: clients
 content_type: Reference
 status: canonical
-updated_on: 2026-12-18
+updated_on: 2026-12-22
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -113,6 +113,11 @@ Use this table before searching `src/redux`:
 | `teacher-performance-pilot-api.ts` | Personal start, development setup, coaching transitions, CPD claims and worksheet | HR staff development |
 | `hrReportsApi.ts`                  | Narrow existing payroll salary-document preview/export adapter                                  | HR reports                      |
 | Calendar clients                   | Event and holiday type APIs, event and holiday APIs, employee selection                       | HR calendar and Calendar module |
+
+The calendar grid, details and dashboard use the same dates from `calendarApi.ts`.
+Ordinary events use both date-time picker values in the browser's time zone.
+Meetings and older events with two midnight boundaries use their written dates and separate clocks.
+Holiday dates include the final day.
 
 The biometric attendance history screen owns batch paging, locking, and downloads.
 The batch detail workspace owns its row queries, edit draft, and discard confirmation, and mounts only when an operator opens a batch.
@@ -354,6 +359,14 @@ See [backend contracts](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/d
 
 `personal-info-update-payload.ts` builds create, profile update, and family requests for both employee forms.
 Only creation sends the initial shift assignment.
+The family editor treats an untouched India default as an empty contact and sends null to clear an empty relation.
+Personal and family cards use `profile-card-actions.ts` to save the selected fields together with the saved values of other cards on the same tab.
+Cancel restores only the selected card or work history section.
+Only the multipart creation request includes a profile photo.
+The personal information update accepts JSON, so the existing staff photo is read-only in the editor.
+Failed saves leave edits open for correction.
+Profile and public onboarding share `staff-location-validation.ts` for optional state and country fields.
+Use `staff-record-integrity.test.ts` and `staff-record-editor.test.tsx` to verify incomplete rows, calendar dates and cancellation.
 
 Both the Staff Directory edit form and profile Information tab use `personalInformationInitialValues` from `src/screens/hr/employee/personal-info-initial-values.ts` (re-exported by `employee-form.tsx`) and the shared update payload builder.
 `personal-info-update-payload.ts` and `work-experience-payload.ts` send calendar-only `YYYY-MM-DD` values for date of birth, date of joining and work-experience dates. Edit forms and the directory read these values with the shared `date-only` utilities.

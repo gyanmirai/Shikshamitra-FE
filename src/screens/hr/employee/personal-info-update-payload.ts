@@ -1,6 +1,8 @@
 import { toDateOnly } from 'src/utils/date-only';
 import { ReligionType } from 'src/enums/religion';
 
+import { hasFamilyDetails } from './family-member';
+import { normalizeLocationOption } from './staff-location';
 import { getPersonalInfoSupplementaryFields } from './personal-info-supplementary-fields';
 
 const toRawMobile = (value: string | null | undefined) => {
@@ -51,9 +53,9 @@ function personalInfo(values: Record<string, any>, religion: unknown) {
     roleId: values.role,
     address1: values.addressLine1,
     address2: values.addressLine2,
-    country: { name: values?.country?.name, isoCode: values?.country?.isoCode },
-    state: { name: values?.state?.name, isoCode: values?.state?.isoCode },
-    city: values?.city?.name,
+    country: normalizeLocationOption(values.country),
+    state: normalizeLocationOption(values.state),
+    city: values?.city?.name?.trim(),
     pinCode: String(values.pincode),
   };
 
@@ -80,19 +82,19 @@ export function buildPersonalInfoCreatePayload(values: Record<string, any>) {
 
 export function buildFamilyInfoRequest(values: Record<string, any>, employeeId: string) {
   function member(key: 'father' | 'mother' | 'spouse') {
-    const country = values[`${key}Country`];
-    const state = values[`${key}State`];
+    const name = values[`${key}Name`]?.trim();
+    if (!name && !hasFamilyDetails(values, key)) return null;
     return {
-      name: values[`${key}Name`],
+      name,
       occupation: values[`${key}Occupation`],
       mobileNo: toRawMobile(values[`${key}ContactNo`]) || null,
       address1: values[`${key}Address1`],
       address2: values[`${key}Address2`],
       address3: values[`${key}Address3`],
-      country: { name: country?.name, isoCode: country?.isoCode },
-      state: { name: state?.name, isoCode: state?.isoCode },
-      city: values[`${key}City`]?.name,
-      pincode: String(values[`${key}PinCode`]),
+      country: normalizeLocationOption(values[`${key}Country`]),
+      state: normalizeLocationOption(values[`${key}State`]),
+      city: values[`${key}City`]?.name?.trim(),
+      pincode: String(values[`${key}PinCode`] ?? ''),
     };
   }
   return {

@@ -77,7 +77,13 @@ export default function CalendarViewDialog({ open, onClose, data }: ViewDialogPr
         ? 'All day'
         : '-';
   const modeLabel = isHoliday ? 'Holiday' : data?.mode || '-';
-  const audienceCount = data?.audienceCount ?? 0;
+  const audienceCount = data?.audienceCount;
+  const audienceLabel =
+    audienceCount === undefined
+      ? 'Unavailable'
+      : audienceCount === 0
+        ? 'No group restriction'
+        : `${audienceCount} ${audienceCount === 1 ? 'group' : 'groups'}`;
 
   return (
     <Dialog
@@ -131,11 +137,7 @@ export default function CalendarViewDialog({ open, onClose, data }: ViewDialogPr
             <InfoItem icon={<AccessTimeIcon />} title="Time" value={timeLabel} />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
-            <InfoItem
-              icon={<GroupIcon />}
-              title="Audience"
-              value={`${audienceCount} ${audienceCount === 1 ? 'group' : 'groups'}`}
-            />
+            <InfoItem icon={<GroupIcon />} title="Audience" value={audienceLabel} />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <InfoItem

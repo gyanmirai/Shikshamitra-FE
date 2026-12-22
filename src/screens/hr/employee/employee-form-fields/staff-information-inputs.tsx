@@ -119,7 +119,12 @@ const lines = [
 
 export function StaffAddressFields({ formik, disabled }: FieldProps) {
   const locationFeedback = (name: 'country' | 'state' | 'city') => {
-    const helperText = formik.touched[name] && formik.errors[name]?.name;
+    const issue = formik.errors[name];
+    const message =
+      typeof issue === 'string'
+        ? issue
+        : issue?.name || (issue && 'isoCode' in issue ? issue.isoCode : undefined);
+    const helperText = formik.touched[name] && typeof message === 'string' ? message : undefined;
     return { error: Boolean(helperText), helperText };
   };
   const country = locationFeedback('country');

@@ -1,4 +1,3 @@
-import { setNestedObjectValues } from 'formik';
 import { useBoolean } from 'src/hooks/use-boolean';
 import PhoneInput from 'src/components/phone-input';
 import ShakingTextField from 'src/components/shaking-text-field';
@@ -6,9 +5,9 @@ import CityComponent from 'src/components/stardard-address/city-component';
 import StateComponent from 'src/components/stardard-address/state-component';
 import CountryComponent from 'src/components/stardard-address/country-component';
 import { Box, Grid, Checkbox, TextField, FormControlLabel } from '@mui/material';
-import { focusFirstFormikError } from 'src/components/custom-stepper/formik-validation';
 
 import { CardActions, SectionCard } from './InformationFields';
+import { profileCardActions, type SaveProfileCard } from './profile-card-actions';
 
 import type { FieldsType } from './types';
 
@@ -85,7 +84,7 @@ function FamilyAddress({
                   formik.setFieldValue(address3, '');
                   formik.setFieldValue(country, { name: '', isoCode: '' });
                   formik.setFieldValue(state, { name: '', isoCode: '' });
-                  formik.setFieldValue(city, '');
+                  formik.setFieldValue(city, null);
                   formik.setFieldValue(pinCode, '');
                 }
               }}
@@ -220,39 +219,28 @@ const FamilyMemberSection = ({
   title,
   formik,
   isMainForm,
-  editData,
+  saveProfileCard,
 }: {
   type: FamilyMember;
   title: string;
   formik: any;
   isMainForm: boolean;
-  editData: any;
+  saveProfileCard?: SaveProfileCard;
 }) => {
   const isEditable = useBoolean(!!isMainForm);
-  const handleSave = async (): Promise<void | false | undefined> => {
-    const validation = await formik.validateForm();
-    if (Object.keys(validation).length > 0) {
-      focusFirstFormikError(validation);
-      formik.setTouched(setNestedObjectValues(validation, true));
-      return false;
-    }
-    await formik?.submitForm?.();
-    formik.resetForm({ values: formik.values });
-    return undefined;
-  };
-  const handleCancel = () => {
-    formik.resetForm();
-  };
   return (
     <SectionCard
       title={title}
       headerContent={
-        !isMainForm && (
+        !isMainForm && saveProfileCard && (
           <CardActions
             isEdit={isEditable}
             isLoading={formik.isSubmitting}
-            onSave={handleSave}
-            onCancel={handleCancel}
+            {...profileCardActions(
+              formik,
+              Object.keys(formik.values).filter((field) => field.startsWith(type)),
+              saveProfileCard
+            )}
           />
         )
       }
@@ -265,19 +253,13 @@ const FamilyMemberSection = ({
             name={`${type}Name`}
             value={formik.values[`${type}Name`] || ''}
             label="Full Name"
-            onChange={(e) => {
-              const newValue = e.target.value.replace(/[^a-zA-Z\s]/g, '');
-              const value = newValue
-                .split(' ')
-                .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-                .join(' ');
-              formik.setFieldValue(`${type}Name`, value);
-            }}
+            onChange={formik.handleChange}
+            onBlur={formik.handleBlur}
             error={formik.touched[`${type}Name`] && Boolean(formik.errors[`${type}Name`])}
             helperText={formik.touched[`${type}Name`] && formik.errors[`${type}Name`]}
             fullWidth
             size="small"
-            disabled={!isEditable.value}
+            disabled={formik.isSubmitting || !isEditable.value}
           />
         </ShakingTextField>
       </Grid>
@@ -287,18 +269,13 @@ const FamilyMemberSection = ({
           name={`${type}Occupation`}
           value={formik.values[`${type}Occupation`] || ''}
           label="Occupation"
-          onChange={(e) => {
-            const val = e.target.value;
-            const newName = val ? val.charAt(0).toUpperCase() + val.slice(1) : '';
-            if (/^[A-Za-z ]*$/.test(newName)) {
-              formik.setFieldValue(`${type}Occupation`, newName);
-            }
-          }}
+          onChange={formik.handleChange}
+          onBlur={formik.handleBlur}
           error={formik.touched[`${type}Occupation`] && Boolean(formik.errors[`${type}Occupation`])}
           helperText={formik.touched[`${type}Occupation`] && formik.errors[`${type}Occupation`]}
           fullWidth
           size="small"
-          disabled={!isEditable.value}
+          disabled={formik.isSubmitting || !isEditable.value}
         />
       </Grid>
 
@@ -316,20 +293,20 @@ const FamilyMemberSection = ({
             }}
             error={formik.touched[`${type}ContactNo`] && Boolean(formik.errors[`${type}ContactNo`])}
             helperText={formik.touched[`${type}ContactNo`] && formik.errors[`${type}ContactNo`]}
-            disabled={!isEditable.value}
+            disabled={formik.isSubmitting || !isEditable.value}
           />
         </ShakingTextField>
       </Grid>
 
       <Grid size={{ xs: 12 }}>
-        <FamilyAddress type={type} formik={formik} disabled={!isEditable.value} />
+        <FamilyAddress type={type} formik={formik} disabled={formik.isSubmitting || !isEditable.value} />
       </Grid>
     </SectionCard>
   );
 };
 
 function RenderFamilyInformation(props: any) {
-  const { formik, isMainForm, editData } = props;
+  const { formik, isMainForm, saveProfileCard } = props;
   return (
     <Box sx={{ width: '100%' }}>
       <FamilyMemberSection
@@ -337,21 +314,21 @@ function RenderFamilyInformation(props: any) {
         title="Father Details"
         formik={formik}
         isMainForm={isMainForm}
-        editData={editData}
+        saveProfileCard={saveProfileCard}
       />
       <FamilyMemberSection
         type="mother"
         title="Mother Details"
         formik={formik}
         isMainForm={isMainForm}
-        editData={editData}
+        saveProfileCard={saveProfileCard}
       />
       <FamilyMemberSection
         type="spouse"
         title="Spouse Details"
         formik={formik}
         isMainForm={isMainForm}
-        editData={editData}
+        saveProfileCard={saveProfileCard}
       />
     </Box>
   );

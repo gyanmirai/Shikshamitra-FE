@@ -126,7 +126,7 @@ const TabButton = React.memo(
   )
 );
 
-const EmployeeInformation = ({ editData }: { editData: any }) => {
+const EmployeeInformationForm = ({ editData }: { editData: any }) => {
   const { getAllParams, setParam } = useCustomSearchParams({ infoTab: 'personalInformation' });
   const searchParams = getAllParams();
 
@@ -183,7 +183,7 @@ const EmployeeInformation = ({ editData }: { editData: any }) => {
   const handleUpdateEmployee = useCallback(
     async (values: any, formik: any, id: any) => {
       const body = buildProfilePersonalInfoUpdatePayload(values, {
-        initialValues: formik.initialValues,
+        initialValues: { panNo: formik.initialValues.panNo, adharNo: formik.initialValues.adharNo },
       });
 
       const res = await updateEmployee({
@@ -257,13 +257,13 @@ const EmployeeInformation = ({ editData }: { editData: any }) => {
     [updateReportingManager]
   );
 
-  const onSubmit = async (_val: any) => {
+  const onSubmit = async (values: any) => {
     try {
       if (activeTabIndex === 0) {
-        await handleUpdateEmployee(formik.values, formik, editData?.id);
+        await handleUpdateEmployee(values, formik, editData?.id);
         shikshaMitraToast.success({ message: 'Staff details updated successfully' });
       } else if (activeTabIndex === 1) {
-        await handleFamilyInformation(formik.values, formik, editData?.id);
+        await handleFamilyInformation(values, formik, editData?.id);
         shikshaMitraToast.success({ message: 'Family Details updated successfully' });
       } else if (activeTabIndex === 2) {
         await handleAdditionalDetails(formik.values, formik, editData?.id);
@@ -278,12 +278,13 @@ const EmployeeInformation = ({ editData }: { editData: any }) => {
         shikshaMitraToast.success({ message: 'Assign Reporting Manager updated successfully' });
       }
     } catch (error) {
-      console.error(error);
       shikshaMitraToast.error({
         message:
           (error as any)?.data?.message || (error as any)?.error || 'Failed to save staff details',
       });
+      return false;
     }
+    return true;
   };
 
   const formik = useFormik({
@@ -297,10 +298,7 @@ const EmployeeInformation = ({ editData }: { editData: any }) => {
     },
     validationSchema: infoValidations[activeTabIndex],
 
-    onSubmit: async (values, { setSubmitting }) => {
-      await onSubmit(values);
-      setSubmitting(false);
-    },
+    onSubmit,
   });
   return (
     <Grid
@@ -352,11 +350,16 @@ const EmployeeInformation = ({ editData }: { editData: any }) => {
                 {activeTabIndex === 0 && !isEdit && editData?.id && (
                   <EmployeeAccountEmailAction employeeId={editData.id} />
                 )}
-                <form onSubmit={formik.handleSubmit}>
+                <form
+                  onSubmit={activeTabIndex < 2 ? (event) => event.preventDefault() : formik.handleSubmit}
+                  aria-busy={formik.isSubmitting}
+                  inert={formik.isSubmitting}
+                >
                   <ViewInformationScreen
                     isBackClick={isBackClick}
                     activeTabIndex={activeTabIndex}
                     allFields={fields}
+                    saveProfileCard={onSubmit}
                     formik={formik}
                     editData={editData}
                     isEdit={isEdit}
@@ -372,4 +375,6 @@ const EmployeeInformation = ({ editData }: { editData: any }) => {
   );
 };
 
-export default EmployeeInformation;
+export default function EmployeeInformation({ editData }: { editData: any }) {
+  return <EmployeeInformationForm key={editData?.id} editData={editData} />;
+}

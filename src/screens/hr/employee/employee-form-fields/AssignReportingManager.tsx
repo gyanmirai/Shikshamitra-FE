@@ -154,7 +154,7 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
       return false;
     }
 
-    await formik?.submitForm?.();
+    if ((await formik.submitForm()) === false) return false;
     formik.resetForm({ values: formik.values });
     return undefined;
   };
@@ -231,7 +231,7 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
                       (option?.kind ?? 'Employee') === (value?.kind ?? 'Employee')
                     }
                     filterOptions={(x) => x}
-                    disabled={!isEditable.value}
+                    disabled={formik.isSubmitting || !isEditable.value}
                     loading={isFetching}
                     onInputChange={(_e, newInputValue, reason) => {
                       if (reason === 'input') {
@@ -247,7 +247,7 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
                         placeholder="Search and select a manager"
                         size="small"
                         fullWidth
-                        disabled={!isEditable.value}
+                        disabled={formik.isSubmitting || !isEditable.value}
                         error={Boolean(reportingManagerError)}
                         helperText={reportingManagerError || undefined}
                         onBlur={() => formik.setFieldTouched('reportingManager', true, true)}

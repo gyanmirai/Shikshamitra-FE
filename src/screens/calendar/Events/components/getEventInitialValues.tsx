@@ -1,4 +1,6 @@
 import dayjs from 'dayjs';
+import { parseDateOnly } from 'src/utils/date-only';
+import { eventPickerDate, usesSeparateClocks } from 'src/redux/calendar/event-schedule';
 
 import { resolveMeetingEventType } from './buildEventPayload';
 
@@ -8,7 +10,7 @@ const parseClockTime = (value?: any) => {
   if (!value) return null;
   if (dayjs.isDayjs(value)) return value.isValid() ? value : null;
 
-  const parsed = dayjs(`2000-01-01T${value}`);
+  const parsed = dayjs(`2000-01-01T${String(value).replace(/^(\d):/, '0$1:')}`);
   return parsed.isValid() ? parsed : null;
 };
 
@@ -23,6 +25,16 @@ const getEventMode = (initialValues: IEventAnnouncement | null) => {
 
   return 'offline';
 };
+
+function eventRange(event: IEventAnnouncement | null, yearStart?: string) {
+  const separate = usesSeparateClocks(event?.startDate, event?.endDate);
+  return {
+    startDate: event?.startDate
+      ? eventPickerDate(event.startDate, event.startTime, separate)
+      : dayjs(yearStart),
+    endDate: event?.endDate ? eventPickerDate(event.endDate, event.endTime, separate) : null,
+  };
+}
 
 const toFileData = (value?: any) => {
   if (!value) return null;
@@ -45,10 +57,7 @@ export const getEventInitialValues = (
   description: initialValues?.description || '',
   audience: initialValues?.audienceIds || [],
   duration: initialValues?.duration ?? 0,
-  startDate: initialValues?.startDate
-    ? dayjs(initialValues?.startDate)
-    : dayjs(`${currentYear?.startDate}`),
-  endDate: initialValues?.endDate ? dayjs(initialValues?.endDate) : null,
+  ...eventRange(initialValues, currentYear?.startDate),
   createdBy: initialValues?.createdBy || '',
   createdOn: initialValues?.createdOn ? dayjs(initialValues?.createdOn) : null,
   status: initialValues?.status || 0,
@@ -69,7 +78,7 @@ export const getEventInitialValues = (
   // Recurring
   isRecurring: initialValues?.isRecurring || false,
   repeatFrequency: initialValues?.repeatFrequency || '',
-  meetingDate: initialValues?.meetingDate ? dayjs(initialValues.meetingDate) : dayjs(),
+  meetingDate: parseDateOnly(initialValues?.meetingDate) ?? dayjs(),
   startTime: parseClockTime(initialValues?.startTime),
   endTime: parseClockTime(initialValues?.endTime),
   repeatUntil: initialValues?.repeatUntil ? dayjs(initialValues.repeatUntil) : null,
