@@ -1,6 +1,5 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import type { RootState } from 'src/redux/store';
 import type {
   AdmissionApplication,
@@ -29,6 +28,7 @@ import {
 import { useAdmissionApproval } from './use-admission-approval';
 import { ApplicationDecisionDialog } from './application-decision-dialog';
 import { ApplicationDecisionStatus } from './application-decision-status';
+import { ApplicationDecisionHistory } from './application-decision-history';
 import { ApplicationAdmissionOverview } from './application-admission-summary';
 import { canPerformAdmissionDecision } from './use-admission-application-decisions';
 import { ApplicationFormCorrectionDrawer } from './application-form-correction-drawer';
@@ -51,7 +51,6 @@ export type ApplicationAdmissionReviewProps = {
   onDirtyChange?: (dirty: boolean) => void;
   onFinalizationOpenChange?: (open: boolean) => void;
   onFinalized?: (result: AdmissionFinalizationResult) => boolean | void;
-  familyEmailAction?: ReactNode;
 };
 
 export function ApplicationAdmissionReview({
@@ -65,7 +64,6 @@ export function ApplicationAdmissionReview({
   onDirtyChange,
   onFinalizationOpenChange,
   onFinalized,
-  familyEmailAction,
 }: ApplicationAdmissionReviewProps) {
   const [submitting, setSubmitting] = useState(false);
   const [opening, setOpening] = useState<AdmissionFinalizationResult | null>(null);
@@ -76,7 +74,7 @@ export function ApplicationAdmissionReview({
   const [reviewed, setReviewed] = useState<string | null>(null);
   const [correctionOpen, setCorrectionOpen] = useState(false);
   const [repairOpen, setRepairOpen] = useState(false);
-  const [action, setAction] = useState<'waitlist' | 'reject' | null>(null);
+  const [action, setAction] = useState<'waitlist' | 'reject' | 'reconsider' | null>(null);
   const preview = decisions.previewQuery.data;
   const reviewable = [1, 4, 5, 6].includes(application.status);
   const principalDecision = workflow?.principalFinalizationRequired === true;
@@ -166,7 +164,19 @@ export function ApplicationAdmissionReview({
     <ApplicationFinalizedActions application={application} disabled={navigationDisabled} />
   ) : (
     <>
-      {canDecide && (
+      {canDecide && application.status === 3 && (
+        <Button
+          size="small"
+          variant="contained"
+          color="inherit"
+          disabled={busy || disabled || !application.concurrencyStamp}
+          startIcon={<Iconify icon="mdi:restart" />}
+          onClick={() => setAction('reconsider')}
+        >
+          Reconsider Admission
+        </Button>
+      )}
+      {canDecide && application.status !== 3 && (
         <>
           <Button
             size="small"
@@ -343,7 +353,6 @@ export function ApplicationAdmissionReview({
         />
       )}
       {!reviewable && <ApplicationDecisionStatus application={application} compact />}
-      {familyEmailAction}
       <ApplicationAdmissionOverview
         application={application}
         joiningDate={preview?.joiningDate}
@@ -401,6 +410,15 @@ export function ApplicationAdmissionReview({
           </>
         )}
       </ApplicationAdmissionOverview>
+      {(![0, 1].includes(application.status) || application.decisionReason) && (
+        <ApplicationDecisionHistory
+          data={decisions.historyQuery.currentData}
+          isLoading={decisions.historyQuery.isLoading}
+          isError={decisions.historyQuery.isError}
+          onRetry={() => decisions.historyQuery.refetch()}
+          latestNote={application.decisionReason}
+        />
+      )}
       {renderFooter}
       <ApplicationDecisionDialog
         key={action ?? 'closed'}

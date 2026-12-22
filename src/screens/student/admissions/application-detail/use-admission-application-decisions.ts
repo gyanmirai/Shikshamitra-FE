@@ -19,12 +19,13 @@ import {
   useFinalizeAdmissionApplicationMutation,
   useGetAdmissionFinalizationPreviewQuery,
   useWaitlistAdmissionApplicationMutation,
+  useReconsiderAdmissionApplicationMutation,
   useGetAdmissionApplicationDecisionHistoryQuery,
 } from 'src/redux/student/admissions/admission-applications-api';
 
 import { ADMISSION_APPLICATION_PERMISSIONS } from '../admission-application-permissions';
 
-export type AdmissionDecisionAction = 'approve' | 'reject' | 'waitlist';
+export type AdmissionDecisionAction = 'approve' | 'reject' | 'waitlist' | 'reconsider';
 
 export function useAdmissionApplicationDecisions(
   id: string,
@@ -39,6 +40,7 @@ export function useAdmissionApplicationDecisions(
   });
   const [approve, approveState] = useApproveAdmissionApplicationMutation();
   const [reject, rejectState] = useRejectAdmissionApplicationMutation();
+  const [reconsider, reconsiderState] = useReconsiderAdmissionApplicationMutation();
   const [waitlist, waitlistState] = useWaitlistAdmissionApplicationMutation();
   const [finalizeAdmission, finalizeState] = useFinalizeAdmissionApplicationMutation();
   const finalizationKey = useRef<string | null>(null);
@@ -60,6 +62,7 @@ export function useAdmissionApplicationDecisions(
       };
       if (action === 'approve') await approve(request).unwrap();
       if (action === 'reject') await reject(request).unwrap();
+      if (action === 'reconsider') await reconsider(request).unwrap();
       if (action === 'waitlist') await waitlist(request).unwrap();
       shikshaMitraToast.success({ message: getSuccessMessage(action) });
       return true;
@@ -111,6 +114,7 @@ export function useAdmissionApplicationDecisions(
     isBusy:
       approveState.isLoading ||
       rejectState.isLoading ||
+      reconsiderState.isLoading ||
       waitlistState.isLoading ||
       finalizeState.isLoading,
     canDecide: hasGrantedPermission(permissions, ADMISSION_APPLICATION_PERMISSIONS.manage),
@@ -122,6 +126,7 @@ export function canPerformAdmissionDecision(
   status: AdmissionApplicationStatus,
   action: AdmissionDecisionAction
 ): boolean {
+  if (action === 'reconsider') return status === 3;
   if (action === 'approve') return status === 1 || status === 4 || status === 5;
   if (action === 'reject') return status === 1 || status === 4 || status === 5 || status === 6;
   return action === 'waitlist' && (status === 1 || status === 4);
@@ -132,6 +137,7 @@ function getSuccessMessage(action: AdmissionDecisionAction): string {
     approve: 'Application Approved',
     reject: 'Application Rejected',
     waitlist: 'Application Waitlisted',
+    reconsider: 'Admission reopened for reconsideration',
   };
   return labels[action];
 }

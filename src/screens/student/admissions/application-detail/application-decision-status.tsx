@@ -11,16 +11,6 @@ export function ApplicationDecisionStatus({
 }) {
   return (
     <>
-      {application.decisionReason && (
-        <StudentFeedback
-          notificationKey="STU-0190"
-          presentation="inline"
-          severity="info"
-          sx={{ mt: compact ? 1 : 2 }}
-        >
-          Latest note: {application.decisionReason}
-        </StudentFeedback>
-      )}
       {application.status === 10 && application.enrolledStudentId && (
         <StudentFeedback
           notificationKey="STU-0191"

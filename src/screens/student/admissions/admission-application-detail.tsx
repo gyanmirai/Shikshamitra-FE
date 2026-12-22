@@ -259,6 +259,9 @@ export default function AdmissionApplicationDetailScreen({
     workspace.view === 'journey'
       ? (workflow?.stages.find((stage) => stage.id === workspace.stageId) ??
         currentStage ??
+        (application?.status === 3
+          ? [...(workflow?.stages ?? [])].reverse().find((stage) => isAdmissionDecisionStage(stage))
+          : undefined) ??
         [...(workflow?.stages ?? [])].reverse().find((stage) => stage.status >= 2))
       : undefined;
   const stageIndex = workflow?.stages.findIndex((stage) => stage.id === selectedStage?.id) ?? -1;
@@ -308,7 +311,7 @@ export default function AdmissionApplicationDetailScreen({
       (workflow?.status === 1 &&
         (!selectedStage ||
           isAdmissionDecisionStage(selectedStage) ||
-          (!workspace.stageId && [6, 11].includes(application?.status ?? -1)))));
+          (!workspace.stageId && [3, 6, 11].includes(application?.status ?? -1)))));
   const showJourneyFooter =
     workspace.view === 'journey' &&
     !finalizationOpen &&

@@ -54,7 +54,11 @@ export function ApplicationDecisionDialog({
     <ReviewDialog
       open={open}
       onClose={onClose}
-      title={`${ADMISSION_DECISION_ACTION_LABELS[action]} Application`}
+      title={
+        action === 'reconsider'
+          ? ADMISSION_DECISION_ACTION_LABELS[action]
+          : `${ADMISSION_DECISION_ACTION_LABELS[action]} Application`
+      }
       titleInfo={
         showApplicantContext
           ? `This Decision Is Recorded in the Application History For ${formatAdmissionReference(current.applicationNumber)}.`

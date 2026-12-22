@@ -1,4 +1,5 @@
 import { it, expect } from 'vitest';
+import { attendanceRegisterConfigurationHref } from 'src/constants/attendance-report-links';
 
 import { readAttendanceReportView } from './attendance-report-view';
 import {
@@ -11,9 +12,9 @@ import {
 it.each([
   ['', 'history'],
   ['search=register&page=1', 'history'],
-  ['view=register', 'register'],
-  ['year=linked-year&class=class-id&from=2026-11-23&to=2026-11-29&belowTarget=1', 'register'],
-  ['assignedOnly=1', 'register'],
+  ['view=register', 'picker'],
+  ['year=linked-year&class=class-id&from=2026-11-23&to=2026-11-29&belowTarget=1', 'picker'],
+  ['assignedOnly=1', 'picker'],
   ['view=picker&year=linked-year&assignedOnly=1', 'picker'],
 ])('routes %s to the %s view', (query, view) => {
   expect(readAttendanceReportView(new URLSearchParams(query))).toBe(view);
@@ -34,17 +35,35 @@ it('reopens saved filters and preserves assignment scope and file format', () =>
   expect(readAttendanceReportView(params)).toBe('picker');
   expect(Object.fromEntries(params)).toEqual({
     view: 'picker',
+    report: 'EligibleRegister',
     year: 'year',
     class: 'class-id',
     division: 'division-id',
     from: '2026-11-23',
     to: '2026-11-29',
-    belowTarget: '1',
     assignedOnly: '1',
     format: 'excel',
   });
   expect(params.has('board')).toBe(false);
   expect(params.has('medium')).toBe(false);
+});
+
+it('opens dashboard and notification register links in configuration and retains their scope', () => {
+  const href = attendanceRegisterConfigurationHref(
+    '/student/attendance/reports?year=year&class=class&division=division&from=2026-11-23&to=2026-11-29&assignedOnly=1&belowTarget=1&view=register'
+  );
+  expect(Object.fromEntries(new URL(href, 'https://student.invalid').searchParams)).toEqual({
+    view: 'picker',
+    report: 'EligibleRegister',
+    year: 'year',
+    class: 'class',
+    division: 'division',
+    from: '2026-11-23',
+    to: '2026-11-29',
+    assignedOnly: '1',
+    belowTarget: '1',
+  });
+  expect(attendanceRegisterConfigurationHref('/student/profile')).toBe('/student/profile');
 });
 
 it('returns from the picker with history filters and pagination intact', () => {

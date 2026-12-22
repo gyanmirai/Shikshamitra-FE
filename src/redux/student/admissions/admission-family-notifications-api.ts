@@ -1,7 +1,7 @@
 import { api } from 'src/redux/service';
 import { communicationType, studentAdmissionsCrmType } from 'src/redux/tagTypes';
 
-export type AdmissionFamilyNotificationKind = 'decision' | 'document-reminder';
+export type AdmissionFamilyNotificationKind = 'document-reminder';
 
 export type AdmissionFamilyCampaign = {
   campaignId: string;
@@ -14,13 +14,10 @@ export type AdmissionFamilyCampaign = {
 
 type FamilyNotificationContext = {
   concurrencyStamp?: string | null;
-  canPrepareDecision: boolean;
   canPrepareDocumentReminder: boolean;
   canApprove?: boolean;
   canPublish?: boolean;
-  decisionRecipient?: string | null;
   documentReminderRecipient?: string | null;
-  decisionCampaign?: AdmissionFamilyCampaign | null;
   documentReminderCampaign?: AdmissionFamilyCampaign | null;
 };
 

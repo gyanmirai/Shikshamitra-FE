@@ -18,7 +18,6 @@ import { AdmissionFamilyNotificationConfirmation } from './admission-family-noti
 import type { AdmissionFamilyEmailAction } from './admission-family-notification-model';
 
 const titles = {
-  decision: 'Decision Email',
   'document-reminder': 'Document Reminder',
 } satisfies Record<AdmissionFamilyNotificationKind, string>;
 
@@ -54,23 +53,26 @@ export function AdmissionFamilyNotificationAction({
   });
   const runCommand = useAdmissionFamilyNotificationCommand(applicationId, kind, query.refetch);
   const context = query.isError ? undefined : query.currentData;
-  const isDecision = kind === 'decision';
   const title = titles[kind];
-  const recipient = (isDecision ? context?.decisionRecipient : context?.documentReminderRecipient)
-    ?.trim() || undefined;
+  const recipient = context?.documentReminderRecipient?.trim() || undefined;
   const stamp = context?.concurrencyStamp || concurrencyStamp;
-  const campaign = isDecision ? context?.decisionCampaign : context?.documentReminderCampaign;
-  const canPrepare = Boolean(
-    recipient &&
-      stamp &&
-      (isDecision ? context?.canPrepareDecision : context?.canPrepareDocumentReminder)
-  );
+  const campaign = context?.documentReminderCampaign;
+  const canPrepare = Boolean(recipient && stamp && context?.canPrepareDocumentReminder);
   const canReview = Boolean(campaign?.campaignId);
   const action = familyEmailAction({
-    title, recipient, campaign, canPrepare, canApprove: context?.canApprove, canPublish: context?.canPublish,
+    title,
+    recipient,
+    campaign,
+    canPrepare,
+    canApprove: context?.canApprove,
+    canPublish: context?.canPublish,
   });
   const target: Target = {
-    recipient, stamp, campaignId: campaign?.campaignId, status: campaign?.status, action: action?.kind,
+    recipient,
+    stamp,
+    campaignId: campaign?.campaignId,
+    status: campaign?.status,
+    action: action?.kind,
   };
   const matchesTarget =
     openTarget?.stamp === target.stamp &&
@@ -80,8 +82,12 @@ export function AdmissionFamilyNotificationAction({
     openTarget?.action === target.action;
   const canAct = !disabled && !query.isFetching && matchesTarget;
   const failedStatus = query.error && 'status' in query.error ? query.error.status : undefined;
-  const canRetryRead = query.isError && !query.isFetching &&
-    failedStatus !== 401 && failedStatus !== 403 && failedStatus !== 404;
+  const canRetryRead =
+    query.isError &&
+    !query.isFetching &&
+    failedStatus !== 401 &&
+    failedStatus !== 403 &&
+    failedStatus !== 404;
 
   const confirm = async () => {
     if (!action || !canAct || inFlight.current) return;
@@ -101,7 +107,7 @@ export function AdmissionFamilyNotificationAction({
     }
   };
 
-  const status = campaign?.status ? statusLabels[campaign.status] ?? campaign.status : undefined;
+  const status = campaign?.status ? (statusLabels[campaign.status] ?? campaign.status) : undefined;
   return (
     <>
       {canRetryRead && (
@@ -111,10 +117,14 @@ export function AdmissionFamilyNotificationAction({
           presentation="inline"
           severity="error"
           role="alert"
-          aria-label={isDecision ? 'Decision email details' : 'Document reminder details'}
-          action={<Button size="small" onClick={() => query.refetch()}>Retry</Button>}
+          aria-label="Document reminder details"
+          action={
+            <Button size="small" onClick={() => query.refetch()}>
+              Retry
+            </Button>
+          }
         >
-          {isDecision ? 'Could not load the decision email details.' : 'Could not load the document reminder details.'}
+          Could not load the document reminder details.
         </StudentFeedback>
       )}
       {(canPrepare || canReview) && (

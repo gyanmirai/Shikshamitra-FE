@@ -41,13 +41,6 @@ const events = {
     recipientDetails: 'Assigned class teachers receive an in-app reminder if the register is still unsubmitted at 2:00 PM school time.',
     fixedRuleTiming: fixedStaffRuleTiming,
   },
-  'Student.Attendance.LowAttendanceDigest': {
-    label: 'Low attendance digest', sourceType: 'Student.AttendanceDigest', recipient: 'Assigned class teachers',
-    category: 'Attendance',
-    templateRecipientKind: 'AssignedTeacher',
-    recipientDetails: 'Assigned class teachers receive an in-app digest on Monday at 9:00 AM school time when at least one student with complete attendance records falls below 75% for the previous Monday through Sunday.',
-    fixedRuleTiming: fixedStaffRuleTiming,
-  },
   ...studentLifecycleNotifications,
 } as const;
 

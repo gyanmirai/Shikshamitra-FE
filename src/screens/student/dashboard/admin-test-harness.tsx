@@ -360,6 +360,7 @@ function createAdminStore(permissions = adminPermissions) {
 let store: ReturnType<typeof createAdminStore>;
 export const getAdminStore = () => store;
 const session = {
+  accessToken: 'student-dashboard-test-token',
   profile: { sub: 'admin-1', tenantid: 'school-1' },
   user: { name: 'School admin' },
   expires: '2099-01-01T00:00:00Z',

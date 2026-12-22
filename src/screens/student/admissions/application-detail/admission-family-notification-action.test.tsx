@@ -19,7 +19,7 @@ vi.mock('src/components/toast', () => ({
 const path = '*/api/student/enrollment/admissions/applications/application-1/family-notifications';
 const campaignPath = '*/api/communication/campaigns/campaign-1';
 
-function renderAction(kind: 'decision' | 'document-reminder') {
+function renderAction(kind: 'document-reminder') {
   mswServer.use(http.get('*/api/auth/session', () => HttpResponse.json(null)));
   return render(
     <Provider store={createDocumentTestStore()}>
@@ -32,25 +32,24 @@ function renderAction(kind: 'decision' | 'document-reminder') {
   );
 }
 
-it('prepares a decision email to the saved recipient only after explicit confirmation', async () => {
-  let decisionCampaign: { campaignId: string; status: string } | undefined;
+it('prepares a document reminder to the saved recipient only after explicit confirmation', async () => {
+  let documentReminderCampaign: { campaignId: string; status: string } | undefined;
   const prepare = vi.fn();
   const publish = vi.fn();
   mswServer.use(
     http.get(path, () =>
       HttpResponse.json({
         data: {
-          canPrepareDecision: true,
-          canPrepareDocumentReminder: false,
-          decisionRecipient: 'Robin Parent',
-          decisionCampaign,
+          canPrepareDocumentReminder: true,
+          documentReminderRecipient: 'Robin Parent',
+          documentReminderCampaign,
         },
       })
     ),
-    http.post(`${path}/decision`, async ({ request }) => {
+    http.post(`${path}/document-reminder`, async ({ request }) => {
       prepare(await request.json());
-      decisionCampaign = { campaignId: 'campaign-1', status: 'Draft' };
-      return HttpResponse.json({ data: decisionCampaign });
+      documentReminderCampaign = { campaignId: 'campaign-1', status: 'Draft' };
+      return HttpResponse.json({ data: documentReminderCampaign });
     }),
     http.put(`${campaignPath}/publish`, () => {
       publish();
@@ -59,13 +58,13 @@ it('prepares a decision email to the saved recipient only after explicit confirm
   );
 
   const user = userEvent.setup();
-  renderAction('decision');
-  await user.click(await screen.findByRole('button', { name: 'Prepare Decision Email' }));
+  renderAction('document-reminder');
+  await user.click(await screen.findByRole('button', { name: 'Prepare Document Reminder' }));
   const dialog = within(screen.getByRole('dialog'));
   expect(dialog.getByText('Robin Parent')).toBeVisible();
   expect(prepare).not.toHaveBeenCalled();
-  await user.click(dialog.getByRole('button', { name: 'Prepare Decision Email' }));
-  expect(await screen.findByRole('button', { name: 'Review Decision Email' })).toBeEnabled();
+  await user.click(dialog.getByRole('button', { name: 'Prepare Document Reminder' }));
+  expect(await screen.findByRole('button', { name: 'Review Document Reminder' })).toBeEnabled();
   expect(screen.getByText('Draft')).toBeVisible();
   expect(prepare).toHaveBeenCalledOnce();
   expect(prepare).toHaveBeenCalledWith({
@@ -83,7 +82,6 @@ it('reviews the exact saved reminder and confirms approval and delivery separate
     http.get(path, () =>
       HttpResponse.json({
         data: {
-          canPrepareDecision: false,
           canPrepareDocumentReminder: true,
           canApprove: true,
           canPublish: true,
@@ -140,7 +138,7 @@ it('hides preparation when the server says the saved recipient is unavailable', 
     http.get(path, () => {
       context();
       return HttpResponse.json({
-        data: { canPrepareDecision: false, canPrepareDocumentReminder: false },
+        data: { canPrepareDocumentReminder: false },
       });
     })
   );
@@ -153,20 +151,29 @@ it('hides preparation when the server says the saved recipient is unavailable', 
 
 it('offers an inline retry when the family email context fails to load', async () => {
   let requests = 0;
-  mswServer.use(http.get(path, () => {
-    requests += 1;
-    if (requests === 1) return HttpResponse.json({}, { status: 500 });
-    return HttpResponse.json({ data: {
-      canPrepareDecision: true, canPrepareDocumentReminder: false, decisionRecipient: 'Robin Parent',
-    } });
-  }));
-  renderAction('decision');
-  const feedback = within(await screen.findByRole('alert', { name: 'Decision email details' }));
-  expect(feedback.getByText('Could not load the decision email details.')).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Prepare Decision Email' })).not.toBeInTheDocument();
+  mswServer.use(
+    http.get(path, () => {
+      requests += 1;
+      if (requests === 1) return HttpResponse.json({}, { status: 500 });
+      return HttpResponse.json({
+        data: {
+          canPrepareDocumentReminder: true,
+          documentReminderRecipient: 'Robin Parent',
+        },
+      });
+    })
+  );
+  renderAction('document-reminder');
+  const feedback = within(await screen.findByRole('alert', { name: 'Document reminder details' }));
+  expect(feedback.getByText('Could not load the document reminder details.')).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Prepare Document Reminder' })
+  ).not.toBeInTheDocument();
   await userEvent.setup().click(feedback.getByRole('button', { name: 'Retry' }));
-  expect(await screen.findByRole('button', { name: 'Prepare Decision Email' })).toBeEnabled();
-  expect(screen.queryByRole('alert', { name: 'Decision email details' })).not.toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Prepare Document Reminder' })).toBeEnabled();
+  expect(
+    screen.queryByRole('alert', { name: 'Document reminder details' })
+  ).not.toBeInTheDocument();
 });
 
 it('requests approval after the school begins requiring it for an existing decision draft', async () => {
@@ -175,18 +182,24 @@ it('requests approval after the school begins requiring it for an existing decis
   const publish = vi.fn();
   const submit = vi.fn();
   mswServer.use(
-    http.get(path, () => HttpResponse.json({ data: {
-      concurrencyStamp: 'saved-stamp',
-      canPrepareDecision: true,
-      canPrepareDocumentReminder: false,
-      canApprove: true,
-      canPublish: true,
-      decisionRecipient: 'Robin Parent',
-      decisionCampaign: {
-        campaignId: 'campaign-1', status, requiresApproval,
-        subject: 'Admission decision', body: 'The application has been approved.',
-      },
-    } })),
+    http.get(path, () =>
+      HttpResponse.json({
+        data: {
+          concurrencyStamp: 'saved-stamp',
+          canPrepareDocumentReminder: true,
+          canApprove: true,
+          canPublish: true,
+          documentReminderRecipient: 'Robin Parent',
+          documentReminderCampaign: {
+            campaignId: 'campaign-1',
+            status,
+            requiresApproval,
+            subject: 'Admission decision',
+            body: 'The application has been approved.',
+          },
+        },
+      })
+    ),
     http.put(`${campaignPath}/publish`, () => {
       publish();
       requiresApproval = true;
@@ -199,16 +212,20 @@ it('requests approval after the school begins requiring it for an existing decis
     })
   );
   const user = userEvent.setup();
-  renderAction('decision');
-  await user.click(await screen.findByRole('button', { name: 'Review Decision Email' }));
+  renderAction('document-reminder');
+  await user.click(await screen.findByRole('button', { name: 'Review Document Reminder' }));
   const dialog = within(screen.getByRole('dialog'));
   const send = dialog.getByRole('button', { name: 'Send Email' });
   await waitFor(() => expect(send).toBeEnabled());
   await user.click(send);
-  expect(await dialog.findByText('Email details changed. Close this window and review the latest information.')).toBeVisible();
+  expect(
+    await dialog.findByText(
+      'Email details changed. Close this window and review the latest information.'
+    )
+  ).toBeVisible();
   expect(publish).toHaveBeenCalledOnce();
   await user.click(dialog.getByRole('button', { name: 'Close' }));
-  await user.click(screen.getByRole('button', { name: 'Review Decision Email' }));
+  await user.click(screen.getByRole('button', { name: 'Review Document Reminder' }));
   const review = within(screen.getByRole('dialog'));
   expect(review.queryByRole('button', { name: 'Send Email' })).not.toBeInTheDocument();
   const request = review.getByRole('button', { name: 'Request Approval' });
@@ -225,14 +242,18 @@ it('prepares a new draft for a confirmed failed reminder without sending it', as
   const prepare = vi.fn();
   const publish = vi.fn();
   mswServer.use(
-    http.get(path, () => HttpResponse.json({ data: {
-      concurrencyStamp: 'saved-stamp',
-      canPrepareDecision: false,
-      canPrepareDocumentReminder: true,
-      canPublish: true,
-      documentReminderRecipient: 'Robin Parent',
-      documentReminderCampaign: { ...card, ...body },
-    } })),
+    http.get(path, () =>
+      HttpResponse.json({
+        data: {
+          concurrencyStamp: 'saved-stamp',
+
+          canPrepareDocumentReminder: true,
+          canPublish: true,
+          documentReminderRecipient: 'Robin Parent',
+          documentReminderCampaign: { ...card, ...body },
+        },
+      })
+    ),
     http.post(`${path}/document-reminder`, async ({ request }) => {
       prepare(await request.json());
       card.campaignId = 'campaign-2';
@@ -272,7 +293,7 @@ it('reuses the reviewed stamp and idempotency key after an uncertain preparation
       HttpResponse.json({
         data: {
           concurrencyStamp: 'saved-stamp',
-          canPrepareDecision: false,
+
           canPrepareDocumentReminder: true,
           documentReminderRecipient: 'Robin Parent',
           documentReminderCampaign,

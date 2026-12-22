@@ -4,7 +4,7 @@ import React from 'react';
 import { useSelector } from 'react-redux';
 import { Box, Grid } from '@mui/material';
 import { studentPaths } from 'src/constants/student-menu';
-import { attendanceLiveRegisterHref } from 'src/constants/attendance-report-links';
+import { attendanceRegisterConfigurationHref } from 'src/constants/attendance-report-links';
 import {
   useGetStudentDashboardSummaryQuery,
   useGetStudentAttendanceDashboardSummaryQuery,
@@ -65,7 +65,7 @@ const PrincipalKPICards = () => {
         ? attendanceCompletionLabel(attendanceSummary)
         : 'Attendance summary is unavailable.',
       status: attendanceSummary?.isProvisional ? 'warning' : 'info',
-      path: attendanceLiveRegisterHref(),
+      path: attendanceRegisterConfigurationHref(),
     },
   ];
 

@@ -324,6 +324,7 @@ export type AdmissionApplicationDecisionInput = {
   concurrencyStamp?: string | null;
 };
 export type AdmissionApplicationDecisionHistory = {
+  action?: string | null;
   id: string;
   status: AdmissionApplicationStatus;
   reason?: string | null;
@@ -701,6 +702,19 @@ export const admissionApplicationsApi = api.injectEndpoints({
         unwrap(response),
       invalidatesTags: applicationMutationTags,
     }),
+    reconsiderAdmissionApplication: builder.mutation<
+      AdmissionApplication,
+      { id: string; input: AdmissionApplicationDecisionInput }
+    >({
+      query: ({ id, input }) => ({
+        url: `/student/enrollment/admissions/applications/${id}/reconsider`,
+        method: 'POST',
+        body: input,
+      }),
+      transformResponse: (response: Result<AdmissionApplication> | AdmissionApplication) =>
+        unwrap(response),
+      invalidatesTags: applicationMutationTags,
+    }),
     getAdmissionJourneyResumePreview: builder.query<AdmissionJourneyResumePreview, string>({
       query: (id) => `/student/enrollment/admissions/applications/${id}/resume-preview`,
       transformResponse: (
@@ -932,6 +946,7 @@ export const {
   useGetAdmissionApplicationDecisionHistoryQuery,
   useApproveAdmissionApplicationMutation,
   useRejectAdmissionApplicationMutation,
+  useReconsiderAdmissionApplicationMutation,
   useWaitlistAdmissionApplicationMutation,
   useEndAdmissionApplicationJourneyMutation,
   useGetAdmissionJourneyResumePreviewQuery,

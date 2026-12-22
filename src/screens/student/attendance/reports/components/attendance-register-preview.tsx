@@ -32,7 +32,6 @@ const registerColumns = [
   { id: 'presentCredit', label: 'Present credit' },
   { id: 'percentageLabel', label: 'Attendance' },
   { id: 'completion', label: 'Completion' },
-  { id: 'targetState', label: 'School target' },
   { id: 'calculationState', label: 'State' },
 ] as const;
 
@@ -112,7 +111,6 @@ export default function AttendanceRegisterPreview({
     periodLabel,
     genderLabel,
     scope.assignedClassesOnly ? 'My assigned classes' : null,
-    scope.belowTargetOnly ? 'Below school target only' : null,
   ]
     .filter(Boolean)
     .join(' · ');

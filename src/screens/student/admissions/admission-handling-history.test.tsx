@@ -59,6 +59,50 @@ it('keeps unavailable historical actors explicit and does not invent a staff nam
   expect(screen.getByText(/Staff name unavailable/)).toBeInTheDocument();
 });
 
+it('identifies existing anonymous and verified public submissions from saved audit metadata', () => {
+  render(
+    <AdmissionActivityTimeline
+      activities={[
+        {
+          id: '1',
+          activityType: 'InquiryCreated',
+          description: 'Inquiry created',
+          occurredAt: '2026-10-22T09:00:00Z',
+          metadataJson: '{"IsPublic":true}',
+        },
+        {
+          id: '2',
+          activityType: 'InquiryCreated',
+          description: 'Inquiry created',
+          occurredAt: '2026-10-22T10:00:00Z',
+          metadataJson: '{"isPublic":true}',
+          creatorId: 'parent-id',
+          actorName: 'Parent Name',
+        },
+        {
+          id: '3',
+          activityType: 'InquiryCreated',
+          description: 'Inquiry created',
+          occurredAt: '2026-10-22T11:00:00Z',
+          metadataJson: '{"IsPublic":false}',
+          actorName: 'Asha Sharma',
+        },
+        {
+          id: '4',
+          activityType: 'InquiryCreated',
+          description: 'Inquiry created',
+          occurredAt: '2026-10-22T12:00:00Z',
+          metadataJson: 'invalid',
+        },
+      ]}
+      emptyDescription="No activity"
+    />
+  );
+  expect(screen.getAllByText('Submitted by: Parent (Online)')).toHaveLength(2);
+  expect(screen.getByText('Handled by: Asha Sharma')).toBeVisible();
+  expect(screen.getByText('Handled by: No staff recorded')).toBeVisible();
+});
+
 it('keeps all supplied history accessible after expanding recent activity', () => {
   render(
     <AdmissionActivityTimeline

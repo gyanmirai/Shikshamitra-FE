@@ -16,6 +16,7 @@ type Props = {
   data?: AdmissionApplicationDecisionHistory[];
   onRetry: () => void;
   compact?: boolean;
+  latestNote?: string | null;
 };
 
 export function ApplicationDecisionHistory({
@@ -24,6 +25,7 @@ export function ApplicationDecisionHistory({
   data,
   onRetry,
   compact = false,
+  latestNote,
 }: Props) {
   if (isLoading) return <Skeleton variant="rounded" height={40} sx={{ mt: compact ? 0 : 2 }} />;
 
@@ -45,7 +47,7 @@ export function ApplicationDecisionHistory({
     );
   }
 
-  if (!data?.length)
+  if (!data?.length && !latestNote)
     return (
       <Typography variant="body2" color="text.secondary">
         No decision recorded yet.
@@ -55,13 +57,16 @@ export function ApplicationDecisionHistory({
   return (
     <Stack spacing={1.5} sx={{ mt: compact ? 0 : 2, minWidth: 0, overflowWrap: 'anywhere' }}>
       {!compact && <Typography variant="subtitle2">Decision History</Typography>}
+      {latestNote && !data?.slice(0, 5).some((item) => item.reason === latestNote) && (
+        <Typography variant="body2">Latest note: {latestNote}</Typography>
+      )}
       <Stack
         component="ol"
         spacing={1.5}
         sx={{ p: 0, m: 0, listStyle: 'none' }}
         aria-label="Recorded decisions"
       >
-        {data.slice(0, 5).map((item) => (
+        {(data ?? []).slice(0, 5).map((item) => (
           <Stack
             component="li"
             key={item.id}
@@ -80,7 +85,9 @@ export function ApplicationDecisionHistory({
               flexWrap="wrap"
             >
               <Label color={getAdmissionApplicationStatusColor(item.status)}>
-                {getAdmissionApplicationStatusLabel(item.status)}
+                {item.action === 'reconsider'
+                  ? 'Admission Reconsidered'
+                  : getAdmissionApplicationStatusLabel(item.status)}
               </Label>
               <Typography
                 component="time"

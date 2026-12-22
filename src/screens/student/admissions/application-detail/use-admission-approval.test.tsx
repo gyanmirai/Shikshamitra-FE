@@ -20,6 +20,7 @@ vi.mock('src/components/toast', () => ({
 vi.mock('src/redux/student/admissions/admission-applications-api', () => ({
   useApproveAndFinalizeAdmissionApplicationMutation: () => [mocks.approve, {}],
   useRejectAdmissionApplicationMutation: () => [vi.fn(), {}],
+  useReconsiderAdmissionApplicationMutation: () => [vi.fn(), {}],
   useWaitlistAdmissionApplicationMutation: () => [vi.fn(), {}],
   useGetAdmissionApprovalPreviewQuery: () => ({ refetch: () => ({ unwrap: mocks.preview }) }),
   useGetAdmissionApplicationDecisionHistoryQuery: mocks.history,
