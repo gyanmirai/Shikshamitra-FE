@@ -156,6 +156,10 @@ Organization changes clear staff selection. Staff pagination and filtering retai
 
 ## Leave Center balance and history
 
+My Leave reads the signed-in staff member without a selectable employee ID.
+A rejected link or forbidden request hides cached history and balances and directs the user to HR.
+Only a staff-link error asks HR to verify the profile link.
+
 When shift-relative half days are enabled, choose First half or Second half once and review the displayed leave and work hours.
 If the shift or time zone changes before confirmation, reload the displayed hours and confirm the updated choice.
 Approved hours remain visible in the request even if the employee's shift changes later.
