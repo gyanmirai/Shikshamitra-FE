@@ -617,8 +617,11 @@ Basic Information explains that the new version applies to future salary setups 
 Template formulas override component-master formulas only when the template generates an employee salary structure.
 Add or remove the provident fund deduction to include or exclude PF in the template sample.
 Choose its Default PF rule in Statutory Defaults when the deduction is present.
-Search by rule name or code in both the template and staff salary editors.
-Choices are active rules in effect on the first day of the selected payroll month.
+Search by rule name or code in both the template and staff salary editors, or scroll through later pages of matches.
+Choices must be active on the first day of the selected payroll month and have a positive staff or employer contribution rate.
+For example, an active rule starting 17 December first qualifies in January if it is still in effect on 1 January.
+The PF rule form explains the first eligible month and flags date ranges that do not include a month start.
+Change Preview month in the template to check a different month without losing the draft.
 An unavailable saved rule remains visible so it can be replaced deliberately.
 Professional Tax in salary previews and Run Payroll uses the rule active on that same day.
 School-level PF management and staff enrollment still determine staff applicability.

@@ -6,6 +6,7 @@ export {
   useRouter,
   useGetPFQuery,
   useGetPFRuleQuery,
+  useLazyGetPFQuery,
   effectiveEsiPolicyVersion,
   useGetEsiPolicyOptionsQuery,
   useGetActiveSalaryTemplatesQuery,

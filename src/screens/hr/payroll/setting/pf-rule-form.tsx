@@ -3,6 +3,7 @@
 import type { FormEvent } from 'react';
 import type { RootState } from 'src/redux/store';
 
+import dayjs from 'dayjs';
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
@@ -48,6 +49,31 @@ type EditablePfRule = {
   isActive: boolean;
 };
 
+function pfEligibilityHelp({
+  effectiveFrom,
+  effectiveTo,
+  isActive,
+  employeePercentage,
+  employerPercentage,
+}: {
+  effectiveFrom: string;
+  effectiveTo: string;
+  isActive: boolean;
+  employeePercentage: string;
+  employerPercentage: string;
+}) {
+  if (!isActive) return 'Inactive rules are unavailable for salary setup.';
+  if (Number.parseFloat(employeePercentage) === 0 && Number.parseFloat(employerPercentage) === 0)
+    return 'Salary setup requires a positive staff or employer percentage.';
+
+  const start = dayjs(effectiveFrom);
+  if (!start.isValid()) return 'Payroll checks eligibility on the first day of each month.';
+  const firstMonth = start.date() === 1 ? start : start.add(1, 'month').startOf('month');
+  if (effectiveTo && effectiveTo < firstMonth.format('YYYY-MM-DD'))
+    return 'These dates do not include the first day of any payroll month.';
+  return `First eligible payroll month is ${firstMonth.format('MMMM YYYY')}. Payroll checks the first day of the month.`;
+}
+
 export function PFForm({
   editData,
   handleClose,
@@ -86,7 +112,7 @@ export function PFForm({
       effectiveFrom:
         editData?.effectiveFrom?.slice(0, 10) ||
         initialEffectiveFrom ||
-        new Date().toISOString().slice(0, 10),
+        dayjs().format('YYYY-MM-DD'),
       effectiveTo: editData?.effectiveTo?.slice(0, 10) || '',
       isActive: editData?.isActive ?? true,
     },
@@ -342,7 +368,7 @@ export function PFForm({
                     disabled={busy}
                     slotProps={{ inputLabel: { shrink: true } }}
                     error={showError('effectiveFrom')}
-                    helperText={feedback('effectiveFrom')}
+                    helperText={feedback('effectiveFrom') || pfEligibilityHelp(formik.values)}
                   />
                 </ShakingTextField>
                 <TextField

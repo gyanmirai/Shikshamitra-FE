@@ -150,6 +150,7 @@ vi.mock('src/utils/permissions', () => ({
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 
 vi.mock('src/redux/PF/PFApi', () => ({
+  useLazyGetPFQuery: () => [vi.fn()],
   useGetPFQuery: () => ({ currentData: { items: [], totalCount: 0 }, isError: false }),
   useGetPFRuleQuery: () => ({}),
 }));

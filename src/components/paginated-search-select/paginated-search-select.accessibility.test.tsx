@@ -40,6 +40,11 @@ describe('PaginatedSearchSelect accessibility', () => {
     await user.click(input);
     fireEvent.change(input, { target: { value: 'Admission' } });
     await waitFor(() => expect(fetchOptions).toHaveBeenCalledWith('Admission', 1));
+    await user.keyboard('{Escape}');
+    expect(input).toHaveValue('Admission Inquiry Form · v1');
+    fireEvent.change(input, { target: { value: 'Replacement' } });
+    expect(input).toHaveValue('Replacement');
+    await waitFor(() => expect(fetchOptions).toHaveBeenCalledWith('Replacement', 1));
     expect(fetchOptions).not.toHaveBeenCalledWith('Saved Inquiry 1', expect.any(Number));
     expect(fetchOptions).not.toHaveBeenCalledWith('Admission Inquiry Form · v1', expect.any(Number));
   });
