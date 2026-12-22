@@ -207,7 +207,12 @@ test('staff directory separates edit and status actions from salary access', asy
 test('staff directory keeps a searched row and its status action reachable at narrow width', async ({ page }) => {
   await page.setViewportSize({ width: 550, height: 688 });
   const staffRow = await openStaffDirectory(page, [`${hrPermissions.employee.list}.Edit`]);
+  const searchResult = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/employees' && url.searchParams.get('search') === 'HR-READ-01';
+  });
   await page.getByRole('textbox', { name: 'Search table' }).fill('HR-READ-01');
+  expect((await searchResult).ok()).toBe(true);
   const name = staffRow.getByRole('button', { name: /View HR UI Reviewer/ });
   await expect(name).toBeInViewport();
   const menu = staffRow.getByRole('button', { name: 'More actions', exact: true });
@@ -324,7 +329,7 @@ test.describe('HR UI polish', () => {
     await retry.focus();
     await retry.press('Enter');
     await expect(dialog.getByText('Verified reason')).toBeVisible();
-    await expect(dialog.getByText('Half day', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Half day (session unspecified)', { exact: true })).toBeVisible();
     expect(attempts).toBe(2);
     await page.setViewportSize({ width: 390, height: 844 });
     await noOverflow(page);
