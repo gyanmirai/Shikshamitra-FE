@@ -5,11 +5,10 @@ import type { RootState } from 'src/redux/store';
 import { useFormik } from 'formik';
 import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
-import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { useRef, useMemo, useEffect } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
-import React, { useId, useRef, useMemo, useEffect } from 'react';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import {
   useGetLeavePoliciesQuery,
@@ -27,12 +26,10 @@ import {
   Grid,
   Chip,
   Stack,
-  Paper,
   Button,
   Switch,
   Select,
   MenuItem,
-  Checkbox,
   TextField,
   InputLabel,
   Typography,
@@ -40,200 +37,27 @@ import {
   FormControlLabel,
 } from '@mui/material';
 
+import { RuleSection } from './LeaveRuleSection';
 import { leaveImpactScope } from '../leave-impact.types';
 import { getErrorMessage } from '../hr-policy-workspace-utils';
 import { getCurrentLeavePolicyTitleSet } from '../leave-policy-workspace-utils';
 import { useLeavePolicyImpactReview } from '../hooks/useLeavePolicyImpactReview';
+import {
+  toDateInput,
+  toRulePayload,
+  buildRuleValue,
+  validatePolicy,
+  getRuleFromPolicy,
+  toLeavePolicyFormStatus,
+  type LeavePolicyFormValues,
+  type LeavePolicyRuleFormValue,
+  LEAVE_POLICY_FORM_STATUS_OPTIONS,
+} from './leave-policy-form-model';
 
+import type { ILeavePolicy } from '../leave-policy-types';
 import type { LeaveReviewApproval } from '../leave-impact.types';
-import type { ILeavePolicy, LeavePaidType, ILeavePolicyRule } from '../leave-policy-types';
 
-type EntitlementMode = 'Limited' | 'Unlimited';
-
-export const LEAVE_POLICY_FORM_STATUS_OPTIONS = ['Active', 'Draft'] as const;
-
-type LeavePolicyFormStatus = (typeof LEAVE_POLICY_FORM_STATUS_OPTIONS)[number];
-
-export const toLeavePolicyFormStatus = (value?: string | null): LeavePolicyFormStatus =>
-  value === 'Draft' ? 'Draft' : 'Active';
-
-type LeavePolicyRuleFormValue = {
-  paidType: LeavePaidType;
-  payrollCategory: 'PAID' | 'CL' | 'UNPAID';
-  entitlementMode: EntitlementMode;
-  accrualPolicyType: 'Monthly' | 'Yearly';
-  leaveCount: number | string;
-  carryForward: boolean;
-  carryForwardLimit: number | string;
-  encashmentAllowed: boolean;
-  encashmentTiming: '' | 'next_payroll' | 'end_of_year';
-  requiresApproval: boolean;
-  minNoticeDays: number | string;
-  maxDaysPerRequest: number | string;
-  allowHalfDay: boolean;
-  attachmentRequiredAfterDays: number | string;
-  allowNegativeBalance: boolean;
-};
-
-type LeavePolicyFormValues = {
-  policyTitle: string;
-  status: LeavePolicyFormStatus;
-  effectiveFrom: string;
-  effectiveTo: string;
-  isDefault: boolean;
-  description: string;
-  paid: LeavePolicyRuleFormValue;
-  unpaid: LeavePolicyRuleFormValue;
-};
-
-const baseRule = (paidType: LeavePaidType): LeavePolicyRuleFormValue => ({
-  paidType,
-  payrollCategory: paidType === 'Unpaid' ? 'UNPAID' : 'PAID',
-  entitlementMode: paidType === 'Unpaid' ? 'Unlimited' : 'Limited',
-  accrualPolicyType: 'Yearly',
-  leaveCount: paidType === 'Paid' ? 12 : '',
-  carryForward: false,
-  carryForwardLimit: '',
-  encashmentAllowed: false,
-  encashmentTiming: '',
-  requiresApproval: true,
-  minNoticeDays: 0,
-  maxDaysPerRequest: 30,
-  allowHalfDay: true,
-  attachmentRequiredAfterDays: '',
-  allowNegativeBalance: paidType === 'Unpaid',
-});
-
-const toDateInput = (value?: string | Date | null) => {
-  if (!value) return '';
-  const parsed = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(parsed.getTime())) return '';
-  return parsed.toISOString().slice(0, 10);
-};
-
-const toNullableNumber = (value: string | number) => {
-  if (value === '' || value === null || value === undefined) return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-};
-
-const normalizePaidType = (value: unknown): LeavePaidType =>
-  String(value || '').toLowerCase() === 'unpaid' ? 'Unpaid' : 'Paid';
-
-const buildRuleValue = (
-  paidType: LeavePaidType,
-  source?: ILeavePolicyRule | null
-): LeavePolicyRuleFormValue => {
-  const fallback = baseRule(paidType);
-  if (!source) {
-    return fallback;
-  }
-
-  const entitlementMode =
-    source.entitlementMode === 'Unlimited' || source.isUnlimited ? 'Unlimited' : 'Limited';
-
-  return {
-    paidType,
-    payrollCategory:
-      paidType === 'Unpaid' ? 'UNPAID' : source.payrollCategory === 'CL' ? 'CL' : 'PAID',
-    entitlementMode,
-    accrualPolicyType: source.accrualPolicyType === 'Monthly' ? 'Monthly' : 'Yearly',
-    leaveCount: entitlementMode === 'Unlimited' ? '' : (source.leaveCount ?? fallback.leaveCount),
-    carryForward: paidType === 'Paid' ? Boolean(source.carryForward) : false,
-    carryForwardLimit: paidType === 'Paid' ? (source.carryForwardLimit ?? '') : '',
-    encashmentAllowed: paidType === 'Paid' ? Boolean(source.encashmentAllowed) : false,
-    encashmentTiming:
-      paidType === 'Paid' &&
-      (source.encashmentTiming === 'next_payroll' || source.encashmentTiming === 'end_of_year')
-        ? source.encashmentTiming
-        : '',
-    requiresApproval: source.requiresApproval ?? true,
-    minNoticeDays: source.minNoticeDays ?? 0,
-    maxDaysPerRequest: source.maxDaysPerRequest ?? 30,
-    allowHalfDay: source.allowHalfDay ?? true,
-    attachmentRequiredAfterDays: source.attachmentRequiredAfterDays ?? '',
-    allowNegativeBalance: Boolean(source.allowNegativeBalance),
-  };
-};
-
-const getRuleFromPolicy = (policy: ILeavePolicy | null | undefined, paidType: LeavePaidType) =>
-  (policy?.rules || []).find(
-    (rule) => rule?.isActive !== false && normalizePaidType(rule?.paidType) === paidType
-  );
-
-const ruleCheckboxSx = {
-  m: 0,
-  width: '100%',
-  minHeight: 40,
-  alignItems: 'center',
-  '& .MuiFormControlLabel-label': {
-    fontSize: 14,
-    lineHeight: 1.25,
-    overflowWrap: 'anywhere',
-  },
-};
-
-const validateRule = (rule: LeavePolicyRuleFormValue) => {
-  const label = rule.paidType;
-  if (rule.entitlementMode === 'Limited' && Number(rule.leaveCount) < 0) {
-    return `${label}: leave count cannot be negative.`;
-  }
-  if (rule.entitlementMode === 'Limited' && toNullableNumber(rule.leaveCount) === null) {
-    return `${label}: leave count is required.`;
-  }
-  if (Number(rule.maxDaysPerRequest) <= 0) {
-    return `${label}: max days per request must be greater than zero.`;
-  }
-  if (Number(rule.minNoticeDays) < 0) {
-    return `${label}: minimum notice days cannot be negative.`;
-  }
-  if (rule.encashmentAllowed && !rule.encashmentTiming) {
-    return `${label}: select encashment timing.`;
-  }
-  return null;
-};
-
-const validatePolicy = (
-  values: LeavePolicyFormValues,
-  hasAcademicYear: boolean,
-  existingTitlesRef: React.MutableRefObject<Set<string>>,
-  editData?: ILeavePolicy | null
-) => {
-  if (!hasAcademicYear) return 'Select an academic year before saving a leave policy.';
-  if (!values.policyTitle.trim()) return 'Policy name is required.';
-  if (!values.effectiveFrom) return 'Effective from date is required.';
-  if (values.effectiveTo && values.effectiveTo < values.effectiveFrom) {
-    return 'Effective to cannot be before effective from.';
-  }
-
-  return validateRule(values.paid) || validateRule(values.unpaid);
-};
-
-const toRulePayload = (rule: LeavePolicyRuleFormValue) => {
-  const isUnlimited = rule.paidType === 'Unpaid' && rule.entitlementMode === 'Unlimited';
-  const paidOnly = rule.paidType === 'Paid';
-
-  return {
-    paidType: rule.paidType,
-    payrollCategory: rule.payrollCategory,
-    entitlementMode: paidOnly ? 'Limited' : rule.entitlementMode,
-    accrualPolicyType: rule.accrualPolicyType,
-    leaveCount: isUnlimited ? null : Number(rule.leaveCount) || 0,
-    carryForward: paidOnly ? rule.carryForward : false,
-    carryForwardLimit:
-      paidOnly && rule.carryForward ? toNullableNumber(rule.carryForwardLimit) : null,
-    encashmentAllowed: paidOnly ? rule.encashmentAllowed : false,
-    encashmentTiming: paidOnly && rule.encashmentAllowed ? rule.encashmentTiming : null,
-    requiresApproval: rule.requiresApproval,
-    minNoticeDays: Number(rule.minNoticeDays) || 0,
-    maxDaysPerRequest: Number(rule.maxDaysPerRequest) || 1,
-    allowHalfDay: rule.allowHalfDay,
-    attachmentRequiredAfterDays: toNullableNumber(rule.attachmentRequiredAfterDays),
-    allowNegativeBalance: rule.allowNegativeBalance,
-    isActive: true,
-  };
-};
-
+export { toLeavePolicyFormStatus, LEAVE_POLICY_FORM_STATUS_OPTIONS };
 export function LeavePolicyForm({
   handleClose,
   editData,
@@ -306,12 +130,7 @@ export function LeavePolicyForm({
       return errors;
     },
     onSubmit: async (values) => {
-      const validationError = validatePolicy(
-        values,
-        Boolean(currentYear?.id),
-        existingTitlesRef,
-        editData
-      );
+      const validationError = validatePolicy(values, Boolean(currentYear?.id));
       if (validationError) {
         shikshaMitraToast.error({ message: validationError });
         return;
@@ -570,257 +389,5 @@ export function LeavePolicyForm({
         </SetupEditorActions>
       </Box>
     </SetupEditorGuard>
-  );
-}
-
-function RuleSection({
-  title,
-  bucket,
-  rule,
-  setRuleValue,
-}: {
-  title: LeavePaidType;
-  bucket: 'paid' | 'unpaid';
-  rule: LeavePolicyRuleFormValue;
-  setRuleValue: <K extends keyof LeavePolicyRuleFormValue>(
-    bucket: 'paid' | 'unpaid',
-    key: K,
-    value: LeavePolicyRuleFormValue[K]
-  ) => void;
-}) {
-  const isPaid = title === 'Paid';
-  const fieldId = useId();
-
-  return (
-    <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 1 }}>
-      <Stack spacing={1.5}>
-        <Stack direction="row" spacing={1} alignItems="center">
-          <Typography variant="subtitle2">{title} leave rule</Typography>
-          <Label color={isPaid ? 'success' : 'warning'} variant="soft">
-            {title}
-          </Label>
-        </Stack>
-
-        {isPaid && (
-          <TextField
-            select
-            label="Payroll leave label"
-            value={rule.payrollCategory}
-            size="small"
-            onChange={(event) =>
-              setRuleValue(bucket, 'payrollCategory', event.target.value as 'PAID' | 'CL')
-            }
-            helperText="Use Casual leave only when this paid-leave rule represents CL."
-          >
-            <MenuItem value="PAID">Paid leave</MenuItem>
-            <MenuItem value="CL">Casual leave (CL)</MenuItem>
-          </TextField>
-        )}
-        <Grid container spacing={1.5} alignItems="stretch">
-          {!isPaid ? (
-            <Grid size={{ xs: 12, md: 3 }}>
-              <FormControl fullWidth size="small">
-                <InputLabel id={`${fieldId}-entitlement`}>Entitlement</InputLabel>
-                <Select
-                  label="Entitlement"
-                  labelId={`${fieldId}-entitlement`}
-                  value={rule.entitlementMode}
-                  onChange={(event) =>
-                    setRuleValue(bucket, 'entitlementMode', event.target.value as EntitlementMode)
-                  }
-                >
-                  <MenuItem value="Limited">Limited</MenuItem>
-                  <MenuItem value="Unlimited">Unlimited</MenuItem>
-                </Select>
-              </FormControl>
-            </Grid>
-          ) : null}
-
-          <Grid size={{ xs: 12, md: 3 }}>
-            <TextField
-              label={rule.entitlementMode === 'Unlimited' ? 'Days' : 'Days *'}
-              type="number"
-              size="small"
-              fullWidth
-              disabled={rule.entitlementMode === 'Unlimited'}
-              value={rule.entitlementMode === 'Unlimited' ? '' : rule.leaveCount}
-              onChange={(event) => setRuleValue(bucket, 'leaveCount', event.target.value)}
-              inputProps={{ min: 0 }}
-            />
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 3 }}>
-            <FormControl fullWidth size="small">
-              <InputLabel id={`${fieldId}-accrual`}>{title} Accrual</InputLabel>
-              <Select
-                label={`${title} Accrual`}
-                labelId={`${fieldId}-accrual`}
-                value={rule.accrualPolicyType}
-                onChange={(event) =>
-                  setRuleValue(
-                    bucket,
-                    'accrualPolicyType',
-                    event.target.value as LeavePolicyRuleFormValue['accrualPolicyType']
-                  )
-                }
-              >
-                <MenuItem value="Yearly">Yearly</MenuItem>
-                <MenuItem value="Monthly">Monthly</MenuItem>
-              </Select>
-            </FormControl>
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 3 }}>
-            <TextField
-              label="Max Per Request"
-              type="number"
-              size="small"
-              fullWidth
-              value={rule.maxDaysPerRequest}
-              onChange={(event) => setRuleValue(bucket, 'maxDaysPerRequest', event.target.value)}
-              inputProps={{ min: 1 }}
-            />
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 3 }}>
-            <TextField
-              label="Min Notice"
-              type="number"
-              size="small"
-              fullWidth
-              value={rule.minNoticeDays}
-              onChange={(event) => setRuleValue(bucket, 'minNoticeDays', event.target.value)}
-              inputProps={{ min: 0 }}
-            />
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 3 }}>
-            <TextField
-              label="Attachment After"
-              type="number"
-              size="small"
-              fullWidth
-              value={rule.attachmentRequiredAfterDays}
-              onChange={(event) =>
-                setRuleValue(bucket, 'attachmentRequiredAfterDays', event.target.value)
-              }
-              inputProps={{ min: 0 }}
-            />
-          </Grid>
-
-          {isPaid ? (
-            <Grid size={{ xs: 12, md: 3 }}>
-              <TextField
-                label="Carry Limit"
-                type="number"
-                size="small"
-                fullWidth
-                disabled={!rule.carryForward}
-                value={rule.carryForwardLimit}
-                onChange={(event) => setRuleValue(bucket, 'carryForwardLimit', event.target.value)}
-                inputProps={{ min: 0 }}
-              />
-            </Grid>
-          ) : null}
-
-          {isPaid ? (
-            <Grid size={{ xs: 12, md: 3 }}>
-              <FormControl fullWidth size="small" disabled={!rule.encashmentAllowed}>
-                <InputLabel id={`${fieldId}-encashment-timing`}>Encashment Timing</InputLabel>
-                <Select
-                  label="Encashment Timing"
-                  labelId={`${fieldId}-encashment-timing`}
-                  value={rule.encashmentTiming}
-                  onChange={(event) =>
-                    setRuleValue(
-                      bucket,
-                      'encashmentTiming',
-                      event.target.value as LeavePolicyRuleFormValue['encashmentTiming']
-                    )
-                  }
-                >
-                  <MenuItem value="next_payroll">Next payroll</MenuItem>
-                  <MenuItem value="end_of_year">End of year</MenuItem>
-                </Select>
-              </FormControl>
-            </Grid>
-          ) : null}
-
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <FormControlLabel
-              sx={ruleCheckboxSx}
-              control={
-                <Checkbox
-                  checked={rule.requiresApproval}
-                  onChange={(event) =>
-                    setRuleValue(bucket, 'requiresApproval', event.target.checked)
-                  }
-                />
-              }
-              label="Approval"
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <FormControlLabel
-              sx={ruleCheckboxSx}
-              control={
-                <Checkbox
-                  checked={rule.allowHalfDay}
-                  onChange={(event) => setRuleValue(bucket, 'allowHalfDay', event.target.checked)}
-                />
-              }
-              label="Half day"
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <FormControlLabel
-              sx={ruleCheckboxSx}
-              control={
-                <Checkbox
-                  checked={rule.allowNegativeBalance}
-                  onChange={(event) =>
-                    setRuleValue(bucket, 'allowNegativeBalance', event.target.checked)
-                  }
-                />
-              }
-              label="Negative balance"
-            />
-          </Grid>
-
-          {isPaid ? (
-            <>
-              <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                <FormControlLabel
-                  sx={ruleCheckboxSx}
-                  control={
-                    <Checkbox
-                      checked={rule.carryForward}
-                      onChange={(event) =>
-                        setRuleValue(bucket, 'carryForward', event.target.checked)
-                      }
-                    />
-                  }
-                  label="Carry forward"
-                />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                <FormControlLabel
-                  sx={ruleCheckboxSx}
-                  control={
-                    <Checkbox
-                      checked={rule.encashmentAllowed}
-                      onChange={(event) =>
-                        setRuleValue(bucket, 'encashmentAllowed', event.target.checked)
-                      }
-                    />
-                  }
-                  label="Encashable"
-                />
-              </Grid>
-            </>
-          ) : null}
-        </Grid>
-      </Stack>
-    </Paper>
   );
 }

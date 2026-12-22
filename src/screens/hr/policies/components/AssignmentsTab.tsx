@@ -5,6 +5,7 @@ import type { IColumn } from 'src/components/customizabaleTable/types';
 
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
@@ -14,7 +15,6 @@ import { getErrorMessage } from '../hr-policy-workspace-utils';
 
 import type { AssignmentTableRow } from '../types/hr-policy-workspace.types';
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
-
 
 export function AssignmentsTab({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
   const {
@@ -40,6 +40,7 @@ export function AssignmentsTab({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
   } = ctx;
   const exportAssignments = useHrTableExport('hr-policy-assignments', assignmentListArgs);
 
+  const pinStatus = useMediaQuery('(min-width: 1440px)');
   const assignmentColumns: IColumn[] = [
     {
       id: 'target',
@@ -92,7 +93,7 @@ export function AssignmentsTab({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
       id: 'status',
       label: 'Status',
       filterType: 'enum',
-      sticky: true,
+      sticky: pinStatus,
       stickyOnMobile: false,
       stickyPosition: 'right' as const,
       enumOptions: [

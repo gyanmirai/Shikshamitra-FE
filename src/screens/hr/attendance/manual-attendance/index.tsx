@@ -1,693 +1,68 @@
 'use client';
 
-import type { Dayjs } from 'dayjs';
-import type { RootState } from 'src/redux/store';
-import type { IColumn } from 'src/components/customizabaleTable/types';
-
 import dayjs from 'dayjs';
-import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { RestartAlt } from '@mui/icons-material';
 import { Iconify } from 'src/components/iconify';
 import { DatePicker } from '@mui/x-date-pickers';
-import { useSearchParams } from 'next/navigation';
-import { useBoolean } from 'src/hooks/use-boolean';
-import { useSelector, useDispatch } from 'react-redux';
+import { hrPaths } from 'src/constants/hr-menus';
 import CustomSelect from 'src/components/custom-select';
-import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
-import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import CustomizableTable from 'src/components/customizabaleTable';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import { Box, Stack, Button, TextField, Typography } from '@mui/material';
-import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
-import { indiaToday } from 'src/screens/hr/hr-dashboard/operational-dashboard-state';
-import {
-  useLockDayAttendanceMutation,
-  useUnlockDayAttendanceMutation,
-} from 'src/redux/hr/attendanceApi';
-import {
-  canEditManualAttendanceRow,
-  restoreManualAttendanceRows,
-  reapplyManualAttendanceDraft,
-  getDirtyManualAttendanceRows,
-  canMutateManualAttendanceDay,
-  applyManualAttendanceRowStatus,
-  applyManualAttendanceBulkStatus,
-  getTimeBasedAttendanceTimeIssues,
-  normalizeManualAttendanceRowsForSave,
-  isManualAttendanceBulkStatusDisabled,
-  mapManualAttendanceDayResponseToRows,
-  MANUAL_ATTENDANCE_UI_STATUS as STATUS,
-} from 'src/screens/hr/attendance/manual-attendance/status-mapper';
 
-import { useAttendanceDaySave } from './use-attendance-day-save';
-import { useHrSubstitution } from './substitution/use-hr-substitution';
-import { useManualAttendanceTable } from './use-manual-attendance-table';
-import { HrSubstitutionAction } from './substitution/HrSubstitutionAction';
+import { useManualAttendanceDay } from './use-manual-attendance-day';
 import { HrSubstitutionDrawer } from './substitution/HrSubstitutionDrawer';
-import { type EditingCell, AttendanceTimeCell } from './attendance-time-cell';
-import {
-  AttendanceStatusHeader,
-  AttendanceStatusButtons,
-  type AttendanceStatusRow,
-} from './attendance-status-controls';
-
-type AttendanceStatusType = (typeof STATUS)[keyof typeof STATUS];
-
-const toAttendanceDateParam = (value: Dayjs | null) => (value ? value.format('YYYY-MM-DD') : '');
+import { rowProps, useManualAttendanceColumns } from './use-manual-attendance-columns';
 
 const ManualAttendanceScreen = () => {
-  const permissions = useSelector((state: RootState) => state.auth.permissions);
-  const permission = hrPermissions.attendance.markAttendance;
-  const canMark = hasGrantedPermission(permissions, `${permission}.Add`);
-  const canLock = hasGrantedPermission(permissions, `${permission}.Delete`);
-  const today = indiaToday();
-  const dashboardParams = useSearchParams();
-  const [date, setDate] = useState<Dayjs | null>(() => {
-    const requestedDate = dashboardParams.get('date');
-    return requestedDate &&
-      dayjs(requestedDate).isValid() &&
-      dayjs(requestedDate).format('YYYY-MM-DD') === requestedDate
-      ? dayjs(requestedDate)
-      : dayjs(today);
-  });
-  const [employeeData, setEmployeeData] = useState<any[]>([]);
-  const [isLocked, setIsLocked] = useState(false);
-  const [editingCell, setEditingCell] = useState<EditingCell>(null);
-
-  const originalDataRef = useRef<any[]>([]);
-  const draftRefreshRef = useRef(false);
-  const appliedDraftRefreshRef = useRef<unknown>(null);
-  const hasMountedRef = useRef(false);
-  const previousAcademicYearRangeRef = useRef<string | null>(null);
-  const [pendingDate, setPendingDate] = useState<Dayjs | null>(null);
-
-  const resetConfirmDialog = useBoolean();
-  const lockConfirmDialog = useBoolean();
-  const discardConfirmDialog = useBoolean();
-
-  const { currentYear } = useSelector((state: RootState) => state.globalState);
-
-  const { saveDay, isUpdating } = useAttendanceDaySave();
-
-  const [lockDayAttendance, { isLoading: isLocking }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useLockDayAttendanceMutation,
-  });
-  const [unlockDayAttendance, { isLoading: isUnlocking }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useUnlockDayAttendanceMutation,
-  });
-
-  const [draftFilters, setDraftFilters] = useState({
-    group: 'all',
-    department: '',
-  });
-
-  const changedRows = useMemo(
-    () => getDirtyManualAttendanceRows(employeeData, originalDataRef.current),
-    [employeeData]
-  );
-  const isDirty = changedRows.length > 0;
-
-  const { query, setQuery, exportTable, table } = useManualAttendanceTable(
-    toAttendanceDateParam(date),
-    isDirty
-  );
+  const day = useManualAttendanceDay();
+  const columns = useManualAttendanceColumns(day);
   const {
-    currentData: dayAttendanceData,
+    employeeData,
+    date,
+    isLocked,
+    isHoliday,
+    holidayReason,
+    isFutureDate,
+    isOutsideAcademicYear,
+    canMutateCurrentDay,
+    dayReady,
+    isDirty,
+    isUpdating,
+    substitution,
+    currentYear,
+    handleDateChange,
+    draftFilters,
+    setDraftFilters,
+    setQuery,
+    query,
+    canMark,
+    canLock,
+    isLocking,
+    isUnlocking,
+    isFetching,
+    resetConfirmDialog,
+    lockConfirmDialog,
+    discardConfirmDialog,
+    lockDisabled,
+    handleSave,
+    exportTable,
     isLoading,
-    isFetching,
     isError,
-    error: tableError,
-    refetch: refetchDayAttendance,
-    tableProps: operationalTableProps,
+    dayAttendanceData,
+    tableError,
+    refetchDayAttendance,
+    operationalTableProps,
+    handleLockToggle,
+    resetDay,
+    discardChanges,
+    cancelDiscard,
     resetCriteria,
-  } = table;
-  const dayReady = canMutateManualAttendanceDay({
-    hasDate: Boolean(date),
-    hasCurrentData: dayAttendanceData !== undefined,
-    isLoading: isLoading || isUpdating || isLocking || isUnlocking,
-    isFetching,
-    isError,
-  });
-  const canMutateCurrentDay = canMark && dayReady;
-  const isHoliday = Boolean(dayAttendanceData?.isHoliday);
-  const holidayReason =
-    dayAttendanceData?.holidayReason ||
-    (dayAttendanceData?.holidayName ? `Holiday: ${dayAttendanceData.holidayName}` : null);
-  const isFutureDate = toAttendanceDateParam(date) > today;
-  const academicYearStart = currentYear?.startDate ? dayjs(currentYear.startDate) : null;
-  const academicYearEnd = currentYear?.endDate ? dayjs(currentYear.endDate) : null;
-  const isDateOutsideAcademicYear = useCallback(
-    (selectedDate: Dayjs | null) =>
-      Boolean(
-        selectedDate &&
-        academicYearStart &&
-        academicYearEnd &&
-        (dayjs(selectedDate).isBefore(academicYearStart, 'day') ||
-          dayjs(selectedDate).isAfter(academicYearEnd, 'day'))
-      ),
-    [academicYearStart, academicYearEnd]
-  );
-  const isOutsideAcademicYear = Boolean(date && isDateOutsideAcademicYear(date));
-
-  useEffect(() => {
-    const currentAcademicYearRange =
-      academicYearStart && academicYearEnd
-        ? `${academicYearStart.format('YYYY-MM-DD')}_${academicYearEnd.format('YYYY-MM-DD')}`
-        : null;
-
-    if (!hasMountedRef.current) {
-      hasMountedRef.current = true;
-      previousAcademicYearRangeRef.current = currentAcademicYearRange;
-      return;
-    }
-
-    const hasAcademicYearChanged =
-      previousAcademicYearRangeRef.current !== currentAcademicYearRange;
-    previousAcademicYearRangeRef.current = currentAcademicYearRange;
-
-    if (hasAcademicYearChanged && isOutsideAcademicYear && academicYearStart && academicYearEnd) {
-      shikshaMitraToast.warning({
-        message: `Selected date must be within current academic year (${academicYearStart.format('DD-MM-YYYY')} to ${academicYearEnd.format('DD-MM-YYYY')}).`,
-      });
-    }
-  }, [academicYearStart, academicYearEnd, isOutsideAcademicYear]);
-
-  const clearDaySpecificState = useCallback(() => {
-    setEmployeeData([]);
-    originalDataRef.current = [];
-    appliedDraftRefreshRef.current = null;
-    setEditingCell(null);
-    setIsLocked(false);
-  }, []);
-
-  const syncRowsFromDayResponse = useCallback(
-    (dayResponse: typeof dayAttendanceData | null | undefined) => {
-      const mapped = mapManualAttendanceDayResponseToRows(dayResponse);
-      setEmployeeData(mapped);
-      originalDataRef.current = mapped;
-      setIsLocked(Boolean(dayResponse?.isDayLocked));
-    },
-    []
-  );
-
-  useEffect(() => {
-    if (draftRefreshRef.current || dayAttendanceData === appliedDraftRefreshRef.current) return;
-    if (isError || dayAttendanceData === undefined) {
-      clearDaySpecificState();
-      return;
-    }
-
-    syncRowsFromDayResponse(dayAttendanceData);
-  }, [clearDaySpecificState, dayAttendanceData, isError, syncRowsFromDayResponse]);
-
-  const dispatch = useDispatch();
-  useEffect(() => {
-    dispatch(setIsChanges(isDirty));
-    return () => {
-      dispatch(setIsChanges(false));
-    };
-  }, [isDirty, dispatch]);
-
-  const handleDateChange = useCallback(
-    (val: Dayjs | null) => {
-      if (val?.isAfter(dayjs(), 'day')) return;
-      if (toAttendanceDateParam(val) === toAttendanceDateParam(date)) return;
-      if (isDirty) {
-        setPendingDate(val);
-        discardConfirmDialog.onTrue();
-      } else {
-        clearDaySpecificState();
-        setDate(val);
-        setQuery((current) => ({ ...current, skipCount: 0 }));
-        if (isDateOutsideAcademicYear(val) && academicYearStart && academicYearEnd) {
-          shikshaMitraToast.warning({
-            message: `Selected date must be within current academic year (${academicYearStart.format('DD-MM-YYYY')} to ${academicYearEnd.format('DD-MM-YYYY')}).`,
-          });
-        }
-      }
-    },
-    [
-      setQuery,
-      academicYearEnd,
-      academicYearStart,
-      clearDaySpecificState,
-      date,
-      discardConfirmDialog,
-      isDateOutsideAcademicYear,
-      isDirty,
-    ]
-  );
-
-  const updateRow = React.useCallback((id: string, patch: any) => {
-    setEmployeeData((prev) =>
-      prev.map((emp) =>
-        emp.id === id && canEditManualAttendanceRow(emp)
-          ? { ...emp, ...patch }
-          : emp
-      )
-    );
-  }, []);
-
-  const statusReadOnly =
-    !canMutateCurrentDay || isLocked || isHoliday || isFutureDate || isOutsideAcademicYear;
-  const setRowStatus = (id: string, status: AttendanceStatusType) => {
-    if (statusReadOnly) {
-      return;
-    }
-    setEmployeeData((prev) =>
-      prev.map((emp) => (emp.id === id ? applyManualAttendanceRowStatus(emp, status) : emp))
-    );
-  };
-
-  const setAllStatus = (status: AttendanceStatusType) => {
-    if (statusReadOnly) {
-      return;
-    }
-    setEmployeeData((prev) => applyManualAttendanceBulkStatus(prev, status));
-  };
-
-  const isBulkStatusDisabled = useCallback(
-    (status: AttendanceStatusType) =>
-      isManualAttendanceBulkStatusDisabled(employeeData, status, {
-        isLocked: isLocked || !canMutateCurrentDay,
-        isHoliday,
-        isFutureDate,
-        isOutsideAcademicYear,
-      }),
-    [canMutateCurrentDay, employeeData, isFutureDate, isHoliday, isLocked, isOutsideAcademicYear]
-  );
-
-  const showTimeColumns = useMemo(
-    () => employeeData.some((emp) => emp.captureMode !== 'manual_status'),
-    [employeeData]
-  );
-
-  const dirtyRows = useMemo(() => normalizeManualAttendanceRowsForSave(changedRows), [changedRows]);
-  const timeIssuesByStaff = useMemo(
-    () =>
-      new Map(getTimeBasedAttendanceTimeIssues(dirtyRows).map((issue) => [issue.row.id, issue])),
-    [dirtyRows]
-  );
-
-  const handleSave = async (): Promise<boolean> => {
-    if (!canMutateCurrentDay || !date) {
-      shikshaMitraToast.warning({
-        message: 'Wait for attendance to finish loading for the selected date.',
-      });
-      return false;
-    }
-
-    if (isOutsideAcademicYear && academicYearStart && academicYearEnd) {
-      shikshaMitraToast.error({
-        message: `Attendance can only be marked between ${academicYearStart.format('DD-MM-YYYY')} and ${academicYearEnd.format('DD-MM-YYYY')}.`,
-      });
-      return false;
-    }
-
-    if (isFutureDate) {
-      shikshaMitraToast.error({
-        message: 'Future date attendance cannot be saved.',
-      });
-      return false;
-    }
-
-    if (isHoliday) {
-      shikshaMitraToast.error({
-        message: holidayReason || 'Attendance cannot be marked on a holiday.',
-      });
-      return false;
-    }
-
-    if (timeIssuesByStaff.size > 0) {
-      if (Array.from(timeIssuesByStaff.values()).some((issue) => issue.missingAttendanceStatus)) {
-        shikshaMitraToast.error({
-          message: 'Check the Errors column and choose an attendance status for the edited punches.',
-        });
-        return false;
-      }
-      const hasShiftIssue = Array.from(timeIssuesByStaff.values()).some(
-        (issue) => issue.missingShiftTime || issue.invalidShiftTime
-      );
-      shikshaMitraToast.error({
-        message: hasShiftIssue
-          ? 'Check the Errors column for staff with a missing or invalid shift on this date.'
-          : 'In-Time and Out-Time are required for Present or Half Day time-based attendance. Please enter both times.',
-      });
-      return false;
-    }
-
-    return saveDay({
-      date,
-      rows: dirtyRows,
-      reload: () => refetchDayAttendance().unwrap(),
-      apply: syncRowsFromDayResponse,
-      refreshDraft: async () => {
-        const originals = originalDataRef.current;
-        draftRefreshRef.current = true;
-        try {
-          const refreshed = await refetchDayAttendance().unwrap();
-          appliedDraftRefreshRef.current = refreshed;
-          const updated = mapManualAttendanceDayResponseToRows(refreshed);
-          setEmployeeData(reapplyManualAttendanceDraft(updated, changedRows, originals));
-          originalDataRef.current = updated;
-          setIsLocked(refreshed.isDayLocked);
-        } finally {
-          draftRefreshRef.current = false;
-        }
-      },
-    });
-  };
-
-  const lockDisabled = !dayReady || isHoliday || (!isLocked && isFutureDate);
-  const handleLockToggle = async () => {
-    if (!canLock || (!isLocked && isFutureDate)) return;
-    if (!dayReady) {
-      shikshaMitraToast.warning({
-        message: 'Wait for attendance to finish loading for the selected date.',
-      });
-      return;
-    }
-
-    if (isHoliday) {
-      shikshaMitraToast.error({
-        message: holidayReason || 'Holiday dates cannot be locked for attendance.',
-      });
-      return;
-    }
-
-    try {
-      const payload = { attendanceDate: toAttendanceDateParam(date) };
-      if (isLocked) {
-        await unlockDayAttendance(payload).unwrap();
-      } else {
-        if (isDirty) {
-          const saved = await handleSave();
-          if (!saved) {
-            lockConfirmDialog.onFalse();
-            return;
-          }
-        }
-        await lockDayAttendance(payload).unwrap();
-      }
-      shikshaMitraToast.success({
-        message: isLocked ? 'Attendance unlocked successfully' : 'Attendance locked successfully',
-      });
-      lockConfirmDialog.onFalse();
-    } catch (error) {
-      console.error('Error toggling attendance lock:', error);
-      shikshaMitraToast.error({
-        message: isLocked ? 'Failed to unlock attendance.' : 'Failed to lock attendance.',
-      });
-    }
-  };
-
-  const substitution = useHrSubstitution(date, isDirty, handleSave);
-
-  const columns: IColumn[] = useMemo(
-    () => [
-      {
-        id: 'fullName',
-        label: 'Name',
-        minWidth: '12vw',
-        align: 'left',
-        sticky: true,
-        render(value: any, row: any) {
-          return (
-            <Box display="flex" alignItems="center" gap={1}>
-              {value} ({row.employeeCode})
-            </Box>
-          );
-        },
-      },
-      {
-        id: 'attendanceDate',
-        label: 'Date',
-        align: 'left',
-        filterType: 'date',
-        minWidth: '8vw',
-        render: () => date?.format('DD-MM-YYYY'),
-      },
-      ...(showTimeColumns
-        ? (['timeIn', 'timeOut'] as const).map((field) => ({
-            id: field,
-            label: field === 'timeIn' ? 'In-Time' : 'Out-Time',
-            align: 'left' as const,
-            minWidth: '140px',
-            isSort: false,
-            isFilter: false,
-            render: (value: string, row: AttendanceStatusRow) => (
-              <AttendanceTimeCell
-                value={value}
-                row={row}
-                field={field}
-                editingCell={editingCell}
-                setEditingCell={setEditingCell}
-                canMutateCurrentDay={canMutateCurrentDay}
-                statusReadOnly={statusReadOnly}
-                updateRow={updateRow}
-              />
-            ),
-          }))
-        : []),
-
-      {
-        id: 'remarks',
-        label: 'Remarks',
-        align: 'left',
-        minWidth: '15vw',
-        cellSx: {
-          '& > *': {
-            justifyContent: 'flex-start',
-            textAlign: 'left',
-          },
-        },
-        render: (val: any, row: any) =>
-          row.status === STATUS.Absent || row.hasSavedAttendance ? (
-            <TextField
-              size="small"
-              fullWidth
-              disabled={
-                !canMutateCurrentDay ||
-                isLocked ||
-                isHoliday ||
-                isFutureDate ||
-                isOutsideAcademicYear ||
-                !canEditManualAttendanceRow(row)
-              }
-              value={val || ''}
-              onChange={(e) => updateRow(row.id, { remarks: e.target.value })}
-              label="Add remarks"
-              multiline
-              rows={2}
-              sx={{ width: '100%' }}
-            />
-          ) : (
-            <Box
-              sx={{
-                width: '100%',
-                height: '56px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'flex-start',
-                color: 'text.disabled',
-                fontStyle: 'italic',
-                fontSize: '0.875rem',
-              }}
-            >
-              {row.status === STATUS.Present
-                ? 'No remarks needed'
-                : row.status === STATUS.OnLeave
-                  ? row.approvedLeaveLabel || 'On Leave'
-                  : 'Mark attendance first'}
-            </Box>
-          ),
-      },
-      {
-        id: 'errors',
-        label: 'Errors',
-        align: 'left',
-        minWidth: '3vw',
-        render(value: string[] | undefined, row: { id: string }) {
-          const timeIssue = timeIssuesByStaff.get(row.id);
-          const savedErrors = value?.length ? (
-            <CustomTooltip title={value.join(', ')}>
-              <Iconify icon="material-symbols:error-outline" color="error.main" />
-            </CustomTooltip>
-          ) : null;
-          if (!timeIssue) return savedErrors ?? '-';
-
-          let message = 'Enter both attendance times.';
-          if (timeIssue.missingAttendanceStatus) message = 'Choose an attendance status before saving punches.';
-          else if (timeIssue.missingShiftTime) message = 'No work shift for this date.';
-          else if (timeIssue.invalidShiftTime) message = 'Check the assigned shift hours.';
-
-          return (
-            <Stack spacing={0.5}>
-              <Typography variant="caption" color="error.main">
-                {message}
-              </Typography>
-              {savedErrors}
-            </Stack>
-          );
-        },
-      },
-      {
-        id: 'warnings',
-        label: 'Warnings',
-        align: 'left',
-        minWidth: '3vw',
-        render(value: any) {
-          return value?.length > 0 ? (
-            <CustomTooltip title={value.join(', ')}>
-              <Iconify icon="material-symbols:warning-outline" color="warning.main" />
-            </CustomTooltip>
-          ) : (
-            '-'
-          );
-        },
-      },
-      ...(statusReadOnly
-        ? [
-            {
-              id: 'status' as const,
-              label: 'Status',
-              sticky: true,
-              minWidth: '110px',
-              align: 'left' as const,
-              isSort: false,
-              isFilter: false,
-              render: (value: string, row: any) => {
-                if (row.isHoliday) {
-                  return (
-                    <CustomTooltip title={row.holidayReason || holidayReason || 'Holiday'} arrow>
-                      <span>
-                        <Label color="default">Holiday</Label>
-                      </span>
-                    </CustomTooltip>
-                  );
-                }
-                const colorMap: Record<
-                  string,
-                  'primary' | 'error' | 'warning' | 'info' | 'default'
-                > = {
-                  Present: 'primary',
-                  Absent: 'error',
-                  Pending: 'warning',
-                  HalfDay: 'info',
-                };
-                return <Label color={colorMap[value] ?? 'default'}>{value || '—'}</Label>;
-              },
-            } as any,
-          ]
-        : [
-            {
-              id: 'status',
-              sticky: true,
-              stickyPosition: 'right' as const,
-              label: (
-                <AttendanceStatusHeader
-                  rows={employeeData}
-                  onMark={setAllStatus}
-                  isDisabled={isBulkStatusDisabled}
-                />
-              ),
-              align: 'left',
-              minWidth: '230px',
-              headerAlign: 'left',
-              isSort: false,
-              isFilter: false,
-              render: (value: string, row: AttendanceStatusRow) => (
-                <AttendanceStatusButtons row={row} value={value} onMark={setRowStatus} />
-              ),
-            },
-          ]),
-      ...(substitution.allowed
-        ? [
-            {
-              id: 'substitution',
-              label: 'Substitution',
-              sticky: true,
-              minWidth: 190,
-              isSort: false,
-              isFilter: false,
-              excludeFromExport: true,
-              render: (_: unknown, row: Parameters<typeof substitution.open>[0]) => (
-                <HrSubstitutionAction
-                  employee={row}
-                  dirty={isDirty}
-                  disabled={
-                    !dayReady ||
-                    isUpdating ||
-                    substitution.opening ||
-                    isHoliday ||
-                    isFutureDate ||
-                    isOutsideAcademicYear ||
-                    (isLocked && isDirty)
-                  }
-                  onArrange={substitution.open}
-                />
-              ),
-            },
-          ]
-        : []),
-    ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      employeeData,
-      query.skipCount,
-      query.maxResultCount,
-      date,
-      isLocked,
-      isHoliday,
-      holidayReason,
-
-      isFutureDate,
-      isOutsideAcademicYear,
-      statusReadOnly,
-      showTimeColumns,
-      timeIssuesByStaff,
-      editingCell,
-      updateRow,
-      isBulkStatusDisabled,
-      canMutateCurrentDay,
-      dayReady,
-      isDirty,
-      isUpdating,
-      substitution.allowed,
-      substitution.opening,
-      substitution.open,
-    ]
-  );
-
-  const rowProps = (row: any) => ({
-    sx: {
-      background: (theme: any) =>
-        row.isHoliday
-          ? theme.vars.palette.action.hover
-          : row.status === STATUS.Present
-            ? varAlpha(theme.vars.palette.success.mainChannel, 0.1)
-            : row.status === STATUS.HalfDay
-              ? varAlpha(theme.vars.palette.info.mainChannel, 0.1)
-              : row.status === STATUS.OnLeave
-                ? varAlpha(theme.vars.palette.info.mainChannel, 0.14)
-                : row.status === STATUS.Absent
-                  ? varAlpha(theme.vars.palette.error.mainChannel, 0.1)
-                  : varAlpha(theme.vars.palette.warning.mainChannel, 0.06),
-      transition: 'background-color 0.2s',
-      height: '40px',
-      '& td': { py: 0.5 },
-    },
-  });
-
+  } = day;
   return (
     <Box
       sx={{
@@ -740,7 +115,11 @@ const ManualAttendanceScreen = () => {
               onChange={handleDateChange}
               format="DD-MM-YYYY"
               minDate={dayjs(currentYear?.startDate)}
-              maxDate={dayjs(currentYear?.endDate).isBefore(dayjs(), 'day') ? dayjs(currentYear?.endDate) : dayjs()}
+              maxDate={
+                dayjs(currentYear?.endDate).isBefore(dayjs(), 'day')
+                  ? dayjs(currentYear?.endDate)
+                  : dayjs()
+              }
               slotProps={{
                 textField: {
                   size: 'small',
@@ -1020,15 +399,7 @@ const ManualAttendanceScreen = () => {
             variant="contained"
             size="small"
             disabled={!canMutateCurrentDay}
-            onClick={() => {
-              if (!canMutateCurrentDay) return;
-              setEmployeeData(restoreManualAttendanceRows(originalDataRef.current));
-              setEditingCell(null);
-              resetConfirmDialog.onFalse();
-              shikshaMitraToast.success({
-                message: 'Unsaved attendance changes discarded',
-              });
-            }}
+            onClick={resetDay}
           >
             Yes, Reset
           </Button>
@@ -1037,10 +408,7 @@ const ManualAttendanceScreen = () => {
 
       <ConfirmDialog
         open={discardConfirmDialog.value}
-        onClose={() => {
-          setPendingDate(null);
-          discardConfirmDialog.onFalse();
-        }}
+        onClose={cancelDiscard}
         title="Unsaved Changes"
         content={
           <>
@@ -1052,23 +420,7 @@ const ManualAttendanceScreen = () => {
           </>
         }
         action={
-          <Button
-            variant="contained"
-            color="error"
-            size="small"
-            onClick={() => {
-              clearDaySpecificState();
-              setDate(pendingDate);
-              setQuery((current) => ({ ...current, skipCount: 0 }));
-              if (isDateOutsideAcademicYear(pendingDate) && academicYearStart && academicYearEnd) {
-                shikshaMitraToast.warning({
-                  message: `Selected date must be within current academic year (${academicYearStart.format('DD-MM-YYYY')} to ${academicYearEnd.format('DD-MM-YYYY')}).`,
-                });
-              }
-              setPendingDate(null);
-              discardConfirmDialog.onFalse();
-            }}
-          >
+          <Button variant="contained" color="error" size="small" onClick={discardChanges}>
             Yes, Discard Changes
           </Button>
         }

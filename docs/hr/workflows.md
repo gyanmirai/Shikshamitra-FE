@@ -231,7 +231,11 @@ Only a successful empty active-template lookup shows **No active salary template
 Loading, failed reads and denied template access are separate states. Refresh preserves entered salary/statutory values and invalidates the preview; failed or pending template reads cannot enable finalization from a cached preview. Finalize retains all required-field and salary/statutory eligibility gates and creates inactive staff only.
 Backend authorization and error contracts remain owned by the [HR API documentation](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/api.md).
 
-An invitation remains at Invitation sent until the candidate submits the public application, and only that unsubmitted state offers link regeneration.
+Before submission, onboarding editors with view access can copy an unexpired invitation or replace it while its status is Invitation sent.
+Leaving the page or changing the signed-in school or account cancels any pending clipboard action.
+The Staff tab in HR Notifications lists pending invitations.
+Pending status does not confirm delivery.
+Authorized school-wide editors can customize the plain-text introduction while the application supplies the mandatory link and expiry.
 Workflow statuses move forward, while Finalized, Rejected, and Withdrawn applications are terminal and their status selector is disabled.
 Deleting an application requires explicit confirmation.
 Finalization validates the complete employee record, including Category and Family Caste, before it sends one atomic request containing academic permissions only for a teaching employee.
@@ -524,7 +528,9 @@ If a page exists but menu access is commented or unclear, mark the workflow as p
 The Add Staff wizard uses the same inline bank, attendance and permission-gated PF/ESIC editors as Update Staff once the personal-information step has returned an employee ID. Save & Next validates and saves the open payroll editors before advancing; failed saves retain the step and its draft.
 The Payroll step opens the dedicated salary setup screen in a separate `noopener noreferrer` tab. The original tab must stay open to retain unsaved payroll fields; reload, tab closure and crashes do not have persistent draft recovery. Returning to the original tab and choosing Save & Next saves those entries explicitly.
 Staff Directory activation reads the existing server activation-readiness endpoint before enabling Update. Loading, failed and missing readiness fail closed; all returned blocker codes receive readable guidance and permission-gated setup actions. After setup, the user explicitly rechecks readiness; the update endpoint remains the final authority. This does not introduce bank or registration requirements beyond the server's configured rules: salary saving owns PF membership decisions, and pending registration can remain nonblocking under the existing policy.
-Welcome-email links use `/login?organization=<school-code>`; the login form prefills that editable school code without submitting credentials or changing to host sign-in.
+Staff set their first password from the expiring setup link in their welcome email.
+The reset page removes the fragment after reading it.
+The separate sign-in link prefills the editable school code.
 Salary setup saves amounts and template provenance in the compensation revision, without copying partial salary metadata into the separate bank-details or one-time-component form.
 The salary editor initializes from the latest effective revision as of the opening month.
 When the operator changes the effective month, the save uses the latest effective revision number for that exact month or null when none exists.

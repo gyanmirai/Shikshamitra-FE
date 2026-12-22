@@ -163,7 +163,11 @@ async function noOverflow(page: Page) {
     .toBe(true);
 }
 
-async function openStaffDirectory(page: Page, extraPermissions: string[] = []) {
+async function openStaffDirectory(
+  page: Page,
+  extraPermissions: string[] = [],
+  organizationNames: string[] = []
+) {
   await mockHr(
     page,
     [
@@ -176,11 +180,36 @@ async function openStaffDirectory(page: Page, extraPermissions: string[] = []) {
   );
   await page.route('**/api/employees?*', (route) =>
     route.fulfill({
-      json: { items: [{ ...employee, employeeIdentifier: 'HR-READ-01' }], totalCount: 1 },
+      json: {
+        items: [{ ...employee, employeeIdentifier: 'HR-READ-01', organizationNames }],
+        totalCount: 1,
+      },
     })
   );
   await page.goto('/hr/employee');
   return page.getByRole('row', { name: /HR-READ-01/ });
+}
+
+for (const width of [1280, 1440]) {
+  test(`long organization stays readable without crowding the shift at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const organizations = Array.from(
+      { length: 6 },
+      (_, index) => `Senior school division ${index + 1}`
+    );
+    const row = await openStaffDirectory(page, [], organizations);
+    const organization = row.getByText(organizations.join(', '), { exact: true });
+    await expect(organization).toBeVisible();
+    expect((await organization.boundingBox())!.width).toBeLessThanOrEqual(240);
+    await organization.focus();
+    await expect(organization).toBeFocused();
+    await expect(page.getByRole('tooltip')).toHaveText(organizations.join(', '));
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('tooltip')).toBeHidden();
+    await noOverflow(page);
+  });
 }
 
 test('staff directory viewers only see actions they can use', async ({ page }) => {
@@ -204,7 +233,9 @@ test('staff directory separates edit and status actions from salary access', asy
   );
 });
 
-test('staff directory keeps a searched row and its status action reachable at narrow width', async ({ page }) => {
+test('staff directory keeps a searched row and its status action reachable at narrow width', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 550, height: 688 });
   const staffRow = await openStaffDirectory(page, [`${hrPermissions.employee.list}.Edit`]);
   const searchResult = page.waitForResponse((response) => {
@@ -235,18 +266,96 @@ test('staff directory preserves the salary shortcut for an authorized salary vie
   await expect(page.getByRole('menuitem', { name: 'Change Status', exact: true })).toHaveCount(0);
 });
 
+test('invitation history hides link management from a view-only operator', async ({ page }) => {
+  await mockHr(
+    page,
+    permissions.filter((name) => name !== `${hrPermissions.employee.onboarding}.Edit`),
+    'staff'
+  );
+  const pending = {
+    id: employee.id,
+    applicationNumber: 'APP-14',
+    status: 0,
+    fullName: 'Jamie Morgan',
+    linkLastIssuedAt: '2026-01-02T00:00:00Z',
+    tokenExpiresAt: '2026-02-02T00:00:00Z',
+  };
+  await page.route('**/api/employee-applications?*', (route) =>
+    route.fulfill({ json: { totalCount: 1, items: [pending] } })
+  );
+  await page.route(`**/api/employee-applications/${employee.id}`, (route) =>
+    route.fulfill({ json: pending })
+  );
+  await page.route('**/api/hr/notifications/invitation-introduction', (route) =>
+    route.fulfill({ json: { introduction: 'Welcome' } })
+  );
+  await page.goto('/hr/hr-notification');
+  await expect(page.getByRole('tabpanel')).toContainText('Jamie Morgan');
+  await expect(page.getByRole('button', { name: 'Edit introduction' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Review Jamie Morgan' }).click();
+  await expect(page.getByRole('heading', { name: 'Jamie Morgan Application' })).toBeVisible();
+  await expect(page.getByTestId('employee-onboarding-regenerate-link')).toHaveCount(0);
+  await expect(page.getByTestId('employee-onboarding-copy-link')).toHaveCount(0);
+});
+
 test.describe('HR UI polish', () => {
   test.beforeEach(async ({ page }) => mockHr(page));
 
-  test('attendance notification bookmarks explain unavailable history without requesting it', async ({
+  test('invitation history supports editing the introduction and recovering a rejected save', async ({
     page,
   }) => {
-    const history: string[] = [];
-    page.on('request', (request) => {
-      const { pathname } = new URL(request.url());
-      if (/\/(app\/notification-info|attendance\/notifications)\/?$/.test(pathname)) {
-        history.push(pathname);
+    await page.setViewportSize({ width: 390, height: 844 });
+    let introduction = 'Welcome';
+    let writes = 0;
+    await page.route('**/api/hr/notifications/invitation-introduction', (route) => {
+      if (route.request().method() === 'PUT') {
+        writes += 1;
+        if (writes === 1) return route.fulfill({ status: 409, json: {} });
+        ({ introduction } = route.request().postDataJSON());
       }
+      return route.fulfill({ json: { introduction } });
+    });
+    await page.goto('/hr/hr-notification');
+    await page.getByRole('button', { name: 'Edit introduction' }).click();
+    const field = page.getByRole('textbox', { name: 'School introduction' });
+    await expect(field).toHaveValue('Welcome');
+    const submit = page.getByRole('button', { name: 'Submit', exact: true });
+    await field.fill('Visit https://example.test');
+    await expect(submit).toBeDisabled();
+    await field.fill('Welcome to our school.');
+    await submit.click();
+    await expect(page.getByText(/Save was not confirmed/)).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await expect(field).toHaveValue('Welcome to our school.');
+    expect(writes).toBe(1);
+    await submit.click();
+    await expect(page.getByRole('tabpanel')).toContainText('Welcome to our school.');
+    expect(writes).toBe(2);
+  });
+
+  test('attendance notification bookmarks open school history and recover from a failed read', async ({
+    page,
+  }) => {
+    let requests = 0;
+    await page.route('**/api/attendance/notifications?*', (route) => {
+      expect(route.request().method()).toBe('GET');
+      requests += 1;
+      if (requests === 1) return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({
+        json: {
+          totalCount: 1,
+          items: [
+            {
+              id: 'delivery-1',
+              receiverName: 'Morgan Silva',
+              receiverRole: 'Teacher',
+              notificationType: 1,
+              notificationTime: '2026-12-16T11:00:00Z',
+              isDelivered: false,
+            },
+          ],
+        },
+      });
     });
     await page.goto('/hr/attendance-notification');
     await expect(page).toHaveURL(/\/hr\/hr-notification\?tab=attendanceLeave$/);
@@ -254,8 +363,12 @@ test.describe('HR UI polish', () => {
       'aria-selected',
       'true'
     );
-    await expect(page.getByRole('tabpanel')).toContainText('view delivery history here');
-    expect(history).toEqual([]);
+    const panel = page.getByRole('tabpanel');
+    await panel.getByRole('button', { name: 'Retry' }).click();
+    await expect(panel).toContainText('Morgan Silva');
+    await expect(panel).toContainText('Half-day leave');
+    await expect(panel).toContainText('Unconfirmed');
+    expect(requests).toBe(2);
   });
 
   test('staff attendance history exports every dated row in the selected period', async ({
@@ -445,6 +558,29 @@ test.describe('HR UI polish', () => {
   });
 
   for (const width of [1280, 1440]) {
+    for (const [route, label] of [
+      ['attendance', 'Integration'],
+      ['assignments', 'Payroll Policy'],
+      ['leave-approvals', 'Total Days'],
+    ]) {
+      test(`${route} keeps ${label} clear of pinned controls at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(`/hr/${route}`);
+        const heading = page.getByRole('columnheader').filter({ hasText: label });
+        await expect(heading).toBeVisible();
+        await expect
+          .poll(() =>
+            heading.evaluate((cell) => {
+              const rect = cell.getBoundingClientRect();
+              const hit = document.elementFromPoint(rect.right - 5, rect.top + rect.height / 2);
+              return cell.contains(hit);
+            })
+          )
+          .toBe(true);
+        await noOverflow(page);
+      });
+    }
+
     test(`desktop directory layout and filter recovery at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/hr/employee');

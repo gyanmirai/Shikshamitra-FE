@@ -26,48 +26,70 @@ const setPincodeFieldValue = (formik: any, fieldName: string, rawValue: string) 
   }
 };
 
-function FatherAddressComponent(props: any) {
-  const { formik, disabled } = props;
+type FamilyMember = 'father' | 'mother' | 'spouse';
 
-  const isSameAsEmployeeAddressForFather =
-    formik?.values?.addressLine1 === formik?.values?.fatherAddress1 &&
-    formik?.values?.addressLine2 === formik?.values?.fatherAddress2 &&
-    formik?.values?.addressLine3 === formik?.values?.fatherAddress3 &&
-    formik?.values?.country?.name === formik?.values?.fatherCountry?.name &&
-    formik?.values?.state?.name === formik?.values?.fatherState?.name &&
-    formik?.values?.city?.name === formik?.values?.fatherCity?.name &&
-    formik?.values?.pincode === formik?.values?.fatherPinCode;
+const copyFields = {
+  father: 'sameAsEmployeeAddressForFather',
+  mother: 'sameAsEmployeeAddressForMother',
+  spouse: 'sameAsEmployeeAddressForSpouse',
+} as const;
+
+function FamilyAddress({
+  type,
+  formik,
+  disabled,
+}: {
+  type: FamilyMember;
+  formik: any;
+  disabled: boolean;
+}) {
+  const copyField = copyFields[type];
+  const address1 = `${type}Address1`;
+  const address2 = `${type}Address2`;
+  const address3 = `${type}Address3`;
+  const country = `${type}Country`;
+  const state = `${type}State`;
+  const city = `${type}City`;
+  const pinCode = `${type}PinCode`;
+  const isSameAsEmployeeAddress =
+    formik?.values?.addressLine1 === formik?.values?.[address1] &&
+    formik?.values?.addressLine2 === formik?.values?.[address2] &&
+    formik?.values?.addressLine3 === formik?.values?.[address3] &&
+    formik?.values?.country?.name === formik?.values?.[country]?.name &&
+    formik?.values?.state?.name === formik?.values?.[state]?.name &&
+    formik?.values?.city?.name === formik?.values?.[city]?.name &&
+    formik?.values?.pincode === formik?.values?.[pinCode];
   return (
     <Grid container spacing={3}>
       <Grid size={{ xs: 12 }}>
         <FormControlLabel
-          disabled={!!disabled}
+          disabled={disabled}
           control={
             <Checkbox
-              checked={isSameAsEmployeeAddressForFather}
+              checked={isSameAsEmployeeAddress}
               onChange={(e) => {
                 const isChecked = e.target.checked;
-                formik.setFieldValue('sameAsEmployeeAddressForFather', isChecked);
+                formik.setFieldValue(copyField, isChecked);
 
                 if (isChecked) {
-                  formik.setFieldValue('fatherAddress1', formik.values.addressLine1);
-                  formik.setFieldValue('fatherAddress2', formik.values.addressLine2);
-                  formik.setFieldValue('fatherAddress3', formik.values.addressLine3);
-                  formik.setFieldValue('fatherCountry', formik.values.country);
-                  formik.setFieldValue('fatherState', formik.values.state);
-                  formik.setFieldValue('fatherCity', formik.values.city);
-                  formik.setFieldValue('fatherPinCode', formik.values.pincode);
+                  formik.setFieldValue(address1, formik.values.addressLine1);
+                  formik.setFieldValue(address2, formik.values.addressLine2);
+                  formik.setFieldValue(address3, formik.values.addressLine3);
+                  formik.setFieldValue(country, formik.values.country);
+                  formik.setFieldValue(state, formik.values.state);
+                  formik.setFieldValue(city, formik.values.city);
+                  formik.setFieldValue(pinCode, formik.values.pincode);
                 } else {
-                  formik.setFieldValue('fatherAddress1', '');
-                  formik.setFieldValue('fatherAddress2', '');
-                  formik.setFieldValue('fatherAddress3', '');
-                  formik.setFieldValue('fatherCountry', { name: '', isoCode: '' });
-                  formik.setFieldValue('fatherState', { name: '', isoCode: '' });
-                  formik.setFieldValue('fatherCity', '');
-                  formik.setFieldValue('fatherPinCode', '');
+                  formik.setFieldValue(address1, '');
+                  formik.setFieldValue(address2, '');
+                  formik.setFieldValue(address3, '');
+                  formik.setFieldValue(country, { name: '', isoCode: '' });
+                  formik.setFieldValue(state, { name: '', isoCode: '' });
+                  formik.setFieldValue(city, '');
+                  formik.setFieldValue(pinCode, '');
                 }
               }}
-              name="sameAsEmployeeAddressForFather"
+              name={copyField}
             />
           }
           label="Same as Staff Address"
@@ -75,471 +97,117 @@ function FatherAddressComponent(props: any) {
       </Grid>
 
       <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
-        <ShakingTextField
-          error={formik.touched.fatherAddress1 && Boolean(formik.errors.fatherAddress1)}
-        >
+        <ShakingTextField error={formik.touched[address1] && Boolean(formik.errors[address1])}>
           <TextField
-            name="fatherAddress1"
+            name={address1}
             label="Building No./Flat/House No."
-            value={formik.values.fatherAddress1 || ''}
+            value={formik.values[address1] || ''}
             onChange={formik.handleChange}
-            error={formik.touched.fatherAddress1 && Boolean(formik.errors.fatherAddress1)}
-            helperText={formik.touched.fatherAddress1 && formik.errors.fatherAddress1}
+            error={formik.touched[address1] && Boolean(formik.errors[address1])}
+            helperText={formik.touched[address1] && formik.errors[address1]}
             fullWidth
             size="small"
-            disabled={!!disabled}
-            InputLabelProps={{ shrink: !!formik.values.fatherAddress1 }}
+            disabled={disabled}
           />
         </ShakingTextField>
       </Grid>
 
       <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
-        <ShakingTextField
-          error={formik.touched.fatherAddress2 && Boolean(formik.errors.fatherAddress2)}
-        >
+        <ShakingTextField error={formik.touched[address2] && Boolean(formik.errors[address2])}>
           <TextField
-            name="fatherAddress2"
+            name={address2}
             label="Area/Locality/Road Name"
-            value={formik.values.fatherAddress2 || ''}
+            value={formik.values[address2] || ''}
             onChange={formik.handleChange}
-            error={formik.touched.fatherAddress2 && Boolean(formik.errors.fatherAddress2)}
-            helperText={formik.touched.fatherAddress2 && formik.errors.fatherAddress2}
+            error={formik.touched[address2] && Boolean(formik.errors[address2])}
+            helperText={formik.touched[address2] && formik.errors[address2]}
             fullWidth
             size="small"
-            disabled={!!disabled}
+            disabled={disabled}
           />
         </ShakingTextField>
       </Grid>
 
       <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
-        <ShakingTextField
-          error={formik.touched.fatherAddress3 && Boolean(formik.errors.fatherAddress3)}
-        >
+        <ShakingTextField error={formik.touched[address3] && Boolean(formik.errors[address3])}>
           <TextField
-            name="fatherAddress3"
+            name={address3}
             label="Landmark"
-            value={formik.values.fatherAddress3 || ''}
+            value={formik.values[address3] || ''}
             onChange={formik.handleChange}
-            error={formik.touched.fatherAddress3 && Boolean(formik.errors.fatherAddress3)}
-            helperText={formik.touched.fatherAddress3 && formik.errors.fatherAddress3}
+            error={formik.touched[address3] && Boolean(formik.errors[address3])}
+            helperText={formik.touched[address3] && formik.errors[address3]}
             fullWidth
             size="small"
-            disabled={!!disabled}
+            disabled={disabled}
           />
         </ShakingTextField>
       </Grid>
 
       <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
         <CountryComponent
-          value={formik.values.fatherCountry}
+          value={formik.values[country]}
           onChange={(_e, value) => {
-            formik.setFieldValue('fatherState', null);
-            formik.setFieldValue('fatherCountry', value);
+            formik.setFieldValue(state, null);
+            formik.setFieldValue(city, null);
+            formik.setFieldValue(country, value);
           }}
-          error={formik.touched.fatherCountry && Boolean(formik.errors.fatherCountry)}
-          helperText={formik.touched.fatherCountry && formik.errors.fatherCountry}
+          error={formik.touched[country] && Boolean(formik.errors[country])}
+          helperText={formik.touched[country] && formik.errors[country]}
           textFieldProps={{ label: 'Country' }}
-          disabled={!!disabled}
+          disabled={disabled}
         />
       </Grid>
 
       <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
         <StateComponent
-          value={formik.values.fatherState}
-          countryValue={formik.values.fatherCountry}
+          value={formik.values[state]}
+          countryValue={formik.values[country]}
           onChange={(_e, value) => {
-            formik.setFieldValue('fatherState', {
+            formik.setFieldValue(state, {
               ...(value || {}),
               name: value?.name,
               isoCode: value?.isoCode,
-              countryCode: formik.values.fatherCountry?.isoCode,
+              countryCode: formik.values[country]?.isoCode,
             });
-            formik.setFieldValue('fatherCity', null);
+            formik.setFieldValue(city, null);
           }}
-          disabled={!!disabled}
-          error={formik.touched.fatherState && Boolean(formik.errors.fatherState)}
-          helperText={formik.touched.fatherState && formik.errors.fatherState}
+          disabled={disabled}
+          error={formik.touched[state] && Boolean(formik.errors[state])}
+          helperText={formik.touched[state] && formik.errors[state]}
         />
       </Grid>
 
       <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
         <CityComponent
-          value={formik.values.fatherCity}
+          value={formik.values[city]}
           onChange={(_e, value) => {
-            formik.setFieldValue('fatherCity', value);
+            formik.setFieldValue(city, value);
           }}
-          disabled={!!disabled}
-          stateValue={formik.values.fatherState}
-          error={formik.touched.fatherCity && Boolean(formik.errors.fatherCity)}
-          helperText={formik.touched.fatherCity && formik.errors.fatherCity}
+          disabled={disabled}
+          stateValue={formik.values[state]}
+          error={formik.touched[city] && Boolean(formik.errors[city])}
+          helperText={formik.touched[city] && formik.errors[city]}
         />
       </Grid>
 
       <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
-        <ShakingTextField
-          error={formik.touched.fatherPinCode && Boolean(formik.errors.fatherPinCode)}
-        >
+        <ShakingTextField error={formik.touched[pinCode] && Boolean(formik.errors[pinCode])}>
           <TextField
-            name="fatherPinCode"
+            name={pinCode}
             label="PIN Code"
-            value={formik.values.fatherPinCode || ''}
+            value={formik.values[pinCode] || ''}
             onChange={(e) => {
-              setPincodeFieldValue(formik, 'fatherPinCode', e.target.value);
+              setPincodeFieldValue(formik, pinCode, e.target.value);
             }}
 
-            error={formik.touched.fatherPinCode && Boolean(formik.errors.fatherPinCode)}
-            helperText={formik.touched.fatherPinCode && formik.errors.fatherPinCode}
+            error={formik.touched[pinCode] && Boolean(formik.errors[pinCode])}
+            helperText={formik.touched[pinCode] && formik.errors[pinCode]}
             fullWidth
             type="text"
             inputProps={pincodeInputProps}
             size="small"
-            disabled={!!disabled}
-          />
-        </ShakingTextField>
-      </Grid>
-    </Grid>
-  );
-}
-
-function MotherAddressComponent(props: any) {
-  const { formik, disabled } = props;
-  const isSameAsEmployeeAddressForMother =
-    formik?.values?.addressLine1 === formik?.values?.motherAddress1 &&
-    formik?.values?.addressLine2 === formik?.values?.motherAddress2 &&
-    formik?.values?.addressLine3 === formik?.values?.motherAddress3 &&
-    formik?.values?.country?.name === formik?.values?.motherCountry?.name &&
-    formik?.values?.state?.name === formik?.values?.motherState?.name &&
-    formik?.values?.city?.name === formik?.values?.motherCity?.name &&
-    formik?.values?.pincode === formik?.values?.motherPinCode;
-  return (
-    <Grid container spacing={3}>
-      <Grid size={{ xs: 12 }}>
-        <FormControlLabel
-          disabled={!!disabled}
-          control={
-            <Checkbox
-              checked={isSameAsEmployeeAddressForMother}
-              onChange={(e) => {
-                const isChecked = e.target.checked;
-                formik.setFieldValue('sameAsEmployeeAddressForMother', isChecked);
-
-                if (isChecked) {
-                  formik.setFieldValue('motherAddress1', formik.values.addressLine1);
-                  formik.setFieldValue('motherAddress2', formik.values.addressLine2);
-                  formik.setFieldValue('motherAddress3', formik.values.addressLine3);
-                  formik.setFieldValue('motherCountry', formik.values.country);
-                  formik.setFieldValue('motherState', formik.values.state);
-                  formik.setFieldValue('motherCity', formik.values.city);
-                  formik.setFieldValue('motherPinCode', formik.values.pincode);
-                } else {
-                  formik.setFieldValue('motherAddress1', '');
-                  formik.setFieldValue('motherAddress2', '');
-                  formik.setFieldValue('motherAddress3', '');
-                  formik.setFieldValue('motherCountry', { name: '', isoCode: '' });
-                  formik.setFieldValue('motherState', { name: '', isoCode: '' });
-                  formik.setFieldValue('motherCity', '');
-                  formik.setFieldValue('motherPinCode', '');
-                }
-              }}
-              name="sameAsFatherAddressForMother"
-            />
-          }
-          label="Same as Staff Address"
-        />
-      </Grid>
-
-      <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
-        <ShakingTextField
-          error={formik.touched.motherAddress1 && Boolean(formik.errors.motherAddress1)}
-        >
-          <TextField
-            name="motherAddress1"
-            label="Building No./Flat/House No."
-            value={formik.values.motherAddress1 || ''}
-            onChange={formik.handleChange}
-            error={formik.touched.motherAddress1 && Boolean(formik.errors.motherAddress1)}
-            helperText={formik.touched.motherAddress1 && formik.errors.motherAddress1}
-            fullWidth
-            size="small"
-            disabled={!!disabled}
-          />
-        </ShakingTextField>
-      </Grid>
-
-      <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
-        <ShakingTextField
-          error={formik.touched.motherAddress2 && Boolean(formik.errors.motherAddress2)}
-        >
-          <TextField
-            name="motherAddress2"
-            label="Area/Locality/Road Name"
-            value={formik.values.motherAddress2 || ''}
-            onChange={formik.handleChange}
-            error={formik.touched.motherAddress2 && Boolean(formik.errors.motherAddress2)}
-            helperText={formik.touched.motherAddress2 && formik.errors.motherAddress2}
-            fullWidth
-            size="small"
-            disabled={!!disabled}
-          />
-        </ShakingTextField>
-      </Grid>
-
-      <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
-        <ShakingTextField
-          error={formik.touched.motherAddress3 && Boolean(formik.errors.motherAddress3)}
-        >
-          <TextField
-            name="motherAddress3"
-            label="Landmark"
-            value={formik.values.motherAddress3 || ''}
-            onChange={formik.handleChange}
-            error={formik.touched.motherAddress3 && Boolean(formik.errors.motherAddress3)}
-            helperText={formik.touched.motherAddress3 && formik.errors.motherAddress3}
-            fullWidth
-            size="small"
-            disabled={!!disabled}
-          />
-        </ShakingTextField>
-      </Grid>
-
-      <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
-        <CountryComponent
-          value={formik.values.motherCountry}
-          onChange={(_e, value) => {
-            formik.setFieldValue('motherState', null);
-            formik.setFieldValue('motherCountry', value);
-          }}
-          disabled={!!disabled}
-          error={formik.touched.motherCountry && Boolean(formik.errors.motherCountry)}
-          helperText={formik.touched.motherCountry && formik.errors.motherCountry}
-          textFieldProps={{ label: 'Country' }}
-        />
-      </Grid>
-
-      <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
-        <StateComponent
-          onChange={(_e, value) => {
-            formik.setFieldValue('motherState', {
-              ...(value || {}),
-              name: value?.name,
-              isoCode: value?.isoCode,
-              countryCode: formik.values.motherCountry?.isoCode,
-            });
-            formik.setFieldValue('motherCity', null);
-          }}
-          disabled={!!disabled}
-          value={formik.values.motherState}
-          countryValue={formik.values.motherCountry}
-          error={formik.touched.motherState && Boolean(formik.errors.motherState)}
-          helperText={formik.touched.motherState && formik.errors.motherState}
-        />
-      </Grid>
-
-      <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
-        <CityComponent
-          onChange={(_e, value) => formik.setFieldValue('motherCity', value)}
-          disabled={!!disabled}
-          value={formik.values.motherCity}
-          stateValue={formik.values.motherState}
-          error={formik.touched.motherCity && Boolean(formik.errors.motherCity)}
-          helperText={formik.touched.motherCity && formik.errors.motherCity}
-        />
-      </Grid>
-
-      <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
-        <ShakingTextField
-          error={formik.touched.motherPinCode && Boolean(formik.errors.motherPinCode)}
-        >
-          <TextField
-            name="motherPinCode"
-            label="PIN Code"
-            value={formik.values.motherPinCode || ''}
-            onChange={(e) => {
-              setPincodeFieldValue(formik, 'motherPinCode', e.target.value);
-            }}
-            onKeyDown={(e) => {
-              if (['e', 'E', '+', '-', '.'].includes(e.key)) e.preventDefault();
-            }}
-            error={formik.touched.motherPinCode && Boolean(formik.errors.motherPinCode)}
-            helperText={formik.touched.motherPinCode && formik.errors.motherPinCode}
-            fullWidth
-            size="small"
-            type="text"
-            inputProps={pincodeInputProps}
-            disabled={!!disabled}
-          />
-        </ShakingTextField>
-      </Grid>
-    </Grid>
-  );
-}
-
-function SpouseAddressComponent(props: any) {
-  const { formik, disabled } = props;
-  const isSameAsEmployeeAddressForSpouse =
-    formik?.values?.addressLine1 === formik?.values?.spouseAddress1 &&
-    formik?.values?.addressLine2 === formik?.values?.spouseAddress2 &&
-    formik?.values?.addressLine3 === formik?.values?.spouseAddress3 &&
-    formik?.values?.country?.name === formik?.values?.spouseCountry?.name &&
-    formik?.values?.state?.name === formik?.values?.spouseState?.name &&
-    formik?.values?.city?.name === formik?.values?.spouseCity?.name &&
-    formik?.values?.pincode === formik?.values?.spousePinCode;
-  return (
-    <Grid container spacing={3}>
-      <Grid size={{ xs: 12 }}>
-        <FormControlLabel
-          disabled={!!disabled}
-          control={
-            <Checkbox
-              checked={isSameAsEmployeeAddressForSpouse}
-              onChange={(e) => {
-                const isChecked = e.target.checked;
-                formik.setFieldValue('sameAsEmployeeAddressForSpouse', isChecked);
-
-                if (isChecked) {
-                  formik.setFieldValue('spouseAddress1', formik.values.addressLine1);
-                  formik.setFieldValue('spouseAddress2', formik.values.addressLine2);
-                  formik.setFieldValue('spouseAddress3', formik.values.addressLine3);
-                  formik.setFieldValue('spouseCountry', formik.values.country);
-                  formik.setFieldValue('spouseState', formik.values.state);
-                  formik.setFieldValue('spouseCity', formik.values.city);
-                  formik.setFieldValue('spousePinCode', formik.values.pincode);
-                } else {
-                  formik.setFieldValue('spouseAddress1', '');
-                  formik.setFieldValue('spouseAddress2', '');
-                  formik.setFieldValue('spouseAddress3', '');
-                  formik.setFieldValue('spouseCountry', { name: '', isoCode: '' });
-                  formik.setFieldValue('spouseState', { name: '', isoCode: '' });
-                  formik.setFieldValue('spouseCity', '');
-                  formik.setFieldValue('spousePinCode', '');
-                }
-              }}
-              name="sameAsFatherAddressForSpouse"
-            />
-          }
-          label="Same as Staff Address"
-        />
-      </Grid>
-
-      <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
-        <ShakingTextField
-          error={formik.touched.spouseAddress1 && Boolean(formik.errors.spouseAddress1)}
-        >
-          <TextField
-            name="spouseAddress1"
-            label="Building No./Flat/House No."
-            value={formik.values.spouseAddress1 || ''}
-            onChange={formik.handleChange}
-            error={formik.touched.spouseAddress1 && Boolean(formik.errors.spouseAddress1)}
-            helperText={formik.touched.spouseAddress1 && formik.errors.spouseAddress1}
-            fullWidth
-            size="small"
-            disabled={!!disabled}
-          />
-        </ShakingTextField>
-      </Grid>
-
-      <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
-        <ShakingTextField
-          error={formik.touched.spouseAddress2 && Boolean(formik.errors.spouseAddress2)}
-        >
-          <TextField
-            name="spouseAddress2"
-            label="Area/Locality/Road Name"
-            value={formik.values.spouseAddress2 || ''}
-            onChange={formik.handleChange}
-            error={formik.touched.spouseAddress2 && Boolean(formik.errors.spouseAddress2)}
-            helperText={formik.touched.spouseAddress2 && formik.errors.spouseAddress2}
-            fullWidth
-            size="small"
-            disabled={!!disabled}
-          />
-        </ShakingTextField>
-      </Grid>
-
-      <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
-        <ShakingTextField
-          error={formik.touched.spouseAddress3 && Boolean(formik.errors.spouseAddress3)}
-        >
-          <TextField
-            name="spouseAddress3"
-            label="Landmark"
-            value={formik.values.spouseAddress3 || ''}
-            onChange={formik.handleChange}
-            error={formik.touched.spouseAddress3 && Boolean(formik.errors.spouseAddress3)}
-            helperText={formik.touched.spouseAddress3 && formik.errors.spouseAddress3}
-            fullWidth
-            size="small"
-            disabled={!!disabled}
-          />
-        </ShakingTextField>
-      </Grid>
-
-      <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
-        <CountryComponent
-          value={formik.values.spouseCountry}
-          onChange={(_e, value) => {
-            formik.setFieldValue('spouseState', null);
-            formik.setFieldValue('spouseCountry', value);
-          }}
-          disabled={!!disabled}
-          error={formik.touched.spouseCountry && Boolean(formik.errors.spouseCountry)}
-          helperText={formik.touched.spouseCountry && formik.errors.spouseCountry}
-          textFieldProps={{ label: 'Country' }}
-        />
-      </Grid>
-
-      <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
-        <StateComponent
-          onChange={(_e, value) => {
-            formik.setFieldValue('spouseState', {
-              ...(value || {}),
-              name: value?.name,
-              isoCode: value?.isoCode,
-              countryCode: formik.values.spouseCountry?.isoCode,
-            });
-            formik.setFieldValue('spouseCity', null);
-          }}
-          disabled={!!disabled}
-          value={formik.values.spouseState}
-          countryValue={formik.values.spouseCountry}
-          error={formik.touched.spouseState && Boolean(formik.errors.spouseState)}
-          helperText={formik.touched.spouseState && formik.errors.spouseState}
-        />
-      </Grid>
-
-      <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
-        <CityComponent
-          onChange={(_e, value) => formik.setFieldValue('spouseCity', value)}
-          disabled={!!disabled}
-          value={formik.values.spouseCity}
-          stateValue={formik.values.spouseState}
-          error={formik.touched.spouseCity && Boolean(formik.errors.spouseCity)}
-          helperText={formik.touched.spouseCity && formik.errors.spouseCity}
-        />
-      </Grid>
-
-      <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
-        <ShakingTextField
-          error={formik.touched.spousePinCode && Boolean(formik.errors.spousePinCode)}
-        >
-          <TextField
-            name="spousePinCode"
-            label="PIN Code"
-            value={formik.values.spousePinCode || ''}
-            onChange={(e) => {
-              setPincodeFieldValue(formik, 'spousePinCode', e.target.value);
-            }}
-            onKeyDown={(e) => {
-              if (['e', 'E', '+', '-', '.'].includes(e.key)) e.preventDefault();
-            }}
-            error={formik.touched.spousePinCode && Boolean(formik.errors.spousePinCode)}
-            helperText={formik.touched.spousePinCode && formik.errors.spousePinCode}
-            fullWidth
-            size="small"
-            type="text"
-            inputProps={pincodeInputProps}
-            disabled={!!disabled}
+            disabled={disabled}
           />
         </ShakingTextField>
       </Grid>
@@ -554,7 +222,7 @@ const FamilyMemberSection = ({
   isMainForm,
   editData,
 }: {
-  type: 'father' | 'mother' | 'spouse';
+  type: FamilyMember;
   title: string;
   formik: any;
   isMainForm: boolean;
@@ -654,15 +322,7 @@ const FamilyMemberSection = ({
       </Grid>
 
       <Grid size={{ xs: 12 }}>
-        {type === 'father' && (
-          <FatherAddressComponent formik={formik} disabled={!isEditable.value} />
-        )}
-        {type === 'mother' && (
-          <MotherAddressComponent formik={formik} disabled={!isEditable.value} />
-        )}
-        {type === 'spouse' && (
-          <SpouseAddressComponent formik={formik} disabled={!isEditable.value} />
-        )}
+        <FamilyAddress type={type} formik={formik} disabled={!isEditable.value} />
       </Grid>
     </SectionCard>
   );

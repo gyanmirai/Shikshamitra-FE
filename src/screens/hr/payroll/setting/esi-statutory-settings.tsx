@@ -2,31 +2,20 @@
 
 import type { RootState } from 'src/redux/store';
 import type { EsiEmployeeImpact } from 'src/redux/hr/statutory-scheme-api';
-import type {
-  EsiConfigurationDraft,
-  EsiConfigurationSettings,
-} from 'src/redux/hr/esi-configuration-api';
+import type { EsiConfigurationSettings } from 'src/redux/hr/esi-configuration-api';
 
 import Link from 'next/link';
-import { useFormik } from 'formik';
+import { useState } from 'react';
 import { useSelector } from 'react-redux';
-import { useRouter } from 'next/navigation';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { useRef, useState, useEffect } from 'react';
 import SubmitButton from 'src/components/submit-button';
-import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
-import { useGetEsiRuleQuery, usePreviewEsiImpactQuery } from 'src/redux/hr/statutory-scheme-api';
-import {
-  useGetEsiConfigurationQuery,
-  useSaveEsiConfigurationMutation,
-} from 'src/redux/hr/esi-configuration-api';
+import { useGetEsiConfigurationQuery } from 'src/redux/hr/esi-configuration-api';
 import {
   Box,
   Grid,
@@ -44,16 +33,12 @@ import {
 import EsiOverrideDialog from './esi-override-dialog';
 import { esiRequestError } from './esi-request-error';
 import { EsiEnrollmentDrawer } from './esi-enrollment-drawer';
-import { useEsiUnsavedNavigation } from './esi-unsaved-navigation';
+import { useEsiConfiguration } from './use-esi-configuration';
 import { EsiConfigurationEmployees } from './esi-configuration-employees';
+import { formatEsiCurrency, formatPayrollMonth } from './esi-statutory-utils';
 import { esiCalculationHelp, EsiAutomaticCalculation } from './esi-automatic-calculation';
-import { toApiMonth, formatEsiCurrency, formatPayrollMonth } from './esi-statutory-utils';
-import {
-  configurationValues,
-  configurationPayload,
-  validateConfiguration,
-} from './esi-configuration-form';
 
+export { isStalePreviewError } from './use-esi-configuration';
 const calculationModes = [
   {
     value: 'payroll',
@@ -104,9 +89,6 @@ const settingsFooterSx = {
   pt: 1,
   pb: 'max(8px, env(safe-area-inset-bottom, 0px))',
 };
-
-export const isStalePreviewError = (error: unknown) =>
-  parseApiProblemDetail(error).errorCode === 'ESI_PREVIEW_STALE';
 
 export default function EsiStatutorySettings() {
   const permissions = useSelector((state: RootState) => state.auth.permissions);
@@ -178,104 +160,26 @@ export default function EsiStatutorySettings() {
 }
 
 function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings }) {
-  const router = useRouter();
-  const permissions = useSelector((state: RootState) => state.auth.permissions);
-  const actions = hrPermissions.payroll.settings.statutorySchemeActions;
-  const canEdit =
-    settings.hasSchoolWideScope &&
-    hasGrantedPermission(permissions, actions.edit) &&
-    hasGrantedPermission(permissions, actions.activate) &&
-    hasGrantedPermission(permissions, actions.configureCalculation);
-  const canManageEnrollment = hasGrantedPermission(permissions, actions.manageEnrollment);
-  const canApproveOverride = hasGrantedPermission(permissions, actions.approveOverride);
-  const [save, saveState] = useSaveEsiConfigurationMutation();
-  const [error, setError] = useState('');
+  const {
+    canEdit,
+    canManageEnrollment,
+    canApproveOverride,
+    error,
+    form,
+    busy,
+    navigation,
+    previewDraft,
+    month,
+    rules,
+    attention,
+    refreshPreview,
+    field,
+    resetSettings,
+  } = useEsiConfiguration(settings);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [employee, setEmployee] = useState<EsiEmployeeImpact | null>(null);
   const [overrideOpen, setOverrideOpen] = useState(false);
   const [employees, setEmployees] = useState<'all' | 'needsAttention' | null>(null);
-  const requestPending = useRef(false);
-  const request = useRef<{ signature: string; key: string } | null>(null);
-  const form = useFormik<EsiConfigurationDraft>({
-    initialValues: configurationValues(settings),
-    validate: validateConfiguration,
-    onSubmit: async (values) => {
-      if (!canEdit || requestPending.current) return;
-      requestPending.current = true;
-      setError('');
-      const payload = configurationPayload(values);
-      const signature = JSON.stringify(payload);
-      if (request.current?.signature !== signature)
-        request.current = { signature, key: crypto.randomUUID() };
-      try {
-        const result = await save({ ...payload, idempotencyKey: request.current.key }).unwrap();
-        form.resetForm({ values: configurationValues(result) });
-        request.current = null;
-        shikshaMitraToast.success({ message: 'ESIC settings saved.' });
-      } catch (failure) {
-        setError(
-          isStalePreviewError(failure)
-            ? 'Settings changed. Cancel your edits to load the latest settings before saving.'
-            : esiRequestError(
-                failure,
-                'ESIC settings could not be saved. Your changes are preserved. Try again.'
-              )
-        );
-      } finally {
-        requestPending.current = false;
-      }
-    },
-  });
-  const busy = saveState.isLoading;
-  const navigation = useEsiUnsavedNavigation(form.dirty, router.push);
-  useEffect(() => {
-    if (!form.dirty && !busy) form.resetForm({ values: configurationValues(settings) });
-    // Keep the original concurrency token while a user has unsaved changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings]);
-  useEffect(() => {
-    if (!form.dirty) return undefined;
-    const guard = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', guard);
-    return () => window.removeEventListener('beforeunload', guard);
-  }, [form.dirty]);
-  const [previewDraft, setPreviewDraft] = useState<EsiConfigurationDraft | undefined>();
-  useEffect(() => {
-    const timer = setTimeout(
-      () =>
-        setPreviewDraft(
-          form.dirty && Object.keys(validateConfiguration(form.values)).length === 0 && canEdit
-            ? configurationPayload(form.values)
-            : undefined
-        ),
-      500
-    );
-    return () => clearTimeout(timer);
-  }, [form.values, form.dirty, canEdit]);
-  const month = form.values.effectiveMonth || settings.suggestedEffectiveMonth;
-  const effectiveOn = `${month}-01`;
-  const rules = useGetEsiRuleQuery(effectiveOn, { skip: !form.values.enabled });
-  const attention = usePreviewEsiImpactQuery(
-    { monthYear: toApiMonth(month), pageSize: 10, configurationDraft: previewDraft },
-    { skip: !form.values.enabled || Boolean(previewDraft && previewDraft.effectiveMonth !== month) }
-  );
-  const refreshPreview = async () => {
-    if (settings.current?.enabled) await attention.refetch();
-  };
-  const field = (name: 'registrationNumber' | 'coveredSince') => ({
-    name,
-    value: form.values[name] ?? '',
-    onChange: form.handleChange,
-    onBlur: form.handleBlur,
-    error: Boolean(form.touched[name] && form.errors[name]),
-    helperText: form.touched[name] ? form.errors[name] : undefined,
-    disabled: !canEdit || busy,
-    fullWidth: true,
-    size: 'small' as const,
-  });
   return (
     <>
       <Box
@@ -612,13 +516,7 @@ function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings })
               variant="outlined"
               startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
               disabled={busy}
-              onClick={() =>
-                navigation.requestNavigation(() => {
-                  form.resetForm({ values: configurationValues(settings) });
-                  setError('');
-                  request.current = null;
-                })
-              }
+              onClick={resetSettings}
             >
               Cancel
             </Button>

@@ -1,47 +1,26 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
-import type { IColumn } from 'src/components/customizabaleTable/types';
 
 import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { RouterLink } from 'src/routes/components';
-import { useResponsive } from 'src/hooks/use-responsive';
-import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
-import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { Box, Alert, Stack, Button, Typography } from '@mui/material';
 import { HrSetupLink } from 'src/screens/hr/recovery/hr-setup-controls';
-import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
-import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
-import { Box, Alert, Stack, Button, Typography, LinearProgress } from '@mui/material';
-import { usePayrollApprovalSettingsQuery } from 'src/redux/runPayroll/payroll-approval-api';
 
 import { PayrollActivity } from './payroll-activity';
-import { usePayrollPeriod } from './use-payroll-period';
-import { toPayrollRow } from './payroll-register-mapping';
-import { usePayrollCommands } from './use-payroll-commands';
 import { PayrollStaffDrawer } from './payroll-staff-drawer';
+import { PayrollChecksDrawer } from './payroll-checks-drawer';
+import { usePayrollWorkbench } from './use-payroll-workbench';
 import { PayrollApprovalPanel } from './payroll-approval-panel';
-import { usePayrollPreviewRun } from './use-payroll-preview-run';
+import { PayrollRegisterTable } from './payroll-register-table';
 import { PayrollRegisterHeader } from './payroll-register-header';
-import { getRegisterGuidance } from './payroll-register-guidance';
-import { isAttendanceReviewBlocked } from './payroll-register-row';
-import { buildPayrollRegisterColumns } from './payroll-register-columns';
 import { PayrollLockNotice, PayrollLockDialog } from './payroll-lock-controls';
-import { getPayrollChecks, PayrollChecksDrawer } from './payroll-checks-drawer';
-import {
-  getPayrollRegisterQuery,
-  getPayrollRegisterFilters,
-  payrollRegisterSortFields,
-} from './register-table-criteria';
-
-import type { PayrollRow } from './payroll-register-row';
-
-const EMPTY_PREVIEW_ITEMS: Record<string, unknown>[] = [];
 
 const RunPayroll = () => {
   const scope = useSelector(({ auth }: RootState) => {
@@ -57,6 +36,7 @@ const RunPayroll = () => {
 
 function PayrollWorkbench() {
   const {
+    permissions,
     month,
     setMonth,
     academicYearId,
@@ -66,320 +46,52 @@ function PayrollWorkbench() {
     selectedMonthKey,
     isMonthInAcademicYear,
     canInspectPayroll,
-  } = usePayrollPeriod();
-  const permissions = useSelector((state: RootState) => state.auth.permissions);
-  const canReviewPayroll = hasGrantedPermission(
-    permissions,
-    `${hrPermissions.payroll.runPayroll}.Add`
-  );
-  const canLockPayroll = hasGrantedPermission(permissions, hrPermissions.payroll.runPayrollLock);
-  const canSubmitPayroll = hasGrantedPermission(
-    permissions,
-    hrPermissions.payroll.runPayrollSubmit
-  );
-  const canExportReviewSheet = hasGrantedPermission(
-    permissions,
-    hrPermissions.payroll.runPayrollExportReview
-  );
-  const canManagePayrollWorkflow = hasGrantedPermission(
-    permissions,
-    hrPermissions.payroll.runPayrollManageWorkflow
-  );
-  const canAdjustPayroll = hasGrantedPermission(
-    permissions,
-    hrPermissions.payroll.runPayrollAdjustments
-  );
-  const canViewPayrollAudit = hasGrantedPermission(
-    permissions,
-    hrPermissions.payroll.runPayrollViewAudit
-  );
-  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<string[]>([]);
-  const [activeRow, setActiveRow] = useState<PayrollRow | null>(null);
-  const mutationPending = useRef(false);
-  const [readinessDrawerContext, setReadinessDrawerContext] = useState<string | null>(null);
-
-  const preview = usePayrollPreviewRun(selectedMonthKey, academicYearId, true);
-  const approval = usePayrollApprovalSettingsQuery(undefined, {
-    skip: !academicYearId || preview.waitingForOpeningRows,
-    refetchOnFocus: true,
-    refetchOnMountOrArgChange: true,
-  });
-  const approvalSettings = approval.isError ? undefined : approval.currentData;
-  const usesApproval = approvalSettings?.mode === 'Active' || approvalSettings?.mode === 'Paused';
-  const sectionReview = approvalSettings?.mode === 'SectionReview';
-  const directLockAvailable = approvalSettings?.mode === 'Legacy' || sectionReview;
-  const isDesktop = useResponsive('up', 'md');
-  const openingTableRows = useMemo(
-    () =>
-      preview.openingRows?.map((row) => ({
-        id: row.employeeId,
-        employeeName: row.employeeName,
-        employeeIdentifier: row.employeeIdentifier,
-      })) ?? [],
-    [preview.openingRows]
-  );
-  const showingOpeningRows = openingTableRows.length > 0;
-  const exportTable = useHrTableExport('payroll-monthly-workbench-table', {
-    month: selectedMonthKey,
-    academicYearId,
-    search: preview.searchInput,
-    ...preview.registerCriteria,
-  });
-  const previewItems = preview.data?.items || EMPTY_PREVIEW_ITEMS;
-  const checks = getPayrollChecks(preview, selectedMonthKey);
-  const { previewReadiness } = checks;
-  const previewError = preview.error;
-  const previewBusy = preview.isPreparing;
-  const isDataForSelectedMonth = Boolean(
-    preview.data?.previewRunId || preview.data?.totalCount || previewReadiness?.lockedCount
-  );
-  const { loadPreview } = preview;
-  const previewContextKey = `${academicYearId}:${selectedMonthKey}`;
-  const showRecalculationWarning = preview.isStale && !previewError && isDataForSelectedMonth;
-  useEffect(() => {
-    if (!showRecalculationWarning) return undefined;
-
-    const toastId = shikshaMitraToast.warning({
-      message: 'Payroll inputs changed. Recalculate payroll before continuing.',
-    });
-    return () => {
-      shikshaMitraToast.dismiss(toastId);
-    };
-  }, [previewContextKey, showRecalculationWarning]);
-  const readinessOpen = readinessDrawerContext === previewContextKey;
-  const previewContext = useRef({ key: previewContextKey });
-  if (previewContext.current.key !== previewContextKey) {
-    previewContext.current = { key: previewContextKey };
-  }
-  const { refreshStatus } = preview;
-  const previewMounted = useRef(true);
-  const explicitRequest = useRef(false);
-  const notifiedRuns = useRef(new Set<string>());
-  const [pendingPreview, setPendingPreview] = useState<{ key: string; id: string | null } | null>(
-    null
-  );
-  useEffect(() => {
-    previewMounted.current = true;
-    return () => {
-      previewMounted.current = false;
-    };
-  }, []);
-  useEffect(() => {
-    setPendingPreview(null);
-    explicitRequest.current = false;
-    setReadinessDrawerContext(null);
-  }, [previewContextKey]);
-
-  const tableData = useMemo(
-    () => (isDataForSelectedMonth ? previewItems.map(toPayrollRow) : []),
-    [isDataForSelectedMonth, previewItems]
-  );
-
-  const selectableRows = useMemo(
-    () =>
-      tableData.filter(
-        (row) =>
-          row.status !== 'LOCKED' && row.status !== 'SUBMITTED' && !isAttendanceReviewBlocked(row)
-      ),
-    [tableData]
-  );
-  const selectedIds = useMemo(() => new Set(selectedEmployeeIds), [selectedEmployeeIds]);
-  const selectedRows = useMemo(
-    () => tableData.filter((row) => selectedIds.has(row.id)),
-    [selectedIds, tableData]
-  );
-  const selectedPendingIds = useMemo(
-    () =>
-      selectedRows
-        .filter((row) => row.status === 'PENDING' && !isAttendanceReviewBlocked(row))
-        .map((row) => row.id),
-    [selectedRows]
-  );
-  const selectedReviewedIds = useMemo(
-    () => selectedRows.filter((row) => row.status === 'REVIEWED').map((row) => row.id),
-    [selectedRows]
-  );
-  const schoolDetailsReady = previewReadiness?.payslipSchoolDetailsReady !== false;
-  const lockableRows = selectedRows.filter(
-    (row) => schoolDetailsReady && row.status === 'REVIEWED' && row.issueSeverity !== 'CRITICAL'
-  );
-  const lockableIds = lockableRows.map((row) => row.id);
-  const reviewRemovalRows = selectedRows.filter(
-    (row) => row.status === 'REVIEWED' && !row.hasPendingSectionReview
-  );
-  const unmarkBlocked = reviewRemovalRows.some((row) => row.payrollAdjustments.length > 0);
-  const sendableRows = lockableRows.filter((row) => !row.hasPendingSectionReview);
-  const activeRowIsCurrent = Boolean(
-    activeRow && tableData.includes(activeRow) && preview.isCurrent
-  );
-  const commands = usePayrollCommands({
-    activeRow,
-    activeRowIsCurrent,
-    academicYearId,
-    selectedMonthKey,
-    previewContextKey,
-    preview,
-    previewContext,
-    previewMounted,
-    mutationPending,
     canReviewPayroll,
     canLockPayroll,
+    canSubmitPayroll,
+    canExportReviewSheet,
+    canManagePayrollWorkflow,
     canAdjustPayroll,
-    directLockAvailable,
-    approvalMode: approvalSettings?.mode,
+    canViewPayrollAudit,
+    selectedEmployeeIds,
+    setSelectedEmployeeIds,
+    activeRow,
+    setActiveRow,
+    setReadinessDrawerContext,
+    preview,
+    approval,
+    approvalSettings,
+    usesApproval,
     sectionReview,
-    lockableIds,
-    hasPendingSectionReview: lockableRows.some((row) => row.hasPendingSectionReview),
-    clearSelection: () => setSelectedEmployeeIds([]),
-  });
-  const {
-    reviewAction,
+    directLockAvailable,
+    checks,
+    previewError,
+    previewBusy,
+    previewContextKey,
+    readinessOpen,
+    refreshStatus,
+    selectedRows,
+    selectedPendingIds,
+    schoolDetailsReady,
+    reviewRemovalRows,
+    unmarkBlocked,
+    sendableRows,
+    activeRowIsCurrent,
+    commands,
     reviewRefreshFailed,
-    setReviewRefreshFailed,
     payrollActionBusy,
     lock,
     adjustments,
-  } = commands;
-  const requestPreview = useCallback(async () => {
-    if (explicitRequest.current || previewBusy || mutationPending.current) return;
-    const requestedContext = previewContext.current;
-    explicitRequest.current = true;
-    setReviewRefreshFailed(false);
-    setPendingPreview({ key: requestedContext.key, id: null });
-    const accepted = await loadPreview(Boolean(preview.requestedRunId));
-    if (!previewMounted.current || previewContext.current !== requestedContext) return;
-    if (!accepted) explicitRequest.current = false;
-    setPendingPreview(
-      accepted
-        ? { key: requestedContext.key, id: accepted.id }
-        : { key: requestedContext.key, id: '' }
-    );
-  }, [loadPreview, previewBusy, preview.requestedRunId, setReviewRefreshFailed]);
-  useEffect(() => {
-    if (!pendingPreview || pendingPreview.key !== previewContextKey || pendingPreview.id === null)
-      return;
-    const matchingRun = pendingPreview.id === preview.requestedRunId;
-    const completed = matchingRun && preview.isCurrent;
-    const failed = Boolean(previewError) && (!pendingPreview.id || matchingRun);
-    if (!completed && !failed && !(matchingRun && preview.isStale)) return;
-    const notificationKey = `${pendingPreview.key}:${pendingPreview.id}`;
-    if (failed || !notifiedRuns.current.has(notificationKey)) {
-      if (completed) {
-        shikshaMitraToast.success({ message: 'Payroll preview updated.' });
-        notifiedRuns.current.add(notificationKey);
-      } else if (failed && previewError) {
-        shikshaMitraToast.error({
-          message: previewError.message,
-        });
-      }
-      // Retrying a transport failure may finish the same run, so only deduplicate completion.
-    }
-    setPendingPreview(null);
-    explicitRequest.current = false;
-  }, [
-    pendingPreview,
-    previewContextKey,
-    preview.requestedRunId,
-    preview.isCurrent,
-    preview.isStale,
-    previewError,
-  ]);
-
-  useEffect(() => {
-    setSelectedEmployeeIds([]);
-    setActiveRow(null);
-  }, [selectedMonthKey, academicYearId]);
-  useEffect(() => {
-    const selectableIds = new Set(selectableRows.map((row) => row.id));
-    setSelectedEmployeeIds((prev) => {
-      const next = prev.filter((id) => selectableIds.has(id));
-      return next.length === prev.length ? prev : next;
-    });
-  }, [selectableRows]);
-
-  useEffect(() => {
-    if (!activeRow) return;
-    const refreshedRow = tableData.find((row) => row.id === activeRow.id);
-    if (refreshedRow) {
-      setActiveRow(refreshedRow);
-    }
-  }, [activeRow, tableData]);
-
-  const columns = useMemo(
-    () =>
-      buildPayrollRegisterColumns(
-        selectableRows,
-        selectedIds,
-        setSelectedEmployeeIds,
-        setActiveRow
-      ),
-    [selectableRows, selectedIds]
-  );
-
-  const pagedColumns = useMemo(
-    () =>
-      columns.map((column) => ({
-        ...column,
-        isSort: Object.hasOwn(payrollRegisterSortFields, column.id),
-        isFilter: column.id === 'status' || column.id === 'issueFilter',
-        sticky: isDesktop && column.sticky,
-      })),
-    [columns, isDesktop]
-  );
-  const openingColumns = useMemo(
-    () =>
-      pagedColumns.map((column): IColumn => {
-        if (column.id === 'employeeName') return column;
-        return { ...column, render: () => null };
-      }),
-    [pagedColumns]
-  );
-  const registerSort = preview.registerCriteria?.sort;
-  const sortedColumn = Object.keys(payrollRegisterSortFields).find(
-    (column) => payrollRegisterSortFields[column] === registerSort
-  );
-  const previewButtonLabel = preview.isCalculating
-    ? 'Generating payroll…'
-    : preview.requestedRunId
-      ? 'Recalculate payroll'
-      : 'Generate payroll';
-  const retryGeneration = preview.canRequestPreview && !preview.readFailed;
-  const retryPreviewLabel = retryGeneration
-    ? 'Try generating again'
-    : preview.lookupFailed
-      ? 'Retry lookup'
-      : 'Reconnect';
-  const registerBusy =
-    showingOpeningRows ||
-    preview.isLookingUp ||
-    previewBusy ||
-    preview.fetching ||
-    preview.refreshingStatus ||
-    Boolean(reviewAction);
-  const registerBodyLoading = registerBusy && !previewError && !preview.data && !showingOpeningRows;
-  const registerProgressLabel = showingOpeningRows
-    ? 'Loading payroll details'
-    : previewBusy
-      ? 'Preparing payroll preview'
-      : 'Loading payroll rows';
-  const registerGuidance = getRegisterGuidance({
-    preview,
-    registerBusy,
+    requestPreview,
+    previewButtonLabel,
+    retryGeneration,
+    retryPreviewLabel,
+    registerGuidance,
+    reloadReviewRows,
     isDataForSelectedMonth,
-    selectableRows,
-    tableData,
-    approvalMode: approvalSettings?.mode,
-    canSubmitPayroll,
-    sendableRows,
-    payrollActionBusy,
-    canReviewPayroll,
-    canLockPayroll,
-    selectedRows,
-    lockableIds,
-    selectedPendingIds,
-    selectedReviewedIds,
-  });
-
+    registerBusy,
+    table,
+  } = usePayrollWorkbench();
   return (
     <Box
       sx={{
@@ -530,16 +242,7 @@ function PayrollWorkbench() {
                 <LoadingButton
                   size="small"
                   loading={preview.refreshingStatus}
-                  onClick={async () => {
-                    const requestedContext = previewContext.current;
-                    const refreshed = await refreshStatus();
-                    if (
-                      refreshed &&
-                      previewMounted.current &&
-                      previewContext.current === requestedContext
-                    )
-                      setReviewRefreshFailed(false);
-                  }}
+                  onClick={reloadReviewRows}
                 >
                   Reload rows
                 </LoadingButton>
@@ -630,8 +333,15 @@ function PayrollWorkbench() {
                 <Typography variant="body2" color="error.main">
                   Complete school identity and payslip settings before finalizing payroll.
                 </Typography>
-                {hasGrantedPermission(permissions, hrPermissions.payroll.settings.payrollDocuments) && (
-                  <Button component={RouterLink} href={hrPaths.payroll.settings.payrollDocuments} size="small">
+                {hasGrantedPermission(
+                  permissions,
+                  hrPermissions.payroll.settings.payrollDocuments
+                ) && (
+                  <Button
+                    component={RouterLink}
+                    href={hrPaths.payroll.settings.payrollDocuments}
+                    size="small"
+                  >
                     Open payslip settings
                   </Button>
                 )}
@@ -655,116 +365,7 @@ function PayrollWorkbench() {
               </Typography>
             )}
             <PayrollLockNotice lock={lock} />
-            <Box sx={{ display: 'grid', alignItems: 'center', height: 16, flexShrink: 0, mx: 1 }}>
-              {registerBusy && !registerBodyLoading ? (
-                <LinearProgress aria-label={reviewAction || registerProgressLabel} />
-              ) : null}
-            </Box>
-            <CustomizableTable
-              showColumns
-              showExport={Boolean(preview.data)}
-              showFullScreen
-              exportScope="all"
-              noDataText={
-                previewError ? (
-                  'Payroll results are unavailable.'
-                ) : !isDataForSelectedMonth && selectedMonthKey && academicYearId ? (
-                  <>
-                    No payroll has been generated for this month. Use{' '}
-                    <strong>Generate payroll</strong> above.
-                  </>
-                ) : (
-                  <>
-                    {preview.searchInput
-                      ? 'No employees match your search.'
-                      : 'No payroll preview rows found for this month.'}
-                  </>
-                )
-              }
-              tableId="payroll-monthly-workbench-table"
-              tableTitle="Monthly payroll workbench"
-              onExport={exportTable}
-              isLoading={registerBodyLoading}
-              isPagination={!showingOpeningRows}
-              serverSidePagination
-              serverSideSearch
-              totalCount={preview.data?.totalCount || 0}
-              page={preview.page}
-              rowsPerPage={preview.pageSize}
-              rowsPerPageOptions={[10, 25, 50]}
-              maxServerRowsPerPage={50}
-              searchTerm={preview.searchInput}
-              onSearchInputChange={preview.setSearchInput}
-              onServerPagination={(page, pageSize) => {
-                setSelectedEmployeeIds([]);
-                preview.updateQuery({ page: page - 1, pageSize });
-              }}
-              columns={showingOpeningRows ? openingColumns : pagedColumns}
-              data={showingOpeningRows ? openingTableRows : tableData}
-              wrapperProps={{
-                sx: {
-                  flex: 1,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  minHeight: 0,
-                },
-              }}
-              tableContainerProps={{
-                sx: {
-                  flex: 1,
-                  minHeight: 0,
-                  height: '100%',
-                  '& .MuiTableHead-root .MuiTableCell-root': {
-                    py: 1,
-                    px: 1.5,
-                  },
-                  '& .MuiTableBody-root .MuiTableCell-root': {
-                    py: 0.75,
-                    px: 1.5,
-                  },
-                  '& .MuiTableBody-root .MuiAvatar-root': {
-                    width: 24,
-                    height: 24,
-                    fontSize: 14,
-                  },
-                  '& .MuiTableBody-root .MuiTypography-subtitle2': {
-                    fontSize: '0.85rem',
-                    lineHeight: 1.2,
-                  },
-                  '& .MuiTableBody-root .MuiTypography-caption': {
-                    display: 'none',
-                  },
-                },
-              }}
-              {...preview.tableProps}
-              isFilter
-              serverSideFilter
-              serverSideSort
-              serverSideSortMode="single"
-              filters={getPayrollRegisterFilters(preview.registerCriteria)}
-              sorts={
-                sortedColumn
-                  ? [
-                      {
-                        column: sortedColumn,
-                        direction: preview.registerCriteria.descending ? 'desc' : 'asc',
-                      },
-                    ]
-                  : []
-              }
-              onServerFilter={(filters) => {
-                setSelectedEmployeeIds([]);
-                preview.updateQuery(getPayrollRegisterQuery(filters));
-              }}
-              onServerSort={(_, [sort]) => {
-                setSelectedEmployeeIds([]);
-                preview.updateQuery({
-                  registerSort: sort ? payrollRegisterSortFields[sort.column] : null,
-                  registerDirection: sort?.direction ?? null,
-                  page: 0,
-                });
-              }}
-            />
+            <PayrollRegisterTable {...table} />
           </Box>
 
           <PayrollChecksDrawer

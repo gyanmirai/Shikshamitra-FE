@@ -5,54 +5,34 @@ import type { RootState } from 'src/redux/store';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 
 import dayjs from 'dayjs';
-import * as Yup from 'yup';
-import { useFormik } from 'formik';
-import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
-import { GlobalIcons } from 'src/utils/icons';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
+import CustomDialog from 'src/components/customDialog';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import ThreeDotsActions from 'src/components/three-dots-actions';
+import { useGetLeaveRequestsQuery } from 'src/redux/hr/leaveApi';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { useMemo, useState, useEffect, useCallback } from 'react';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
-import { attendanceSetupMessage } from 'src/screens/hr/recovery/hr-failure';
-import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import { Box, Card, MenuItem, MenuList, TextField, Typography } from '@mui/material';
 import { useAcademicOrganizationOptions } from 'src/screens/hr/hooks/useAcademicOrganizationOptions';
 import {
   EmployeeLeaveStatusType,
   EmployeeLeaveStatusOptions,
 } from 'src/enums/employee-leave-status';
-import {
-  Box,
-  Card,
-  Alert,
-  Button,
-  MenuItem,
-  MenuList,
-  TextField,
-  Typography,
-  DialogActions,
-} from '@mui/material';
-import {
-  useGetLeaveRequestsQuery,
-  useGetLeaveRequestByIdQuery,
-  useRejectLeaveRequestMutation,
-  useApproveLeaveRequestMutation,
-  useGetLeaveApprovalHalfDayPreviewQuery,
-} from 'src/redux/hr/leaveApi';
 
 import { LeaveRequestForm } from './leave-calender';
-import { leaveRemarksSchema } from './leave-decision-validation';
-import { parseApiProblemDetail, buildHalfDayConfirmation, formatLeaveCalendarDateForDisplay } from './leave-request.utils';
+import { ApproveRejectForm } from './approve-reject-form';
+import { formatLeaveCalendarDateForDisplay } from './leave-request.utils';
 import {
   getLeaveStatusColor,
   getLeaveStatusLabel,
@@ -65,10 +45,14 @@ type LeaveApprovalsProps = {
 };
 
 const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
+  const pinStatus = useMediaQuery('(min-width: 1440px)');
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const skipLeaveRequests = !currentYear?.id;
   const { employee, permissions } = useSelector((state: RootState) => state.auth);
-  const canActOnShiftLeave = hasGrantedPermission(permissions, `${hrPermissions.leaveManagement.leaveCenter}.Add`);
+  const canActOnShiftLeave = hasGrantedPermission(
+    permissions,
+    `${hrPermissions.leaveManagement.leaveCenter}.Add`
+  );
   const { byId: organizationById } = useAcademicOrganizationOptions(currentYear?.id);
   const [date, setDate] = useState<Dayjs | null>(() => {
     const today = dayjs();
@@ -156,7 +140,8 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
       const normalizedStatus = normalizeLeaveStatus(row?.status);
       const isOwnLeave = String(row?.employeeId ?? '') === String(employee?.id ?? '');
       const canAct =
-        !isOwnLeave && (normalizedStatus === 'PENDING' || normalizedStatus === 'REVIEWED') &&
+        !isOwnLeave &&
+        (normalizedStatus === 'PENDING' || normalizedStatus === 'REVIEWED') &&
         (!(row.shiftHalf || row.approvedSchoolTimeZoneId) || canActOnShiftLeave);
 
       return (
@@ -302,7 +287,7 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
         filterType: 'enum',
         align: 'left',
         enumOptions: EmployeeLeaveStatusOptions,
-        sticky: true,
+        sticky: pinStatus,
         stickyPosition: 'right' as const,
         minWidth: '100px',
         render(value) {
@@ -321,7 +306,7 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
         },
       },
     ],
-    [actions]
+    [actions, pinStatus]
   );
 
   return (
@@ -476,141 +461,4 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
 
 export default LeaveApprovals;
 
-export const ApproveRejectForm = ({
-  handleClose,
-  editData,
-}: {
-  handleClose: (e: any, isSubmit?: boolean) => void;
-  editData: any;
-}) => {
-  const [approveLeaveRequest, { isLoading: isApproveLeaveRequestLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useApproveLeaveRequestMutation,
-  });
-  const [rejectLeaveRequest, { isLoading: isRejectLeaveRequestLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useRejectLeaveRequestMutation,
-  });
-  const isApproval = editData.type === EmployeeLeaveStatusType.Approved;
-  const requiresShiftAuthorization = Boolean(editData.shiftHalf || editData.approvedSchoolTimeZoneId);
-  const requiresShiftConfirmation = isApproval && requiresShiftAuthorization;
-  const detailQuery = useGetLeaveRequestByIdQuery(
-    { id: editData.id },
-    { skip: !requiresShiftAuthorization, refetchOnMountOrArgChange: true }
-  );
-  const detail = detailQuery.currentData;
-  const canReviewShift = detail?.canApprove === true;
-  const previewQuery = useGetLeaveApprovalHalfDayPreviewQuery(editData.id, {
-    skip: !requiresShiftConfirmation || !canReviewShift,
-    refetchOnMountOrArgChange: true,
-  });
-  const preview = previewQuery.currentData;
-  const authorizationBlocked = requiresShiftAuthorization &&
-    (detailQuery.isFetching || detailQuery.isError || detail?.canApprove !== true);
-  const approvalBlocked = requiresShiftConfirmation &&
-    (!canReviewShift || detailQuery.isFetching || detailQuery.isError || !preview ||
-      previewQuery.isFetching || previewQuery.isError);
-
-  const { values, handleChange, errors, touched, handleSubmit } = useFormik({
-    initialValues: {
-      rejectionReason: '',
-    },
-    validationSchema: Yup.object({
-      rejectionReason: leaveRemarksSchema(editData.type === EmployeeLeaveStatusType.Rejected),
-    }),
-    onSubmit: async (formikValues) => {
-      try {
-        if (authorizationBlocked) return;
-        if (isApproval) {
-          if (approvalBlocked) return;
-          await approveLeaveRequest({
-            id: editData?.id,
-            body: {
-              remarks: formikValues.rejectionReason.trim(),
-              ...(requiresShiftConfirmation && preview ? buildHalfDayConfirmation(preview) : {}),
-            },
-          }).unwrap();
-        } else if (editData.type === EmployeeLeaveStatusType.Rejected) {
-          await rejectLeaveRequest({
-            id: editData?.id,
-            body: {
-              remarks: formikValues.rejectionReason.trim(),
-            },
-          }).unwrap();
-        }
-        handleClose(null, true);
-      } catch (error) {
-        if (requiresShiftConfirmation && parseApiProblemDetail(error).errorCode === 'HR:Leave:HalfDayPreviewStale') {
-          await previewQuery.refetch();
-        }
-      }
-    },
-  });
-
-  return (
-    <>
-      <DialogScrollContent>
-        {requiresShiftAuthorization && !isApproval && authorizationBlocked && (
-          <Alert severity="warning">Rejection is unavailable for this request.</Alert>
-        )}
-        {requiresShiftConfirmation && (
-          detailQuery.isFetching || previewQuery.isFetching ? (
-            <Typography role="status" variant="body2">Loading shift hours…</Typography>
-          ) : detailQuery.isError || !canReviewShift ? (
-            <Alert severity="warning">Approval is unavailable for this request.</Alert>
-          ) : previewQuery.isError || !preview ? (
-            <Alert severity="warning" action={<Button onClick={() => previewQuery.refetch()}>Retry</Button>}>
-              {attendanceSetupMessage(parseApiProblemDetail(previewQuery.error).errorCode)
-                ?? 'Shift hours are unavailable for this date.'}
-            </Alert>
-          ) : (
-            <Typography variant="body2" aria-live="polite">
-              Leave {preview.leaveStart} to {preview.leaveEnd}. Expected work {preview.expectedWorkStart} to {preview.expectedWorkEnd}
-              {' '}({preview.schoolTimeZoneId}).
-            </Typography>
-          )
-        )}
-        <TextField
-          fullWidth
-          multiline
-          rows={4}
-          label={editData.type === EmployeeLeaveStatusType.Rejected ? 'Remarks *' : 'Remarks'}
-          onChange={handleChange}
-          name="rejectionReason"
-          value={values.rejectionReason}
-          error={touched.rejectionReason && !!errors.rejectionReason}
-          helperText={touched.rejectionReason && errors.rejectionReason}
-          sx={{ mb: 2 }}
-        />
-      </DialogScrollContent>
-      <DialogActions sx={{ p: 2, boxShadow: 'var(--shadows-10)' }}>
-        <Button
-          variant="outlined"
-          size="small"
-          onClick={() => handleClose(null, false)}
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-        >
-          Cancel
-        </Button>
-        <LoadingButton
-          variant="contained"
-          loading={isApproveLeaveRequestLoading || isRejectLeaveRequestLoading}
-          disabled={authorizationBlocked || approvalBlocked}
-          onClick={(e: any) => handleSubmit(e)}
-          size="small"
-          startIcon={
-            <Iconify
-              icon={
-                editData.type === EmployeeLeaveStatusType.Rejected
-                  ? GlobalIcons.reject
-                  : GlobalIcons.approvedIcon
-              }
-            />
-          }
-        >
-          {editData.type === EmployeeLeaveStatusType.Rejected ? 'Reject' : 'Approve'}
-        </LoadingButton>
-      </DialogActions>
-    </>
-  );
-};
+export { ApproveRejectForm } from './approve-reject-form';

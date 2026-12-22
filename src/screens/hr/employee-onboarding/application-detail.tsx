@@ -141,6 +141,9 @@ export function EmployeeOnboardingDetailView({
   const [downloadResume] = useLazyGetEmployeeApplicationResumeQuery();
   const [downloadPhoto] = useLazyGetEmployeeApplicationPhotoQuery();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const mayManageLinks =
+    hasGrantedPermission(permissions, `${hrPermissions.employee.onboarding}.View`) &&
+    hasGrantedPermission(permissions, `${hrPermissions.employee.onboarding}.Edit`);
   const mayFinalize = hasGrantedPermission(
     permissions,
     `${hrPermissions.employee.onboarding}.Finalize`
@@ -273,7 +276,7 @@ export function EmployeeOnboardingDetailView({
         onBack={onBack}
         action={
           <Stack direction="row" spacing={1} flexWrap="wrap" justifyContent="flex-end">
-            {application.publicPath && (
+            {mayManageLinks && application.publicPath && (
               <Button
                 size="small"
                 variant="outlined"
@@ -285,16 +288,18 @@ export function EmployeeOnboardingDetailView({
                 Copy link
               </Button>
             )}
-            <Button
-              size="small"
-              variant="outlined"
-              onClick={() => onRegenerateLink(application)}
-              disabled={regenerateLoading || !canRegenerateLink}
-              startIcon={<Iconify icon="mdi:link-variant-plus" />}
-              data-testid="employee-onboarding-regenerate-link"
-            >
-              Regenerate
-            </Button>
+            {mayManageLinks && (
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => onRegenerateLink(application)}
+                disabled={regenerateLoading || !canRegenerateLink}
+                startIcon={<Iconify icon="mdi:link-variant-plus" />}
+                data-testid="employee-onboarding-regenerate-link"
+              >
+                Regenerate
+              </Button>
+            )}
             <Button
               size="small"
               variant="contained"
