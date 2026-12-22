@@ -3,7 +3,7 @@ module: hr
 domain: reference
 content_type: Reference
 status: active
-updated_on: 2026-12-18
+updated_on: 2026-12-22
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -22,7 +22,7 @@ See [HR testing](../testing.md) for runtime checks.
 | Route | Reachable table definitions/call sites | Kind |
 | --- | --- | --- |
 | `/hr/attendance-dashboard` | 0 | page |
-| `/hr/attendance-notification` | 1 | page |
+| `/hr/attendance-notification` | 0 | redirect |
 | `/hr/attendance-setting/shiftManagement` | 1 | page |
 | `/hr/attendance-tracking` | 2 | page |
 | `/hr/biometric-attendance` | 3 | page |
@@ -32,7 +32,7 @@ See [HR testing](../testing.md) for runtime checks.
 | `/hr/employee/onboarding` | 1 | page |
 | `/hr/employee` | 15 | page |
 | `/hr/i-card` | 2 | page |
-| `/hr/events-holidays` | 1 | page |
+| `/hr/events-holidays` | 0 | redirect |
 | `/hr/events-holidays/request` | 1 | page |
 | `/hr/apply-leave` | 0 | redirect |
 | `/hr/leave-approvals` | 0 | redirect |
@@ -61,7 +61,7 @@ See [HR testing](../testing.md) for runtime checks.
 | `/hr/assignments` | 14 | page |
 | `/hr/attendance` | 14 | page |
 | `/hr/calendars` | 14 | page |
-| `/hr/holiday` | 14 | page |
+| `/hr/holiday` | 0 | redirect |
 | `/hr/leave-policies` | 14 | page |
 | `/hr/payrollPolicies` | 14 | page |
 | `/hr/policies` | 0 | page |

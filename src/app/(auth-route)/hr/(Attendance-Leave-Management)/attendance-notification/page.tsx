@@ -1,5 +1,6 @@
-import HrAttendanceNotificationScreen from 'src/screens/hr/attendance-notification';
+import { redirect } from 'next/navigation';
+import { hrPaths } from 'src/constants/hr-menus';
 
-const HrAttendanceNotification = () => <HrAttendanceNotificationScreen />;
-
-export default HrAttendanceNotification;
+export default function AttendanceNotificationBookmark() {
+  redirect(`${hrPaths.notification}?tab=attendanceLeave`);
+}

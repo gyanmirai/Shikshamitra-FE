@@ -11,7 +11,7 @@ const AttendanceLeaveNotificationManagement = () => (
             Attendance and leave notification templates are unavailable.
           </Typography>
           <Alert severity="info" sx={{ mt: 1 }}>
-            You cannot edit attendance or leave templates here.
+            You cannot edit attendance or leave templates or view delivery history here.
           </Alert>
         </Box>
       </Stack>

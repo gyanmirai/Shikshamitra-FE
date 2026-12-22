@@ -193,6 +193,8 @@ async function mockPayroll(
         }),
         lastSuccessfulRefreshAt: '2026-10-09T04:00:00Z',
       };
+    } else if (path.endsWith('/payroll/run/adjustments/earning-options')) {
+      body = [{ id: 'bonus', name: 'Performance bonus' }];
     } else if (path.endsWith('/payroll/run/reviews')) {
       const selected = route.request().postDataJSON().employeeIds as string[];
       const mark = route.request().method() === 'POST';

@@ -763,7 +763,7 @@ test.describe('HR module overview dashboard', () => {
     await expect(page.getByText(/Staff filters are no longer used/)).toHaveCount(0);
   });
 
-  test('standard breadcrumbs and read-only overview have no workflow actions @critical', async ({
+  test('read-only overview has one page title and no workflow actions @critical', async ({
     page,
   }) => {
     await mockDashboard(page);
@@ -771,12 +771,10 @@ test.describe('HR module overview dashboard', () => {
     const shell = page.getByTestId('hr-dashboard-shell');
     await expect(shell.getByRole('heading', { level: 1, name: 'HR Dashboard' })).toBeVisible();
     await expect(shell.locator('[data-layout="inline"]')).toBeVisible();
-    const breadcrumbs = shell.getByRole('navigation');
-    await expect(breadcrumbs.getByText('HR/Staff', { exact: true })).toHaveCount(0);
-    await expect(breadcrumbs.getByText('HR Dashboard', { exact: true })).toBeVisible();
-    await expect(breadcrumbs.getByRole('link', { name: 'HR Dashboard', exact: true })).toHaveCount(
-      0
-    );
+    const header = shell.getByTestId('hr-dashboard-header');
+    await expect(header.getByText('HR Dashboard', { exact: true })).toHaveCount(1);
+    await expect(header.getByText('HR/Staff', { exact: true })).toHaveCount(0);
+    await expect(header.getByRole('navigation')).toHaveCount(0);
     await expect(shell.getByText('Quick actions', { exact: true })).toHaveCount(0);
     for (const label of [
       'Open Staff Directory',

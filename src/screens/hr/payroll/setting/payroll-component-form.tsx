@@ -8,14 +8,15 @@ import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { formatNumber } from 'src/utils/formate_number';
 import { shikshaMitraToast } from 'src/components/toast';
 import React, { useRef, useState, useEffect } from 'react';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
+import { parseApiProblemDetail, payrollComponentNameCodes } from 'src/utils/api-problem-details';
 import {
   SetupEditorBody,
   SetupEditorGuard,
@@ -132,21 +133,26 @@ export const PayrollComponentForm = ({
   const { label } = fields;
   const validationSchema = React.useMemo(() => componentSchema(label), [label]);
   const requestPending = useRef(false);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const [duplicateNameError, setDuplicateNameError] = useState('');
   const [requestBusy, setRequestBusy] = useState(false);
   const [addComponent, { isLoading: addComponentLoading }] = useQueryAndMutation({
     type: 'mutation',
+    popupConfig: { error: false },
     currentQueryAndMutation: earning
       ? useAddEarningComponentMutation
       : useAddDeductionComponentMutation,
   });
   const [updateComponent, { isLoading: updateComponentLoading }] = useQueryAndMutation({
     type: 'mutation',
+    popupConfig: { error: false },
     currentQueryAndMutation: earning
       ? useUpdateEarningComponentMutation
       : useUpdateDeductionComponentMutation,
   });
   const [previewUpdateImpact, { isLoading: previewUpdateImpactLoading }] = useQueryAndMutation({
     type: 'mutation',
+    popupConfig: { error: false },
     currentQueryAndMutation: earning
       ? usePreviewEarningComponentUpdateImpactMutation
       : usePreviewDeductionComponentUpdateImpactMutation,
@@ -216,17 +222,34 @@ export const PayrollComponentForm = ({
           handleClose(null, true);
         }
       } catch (error) {
-        const parsed = parseApiProblemDetail(error);
-        if (earning && isEarningComponentDependencyError(parsed.errorCode)) {
-          await formik.setFieldTouched('selectedComponent', true, false);
-          formik.setFieldError('selectedComponent', parsed.detail);
-        }
+        await handleSaveError(error);
       } finally {
         requestPending.current = false;
         setRequestBusy(false);
       }
     },
   });
+
+  async function handleSaveError(error: unknown) {
+    if (error && typeof error === 'object' && 'name' in error && error.name === 'AbortError') return;
+    const parsed = parseApiProblemDetail(error);
+    if (
+      error &&
+      typeof error === 'object' &&
+      'status' in error &&
+      Number(error.status) === 400 &&
+      parsed.errorCode === payrollComponentNameCodes[kind]
+    ) {
+      setDuplicateNameError(parsed.detail);
+    } else {
+      shikshaMitraToast.error({ message: parsed.detail });
+      if (!earning || !isEarningComponentDependencyError(parsed.errorCode)) return;
+      await formik.setFieldTouched('selectedComponent', true, false);
+      formik.setFieldError('selectedComponent', parsed.detail);
+    }
+    setImpactPreview(null);
+    setPendingPayload(null);
+  }
 
   const confirmUpdate = async (applyMode: 'SyncedOnly' | 'ForceApply') => {
     if (!editData || !pendingPayload || !impactPreview || requestPending.current) return;
@@ -248,13 +271,7 @@ export const PayrollComponentForm = ({
       shikshaMitraToast.success({ message: `${label} Component updated successfully` });
       handleClose(null, true);
     } catch (error) {
-      const parsed = parseApiProblemDetail(error);
-      if (earning && isEarningComponentDependencyError(parsed.errorCode)) {
-        setImpactPreview(null);
-        setPendingPayload(null);
-        await formik.setFieldTouched('selectedComponent', true, false);
-        formik.setFieldError('selectedComponent', parsed.detail);
-      }
+      await handleSaveError(error);
     } finally {
       requestPending.current = false;
       setRequestBusy(false);
@@ -312,6 +329,11 @@ export const PayrollComponentForm = ({
     updateComponentLoading ||
     previewUpdateImpactLoading ||
     formik.isSubmitting;
+  const nameError =
+    duplicateNameError || (formik.touched.componentName && formik.errors.componentName);
+  useEffect(() => {
+    if (!busy && duplicateNameError) nameInput.current?.focus();
+  }, [busy, duplicateNameError]);
   useEffect(() => onBusyChange?.(busy), [busy, onBusyChange]);
   useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
   useHrSetupEditorState({
@@ -336,24 +358,22 @@ export const PayrollComponentForm = ({
             >
               <Grid container spacing={2}>
                 <Grid size={{ xs: 12, sm: 6 }}>
-                  <ShakingTextField
-                    error={formik.touched.componentName && Boolean(formik.errors.componentName)}
-                  >
+                  <ShakingTextField error={Boolean(nameError)}>
                     <TextField
                       size="small"
                       fullWidth
                       label={`${label} Name *`}
                       name="componentName"
+                      inputRef={nameInput}
                       disabled={busy}
                       value={formik.values.componentName}
                       onChange={(e) => {
                         const value = e.target.value.replace(/[^a-zA-Z0-9-_\s]/g, '');
+                        setDuplicateNameError('');
                         formik.setFieldValue('componentName', value);
                       }}
-                      error={formik.touched.componentName && Boolean(formik.errors.componentName)}
-                      helperText={
-                        (formik.touched.componentName && formik.errors.componentName) as string
-                      }
+                      error={Boolean(nameError)}
+                      helperText={nameError as string}
                     />
                   </ShakingTextField>
                 </Grid>
@@ -679,39 +699,36 @@ export const PayrollComponentForm = ({
               >
                 <HrNotice icon={<Iconify icon="lucide:info" />} severity="info" variant="outlined">
                   <Typography variant="body2">
-                    {formik.values.calculationType === 'Percentage' ? (
+                    {formik.values.componentType === 'Variable' ? (
+                      'The amount can vary by staff member.'
+                    ) : !formik.values.calculationType ? (
+                      'Choose how to calculate this component.'
+                    ) : formik.values.amount === '' ? (
+                      percentage ? 'Enter the percentage to apply.' : 'Enter the fixed amount.'
+                    ) : percentage ? (
                       <>
                         This {kind} will be calculated as{' '}
-                        <strong>{formik.values.amount || 'X'}%</strong> of{' '}
+                        <strong>{formik.values.amount}%</strong> of{' '}
                         <strong>
                           {[grossSalaryOption, ...componentOptions].find(
                             (c) => c.id === formik.values.selectedComponent
                           )?.componentName || 'the selected component'}
                         </strong>
                         .
-                        <br />
-                        {earning
-                          ? 'Gross Salary is the regular monthly gross adjusted for payable days. Additional earnings do not increase this base.'
-                          : 'Example: If Basic Pay is ₹30,000 and percentage is 10%, this deduction will be ₹3,000.'}
+                        {earning && formik.values.selectedComponent === grossSalaryOption.id && (
+                          <>
+                            <br />
+                            Gross Salary is the regular monthly gross adjusted for payable days.
+                            Additional earnings do not increase this base.
+                          </>
+                        )}
                       </>
                     ) : (
                       <>
-                        This {kind} will be added as a fixed amount.
-                        <strong>{formik.values.amount || 'X'}</strong>
-                        <br />
-                        {earning
-                          ? 'Example: If amount is ₹5,000, the same amount will be applied to all staff.'
-                          : 'Example: If amount is ₹2,000, the same deduction will be applied to all staff.'}
+                        This {kind} has a fixed amount of{' '}
+                        <strong>{formatNumber(formik.values.amount, 'INR')}</strong>.
                       </>
                     )}
-                  </Typography>
-
-                  <Typography variant="body2" sx={{ mt: 0.5 }}>
-                    {formik.values.componentType === 'Fixed'
-                      ? formik.values.calculationType === 'Percentage'
-                        ? 'The percentage is fixed; the amount follows the calculation base.'
-                        : 'The configured amount is fixed.'
-                      : 'The amount can vary for each staff.'}
                   </Typography>
 
                   <Typography

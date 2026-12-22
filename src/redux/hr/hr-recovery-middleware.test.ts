@@ -26,6 +26,25 @@ describe('HR mutation recovery observer', () => {
   });
   afterEach(() => window.removeEventListener(HR_RECOVERY_EVENT, receive));
 
+  it.each([
+    ['addEarningComponent', 400, false],
+    ['updateEarningComponent', 400, false],
+    ['addDeductionComponent', 400, true],
+    ['updateEarningComponent', 403, true],
+    ['addEarningComponent', 500, true],
+    ['saveSynthetic', 400, true],
+  ] as const)('routes %s earning name errors with status %i', (endpointName, status, global) => {
+    const pending = action('pending');
+    pending.meta.arg.endpointName = endpointName;
+    dispatch(pending);
+    dispatch({
+      ...pending,
+      type: 'api/executeMutation/rejected',
+      payload: { status, data: { errorCode: 'ShikshaMitra:EarningComponentNameAlreadyExists' } },
+    });
+    expect(receive).toHaveBeenCalledTimes(global ? 1 : 0);
+  });
+
   it('avoids a duplicate global message for the exact inline-owned salary preview request', () => {
     const pending = action('pending', 'owned');
     pending.meta.arg.endpointName = 'previewSalaryTemplate';

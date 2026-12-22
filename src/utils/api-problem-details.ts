@@ -17,7 +17,14 @@ export interface ParsedApiProblemDetail {
   errorCode?: string;
 }
 
+export const payrollComponentNameCodes = {
+  earning: 'ShikshaMitra:EarningComponentNameAlreadyExists',
+  deduction: 'ShikshaMitra:DeductionComponentNameAlreadyExists',
+} as const;
+
 const KNOWN_ERROR_MESSAGES: Record<string, string> = {
+  [payrollComponentNameCodes.earning]: 'An earning already uses this name. Enter a different earning name.',
+  [payrollComponentNameCodes.deduction]: 'A deduction already uses this name. Enter a different deduction name.',
   'TR:Route:020001': 'A route already uses this code. Enter a different route code.',
   'TR:Stop:010001': 'A stop already uses this name. Choose the existing stop or enter a different name.',
   'Admissions.InquiryDuplicateStudent':

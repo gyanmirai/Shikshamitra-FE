@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react';
 
+import { Provider } from 'react-redux';
+import { api } from 'src/redux/service';
+import { configureStore } from '@reduxjs/toolkit';
 import { it, vi, expect, afterEach } from 'vitest';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { EmployeeLeaveStatusType } from 'src/enums/employee-leave-status';
@@ -40,7 +43,15 @@ it.each([
     'Keep remarks to 2,000 characters or fewer.',
   ],
 ])('keeps invalid remarks in the %s dialog', async (name, type, value, message) => {
-  render(<ApproveRejectForm editData={{ type, id: '1' }} handleClose={vi.fn()} />);
+  const store = configureStore({
+    reducer: { [api.reducerPath]: api.reducer },
+    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(api.middleware),
+  });
+  render(
+    <Provider store={store}>
+      <ApproveRejectForm editData={{ type, id: '1' }} handleClose={vi.fn()} />
+    </Provider>
+  );
   const field = screen.getByRole('textbox');
   fireEvent.change(field, { target: { value } });
   fireEvent.click(screen.getByRole('button', { name }));

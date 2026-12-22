@@ -1,13 +1,16 @@
 import type { PfRuleOption } from 'src/redux/PF/PFApi';
-import type { AutocompleteInputChangeReason } from '@mui/material/Autocomplete';
 
-import { useState, useEffect } from 'react';
-import { Button, TextField, Autocomplete } from '@mui/material';
-import { useGetPFQuery, useGetPFRuleQuery } from 'src/redux/PF/PFApi';
+import dayjs from 'dayjs';
+import Button from '@mui/material/Button';
+import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
+import { useGetPFQuery, useGetPFRuleQuery, useLazyGetPFQuery } from 'src/redux/PF/PFApi';
 
 export function usePfRuleOptions(month: string, value: string, enabled: boolean) {
   const skip = !enabled || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month);
-  const catalogue = useGetPFQuery({ effectiveMonth: month }, { skip });
+  const catalogue = useGetPFQuery(
+    { effectiveMonth: month },
+    { skip, refetchOnMountOrArgChange: true, refetchOnFocus: true }
+  );
   const items: PfRuleOption[] = catalogue.currentData?.items ?? [];
   const option = items.find((item) => item.id === value);
   const selected = useGetPFRuleQuery(value, { skip: skip || !value || Boolean(option) });
@@ -24,6 +27,10 @@ export function usePfRuleOptions(month: string, value: string, enabled: boolean)
 
   return {
     items,
+    enabled: !skip,
+    catalogueLoading: catalogue.isFetching,
+    catalogueVersion: catalogue.fulfilledTimeStamp,
+    hasMore: catalogue.currentData?.totalPages > 1,
     rule,
     valid,
     pending: catalogue.isFetching || selected.isFetching,
@@ -63,92 +70,71 @@ export function PfRulePicker({
   disabled,
   validationError,
 }: Props) {
-  const [input, setInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [open, setOpen] = useState(false);
-  const term = input.trim();
-  useEffect(() => {
-    const timer = setTimeout(() => setSearch(term), 250);
-    return () => clearTimeout(timer);
-  }, [term]);
-  const results = useGetPFQuery(
-    { effectiveMonth: month, search },
-    {
-      skip: !open || !search || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month),
-    }
-  );
-  const choices: Pick<PfRuleOption, 'id' | 'name' | 'code'>[] = term
-    ? term === search
-      ? (results.currentData?.items ?? [])
-      : []
-    : options.items;
+  const [fetchRules] = useLazyGetPFQuery();
   const selection = options.rule ?? (value ? { id: value, name: 'Saved PF rule', code: '' } : null);
   const unavailable = Boolean(value && !options.valid && !options.pending);
-  const failed = options.failed || results.isError;
-  const handleInput = (_: unknown, next: string, reason: AutocompleteInputChangeReason) =>
-    setInput(reason === 'input' ? next : '');
+  const failed = options.failed || options.selectedFailed;
+  const firstDay = dayjs(`${month}-01`);
+  const eligibility = options.enabled
+    ? `Rules must be active on the first day of ${firstDay.format('MMMM YYYY')} with a positive staff or employer rate.`
+    : 'Choose a valid payroll month to see PF rules.';
+  const helper = failed ? (
+    <>
+      PF rule details could not be loaded.{' '}
+      <Button size="small" onClick={() => options.refresh().catch(() => undefined)}>
+        Retry
+      </Button>
+    </>
+  ) : (
+    <>
+      {validationError || (unavailable && 'This PF rule is unavailable. Choose an eligible rule.')}{' '}
+      {eligibility}
+    </>
+  );
 
   return (
-    <Autocomplete
+    <PaginatedSearchSelect<Pick<PfRuleOption, 'id' | 'name' | 'code'>>
+      key={`${month}-${options.catalogueVersion}-${options.enabled}`}
       id={id}
+      label={label}
+      name="pfRuleId"
       size="small"
+      required
       fullWidth
-      disabled={disabled}
+      minChars={1}
+      debounceMs={250}
+      clearSearchOnOpen
+      searchOnValueReset={false}
+      disabled={disabled || !options.enabled || options.catalogueLoading}
       value={selection}
-      options={choices}
+      placeholder="Search by name or code"
+      fetchOptions={async (query, page) => {
+        const search = query.trim();
+        if (!options.enabled || (!search && page === 1)) {
+          return { data: options.items, hasMore: options.hasMore };
+        }
+        const result = await fetchRules({ effectiveMonth: month, search, page }).unwrap();
+        return { data: result.items, hasMore: result.currentPage < result.totalPages };
+      }}
       filterOptions={(items) => items}
       isOptionEqualToValue={(option, selected) => option.id === selected.id}
       getOptionLabel={(option) => option.name}
-      renderOption={(props, option) => {
-        const { key, ...attributes } = props;
-        return (
-          <li key={key} {...attributes}>
-            {option.name}
-            {option.code ? ` · ${option.code}` : ''}
-          </li>
-        );
-      }}
-      loading={options.pending || Boolean(term && (term !== search || results.isFetching))}
-      noOptionsText={failed ? 'PF rules could not be loaded.' : 'No eligible PF rules found.'}
-      onOpen={() => setOpen(true)}
-      onClose={() => {
-        setOpen(false);
-        setInput('');
-      }}
-      onInputChange={handleInput}
-      onChange={(_, next) => onChange(next?.id ?? '')}
-      renderInput={(params) => (
-        <TextField
-          {...params}
-          label={label}
-          name="pfRuleId"
-          onBlur={onBlur}
-          error={Boolean(validationError || unavailable || failed)}
-          helperText={
-            validationError ||
-            (failed || options.selectedFailed ? (
-              <>
-                PF rule details could not be loaded.{' '}
-                <Button
-                  size="small"
-                  onClick={() => {
-                    const refresh = results.isError
-                      ? results.refetch().unwrap()
-                      : options.refresh();
-                    refresh.catch(() => undefined);
-                  }}
-                >
-                  Retry
-                </Button>
-              </>
-            ) : unavailable ? (
-              'This PF rule is unavailable for the selected month. Choose an eligible rule.'
-            ) : (
-              'Search eligible rules by name or code.'
-            ))
-          }
-        />
+      renderOption={({ key, ...attributes }, option) => (
+        <li key={key} {...attributes}>
+          {option.name}
+          {option.code ? ` · ${option.code}` : ''}
+        </li>
       )}
+      isLoading={options.pending}
+      noOptionsText={
+        options.failed
+          ? 'PF rules could not be loaded.'
+          : 'No eligible PF rules found. For a mid-month start, choose the following payroll month.'
+      }
+      onBlur={onBlur}
+      onChange={(_, next) => onChange(next?.id ?? '')}
+      error={Boolean(validationError || unavailable || failed)}
+      helperText={helper}
     />
   );
 }

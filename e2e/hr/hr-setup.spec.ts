@@ -6,6 +6,62 @@ test.describe.serial('HR setup wizard with disposable SQLite and real backend AP
     expect((await request.post('/fixture/reset')).ok()).toBe(true);
   });
 
+  for (const kind of ['earning', 'deduction']) {
+    test(`duplicate ${kind} names preserve the percentage draft and allow correction`, async ({
+      page,
+      request,
+    }) => {
+      const label = kind === 'earning' ? 'Earning' : 'Deduction';
+      const path = `/api/payroll/${kind}-components`;
+      const seed = async (type: string, name: string) => {
+        const response = await request.post(`/api/payroll/${type}-components`, {
+          data: {
+            [`${type}ComponentName`]: name,
+            [`${type}Type`]: 'FIXED',
+            calculationType: 'AMOUNT',
+            amount: 1000,
+            visibleInPayslip: true,
+          },
+        });
+        expect(response.status()).toBe(201);
+      };
+      await seed('earning', 'Basic Pay');
+      await seed(kind, 'Existing');
+      await page.goto(`/hr/payroll/setting/${kind}-component?scenario=${kind}-components&recovery=1`);
+      await page.getByRole('button', { name: `Add ${kind}`, exact: true }).click();
+      const form = page.getByRole('dialog', { name: `Add ${label} Component`, exact: true });
+      const name = form.getByLabel(`${label} Name *`, { exact: true });
+      await name.fill('  Existing  ');
+      await form.getByRole('combobox', { name: 'Calculation Type *', exact: true }).click();
+      await page.getByRole('option', { name: 'Percentage Based', exact: true }).click();
+      const base = form.getByRole('combobox', { name: 'Calculation base *', exact: true });
+      await base.click();
+      await page.getByRole('option', { name: 'Basic Pay', exact: true }).click();
+      const percentage = form.getByRole('spinbutton', { name: /^Percentage/ });
+      await percentage.fill('20');
+      const save = form.getByRole('button', { name: 'Submit', exact: true });
+      const rejected = page.waitForResponse(
+        (response) => response.url().endsWith(path) && response.request().method() === 'POST'
+      );
+      await save.click();
+      const response = await rejected;
+      expect(response.status()).toBe(400);
+      expect(await response.json()).toMatchObject({
+        errorCode: `ShikshaMitra:${label}ComponentNameAlreadyExists`,
+      });
+      await expect(name).toHaveAccessibleDescription(/already uses this name/i);
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+      await expect(name).toBeFocused();
+      await expect(page.getByRole('dialog')).toHaveCount(1);
+      await expect(base).toHaveValue('Basic Pay');
+      await expect(percentage).toHaveValue('20');
+      await name.fill('Revised');
+      await save.click();
+      await expect(form).toHaveCount(0);
+      await expect(page.getByText('Revised', { exact: true })).toBeVisible();
+    });
+  }
+
   test('lists missing PF coverage as required salary setup', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Check HR setup', exact: true }).click();

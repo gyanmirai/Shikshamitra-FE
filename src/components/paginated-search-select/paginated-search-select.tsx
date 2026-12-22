@@ -143,9 +143,11 @@ export function PaginatedSearchSelect<
   return (
     <Autocomplete
       open={open}
-      onOpen={() => {
-        if (clearSearchOnOpen) handleInputChange('', '');
-        else if (searchError) retry();
+      onOpen={(event) => {
+        // Typing into a focused, closed picker already supplied the new search.
+        if (clearSearchOnOpen && (searchOnValueReset || event.type !== 'change')) {
+          handleInputChange('', '');
+        } else if (searchError) retry();
         setOpen(true);
       }}
       onClose={() => {

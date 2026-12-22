@@ -3,7 +3,7 @@ module: hr
 domain: reference
 content_type: Reference
 status: active
-updated_on: 2026-12-17
+updated_on: 2026-12-22
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -12,6 +12,10 @@ audience: humans-and-agents
 
 ## Handling failed or late responses
 
+- The earning and deduction editors handle matching duplicate-name errors on the Name field.
+  The field receives focus and the current calculation stays in the form.
+  A failed rename closes the impact dialog so the corrected name gets a fresh preview.
+  The [HR setup browser tests](../../../e2e/hr/hr-setup.spec.ts) exercise the editors with the disposable backend.
 - Staff step saves show a dismissible error inside the form so the footer stays usable.
   Check the directory before retrying an unconfirmed creation.
 - A late document save can close only the editor that submitted it.

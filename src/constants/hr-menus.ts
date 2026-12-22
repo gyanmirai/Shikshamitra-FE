@@ -137,7 +137,6 @@ export const hrPermissions = {
     payroll: `${defaultHrPermissionName}Policies.Payroll`,
     attendance: `${defaultHrPermissionName}Policies.Attendance`,
     assignments: `${defaultHrPermissionName}Policies.PolicyAssignment`,
-    holiday: `${defaultHrPermissionName}Policies.Holiday`,
     effectivePreview: `${defaultHrPermissionName}Policies.PolicyImpact`,
   },
   policyActions: hrPolicyActionPermissions,
