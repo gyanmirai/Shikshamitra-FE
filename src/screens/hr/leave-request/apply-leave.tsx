@@ -45,7 +45,7 @@ import {
 } from './leave-status.utils';
 import {
   parseApiProblemDetail,
-  LEAVE_EMPLOYEE_NOT_FOUND,
+  selfLeaveAccessMessage,
   APPLY_LEAVE_ROW_ACTION_LABELS,
   formatLeaveCalendarDateForDisplay,
 } from './leave-request.utils';
@@ -127,7 +127,7 @@ const ApplyLeave = ({
 
       setLeaveRequests([]);
       setIsLeaveRequestsLoading(true);
-      setSelfLeaveAccessError(null);
+      setTotalCount(0);
 
       try {
         const response = await (isSelfMode ? triggerMyLeaveRequests : triggerLeaveRequests)(
@@ -135,6 +135,7 @@ const ApplyLeave = ({
           false
         ).unwrap();
         if (!isActive) return;
+        setSelfLeaveAccessError(null);
         setLeaveRequests(response?.items || []);
         setTotalCount(response?.totalCount || 0);
         setTableError(undefined);
@@ -142,10 +143,9 @@ const ApplyLeave = ({
         if (!isActive) return;
         setTableError(e);
         const parsedError = parseApiProblemDetail(e);
-        if (isSelfMode && parsedError.errorCode === LEAVE_EMPLOYEE_NOT_FOUND) {
-          setSelfLeaveAccessError(
-            'Your user is not linked to an employee profile. Contact admin/HR.'
-          );
+        const denial = isSelfMode && selfLeaveAccessMessage(e);
+        if (denial) {
+          setSelfLeaveAccessError(denial);
           setLeaveRequests([]);
           return;
         }
@@ -510,6 +510,7 @@ const ApplyLeave = ({
                     color="inherit"
                     size="small"
                     startIcon={<Add />}
+                    disabled={!currentYear?.id || (isSelfMode && baseIsLeaveRequestsLoading)}
                     onClick={addLeaveRequestDialog.onTrue}
                   >
                     Apply Leave
@@ -556,7 +557,7 @@ const ApplyLeave = ({
       )}
 
       <ConfirmDialog
-        open={cancelConfirmation.value}
+        open={!selfLeaveAccessError && cancelConfirmation.value}
         onClose={() => {
           setEditData(null);
           cancelConfirmation.onFalse();
@@ -599,7 +600,7 @@ const ApplyLeave = ({
       )}
 
       <CustomDialog
-        open={addLeaveRequestDialog?.value}
+        open={!selfLeaveAccessError && addLeaveRequestDialog.value}
         hasForm={false}
         maxWidth="sm"
         handleClose={() => {
@@ -613,7 +614,7 @@ const ApplyLeave = ({
             : 'Create a leave request by entering all required fields.'
         }
       >
-        {addLeaveRequestDialog?.value &&
+        {!selfLeaveAccessError && addLeaveRequestDialog.value &&
           (editData ? (
             <LeaveRequestForm
               editData={editData}

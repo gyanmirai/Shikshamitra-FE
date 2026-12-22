@@ -18,6 +18,7 @@ import { Box, Chip, Alert, Stack, Tooltip, Typography } from '@mui/material';
 import { useGetLeaveRequestsQuery, useGetMyLeaveRequestsQuery } from 'src/redux/hr/leaveApi';
 
 import { useLeaveOverview } from '../leave-request/use-leave-overview';
+import { selfLeaveAccessMessage } from '../leave-request/leave-request.utils';
 import { getLeaveStatusColor, getLeaveStatusLabel } from '../leave-request/leave-status.utils';
 import { formatLeaveDays, type LeaveBucketBreakdown } from '../leave-request/leave-overview.utils';
 
@@ -156,7 +157,7 @@ const LeaveBalance = ({
     enabled: !overviewState,
   });
   const leaveOverviewState = overviewState ?? internalOverviewState;
-  const { overview, isLoadingBalance, selfAccessError } = leaveOverviewState;
+  const { overview, isLoadingBalance } = leaveOverviewState;
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const actor = useSelector((state: RootState) => state.auth.employee);
   const scopedEmployeeId = employeeId || actor?.id;
@@ -172,7 +173,7 @@ const LeaveBalance = ({
   }, [currentYear?.id, scopedEmployeeId, mode]);
   const historyQuery = {
     academicYearId: currentYear?.id,
-    employeeId: scopedEmployeeId,
+    ...(isSelfMode ? {} : { employeeId: scopedEmployeeId }),
     ...historyPage,
   };
   const hrHistory = useGetLeaveRequestsQuery(historyQuery, {
@@ -192,7 +193,10 @@ const LeaveBalance = ({
     },
     isSelfMode ? selfHistory : hrHistory
   );
-  const historyData = historyResult.currentData;
+  const selfAccessError = isSelfMode
+    ? leaveOverviewState.selfAccessError ?? selfLeaveAccessMessage(selfHistory.error, historyResult.error)
+    : null;
+  const historyData = selfAccessError ? undefined : historyResult.currentData;
   const isLoadingHistory = historyResult.isFetching;
   const exportHistory = useHrTableExport(
     isSelfMode ? 'hr-self-leave-history' : 'hr-leave-requests',
@@ -327,7 +331,7 @@ const LeaveBalance = ({
           }}
         >
           <Alert severity="warning">
-            Your user is not linked to an employee profile. Contact admin/HR.
+            {selfAccessError}
           </Alert>
         </Box>
       )}

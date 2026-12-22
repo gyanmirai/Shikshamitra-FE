@@ -10,7 +10,7 @@ import {
   useGetSelfLeaveBalanceQuery,
 } from 'src/redux/hr/leaveApi';
 
-import { parseApiProblemDetail, LEAVE_EMPLOYEE_NOT_FOUND } from './leave-request.utils';
+import { selfLeaveAccessMessage } from './leave-request.utils';
 import { buildLeaveOverview, shouldFetchHrEmployeeLeaveOverview } from './leave-overview.utils';
 
 export type LeaveOverviewMode = 'hr' | 'self';
@@ -105,21 +105,18 @@ export function useLeaveOverview({
     ? isHistoryLoadingForSelf || isHistoryFetchingForSelf
     : isHistoryLoadingForHr || isHistoryFetchingForHr;
   const selfAccessError =
-    isSelfMode &&
-    [balanceErrorForSelf, historyErrorForSelf].some(
-      (queryError) => parseApiProblemDetail(queryError).errorCode === LEAVE_EMPLOYEE_NOT_FOUND
-    );
+    enabled && isSelfMode ? selfLeaveAccessMessage(balanceErrorForSelf, historyErrorForSelf) : null;
 
   const overview = useMemo(
-    () => buildLeaveOverview(balanceData, historyData),
-    [balanceData, historyData]
+    () => selfAccessError ? buildLeaveOverview(undefined, undefined) : buildLeaveOverview(balanceData, historyData),
+    [selfAccessError, balanceData, historyData]
   );
 
   return {
-    balanceData,
+    balanceData: selfAccessError ? undefined : balanceData,
     balanceError: isSelfMode ? balanceErrorForSelf : balanceErrorForHr,
     refetchBalance: isSelfMode ? refetchBalanceForSelf : refetchBalanceForHr,
-    historyData,
+    historyData: selfAccessError ? undefined : historyData,
     overview,
     isLoadingBalance,
     isLoadingHistory,

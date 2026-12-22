@@ -226,7 +226,7 @@ const LeaveCenter = ({ context, initialTab = 'balance' }: LeaveCenterProps) => {
 
       {leaveOverviewState.selfAccessError && (
         <Alert severity="warning">
-          Your user is not linked to an employee profile. Contact admin/HR.
+          {leaveOverviewState.selfAccessError}
         </Alert>
       )}
 
