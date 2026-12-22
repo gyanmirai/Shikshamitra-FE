@@ -6,446 +6,34 @@ import { useRouter } from 'src/routes/hooks';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { hrPaths } from 'src/constants/hr-menus';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { useLazyGetEmployeeQuery } from 'src/redux/hr/employeeApi';
-import { EmployeeStatusType } from 'src/enums/employee-status-type';
-import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
 import {
   Box,
-  Chip,
   Alert,
-  Paper,
   Stack,
   Button,
   Switch,
   Dialog,
   Divider,
   MenuItem,
-  TableRow,
-  TableCell,
   TextField,
   Typography,
   DialogTitle,
-  Autocomplete,
   DialogContent,
   DialogActions,
   FormControlLabel,
 } from '@mui/material';
 
 import { PolicySetupAlert } from './PolicySetupAlert';
-import {
-  toLabel,
-  formatRange,
-  optionLabel,
-  formatNumber,
-  getErrorMessage,
-} from '../hr-policy-workspace-utils';
-import {
-  DrawerField,
-  DrawerHeader,
-  SectionTable,
-  DrawerFormGrid,
-  DrawerSelectField,
-} from './HRPolicySharedUI';
+import { formatRange } from '../hr-policy-workspace-utils';
+import { AssignmentPreviewPanel } from './AssignmentPreviewPanel';
+import { AssignmentTargetPicker } from './AssignmentTargetPicker';
+import { getAssignmentLeavePolicyName } from '../leave-policy-workspace-utils';
+import { DrawerField, DrawerHeader, DrawerFormGrid, DrawerSelectField } from './HRPolicySharedUI';
 
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
 import type { PolicyAssignmentTargetType } from '../types/hr-policy-workspace.types';
 
-function getLeavePolicyName(item: any): string {
-  return item?.policyTitle || item?.name || item?.title || item?.id || '-';
-}
-
-
-type AssignmentPreviewContext = Pick<HRPolicyWorkspaceContext,
-  | 'assignmentForm'
-  | 'assignmentPreview'
-  | 'assignmentPreviewLoading'
-  | 'assignmentPreviewError'
-  | 'assignmentResolutionPreview'
-  | 'assignmentResolutionLoading'
-  | 'assignmentResolutionError'
-  | 'assignmentSampleEmployeeId'
-  | 'setAssignmentSampleEmployeeId'
-  | 'employeeOptions'
-  | 'payroll'
-  | 'attendance'
-  | 'leavePolicies'
-  | 'canPreviewImpact'
->;
-
-export function AssignmentPreviewPanel({ ctx }: { ctx: AssignmentPreviewContext }) {
-  const {
-    assignmentForm,
-    assignmentPreview: legacyPreview,
-    assignmentPreviewLoading: legacyPreviewLoading,
-    assignmentPreviewError: legacyPreviewError,
-    assignmentResolutionPreview,
-    assignmentResolutionLoading,
-    assignmentResolutionError,
-    assignmentSampleEmployeeId,
-    setAssignmentSampleEmployeeId,
-    employeeOptions = [],
-    payroll = [],
-    attendance = [],
-    leavePolicies = [],
-  } = ctx;
-  const sampleId = React.useId();
-  const usesSample = assignmentForm.targetType === 'group' && Boolean(assignmentSampleEmployeeId);
-  const resolvedCurrent = !assignmentResolutionLoading && !assignmentResolutionError
-    ? assignmentResolutionPreview?.current : undefined;
-  const assignmentPreview = resolvedCurrent || (usesSample ? undefined : legacyPreview);
-  const assignmentPreviewLoading = !resolvedCurrent &&
-    (assignmentResolutionLoading || (!usesSample && legacyPreviewLoading));
-  const assignmentPreviewError = !resolvedCurrent &&
-    (assignmentResolutionError || (!usesSample && legacyPreviewError));
-  const proposed =
-    !assignmentResolutionLoading &&
-    !assignmentResolutionError &&
-    assignmentResolutionPreview?.isComplete
-      ? assignmentResolutionPreview.proposed
-      : null;
-
-  return (
-    <Paper
-      variant="outlined"
-      sx={{
-        width: '100%',
-        p: 2,
-        borderRadius: 1,
-        bgcolor: (theme) => (theme.vars || theme).palette.background.neutral,
-      }}
-    >
-      <Stack spacing={1.5}>
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-          <Typography variant="subtitle2" fontWeight={700}>
-            Assignment Preview
-          </Typography>
-          {assignmentPreviewLoading ? <Chip size="small" label="Resolving..." /> : null}
-        </Stack>
-        {assignmentPreviewError ? (
-          <Alert severity="warning">
-            {getErrorMessage(assignmentPreviewError, 'Could not resolve this assignment preview.')}
-          </Alert>
-        ) : null}
-        <Box>
-          <Typography variant="caption" color="text.secondary">
-            This assignment applies to
-          </Typography>
-          <Typography variant="body2" fontWeight={700}>
-            {assignmentForm.targetDisplayName || assignmentForm.targetKey || '-'}
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            {toLabel(assignmentForm.targetType)} -{' '}
-            {formatRange(assignmentForm.effectiveFrom, assignmentForm.effectiveTo)}
-          </Typography>
-        </Box>
-        <Typography variant="subtitle2">After this assignment (proposal)</Typography>
-        {assignmentForm.targetType === 'group' && ctx.canPreviewImpact ? (
-          <DrawerField
-            label="Sample staff"
-            inputId={sampleId}
-            helperText="Select staff to include their other groups and staff override. Without a sample, this preview covers only the selected group."
-          >
-            <Autocomplete
-              id={sampleId}
-              options={employeeOptions}
-              value={employeeOptions.find((item) => item.id === assignmentSampleEmployeeId) || null}
-              getOptionLabel={optionLabel}
-              isOptionEqualToValue={(option, value) => option.id === value.id}
-              onChange={(_, value) => setAssignmentSampleEmployeeId(value?.id || '')}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  size="small"
-                  placeholder="Select sample staff"
-                  inputProps={{
-                    ...params.inputProps,
-                    'aria-labelledby': `${sampleId}-label`,
-                    'aria-describedby': `${sampleId}-description`,
-                  }}
-                />
-              )}
-            />
-          </DrawerField>
-        ) : null}
-        {assignmentResolutionLoading ? (
-          <Typography role="status">Resolving proposed policies...</Typography>
-        ) : assignmentResolutionError ? (
-          <Alert severity="warning">
-            Proposed policies unavailable.{' '}
-            {getErrorMessage(assignmentResolutionError, 'Refresh and try again.')}
-          </Alert>
-        ) : proposed ? (
-          <Box>
-            <Typography>Payroll: {proposed.payrollPolicy?.name || 'Unknown'}</Typography>
-            <Typography>Attendance: {proposed.attendancePolicy?.name || 'Unknown'}</Typography>
-            <Typography>
-              Leave: {proposed.leavePolicy ? getLeavePolicyName(proposed.leavePolicy) : 'Unknown'}
-            </Typography>
-            <Typography>
-              Source: {toLabel(proposed.policySource)} —{' '}
-              {proposed.matchedTargetDisplayName ||
-                proposed.matchedTargetKey ||
-                'Default policy fallback'}
-              {proposed.matchedPriority != null ? ` — Priority ${proposed.matchedPriority}` : ''}
-            </Typography>
-            <Typography variant="caption">
-              {assignmentResolutionPreview?.scope === 'selected_group_only'
-                ? 'Selected group only; individual staff and other matching groups may override this result.'
-                : 'Selected staff, including matching groups and staff precedence.'}
-            </Typography>
-          </Box>
-        ) : (
-          <Typography>
-            {assignmentResolutionPreview?.unavailableReason || 'Proposed policies not resolved.'}
-          </Typography>
-        )}
-        <Typography variant="subtitle2">Selected assignment values</Typography>
-        <Typography variant="body2" color="text.secondary">
-          Selected {toLabel(assignmentForm.targetType)} assignment, priority{' '}
-          {assignmentForm.priority || '0'}. Use Preview impact to review conflicts and write safety.
-        </Typography>
-        <Stack direction="row" spacing={1} flexWrap="wrap">
-          <Chip
-            size="small"
-            label={`Payroll: ${
-              payroll.find((item) => item.id === assignmentForm.payrollPolicyId)?.name || '-'
-            }`}
-            color="primary"
-            variant="outlined"
-          />
-          <Chip
-            size="small"
-            label={`Attendance: ${
-              attendance.find((item) => item.id === assignmentForm.attendancePolicyId)?.name || '-'
-            }`}
-            color="success"
-            variant="outlined"
-          />
-          <Chip
-            size="small"
-            label={`Leave: ${
-              getLeavePolicyName(
-                leavePolicies.find((item: any) => item.id === assignmentForm.leavePolicyId)
-              ) || '-'
-            }`}
-            color="info"
-            variant="outlined"
-          />
-        </Stack>
-        <Box>
-          <Typography variant="caption" color="text.secondary">
-            Currently effective on {assignmentForm.effectiveFrom || 'selected date'}
-          </Typography>
-          {assignmentPreviewLoading ? (
-            <Typography variant="body2">Resolving current policies...</Typography>
-          ) : assignmentPreviewError ? (
-            <Typography variant="body2">Current policies unavailable.</Typography>
-          ) : !assignmentPreview ? (
-            <Typography variant="body2">Current policies not resolved.</Typography>
-          ) : (
-            <>
-              <Typography variant="body2">
-                Payroll: {assignmentPreview.payrollPolicy?.name || 'Unknown'}
-              </Typography>
-              <Typography variant="body2">
-                Attendance: {assignmentPreview.attendancePolicy?.name || 'Unknown'}
-              </Typography>
-              <Typography variant="body2">
-                Leave:{' '}
-                {assignmentPreview.leavePolicy
-                  ? getLeavePolicyName(assignmentPreview.leavePolicy)
-                  : 'Unknown'}
-              </Typography>
-              <Typography variant="body2" fontWeight={700}>
-                {assignmentPreview?.policySource
-                  ? `${toLabel(assignmentPreview.policySource)} scope`
-                  : 'Unknown source'}
-                {assignmentPreview?.matchedPriority != null
-                  ? ` - Priority ${assignmentPreview.matchedPriority}`
-                  : ''}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                {assignmentPreview?.matchedTargetDisplayName ||
-                  assignmentPreview?.matchedTargetKey ||
-                  'Default policy fallback'}
-              </Typography>
-            </>
-          )}
-        </Box>
-        {!assignmentPreviewLoading &&
-        !assignmentPreviewError &&
-        assignmentPreview?.resolutionSteps?.length ? (
-          <Box>
-            <SectionTable
-              tableId="hr-assignment-resolution"
-              tableTitle="Assignment resolution"
-              columns={['Scope', 'Target', 'Status', 'Reason', 'Priority']}
-              columnDefinitions={[{}, {}, {}, {}, { filterType: 'number' }]}
-            >
-              {assignmentPreview.resolutionSteps.map((step, index) => (
-                <TableRow key={`${step.source}-${step.targetKey || index}`} hover>
-                  <TableCell>{toLabel(step.targetType || step.source)}</TableCell>
-                  <TableCell>{step.targetDisplayName || step.targetKey || '-'}</TableCell>
-                  <TableCell>
-                    <Chip
-                      size="small"
-                      label={toLabel(step.status)}
-                      color={step.status === 'matched' ? 'success' : 'default'}
-                      variant="outlined"
-                    />
-                  </TableCell>
-                  <TableCell>{toLabel(step.skipReason)}</TableCell>
-                  <TableCell>{step.priority ?? '-'}</TableCell>
-                </TableRow>
-              ))}
-            </SectionTable>
-          </Box>
-        ) : null}
-        <Divider />
-        <Typography variant="caption" color="text.secondary">
-          Precedence: Staff &gt; Group &gt; Default
-        </Typography>
-        <Typography variant="caption" color="text.secondary">
-          Priority applies within the same scope: higher numbers win, then the later effective start
-          date. A staff assignment takes precedence over group assignments regardless of their
-          priority.
-        </Typography>
-      </Stack>
-    </Paper>
-  );
-}
-
-
-function AssignmentTargetPicker({
-  ctx,
-  disabled = false,
-}: {
-  ctx: HRPolicyWorkspaceContext;
-  disabled?: boolean;
-}) {
-  const { assignmentForm, setAssignmentForm, employeeOptions, groupOptions } = ctx;
-  const targetId = React.useId();
-
-  const [getEmployees] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useLazyGetEmployeeQuery,
-  });
-
-  const setTarget = (key: string, displayName?: string) => {
-    setAssignmentForm((current) => ({
-      ...current,
-      targetKey: key,
-      targetDisplayName: displayName || '',
-    }));
-  };
-
-  const selectedEmployee = React.useMemo(() => {
-    if (!assignmentForm.targetKey) return null;
-    const found = employeeOptions.find((item) => item.id === assignmentForm.targetKey);
-    if (found) return found;
-    return {
-      id: assignmentForm.targetKey,
-      name: assignmentForm.targetDisplayName || assignmentForm.targetKey,
-      label: assignmentForm.targetDisplayName || assignmentForm.targetKey,
-    };
-  }, [employeeOptions, assignmentForm.targetKey, assignmentForm.targetDisplayName]);
-
-  if (assignmentForm.targetType === 'employee') {
-    return (
-      <DrawerField label="Staff *" inputId={targetId}>
-        <PaginatedSearchSelect
-          id={targetId}
-          inputAriaLabelledBy={`${targetId}-label`}
-          label=""
-          placeholder="Search staff..."
-          fetchOptions={async (query, page) => {
-            if (page > 1) return { data: [], hasMore: false };
-            try {
-              const res = await getEmployees({
-                page: 1,
-                pageSize: 500,
-                search: query,
-                status: EmployeeStatusType.Active,
-              }).unwrap();
-              const items = (Array.isArray(res) ? res : res?.items || []).map((item: any) => ({
-                id: item.id,
-                name: item.fullName || item.name || '',
-                label: item.fullName || item.name || '',
-              }));
-              if (items.length > 0) {
-                return { data: items, hasMore: false };
-              }
-            } catch {
-              // Fall back to the loaded staff options.
-            }
-            const q = query.trim().toLowerCase();
-            const fallback = employeeOptions.filter(
-              (item) => !q || optionLabel(item).toLowerCase().includes(q)
-            );
-            return { data: fallback, hasMore: false };
-          }}
-          value={selectedEmployee}
-          isOptionEqualToValue={(option: any, value: any) => option.id === value.id}
-          getOptionLabel={(option: any) => optionLabel(option)}
-          renderOption={(props: any, option: any) => {
-            const { key, ...optionProps } = props;
-            return (
-              <li key={key || option.id} {...optionProps}>
-                {optionLabel(option)}
-              </li>
-            );
-          }}
-          minChars={0}
-          onChange={(_, value: any) => {
-            setTarget(value?.id || '', optionLabel(value));
-          }}
-          debounceMs={400}
-          disabled={disabled}
-          size="small"
-        />
-      </DrawerField>
-    );
-  }
-
-  return (
-    <DrawerField label="Group *" inputId={targetId}>
-      <Autocomplete
-        id={targetId}
-        key="group-target-autocomplete"
-        options={groupOptions}
-        getOptionLabel={optionLabel}
-        isOptionEqualToValue={(option, value) => option.id === value.id}
-        value={groupOptions.find((item) => item.id === assignmentForm.targetKey) || null}
-        onChange={(_, value) => setTarget(value?.id || '', optionLabel(value))}
-        disabled={disabled}
-        renderOption={(props, option) => {
-          const { key, ...optionProps } = props;
-          return (
-            <Box component="li" key={key || option.id} {...optionProps}>
-              <Stack spacing={0} sx={{ minWidth: 0 }}>
-                <Typography variant="body2">{optionLabel(option)}</Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {formatNumber(option.employeeCount ?? option.memberCount ?? 0)} members
-                </Typography>
-              </Stack>
-            </Box>
-          );
-        }}
-        renderInput={(params) => (
-          <TextField
-            {...params}
-            size="small"
-            placeholder="Select group..."
-            inputProps={{ ...params.inputProps, 'aria-labelledby': `${targetId}-label` }}
-          />
-        )}
-      />
-    </DrawerField>
-  );
-}
-
-
+export { AssignmentPreviewPanel };
 export function AssignmentPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
   const {
     drawer,
@@ -592,7 +180,7 @@ export function AssignmentPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
             >
               {activeLeavePolicies.map((item: any) => (
                 <MenuItem key={item.id} value={item.id}>
-                  {getLeavePolicyName(item)}
+                  {getAssignmentLeavePolicyName(item)}
                 </MenuItem>
               ))}
             </DrawerSelectField>
@@ -611,7 +199,7 @@ export function AssignmentPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
                       effectiveFrom: val?.format('YYYY-MM-DD') || '',
                     }));
                   }}
-            format="DD-MM-YYYY"
+                  format="DD-MM-YYYY"
                   slotProps={{
                     textField: {
                       id: fromId,
@@ -643,7 +231,7 @@ export function AssignmentPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
                       effectiveTo: val?.format('YYYY-MM-DD') || '',
                     }));
                   }}
-            format="DD-MM-YYYY"
+                  format="DD-MM-YYYY"
                   slotProps={{
                     textField: {
                       id: toId,

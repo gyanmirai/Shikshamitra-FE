@@ -1,30 +1,22 @@
 import { useFormik } from 'formik';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
-import { motion, AnimatePresence } from 'framer-motion';
+import { Box, Card, Grid, Button } from '@mui/material';
 import { shikshaMitraToast } from 'src/components/toast';
-import { DatePicker } from '@mui/x-date-pickers/DatePicker';
-import ShakingTextField from 'src/components/shaking-text-field';
+import React, { useMemo, useState, useCallback } from 'react';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { useCustomSearchParams } from 'src/hooks/use-search-param';
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { Box, Card, Grid, Alert, Button, TextField } from '@mui/material';
 import {
-  useGetBankDetailsQuery,
   useUpdateEmployeeMutation,
-  useGetWorkExperienceQuery,
-  useGetBasicInformationQuery,
-  useGetFamilyInformationQuery,
-  useGetAdditionalInformationQuery,
   useUpdateFamilyInformationMutation,
   useUpdateExperienceInformationMutation,
   useUpdateAdditionalInformationMutation,
-  useGetReportingManagerByEmployeeIdQuery,
   useUpdateReportingManagerByEmployeeIdMutation,
 } from 'src/redux/hr/employeeApi';
 
 import { infoValidations } from './employee-form-validation';
 import { FamilyFields } from './employee-form-fields/FamilyFields';
+import { ViewInformationScreen } from './employee-information-view';
 import { PayrollFields } from './employee-form-fields/PayrollFields';
 import { buildWorkExperiencePayload } from './work-experience-payload';
 import EmployeeAccountEmailAction from './employee-account-email-action';
@@ -33,7 +25,10 @@ import { WorkExperienceFields } from './employee-form-fields/WorkExperienceField
 import { AssignReportingManager } from './employee-form-fields/AssignReportingManager';
 import { AdditionalDetailsFields } from './employee-form-fields/AdditionalDetailsFields';
 import { AcademicPermissionFields } from './employee-form-fields/AcademicPermissionFields';
-import { buildFamilyInfoRequest, buildProfilePersonalInfoUpdatePayload } from './personal-info-update-payload';
+import {
+  buildFamilyInfoRequest,
+  buildProfilePersonalInfoUpdatePayload,
+} from './personal-info-update-payload';
 import {
   payrollInitialValues,
   workExperienceInitialValues,
@@ -42,38 +37,6 @@ import {
   personalInformationInitialValues,
   assignReportingManagerInitialValues,
 } from './employee-form';
-import {
-  PayrollSkeleton,
-  WorkExperienceSkeleton,
-  ReportingManagerSkeleton,
-  FamilyInformationSkeleton,
-  AdditionalDetailsSkeleton,
-  AcademicPermissionSkeleton,
-  PersonalInformationSkeleton,
-} from './employee-form-skeleton';
-
-import type { FieldsType } from './employee-form-fields/types';
-
-const TabSkeleton = ({ activeTabIndex }: { activeTabIndex: number }) => {
-  switch (activeTabIndex) {
-    case 0:
-      return <PersonalInformationSkeleton />;
-    case 1:
-      return <FamilyInformationSkeleton />;
-    case 2:
-      return <AdditionalDetailsSkeleton />;
-    case 3:
-      return <WorkExperienceSkeleton />;
-    case 4:
-      return <PayrollSkeleton />;
-    case 5:
-      return <ReportingManagerSkeleton />;
-    case 6:
-      return <AcademicPermissionSkeleton />;
-    default:
-      return null;
-  }
-};
 
 const fields = [
   InformationFields,
@@ -209,7 +172,9 @@ const EmployeeInformationForm = ({ editData }: { editData: any }) => {
 
   const handleFamilyInformation = useCallback(
     async (values: any, formik: any, id?: any) => {
-      const res = await updateFamilyInfo(buildFamilyInfoRequest(values, values.employeeId || id)).unwrap();
+      const res = await updateFamilyInfo(
+        buildFamilyInfoRequest(values, values.employeeId || id)
+      ).unwrap();
       return res;
     },
     [updateFamilyInfo]
@@ -382,9 +347,9 @@ const EmployeeInformationForm = ({ editData }: { editData: any }) => {
           <Card sx={{ p: 1, flexGrow: 1, height: '100%', overflow: 'hidden' }}>
             <Scrollbar sx={{ height: '100%' }}>
               <Box sx={{ p: 2 }}>
-                {activeTabIndex === 0 && !isEdit && editData?.id &&
+                {activeTabIndex === 0 && !isEdit && editData?.id && (
                   <EmployeeAccountEmailAction employeeId={editData.id} />
-                }
+                )}
                 <form onSubmit={formik.handleSubmit} aria-busy={formik.isSubmitting} inert={formik.isSubmitting}>
                   <ViewInformationScreen
                     isBackClick={isBackClick}
@@ -409,214 +374,3 @@ const EmployeeInformationForm = ({ editData }: { editData: any }) => {
 export default function EmployeeInformation({ editData }: { editData: any }) {
   return <EmployeeInformationForm key={editData?.id} editData={editData} />;
 }
-
-const ViewInformationScreen = ({
-  isBackClick,
-  activeTabIndex,
-  allFields,
-  saveFamily,
-  formik,
-  editData,
-  isEdit,
-  setIsEdit,
-}: any) => {
-  const initializedStepsRef = React.useRef<Record<number, boolean>>({});
-  const basicDetailsQuery = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetBasicInformationQuery,
-    params: editData?.id,
-    options: {
-      skip: !(editData?.id && activeTabIndex === 0),
-    },
-  });
-
-  const familyDetailsQuery = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetFamilyInformationQuery,
-    params: editData?.id,
-    options: {
-      skip: !(editData?.id && activeTabIndex === 1),
-    },
-  });
-  const additionalDetailsQuery = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetAdditionalInformationQuery,
-    params: editData?.id,
-    options: {
-      skip: !(editData?.id && activeTabIndex === 2),
-    },
-  });
-  const workExperienceQuery = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetWorkExperienceQuery,
-    params: editData?.id,
-    options: {
-      skip: !(editData?.id && activeTabIndex === 3),
-    },
-  });
-  const bankDetailsQuery = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetBankDetailsQuery,
-    params: editData?.id,
-    options: {
-      skip: !(editData?.id && activeTabIndex === 4),
-    },
-  });
-
-  const reportingManagerDetailsQuery =
-    useQueryAndMutation({
-      type: 'query',
-      currentQueryAndMutation: useGetReportingManagerByEmployeeIdQuery,
-      params: editData?.id,
-      options: {
-        skip: !(editData?.id && activeTabIndex === 5),
-      },
-    });
-
-  const request = [
-    basicDetailsQuery,
-    familyDetailsQuery,
-    additionalDetailsQuery,
-    workExperienceQuery,
-    bankDetailsQuery,
-    reportingManagerDetailsQuery,
-  ][activeTabIndex];
-  const { currentData, isError, isFetching, isLoading } = request;
-  const waitingForRead = isLoading || (isFetching && !initializedStepsRef.current[activeTabIndex]);
-
-  useEffect(() => {
-    if (initializedStepsRef.current[activeTabIndex] || waitingForRead || isError || currentData == null) return;
-    const values = [
-      personalInformationInitialValues,
-      familyInformationInitialValues,
-      additionalDetailsInitialValues,
-      workExperienceInitialValues,
-      payrollInitialValues,
-      assignReportingManagerInitialValues,
-    ][activeTabIndex](currentData);
-
-    // Establish the cancel baseline only once, before the first edit. Background
-    // invalidations must not overwrite a draft while its owner is editing.
-    initializedStepsRef.current[activeTabIndex] = true;
-    formik.resetForm({ values: { ...formik.initialValues, ...values } });
-  }, [activeTabIndex, currentData, isError, waitingForRead, formik]);
-
-  if (isError) {
-    return (
-      <Alert severity="error" action={<Button color="inherit" onClick={() => request.refetch()}>Retry</Button>}>
-        Could not load staff details. Try again.
-      </Alert>
-    );
-  }
-
-  return (
-    <AnimatePresence mode="wait">
-      <motion.div
-        key={activeTabIndex}
-        initial={{ opacity: 0, x: 20 }}
-        animate={{ opacity: 1, x: 0 }}
-        exit={{ opacity: 0, x: -20 }}
-        transition={{ duration: 0.25 }}
-        style={{ height: '100%' }}
-      >
-        <Box sx={{ height: '100%' }}>
-          {waitingForRead ? (
-            <TabSkeleton activeTabIndex={activeTabIndex} />
-          ) : (
-            <Grid container spacing={2}>
-              {' '}
-              {allFields[activeTabIndex]?.map((field: FieldsType, index: number) => (
-                <Grid
-                  size={{
-                    xs: [1, 2, 3].includes(activeTabIndex) ? 12 : 4,
-                    md: [1, 2, 3].includes(activeTabIndex) ? 12 : 4,
-                  }}
-                  key={field.name}
-                  {...field.gridProps}
-                  mb="15px"
-                >
-                  {field.renderComp ? (
-                    field.renderComp({
-                      formik,
-                      saveFamily,
-                      field,
-                      editData,
-                    })
-                  ) : field.type === 'date' ? (
-                    <ShakingTextField
-                      error={
-                        formik.touched[field.name as keyof typeof formik.values] &&
-                        Boolean(formik.errors[field.name as keyof typeof formik.values])
-                      }
-                    >
-                      <DatePicker
-                        label={field.label}
-                        name={field.name}
-                        // @ts-ignore
-                        value={formik.values[field.name as number] as any}
-                        format="DD-MM-YYYY"
-                        onChange={(newValue) => formik.setFieldValue(field.name, newValue)}
-                        sx={{
-                          ...((field?.sx as any) || {}),
-                        }}
-                        disabled={!isEdit}
-                        slotProps={{
-                          textField: {
-                            placeholder: field.placeholder,
-                            fullWidth: true,
-                            size: 'small',
-                            helperText:
-                              formik.touched[field.name as keyof typeof formik.values] &&
-                              formik.errors[field.name as keyof typeof formik.values]
-                                ? String(formik.errors[field.name as keyof typeof formik.values])
-                                : undefined,
-                            error:
-                              formik.touched[field.name as keyof typeof formik.values] &&
-                              Boolean(formik.errors[field.name as keyof typeof formik.values]),
-                          },
-                        }}
-                      />
-                    </ShakingTextField>
-                  ) : (
-                    <ShakingTextField
-                      error={
-                        formik.touched[field.name as keyof typeof formik.values] &&
-                        Boolean(formik.errors[field.name as keyof typeof formik.values])
-                      }
-                    >
-                      <TextField
-                        key={field.name}
-                        type={field.type}
-                        size="small"
-                        label={field.label}
-                        name={field.name}
-                        disabled={!isEdit}
-                        placeholder={field.placeholder}
-                        value={formik.values[field.name as keyof typeof formik.values]}
-                        onChange={formik.handleChange}
-                        onBlur={formik.handleBlur}
-                        error={
-                          formik.touched[field.name as keyof typeof formik.values] &&
-                          Boolean(formik.errors[field.name as keyof typeof formik.values])
-                        }
-                        helperText={
-                          formik.touched[field.name as keyof typeof formik.values] &&
-                          formik.errors[field.name as keyof typeof formik.values]
-                            ? String(formik.errors[field.name as keyof typeof formik.values])
-                            : undefined
-                        }
-                        fullWidth
-                        sx={{ ...(field?.sx || {}) }}
-                        {...(field?.otherProps || {})}
-                      />
-                    </ShakingTextField>
-                  )}
-                </Grid>
-              ))}{' '}
-            </Grid>
-          )}
-        </Box>
-      </motion.div>
-    </AnimatePresence>
-  );
-};

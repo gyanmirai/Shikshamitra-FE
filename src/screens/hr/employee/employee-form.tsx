@@ -5,32 +5,19 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useDispatch, useSelector } from 'react-redux';
 import { shikshaMitraToast } from 'src/components/toast';
-import { useGetBoardsQuery } from 'src/redux/board/boardApi';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { Box, Alert, Button, Typography } from '@mui/material';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
-import { HrSetupCoordinator } from 'src/screens/hr/setup/hr-setup-coordinator';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
-import { normalizeHrFailure, staffCreationSetupMessage } from 'src/screens/hr/recovery/hr-failure';
 import { CustomStepperWithFormik } from 'src/components/custom-stepper';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { compressExplicitAcademicSelection } from 'src/utils/academicHierarchyUtils';
-import { buildUserScopeBulkAssignPayload } from 'src/utils/userScopeBulkAssignPayload';
-import {
-  useUpdateEmployeeMutation,
-  useAddAccessControlMutation,
-  useAddBasicInformationMutation,
-  useUpdateFamilyInformationMutation,
-  useUpdateAdditionalInformationMutation,
-  useUpdateExperienceInformationMutation,
-  useUpdateReportingManagerByEmployeeIdMutation,
-} from 'src/redux/hr/employeeApi';
+import { HrSetupCoordinator } from 'src/screens/hr/setup/hr-setup-coordinator';
+import { normalizeHrFailure, staffCreationSetupMessage } from 'src/screens/hr/recovery/hr-failure';
 
 import { FormSlider } from './employee-form-slider';
+import { steps, getEmployeeUserId } from './employee-form-steps';
 import { PayrollProfileWorkspace } from './payroll-profile-workspace';
-import { buildWorkExperiencePayload } from './work-experience-payload';
-import { applyEmployeeCreateResponseToFormValues } from './employee-form-state';
+import { useEmployeeFormCommands } from './use-employee-form-commands';
 import { personalInformationInitialValues } from './personal-info-initial-values';
 import {
   PayrollEditDetails,
@@ -38,21 +25,10 @@ import {
   type PayrollEditHandle,
 } from './payroll-edit-details';
 import {
-  steps,
-  getEmployeeUserId,
-  getSavedEmployeeId,
-  getResolvedEmployeeIdentity,
-} from './employee-form-steps';
-import {
   validations,
   reportingManagerValidationSchema,
   getPersonalInformationValidationSchema,
 } from './employee-form-validation';
-import {
-  buildFamilyInfoRequest,
-  buildPersonalInfoCreatePayload,
-  buildProfilePersonalInfoUpdatePayload,
-} from './personal-info-update-payload';
 import {
   payrollInitialValues,
   documentsInitialValues,
@@ -109,69 +85,17 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
   const formikRef = React.useRef<any>(null);
   const resetCurrentStepRef = React.useRef<(() => void) | null>(null);
 
-  const [addEmployee] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useAddBasicInformationMutation,
-    isThrowError: true,
-    popupConfig: { error: false },
-  });
-  const [updateFamilyInfo] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useUpdateFamilyInformationMutation,
-    isThrowError: true,
-    popupConfig: { error: false },
-  });
-  const [updateAdditionalInfo] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useUpdateAdditionalInformationMutation,
-    isThrowError: true,
-    popupConfig: { error: false },
-  });
-  const [updateExperienceInfo] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useUpdateExperienceInformationMutation,
-    isThrowError: true,
-    popupConfig: { error: false },
-  });
-  const [updateEmployee] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useUpdateEmployeeMutation,
-    isThrowError: true,
-    popupConfig: { error: false },
-  });
-
-  const [updateReportingManager] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useUpdateReportingManagerByEmployeeIdMutation,
-    isThrowError: true,
-    popupConfig: { error: false },
-  });
-
-  const [addAccessControl] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useAddAccessControlMutation,
-    popupConfig: { error: false },
-  });
   const {
-    data: academicPermissionBoardsData,
-    currentData: currentAcademicPermissionBoardsData,
-    isFetching: academicPermissionBoardsFetching,
-  } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetBoardsQuery,
-    options: { skip: activeStep !== 7 },
-  });
-  const activeAcademicPermissionBoardsData =
-    currentAcademicPermissionBoardsData ??
-    (!academicPermissionBoardsFetching ? academicPermissionBoardsData : undefined);
-  const allBoardsForAcademicPermission = useMemo(
-    () =>
-      activeAcademicPermissionBoardsData?.items?.filter(
-        (board: any) => board.academicYearId === currentYear?.id
-      ),
-    [activeAcademicPermissionBoardsData?.items, currentYear?.id]
-  );
-
+    allBoardsForAcademicPermission,
+    academicPermissionBoardsFetching,
+    handleBasicInformation,
+    handleFamilyInformation,
+    handleAdditionalDetails,
+    handleWorkExperience,
+    handleUpdateEmployee,
+    handleReportingManager,
+    handleAcademicPermission,
+  } = useEmployeeFormCommands({ editData, activeStep, currentYear, setCreatedEmployeeId });
   const initialValues = useMemo(
     () => ({
       ...personalInformationInitialValues(editData),
@@ -199,154 +123,6 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
       validations[7],
     ],
     [editData?.id, initialValues.employeeId]
-  );
-
-  const handleBasicInformation = useCallback(
-    async (values: any, formik: any) => {
-      if (!values.employeeId) {
-        const body = buildPersonalInfoCreatePayload(values);
-        const formData = new FormData();
-        formData.append('Data', JSON.stringify(body));
-
-        if (values.photoFile instanceof File) {
-          formData.append('ProfilePicture', values.photoFile);
-        }
-
-        const resp = await addEmployee({ body: formData }).unwrap();
-        const nextValues = applyEmployeeCreateResponseToFormValues(formik.values, resp);
-        setCreatedEmployeeId(nextValues.employeeId);
-        formik.setFieldValue('employeeId', nextValues.employeeId);
-        formik.setFieldValue('userId', nextValues.userId);
-        return getResolvedEmployeeIdentity(nextValues, editData);
-      }
-      return getResolvedEmployeeIdentity(values, editData);
-    },
-    [addEmployee, editData]
-  );
-
-  const handleFamilyInformation = useCallback(
-    async (values: any, formik: any) => {
-      const employeeId = getSavedEmployeeId(values, editData);
-      if (!employeeId) {
-        throw new Error('Staff must be saved before family information can be updated.');
-      }
-
-      const res = await updateFamilyInfo(buildFamilyInfoRequest(values, employeeId)).unwrap();
-      return res;
-    },
-    [editData, updateFamilyInfo]
-  );
-
-  const handleAdditionalDetails = useCallback(
-    async (values: any, formik: any) => {
-      const employeeId = getSavedEmployeeId(values, editData);
-      if (!employeeId) {
-        throw new Error('Staff must be saved before additional details can be updated.');
-      }
-
-      const res = await updateAdditionalInfo({
-        employeeId,
-        body: {
-          bplCardNo: values.bplCardNo,
-          personWithDisability: values.personWithDisability === 'Yes',
-          secondLanguage: values.secondLanguage,
-          isLibraryMember: values.libraryMember,
-          isTransportMember: values.transportMember,
-        },
-      }).unwrap();
-      return res;
-    },
-    [editData, updateAdditionalInfo]
-  );
-
-  const handleWorkExperience = useCallback(
-    async (values: any, formik: any) => {
-      const employeeId = getSavedEmployeeId(values, editData);
-      if (!employeeId) {
-        throw new Error('Staff must be saved before work experience can be updated.');
-      }
-
-      const res = await updateExperienceInfo({
-        employeeId,
-        body: values.experiences.map(buildWorkExperiencePayload),
-      }).unwrap();
-      return res;
-    },
-    [editData, updateExperienceInfo]
-  );
-  const handelUpdateEmployee = useCallback(
-    async (values: any, formik: any, id: any) => {
-      const body = buildProfilePersonalInfoUpdatePayload(values, {
-        initialValues: formik.initialValues,
-      });
-
-      const res = await updateEmployee({
-        id,
-        body,
-      }).unwrap();
-
-      return res;
-    },
-    [updateEmployee]
-  );
-
-  const handleReportingManager = useCallback(
-    async (values: any, formik: any, id: any) => {
-      const employeeId = getSavedEmployeeId(values, editData);
-      if (!employeeId) {
-        throw new Error('Staff must be saved before reporting manager can be updated.');
-      }
-
-      const res = await updateReportingManager({
-        id: employeeId,
-        body: {
-          reportingManagerId: values?.reportingManager,
-          reportingManagerKind: values?.reportingManagerKind ?? 'Employee',
-        },
-      }).unwrap();
-      return res;
-    },
-    [editData, updateReportingManager]
-  );
-
-  const handleAcademicPermission = useCallback(
-    async (values: any, formik: any, id: any) => {
-      const userId = getEmployeeUserId(values, editData);
-      const employeeId = getSavedEmployeeId(values, editData);
-      if (!employeeId) {
-        throw new Error('Staff must be saved before academic permissions can be updated.');
-      }
-      if (!userId) {
-        shikshaMitraToast.info({
-          message: 'Academic permission was skipped because this staff member has no linked user.',
-        });
-        return null;
-      }
-      if (!currentYear?.id) {
-        throw new Error('Academic year is required to save academic permissions.');
-      }
-      if (!allBoardsForAcademicPermission?.length) {
-        throw new Error('Academic hierarchy is required to save academic permissions.');
-      }
-
-      const normalizedSelection = compressExplicitAcademicSelection(
-        values.academicPermission,
-        allBoardsForAcademicPermission
-      );
-      formik.setFieldValue('academicPermissionSelectedData', normalizedSelection, false);
-
-      const res = await addAccessControl({
-        ...buildUserScopeBulkAssignPayload({
-          academicYearId: currentYear.id,
-          userIds: [userId],
-          selection: values.academicPermission,
-          allBoards: allBoardsForAcademicPermission,
-        }),
-        employeeId,
-      }).unwrap();
-      return res;
-    },
-    [addAccessControl, allBoardsForAcademicPermission, currentYear?.id, editData]
   );
 
   const handleSave = useCallback(
@@ -386,14 +162,14 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
       try {
         setIsLoading(true);
         if (editData && activeStep === 0) {
-          await handelUpdateEmployee(values, formik, editData.id);
+          await handleUpdateEmployee(values, formik, editData.id);
           if (isSaveButton) {
             shikshaMitraToast.success({ message: 'Staff details updated successfully' });
           }
           saveSucceeded = true;
         } else if (activeStep === 0) {
           if (values.employeeId) {
-            await handelUpdateEmployee(values, formik, values.employeeId);
+            await handleUpdateEmployee(values, formik, values.employeeId);
             if (isSaveButton) {
               shikshaMitraToast.success({ message: 'Staff details updated successfully' });
             }
@@ -469,14 +245,18 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
       } catch (error) {
         const failure = normalizeHrFailure(error);
         const creatingStaff = activeStep === 0 && !editData && !values.employeeId;
-        const setupMessage = creatingStaff && failure.kind !== 'unconfirmed'
-          ? staffCreationSetupMessage(parseApiProblemDetail(error).errorCode)
-          : undefined;
-        setShowSetupRecovery(creatingStaff && (Boolean(setupMessage) || failure.kind === 'unconfirmed'));
+        const setupMessage =
+          creatingStaff && failure.kind !== 'unconfirmed'
+            ? staffCreationSetupMessage(parseApiProblemDetail(error).errorCode)
+            : undefined;
+        setShowSetupRecovery(
+          creatingStaff && (Boolean(setupMessage) || failure.kind === 'unconfirmed')
+        );
         setSaveError(
-          setupMessage ?? (failure.kind === 'unconfirmed'
-            ? 'We could not confirm the save. Check the staff directory before retrying to avoid a duplicate.'
-            : failure.message)
+          setupMessage ??
+            (failure.kind === 'unconfirmed'
+              ? 'We could not confirm the save. Check the staff directory before retrying to avoid a duplicate.'
+              : failure.message)
         );
         setIsLoading(false);
         return;
@@ -504,7 +284,7 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
       dispatch,
       handleClose,
       onCreated,
-      handelUpdateEmployee,
+      handleUpdateEmployee,
       handleFamilyInformation,
       handleAdditionalDetails,
       handleWorkExperience,

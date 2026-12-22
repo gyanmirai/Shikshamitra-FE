@@ -22,6 +22,12 @@ export type LeavePolicyImpactReview = {
   requiresConfirmation: boolean;
 };
 
+export function getAssignmentLeavePolicyName(
+  policy?: { policyTitle?: string; name?: string; title?: string; id?: string } | null
+) {
+  return policy?.policyTitle || policy?.name || policy?.title || policy?.id || '-';
+}
+
 export function getLeavePolicyTitle(policy: Partial<ILeavePolicy> | null | undefined) {
   return policy?.policyTitle || policy?.title || 'Untitled leave policy';
 }

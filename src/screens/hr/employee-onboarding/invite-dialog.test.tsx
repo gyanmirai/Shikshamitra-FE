@@ -3,8 +3,13 @@ import { it, vi, expect, beforeEach } from 'vitest';
 import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import { InviteDialog } from './invite-dialog';
+import { copyToClipboard, showInviteEmailDeliveryToast } from './invite-delivery';
 
 const state = vi.hoisted(() => ({ create: vi.fn(), error: vi.fn() }));
+vi.mock('src/redux/session-cache', () => ({
+  getAuthSessionCacheRevision: () => 1,
+  isAuthSessionOwnerCurrent: () => true,
+}));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('src/components/toast', () => ({ shikshaMitraToast: { error: state.error } }));
 vi.mock('./invite-delivery', () => ({
@@ -31,7 +36,7 @@ function Host() {
       <button type="button" onClick={() => setOpen(true)}>
         New invite
       </button>
-      <InviteDialog open={open} onClose={() => setOpen(false)} />
+      <InviteDialog owner="school:operator" open={open} onClose={() => setOpen(false)} />
     </>
   );
 }
@@ -40,9 +45,10 @@ const email = () => screen.getByRole('textbox', { name: /Email/ });
 const button = (name: string) => screen.getByRole('button', { name });
 const fillEmail = () => fireEvent.change(email(), { target: { value: 'invite@example.invalid' } });
 
+let view: ReturnType<typeof render>;
 beforeEach(() => {
   vi.clearAllMocks();
-  render(<Host />);
+  view = render(<Host />);
 });
 
 it('keeps the draft on request and clears it only after confirmed discard', async () => {
@@ -84,4 +90,18 @@ it('locks the draft during submission and preserves a failed invite for a single
   expect(state.create).toHaveBeenCalledTimes(2);
   fireEvent.click(button('New invite'));
   expect(email()).toHaveValue('');
+});
+
+it('ignores a new invitation arriving after the form closes', async () => {
+  const pending = Promise.withResolvers<{ publicPath: string; emailDeliverySucceeded: boolean }>();
+  state.create.mockReturnValueOnce({ unwrap: () => pending.promise });
+  fillEmail();
+  fireEvent.click(button('Create link'));
+  expect(state.create).toHaveBeenCalledOnce();
+  view.unmount();
+  await act(async () =>
+    pending.resolve({ publicPath: '/synthetic', emailDeliverySucceeded: true })
+  );
+  expect(copyToClipboard).not.toHaveBeenCalled();
+  expect(showInviteEmailDeliveryToast).not.toHaveBeenCalled();
 });

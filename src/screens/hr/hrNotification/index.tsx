@@ -2,8 +2,6 @@
 
 import { useState } from 'react';
 import { Box, Tab, Paper } from '@mui/material';
-import { hrPaths } from 'src/constants/hr-menus';
-import { useBoolean } from 'src/hooks/use-boolean';
 import { CustomTabs } from 'src/components/custom-tabs';
 import { FormSlider } from 'src/components/form-slider';
 import { Iconify } from 'src/components/iconify/iconify';
@@ -17,108 +15,83 @@ const TABS = [
   {
     value: 'employee',
     label: 'Staff',
-    icon: <Iconify icon="mdi:account-tie-outline" width={20} />,
-    component: (props: any) => <EmployeeNotificationManagement {...props} />,
+    icon: 'mdi:account-tie-outline',
+    Panel: EmployeeNotificationManagement,
   },
   {
     value: 'attendanceLeave',
     label: 'Attendance Management',
-    icon: <Iconify icon="mdi:clipboard-list-outline" width={20} />,
-    component: (props: any) => <AttendanceLeaveNotificationManagement {...props} />,
+    icon: 'mdi:clipboard-list-outline',
+    Panel: AttendanceLeaveNotificationManagement,
   },
 ];
 
-const HRNotificationScreen = () => {
+export default function HRNotificationScreen() {
   const [searchParams, setSearchParams] = useSearchParam({ tab: 'employee' });
-  const dialog = useBoolean(false);
-
-  const currentIndex = Math.max(0, TABS.findIndex((tab) => tab.value === searchParams.tab));
-  const activeTab = TABS[currentIndex];
-
-  const [isViewMode, setIsViewMode] = useState(false);
+  const currentIndex = Math.max(
+    0,
+    TABS.findIndex((tab) => tab.value === searchParams.tab)
+  );
+  const { value, Panel } = TABS[currentIndex];
   const [isBackClick, setIsBackClick] = useState(false);
 
   return (
     <Box
       sx={{ height: '100%', minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}
     >
-      {dialog.value ? (
-        <CustomBreadcrumbs
-          heading={isViewMode ? 'View Notification' : 'Edit Notification'}
-          description="Check template availability for staff, attendance and leave notifications."
-          links={[
-            {
-              name: 'Notification',
-              href: hrPaths.notification,
-              onClick(e) {
-                dialog.onFalse();
-              },
-            },
-            isViewMode ? { name: 'View Notification' } : { name: 'Edit Notification' },
-          ]}
-          isBack
-          onBack={() => dialog.onFalse()}
-          sx={{ px: 1 }}
-        />
-      ) : (
-        <CustomBreadcrumbs
-          heading="Notification"
-          description="Configure notifications for staff, attendance, and leave management."
-          hideRedundantLink
-          links={[{ name: 'Notification' }]}
-          sx={{ px: 1 }}
-        />
-      )}
-
+      <CustomBreadcrumbs
+        heading="Notification"
+        description="Review staff invitations and attendance and leave delivery history."
+        hideRedundantLink
+        links={[{ name: 'Notification' }]}
+        sx={{ px: 1 }}
+      />
       <Paper sx={{ flexShrink: 0, mb: 1 }}>
-        {!dialog.value && (
-          <CustomTabs
-            value={activeTab.value}
-            onChange={(e, value) => {
-              const newIndex = TABS.findIndex((tab) => tab.value === value);
-              setIsBackClick(currentIndex > newIndex);
-              setSearchParams({ tab: value });
-            }}
-            sx={{ '& .MuiTabs-flexContainer': { gap: 1.5 }, borderRadius: 2 }}
-            role="tablist"
-            aria-label="Notification settings"
-            variant="scrollable"
-            scrollButtons="auto"
-          >
-            {TABS.map((tab) => (
-              <Tab
-                key={tab.value}
-                id={`hr-notification-tab-${tab.value}`}
-                aria-controls="hr-notification-panel"
-                value={tab.value}
-                label={tab.label}
-                icon={tab.icon}
-                iconPosition="start"
-              />
-            ))}
-          </CustomTabs>
-        )}
+        <CustomTabs
+          value={value}
+          onChange={(_, tab: string) => {
+            setIsBackClick(currentIndex > TABS.findIndex((item) => item.value === tab));
+            setSearchParams({ tab });
+          }}
+          sx={{ '& .MuiTabs-flexContainer': { gap: 1.5 }, borderRadius: 2 }}
+          aria-label="Notification settings"
+          variant="scrollable"
+          scrollButtons="auto"
+        >
+          {TABS.map((tab) => (
+            <Tab
+              key={tab.value}
+              id={`hr-notification-tab-${tab.value}`}
+              aria-controls="hr-notification-panel"
+              value={tab.value}
+              label={tab.label}
+              icon={<Iconify icon={tab.icon} width={20} />}
+              iconPosition="start"
+            />
+          ))}
+        </CustomTabs>
       </Paper>
-
       <FormSlider
         steps={TABS}
         isBackClick={isBackClick}
         step={currentIndex}
-        containerProps={{
-          sx: { p: 0, minHeight: 0 },
-        }}
+        containerProps={{ sx: { p: 0, minHeight: 0, flex: 1 } }}
       >
         <Paper
           id="hr-notification-panel"
           role="tabpanel"
-          aria-labelledby={`hr-notification-tab-${activeTab.value}`}
-          sx={{ height: '100%', minHeight: 0, minWidth: 0 }}
+          aria-labelledby={`hr-notification-tab-${value}`}
+          sx={{
+            height: '100%',
+            minHeight: 0,
+            minWidth: 0,
+            overflowY: 'auto',
+            p: { xs: 1.5, sm: 2 },
+          }}
         >
-          <activeTab.component dialog={dialog} setIsViewMode={setIsViewMode} />
+          <Panel />
         </Paper>
       </FormSlider>
     </Box>
   );
-};
-
-export default HRNotificationScreen;
+}

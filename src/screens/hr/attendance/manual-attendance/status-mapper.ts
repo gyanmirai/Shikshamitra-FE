@@ -1,19 +1,19 @@
-export const TAKE_ATTENDANCE_STATUS = {
-  NotMarked: 0,
-  Present: 1,
-  Absent: 2,
-  HalfDay: 3,
-  OnLeave: 4,
-} as const;
+import {
+  isValidShiftRange,
+  toAttendanceWireTime,
+  calculateShiftMidpoint,
+  toAttendanceTableTimeValue,
+} from './attendance-clock';
+import {
+  isTimeBasedCaptureMode,
+  MANUAL_ATTENDANCE_UI_STATUS,
+  type ManualAttendanceUiStatus,
+  mapManualAttendanceStatusToWire,
+  type ManualAttendanceStatusWire,
+} from './manual-attendance-response';
 
-export const MANUAL_ATTENDANCE_UI_STATUS = {
-  Present: 'Present',
-  HalfDay: 'HalfDay',
-  Absent: 'Absent',
-  Pending: 'Pending',
-  OnLeave: 'OnLeave',
-} as const;
-
+export * from './manual-attendance-response';
+export { toAttendanceWireTime, toAttendanceTableTimeValue };
 export const MANUAL_ATTENDANCE_STATUS_FILTER_OPTIONS = [
   { label: 'Present', value: MANUAL_ATTENDANCE_UI_STATUS.Present },
   { label: 'Half Day', value: MANUAL_ATTENDANCE_UI_STATUS.HalfDay },
@@ -25,14 +25,8 @@ export const MANUAL_ATTENDANCE_STATUS_FILTER_OPTIONS = [
 export const APPROVED_LEAVE_EDIT_REASON =
   'Approved leave cannot be changed here. Update the leave request first.';
 
-export type ManualAttendanceUiStatus =
-  (typeof MANUAL_ATTENDANCE_UI_STATUS)[keyof typeof MANUAL_ATTENDANCE_UI_STATUS];
-
-export type ManualAttendanceStatusWire = 'PRESENT' | 'HALF_DAY' | 'ABSENT' | 'NOT_MARKED';
-
 type ManualAttendanceTimeStatus =
-  | typeof MANUAL_ATTENDANCE_UI_STATUS.Present
-  | typeof MANUAL_ATTENDANCE_UI_STATUS.HalfDay;
+  typeof MANUAL_ATTENDANCE_UI_STATUS.Present | typeof MANUAL_ATTENDANCE_UI_STATUS.HalfDay;
 
 export type ManualAttendanceTimeSnapshot = {
   timeIn: string;
@@ -86,103 +80,9 @@ export type ManualAttendanceDayActionState = {
   isError?: boolean;
 };
 
-export type ManualAttendanceApiDayResponse = {
-  isDayLocked?: boolean;
-  isHoliday?: boolean;
-  holidayName?: string | null;
-  holidayReason?: string | null;
-  captureMode?: 'manual_status' | 'manual_with_time' | 'integrated';
-  items?: ManualAttendanceApiEmployeeRow[];
-};
-
-export type ManualAttendanceApiEmployeeRow = {
-  employeeId: string;
-  isTeaching?: boolean;
-  fullName?: string;
-  employeeCode?: string;
-  department?: string;
-  dateIso?: string;
-  inTime?: string | null;
-  outTime?: string | null;
-  schoolLocalTimeIn?: string | null;
-  schoolLocalTimeOut?: string | null;
-  shiftStartTime?: string | null;
-  shiftEndTime?: string | null;
-  remarks?: string | null;
-  warnings?: string[];
-  errors?: string[];
-  isHoliday?: boolean;
-  holidayName?: string | null;
-  holidayReason?: string | null;
-  isApprovedLeave?: boolean;
-  approvedLeaveId?: string | null;
-  approvedLeaveKind?: string | null;
-  approvedLeaveLabel?: string | null;
-  approvedExpectedWorkStart?: string | null;
-  approvedExpectedWorkEnd?: string | null;
-  hasApprovedShiftRelativeHalfDay?: boolean;
-  hasSavedAttendance?: boolean;
-  requiresExplicitPunchEdit?: boolean;
-  captureMode?: 'manual_status' | 'manual_with_time' | 'integrated';
-  source?: string | null;
-  status?: number;
-};
-
-const savedPunchDisplay = (
-  legacy?: string | null,
-  schoolClock?: string | null,
-  explicit?: boolean
-) => (explicit && schoolClock ? schoolClock : toAttendanceTableTimeValue(legacy));
-
 export const canEditManualAttendanceRow = (row: ManualAttendanceSaveRow) =>
   row.hasApprovedShiftRelativeHalfDay ||
   (!row.isApprovedLeave && row.status !== MANUAL_ATTENDANCE_UI_STATUS.OnLeave);
-
-export const mapManualAttendanceDayResponseToRows = (
-  data?: ManualAttendanceApiDayResponse | null
-) =>
-  (data?.items ?? []).map((item) => ({
-    id: item.employeeId,
-    employeeId: item.employeeId,
-    isTeaching: item.isTeaching === true,
-    fullName: item.fullName,
-    employeeCode: item.employeeCode,
-    department: item.department,
-    dateIso: item.dateIso,
-    timeIn: savedPunchDisplay(item.inTime, item.schoolLocalTimeIn, item.requiresExplicitPunchEdit),
-    timeOut: savedPunchDisplay(item.outTime, item.schoolLocalTimeOut, item.requiresExplicitPunchEdit),
-    ...((item.hasSavedAttendance || item.requiresExplicitPunchEdit) && {
-      savedTimeIn: savedPunchDisplay(item.inTime, item.schoolLocalTimeIn, item.requiresExplicitPunchEdit),
-      savedTimeOut: savedPunchDisplay(item.outTime, item.schoolLocalTimeOut, item.requiresExplicitPunchEdit),
-    }),
-    ...((item.requiresExplicitPunchEdit ||
-      isTimeBasedCaptureMode(item.captureMode ?? data?.captureMode)) && {
-      requiresExplicitPunchEdit: true,
-    }),
-    shiftStartTime: item.shiftStartTime,
-    shiftEndTime: item.shiftEndTime,
-    remarks: item.remarks || '',
-    warnings: item.warnings || [],
-    errors: item.errors || [],
-    isHoliday: item.isHoliday || data?.isHoliday || false,
-    holidayName: item.holidayName || data?.holidayName,
-    holidayReason: item.holidayReason || data?.holidayReason,
-    isApprovedLeave: item.isApprovedLeave || false,
-    approvedLeaveId: item.approvedLeaveId,
-    approvedLeaveKind: item.approvedLeaveKind,
-    approvedLeaveLabel: item.approvedLeaveLabel,
-    ...(item.hasSavedAttendance && { hasSavedAttendance: true }),
-    ...(item.hasApprovedShiftRelativeHalfDay && {
-      hasApprovedShiftRelativeHalfDay: true,
-      approvedExpectedWorkStart: item.approvedExpectedWorkStart,
-      approvedExpectedWorkEnd: item.approvedExpectedWorkEnd,
-    }),
-    captureMode: item.captureMode || data?.captureMode || 'integrated',
-    source:
-      item.source || (item.status === TAKE_ATTENDANCE_STATUS.OnLeave ? 'approved_leave' : 'manual'),
-    status: mapTakeAttendanceStatusToUi(item.status),
-    savedStatus: mapTakeAttendanceStatusToUi(item.status),
-  }));
 
 export const applyManualAttendanceStatusDefaults = <TRow extends ManualAttendanceShiftTimeRow>(
   row: TRow,
@@ -243,7 +143,7 @@ export const applyManualAttendanceStatusDefaults = <TRow extends ManualAttendanc
       timeIn: toAttendanceTableTimeValue(rememberedTime?.timeIn) || shiftStart,
       timeOut:
         toAttendanceTableTimeValue(rememberedTime?.timeOut) ||
-        calculateShiftMidpoint(shiftStart, shiftEnd)!,
+        calculateShiftMidpoint(shiftStart, shiftEnd),
     };
   }
 
@@ -292,8 +192,10 @@ export const restoreManualAttendanceRows = <TRow extends ManualAttendanceSaveRow
   })) as TRow[];
 
 const isManualAttendanceRemarksOnly = (row: ManualAttendanceSaveRow) =>
-  row.hasSavedAttendance && row.status === row.savedStatus &&
-  (row.timeIn || '') === (row.savedTimeIn || '') && (row.timeOut || '') === (row.savedTimeOut || '');
+  row.hasSavedAttendance &&
+  row.status === row.savedStatus &&
+  (row.timeIn || '') === (row.savedTimeIn || '') &&
+  (row.timeOut || '') === (row.savedTimeOut || '');
 
 export const normalizeManualAttendanceRowsForSave = <TRow extends ManualAttendanceShiftTimeRow>(
   rows: TRow[]
@@ -328,15 +230,25 @@ export const getTimeBasedAttendanceTimeIssues = <TRow extends ManualAttendanceSh
   rows.flatMap((row) => {
     if (isManualAttendanceRemarksOnly(row)) return [];
 
-    if (row.requiresExplicitPunchEdit && !mapManualAttendanceStatusToWire(row.status) && (
-      (row.timeIn || '') !== (row.savedTimeIn || '') ||
-      (row.timeOut || '') !== (row.savedTimeOut || '')
-    )) {
-      return [{ row, missingAttendanceStatus: true, missingShiftTime: false,
-        invalidShiftTime: false, missingAttendanceTime: false }];
+    if (
+      row.requiresExplicitPunchEdit &&
+      !mapManualAttendanceStatusToWire(row.status) &&
+      ((row.timeIn || '') !== (row.savedTimeIn || '') ||
+        (row.timeOut || '') !== (row.savedTimeOut || ''))
+    ) {
+      return [
+        {
+          row,
+          missingAttendanceStatus: true,
+          missingShiftTime: false,
+          invalidShiftTime: false,
+          missingAttendanceTime: false,
+        },
+      ];
     }
     const needsTime =
-      !row.requiresExplicitPunchEdit && isTimeBasedCaptureMode(row.captureMode) &&
+      !row.requiresExplicitPunchEdit &&
+      isTimeBasedCaptureMode(row.captureMode) &&
       (row.status === MANUAL_ATTENDANCE_UI_STATUS.Present ||
         row.status === MANUAL_ATTENDANCE_UI_STATUS.HalfDay);
 
@@ -409,99 +321,6 @@ export const reapplyManualAttendanceDraft = <TRow extends ManualAttendanceSaveRo
   });
 };
 
-export const toAttendanceTableTimeValue = (value?: string | null) => {
-  if (!value) return '';
-
-  // Preserve API clock time and avoid timezone shifts on ISO values.
-  const isoTimeMatch = value.match(/T(\d{2}:\d{2}:\d{2})/);
-  if (isoTimeMatch?.[1]) {
-    return toClockTimeValue(isoTimeMatch[1]);
-  }
-
-  const clockTime = toClockTimeValue(value);
-  if (clockTime) return clockTime;
-
-  const fallbackDate = new Date(value);
-  if (!Number.isNaN(fallbackDate.getTime())) {
-    const hours = `${fallbackDate.getHours()}`.padStart(2, '0');
-    const minutes = `${fallbackDate.getMinutes()}`.padStart(2, '0');
-    return `${hours}:${minutes}`;
-  }
-
-  return '';
-};
-
-export const toAttendanceWireTime = (value?: string | null) => {
-  if (!value) return null;
-  const clockTime = toClockTimeValue(value);
-  return clockTime ? `${clockTime}:00` : null;
-};
-
-const isTimeBasedCaptureMode = (captureMode?: ManualAttendanceSaveRow['captureMode']) =>
-  captureMode === 'manual_with_time' || captureMode === 'integrated';
-
-const calculateShiftMidpoint = (shiftStart: string, shiftEnd: string) => {
-  if (!isValidShiftRange(shiftStart, shiftEnd)) {
-    return null;
-  }
-
-  const startMinutes = toMinutes(shiftStart);
-  const endMinutes = toMinutes(shiftEnd);
-
-  return toTimeValue(Math.floor((startMinutes + endMinutes) / 2));
-};
-
-const isValidShiftRange = (shiftStart: string, shiftEnd: string) =>
-  Boolean(shiftStart && shiftEnd) &&
-  Number.isFinite(toMinutes(shiftStart)) &&
-  Number.isFinite(toMinutes(shiftEnd)) &&
-  toMinutes(shiftEnd) > toMinutes(shiftStart);
-
-const toMinutes = (value: string) => {
-  const clockTime = toClockTimeValue(value);
-  if (!clockTime) return Number.NaN;
-
-  const [hours, minutes] = clockTime.split(':').map(Number);
-  return hours * 60 + minutes;
-};
-
-const toTimeValue = (minutesOfDay: number) => {
-  const hours = `${Math.floor(minutesOfDay / 60)}`.padStart(2, '0');
-  const minutes = `${minutesOfDay % 60}`.padStart(2, '0');
-  return `${hours}:${minutes}`;
-};
-
-const toClockTimeValue = (value: string) => {
-  const parsed = value.match(/^(\d{2}):(\d{2})(?::(\d{2}))?$/);
-  if (!parsed) return '';
-
-  const [, hoursText, minutesText, secondsText = '00'] = parsed;
-  const hours = Number(hoursText);
-  const minutes = Number(minutesText);
-  const seconds = Number(secondsText);
-
-  if (hours > 23 || minutes > 59 || seconds > 59) return '';
-
-  return `${hoursText}:${minutesText}`;
-};
-
-export const mapTakeAttendanceStatusToUi = (status?: number): ManualAttendanceUiStatus => {
-  if (status === TAKE_ATTENDANCE_STATUS.Present) return MANUAL_ATTENDANCE_UI_STATUS.Present;
-  if (status === TAKE_ATTENDANCE_STATUS.HalfDay) return MANUAL_ATTENDANCE_UI_STATUS.HalfDay;
-  if (status === TAKE_ATTENDANCE_STATUS.Absent) return MANUAL_ATTENDANCE_UI_STATUS.Absent;
-  if (status === TAKE_ATTENDANCE_STATUS.OnLeave) return MANUAL_ATTENDANCE_UI_STATUS.OnLeave;
-  return MANUAL_ATTENDANCE_UI_STATUS.Pending;
-};
-
-export const mapManualAttendanceStatusToWire = (
-  status?: ManualAttendanceUiStatus | string
-): ManualAttendanceStatusWire | null => {
-  if (status === MANUAL_ATTENDANCE_UI_STATUS.Present) return 'PRESENT';
-  if (status === MANUAL_ATTENDANCE_UI_STATUS.HalfDay) return 'HALF_DAY';
-  if (status === MANUAL_ATTENDANCE_UI_STATUS.Absent) return 'ABSENT';
-  return null;
-};
-
 export const getManualAttendanceStatusDisabledReason = (
   row: ManualAttendanceSaveRow,
   status: ManualAttendanceUiStatus
@@ -532,13 +351,13 @@ export const isManualAttendanceBulkStatusDisabled = (
 ) =>
   Boolean(
     state.isLocked ||
-      state.isHoliday ||
-      state.isFutureDate ||
-      state.isOutsideAcademicYear ||
-      rows.length === 0 ||
-      rows.every(
-        (row) => row.status === status || getManualAttendanceStatusDisabledReason(row, status)
-      )
+    state.isHoliday ||
+    state.isFutureDate ||
+    state.isOutsideAcademicYear ||
+    rows.length === 0 ||
+    rows.every(
+      (row) => row.status === status || getManualAttendanceStatusDisabledReason(row, status)
+    )
   );
 
 export const canMutateManualAttendanceDay = (state: ManualAttendanceDayActionState) =>
@@ -560,9 +379,7 @@ export const applyManualAttendanceRowStatus = <TRow extends ManualAttendanceSave
   );
 };
 
-type PunchEdit =
-  | { operation: 'keep' | 'clear' }
-  | { operation: 'replace'; value: string };
+type PunchEdit = { operation: 'keep' | 'clear' } | { operation: 'replace'; value: string };
 
 type ManualAttendanceSaveEntry = {
   employeeId: string;
@@ -588,25 +405,42 @@ export const buildManualAttendanceSaveEntries = (rows: ManualAttendanceSaveRow[]
     }
 
     if (isManualAttendanceRemarksOnly(row)) {
-      return [{ employeeId, inPunchEdit: { operation: 'keep' }, outPunchEdit: { operation: 'keep' },
-        remarks: row.remarks || '' }];
+      return [
+        {
+          employeeId,
+          inPunchEdit: { operation: 'keep' },
+          outPunchEdit: { operation: 'keep' },
+          remarks: row.remarks || '',
+        },
+      ];
     }
 
     if (row.requiresExplicitPunchEdit) {
       const statusChanged = row.status !== row.savedStatus;
       const clearBoth =
-        statusChanged && (row.captureMode === 'manual_status' || (statusWire === 'ABSENT' && !row.timeIn && !row.timeOut));
-      const inPunchEdit: PunchEdit = clearBoth ? { operation: 'clear' } : punchEdit(row.timeIn, row.savedTimeIn);
-      const outPunchEdit: PunchEdit = clearBoth ? { operation: 'clear' } : punchEdit(row.timeOut, row.savedTimeOut);
-      const shouldSendStatus = statusChanged || !row.hasSavedAttendance ||
-        inPunchEdit.operation !== 'keep' || outPunchEdit.operation !== 'keep';
-      return [{
-        employeeId,
-        ...(shouldSendStatus ? { statusWire } : {}),
-        inPunchEdit,
-        outPunchEdit,
-        remarks: row.remarks || '',
-      }];
+        statusChanged &&
+        (row.captureMode === 'manual_status' ||
+          (statusWire === 'ABSENT' && !row.timeIn && !row.timeOut));
+      const inPunchEdit: PunchEdit = clearBoth
+        ? { operation: 'clear' }
+        : punchEdit(row.timeIn, row.savedTimeIn);
+      const outPunchEdit: PunchEdit = clearBoth
+        ? { operation: 'clear' }
+        : punchEdit(row.timeOut, row.savedTimeOut);
+      const shouldSendStatus =
+        statusChanged ||
+        !row.hasSavedAttendance ||
+        inPunchEdit.operation !== 'keep' ||
+        outPunchEdit.operation !== 'keep';
+      return [
+        {
+          employeeId,
+          ...(shouldSendStatus ? { statusWire } : {}),
+          inPunchEdit,
+          outPunchEdit,
+          remarks: row.remarks || '',
+        },
+      ];
     }
 
     return [

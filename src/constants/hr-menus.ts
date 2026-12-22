@@ -247,6 +247,10 @@ export const hrPermissions = {
     share: `${defaultHrPermissionName}Reports.Share`,
   },
   notification: `${defaultModulePermissionName}${defaultHrPermissionName}Notification`,
+  notificationActions: {
+    view: `${defaultHrPermissionName}Notification.View`,
+    add: `${defaultHrPermissionName}Notification.Add`,
+  },
 };
 
 export const payrollDocumentPages = {

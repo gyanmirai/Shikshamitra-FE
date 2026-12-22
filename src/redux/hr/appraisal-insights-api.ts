@@ -42,8 +42,8 @@ export const appraisalInsightsApi = api.injectEndpoints({
       providesTags: (_, __, { owner }) => [{ type: 'StaffAppraisals', id: owner }],
     }),
     appraisalDeadlines: builder.query<Deadline[], string>({
-      query: (expectedSessionOwner) => ({ url: `${root}/deadlines`, expectedSessionOwner }),
-      keepUnusedDataFor: 0,
+      query: (expectedSessionOwner) => ({ url: `${root}/deadlines`, expectedSessionOwner, cache: 'no-store' }),
+      keepUnusedDataFor: 30,
       providesTags: (_, __, owner) => [{ type: 'StaffAppraisals', id: owner }],
     }),
   }),
