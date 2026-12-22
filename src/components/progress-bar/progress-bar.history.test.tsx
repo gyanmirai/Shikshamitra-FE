@@ -1,9 +1,9 @@
 import NProgress from 'nprogress';
 import { it, vi, expect, afterEach } from 'vitest';
 import { act, render, screen, fireEvent } from '@testing-library/react';
+import { beginSessionRecovery, resetSessionRecovery } from 'src/redux/auth/session-recovery';
 
 import { ProgressBar } from './progress-bar';
-import { beginSessionRecovery, resetSessionRecovery } from 'src/redux/auth/session-recovery';
 
 const fixture = vi.hoisted(() => ({ state: { confirmPopup: { isChanges: false } }, dispatch: vi.fn(), router: { back: vi.fn() } }));
 vi.mock('react-redux', () => ({ useSelector: (select: any) => select(fixture.state), useDispatch: () => fixture.dispatch }));
