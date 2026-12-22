@@ -555,24 +555,43 @@ const FamilyMemberSection = ({
   title,
   formik,
   isMainForm,
-  editData,
+  saveFamily,
 }: {
   type: 'father' | 'mother' | 'spouse';
   title: string;
   formik: any;
   isMainForm: boolean;
-  editData: any;
+  saveFamily?: (values: Record<string, unknown>) => Promise<boolean>;
 }) => {
   const isEditable = useBoolean(!!isMainForm);
   const handleSave = async (): Promise<void | false | undefined> => {
-    const validation = await formik.validateForm();
+    // The API replaces the whole family, but each card saves independently.
+    // Carry the other members' persisted values, leaving their drafts in the editor.
+    const next = { ...formik.initialValues };
+    Object.keys(formik.values)
+      .filter((field) => field.startsWith(type))
+      .forEach((field) => {
+        next[field] = formik.values[field];
+      });
+    const validation = await formik.validateForm(saveFamily ? next : formik.values);
     if (Object.keys(validation).length > 0) {
       focusFirstFormikError(validation);
       formik.setTouched(setNestedObjectValues(validation, true));
       return false;
     }
-    if ((await formik.submitForm()) === false) return false;
-    formik.resetForm({ values: formik.values });
+    if (!saveFamily) {
+      if ((await formik.submitForm()) === false) return false;
+      formik.resetForm({ values: formik.values });
+      return undefined;
+    }
+    formik.setSubmitting(true);
+    try {
+      if (!(await saveFamily(next))) return false;
+      formik.resetForm({ values: next });
+      formik.setValues(formik.values, false);
+    } finally {
+      formik.setSubmitting(false);
+    }
     return undefined;
   };
   const handleCancel = () => {
@@ -617,7 +636,7 @@ const FamilyMemberSection = ({
             helperText={formik.touched[`${type}Name`] && formik.errors[`${type}Name`]}
             fullWidth
             size="small"
-            disabled={!isEditable.value}
+            disabled={formik.isSubmitting || !isEditable.value}
           />
         </ShakingTextField>
       </Grid>
@@ -633,7 +652,7 @@ const FamilyMemberSection = ({
           helperText={formik.touched[`${type}Occupation`] && formik.errors[`${type}Occupation`]}
           fullWidth
           size="small"
-          disabled={!isEditable.value}
+          disabled={formik.isSubmitting || !isEditable.value}
         />
       </Grid>
 
@@ -651,20 +670,20 @@ const FamilyMemberSection = ({
             }}
             error={formik.touched[`${type}ContactNo`] && Boolean(formik.errors[`${type}ContactNo`])}
             helperText={formik.touched[`${type}ContactNo`] && formik.errors[`${type}ContactNo`]}
-            disabled={!isEditable.value}
+            disabled={formik.isSubmitting || !isEditable.value}
           />
         </ShakingTextField>
       </Grid>
 
       <Grid size={{ xs: 12 }}>
         {type === 'father' && (
-          <FatherAddressComponent formik={formik} disabled={!isEditable.value} />
+          <FatherAddressComponent formik={formik} disabled={formik.isSubmitting || !isEditable.value} />
         )}
         {type === 'mother' && (
-          <MotherAddressComponent formik={formik} disabled={!isEditable.value} />
+          <MotherAddressComponent formik={formik} disabled={formik.isSubmitting || !isEditable.value} />
         )}
         {type === 'spouse' && (
-          <SpouseAddressComponent formik={formik} disabled={!isEditable.value} />
+          <SpouseAddressComponent formik={formik} disabled={formik.isSubmitting || !isEditable.value} />
         )}
       </Grid>
     </SectionCard>
@@ -672,7 +691,7 @@ const FamilyMemberSection = ({
 };
 
 function RenderFamilyInformation(props: any) {
-  const { formik, isMainForm, editData } = props;
+  const { formik, isMainForm, saveFamily } = props;
   return (
     <Box sx={{ width: '100%' }}>
       <FamilyMemberSection
@@ -680,21 +699,21 @@ function RenderFamilyInformation(props: any) {
         title="Father Details"
         formik={formik}
         isMainForm={isMainForm}
-        editData={editData}
+        saveFamily={saveFamily}
       />
       <FamilyMemberSection
         type="mother"
         title="Mother Details"
         formik={formik}
         isMainForm={isMainForm}
-        editData={editData}
+        saveFamily={saveFamily}
       />
       <FamilyMemberSection
         type="spouse"
         title="Spouse Details"
         formik={formik}
         isMainForm={isMainForm}
-        editData={editData}
+        saveFamily={saveFamily}
       />
     </Box>
   );

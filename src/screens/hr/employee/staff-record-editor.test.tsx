@@ -11,19 +11,39 @@ import EmployeeInformation from './information';
 const profile = vi.hoisted(() => ({
   tab: 'familyInformation',
   save: vi.fn(),
+  submit: vi.fn(),
   error: vi.fn(),
+  failed: false,
+  retry: vi.fn(),
+  additional: { bplCardNo: 'Old' },
   family: { fatherDetails: { name: 'Alex' }, motherDetails: { name: 'Blair' } },
   work: [{ mediumStageName: 'School', designation: 'Teacher', startDate: '2020-01-01' }],
 }));
 
 vi.mock('src/hooks/use-search-param', () => ({
-  useCustomSearchParams: () => ({ getAllParams: () => ({ infoTab: profile.tab }), setParam: vi.fn() }),
+  useCustomSearchParams: () => ({
+    getAllParams: () => ({ infoTab: profile.tab }),
+    setParam: vi.fn(),
+  }),
 }));
 vi.mock('src/redux/customQueryAndMutation', () => ({
   default: ({ type, options }: { type: string; options?: { skip?: boolean } }) => {
-    if (type === 'mutation') return [() => ({ unwrap: profile.save })];
+    if (type === 'mutation')
+      return [
+        (request: unknown) => {
+          profile.submit(request);
+          return { unwrap: profile.save };
+        },
+      ];
     if (options?.skip) return {};
-    return { data: profile.tab === 'familyInformation' ? profile.family : profile.work };
+    if (profile.failed) return { isError: true, refetch: profile.retry };
+    const data =
+      profile.tab === 'familyInformation'
+        ? profile.family
+        : profile.tab === 'workExperience'
+          ? profile.work
+          : profile.additional;
+    return { data, currentData: data };
   },
 }));
 vi.mock('src/components/toast', () => ({
@@ -43,8 +63,10 @@ vi.mock('./employee-form-fields/InformationFields', async () => ({
 }));
 vi.mock('./employee-form-fields/PayrollFields', () => ({ PayrollFields: [] }));
 vi.mock('./employee-form-fields/AssignReportingManager', () => ({ AssignReportingManager: [] }));
-vi.mock('./employee-form-fields/AdditionalDetailsFields', () => ({ AdditionalDetailsFields: [] }));
-vi.mock('./employee-form-fields/AcademicPermissionFields', () => ({ AcademicPermissionFields: [] }));
+
+vi.mock('./employee-form-fields/AcademicPermissionFields', () => ({
+  AcademicPermissionFields: [],
+}));
 vi.mock('./employee-account-email-action', () => ({ default: () => null }));
 vi.mock('framer-motion', async (importOriginal) => ({
   ...(await importOriginal<typeof import('framer-motion')>()),
@@ -55,7 +77,30 @@ vi.mock('framer-motion', async (importOriginal) => ({
 describe('staff profile edits', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    profile.family = { fatherDetails: { name: 'Alex' }, motherDetails: { name: 'Blair' } };
+    profile.failed = false;
     profile.tab = 'familyInformation';
+  });
+
+  it('saves only the selected family member and keeps the other draft cancellable', async () => {
+    renderWithProviders(<EmployeeInformation editData={{ id: 'staff' }} />);
+    const father = await screen.findByDisplayValue('Alex');
+    const mother = screen.getByDisplayValue('Blair');
+    const edits = screen.getAllByLabelText('Edit staff information');
+    fireEvent.click(edits[0]);
+    fireEvent.click(edits[1]);
+    fireEvent.change(father, { target: { value: 'Andrew' } });
+    fireEvent.change(mother, { target: { value: 'Draft' } });
+    fireEvent.click(screen.getAllByLabelText('Save staff information')[0]);
+    await waitFor(() => expect(profile.save).toHaveBeenCalledOnce());
+    expect(profile.submit.mock.calls[0][0].body).toMatchObject({
+      fatherDetails: { name: 'Andrew', country: null },
+      motherDetails: { name: 'Blair', country: null },
+    });
+    expect(mother).toHaveValue('Draft');
+    fireEvent.click(await screen.findByLabelText('Cancel staff information changes'));
+    expect(mother).toHaveValue('Blair');
+    expect(father).toHaveValue('Andrew');
   });
 
   it('cancels just the selected family section', async () => {
@@ -92,5 +137,69 @@ describe('staff profile edits', () => {
     expect(organization).toHaveValue("St. Mary's Academy");
     fireEvent.click(screen.getByLabelText('Cancel staff information changes'));
     expect(organization).toHaveValue('School');
+  });
+
+  it('locks work edits and submits exactly once on the first Save while the request is pending', async () => {
+    profile.tab = 'workExperience';
+    let finish!: () => void;
+    profile.save.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        })
+    );
+    renderWithProviders(
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+        <EmployeeInformation editData={{ id: 'staff' }} />
+      </LocalizationProvider>
+    );
+    const organization = await screen.findByDisplayValue('School');
+    fireEvent.click(screen.getByLabelText('Edit staff information'));
+    fireEvent.change(organization, { target: { value: 'New School' } });
+    const save = await screen.findByLabelText('Save staff information');
+    fireEvent.click(save);
+    await waitFor(() => expect(profile.save).toHaveBeenCalledOnce());
+    expect(save).toBeDisabled();
+    expect(organization).toBeDisabled();
+    expect(screen.getByLabelText('Cancel staff information changes')).toBeDisabled();
+    fireEvent.click(save);
+    finish();
+    await screen.findByLabelText('Edit staff information');
+    expect(profile.save).toHaveBeenCalledOnce();
+    expect(organization).toHaveValue('New School');
+  });
+
+  it('keeps rejected additional details editable and restores the loaded value on cancel', async () => {
+    profile.tab = 'additionalFields';
+    profile.save.mockRejectedValueOnce(new Error('offline'));
+    renderWithProviders(<EmployeeInformation editData={{ id: 'staff' }} />);
+    const card = await screen.findByDisplayValue('Old');
+    fireEvent.click(screen.getByLabelText('Edit staff information'));
+    fireEvent.change(card, { target: { value: 'New' } });
+    fireEvent.click(await screen.findByLabelText('Save staff information'));
+    await waitFor(() => expect(profile.error).toHaveBeenCalled());
+    expect(card).toBeEnabled();
+    expect(card).toHaveValue('New');
+    fireEvent.click(screen.getByLabelText('Cancel staff information changes'));
+    expect(card).toHaveValue('Old');
+  });
+
+  it('never edits a blank replacement after a failed profile read', async () => {
+    profile.failed = true;
+    renderWithProviders(<EmployeeInformation editData={{ id: 'staff' }} />);
+    expect(screen.queryByLabelText('Edit staff information')).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    expect(profile.retry).toHaveBeenCalledOnce();
+  });
+
+  it('discards the previous employee draft when switching records', async () => {
+    const { rerender } = renderWithProviders(<EmployeeInformation editData={{ id: 'staff' }} />);
+    const father = await screen.findByDisplayValue('Alex');
+    fireEvent.click(screen.getAllByLabelText('Edit staff information')[0]);
+    fireEvent.change(father, { target: { value: 'Private draft' } });
+    profile.family = { ...profile.family, fatherDetails: { name: 'Charlie' } };
+    rerender(<EmployeeInformation editData={{ id: 'other' }} />);
+    expect(screen.queryByDisplayValue('Private draft')).not.toBeInTheDocument();
+    expect(await screen.findByDisplayValue('Charlie')).toBeDisabled();
   });
 });

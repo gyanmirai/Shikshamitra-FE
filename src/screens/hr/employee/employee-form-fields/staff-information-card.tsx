@@ -1,8 +1,8 @@
 import type { GridProps, PaperProps } from '@mui/material';
 import type { UseBooleanReturn } from 'src/hooks/use-boolean';
 
+import React, { useState } from 'react';
 import { Iconify } from 'src/components/iconify';
-import React, { useState, useEffect } from 'react';
 import { alpha, useTheme } from '@mui/material/styles';
 import { motion, AnimatePresence } from 'framer-motion';
 import CustomTooltip from 'src/components/custom-tooltip';
@@ -91,14 +91,17 @@ export const CardActions = ({
   onCancel?: () => void;
   isLoading?: boolean;
 }) => {
-  const isNewLoading = isLoading && isEdit.value;
-  const [isClickOnSave, setIsClickOnSave] = useState<string>('no');
-  useEffect(() => {
-    if (isClickOnSave === 'yes' && !isLoading) {
-      isEdit.onFalse();
-      setIsClickOnSave('no');
+  const [saving, setSaving] = useState(false);
+  const busy = saving || isLoading;
+  const save = async () => {
+    if (busy) return;
+    setSaving(true);
+    try {
+      if ((await onSave()) !== false) isEdit.onFalse();
+    } finally {
+      setSaving(false);
     }
-  }, [isClickOnSave, isEdit, isLoading]);
+  };
 
   return (
     <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', minHeight: 40 }}>
@@ -117,6 +120,7 @@ export const CardActions = ({
                 size="small"
                 aria-label="Edit staff information"
                 onClick={isEdit.onTrue}
+                disabled={busy}
                 color="default"
               >
                 <Iconify icon="solar:pen-bold" />
@@ -139,20 +143,12 @@ export const CardActions = ({
               <IconButton
                 size="small"
                 aria-label="Save staff information"
-                onClick={async () => {
-                  const isValid = await onSave();
-                  if (typeof isValid === 'boolean' && !isValid) return;
-                  setIsClickOnSave('yes');
-                }}
-                disabled={isNewLoading && isClickOnSave === 'yes'}
+                onClick={save}
+                disabled={busy}
                 color="primary"
               >
                 <Iconify
-                  icon={
-                    isNewLoading && isClickOnSave === 'yes'
-                      ? 'eos-icons:loading'
-                      : 'solar:diskette-bold'
-                  }
+                  icon={saving ? 'eos-icons:loading' : 'solar:diskette-bold'}
                   width={24}
                 />
               </IconButton>
@@ -162,6 +158,7 @@ export const CardActions = ({
               <IconButton
                 size="small"
                 aria-label="Cancel staff information changes"
+                disabled={busy}
                 onClick={() => {
                   onCancel();
                   isEdit.onFalse();

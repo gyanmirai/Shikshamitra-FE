@@ -74,7 +74,7 @@ const ApplyLeave = ({
   const { byId: organizationById } = useAcademicOrganizationOptions(currentYear?.id);
   const [baseLeaveRequests, setLeaveRequests] = useState<any[]>([]);
   const [baseIsLeaveRequestsLoading, setIsLeaveRequestsLoading] = useState(false);
-  const [selfLeaveAccessError, setSelfLeaveAccessError] = useState<string | null>(null);
+  const [selfAccessVerified, setSelfAccessVerified] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [tableQuery, setTableQuery] = useState({
     page: 1,
@@ -108,6 +108,12 @@ const ApplyLeave = ({
   const totalCount = historyView.currentData?.totalCount || 0;
   const isLeaveRequestsLoading = historyView.isFetching;
   const tableError = historyView.error;
+  const selfLeaveAccessError = isSelfMode
+    ? selfLeaveAccessMessage(baseTableError, tableError)
+    : null;
+  const canOpenRequest = !isSelfMode || Boolean(
+    currentYear?.id && selfAccessVerified && !baseTableError && !tableError
+  );
   const exportTable = useHrTableExport(isSelfMode ? 'hr-self-leave-history' : 'hr-leave-requests', {
     academicYearId: currentYear?.id,
     ...tableQuery,
@@ -135,7 +141,7 @@ const ApplyLeave = ({
           false
         ).unwrap();
         if (!isActive) return;
-        setSelfLeaveAccessError(null);
+        setSelfAccessVerified(isSelfMode);
         setLeaveRequests(response?.items || []);
         setTotalCount(response?.totalCount || 0);
         setTableError(undefined);
@@ -145,7 +151,7 @@ const ApplyLeave = ({
         const parsedError = parseApiProblemDetail(e);
         const denial = isSelfMode && selfLeaveAccessMessage(e);
         if (denial) {
-          setSelfLeaveAccessError(denial);
+          setSelfAccessVerified(false);
           setLeaveRequests([]);
           return;
         }
@@ -510,7 +516,7 @@ const ApplyLeave = ({
                     color="inherit"
                     size="small"
                     startIcon={<Add />}
-                    disabled={!currentYear?.id || (isSelfMode && baseIsLeaveRequestsLoading)}
+                    disabled={!currentYear?.id || !canOpenRequest || (isSelfMode && isLeaveRequestsLoading)}
                     onClick={addLeaveRequestDialog.onTrue}
                   >
                     Apply Leave
@@ -557,7 +563,7 @@ const ApplyLeave = ({
       )}
 
       <ConfirmDialog
-        open={!selfLeaveAccessError && cancelConfirmation.value}
+        open={canOpenRequest && cancelConfirmation.value}
         onClose={() => {
           setEditData(null);
           cancelConfirmation.onFalse();
@@ -600,7 +606,7 @@ const ApplyLeave = ({
       )}
 
       <CustomDialog
-        open={!selfLeaveAccessError && addLeaveRequestDialog.value}
+        open={canOpenRequest && addLeaveRequestDialog.value}
         hasForm={false}
         maxWidth="sm"
         handleClose={() => {
@@ -614,7 +620,7 @@ const ApplyLeave = ({
             : 'Create a leave request by entering all required fields.'
         }
       >
-        {!selfLeaveAccessError && addLeaveRequestDialog.value &&
+        {canOpenRequest && addLeaveRequestDialog.value &&
           (editData ? (
             <LeaveRequestForm
               editData={editData}

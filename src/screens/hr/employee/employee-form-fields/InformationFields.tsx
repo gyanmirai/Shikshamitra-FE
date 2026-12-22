@@ -72,7 +72,8 @@ const InformationAllFields = ({ formik, isMainForm, editData = null }: StaffInfo
       formik.setTouched(setNestedObjectValues(validation, true));
       return false;
     }
-    await formik?.submitForm?.();
+    const result: unknown = await formik.submitForm();
+    if (result === false) return false;
     formik.resetForm({ values: formik.values });
     return undefined;
   };
