@@ -106,10 +106,10 @@ export function getPayrollChecks(preview: CheckPreview, selectedMonthKey: string
     if (!previewReadiness.employeeCount) return { label: 'No staff', color: 'default' as const };
     return { label: 'Ready to review', color: 'success' as const };
   })();
-  return { previewReadiness, monthStatus, readinessChecks, additionalBlockingIssues };
+  return { previewReadiness, monthStatus, readinessChecks, additionalBlockingIssues, hasCalculatedPreview };
 }
 
-function summaryMetrics(previewReadiness: PayrollReadiness | undefined) {
+function summaryMetrics(previewReadiness: PayrollReadiness | undefined, hasCalculatedPreview: boolean) {
   const summaryCount = (count: number | undefined) =>
     typeof count === 'number' && Number.isFinite(count) && count >= 0
       ? String(count)
@@ -127,6 +127,7 @@ function summaryMetrics(previewReadiness: PayrollReadiness | undefined) {
     {
       label: 'Net preview',
       value:
+        hasCalculatedPreview &&
         typeof previewReadiness?.netPayTotal === 'number' &&
         Number.isFinite(previewReadiness.netPayTotal)
           ? formatPayrollCurrency(previewReadiness.netPayTotal)
@@ -156,7 +157,7 @@ export function PayrollChecksDrawer({
   isPreparing,
   previousPreview,
 }: Props) {
-  const { previewReadiness, monthStatus, readinessChecks, additionalBlockingIssues } = checks;
+  const { previewReadiness, monthStatus, readinessChecks, additionalBlockingIssues, hasCalculatedPreview } = checks;
   return (
     <Drawer
       anchor="right"
@@ -265,7 +266,7 @@ export function PayrollChecksDrawer({
                 Preview summary
               </Typography>
               <Box component="dl" sx={{ m: 0 }}>
-                {summaryMetrics(previewReadiness).map(({ label, value }) => (
+                {summaryMetrics(previewReadiness, hasCalculatedPreview).map(({ label, value }) => (
                   <Stack
                     key={label}
                     direction="row"

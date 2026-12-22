@@ -515,7 +515,13 @@ const HrEmployee = () => {
   return (
     <Box
       data-testid="hr-employee-page"
-      sx={{ height: '100%', minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}
+      sx={{
+        height: { xs: open || searchParams?.employee ? '100%' : 'auto', sm: '100%' },
+        minHeight: 0,
+        minWidth: 0,
+        display: 'flex',
+        flexDirection: 'column',
+      }}
     >
       {open ? (
         <Box data-testid="hr-employee-form" display="flex" flexDirection="column" height="100%">
@@ -701,8 +707,8 @@ const HrEmployee = () => {
             onExport={exportTable}
             error={tableError}
             onRetry={refetch}
-            wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
-            tableContainerProps={{ sx: { height: 1 } }}
+            wrapperProps={{ sx: { flex: { xs: '0 0 auto', sm: 1 }, minHeight: { xs: 320, sm: 0 } } }}
+            tableContainerProps={{ sx: { height: { xs: 'auto', sm: 1 }, minHeight: { xs: 144, sm: 0 } } }}
             serverSidePagination
             totalCount={employee?.totalCount}
             maxServerRowsPerPage={500}

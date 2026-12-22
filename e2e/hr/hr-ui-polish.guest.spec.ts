@@ -204,6 +204,17 @@ test('staff directory separates edit and status actions from salary access', asy
   );
 });
 
+test('staff directory keeps a searched row and its status action reachable at narrow width', async ({ page }) => {
+  await page.setViewportSize({ width: 550, height: 688 });
+  const staffRow = await openStaffDirectory(page, [`${hrPermissions.employee.list}.Edit`]);
+  await page.getByRole('textbox', { name: 'Search table' }).fill('HR-READ-01');
+  const name = staffRow.getByRole('button', { name: /View HR UI Reviewer/ });
+  await expect(name).toBeInViewport();
+  const menu = staffRow.getByRole('button', { name: 'More actions', exact: true });
+  await menu.click();
+  await expect(page.getByRole('menuitem', { name: 'Change Status', exact: true })).toBeVisible();
+});
+
 test('staff directory preserves the salary shortcut for an authorized salary viewer', async ({
   page,
 }) => {
