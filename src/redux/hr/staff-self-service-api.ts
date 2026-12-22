@@ -15,7 +15,8 @@ export const staffSelfServiceApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getStaffSelfServiceAccess: builder.query<{ attendance: boolean; payslips: boolean }, string>({
       query: (expectedSessionOwner) => ({ url: `${root}/access`, expectedSessionOwner }),
-      keepUnusedDataFor: 0,
+      // Keep only the owner-scoped menu flags warm between opens.
+      keepUnusedDataFor: 30,
     }),
     getMyStaffAttendance: builder.query<EmployeeDashboardData, { owner: string; date: string }>({
       query: ({ owner, date }) => ({

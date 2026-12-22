@@ -47,10 +47,11 @@ export function AccountDrawer({ data: _data, institutionName, sx, ...other }: Ac
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const [activeDialog, setActiveDialog] = useState<AccountDialog>(null);
   const owner = useStaffSessionOwner();
-  const { currentData: staffAccess } = useGetStaffSelfServiceAccessQuery(owner ?? '', {
+  const staffQuery = useGetStaffSelfServiceAccessQuery(owner ?? '', {
     skip: !owner || !anchorEl || sessionContext?.accountMode !== 'tenant',
     refetchOnMountOrArgChange: true,
   });
+  const staffAccess = staffQuery.error ? undefined : staffQuery.currentData;
   const { currentData: trainingAccess } = useGetSchoolCpdAccessQuery(owner ?? '', {
     skip: !owner || !anchorEl || sessionContext?.accountMode !== 'tenant' || !permissionsInitialized ||
       !hasGrantedPermission(permissions, hrPilotPermissions.cpdSelf),
@@ -90,6 +91,8 @@ export function AccountDrawer({ data: _data, institutionName, sx, ...other }: Ac
           institutionName={institutionName}
           canUseSelfLeaveCenter={canUseSelfLeaveCenter}
           canUseLibraryInbox={sessionContext?.accountMode === 'tenant'}
+          checkingStaffAccess={staffQuery.isFetching && !staffAccess}
+          onRetryStaffAccess={staffQuery.isError ? staffQuery.refetch : undefined}
           onMyAttendance={staffAccess?.attendance ? () => {
             closeMenu();
             router.push(staffSelfServicePaths.attendance);
