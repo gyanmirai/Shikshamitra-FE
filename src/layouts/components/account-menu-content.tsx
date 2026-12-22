@@ -24,6 +24,8 @@ type Props = {
   onPassword: () => void;
   onProfile: () => void;
   onLeaveCenter: () => void;
+  checkingStaffAccess?: boolean;
+  onRetryStaffAccess?: () => void;
   onMyAttendance?: () => void;
   onMyPayslips?: () => void;
   onMyTraining?: () => void;
@@ -41,6 +43,8 @@ export function AccountMenuContent({
   onPassword,
   onProfile,
   onLeaveCenter,
+  checkingStaffAccess,
+  onRetryStaffAccess,
   onMyAttendance,
   onMyPayslips,
   onMyTraining,
@@ -119,6 +123,19 @@ export function AccountMenuContent({
                 {action.label}
               </MenuItem>
             ))}
+          {checkingStaffAccess && (
+            <MenuItem disabled>
+              <Typography component="span" role="status" variant="body2">
+                Checking staff access...
+              </Typography>
+            </MenuItem>
+          )}
+          {onRetryStaffAccess && (
+            <MenuItem onClick={onRetryStaffAccess}>
+              <Iconify icon="mdi:refresh" width={20} />
+              Retry staff access check
+            </MenuItem>
+          )}
           {onMyAttendance && (
             <MenuItem onClick={onMyAttendance}>
               <Iconify icon="mdi:calendar-check-outline" width={20} />
