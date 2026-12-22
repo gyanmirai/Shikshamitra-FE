@@ -3,7 +3,7 @@ import * as Yup from 'yup';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 import { ReligionType, ReligionTypeArray } from 'src/enums/religion';
-import { optionalLocationSchema } from 'src/screens/hr/employee/staff-location-validation';
+import { optionalLocationSchema, requiredLocationSchema } from 'src/screens/hr/employee/staff-location-validation';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -168,14 +168,6 @@ export const createEmployeeApplicationInitialValues = (
 });
 
 const trimString = (value?: string | null) => (value || '').trim();
-
-const requiredLocationSchema = (label: string) =>
-  Yup.object({
-    name: Yup.string().trim().required(`${label} is required.`).max(128),
-    isoCode: Yup.string().trim().required(`${label} code is required.`).max(3),
-  })
-    .nullable()
-    .required(`${label} is required.`);
 
 const normalizeIndianMobile = (value?: string | null): string => {
   if (!value) return '';
