@@ -8,6 +8,21 @@ export function usesSeparateClocks(start?: string | null, end?: string | null) {
   return dateBoundary.test(start ?? '') && dateBoundary.test(end ?? '');
 }
 
+type EventDates = {
+  meetingDate?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+};
+
+export function eventDisplayDates<T extends EventDates>(event: T): T {
+  if (!event.meetingDate && !usesSeparateClocks(event.startDate, event.endDate)) return event;
+  return {
+    ...event,
+    startDate: toDateOnly(event.meetingDate || event.startDate),
+    endDate: toDateOnly(event.meetingDate || event.endDate),
+  };
+}
+
 export function eventPickerDate(
   date: string,
   clock: string | dayjs.Dayjs | null,

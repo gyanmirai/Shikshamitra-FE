@@ -11,6 +11,7 @@ import { RemoveCircle } from '@mui/icons-material';
 import React, { useMemo, useCallback } from 'react';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
+import { eventDisplayDates } from 'src/redux/calendar/event-schedule';
 import { SubjectColorIndicator } from 'src/components/subject-color/SubejctColor';
 import { Box, Tab, Tabs, Paper, MenuList, MenuItem, Typography } from '@mui/material';
 import { EventStatus, EventStatusColor, EventStatusOptions } from 'src/enums/event-type';
@@ -127,7 +128,10 @@ const EventAnnouncementTable: React.FC<IEventAnnouncementTableProps> = ({
   ];
 
   const tableData = useMemo(
-    () => (tabs.value === 'All' ? data : data?.filter((i) => i.status === tabs.value)),
+    () =>
+      (tabs.value === 'All' ? data : data?.filter((i) => i.status === tabs.value))?.map(
+        eventDisplayDates
+      ),
     [data, tabs.value]
   );
 
