@@ -7,7 +7,7 @@ import * as Yup from 'yup';
 
 import type { GuidedSeatingValues, GuidedWorkflowPermissions } from './types';
 
-export const GUIDED_SEATING_STEPS = ['Plan subjects', 'Configure', 'Review plan', 'Publish exam'];
+export const GUIDED_SEATING_STEPS = ['Plan subjects', 'Configure', 'Review plan', 'Publish seating plan'];
 
 export const DEFAULT_RULES = {
   strategy: 'roll-number' as const,

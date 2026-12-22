@@ -66,9 +66,7 @@ export default function EvaluationRowActions({
     <AdaptiveThreeDotsActions
       actions={actions}
       moreLabel={`More actions for ${name}`}
-      directActionLimit={2}
-      collapseOnOverflow={false}
-      sx={{ justifyContent: 'flex-end' }}
+      sx={{ justifyContent: 'flex-start' }}
     />
   );
 }

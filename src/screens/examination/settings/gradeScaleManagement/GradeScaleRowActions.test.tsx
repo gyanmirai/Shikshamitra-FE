@@ -83,23 +83,19 @@ describe('grade scale row actions', () => {
   it.each([
     ['Edit MAIN GRADE SCALE', 'onEdit', 'button'],
     ['Delete MAIN GRADE SCALE', 'onDelete', 'button'],
-    ['Archive', 'onArchive', 'menuitem'],
+    ['Archive', 'onArchive', 'button'],
   ] as const)('routes %s to its handler without selecting the row', (name, handler, role) => {
     const { callbacks, onRowClick } = renderActions();
-    if (role === 'menuitem') {
-      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-    }
     fireEvent.click(screen.getByRole(role, { name }));
     expect(callbacks[handler]).toHaveBeenCalledOnce();
     expect(onRowClick).not.toHaveBeenCalled();
   });
 
-  it('shows edit and delete directly with archive in the more-actions menu', () => {
+  it('shows all three actions directly without a more-actions menu', () => {
     renderActions();
     expect(screen.getAllByRole('button')).toHaveLength(3);
-    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-    expect(screen.getAllByRole('menuitem')).toHaveLength(1);
-    expect(screen.getByRole('menuitem', { name: 'Archive' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Archive' })).toBeInTheDocument();
   });
 
   it('offers restore for archived scales', () => {

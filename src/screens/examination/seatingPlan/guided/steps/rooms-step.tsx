@@ -17,6 +17,10 @@ export function RoomsStep({ workflow, workspace }: GuidedStepProps) {
   const remaining = Math.max(0, plan.totalStudents - selectedCapacity);
   const capacitySummary = `${plan.totalStudents} students · ${selectedCapacity} usable seats selected`;
   const divisionNames = new Map(plan.divisions.map((division) => [division.id, division.name]));
+  const divisionSummary = plan.divisions
+    .map((division) => division.name)
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+    .join(', ');
 
   return (
     <FormSectionCard
@@ -26,13 +30,7 @@ export function RoomsStep({ workflow, workspace }: GuidedStepProps) {
     >
       <Stack spacing={1}>
         <Typography variant="body2" color="text.secondary">
-          {[
-            workspace.standardName,
-            plan.name,
-            plan.divisions.map((division) => division.name).join(', '),
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+          {[workspace.standardName, plan.name, divisionSummary].filter(Boolean).join(' · ')}
         </Typography>
         {remaining > 0 ? (
           <Alert severity="warning">

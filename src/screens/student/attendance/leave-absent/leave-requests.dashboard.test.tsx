@@ -221,6 +221,9 @@ it('opens leave details with a pointer or keyboard and keeps decision actions se
   render(<LeaveRequests scope={{ academicYearId: 'year' }} />);
   fireEvent.click(screen.getByText('Riya'));
   expect(screen.getByRole('dialog')).toHaveTextContent('Leave Request Details');
+  expect(
+    within(screen.getByRole('dialog')).queryByRole('button', { name: /^Close$/ })
+  ).not.toBeInTheDocument();
   const leaveDetails = screen.getByRole('region', { name: 'Leave Details' });
   expect(within(leaveDetails).getByText('Riya')).toBeVisible();
   expect(within(leaveDetails).getByText('Class 6 · Division A · English')).toBeVisible();
