@@ -46,6 +46,17 @@ Upload and row edits require the Biometric Attendance Add grant, and only confir
 The [browser suite](../../e2e/hr/hr-attendance-import.guest.spec.ts) covers mixed batches, view-only actions, preview and recovery.
 Backend workflow rules are canonical in `https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/workflows.md`.
 
+## Staff profile replacements
+
+Both Add Staff and the profile editor require a name when contact, occupation or address details are entered for a relative.
+A blank relative with only the default India selection sends an explicit clear.
+Clear the entire row to remove a contact.
+Each work history row needs an organization, designation and start date.
+Dates cannot exceed today in India.
+An assignment can start and finish on the same day or remain open without an end date.
+Changing country clears the previous state and city.
+Cancel restores the loaded or last saved data.
+
 ## Core workflows
 
 The employee status dialog shows advisory Library clearance when Left or Retired is selected. It uses the current employee's deactivation check and distinguishes a school-wide total from a limited or restricted view. HR saves the status through its existing workflow. Library records actual returns.

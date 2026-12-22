@@ -1,6 +1,7 @@
 import { toDateOnly } from 'src/utils/date-only';
 import { ReligionType } from 'src/enums/religion';
 
+import { hasFamilyDetails } from './family-member';
 import { getPersonalInfoSupplementaryFields } from './personal-info-supplementary-fields';
 
 const toRawMobile = (value: string | null | undefined) => {
@@ -80,19 +81,21 @@ export function buildPersonalInfoCreatePayload(values: Record<string, any>) {
 
 export function buildFamilyInfoRequest(values: Record<string, any>, employeeId: string) {
   function member(key: 'father' | 'mother' | 'spouse') {
+    const name = values[`${key}Name`]?.trim();
+    if (!name && !hasFamilyDetails(values, key)) return null;
     const country = values[`${key}Country`];
     const state = values[`${key}State`];
     return {
-      name: values[`${key}Name`],
+      name,
       occupation: values[`${key}Occupation`],
       mobileNo: toRawMobile(values[`${key}ContactNo`]) || null,
       address1: values[`${key}Address1`],
       address2: values[`${key}Address2`],
       address3: values[`${key}Address3`],
-      country: { name: country?.name, isoCode: country?.isoCode },
-      state: { name: state?.name, isoCode: state?.isoCode },
+      country: country?.isoCode ? { name: country.name, isoCode: country.isoCode } : null,
+      state: state?.isoCode ? { name: state.name, isoCode: state.isoCode } : null,
       city: values[`${key}City`]?.name,
-      pincode: String(values[`${key}PinCode`]),
+      pincode: String(values[`${key}PinCode`] ?? ''),
     };
   }
   return {

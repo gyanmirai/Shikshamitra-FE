@@ -1,0 +1,64 @@
+import dayjs from 'dayjs';
+import { vi, it, expect, describe, afterEach } from 'vitest';
+
+import { buildFamilyInfoRequest } from './personal-info-update-payload';
+import { familyInformationInitialValues } from './employee-form-initial-values';
+import { infoValidations, workExperienceValidationSchema } from './employee-form-validation';
+
+const family = infoValidations[1];
+const empty = familyInformationInitialValues();
+
+describe('family replacement', () => {
+  it('sends explicit clears for empty rows despite default India', () => {
+    expect(family.isValidSync(empty)).toBe(true);
+    expect(buildFamilyInfoRequest(empty, 'staff').body).toEqual({
+      id: 'staff',
+      fatherDetails: null,
+      motherDetails: null,
+      spouseDetails: null,
+    });
+  });
+
+  it.each([
+    { fatherContactNo: '9876543210', fatherName: '  ' },
+    { motherAddress2: 'Street' },
+    { spouseOccupation: 'Teacher' },
+    { motherState: { name: 'Gujarat', isoCode: 'GJ' } },
+    { fatherCountry: { name: 'Japan', isoCode: 'JP' } },
+    { spouseCity: { name: 'Pune' } },
+    { motherPinCode: '380001' },
+  ])('blocks partial family data %o', (values) => {
+    expect(family.isValidSync({ ...empty, ...values })).toBe(false);
+  });
+
+  it('preserves named contacts and does not write blank state objects', () => {
+    const values = { ...empty, fatherName: '  Alex  ', fatherContactNo: '9876543210' };
+    expect(family.isValidSync(values)).toBe(true);
+    expect(buildFamilyInfoRequest(values, 'staff').body.fatherDetails).toMatchObject({
+      name: 'Alex', mobileNo: '9876543210', state: null,
+    });
+  });
+});
+
+describe('work experience dates at the India day boundary', () => {
+  afterEach(() => vi.useRealTimers());
+  const row = { mediumStageName: 'School', designation: 'Teacher', startDate: dayjs('2026-01-02') };
+  const valid = (change: object) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T18:30:00Z'));
+    return workExperienceValidationSchema.isValidSync({ experiences: [{ ...row, ...change }] });
+  };
+
+  it('allows clearing, ongoing work and one day appointments', () => {
+    expect(workExperienceValidationSchema.isValidSync({ experiences: [] })).toBe(true);
+    expect(valid({ endDate: null })).toBe(true);
+    expect(valid({ endDate: row.startDate })).toBe(true);
+  });
+  it.each([
+    { designation: ' ' }, { mediumStageName: ' ' }, { startDate: null },
+    { startDate: dayjs('2026-01-03') }, { endDate: dayjs('2026-01-03') },
+    { endDate: dayjs('2026-01-01') }, { endDate: dayjs('invalid') },
+  ])('rejects incomplete, reversed and future entries %o', (change) => {
+    expect(valid(change)).toBe(false);
+  });
+});

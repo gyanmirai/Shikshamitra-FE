@@ -568,7 +568,7 @@ const FamilyMemberSection = ({
       formik.setTouched(setNestedObjectValues(validation, true));
       return false;
     }
-    await formik?.submitForm?.();
+    if ((await formik.submitForm()) === false) return false;
     formik.resetForm({ values: formik.values });
     return undefined;
   };
