@@ -15,11 +15,11 @@ const buildCalendarDate = (date?: string, time?: string) => {
   }
 
   const datePart = date.split('T')[0];
-  if (!datePart || !/^\d{2}:\d{2}/.test(time)) {
+  if (!datePart || !/^\d{1,2}:\d{2}/.test(time)) {
     return date;
   }
 
-  return `${datePart}T${time}`;
+  return `${datePart}T${time.replace(/^(\d):/, '0$1:')}`;
 };
 
 export function toCalendarEvent(item: CalendarViewItem, palette: Palette) {

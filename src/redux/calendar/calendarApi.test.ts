@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import { configureStore } from '@reduxjs/toolkit';
 import { it, vi, expect, afterEach, beforeEach } from 'vitest';
 
@@ -79,6 +80,37 @@ it('preserves school dates for holidays and separately timed meetings while reta
   transport.request.mockResolvedValueOnce({ data: { totalCount: items.length, items } });
   const data = await store.dispatch(query.initiate(args)).unwrap();
   expect(data.items).toMatchObject([expected, expected, expected, dates]);
+});
+
+it('keeps ordinary date-time ranges crossing UTC midnight separate from clock-only schedules', async () => {
+  const startDate = dayjs('2026-12-23T00:30');
+  const endDate = dayjs('2026-12-23T23:45');
+  const dates = { startDate: startDate.toISOString(), endDate: endDate.toISOString() };
+  const clocks = { startTime: '09:00', endTime: '10:00' };
+  const items = [
+    { ...event('range'), ...dates, ...clocks, isMeeting: false },
+    {
+      ...event('meeting'),
+      ...clocks,
+      isMeeting: true,
+      startDate: '2026-12-23T21:30:00Z',
+      endDate: '2026-12-23T21:30:00Z',
+    },
+    {
+      ...event('legacy'),
+      ...clocks,
+      isMeeting: false,
+      startDate: '2026-12-23T00:00:00+00:00',
+      endDate: '2026-12-24T00:00:00+00:00',
+    },
+  ];
+  transport.request.mockResolvedValueOnce({ data: { totalCount: items.length, items } });
+  const data = await store.dispatch(query.initiate(args)).unwrap();
+  expect(data.items).toMatchObject([
+    { startDate: '2026-12-23', endDate: '2026-12-23', startTime: '00:30', endTime: '23:45' },
+    { startDate: '2026-12-23', endDate: '2026-12-23', ...clocks },
+    { startDate: '2026-12-23', endDate: '2026-12-24', ...clocks },
+  ]);
 });
 
 it('keeps repeated filters and advances by actual rows returned when the server caps pages', async () => {

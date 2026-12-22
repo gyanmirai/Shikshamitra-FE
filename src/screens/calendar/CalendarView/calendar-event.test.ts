@@ -28,6 +28,11 @@ it('uses a single local time range without FullCalendar recurrence fields', () =
   expect(item).not.toHaveProperty('endTime');
 });
 
+it('pads single-digit hours accepted by the event API for the calendar grid', () => {
+  const item = toCalendarEvent({ ...event, startTime: '8:05', endTime: '9:45' }, palette);
+  expect(item).toMatchObject({ start: '2026-12-23T08:05', end: '2026-12-23T09:45' });
+});
+
 it('renders the inclusive last day of a holiday and keeps its source dates available for details', () => {
   const holiday = { ...event, calendarItemType: 1, endDate: '2026-12-24T00:00:00+05:30' };
   const item = toCalendarEvent(holiday, palette);

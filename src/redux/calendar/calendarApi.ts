@@ -1,13 +1,16 @@
+import dayjs from 'dayjs';
 import { toDateOnly } from 'src/utils/date-only';
 
 import { api } from '../service';
 import { calendarModuleType } from '../tagTypes';
+import { usesSeparateClocks } from './event-schedule';
 import { isAuthSessionOwnerCurrent, getAuthSessionCacheRevision } from '../session-cache';
 
 export interface CalendarViewItem {
   id: string;
   title: string;
   calendarItemType: number | string;
+  isMeeting?: boolean;
   color?: string;
   typeName?: string;
   description?: string;
@@ -25,10 +28,21 @@ type CalendarPage = { items: CalendarViewItem[]; totalCount: number };
 
 export const calendarRowId = (item: CalendarViewItem) => `${item.calendarItemType}:${item.id}`;
 
-// Calendar days must agree across the grid, details and dashboard in every browser zone.
-// Keep actual timestamps intact for events without a separate wall-clock field.
 function normalizeCalendarDates(item: CalendarViewItem): CalendarViewItem {
   const holiday = item.calendarItemType === 1 || item.calendarItemType === 'Holiday';
+  if (!holiday && item.isMeeting === false && !usesSeparateClocks(item.startDate, item.endDate)) {
+    // Ordinary date-time pickers submit instants. Convert both parts together before rendering.
+    const start = dayjs(item.startDate);
+    const end = dayjs(item.endDate);
+    return {
+      ...item,
+      startDate: start.format('YYYY-MM-DD'),
+      endDate: end.format('YYYY-MM-DD'),
+      startTime: start.format('HH:mm'),
+      endTime: end.format('HH:mm'),
+    };
+  }
+  // Meetings and holidays retain their written calendar days in every browser zone.
   if (!holiday && !item.startTime && !item.endTime) return item;
   return {
     ...item,

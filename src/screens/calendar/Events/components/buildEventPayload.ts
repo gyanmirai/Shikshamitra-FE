@@ -24,8 +24,8 @@ const toIsoStringOrUndefined = (value: any) =>
 const toDateStringOrUndefined = (value: any) =>
   value && dayjs(value).isValid() ? dayjs(value).format('YYYY-MM-DD') : undefined;
 
-const toTimeString = (value: any, fallback: dayjs.Dayjs) =>
-  value && dayjs(value).isValid() ? dayjs(value).format('HH:mm') : fallback.format('HH:mm');
+const toTimeString = (value: dayjs.Dayjs | null) =>
+  value && dayjs(value).isValid() ? dayjs(value).format('HH:mm') : undefined;
 
 export const buildEventPayload = (values: any, academicYearId: string) => {
   const isMeetingEvent = resolveMeetingEventType(values.typeName, values.isMeeting);
@@ -38,8 +38,8 @@ export const buildEventPayload = (values: any, academicYearId: string) => {
     mode: values.eventMode === 'online' ? 0 : 1,
     venue: values.eventMode === 'offline' ? values.venue : null,
     isRecurring: values.isRecurring,
-    startTime: toTimeString(values.startTime, dayjs()),
-    endTime: toTimeString(values.endTime, dayjs().add(1, 'hour')),
+    startTime: toTimeString(isMeetingEvent ? values.startTime : values.startDate),
+    endTime: toTimeString(isMeetingEvent ? values.endTime : values.endDate),
     audienceIds: values.audience,
   };
 

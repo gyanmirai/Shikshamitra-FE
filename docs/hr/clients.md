@@ -114,6 +114,11 @@ Use this table before searching `src/redux`:
 | `hrReportsApi.ts`                  | Narrow existing payroll salary-document preview/export adapter                                  | HR reports                      |
 | Calendar clients                   | Event and holiday type APIs, event and holiday APIs, employee selection                       | HR calendar and Calendar module |
 
+The calendar grid, details and dashboard use the same dates from `calendarApi.ts`.
+Ordinary events use both date-time picker values in the browser's time zone.
+Meetings and older events with two midnight boundaries use their written dates and separate clocks.
+Holiday dates include the final day.
+
 The biometric attendance history screen owns batch paging, locking, and downloads.
 The batch detail workspace owns its row queries, edit draft, and discard confirmation, and mounts only when an operator opens a batch.
 
