@@ -3,7 +3,7 @@ module: hr
 domain: workflows
 content_type: Reference
 status: canonical
-updated_on: 2026-12-21
+updated_on: 2026-12-22
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -204,6 +204,10 @@ Read failures display a dismissible retry state rather than missing-setup claims
 This wizard does not change staff creation, finalization, activation, or payroll validation.
 
 ## Employee onboarding behavior
+
+Cancel, Close and Escape offer to keep or discard unsaved invitation details.
+Discarding or creating an invite clears the candidate and work assignment for the next invitation.
+The dialog blocks edits and repeated submissions while creating the link and preserves the draft if creation fails.
 
 Review stays mounted while moving through finalization steps, so returning to it does not refetch the work-assignment catalogue or clear an unchanged confirmation. Assignment edits, catalogue refresh failures, unavailable organizations and changed labels still require reconfirmation. Work assignment never preselects Academic Permission; explicitly chosen access permissions remain independent and survive step navigation.
 
