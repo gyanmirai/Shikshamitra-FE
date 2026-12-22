@@ -259,6 +259,10 @@ export default function StudentSetupScreen() {
       taskDivisionId ||
       unassignedSelected)
   );
+  const worklistScopeReady = Boolean(
+    dashboardQueue ||
+    (selectedBoardId && selectedMediumId && (activeView === 'readiness' || taskScopeReady))
+  );
   const placementDivisionId = searchParams.get('placementDivision') ?? '';
   const statusFilter = activeView === 'readiness' ? searchParams.get('status') : null;
   const cancelledOnly = statusFilter === String(cancelledStudentSetupStatus);
@@ -532,10 +536,7 @@ export default function StudentSetupScreen() {
   );
 
   const onboardingQuery = useGetStudentOnboardingCasesQuery(queryArgs, {
-    skip:
-      !academicYearId ||
-      (!dashboardQueue && (!selectedBoardId || !selectedMediumId)) ||
-      (!dashboardQueue && !taskScopeReady),
+    skip: !academicYearId || !worklistScopeReady,
   });
   const { refetch: refetchWorklist } = onboardingQuery;
   const credentialDeliveryPending =
@@ -1247,8 +1248,7 @@ export default function StudentSetupScreen() {
     if (!setupWasOpen.current) return undefined;
     setupWasOpen.current = false;
     // Commands and background app access can finish while the retained list is hidden.
-    if (academicYearId && (dashboardQueue || (selectedBoardId && selectedMediumId)))
-      refetchWorklist();
+    if (academicYearId && worklistScopeReady) refetchWorklist();
     // The ?case transition can outlive the page unmount. Restore focus only after
     // the retained worklist is visible again, including returns from deep links.
     const frame = window.requestAnimationFrame(() => {
@@ -1261,14 +1261,7 @@ export default function StudentSetupScreen() {
       setupReturnFocus.current = null;
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [
-    singleStudentMode,
-    academicYearId,
-    dashboardQueue,
-    selectedBoardId,
-    selectedMediumId,
-    refetchWorklist,
-  ]);
+  }, [singleStudentMode, academicYearId, worklistScopeReady, refetchWorklist]);
 
   return (
     <Stack
@@ -1364,7 +1357,7 @@ export default function StudentSetupScreen() {
           <StudentSetupFilters
             allowAllScope={Boolean(dashboardQueue)}
             taskFilters={taskFilters}
-            showAllClasses={Boolean(dashboardQueue)}
+            showAllClasses={!taskFilters}
             showUnassigned={showUnassigned}
             options={filterOptionsQuery.currentData}
             isLoading={filterOptionsQuery.isFetching}
@@ -1510,7 +1503,7 @@ export default function StudentSetupScreen() {
                     ? 'Select an academic year to view onboarding students.'
                     : cancelledOnly
                       ? 'No cancelled cases match the selected filters.'
-                      : !dashboardQueue && !taskScopeReady
+                      : !worklistScopeReady
                         ? !validTaskClass
                           ? 'No classes are available for the selected board and medium.'
                           : 'No divisions are available for the selected class.'

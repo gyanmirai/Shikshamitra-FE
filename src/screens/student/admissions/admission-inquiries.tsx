@@ -208,7 +208,7 @@ export default function AdmissionInquiriesScreen() {
         pending.delete(inquiryId);
         return pending;
       });
-    void refresh.then(finish, finish);
+    refresh.then(finish, finish);
   };
   const {
     currentData: linkedInquiry,
@@ -324,7 +324,7 @@ export default function AdmissionInquiriesScreen() {
       }}
     >
       <CustomBreadcrumbs
-        heading="Admission Inquiries"
+        heading="Inquiries"
         description="Capture Open-admission Inquiries, Edit Their Forms, and Record Follow-up Notes Separately."
         slotProps={{
           action: { alignSelf: { xs: 'flex-end', md: 'center' }, maxWidth: '100%' },

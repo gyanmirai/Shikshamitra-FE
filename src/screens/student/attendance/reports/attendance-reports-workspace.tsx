@@ -14,14 +14,11 @@ import { hasGrantedPermission } from 'src/utils/permissions';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { studentPaths, studentPermissions } from 'src/constants/student-menu';
 import { Box, Stack, Button, Typography, CircularProgress } from '@mui/material';
-import { attendanceLiveRegisterHref } from 'src/constants/attendance-report-links';
 
-import AttendanceReportScreen from './index';
 import { recordsQueryUrl } from '../../records/records-url-state';
-import { readAttendanceReportView } from './attendance-report-view';
 import { useAttendanceReportQueue } from './use-attendance-report-queue';
+import { isAttendanceRegisterLink, readAttendanceReportView } from './attendance-report-view';
 import AttendanceReportHistory from './components/attendance-report-history';
-import { AttendanceAiReportButton } from './components/AttendanceAiReportButton';
 import AttendanceRegisterConfiguration from './components/attendance-register-configuration';
 import {
   registerReportType,
@@ -45,11 +42,7 @@ export default function AttendanceReportsWorkspace() {
       `${state.auth.sessionContext?.tenantId ?? ''}:${state.auth.user?.sub ?? ''}`
   );
 
-  return view === 'register' ? (
-    <AttendanceReportScreen />
-  ) : (
-    <GeneratedAttendanceReports key={owner} owner={owner} pickerOpen={view === 'picker'} />
-  );
+  return <GeneratedAttendanceReports key={owner} owner={owner} pickerOpen={view === 'picker'} />;
 }
 
 function GeneratedAttendanceReports({ owner, pickerOpen }: { owner: string; pickerOpen: boolean }) {
@@ -64,7 +57,9 @@ function GeneratedAttendanceReports({ owner, pickerOpen }: { owner: string; pick
   const pickerTitle = canGenerate ? 'Generate Report' : 'Preview Report';
   const home = studentPaths.attendance.reports;
   const historyHref = attendanceHistoryHref(params.get('history') ?? '');
-  const initialReportType = readAttendanceReportType(params.get('report')) ?? registerReportType;
+  const initialReportType =
+    readAttendanceReportType(params.get('report')) ??
+    (isAttendanceRegisterLink(params) ? registerReportType : undefined);
   const { busy, queue } = useAttendanceReportQueue(owner, (job) => {
     setRecentJob(job);
     router.replace(home, { scroll: false });
@@ -75,7 +70,7 @@ function GeneratedAttendanceReports({ owner, pickerOpen }: { owner: string; pick
   return (
     <Stack sx={{ height: 1, gap: 1, minHeight: 0, minWidth: 0 }}>
       <CustomBreadcrumbs
-        heading={pickerOpen ? pickerTitle : 'Generated Reports'}
+        heading={pickerOpen ? pickerTitle : 'Reports'}
         headingComponent="h1"
         description={
           pickerOpen
@@ -115,7 +110,7 @@ function GeneratedAttendanceReports({ owner, pickerOpen }: { owner: string; pick
             synchronizeSelection
             onReportChange={(report) => {
               if (!report) return;
-              const target = report.id === registerReportType ? undefined : report.id;
+              const target = report.id;
               if ((params.get('report') ?? undefined) !== target) {
                 router.replace(recordsQueryUrl(home, params.toString(), { report: target }), {
                   scroll: false,
@@ -152,27 +147,16 @@ function GeneratedAttendanceReports({ owner, pickerOpen }: { owner: string; pick
           recentJob={recentJob}
           onHistoryLoaded={() => setRecentJob(null)}
           actions={
-            <>
-              <Button
-                component={RouterLink}
-                href={attendanceLiveRegisterHref()}
-                size="small"
-                variant="outlined"
-                startIcon={<Iconify icon="mdi:clipboard-text-outline" />}
-              >
-                Live Register
-              </Button>
-              <AttendanceAiReportButton />
-              <Button
-                component={RouterLink}
-                href={attendancePickerHref(undefined, params)}
-                size="small"
-                variant="contained"
-                startIcon={<Iconify icon={canGenerate ? GlobalIcons.report : 'mdi:eye-outline'} />}
-              >
-                {canGenerate ? 'Generate report' : 'Preview report'}
-              </Button>
-            </>
+            <Button
+              component={RouterLink}
+              href={attendancePickerHref(undefined, params)}
+              scroll={false}
+              size="small"
+              variant="contained"
+              startIcon={<Iconify icon={canGenerate ? GlobalIcons.addIcon : 'mdi:eye-outline'} />}
+            >
+              {canGenerate ? 'Generate report' : 'Preview report'}
+            </Button>
           }
         />
       )}

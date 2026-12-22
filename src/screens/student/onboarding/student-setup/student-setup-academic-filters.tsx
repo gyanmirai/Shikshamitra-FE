@@ -14,12 +14,12 @@ export function resolveStudentSetupAcademicScope(
   options: StudentOnboardingFilterOptions | undefined,
   params: Pick<URLSearchParams, 'get'>,
   showUnassigned: boolean,
-  showAllDivisions: boolean
+  allowAllClassesAndDivisions: boolean
 ) {
-  const pick = (items: { id: string }[], key: string) => {
+  const pick = (items: { id: string }[], key: string, defaultToFirst = true) => {
     const ids = readAcademicFilterIds(params.get(key));
     const selected = ids.length === 1 ? items.find((item) => item.id === ids[0]) : undefined;
-    return selected?.id ?? items[0]?.id ?? '';
+    return selected?.id ?? (defaultToFirst ? items[0]?.id : undefined) ?? '';
   };
   const board = pick(options?.boards ?? [], 'board');
   const medium = pick(
@@ -28,17 +28,16 @@ export function resolveStudentSetupAcademicScope(
   );
   const standard = pick(
     options?.standards.filter(({ parentId }) => parentId === medium) ?? [],
-    'class'
+    'class',
+    !allowAllClassesAndDivisions
   );
   const divisions = options?.divisions.filter(({ parentId }) => parentId === standard) ?? [];
   const selectedDivision = params.get('division');
-  const specialDivision =
-    (showUnassigned && selectedDivision === UNASSIGNED_DIVISION) ||
-    (showAllDivisions && selectedDivision === ALL_DIVISIONS);
   const division =
-    standard && specialDivision
-      ? (selectedDivision ?? '')
-      : pick(divisions, 'division') || (standard && showUnassigned ? UNASSIGNED_DIVISION : '');
+    standard && showUnassigned && selectedDivision === UNASSIGNED_DIVISION
+      ? UNASSIGNED_DIVISION
+      : pick(divisions, 'division', !allowAllClassesAndDivisions) ||
+        (!allowAllClassesAndDivisions && standard && showUnassigned ? UNASSIGNED_DIVISION : '');
   return { board, medium, class: standard, division };
 }
 

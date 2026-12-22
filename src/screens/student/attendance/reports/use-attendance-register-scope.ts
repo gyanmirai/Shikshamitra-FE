@@ -45,7 +45,7 @@ export function useAttendanceRegisterScope(period: AttendanceReportPeriod = 'reg
     updateDates[period]
   );
   const { startDate, endDate } = range;
-  const belowTargetOnly = period === 'register' && context.params.get('belowTarget') === '1';
+  const belowTargetOnly = false;
   const assignedClassesOnly = context.params.get('assignedOnly') === '1';
   const requestedBoard = context.params.get('board') || undefined;
   const requestedMedium = context.params.get('medium') || undefined;
@@ -94,14 +94,6 @@ export function useAttendanceRegisterScope(period: AttendanceReportPeriod = 'reg
     assignedClassesOnly && requestedDivision
       ? context.divisions.find(({ id }) => id === context.divisionId)?.name
       : undefined;
-  const linkedAiScope =
-    hasLinkedYear && hasScope && !assignedClassesOnly
-      ? {
-          currentYear: context.currentYear,
-          currentBoard: context.currentBoard,
-          currentMedium: context.currentMedium,
-        }
-      : undefined;
   const request = {
     academicYearId: context.currentYear?.id ?? '',
     boardId: assignedClassesOnly ? requestedBoard : context.currentBoard?.id,
@@ -128,6 +120,5 @@ export function useAttendanceRegisterScope(period: AttendanceReportPeriod = 'reg
     loadingScope,
     assignedClassLabel,
     assignedDivisionLabel,
-    linkedAiScope,
   };
 }

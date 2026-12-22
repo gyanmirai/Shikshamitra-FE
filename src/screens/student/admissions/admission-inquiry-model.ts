@@ -99,7 +99,7 @@ export const initialAdmissionInquiryValues: AdmissionInquiryFormValues = {
   mediumId: '',
   standardId: '',
   offeringId: '',
-  source: 0,
+  source: 1,
   sourceDetail: '',
   parentRelationship: '',
   familyContacts: initialAdmissionFamilyContacts,

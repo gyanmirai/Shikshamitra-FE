@@ -14,6 +14,7 @@ import { defaultSettings } from 'src/components/settings/config-settings';
 import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import StudentNotificationScreen from './index';
+import { studentNotificationEvent } from './notification-events';
 import { StudentTemplateVersions } from './notification-template-preview';
 
 vi.hoisted(() => {
@@ -63,7 +64,7 @@ const lifecycleEvents = [
 ];
 const eventKeys = [
   eventKey, correctionKey, 'Student.Attendance.LeaveApproved',
-  'Student.Attendance.LeaveRejected', registerEventKey, digestEventKey,
+  'Student.Attendance.LeaveRejected', registerEventKey,
   ...lifecycleEvents.map(({ key }) => key),
 ];
 const requested: string[] = [];
@@ -529,52 +530,12 @@ describe('Student Attendance notification workspace', () => {
     await waitFor(() => expect(writes).toEqual([{ eventKey: key }]));
   });
 
-  it('enables the weekly digest with its fixed delivery settings', async () => {
-    const writes: unknown[] = [];
-    const effectiveRule = {
-      id: 'digest-rule', eventKey: digestEventKey, scope: {}, enabled: false, revision: 1, concurrencyStamp: 'digest-stamp',
-      configuration: { channels: [3], templateIds: ['digest-template'], fallbackLanguage: 'en', timing: { quietHoursEnabled: true } },
-    };
-    mswServer.use(
-      http.get('*/api/student/notifications/rules', () => HttpResponse.json({
-        totalCount: 1,
-        items: [{ eventKey: digestEventKey, requestedScope: {}, isInherited: false, effectiveRule }],
-      })),
-      http.get('*/api/student/notifications/templates/options', () => HttpResponse.json({
-        totalCount: 1,
-        items: [{
-          templateId: 'digest-template', revisionId: 'digest-revision', templateName: 'Weekly attendance digest',
-          recipientKind: 'AssignedTeacher', channel: 3, languageCode: 'en', academicMediumId: null,
-        }],
-      })),
-      http.put('*/api/student/notifications/rules/:eventKey', async ({ request, params }) => {
-        writes.push([params.eventKey, await request.json()]);
-        return HttpResponse.json({ ...effectiveRule, enabled: true });
-      })
-    );
-    setup([`${attendance}.View`, `${attendance}.Add`]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Configure Low attendance digest' }));
-    const dialog = screen.getByRole('dialog', { name: 'Configure Rule' });
-    expect(within(dialog).getByText(/Monday at 9:00 AM school time/)).toBeVisible();
-    expect(within(dialog).getByText(/below 75%.*previous Monday through Sunday/)).toBeVisible();
-    expect(await within(dialog).findByText('Weekly attendance digest · en · Whole school')).toBeVisible();
-    fireEvent.click(within(dialog).getByRole('switch', { name: 'Enabled' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Submit' }));
-    await waitFor(() => expect(dialog).not.toBeInTheDocument());
-    expect(writes).toEqual([[digestEventKey, {
-      eventKey: digestEventKey, scope: {}, channels: [3], enabled: true, fallbackLanguage: 'en',
-      staffAudienceSelectors: ['AssignedTeacher'], templateIds: ['digest-template'],
-      timing: { delayMinutes: 0, reminderSchoolDaysBefore: 0 },
-      quietHours: { enabled: false }, concurrencyStamp: 'digest-stamp',
-    }]]);
+  it('hides the retired weekly digest', async () => {
+    expect(studentNotificationEvent(digestEventKey)).toBeUndefined();
   });
 
   it.each([
     { staffEvent: registerEventKey, name: 'Register reminder', subject: 'Register due', body: 'Submit attendance today.' },
-    {
-      staffEvent: digestEventKey, name: 'Weekly attendance digest', subject: 'Low attendance last week',
-      body: 'Number of students below the attendance target last week: {{student_count}}.',
-    },
   ])('previews and creates $name templates for the class teacher', async ({ staffEvent, name, subject, body }) => {
     const writes: unknown[] = [];
     const sampleBody = body.replace('{{student_count}}', '4');
@@ -620,58 +581,9 @@ describe('Student Attendance notification workspace', () => {
     expect(writes).toEqual([message, { ...message, templateName: name }]);
   });
 
-  it('creates a new template using the event and scope selected in the dialog', async () => {
-    const writes: unknown[] = [];
-    const division = { id: 'division', name: 'A' };
-    const standard = { id: 'class', name: 'Class 1', divisions: [division] };
-    const stage = { id: 'stage', name: 'Primary', standards: [standard] };
-    const medium = { id: 'medium', name: 'English', educationMediumStages: [stage] };
-    const board = { id: 'board', name: 'Board A', educationMediums: [medium] };
-    location.search = `view=templates&templateEvent=${eventKey}&templateScope=school`;
-    mswServer.use(
-      http.get('*/api/app/education-board/hierarchy', () => HttpResponse.json({ items: [board] })),
-      http.get('*/api/app/user-scope/user-scope-hierarchy', () => HttpResponse.json({
-        userId: 'staff-user', isAdmin: true, accessibleHierarchy: [{
-          academicYearId: 'year', hasFullBoardAccess: true, boards: [],
-        }],
-      })),
-      http.get('*/api/student/notifications/templates', () => HttpResponse.json({ totalCount: 0, items: [] })),
-      http.post('*/api/student/notifications/templates', async ({ request }) => {
-        const command = await request.json();
-        writes.push(command);
-        return HttpResponse.json({
-          templateId: 'new-context-template', revisionId: 'new-context-revision', revision: 1,
-          eventKey: digestEventKey, recipientKind: 'AssignedTeacher', channel: 3, languageCode: 'en',
-          academicMediumId: 'medium', templateName: 'Scoped digest', subject: 'Weekly summary',
-          body: 'Students: {{student_count}}', isCurrent: true, isPublished: false, isRetired: false,
-        });
-      })
-    );
-    setup([`${attendance}.View`, `${attendance}.Add`], 'year');
-
-    fireEvent.click(await screen.findByRole('button', { name: 'New template' }));
-    const dialog = screen.getByRole('dialog', { name: 'New Notification Template' });
-    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Notification event' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Low attendance digest' }));
-    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Template scope' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Board A / English' }));
-    expect(within(dialog).getByText('Class teacher')).toBeVisible();
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Template name' }), { target: { value: 'Scoped digest' } });
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Subject' }), { target: { value: 'Weekly summary' } });
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Message' }), { target: { value: 'Students: {{student_count}}' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save draft' }));
-
-    await waitFor(() => expect(writes).toEqual([{
-      templateName: 'Scoped digest', languageCode: 'en', subject: 'Weekly summary',
-      body: 'Students: {{student_count}}', eventKey: digestEventKey, academicMediumId: 'medium',
-      channel: 3, recipientKind: 'AssignedTeacher',
-    }]));
-    expect(within(dialog).getByText('Low attendance digest · Board A / English')).toBeVisible();
-  });
 
   it.each([
     { key: registerEventKey, sourceType: 'Student.AttendanceRegister', label: 'Register unsubmitted', recipient: 'Class teacher', recipientKind: 'AssignedTeacher' },
-    { key: digestEventKey, sourceType: digestSource, label: 'Low attendance digest', recipient: 'Class teacher', recipientKind: 'AssignedTeacher' },
     ...lifecycleEvents,
   ])('opens source-scoped $label delivery history', async ({ key, sourceType, recipient, recipientKind }) => {
     const operationId = '11111111-1111-4111-8111-111111111111';

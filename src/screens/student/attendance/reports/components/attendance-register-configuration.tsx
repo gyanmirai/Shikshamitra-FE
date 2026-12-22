@@ -50,7 +50,6 @@ export default function AttendanceRegisterConfiguration({
     assignedClassesOnly,
     assignedClassLabel,
     assignedDivisionLabel,
-    belowTargetOnly,
   } = scope;
   const format = context.params.get('format') === 'excel' ? 'excel' : 'pdf';
   const gender = monthly ? readAttendanceReportGender(context.params.get('gender')) : undefined;
@@ -97,13 +96,9 @@ export default function AttendanceRegisterConfiguration({
         <AttendanceReportFilters
           period={period}
           range={range}
-          belowTargetOnly={belowTargetOnly}
-          onBelowTargetChange={(checked) =>
-            context.update({ belowTarget: checked ? '1' : undefined, page: undefined })
-          }
         />
         {monthly && (
-          <Box sx={{ width: { xs: '100%', sm: 245 } }}>
+          <Box sx={{ width: '100%', maxWidth: 245 }}>
             <CustomSelect
               fullWidth
               size="small"
@@ -140,7 +135,7 @@ export default function AttendanceRegisterConfiguration({
         {onQueue && (
           <>
             <FormSectionHeader title="Export Format" icon="mdi:file-document-outline" />
-            <Box sx={{ width: { xs: '100%', sm: 245 } }}>
+            <Box sx={{ width: '100%', maxWidth: 245 }}>
               <CustomSelect
                 fullWidth
                 size="small"

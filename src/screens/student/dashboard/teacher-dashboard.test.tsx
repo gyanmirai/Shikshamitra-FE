@@ -88,12 +88,9 @@ it('opens live attendance reports with the exact teacher and date scope from the
 
   expect(await screen.findByRole('link', { name: 'View attendance report' })).toHaveAttribute(
     'href',
-    `${reportsUrl}&view=register`
+    `${reportsUrl}&view=picker&report=EligibleRegister`
   );
-  expect(screen.getByRole('link', { name: /2 students below/ })).toHaveAttribute(
-    'href',
-    `${reportsUrl}&belowTarget=1&view=register`
-  );
+  expect(screen.queryByRole('link', { name: /2 students below/ })).not.toBeInTheDocument();
 });
 
 it('loads only assigned class options and opens the dated register with the server-supplied action', async () => {

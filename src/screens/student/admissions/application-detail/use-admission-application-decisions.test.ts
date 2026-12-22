@@ -21,6 +21,7 @@ vi.mock('src/redux/student/admissions/admission-applications-api', () => ({
   useGetAdmissionFinalizationPreviewQuery: () => ({}),
   useApproveAdmissionApplicationMutation: () => [mutations.other, { isLoading: false }],
   useRejectAdmissionApplicationMutation: () => [mutations.other, { isLoading: false }],
+  useReconsiderAdmissionApplicationMutation: () => [mutations.other, { isLoading: false }],
   useWaitlistAdmissionApplicationMutation: () => [mutations.other, { isLoading: false }],
   useFinalizeAdmissionApplicationMutation: () => [mutations.finalize, { isLoading: false }],
 }));

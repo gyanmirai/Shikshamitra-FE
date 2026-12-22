@@ -378,7 +378,7 @@ describe('signed-in notification inbox', () => {
 
     render(inbox(createStore(), originalOwner));
     const action = await screen.findByRole('link', { name: 'Review below-target students' });
-    expect(action).toHaveAttribute('href', `${relativeLink}&belowTarget=1&view=register`);
+    expect(action).toHaveAttribute('href', `${relativeLink}&belowTarget=1&view=picker&report=EligibleRegister`);
   });
 
   it('loads Finance receipt details only on request and clears them when access is revoked', async () => {

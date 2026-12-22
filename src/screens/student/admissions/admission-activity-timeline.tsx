@@ -10,7 +10,20 @@ export type AdmissionActivityTimelineItem = {
   occurredAt: string;
   actorName?: string | null;
   creatorId?: string | null;
+  metadataJson?: string | null;
 };
+
+function isPublicInquiryCreation(activity: AdmissionActivityTimelineItem) {
+  if (activity.activityType !== 'InquiryCreated' || !activity.metadataJson) return false;
+  try {
+    const metadata: unknown = JSON.parse(activity.metadataJson);
+    if (!metadata || typeof metadata !== 'object') return false;
+    const record = metadata as Record<string, unknown>;
+    return (record.IsPublic ?? record.isPublic) === true;
+  } catch {
+    return false;
+  }
+}
 
 type Props = {
   activities: AdmissionActivityTimelineItem[];
@@ -49,7 +62,9 @@ export function AdmissionActivityTimeline({
           title,
           icon,
           occurredAt: activity.occurredAt,
-          actor: `Handled by: ${staff}`,
+          actor: isPublicInquiryCreation(activity)
+            ? 'Submitted by: Parent (Online)'
+            : `Handled by: ${staff}`,
           description: description?.toLowerCase() === title.toLowerCase() ? undefined : description,
         };
       })}

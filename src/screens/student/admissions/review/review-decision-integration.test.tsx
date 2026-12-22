@@ -25,7 +25,7 @@ const application: AdmissionApplication = {
 const path = '*/api/student/enrollment/admissions/applications/application-1';
 
 it.each([3, 5] as const)(
-  'shows the saved family action in the compact decision workspace for status %i',
+  'retires decision emails in the compact decision workspace for status %i',
   async (status) => {
     mswServer.use(
       http.get(`${path}/decision-history`, () => HttpResponse.json([])),
@@ -47,7 +47,9 @@ it.each([3, 5] as const)(
       />,
       ['Students.Admissions.Applications.View']
     );
-    expect(await screen.findByRole('button', { name: 'Prepare Decision Email' })).toBeEnabled();
+    expect(
+      screen.queryByRole('button', { name: 'Prepare Decision Email' })
+    ).not.toBeInTheDocument();
   }
 );
 
@@ -179,3 +181,43 @@ it.each(['waitlist', 'reject'] as const)(
     await waitFor(() => expect(screen.queryByRole('textbox')).not.toBeInTheDocument());
   }
 );
+
+it('reconsiders a rejected application only with a reason and retains its rejection history', async () => {
+  const reconsider = vi.fn();
+  const reason = 'Previously rejected';
+  mswServer.use(
+    http.get(`${path}/decision-history`, () =>
+      HttpResponse.json([{ id: 'old', status: 3, reason, occurredAt: '2026-12-22T03:00:00Z' }])
+    ),
+    http.post(`${path}/reconsider`, async ({ request }) => {
+      reconsider(await request.json());
+      return HttpResponse.json({ ...application, status: 1 });
+    })
+  );
+  const user = userEvent.setup();
+  renderReviewUi(
+    <ApplicationDecisionCard
+      compact
+      application={{ ...application, status: 3, decisionReason: reason }}
+      journeyCompleted={false}
+    />,
+    ['Students.Admissions.Applications.Add']
+  );
+  expect(await screen.findByText(reason)).toBeVisible();
+  expect(screen.getAllByText(reason)).toHaveLength(1);
+  expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Reconsider Admission' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await user.click(dialog.getByRole('button', { name: 'Reconsider Admission' }));
+  expect(reconsider).not.toHaveBeenCalled();
+  fireEvent.change(dialog.getByLabelText('Reason *'), {
+    target: { value: '  New evidence provided  ' },
+  });
+  await user.click(dialog.getByRole('button', { name: 'Reconsider Admission' }));
+  await waitFor(() =>
+    expect(reconsider).toHaveBeenCalledWith({
+      reason: 'New evidence provided',
+      concurrencyStamp: 'stamp',
+    })
+  );
+});

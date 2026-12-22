@@ -78,7 +78,11 @@ export function ApplicationFinalizedSummary({
     caseLoading ? <Skeleton width="75%" /> : value || unavailable;
 
   return (
-    <Stack id="admission-decision" spacing={2} sx={{ p: 1.5, minWidth: 0, containerType: 'inline-size' }}>
+    <Stack
+      id="admission-decision"
+      spacing={2}
+      sx={{ p: 1.5, minWidth: 0, containerType: 'inline-size' }}
+    >
       <ApplicationStageHeader title="Admission Finalized" />
       <Box
         sx={{
@@ -166,6 +170,7 @@ export function ApplicationFinalizedSummary({
           isLoading={historyLoading}
           isError={historyError}
           data={history}
+          latestNote={application.decisionReason}
           onRetry={onRetryHistory}
         />
       </AdmissionPaymentDisclosure>
