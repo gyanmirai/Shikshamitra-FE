@@ -1,9 +1,12 @@
 import { vi, it, expect } from 'vitest';
+import { redirect } from 'next/navigation';
 import { screen } from '@testing-library/react';
 import { renderWithProviders } from 'src/test/test-utils';
+import AttendanceNotificationBookmark from 'src/app/(auth-route)/hr/(Attendance-Leave-Management)/attendance-notification/page';
 
 import HRNotificationScreen from './index';
 
+vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
 vi.mock('src/components/custom-tabs', async () => ({
   CustomTabs: (await import('@mui/material')).Tabs,
 }));
@@ -27,4 +30,9 @@ it('opens the default staff panel when a notification bookmark has an unknown ta
   expect(screen.getByRole('tabpanel')).toHaveTextContent('Staff notifications');
   expect(screen.getByRole('tab', { name: 'Staff' })).toHaveAttribute('aria-selected', 'true');
   expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Staff');
+});
+
+it('redirects the former attendance history bookmark to the guarded attendance tab', () => {
+  AttendanceNotificationBookmark();
+  expect(redirect).toHaveBeenCalledWith('/hr/hr-notification?tab=attendanceLeave');
 });

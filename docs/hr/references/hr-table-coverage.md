@@ -3,7 +3,7 @@ module: hr
 domain: reference
 content_type: Reference
 status: active
-updated_on: 2026-12-18
+updated_on: 2026-12-22
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -22,7 +22,7 @@ See [HR testing](../testing.md) for runtime checks.
 | Route | Reachable table definitions/call sites | Kind |
 | --- | --- | --- |
 | `/hr/attendance-dashboard` | 0 | page |
-| `/hr/attendance-notification` | 1 | page |
+| `/hr/attendance-notification` | 0 | redirect |
 | `/hr/attendance-setting/shiftManagement` | 1 | page |
 | `/hr/attendance-tracking` | 2 | page |
 | `/hr/biometric-attendance` | 3 | page |

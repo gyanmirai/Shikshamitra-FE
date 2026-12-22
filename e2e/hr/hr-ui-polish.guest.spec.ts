@@ -238,6 +238,26 @@ test('staff directory preserves the salary shortcut for an authorized salary vie
 test.describe('HR UI polish', () => {
   test.beforeEach(async ({ page }) => mockHr(page));
 
+  test('attendance notification bookmarks explain unavailable history without requesting it', async ({
+    page,
+  }) => {
+    const history: string[] = [];
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if (/\/(app\/notification-info|attendance\/notifications)\/?$/.test(pathname)) {
+        history.push(pathname);
+      }
+    });
+    await page.goto('/hr/attendance-notification');
+    await expect(page).toHaveURL(/\/hr\/hr-notification\?tab=attendanceLeave$/);
+    await expect(page.getByRole('tab', { name: 'Attendance Management' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+    await expect(page.getByRole('tabpanel')).toContainText('view delivery history here');
+    expect(history).toEqual([]);
+  });
+
   test('staff attendance history exports every dated row in the selected period', async ({
     page,
   }) => {

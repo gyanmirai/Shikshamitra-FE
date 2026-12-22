@@ -402,14 +402,6 @@ export const employeeApi = api.injectEndpoints({
       }),
       providesTags: [employeeType.employee, allTagTypes.userScope],
     }),
-    getEmployeeNotificationHistory: builder.query({
-      query: () => ({
-        url: `/app/notification-info`,
-        method: 'GET',
-      }),
-      providesTags: [employeeType.employee],
-    }),
-
     getReportingManagerByEmployeeId: builder.query({
       query: (id) => ({
         url: `/employees/${id}/reporting-manager`,
@@ -498,7 +490,6 @@ export const {
   useUpdateEmployeeMutation,
   useAddAccessControlMutation,
   useGetAccessControlQuery,
-  useGetEmployeeNotificationHistoryQuery,
   useGetBankDetailsQuery,
   useUpdateBankDetailsMutation,
   useGetWorkExperienceQuery,
