@@ -48,7 +48,6 @@ import {
   Autocomplete,
   ListItemText,
   DialogActions,
-  CircularProgress,
 } from '@mui/material';
 import {
   useVerifyMarksMutation,
@@ -133,6 +132,7 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
   // Autosave State
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const [isReviewLoading, setIsReviewLoading] = useState(false);
+  const [isDraftActionLoading, setIsDraftActionLoading] = useState(false);
 
   // Rows state for bulk operations
   const [tableRows, setTableRows] = useState<IExamMarkItem[]>([]);
@@ -367,7 +367,7 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
     currentQueryAndMutation: usePublishAndLockMarksMutation,
   });
 
-  const [saveDraftMarks, { isLoading: isSaveDraftLoading }] = useQueryAndMutation({
+  const [saveDraftMarks] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useSaveDraftMarksMutation,
   });
@@ -636,6 +636,7 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
       },
     };
     const { fn, next, msg } = actionMap[action];
+    if (action === 'draft') setIsDraftActionLoading(true);
     try {
       if (action === 'draft') {
         setSaveState('saving');
@@ -652,6 +653,8 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
     } catch (error) {
       if (action === 'draft') setSaveState('failed');
       console.error(`[GradeEntry] Failed to ${action}:`, error);
+    } finally {
+      if (action === 'draft') setIsDraftActionLoading(false);
     }
   };
 
@@ -806,7 +809,7 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
             mb: 1,
             gridTemplateColumns: {
               xs: 'minmax(0, 1fr)',
-              sm: 'repeat(auto-fit, minmax(min(100%, 210px), 248px))',
+              sm: 'repeat(auto-fit, minmax(min(100%, 180px), 248px))',
             },
             '& > *': { width: '100%', minWidth: 0 },
           }}
@@ -944,49 +947,13 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
               direction="row"
               alignItems="center"
               justifyContent="flex-end"
-              sx={{ width: { xs: '100%', md: 'auto' }, flexWrap: 'wrap', gap: 1, ml: 'auto' }}
+              useFlexGap
+              sx={{ width: { xs: '100%', md: 'auto' }, minWidth: 0, flexWrap: 'wrap', gap: 1, ml: 'auto' }}
             >
-              {saveState !== 'idle' && (
-                <Stack
-                  direction="row"
-                  alignItems="center"
-                  justifyContent="center"
-                  spacing={0.5}
-                  sx={{
-                    minWidth: 132,
-                    flex: '0 0 132px',
-                    whiteSpace: 'nowrap',
-                    color: 'text.secondary',
-                  }}
-                >
-                  {saveState === 'saving' ? (
-                    <CircularProgress size={13} color="inherit" />
-                  ) : (
-                    <Iconify
-                      icon={saveState === 'saved' ? 'solar:check-circle-bold' : 'solar:danger-bold'}
-                      width={14}
-                      sx={{ color: saveState === 'saved' ? 'text.secondary' : 'error.main' }}
-                    />
-                  )}
-                  <Typography variant="caption" color="text.secondary" aria-live="polite">
-                    {saveState === 'saving'
-                      ? 'Saving…'
-                      : saveState === 'saved'
-                        ? 'Saved'
-                        : 'Not saved ·'}
-                  </Typography>
-                  {canManageMarks && saveState === 'failed' && (
-                    <Button
-                      size="small"
-                      variant="text"
-                      color="inherit"
-                      onClick={handleRetrySave}
-                      sx={{ minWidth: 0, p: 0, color: 'text.primary' }}
-                    >
-                      Retry
-                    </Button>
-                  )}
-                </Stack>
+              {saveState === 'failed' && canManageMarks && (
+                <Button size="small" color="error" onClick={handleRetrySave}>
+                  Retry save
+                </Button>
               )}
               <Button
                 size="small"
@@ -1003,7 +970,7 @@ const GradeEntry = ({ searchParams, progressScope }: GradeEntryProps) => {
                 canSaveDraft={tableRows.length > 0 && editedRows.length > 0}
                 workflowStatus={workflowStatus}
                 allMarksAssigned={allMarksAssigned && saveState !== 'saving'}
-                isSaveDraftLoading={isSaveDraftLoading}
+                isSaveDraftLoading={isDraftActionLoading}
                 isBulkSaveLoading={isBulkSaveLoading}
                 isReviewLoading={isReviewLoading}
                 isRequestChangesLoading={isRequestChangesLoading}

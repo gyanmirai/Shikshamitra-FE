@@ -505,7 +505,7 @@ const GradeEntryTable = ({
             </Box>
           ),
         },
-        { id: 'rollNo', label: 'Roll number', minWidth: 90, align: 'left' },
+        { id: 'rollNo', label: 'Roll number', minWidth: 90, align: 'left', cellSx: { textAlign: 'left' } },
         {
           id: 'attendanceStatus',
           label: 'Attendance',
@@ -538,12 +538,14 @@ const GradeEntryTable = ({
           id: 'totalMarks',
           label: 'Total marks',
           align: 'left',
+          cellSx: { textAlign: 'left' },
           minWidth: 100,
         },
         {
           id: 'marks',
           label: 'Obtained marks',
           align: 'left',
+          cellSx: { textAlign: 'left' },
           minWidth: 130,
           render: (value, row) => {
             const isAbsent = (row.attendanceStatus ?? 0) !== 0;
@@ -558,7 +560,7 @@ const GradeEntryTable = ({
                   'aria-describedby': row.lateEnrollmentDate ? `grade-entry-late-${row.studentId}` : undefined,
                   min: 0,
                   max: row.totalMarks,
-                  style: { padding: '4px 8px', fontSize: '13px' },
+                  style: { padding: '4px 8px', fontSize: '13px', textAlign: 'left' },
                   'data-student-id': row.studentId,
                   'data-col-type': 'marks',
                 }}

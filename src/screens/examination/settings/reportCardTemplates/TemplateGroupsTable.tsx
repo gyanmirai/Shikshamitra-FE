@@ -147,7 +147,7 @@ export function TemplateGroupsTable({
     columns.push({
       id: 'actions',
       label: 'Actions',
-      align: 'right',
+      align: 'left',
       headerAlign: 'left',
       sticky: true,
       stickyPosition: 'right',
@@ -246,7 +246,7 @@ export function TemplateGroupsTable({
 
 const actionSx = {
   gap: { xs: 0.5, sm: 1 },
-  justifyContent: 'flex-end',
+  justifyContent: 'flex-start',
   '& .MuiIconButton-root': { width: { xs: 44, sm: 30 }, height: { xs: 44, sm: 30 } },
 };
 

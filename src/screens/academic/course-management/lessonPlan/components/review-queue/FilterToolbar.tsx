@@ -131,7 +131,7 @@ export const FilterToolbar = ({
             value={filterDate}
             onChange={onFilterDateChange}
             format="DD/MM/YYYY"
-            slotProps={{ textField: { size: 'small', sx: { width: 135 } } }}
+            slotProps={{ textField: { size: 'small', sx: { width: 160 } } }}
           />
         )}
 
