@@ -63,7 +63,7 @@ function FatherAddressComponent(props: any) {
                   formik.setFieldValue('fatherAddress3', '');
                   formik.setFieldValue('fatherCountry', { name: '', isoCode: '' });
                   formik.setFieldValue('fatherState', { name: '', isoCode: '' });
-                  formik.setFieldValue('fatherCity', '');
+                  formik.setFieldValue('fatherCity', null);
                   formik.setFieldValue('fatherPinCode', '');
                 }
               }}
@@ -134,6 +134,7 @@ function FatherAddressComponent(props: any) {
           value={formik.values.fatherCountry}
           onChange={(_e, value) => {
             formik.setFieldValue('fatherState', null);
+            formik.setFieldValue('fatherCity', null);
             formik.setFieldValue('fatherCountry', value);
           }}
           error={formik.touched.fatherCountry && Boolean(formik.errors.fatherCountry)}
@@ -237,7 +238,7 @@ function MotherAddressComponent(props: any) {
                   formik.setFieldValue('motherAddress3', '');
                   formik.setFieldValue('motherCountry', { name: '', isoCode: '' });
                   formik.setFieldValue('motherState', { name: '', isoCode: '' });
-                  formik.setFieldValue('motherCity', '');
+                  formik.setFieldValue('motherCity', null);
                   formik.setFieldValue('motherPinCode', '');
                 }
               }}
@@ -307,6 +308,7 @@ function MotherAddressComponent(props: any) {
           value={formik.values.motherCountry}
           onChange={(_e, value) => {
             formik.setFieldValue('motherState', null);
+            formik.setFieldValue('motherCity', null);
             formik.setFieldValue('motherCountry', value);
           }}
           disabled={!!disabled}
@@ -410,7 +412,7 @@ function SpouseAddressComponent(props: any) {
                   formik.setFieldValue('spouseAddress3', '');
                   formik.setFieldValue('spouseCountry', { name: '', isoCode: '' });
                   formik.setFieldValue('spouseState', { name: '', isoCode: '' });
-                  formik.setFieldValue('spouseCity', '');
+                  formik.setFieldValue('spouseCity', null);
                   formik.setFieldValue('spousePinCode', '');
                 }
               }}
@@ -480,6 +482,7 @@ function SpouseAddressComponent(props: any) {
           value={formik.values.spouseCountry}
           onChange={(_e, value) => {
             formik.setFieldValue('spouseState', null);
+            formik.setFieldValue('spouseCity', null);
             formik.setFieldValue('spouseCountry', value);
           }}
           disabled={!!disabled}
@@ -573,7 +576,18 @@ const FamilyMemberSection = ({
     return undefined;
   };
   const handleCancel = () => {
-    formik.resetForm();
+    const memberFields = Object.keys(formik.initialValues).filter((field) => field.startsWith(type));
+    const restored = { ...formik.values };
+    const touched = { ...formik.touched };
+    const errors = { ...formik.errors };
+    memberFields.forEach((field) => {
+      restored[field] = formik.initialValues[field];
+      delete touched[field];
+      delete errors[field];
+    });
+    formik.setValues(restored, false);
+    formik.setTouched(touched, false);
+    formik.setErrors(errors);
   };
   return (
     <SectionCard
@@ -597,14 +611,8 @@ const FamilyMemberSection = ({
             name={`${type}Name`}
             value={formik.values[`${type}Name`] || ''}
             label="Full Name"
-            onChange={(e) => {
-              const newValue = e.target.value.replace(/[^a-zA-Z\s]/g, '');
-              const value = newValue
-                .split(' ')
-                .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-                .join(' ');
-              formik.setFieldValue(`${type}Name`, value);
-            }}
+            onChange={formik.handleChange}
+            onBlur={formik.handleBlur}
             error={formik.touched[`${type}Name`] && Boolean(formik.errors[`${type}Name`])}
             helperText={formik.touched[`${type}Name`] && formik.errors[`${type}Name`]}
             fullWidth
@@ -619,13 +627,8 @@ const FamilyMemberSection = ({
           name={`${type}Occupation`}
           value={formik.values[`${type}Occupation`] || ''}
           label="Occupation"
-          onChange={(e) => {
-            const val = e.target.value;
-            const newName = val ? val.charAt(0).toUpperCase() + val.slice(1) : '';
-            if (/^[A-Za-z ]*$/.test(newName)) {
-              formik.setFieldValue(`${type}Occupation`, newName);
-            }
-          }}
+          onChange={formik.handleChange}
+          onBlur={formik.handleBlur}
           error={formik.touched[`${type}Occupation`] && Boolean(formik.errors[`${type}Occupation`])}
           helperText={formik.touched[`${type}Occupation`] && formik.errors[`${type}Occupation`]}
           fullWidth

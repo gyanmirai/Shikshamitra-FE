@@ -333,10 +333,7 @@ const EmployeeInformation = ({ editData }: { editData: any }) => {
     },
     validationSchema: infoValidations[activeTabIndex],
 
-    onSubmit: async (values, { setSubmitting }) => {
-      await onSubmit(values);
-      setSubmitting(false);
-    },
+    onSubmit,
   });
   return (
     <Grid

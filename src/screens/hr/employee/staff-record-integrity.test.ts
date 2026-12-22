@@ -27,6 +27,14 @@ describe('family replacement', () => {
     { fatherCountry: { name: 'Japan', isoCode: 'JP' } },
     { spouseCity: { name: 'Pune' } },
     { motherPinCode: '380001' },
+    { fatherCountry: { name: 'Japan' } },
+    { fatherCountry: { isoCode: 'IN' } },
+    { motherState: { isoCode: 'GJ' } },
+    { spouseCity: 'Pune' },
+    { fatherName: 'Alex', fatherOccupation: 'x'.repeat(257) },
+    { motherName: 'x'.repeat(257) },
+    { motherName: 'Alex', motherAddress3: 'x'.repeat(513) },
+    { spouseName: 'Alex', spouseCity: { name: 'x'.repeat(129) } },
   ])('blocks partial family data %o', (values) => {
     expect(family.isValidSync({ ...empty, ...values })).toBe(false);
   });
@@ -58,6 +66,11 @@ describe('work experience dates at the India day boundary', () => {
     { designation: ' ' }, { mediumStageName: ' ' }, { startDate: null },
     { startDate: dayjs('2026-01-03') }, { endDate: dayjs('2026-01-03') },
     { endDate: dayjs('2026-01-01') }, { endDate: dayjs('invalid') },
+    { mediumStageName: 'x'.repeat(257) }, { designation: 'x'.repeat(257) },
+    { department: 'x'.repeat(257) }, { city: { name: 'x'.repeat(129) } },
+    { state: { name: 'Gujarat' } }, { country: { isoCode: 'IN' } },
+    { country: { name: 'India', isoCode: 'INDA' } },
+    { state: { name: 'x'.repeat(129), isoCode: 'GJ' } },
   ])('rejects incomplete, reversed and future entries %o', (change) => {
     expect(valid(change)).toBe(false);
   });

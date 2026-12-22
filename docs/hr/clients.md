@@ -3,7 +3,7 @@ module: hr
 domain: clients
 content_type: Reference
 status: canonical
-updated_on: 2026-12-18
+updated_on: 2026-12-22
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -354,6 +354,11 @@ See [backend contracts](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/d
 
 `personal-info-update-payload.ts` builds create, profile update, and family requests for both employee forms.
 Only creation sends the initial shift assignment.
+The family editor treats an untouched India default as an empty contact and sends null to clear an empty relation.
+Cancel restores only the selected family member or work history section.
+Failed saves leave edits open for correction.
+Profile and public onboarding share `staff-location-validation.ts` for optional state and country fields.
+Use `staff-record-integrity.test.ts` and `staff-record-editor.test.tsx` to verify incomplete rows, calendar dates and cancellation.
 
 Both the Staff Directory edit form and profile Information tab use `personalInformationInitialValues` from `src/screens/hr/employee/personal-info-initial-values.ts` (re-exported by `employee-form.tsx`) and the shared update payload builder.
 `personal-info-update-payload.ts` and `work-experience-payload.ts` send calendar-only `YYYY-MM-DD` values for date of birth, date of joining and work-experience dates. Edit forms and the directory read these values with the shared `date-only` utilities.
