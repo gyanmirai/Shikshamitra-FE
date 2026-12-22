@@ -10,6 +10,7 @@ import { isStudentRoute } from 'src/routes/utils';
 import { useRef, Suspense, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
+import { isSessionRecoveryInProgress } from 'src/redux/auth/session-recovery';
 import { useRouter, usePathname, useSearchParams } from 'src/routes/hooks';
 
 // ----------------------------------------------------------------------
@@ -46,7 +47,7 @@ export function ProgressBar() {
 
       const currentUrl = window.location.href;
 
-      const confirmed = !isChanges
+      const confirmed = !isChanges || isSessionRecoveryInProgress()
         ? true
         : window.confirm('You have unsaved changes. Do you want to leave?');
 
@@ -86,7 +87,7 @@ export function ProgressBar() {
     };
 
     const handelPopup = (event: any) => {
-      if (isChanges) {
+      if (isChanges && !isSessionRecoveryInProgress()) {
         // Modern browsers ignore custom messages; any text works.
         const message = 'You have unsaved changes. Do you want to leave?';
         event.returnValue = message; // Legacy way for some browsers
@@ -159,14 +160,15 @@ function NProgressDone() {
     // Handle the back button click by pushing the same state again
     const handlePopState = () => {
       // Clean pages must not rewrite history or erase the forward destination.
-      if (!changes.current) return;
+      if (!changes.current || isSessionRecoveryInProgress()) return;
       // Show a custom alert or perform an action when trying to navigate back
       if (
         changes.current &&
         window.confirm('Are you sure you want to leave this page? Unsaved changes will be lost.')
       ) {
-        router.back(); // Navigate back if confirmed
+        changes.current = false;
         dispatch(setIsChanges(false));
+        router.back(); // Navigate back if confirmed
       } else {
         // Push a new state to override the back button
         window.history.pushState(window.history.state, document.title, window.location.href);

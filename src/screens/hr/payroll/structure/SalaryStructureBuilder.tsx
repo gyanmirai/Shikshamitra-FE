@@ -29,6 +29,7 @@ import { Box, Alert, Button, Typography, LinearProgress } from '@mui/material';
 import { type HrFailure, normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
 import { StatutoryProfileFields } from 'src/screens/hr/employee/statutory-profile-fields';
 import { StatutoryProfileEditor } from 'src/screens/hr/employee/statutory-profile-editor';
+import { activationBlockerMessage } from 'src/screens/hr/employee/change-status-utils';
 import {
   useGetActiveSalaryTemplatesQuery,
   useCalculateSalaryTemplateMutation,
@@ -129,10 +130,15 @@ export function SalaryStructureBuilder({
     skip: !employeeId || !canReadCompensation,
     refetchOnMountOrArgChange: 30,
   });
-  const { data: readiness, refetch: refetchReadiness } = useGetEmployeeActivationReadinessQuery(
-    employeeId || '',
-    { skip: !employeeId || !canActivate }
-  );
+  const {
+    currentData: readiness,
+    isFetching: readinessFetching,
+    isError: readinessError,
+    refetch: refetchReadiness,
+  } = useGetEmployeeActivationReadinessQuery(employeeId || '', {
+    skip: !employeeId || !canActivate || employeeIsActive,
+    refetchOnMountOrArgChange: true,
+  });
   const [calculate, calculationState] = useCalculateSalaryTemplateMutation();
   const [saveSalary, saveState] = useSaveEmployeeCompensationMutation();
   const [activateEmployee, activationState] = useUpdateEmployeeStatusMutation();
@@ -212,7 +218,8 @@ export function SalaryStructureBuilder({
   const [operationFailure, setOperationFailure] = useState<HrFailure | null>(null);
   const [operationSection, setOperationSection] = useState<'salary' | 'statutory'>('salary');
   const [hasConflict, setHasConflict] = useState(false);
-  const { tryBegin, finish, operation, setupRefreshing, historyRefreshing } = useSalaryOperation();
+  const { tryBegin, finish, operation, setupRefreshing, historyRefreshing, activating } =
+    useSalaryOperation();
   const [historyReloadError, setHistoryReloadError] = useState('');
   const [setupStep, setSetupStep] = useState(0);
   const [customizationExpanded, setCustomizationExpanded] = useState(false);
@@ -362,9 +369,12 @@ export function SalaryStructureBuilder({
     operation !== null ||
     setupRefreshing ||
     historyRefreshing ||
+    activating ||
     calculationState.isLoading ||
     saveState.isLoading ||
     activationState.isLoading;
+  const checkingActivation = operation === 'save' || readinessFetching;
+  const activationReady = !readinessError && !checkingActivation && readiness?.canActivate;
   const historyUnavailable = revisionsError || Boolean(historyReloadError);
   useEffect(() => {
     if (
@@ -560,7 +570,7 @@ export function SalaryStructureBuilder({
       setCalculatedSignature(savedSignatureValue);
       if (refetchRevisions) await refetchRevisions();
       if (!showReceiptInFooter) shikshaMitraToast.success({ message });
-      if (canActivate) {
+      if (canActivate && !employeeIsActive) {
         await refetchReadiness();
       }
     } catch (error) {
@@ -580,7 +590,14 @@ export function SalaryStructureBuilder({
   };
 
   const activate = async () => {
-    if (!employeeId) return;
+    if (!employeeId || !canActivate || employeeIsActive || activationCompleted) return;
+    if (busy || !activationReady) {
+      shikshaMitraToast.warning({
+        message: 'Activation requirements must be verified before activating staff.',
+      });
+      return;
+    }
+    if (!tryBegin('activate')) return;
     try {
       await activateEmployee({
         id: employeeId,
@@ -592,11 +609,14 @@ export function SalaryStructureBuilder({
       }).unwrap();
       setActivationCompleted(true);
       shikshaMitraToast.success({ message: 'Staff activated.' });
-      if (canActivate) {
-        await refetchReadiness();
-      }
     } catch (error: any) {
-      shikshaMitraToast.error({ message: parseApiProblemDetail(error).detail });
+      shikshaMitraToast.error({
+        message:
+          parseApiProblemDetail(error).detail ||
+          'Staff activation failed. Review the requirements and try again.',
+      });
+    } finally {
+      finish();
     }
   };
 
@@ -678,7 +698,7 @@ export function SalaryStructureBuilder({
   const footerStatus = getSalaryFooterStatus(editorState, salaryReadiness, {
     savedMessage: showReceiptInFooter ? savedReceipt?.message : undefined,
     operation,
-    activating: activationState.isLoading,
+    activating: activating || activationState.isLoading,
     pfManagementError,
     esiPoliciesError,
     esiPoliciesFetching,
@@ -786,7 +806,7 @@ export function SalaryStructureBuilder({
               employeeIdentifier={formik.values.employeeIdentifier || ''}
               onSaved={async () => {
                 setCalculation(null);
-                if (canActivate) await refetchReadiness();
+                if (canActivate && !employeeIsActive) await refetchReadiness();
               }}
             />
           )}
@@ -975,22 +995,46 @@ export function SalaryStructureBuilder({
           statutoryBlocked={statutoryBlocked}
           canPreview={canPreview}
         />
-        {readiness?.canActivate && canActivate && !employeeIsActive && !activationCompleted ? (
+        {canActivate && !employeeIsActive && !activationCompleted &&
+        (readiness?.canActivate || savedReceipt || readinessError) ? (
           <Alert
-            severity="success"
+            severity={
+              readinessError ? 'error' : activating || checkingActivation ? 'info' : activationReady ? 'success' : 'warning'
+            }
             action={
-              <Button
-                color="success"
-                variant="contained"
-                onClick={activate}
-                disabled={activationState.isLoading}
-                size="small"
-              >
-                Activate staff
-              </Button>
+              !busy && !checkingActivation && !activationReady ? (
+                <Button size="small" onClick={() => refetchReadiness()}>
+                  Recheck requirements
+                </Button>
+              ) : (
+                <Button
+                  color="success"
+                  variant="contained"
+                  onClick={activate}
+                  disabled={busy || !activationReady}
+                  loading={activating || activationState.isLoading}
+                  size="small"
+                >
+                  Activate staff
+                </Button>
+              )
             }
           >
-            Salary is ready. Activate the staff when the remaining onboarding checks are complete.
+            {activating
+              ? 'Activating staff…'
+              : checkingActivation
+                ? 'Checking activation requirements…'
+                : readinessError
+                  ? 'Unable to verify activation requirements. Recheck before activating staff.'
+                  : readiness?.canActivate
+                    ? 'Salary is ready. Activate the staff when the remaining onboarding checks are complete.'
+                    : 'Staff remains inactive until the activation requirements are met.'}
+            {!readinessError && !checkingActivation && !readiness?.canActivate &&
+              readiness?.blockerCodes.map((code) => (
+                <Typography key={code} variant="body2">
+                  {activationBlockerMessage(code)}
+                </Typography>
+              ))}
           </Alert>
         ) : null}
 

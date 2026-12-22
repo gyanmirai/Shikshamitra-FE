@@ -1,4 +1,5 @@
 import { useRef, useEffect } from 'react';
+import { isSessionRecoveryInProgress } from 'src/redux/auth/session-recovery';
 
 import { guardStudentNavigation } from './academic-context-change';
 import { replayStudentTraversal, isStudentTraversalReplay } from './student-navigation-replay';
@@ -51,6 +52,7 @@ export function useUnsavedRouteGuard({
     };
     const guardLink = (event: MouseEvent) => {
       if (
+        isSessionRecoveryInProgress() ||
         !push ||
         event.defaultPrevented ||
         event.button !== 0 ||
@@ -86,6 +88,7 @@ export function useUnsavedRouteGuard({
     };
     const { navigation } = window as Window & { navigation?: BrowserNavigation };
     const guardTraversal = (event: Event) => {
+      if (isSessionRecoveryInProgress()) return;
       const traversal = event as TraversalEvent;
       if (traversal.navigationType !== 'traverse' || !event.cancelable) return;
       if (allowWithoutRouter && isStudentTraversalReplay(event, traversal.destination.key)) return;

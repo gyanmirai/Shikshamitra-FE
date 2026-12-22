@@ -248,7 +248,7 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
                   label="Start Date *"
                   value={values.startDate}
 
-                  format="DD/MM/YYYY"
+            format="DD-MM-YYYY"
                   disablePast
                   onChange={(value) => {
                     setFieldValue('startDate', value);
@@ -277,7 +277,7 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
                   label="End Date *"
                   value={values.endDate}
                   disabled={values.halfDay}
-                  format="DD/MM/YYYY"
+            format="DD-MM-YYYY"
                   disablePast
                   minDate={values.startDate || undefined}
                   onChange={(value) => setFieldValue('endDate', value)}

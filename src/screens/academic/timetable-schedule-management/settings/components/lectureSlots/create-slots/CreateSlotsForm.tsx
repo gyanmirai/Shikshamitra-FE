@@ -15,6 +15,7 @@ import {
 import { useSlotForm } from './useSlotForm';
 import FormFooter from './components/FormFooter';
 import FormSkeleton from './components/FormSkeleton';
+import GeneralInfoSection from './components/GeneralInfoSection';
 import SlotConfigurationsBody from './components/SlotConfigurationsBody';
 import SlotConfigurationsHeader from './components/SlotConfigurationsHeader';
 
@@ -59,7 +60,7 @@ const CreateSlotsForm: React.FC<ICreateSlotsFormProps> = ({
         sx={{
           display: 'flex',
           flexDirection: 'column',
-          flex: embedded ? '0 0 auto' : '0 1 auto',
+          flex: embedded ? '0 0 auto' : 1,
           maxHeight: embedded ? undefined : '100%',
           minHeight: 0,
           position: 'relative',
@@ -76,7 +77,7 @@ const CreateSlotsForm: React.FC<ICreateSlotsFormProps> = ({
             data-testid="lecture-slot-form-body"
             sx={{
               minHeight: 0,
-              flex: '0 1 auto',
+              flex: embedded ? '0 1 auto' : 1,
               overflowY: embedded ? 'visible' : 'auto',
               overflowX: embedded ? 'visible' : 'hidden',
               scrollbarGutter: 'stable',
@@ -100,9 +101,15 @@ const CreateSlotsForm: React.FC<ICreateSlotsFormProps> = ({
                 pb: 2,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 2,
+                gap: 1,
               }}
             >
+              <GeneralInfoSection
+                slotForm={slotForm}
+                disabled={disabled}
+                isEdit={isEdit}
+                hasData={Boolean(data)}
+              />
               <SlotConfigurationsHeader
                 canAdd={canConfigureSlots}
                 disabled={disabled}
@@ -110,12 +117,7 @@ const CreateSlotsForm: React.FC<ICreateSlotsFormProps> = ({
                 isLoading={isClassTimingLoading}
                 onAdd={handleAddSlotConfiguration}
               />
-              <SlotConfigurationsBody
-                data={data}
-                disabled={disabled}
-                isEdit={isEdit}
-                slotForm={slotForm}
-              />
+              <SlotConfigurationsBody disabled={disabled} slotForm={slotForm} />
             </Box>
           </Box>
         </FormBusyRegion>

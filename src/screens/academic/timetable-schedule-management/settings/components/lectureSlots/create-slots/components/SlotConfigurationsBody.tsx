@@ -4,34 +4,25 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Box, Typography } from '@mui/material';
 import { Iconify } from 'src/components/iconify';
 
-import CapacitySummary from './CapacitySummary';
-import ClassTimingStatus from './ClassTimingStatus';
 import SlotConfigurationAccordion from './SlotConfigurationAccordion';
 
 import type { useSlotForm } from '../useSlotForm';
 import type { ISlotConfig } from './SlotConfigurationAccordion';
 
 interface SlotConfigurationsBodyProps {
-  data?: unknown;
   disabled?: boolean;
-  isEdit?: boolean;
   slotForm: ReturnType<typeof useSlotForm>;
 }
 
 export default function SlotConfigurationsBody({
-  data,
   disabled,
-  isEdit,
   slotForm,
 }: SlotConfigurationsBodyProps) {
   const {
     formik,
     allClass,
     canConfigureSlots,
-    classShiftMessage,
     selectedClassShift,
-    isClassTimingLoading,
-    handleClassChange,
     handleRemoveSlotConfiguration,
     handleTotalSlotsChange,
   } = slotForm;
@@ -39,16 +30,6 @@ export default function SlotConfigurationsBody({
 
   return (
     <>
-      <ClassTimingStatus
-        isLoading={isClassTimingLoading}
-        message={classShiftMessage}
-        shift={selectedClassShift}
-      />
-
-      {slotConfigs.length > 0 && (
-        <CapacitySummary isLoading={isClassTimingLoading} slotConfigurations={slotConfigs} />
-      )}
-
       {slotConfigs.length === 0 && (
         <Box
           sx={{
@@ -77,25 +58,14 @@ export default function SlotConfigurationsBody({
             configIndex={configIndex}
             formik={formik}
             disabled={disabled}
-            isEdit={isEdit}
-            hasData={Boolean(data)}
             canRemove={slotConfigs.length > 1}
             onRemove={() => handleRemoveSlotConfiguration(configIndex)}
             onTotalSlotsChange={(value) => handleTotalSlotsChange(configIndex, value)}
             classes={allClass}
             className={formik.values.className}
             canConfigureSlots={canConfigureSlots}
-            classShiftMessage={classShiftMessage}
             shiftStartTime={selectedClassShift?.start ?? null}
             shiftEndTime={selectedClassShift?.end ?? null}
-            classNameError={
-              (formik.touched.className || formik.submitCount > 0) &&
-              typeof formik.errors.className === 'string'
-                ? formik.errors.className
-                : undefined
-            }
-            onClassChange={handleClassChange}
-            isFirstGroup={configIndex === 0}
           />
         </Box>
       ))}

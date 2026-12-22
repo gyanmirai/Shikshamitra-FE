@@ -3,6 +3,7 @@ import type { NotificationSeverity } from 'src/components/toast/toast-preference
 import { useEffect } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
+import { isSessionRecoveryInProgress } from './auth/session-recovery';
 
 interface IQueryAndMutation<T> {
   type: 'query' | 'mutation';
@@ -60,7 +61,7 @@ function useQueryAndMutation<T>({
   }
 
   useEffect(() => {
-    if (shouldShowQueryMutationError(isError, Boolean(popupConfig.error)) && error?.name !== 'AbortError') {
+    if (shouldShowQueryMutationError(isError, Boolean(popupConfig.error)) && error?.name !== 'AbortError' && !isSessionRecoveryInProgress()) {
       const parsed = parseApiProblemDetail(error);
       shikshaMitraToast.error({ message: parsed.detail || popupConfig.errorMessage });
     }

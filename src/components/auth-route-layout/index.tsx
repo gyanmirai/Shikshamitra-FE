@@ -3,11 +3,12 @@
 import type React from 'react';
 import type { RootState } from 'src/redux/store';
 
-import { useEffect } from 'react';
+import { useRef, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { useSession } from 'next-auth/react';
 import { useRouter, usePathname } from 'next/navigation';
 import { preserveNotificationLaunch } from 'src/hooks/notifications/notification-launch';
+import { beginSessionRecovery, SESSION_EXPIRED_LOGIN, isSessionRecoveryInProgress } from 'src/redux/auth/session-recovery';
 import { isWrongWorkspace, workspaceLanding } from 'src/redux/host-tenants/workspace-landing';
 import {
   isStudentDashboardPath,
@@ -52,6 +53,8 @@ const AuthRouteLayout = ({ children }: { children: React.ReactNode }) => {
     user?.tenantid === sessionData?.profile?.tenantid &&
     Boolean(sessionData?.accessToken) &&
     !sessionData?.error;
+  const previousOwner = useRef<{ sub?: string; tenantid?: string } | null>(null);
+  if (verifiedIdentity) previousOwner.current = sessionData.profile;
   const wrongWorkspace = sessionContext
     ? isWrongWorkspace(sessionContext, pathname, permissions)
     : false;
@@ -73,14 +76,23 @@ const AuthRouteLayout = ({ children }: { children: React.ReactNode }) => {
     const hasUsableSession =
       sessionData?.profile?.sub && sessionData?.accessToken && !sessionData?.error;
 
-    if (status !== 'loading' && !hasUsableSession) {
+    if (status === 'authenticated' && !hasUsableSession) {
+      // LoadSession owns an invalid authenticated session's sign-out and redirect.
+      return;
+    }
+    if (status === 'unauthenticated' && !hasUsableSession) {
+      if ((previousOwner.current && user?.sub) || isSessionRecoveryInProgress()) {
+        beginSessionRecovery(previousOwner.current);
+        router.replace(SESSION_EXPIRED_LOGIN);
+        return;
+      }
       router.push(
         pathname === '/dashboard'
           ? preserveNotificationLaunch('/login', window.location.search)
           : '/login'
       );
     }
-  }, [status, sessionData, router, pathname]);
+  }, [status, sessionData, router, pathname, user?.sub]);
 
   const hasUsableSession =
     status === 'authenticated' &&
@@ -108,7 +120,7 @@ const AuthRouteLayout = ({ children }: { children: React.ReactNode }) => {
     return children;
   }
 
-  return null;
+  return <SplashScreen />;
 };
 
 export default AuthRouteLayout;

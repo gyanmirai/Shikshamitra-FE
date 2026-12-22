@@ -434,7 +434,7 @@ const ManualAttendanceScreen = () => {
         align: 'left',
         filterType: 'date',
         minWidth: '8vw',
-        render: () => date?.format('DD/MM/YYYY'),
+        render: () => date?.format('DD-MM-YYYY'),
       },
       ...(showTimeColumns
         ? (['timeIn', 'timeOut'] as const).map((field) => ({

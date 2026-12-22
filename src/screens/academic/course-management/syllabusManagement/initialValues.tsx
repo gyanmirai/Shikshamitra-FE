@@ -4,13 +4,16 @@ import { defaultChapterVisibility } from './syllabusPlanningData';
 
 import type { IChapter } from './type';
 
+const parseChapterDate = (value: string) =>
+  /^\d{2}-\d{2}-\d{4}$/.test(value) ? dayjs(value, 'DD-MM-YYYY') : dayjs(value);
+
 export const getChapterInitialValues = (editData?: IChapter | null) => {
   const initialValues = {
     chapterNo: editData?.chapterNumber ?? '',
     chapterName: editData?.chapterName || '',
     description: editData?.description || '',
-    startDate: editData?.chapterStartTime ? dayjs(editData.chapterStartTime, 'DD-MM-YYYY') : null,
-    endDate: editData?.chapterEndTime ? dayjs(editData.chapterEndTime, 'DD-MM-YYYY') : null,
+    startDate: editData?.chapterStartTime ? parseChapterDate(editData.chapterStartTime) : null,
+    endDate: editData?.chapterEndTime ? parseChapterDate(editData.chapterEndTime) : null,
     documents: editData?.documents || [],
     unitName: editData?.unitName || '',
     termName: editData?.termName || '',

@@ -143,7 +143,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         return token;
       }
-      if (token.expiresAt && Date.now() < token.expiresAt) {
+      if (token.expiresAt && Date.now() + (token.refreshToken ? 60_000 : 0) < token.expiresAt) {
         return token;
       }
 

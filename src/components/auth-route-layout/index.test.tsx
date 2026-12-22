@@ -135,14 +135,15 @@ describe('AuthRouteLayout workspace boundary', () => {
     expect(screen.queryByText('Protected content')).not.toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();
   });
-  it('redirects an expired session to login', async () => {
+  it('keeps an invalid authenticated session behind a loading state while LoadSession signs out', () => {
     useSession.mockReturnValue({
       status: 'authenticated',
       data: { profile: { sub: 'user-1' }, error: 'RefreshAccessTokenError' },
     });
     renderProtected(null, false);
     expect(screen.queryByText('Protected content')).not.toBeInTheDocument();
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/login'));
+    expect(screen.getByTestId('splash-screen')).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
   });
   it('hides the old tenant workspace immediately for the same user in another tenant', () => {
     useSession.mockReturnValue({

@@ -22,6 +22,12 @@ describe('school sign in', () => {
     expect(result.current.formik.values.password).toBe('');
     expect(signIn).not.toHaveBeenCalled();
   });
+  it('flags the session expiry notice on the login route', () => {
+    window.history.replaceState({}, '', '/login?reason=session-expired');
+    const { result } = renderHook(() => useLoginForm());
+    expect(result.current.sessionExpired).toBe(true);
+    expect(result.current.tenantInactive).toBe(false);
+  });
 
   it('allows clearing the school prefill and restores the link context on revisit', async () => {
     window.history.replaceState({}, '', '/login?organization=DDVS');

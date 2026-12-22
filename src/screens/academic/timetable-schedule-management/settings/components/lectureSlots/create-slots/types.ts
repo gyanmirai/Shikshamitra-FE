@@ -18,18 +18,12 @@ export interface SlotConfigurationAccordionProps {
   configIndex: number;
   formik: SlotFormik;
   disabled?: boolean;
-  isEdit?: boolean;
-  hasData?: boolean;
   canRemove: boolean;
   onRemove: () => void;
   onTotalSlotsChange: (value: number) => void;
   classes: Standards[];
   className: string;
   canConfigureSlots: boolean;
-  classShiftMessage: string;
   shiftStartTime: Dayjs | null;
   shiftEndTime: Dayjs | null;
-  classNameError?: string;
-  onClassChange: (value: string) => void;
-  isFirstGroup: boolean;
 }

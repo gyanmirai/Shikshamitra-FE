@@ -724,7 +724,7 @@ const AttendanceTrackingScreen = () => {
                 label="Register period"
                 title="Register Period"
                 value={[filters.startDate, filters.endDate]}
-                dateFormat="DD/MM/YYYY"
+                dateFormat="DD-MM-YYYY"
                 disabled={queryLocked}
                 onChange={setPeriod}
               />

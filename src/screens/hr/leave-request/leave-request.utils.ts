@@ -153,7 +153,7 @@ export function getLeaveNoticePeriodMessage(
   minNoticeDays = 0,
   today: dayjs.ConfigType = dayjs()
 ): string {
-  return `Leave must be requested at least ${minNoticeDays} day(s) in advance. Earliest available date is ${getMinimumLeaveStartDate(minNoticeDays, today).format('DD/MM/YYYY')}.`;
+  return `Leave must be requested at least ${minNoticeDays} day(s) in advance. Earliest available date is ${getMinimumLeaveStartDate(minNoticeDays, today).format('DD-MM-YYYY')}.`;
 }
 
 export function shouldEnforceLeaveNoticePeriod(

@@ -138,6 +138,8 @@ export function useAcademicOptions(refreshOnMount = true) {
 
   return {
     accessToken: session?.accessToken,
+    recoveryOwner: session?.profile,
+    scopeResolved: Boolean(accessControl),
     years,
     boardData,
     isLoading:

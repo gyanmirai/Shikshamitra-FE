@@ -80,7 +80,7 @@ export function ManualHolidayDialog({ ctx }: { ctx: HRPolicyWorkspaceContext }) 
               }));
             }}
             onError={(err) => setFromDateError(err)}
-            format="DD/MM/YYYY"
+            format="DD-MM-YYYY"
             minDate={
               calendarForm.effectiveFrom ? dayjs(calendarForm.effectiveFrom) : dayjs('1900-01-01')
             }
@@ -109,7 +109,7 @@ export function ManualHolidayDialog({ ctx }: { ctx: HRPolicyWorkspaceContext }) 
               }));
             }}
             onError={(err) => setToDateError(err)}
-            format="DD/MM/YYYY"
+            format="DD-MM-YYYY"
             minDate={
               calendarForm.effectiveFrom ? dayjs(calendarForm.effectiveFrom) : dayjs('1900-01-01')
             }

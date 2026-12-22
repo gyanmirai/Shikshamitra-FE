@@ -344,7 +344,7 @@ describe('leave notice period helpers', () => {
     );
     expect(getMinimumLeaveStartDate(noticeDays, today).isSame(earliest, 'day')).toBe(true);
     expect(getLeaveNoticePeriodMessage(noticeDays, today)).toContain(`${noticeDays} day(s)`);
-    expect(getLeaveNoticePeriodMessage(noticeDays, today)).toContain(earliest.format('DD/MM/YYYY'));
+    expect(getLeaveNoticePeriodMessage(noticeDays, today)).toContain(earliest.format('DD-MM-YYYY'));
   });
 
   it('selects the active rule for the chosen paid type, preserving zero', () => {

@@ -83,6 +83,7 @@ const RenderShift = ({ formik, disabled }: any) => {
       </ShakingTextField>
       <DatePicker
         label="Shift effective from"
+        format="DD-MM-YYYY"
         value={formik.values.shiftEffectiveFrom ? dayjs(formik.values.shiftEffectiveFrom) : null}
         minDate={dayjs(data?.today).startOf('day')}
         onChange={(value) =>

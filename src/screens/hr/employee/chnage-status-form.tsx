@@ -38,6 +38,7 @@ import { StaffLibraryClearanceNotice } from './StaffLibraryClearanceNotice';
 import {
   getEmployeeStatusOptions,
   isNonActiveEmployeeStatus,
+  activationBlockerMessage,
   createChangeStatusValidationSchema,
 } from './change-status-utils';
 
@@ -56,6 +57,7 @@ const ChangeStatusForm = ({
   employeeName,
   lastWorkingDay,
   joiningDate,
+  onStatusUpdated,
 }: {
   handleClose: () => void;
   employeeId: string;
@@ -63,11 +65,12 @@ const ChangeStatusForm = ({
   employeeName: string;
   lastWorkingDay?: string;
   joiningDate?: string;
+  onStatusUpdated?: () => void;
 }) => {
   const options = getEmployeeStatusOptions(status);
-  const defaultEffectiveDate = lastWorkingDay && !dayjs(lastWorkingDay).isAfter(dayjs(), 'day')
+  const defaultEffectiveDate = lastWorkingDay && dayjs(lastWorkingDay).isValid() && !dayjs(lastWorkingDay).isAfter(dayjs(), 'day')
     ? dayjs(lastWorkingDay)
-    : dayjs();
+    : dayjs().startOf('day');
   const [warningOpen, setWarningOpen] = useState(false);
   const [activationError, setActivationError] = useState('');
   const [rejectedBlockers, setRejectedBlockers] = useState<string[]>([]);
@@ -104,10 +107,12 @@ const ChangeStatusForm = ({
                 : values.effectiveDate?.format('YYYY-MM-DD'),
           },
         }).unwrap();
-        shikshaMitraToast.success({
-          message: `Status of ${employeeName} has been updated successfully.`,
-        });
+        onStatusUpdated?.();
         handleClose();
+        shikshaMitraToast.success({
+          message: `Status updated to ${EmployeeStatusType[values.status.value]} for ${employeeName}.`,
+          compact: true,
+        });
       } catch (error) {
         const knownReportingManagerBlock =
           (error as any)?.data?.code === REPORTING_MANAGER_ACTIVE_REPORTS_ERROR_CODE ||
@@ -288,8 +293,12 @@ const ChangeStatusForm = ({
               label="Effective Date"
               disableFuture
               minDate={joiningDate ? dayjs(joiningDate.slice(0, 10)) : undefined}
+              format="DD-MM-YYYY"
               value={formik.values.effectiveDate}
-              onChange={(newValue) => formik.setFieldValue('effectiveDate', newValue)}
+              onChange={(newValue) => {
+                formik.setFieldTouched('effectiveDate', true, false);
+                formik.setFieldValue('effectiveDate', newValue);
+              }}
               slotProps={{
                 textField: {
                   size: 'small',
@@ -298,20 +307,21 @@ const ChangeStatusForm = ({
                   helperText:
                     formik.touched.effectiveDate && typeof formik.errors.effectiveDate === 'string'
                       ? formik.errors.effectiveDate
-                      : undefined,
+                      : 'Applies to Inactive, Left and Retired statuses.',
                 },
               }}
             />
           )}
           <TextField
             fullWidth
+            size="small"
             label="Remarks"
             name="remarks"
             value={formik.values.remarks}
             onChange={formik.handleChange}
             onBlur={formik.handleBlur}
-            error={formik.touched.remarks && Boolean(formik.errors.remarks)}
-            helperText={formik.touched.remarks && formik.errors.remarks}
+            error={Boolean(formik.errors.remarks)}
+            helperText={formik.errors.remarks}
             multiline
             rows={4}
           />
@@ -319,6 +329,11 @@ const ChangeStatusForm = ({
             <Alert severity="error" variant="outlined">
               {MANAGER_DEACTIVATION_CHECK_ERROR}
             </Alert>
+          )}
+          {isCheckingManagerReports && (
+            <Typography color="text.secondary" variant="body2" role="status">
+              Checking reporting-manager assignments…
+            </Typography>
           )}
           {!isCheckingManagerReports &&
             !hasDeactivationCheckError &&
@@ -396,8 +411,8 @@ const ChangeStatusForm = ({
         <LoadingButton
           data-testid="hr-employee-status-update-button"
           startIcon={<Iconify icon={GlobalIcons.edit} width={16} height={16} />}
-          loading={isLoading}
-          disabled={disableStatusUpdate || !formik.isValid}
+          loading={isLoading || formik.isSubmitting}
+          disabled={disableStatusUpdate || !formik.isValid || formik.isSubmitting}
           variant="contained"
           type="submit"
           size="small"
@@ -434,15 +449,3 @@ const ChangeStatusForm = ({
 };
 
 export default ChangeStatusForm;
-
-export function activationBlockerMessage(code: string) {
-  if (code === 'ESI_POLICY_REQUIRED')
-    return 'Choose an ESIC policy or external management in this staff member’s salary setup.';
-  if (code === 'PAYROLL_SETUP_REQUIRED')
-    return 'Salary structure is not configured for the required activation month. Complete salary setup, including PF membership review.';
-  if (/^ESI_[A-Z0-9_]+$/.test(code))
-    return `ESIC setup needs attention: ${code.slice(4).replaceAll('_', ' ').toLowerCase()}. Review statutory registration and salary setup.`;
-  if (/^PF_[A-Z0-9_]+$/.test(code))
-    return `PF enrollment needs attention: ${code.slice(3).replaceAll('_', ' ').toLowerCase()}. Review PF membership in salary setup.`;
-  return 'A configured activation requirement needs review. Review salary and statutory setup or contact your HR administrator.';
-}

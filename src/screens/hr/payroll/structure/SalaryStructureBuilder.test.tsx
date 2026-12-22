@@ -59,6 +59,8 @@ const mocks = vi.hoisted(() => ({
   revisionsError: false,
   revisions: [] as any[],
   readiness: { canActivate: false, blockerCodes: [] as string[] },
+  readinessFetching: false,
+  readinessError: false,
   activate: vi.fn(),
   calculate: vi.fn(),
   saveSalary: vi.fn(),
@@ -226,7 +228,9 @@ vi.mock('src/redux/hr/compensation-revision-api', () => ({
   }),
   useSaveEmployeeCompensationMutation: () => [mocks.saveSalary, { isLoading: false }],
   useGetEmployeeActivationReadinessQuery: () => ({
-    data: mocks.readiness,
+    currentData: mocks.readiness,
+    isFetching: mocks.readinessFetching,
+    isError: mocks.readinessError,
     refetch: mocks.refetchReadiness,
   }),
 }));
@@ -321,6 +325,8 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     });
     mocks.saveSalary.mockReturnValue({ unwrap: vi.fn().mockResolvedValue({ revisionNumber: 1 }) });
     mocks.readiness = { canActivate: false, blockerCodes: [] };
+    mocks.readinessFetching = false;
+    mocks.readinessError = false;
     mocks.activate.mockReturnValue({ unwrap: vi.fn().mockResolvedValue({}) });
     mocks.refetchReadiness.mockResolvedValue({});
     mocks.canViewEsi = true;
@@ -1734,6 +1740,27 @@ describe('SalaryStructureBuilder initialization and activation', () => {
         effectiveDate: null,
       },
     });
+  });
+
+  it('blocks activation while cached salary readiness is being refreshed', async () => {
+    const user = userEvent.setup();
+    mocks.readiness = { canActivate: true, blockerCodes: [] };
+    mocks.readinessFetching = true;
+    const { rerender } = renderBuilder();
+
+    expect(screen.getByText('Checking activation requirements…')).toBeVisible();
+    const activateButton = screen.getByRole('button', { name: 'Activate staff' });
+    expect(activateButton).toBeDisabled();
+    fireEvent.click(activateButton);
+    expect(mocks.activate).not.toHaveBeenCalled();
+
+    mocks.readinessFetching = false;
+    rerender(
+      <SalaryStructureBuilder formik={formik} employeeId="employee-1" dateOfJoining="2026-11-18" />
+    );
+    expect(screen.getByRole('button', { name: 'Activate staff' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Activate staff' }));
+    expect(mocks.activate).toHaveBeenCalledTimes(1);
   });
 
   it('saves ESIC registration in the salary transaction for inactive staff', async () => {

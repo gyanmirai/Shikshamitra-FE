@@ -1,5 +1,4 @@
-import { Iconify } from 'src/components/iconify';
-import { Box, Stack, Typography } from '@mui/material';
+import { Box, Stack, Divider, Typography } from '@mui/material';
 
 import type { SubjectCapacityRow } from '../types';
 
@@ -18,150 +17,85 @@ export function ReviewAndLockSummary({
   subjectCapacity,
   preferenceMatchPct,
 }: ReviewAndLockSummaryProps) {
-  const summaryItems: Array<{
-    label: string;
-    value: number | string;
-    icon: string;
-    description: string;
-  }> = [
-    {
-      label: 'Total students',
-      value: total,
-      icon: 'solar:users-group-rounded-linear',
-      description: 'Students in this elective group',
-    },
-    {
-      label: 'Assigned',
-      value: assigned,
-      icon: 'solar:check-circle-linear',
-      description: 'Students with an elective',
-    },
-    {
-      label: 'Unassigned',
-      value: unassigned,
-      icon: 'solar:user-cross-rounded-linear',
-      description: 'Students who need an elective',
-    },
+  const summaryItems = [
+    { label: 'Total students', value: total },
+    { label: 'Assigned', value: assigned },
+    { label: 'Unassigned', value: unassigned },
     {
       label: 'Preference match',
       value: preferenceMatchPct === null ? 'N/A' : `${preferenceMatchPct}%`,
-      icon: 'solar:star-linear',
-      description:
-        preferenceMatchPct === null ? 'Preference data unavailable' : 'Matched student preference',
     },
   ];
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+    <Stack spacing={2} divider={<Divider flexItem />}>
       <Box component="section" aria-labelledby="assignment-summary-heading">
-        <Typography
-          id="assignment-summary-heading"
-          variant="subtitle2"
-          fontWeight={700}
-          sx={{ mb: 1 }}
-        >
+        <Typography id="assignment-summary-heading" variant="subtitle2" sx={{ mb: 1 }}>
           Assignment summary
         </Typography>
-        <Box
-          sx={{
-            display: 'grid',
-            gap: 1,
-            gridTemplateColumns: {
-              xs: '1fr',
-              sm: 'repeat(2, minmax(0, 1fr))',
-            },
-          }}
-        >
-          {summaryItems.map((item) => (
-            <Box
-              key={item.label}
+        <Stack spacing={0.75}>
+          {summaryItems.map(({ label, value }) => (
+            <Stack
+              key={label}
               component="article"
-              aria-label={`${item.label}: ${item.value}`}
-              sx={{
-                p: 2,
-                minWidth: 0,
-                minHeight: 124,
-                border: 1,
-                borderRadius: 2,
-                borderColor: 'divider',
-                bgcolor: 'background.paper',
-              }}
+              aria-label={`${label}: ${value}`}
+              direction="row"
+              alignItems="center"
+              justifyContent="space-between"
+              spacing={2}
             >
-              <Stack direction="row" alignItems="flex-start" justifyContent="space-between">
-                <Typography
-                  variant="h5"
-                  sx={{ lineHeight: 1.15, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}
-                >
-                  {item.value}
-                </Typography>
-                <Iconify icon={item.icon} width={26} sx={{ color: 'text.secondary' }} />
-              </Stack>
-              <Typography variant="subtitle2" fontWeight={600} sx={{ mt: 1.25 }}>
-                {item.label}
+              <Typography variant="body2" color="text.secondary">
+                {label}
               </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                {item.description}
+              <Typography
+                variant="body2"
+                fontWeight={600}
+                sx={{ fontVariantNumeric: 'tabular-nums' }}
+              >
+                {value}
               </Typography>
-            </Box>
+            </Stack>
           ))}
-        </Box>
+        </Stack>
       </Box>
 
       <Box component="section" aria-labelledby="subject-counts-heading">
-        <Typography id="subject-counts-heading" variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>
+        <Typography id="subject-counts-heading" variant="subtitle2" sx={{ mb: 1 }}>
           Students by elective subject
         </Typography>
         {subjectCapacity.length > 0 ? (
-          <Box
-            sx={{
-              display: 'grid',
-              gap: 1,
-              gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
-            }}
-          >
+          <Stack spacing={0.75}>
             {subjectCapacity.map((subject) => (
-              <Box
+              <Stack
                 key={subject.subjectId}
                 component="article"
                 aria-label={`${subject.subjectName}: ${subject.assignedCount} ${
                   subject.assignedCount === 1 ? 'student' : 'students'
                 }`}
-                sx={{
-                  p: 1.5,
-                  gap: 1,
-                  minWidth: 0,
-                  display: 'flex',
-                  border: 1,
-                  borderRadius: 2,
-                  alignItems: 'center',
-                  borderColor: 'divider',
-                  justifyContent: 'space-between',
-                  bgcolor: 'background.paper',
-                }}
+                direction="row"
+                alignItems="center"
+                justifyContent="space-between"
+                spacing={2}
               >
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography variant="body2" fontWeight={600} noWrap>
-                    {subject.subjectName}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    Assigned students
-                  </Typography>
-                </Box>
+                <Typography variant="body2" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                  {subject.subjectName}
+                </Typography>
                 <Typography
-                  variant="h6"
-                  sx={{ flexShrink: 0, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}
+                  variant="body2"
+                  fontWeight={600}
+                  sx={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}
                 >
                   {subject.assignedCount}
                 </Typography>
-              </Box>
+              </Stack>
             ))}
-          </Box>
+          </Stack>
         ) : (
           <Typography variant="body2" color="text.secondary">
             No elective subject assignments are available.
           </Typography>
         )}
       </Box>
-    </Box>
+    </Stack>
   );
 }

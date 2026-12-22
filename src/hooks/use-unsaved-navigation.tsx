@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
+import { isSessionRecoveryInProgress } from 'src/redux/auth/session-recovery';
 import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 
 import { useUnsavedRouteGuard } from './use-unsaved-route-guard';
@@ -68,7 +69,9 @@ export function useUnsavedNavigation(isDirty: boolean, options: Options = {}) {
 
   useEffect(() => {
     if (!isDirty && !blockNavigation) return undefined;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!isSessionRecoveryInProgress()) event.preventDefault();
+    };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [isDirty, blockNavigation]);

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 
-type SalaryOperation = 'calculate' | 'save' | 'setup' | 'history';
+type SalaryOperation = 'calculate' | 'save' | 'setup' | 'history' | 'activate';
 
 export function useSalaryOperation() {
   // Block overlapping actions synchronously, even before React renders the busy state.
@@ -25,5 +25,6 @@ export function useSalaryOperation() {
     operation: active === 'calculate' || active === 'save' ? active : null,
     setupRefreshing: active === 'setup',
     historyRefreshing: active === 'history',
+    activating: active === 'activate',
   };
 }

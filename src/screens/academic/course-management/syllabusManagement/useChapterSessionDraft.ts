@@ -14,7 +14,8 @@ export function useChapterSessionDraft(
   formik: FormikProps<IChapterFormValues>,
   draftOwner?: string,
   draftKey?: string,
-  chapterVersion?: string
+  chapterVersion?: string,
+  onRecovered?: (values: IChapterFormValues) => void
 ) {
   const { dirty, values, setValues } = formik;
 
@@ -26,13 +27,14 @@ export function useChapterSessionDraft(
     );
     if (recovered) {
       setValues(recovered.values);
+      onRecovered?.(recovered.values);
       shikshaMitraToast.info({
         message: recovered.chapterVersion === chapterVersion
           ? 'Your unsaved chapter changes have been restored.'
           : 'Your unsaved chapter changes have been restored. The saved chapter has changed. Review your changes before submitting.',
       });
     }
-  }, [chapterVersion, draftKey, draftOwner, setValues]);
+  }, [chapterVersion, draftKey, draftOwner, onRecovered, setValues]);
 
   useEffect(() => {
     if (!draftOwner || !draftKey || !dirty) return undefined;

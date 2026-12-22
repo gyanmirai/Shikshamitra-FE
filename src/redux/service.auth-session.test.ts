@@ -4,6 +4,7 @@ import { signOut, getSession } from 'next-auth/react';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
 
 import { api } from './service';
+import { resetSessionRecovery, SESSION_EXPIRED_LOGIN, SESSION_EXPIRED_MESSAGE } from './auth/session-recovery';
 import { schoolCpdApi } from './hr/school-cpd-api';
 import { SESSION_EXPIRY_EVENT } from './session-draft-recovery';
 import { staffSelfServiceApi } from './hr/staff-self-service-api';
@@ -78,6 +79,8 @@ const resetTypes = [
 ];
 
 beforeEach(() => {
+  resetSessionRecovery();
+  window.sessionStorage.clear();
   clearCachedAuthSession();
   vi.clearAllMocks();
   mockedGetSession.mockReset();
@@ -87,6 +90,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetSessionRecovery();
   store.dispatch(api.util.resetApiState());
   clearCachedAuthSession();
   vi.restoreAllMocks();
@@ -211,7 +215,7 @@ describe('authentication response ownership', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it('signs out once when a fresh session is also rejected by the account-context endpoint', async () => {
+  it('clears private state and signs out once after the account-context endpoint confirms expiry', async () => {
     const fetch = vi.fn(async (_request: Request) => jsonResponse(401, { detail: 'Expired token' }));
     vi.stubGlobal('fetch', fetch);
 
@@ -219,12 +223,13 @@ describe('authentication response ownership', () => {
       authProbeApi.endpoints.authSessionResponseProbe.initiate({ id: 'current' })
     );
 
-    expect(result.error).toMatchObject({ status: 401, data: { detail: 'Expired token' } });
+    expect(result.error).toMatchObject({ status: 401, data: { errorCode: 'SESSION_EXPIRED', detail: SESSION_EXPIRED_MESSAGE } });
     expect(mockedGetSession).toHaveBeenCalledTimes(2);
     expect(fetch).toHaveBeenCalledTimes(2);
     expect((fetch.mock.calls[1][0] as Request).url).toContain('/api/host/session-context');
-    expect(signOut).toHaveBeenCalledExactlyOnceWith({ callbackUrl: '/login' });
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith('Your session has expired. Sign in again.');
+    expect(signOut).toHaveBeenCalledExactlyOnceWith({ callbackUrl: SESSION_EXPIRED_LOGIN });
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(dispatchedTypes.filter((type) => resetTypes.includes(type))).toEqual(resetTypes);
   });
 
   it('retains the tab when a dirty form captures its draft before confirmed expiry signs out', async () => {
@@ -236,7 +241,7 @@ describe('authentication response ownership', () => {
       const result = await store.dispatch(authProbeApi.endpoints.authSessionResponseProbe.initiate({ id: 'dirty-chapter' }));
       expect(retainDraft).toHaveBeenCalledOnce();
       expect(result.error).toMatchObject({ status: 401, data: { errorCode: 'SESSION_EXPIRED' } });
-      expect(signOut).toHaveBeenCalledExactlyOnceWith({ callbackUrl: '/login', redirect: false });
+      expect(signOut).toHaveBeenCalledExactlyOnceWith({ callbackUrl: SESSION_EXPIRED_LOGIN, redirect: false });
       expect(toast.error).toHaveBeenCalledExactlyOnceWith('Your session has expired. Sign in again in this tab and reopen the chapter to recover your draft.');
     } finally {
       window.removeEventListener(SESSION_EXPIRY_EVENT, retainDraft);
@@ -315,6 +320,27 @@ describe('authentication response ownership', () => {
     expect(result.error).toMatchObject({ status: 403, data: { errorCode: 'TENANT_INACTIVE' } });
     expect(signOut).toHaveBeenCalledExactlyOnceWith({ callbackUrl: '/login?reason=tenant-inactive' });
     expect(dispatchedTypes.filter((type) => resetTypes.includes(type))).toEqual(resetTypes);
+  });
+
+  it('does not send another API request after recovery begins', async () => {
+    const fetch = vi.fn(async (_request: Request) => jsonResponse(401, { detail: 'Expired token' }));
+    vi.stubGlobal('fetch', fetch);
+    await store.dispatch(authProbeApi.endpoints.authSessionResponseProbe.initiate({ id: 'first' }));
+    const result = await store.dispatch(authProbeApi.endpoints.authSessionResponseProbe.initiate({ id: 'next' }));
+    // The first request and its verification may run, but no subsequent request is sent.
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(signOut).toHaveBeenCalledOnce();
+    expect(result.error).toMatchObject({ status: 401, data: { message: SESSION_EXPIRED_MESSAGE } });
+  });
+
+  it('stops a save before sending it when the session refresh has already failed', async () => {
+    mockedGetSession.mockResolvedValue({ error: 'RefreshAccessTokenError', profile: { sub: 'same-user', tenantid: 'tenant-a-token' } } as any);
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const result = await store.dispatch(authProbeApi.endpoints.authSessionResponseProbe.initiate({ id: 'save', body: { name: 'Draft' } }));
+    expect(fetch).not.toHaveBeenCalled();
+    expect(signOut).toHaveBeenCalledExactlyOnceWith({ callbackUrl: SESSION_EXPIRED_LOGIN });
+    expect(result.error).toMatchObject({ status: 401, data: { detail: SESSION_EXPIRED_MESSAGE } });
   });
 
   it('preserves current inactive-school logout and state resets', async () => {

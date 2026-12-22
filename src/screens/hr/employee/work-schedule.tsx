@@ -245,6 +245,7 @@ export default function EmployeeWorkSchedule({ employeeId }: { employeeId: strin
           </TextField>
           <DatePicker
             label="Effective from"
+            format="DD-MM-YYYY"
             value={date}
             minDate={dayjs(data?.today)}
             onChange={setDate}

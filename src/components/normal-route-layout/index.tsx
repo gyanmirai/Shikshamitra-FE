@@ -2,11 +2,13 @@
 
 import type { RootState } from 'src/redux/store';
 
-import React, { useEffect } from 'react';
+import React, { useRef, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { workspaceLanding } from 'src/redux/host-tenants/workspace-landing';
+import { isWrongWorkspace, workspaceLanding } from 'src/redux/host-tenants/workspace-landing';
+import { takeSessionRecoveryDestination, navigateAfterSessionRecovery } from 'src/redux/auth/session-recovery';
+import { hasSessionDraftForOwner } from 'src/redux/session-draft-recovery';
 import { preserveNotificationLaunch } from 'src/hooks/notifications/notification-launch';
 
 import { SplashScreen } from '../loading-screen';
@@ -16,6 +18,7 @@ const NormalRouteLayout = ({ children }: { children: React.ReactNode }) => {
   const session: any = useSession();
   const { data: sessionData, status } = session;
   const router = useRouter();
+  const recovering = useRef(false);
   const {
     sessionContext,
     permissionsInitialized,
@@ -37,6 +40,26 @@ const NormalRouteLayout = ({ children }: { children: React.ReactNode }) => {
       sessionContext
     ) {
       const landing = workspaceLanding(sessionContext, permissions);
+      if (
+        window.location.pathname === '/login' &&
+        new URLSearchParams(window.location.search).get('reason') === 'session-expired'
+      ) {
+        if (recovering.current) return;
+        recovering.current = true;
+        const destination = takeSessionRecoveryDestination(sessionData.profile);
+        const returnPath = destination && !isWrongWorkspace(
+          sessionContext,
+          new URL(destination, window.location.origin).pathname,
+          permissions
+        ) ? destination : landing;
+        const owner = `${sessionData.profile.tenantid}:${sessionData.profile.sub}`;
+        if (destination === returnPath && hasSessionDraftForOwner(owner)) {
+          router.replace(returnPath);
+        } else {
+          navigateAfterSessionRecovery(returnPath);
+        }
+        return;
+      }
       const notificationLanding = window.location.pathname === '/login' &&
         sessionContext.accountMode === 'tenant' && sessionContext.setupCompleted === true;
       router.replace(notificationLanding ? preserveNotificationLaunch(landing, window.location.search) : landing);

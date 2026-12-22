@@ -3,12 +3,13 @@ import { it, vi, expect, afterEach } from 'vitest';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 
 import { ProgressBar } from './progress-bar';
+import { beginSessionRecovery, resetSessionRecovery } from 'src/redux/auth/session-recovery';
 
 const fixture = vi.hoisted(() => ({ state: { confirmPopup: { isChanges: false } }, dispatch: vi.fn(), router: { back: vi.fn() } }));
 vi.mock('react-redux', () => ({ useSelector: (select: any) => select(fixture.state), useDispatch: () => fixture.dispatch }));
 vi.mock('src/routes/hooks', () => ({ useRouter: () => fixture.router, usePathname: () => '/security/role', useSearchParams: () => null }));
 vi.mock('nprogress', () => ({ default: { configure: vi.fn(), start: vi.fn(), done: vi.fn() } }));
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); fixture.state.confirmPopup.isChanges = false; });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); fixture.state.confirmPopup.isChanges = false; resetSessionRecovery(); window.sessionStorage.clear(); });
 
 it('preserves Next router metadata in legacy history entries and cancelled global navigation', () => {
   const metadata = { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: ['synthetic-route'] };
@@ -50,4 +51,16 @@ it('uses route skeletons for Finance and Student links and keeps progress elsewh
 
   fireEvent.click(screen.getByRole('link', { name: 'Academic' }));
   expect(NProgress.start).toHaveBeenCalledTimes(1);
+});
+
+it('does not reopen the dirty form browser prompt during forced session recovery', () => {
+  fixture.state.confirmPopup.isChanges = true;
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal('confirm', confirm);
+  render(<ProgressBar />);
+  beginSessionRecovery({ sub: 'user', tenantid: 'school' });
+  act(() => { window.dispatchEvent(new PopStateEvent('popstate')); });
+  const unload = new Event('beforeunload', { cancelable: true });
+  expect(window.dispatchEvent(unload)).toBe(true);
+  expect(confirm).not.toHaveBeenCalled();
 });

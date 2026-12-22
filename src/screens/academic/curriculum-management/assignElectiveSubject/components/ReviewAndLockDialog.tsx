@@ -45,11 +45,11 @@ export default function ReviewAndLockDialog({
       open={open}
       handleClose={onClose}
       title="Review and Lock"
-      maxWidth="sm"
+      maxWidth="xs"
       hasForm={false}
       disableClose={isLocking}
     >
-      <DialogScrollContent sx={{ px: { xs: 2, sm: 2.5 }, py: 2.5 }}>
+      <DialogScrollContent sx={{ p: 2 }}>
         <ReviewAndLockSummary
           total={total}
           assigned={assigned}
@@ -64,27 +64,16 @@ export default function ReviewAndLockDialog({
             Done
           </Button>
         ) : (
-          <>
-            <Button
-              startIcon={<Iconify icon={GlobalIcons.cancel} />}
-              onClick={onClose}
-              variant="outlined"
-              size="small"
-              disabled={isLocking}
-            >
-              Keep Editing
-            </Button>
-            <LoadingButton
-              variant="contained"
-              size="small"
-              disabled={!canLock || hasUnsavedChanges || isLocking}
-              loading={isLocking}
-              startIcon={<Iconify icon={GlobalIcons.lockIcon} />}
-              onClick={onConfirmLock}
-            >
-              Lock Assignments
-            </LoadingButton>
-          </>
+          <LoadingButton
+            variant="contained"
+            size="small"
+            disabled={!canLock || hasUnsavedChanges || isLocking}
+            loading={isLocking}
+            startIcon={<Iconify icon={GlobalIcons.lockIcon} />}
+            onClick={onConfirmLock}
+          >
+            Lock Assignments
+          </LoadingButton>
         )}
       </DialogActions>
     </CustomDialog>

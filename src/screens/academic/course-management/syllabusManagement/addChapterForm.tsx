@@ -2,7 +2,7 @@
 
 import type { RootState } from 'src/redux/store';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
 import { varAlpha } from 'src/theme/styles';
@@ -21,10 +21,11 @@ import CustomTooltip from 'src/components/custom-tooltip';
 import { FormSectionCard } from 'src/components/form-section-card';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { dateFormat, dateConvertor } from 'src/utils/dateConvertor';
+import { isSessionRecoveryInProgress } from 'src/redux/auth/session-recovery';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
-import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import DocumentPreviewDialog from 'src/components/preview-document/DocumentPreviewDialog';
 import {
+  Alert,
   Box,
   Grid,
   Stack,
@@ -42,6 +43,7 @@ import {
 } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/Chapter-management-api';
 
 import { getChapterInitialValues } from './initialValues';
+import { clearChapterDraft, persistChapterDraft, restoreChapterDraft } from './chapterDraft';
 import { getChapterNumberApiError } from './chapterNumber';
 import { getChapterValidationSchema } from './validationSchema';
 import { useChapterSessionDraft } from './useChapterSessionDraft';
@@ -64,6 +66,10 @@ export const AddNewChapter: React.FC<IAddNewChapterProps> = ({
   classId,
   subjectId,
   existingChapters = [],
+  draft,
+  draftScope,
+  draftContext,
+  onDirtyChange,
 }: IAddNewChapterProps) => {
   // State for managing uploaded documents and their metadata
   // const [documents, setDocuments] = useState<IDocument[]>(initialValues?.documents || []);
@@ -160,18 +166,26 @@ export const AddNewChapter: React.FC<IAddNewChapterProps> = ({
     return rawName;
   };
 
-  const chapterInitialValues = getChapterInitialValues(initialValues);
+  const baseline = useMemo(() => getChapterInitialValues(initialValues), [initialValues]);
+  const [missingFiles, setMissingFiles] = useState(draft?.missingFiles || []);
   const formik = useFormik<IChapterFormValues>({
-    initialValues: chapterInitialValues,
+    initialValues: baseline,
     enableReinitialize: true,
     validationSchema: getChapterValidationSchema(
       currentYear,
       existingChapters,
       initialValues?.id,
-      initialValues ? chapterInitialValues : undefined
+      initialValues ? baseline : undefined
     ),
     onSubmit: async (values, helpers) => {
       try {
+        if (missingFiles.length > 0) {
+          shikshaMitraToast.error({
+            message:
+              'Attach the missing files again or continue without these files before saving.',
+          });
+          return;
+        }
         if (!classId || !subjectId) {
           shikshaMitraToast.error({
             message: 'Class and Subject must be selected before saving a chapter.',
@@ -179,6 +193,8 @@ export const AddNewChapter: React.FC<IAddNewChapterProps> = ({
           return;
         }
 
+        if (draftScope && draftContext)
+          persistChapterDraft(draftScope, draftContext, baseline, values, missingFiles);
         // Shared formatted dates
         const formattedStartDate = dateConvertor(
           values?.startDate?.format(dateFormat) || '',
@@ -226,8 +242,10 @@ export const AddNewChapter: React.FC<IAddNewChapterProps> = ({
             message: `Chapter ${values.chapterNo} added successfully`,
           });
         }
+        if (draftScope) clearChapterDraft(draftScope);
         onClose(null, true);
       } catch (error: unknown) {
+        if (isSessionRecoveryInProgress()) return;
         const chapterNumberError = getChapterNumberApiError(error);
         if (chapterNumberError) {
           helpers.setFieldTouched('chapterNo', true, false);
@@ -243,7 +261,39 @@ export const AddNewChapter: React.FC<IAddNewChapterProps> = ({
     },
   });
 
-  useChapterSessionDraft(formik, draftOwner, draftKey, chapterVersion);
+  const appliedDraft = useRef(false);
+  const [draftReady, setDraftReady] = useState(!draft);
+  useEffect(() => {
+    if (draft && !appliedDraft.current) {
+      appliedDraft.current = true;
+      void formik.setValues(restoreChapterDraft(baseline, draft), false);
+      setDraftReady(true);
+    }
+  }, [baseline, draft, formik.setValues]);
+  const reconcileRecoveredFiles = useCallback((values: IChapterFormValues) => {
+    const recoveredFiles = (values.documents || []).filter(
+      (document): document is File => document instanceof File
+    );
+    setMissingFiles((names) =>
+      names.filter((name) => !recoveredFiles.some((file) => file.name === name))
+    );
+  }, []);
+  useChapterSessionDraft(formik, draftOwner, draftKey, chapterVersion, reconcileRecoveredFiles);
+  const dirty = formik.dirty || missingFiles.length > 0;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+  useEffect(
+    () => () => {
+      onDirtyChange?.(false);
+    },
+    [onDirtyChange]
+  );
+  useEffect(() => {
+    if (draftReady && draftScope && draftContext) {
+      persistChapterDraft(draftScope, draftContext, baseline, formik.values, missingFiles);
+    }
+  }, [draftReady, draftScope, draftContext, baseline, formik.values, missingFiles]);
 
   const handleDropzoneChange = (droppedFiles: any[]) => {
     const newFiles = droppedFiles.filter((f): f is File => f instanceof File);
@@ -252,6 +302,9 @@ export const AddNewChapter: React.FC<IAddNewChapterProps> = ({
       .map((f) => (typeof f === 'string' ? f : f.url || f.filePath || ''))
       .filter(Boolean);
 
+    setMissingFiles((names) =>
+      names.filter((name) => !newFiles.some((file) => file.name === name))
+    );
     formik.setFieldValue('documents', [...existingFiles, ...newFiles]);
     formik.setFieldTouched('documents', true, false);
   };
@@ -291,7 +344,7 @@ export const AddNewChapter: React.FC<IAddNewChapterProps> = ({
   })();
 
   return (
-    <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
+    <>
       <form onSubmit={formik.handleSubmit} style={{ height: '100%' }}>
         <Box display="flex" flexDirection="column" gap={1} height="100%">
           <Scrollbar sx={{ p: 2, height: '100%' }}>
@@ -301,6 +354,24 @@ export const AddNewChapter: React.FC<IAddNewChapterProps> = ({
               isEditing={Boolean(initialValues)}
             />
 
+            {draft && (
+              <Alert severity="info" sx={{ mb: 2 }}>
+                Your unsaved chapter changes were restored.
+              </Alert>
+            )}
+            {missingFiles.length > 0 && (
+              <Alert
+                severity="warning"
+                sx={{ mb: 2 }}
+                action={
+                  <Button size="small" color="inherit" onClick={() => setMissingFiles([])}>
+                    Continue without these files
+                  </Button>
+                }
+              >
+                Please attach these files again before saving: {missingFiles.join(', ')}.
+              </Alert>
+            )}
             <ChapterDetailsSection
               formik={formik}
               isEditing={Boolean(initialValues)}
@@ -943,6 +1014,7 @@ export const AddNewChapter: React.FC<IAddNewChapterProps> = ({
                   height={initialValues ? 16 : 20}
                 />
               }
+              disabled={missingFiles.length > 0}
               loading={isUpdateLoading || isAddLoading}
               type="submit"
               size="small"
@@ -979,6 +1051,6 @@ export const AddNewChapter: React.FC<IAddNewChapterProps> = ({
           />
         </Box>
       </form>
-    </BackPopUpChecked>
+    </>
   );
 };

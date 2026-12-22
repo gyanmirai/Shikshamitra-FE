@@ -9,6 +9,7 @@ import React, { useRef, useEffect, useContext } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
+import { isSessionRecoveryInProgress } from 'src/redux/auth/session-recovery';
 import { Box, Dialog, IconButton, Typography, DialogContent } from '@mui/material';
 
 import { Scrollbar } from '../scrollbar';
@@ -78,7 +79,9 @@ const CustomDialog = ({
 
   useEffect(() => {
     if (!open || !guardUnsavedChanges || !isDirty) return undefined;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!isSessionRecoveryInProgress()) event.preventDefault();
+    };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [open, guardUnsavedChanges, isDirty]);

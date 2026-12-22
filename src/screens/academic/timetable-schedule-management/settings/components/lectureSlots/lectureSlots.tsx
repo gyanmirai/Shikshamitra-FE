@@ -14,7 +14,7 @@ import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
-import { Box, Card, Stack, Button, Typography, LinearProgress } from '@mui/material';
+import { Box, Card, Stack, Button, Typography } from '@mui/material';
 import { useGetLectureSlotsQuery } from 'src/redux/academicAPI/timetableApi/lectureSlotsApi';
 import { TimetableStatusChip } from 'src/components/timetable-status-chip/TimetableStatusChip';
 import { TIMETABLE_STATUS_LABEL, normalizeTimetableStatus } from 'src/utils/timetable-capacity';
@@ -485,7 +485,7 @@ const LectureSlots = () => {
 
       {/* Conditional Card/Table Rendering */}
       {addLectureSlotDialog.value ? (
-        <Card sx={{ display: 'flex', flexDirection: 'column', flex: '0 1 auto', minHeight: 0, overflow: embedded ? 'auto' : 'hidden', boxShadow: 'var(--shadows-4)' }}>
+        <Card sx={{ display: 'flex', flexDirection: 'column', flex: embedded ? '0 1 auto' : 1, minHeight: 0, overflow: embedded ? 'auto' : 'hidden', boxShadow: 'var(--shadows-4)' }}>
           <CreateSlotsForm
             disabled={disabled}
             handleClose={handleClose}
@@ -508,46 +508,42 @@ const LectureSlots = () => {
           />
         </Card>
       ) : (
-        <>
-          {(isLectureSlotsLoading || isFetching) && (
-            <LinearProgress aria-label="Loading lecture slots" sx={{ flexShrink: 0 }} />
-          )}
-          <CustomizableTable
-            tableTitle="Lecture Slots"
-            tableId="lecture-slots-setting-table"
-            noDataText={
-              <>
-                Lecture slots not configured{' '}
-                {canAdd && (
-                  <Box
-                    onClick={() => {
-                      addLectureSlotDialog.onTrue();
-                      router.push(
-                        lectureSlotActionLocation(pathname, searchParams.toString(), 'add')
-                      );
-                    }}
-                    color="primary.main"
-                    fontWeight={600}
-                    sx={{
-                      '&:hover': {
-                        cursor: 'pointer',
-                        color: 'primary.main',
-                        textDecoration: 'underline',
-                      },
-                    }}
-                  >
-                    Create Slots
-                  </Box>
-                )}
-              </>
-            }
-            columns={columns}
-            data={tableData}
-            isLoading={isLectureSlotsLoading || isFetching}
-            error={isError && !isFetching ? error : undefined}
-            onRetry={refetch}
-          />
-        </>
+        <CustomizableTable
+          tableTitle="Lecture Slots"
+          tableId="lecture-slots-setting-table"
+          noDataText={
+            <>
+              Lecture slots not configured{' '}
+              {canAdd && (
+                <Box
+                  onClick={() => {
+                    addLectureSlotDialog.onTrue();
+                    router.push(
+                      lectureSlotActionLocation(pathname, searchParams.toString(), 'add')
+                    );
+                  }}
+                  color="primary.main"
+                  fontWeight={600}
+                  sx={{
+                    '&:hover': {
+                      cursor: 'pointer',
+                      color: 'primary.main',
+                      textDecoration: 'underline',
+                    },
+                  }}
+                >
+                  Create Slots
+                </Box>
+              )}
+            </>
+          }
+          columns={columns}
+          data={tableData}
+          isLoading={isLectureSlotsLoading || isFetching}
+          refreshIndicator="skeleton"
+          error={isError && !isFetching ? error : undefined}
+          onRetry={refetch}
+        />
       )}
     </Box>
   );
