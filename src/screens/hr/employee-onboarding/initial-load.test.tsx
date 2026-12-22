@@ -1,3 +1,5 @@
+import type { IColumn } from 'src/components/customizabaleTable/types';
+
 import { Provider } from 'react-redux';
 import { api } from 'src/redux/service';
 import { http, HttpResponse } from 'msw';
@@ -8,9 +10,10 @@ import { employeeApi } from 'src/redux/hr/employeeApi';
 import { hrPermissions } from 'src/constants/hr-menus';
 import { it, vi, expect, afterEach, beforeEach } from 'vitest';
 import { clearCachedAuthSession } from 'src/redux/session-cache';
-import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
 import EmployeeOnboardingScreen from './index';
+import { copyToClipboard, showInviteEmailDeliveryToast } from './invite-delivery';
 import {
   staffDirectoryQuery,
   initialStaffDirectoryFilters,
@@ -29,6 +32,22 @@ vi.mock('next/navigation', () => ({
 vi.mock('../payroll/structure/SalaryStructureBuilder', () => {
   throw new Error('The initial list imported the salary workflow');
 });
+vi.mock('./invite-delivery', () => ({
+  buildPublicLink: (path: string) => path,
+  copyToClipboard: vi.fn(),
+  showInviteEmailDeliveryToast: vi.fn(),
+}));
+vi.mock('src/components/adaptive-three-dots-actions', () => ({
+  default: ({ actions }: { actions: { id: string; label: string; onClick: () => void }[] }) => (
+    <>
+      {actions.map((action) => (
+        <button type="button" key={action.id} onClick={action.onClick}>
+          {action.label}
+        </button>
+      ))}
+    </>
+  ),
+}));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('src/components/phone-input', () => ({ default: () => null }));
 vi.mock('src/components/customDialog', () => ({ default: () => null }));
@@ -41,6 +60,10 @@ vi.mock('src/components/customizabaleTable', () => ({
     <div>
       {props.isLoading ? <p>Loading applications</p> : <p>{props.data[0]?.fullName}</p>}
       <p>Count: {props.totalCount}</p>
+      {props.data[0] &&
+        props.columns
+          .find((column: IColumn) => column.id === 'actions')
+          ?.render(undefined, props.data[0])}
       {props.error && <p role="alert">List failed</p>}
       <button type="button" onClick={props.onRetry}>
         Retry list
@@ -87,6 +110,7 @@ const createTestStore = (permissions: { name: string; isGranted: boolean }[]) =>
 let store: ReturnType<typeof createTestStore>;
 
 beforeEach(() => {
+  vi.clearAllMocks();
   clearCachedAuthSession();
   requests = [];
   directoryRequests = [];
@@ -211,3 +235,37 @@ it('uses accurate operational filter results, retries that query, and returns to
   expect(await screen.findByText('Page 0')).toBeInTheDocument();
   expect(screen.getByText('Count: 41')).toBeInTheDocument();
 });
+
+it.each(['unmount', 'session change', 'current'])(
+  'handles a delayed link replacement after %s',
+  async (scope) => {
+    const response = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    mswServer.use(
+      http.post('*/api/employee-applications/application/regenerate-link', async () => {
+        started.resolve();
+        await response.promise;
+        return HttpResponse.json({ publicPath: '/synthetic', emailDeliverySucceeded: true });
+      })
+    );
+    const view = mount(
+      ['View', 'Edit'].map((action) => ({
+        name: `${hrPermissions.employee.onboarding  }.${  action}`,
+        isGranted: true,
+      }))
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Regenerate link' }));
+    await started.promise;
+    const requestsInFlight = store.dispatch(api.util.getRunningMutationsThunk());
+    expect(requestsInFlight).toHaveLength(1);
+    if (scope === 'unmount') view.unmount();
+    if (scope === 'session change') clearCachedAuthSession();
+    await act(async () => {
+      response.resolve();
+      await Promise.all(requestsInFlight);
+    });
+    const calls = scope === 'current' ? 1 : 0;
+    expect(copyToClipboard).toHaveBeenCalledTimes(calls);
+    expect(showInviteEmailDeliveryToast).toHaveBeenCalledTimes(calls);
+  }
+);

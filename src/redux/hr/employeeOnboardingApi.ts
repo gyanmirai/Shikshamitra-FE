@@ -193,9 +193,10 @@ export const employeeOnboardingApi = api.injectEndpoints({
     }),
     createEmployeeApplicationInvite: builder.mutation<
       EmployeeApplicationInviteResponse,
-      Record<string, unknown>
+      { owner: string; body: Record<string, unknown> }
     >({
-      query: (body) => ({
+      query: ({ owner, body }) => ({
+        expectedSessionOwner: owner,
         url: '/employee-applications',
         method: 'POST',
         body,

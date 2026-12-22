@@ -21,6 +21,7 @@ import {
   InputAdornment,
 } from '@mui/material';
 
+import { useInvitationGuard } from './use-invitation-guard';
 import { getOnboardingErrorMessage } from './error-message';
 import { copyToClipboard, buildPublicLink, showInviteEmailDeliveryToast } from './invite-delivery';
 import {
@@ -50,11 +51,20 @@ const defaultInviteForm: InviteFormState = {
 };
 
 const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
-export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  return open ? <InviteForm onClose={onClose} /> : null;
+export function InviteDialog({
+  open,
+  owner,
+  onClose,
+}: {
+  open: boolean;
+  owner: string;
+  onClose: () => void;
+}) {
+  return open ? <InviteForm owner={owner} onClose={onClose} /> : null;
 }
 
-function InviteForm({ onClose }: { onClose: () => void }) {
+function InviteForm({ owner, onClose }: { owner: string; onClose: () => void }) {
+  const captureInvitation = useInvitationGuard(owner);
   const [form, setForm] = useState<InviteFormState>(defaultInviteForm);
   const [createInvite] = useCreateEmployeeApplicationInviteMutation();
   const [saving, setSaving] = useState(false);
@@ -77,15 +87,21 @@ function InviteForm({ onClose }: { onClose: () => void }) {
 
   const handleCreate = async () => {
     if (!canCreateInvite || submitting.current) return;
+    const isCurrent = captureInvitation();
     submitting.current = true;
     setSaving(true);
     try {
       const result = await createInvite({
-        ...form,
-        email: form.email.trim(),
-        workAssignment: workAssignmentRequest(form.workAssignment),
+        owner,
+        body: {
+          ...form,
+          email: form.email.trim(),
+          workAssignment: workAssignmentRequest(form.workAssignment),
+        },
       }).unwrap();
-      await copyToClipboard(buildPublicLink(result.publicPath), 'Application link');
+      if (!isCurrent()) return;
+      await copyToClipboard(buildPublicLink(result.publicPath), 'Application link', isCurrent);
+      if (!isCurrent()) return;
       showInviteEmailDeliveryToast(
         result.emailDeliverySucceeded,
         'Invite created and emailed',
@@ -94,11 +110,13 @@ function InviteForm({ onClose }: { onClose: () => void }) {
       );
       onClose();
     } catch (error) {
-      submitting.current = false;
-      setSaving(false);
+      if (!isCurrent()) return;
       shikshaMitraToast.error({
         message: getOnboardingErrorMessage(error, 'Could not create invite'),
       });
+    } finally {
+      submitting.current = false;
+      setSaving(false);
     }
   };
 

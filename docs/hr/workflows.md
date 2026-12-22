@@ -231,7 +231,8 @@ Only a successful empty active-template lookup shows **No active salary template
 Loading, failed reads and denied template access are separate states. Refresh preserves entered salary/statutory values and invalidates the preview; failed or pending template reads cannot enable finalization from a cached preview. Finalize retains all required-field and salary/statutory eligibility gates and creates inactive staff only.
 Backend authorization and error contracts remain owned by the [HR API documentation](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/api.md).
 
-Before submission, onboarding editors with view access can review and regenerate the invitation link.
+Before submission, onboarding editors with view access can copy an unexpired invitation or replace it while its status is Invitation sent.
+Leaving the page or changing the signed-in school or account cancels any pending clipboard action.
 The Staff tab in HR Notifications lists pending invitations.
 Pending status does not confirm delivery.
 Authorized school-wide editors can customize the plain-text introduction while the application supplies the mandatory link and expiry.
