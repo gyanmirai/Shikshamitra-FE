@@ -643,19 +643,6 @@ const LeaveAndAbsentScreen = ({
         <DialogScrollContent sx={{ p: 0 }}>
           <StudentLeaveViewDetail data={viewData} />
         </DialogScrollContent>
-        <DialogActions>
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<Iconify icon={GlobalIcons.cancel} />}
-            onClick={() => {
-              viewDialog.onFalse();
-              setViewData(null);
-            }}
-          >
-            Close
-          </Button>
-        </DialogActions>
       </CustomDialog>
       {confirmation}
     </Box>
