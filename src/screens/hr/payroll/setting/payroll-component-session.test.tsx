@@ -244,6 +244,50 @@ describe.each(cases)('$kind component sessions', ({ kind, row, add, update }) =>
     });
   }
 
+  it('describes only the configured calculation type and amount', async () => {
+    const user = userEvent.setup();
+    renderEditor(<PayrollComponentForm kind={kind} editData={null} handleClose={vi.fn()} />);
+    expect(screen.getByText('Choose how to calculate this component.')).toBeVisible();
+    await user.click(screen.getByRole('combobox', { name: 'Calculation Type *' }));
+    await user.click(screen.getByRole('option', { name: 'Amount Based' }));
+    expect(screen.getByText('Enter the fixed amount.')).toBeVisible();
+    await user.type(screen.getByRole('textbox', { name: 'Amount *' }), '1000');
+    expect(screen.getByText(/has a fixed amount of/)).toHaveTextContent(/₹\s*1,000\./);
+    await user.click(screen.getByRole('combobox', { name: new RegExp(`^${kind} Type`, 'i') }));
+    await user.click(screen.getByRole('option', { name: 'Variable' }));
+    expect(screen.getByText('The amount can vary by staff member.')).toBeVisible();
+    expect(screen.queryByText(/has a fixed amount of/)).toBeNull();
+  });
+
+  it('returns a rejected rename to the name field and previews the correction again', async () => {
+    const user = userEvent.setup();
+    const code =
+      kind === 'earning'
+        ? 'ShikshaMitra:EarningComponentNameAlreadyExists'
+        : 'ShikshaMitra:DeductionComponentNameAlreadyExists';
+    const error = Object.assign(new Error('Name conflict'), { status: 400, data: { error: { code } } });
+    update.mockReturnValueOnce({ unwrap: () => Promise.reject(error) });
+    renderEditor(<PayrollComponentScreen kind={kind} />);
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    const name = screen.getByRole('textbox', { name: new RegExp(`^${kind} Name`, 'i') });
+    await user.clear(name);
+    await user.paste('Existing');
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    await user.click(await screen.findByRole('button', { name: 'Save synced only' }));
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(name).toHaveValue('Existing');
+    expect(name).toHaveAccessibleDescription(/already uses this name/i);
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Payroll Impact Preview' })).toBeNull()
+    );
+    await user.clear(name);
+    await user.paste('Corrected');
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    await user.click(await screen.findByRole('button', { name: 'Save synced only' }));
+    expect(mocks.preview).toHaveBeenCalledTimes(2);
+    expect(update.mock.calls[1][0].body).toMatchObject({ [`${kind}ComponentName`]: 'Corrected' });
+  });
+
   it('opens a blank create session after a successful edit', async () => {
     const user = userEvent.setup();
     renderEditor(<PayrollComponentScreen kind={kind} />);

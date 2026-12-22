@@ -1,9 +1,16 @@
 import type { Middleware } from '@reduxjs/toolkit';
 
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { emitHrRecovery, hrRecoveryScope } from 'src/screens/hr/recovery/hr-recovery-events';
+import { parseApiProblemDetail, payrollComponentNameCodes } from 'src/utils/api-problem-details';
 import { takeInlineSalaryPreviewRecovery } from 'src/screens/hr/recovery/inline-salary-preview-recovery';
 import { normalizeHrFailure, staffCreationSetupMessage, attendanceImportNeedsNewPreview } from 'src/screens/hr/recovery/hr-failure';
+
+const componentNameErrors = new Map([
+  ['addEarningComponent', payrollComponentNameCodes.earning],
+  ['updateEarningComponent', payrollComponentNameCodes.earning],
+  ['addDeductionComponent', payrollComponentNameCodes.deduction],
+  ['updateDeductionComponent', payrollComponentNameCodes.deduction],
+]);
 
 /** Observe mutation outcomes only. Never retry commands or retain their arguments. */
 export const hrRecoveryMiddleware: Middleware = (store) => {
@@ -42,6 +49,10 @@ export const hrRecoveryMiddleware: Middleware = (store) => {
     if (event.meta?.aborted || event.meta?.condition) return result;
     const inlineOwned = takeInlineSalaryPreviewRecovery(id, route);
     const failure = event.type.endsWith('/rejected') ? normalizeHrFailure(event.payload) : undefined;
+    // The component editor keeps the draft visible and focuses the rejected name.
+    const nameError = componentNameErrors.get(endpoint);
+    if (failure && nameError && Number(event.payload?.status) === 400 &&
+      parseApiProblemDetail(event.payload).errorCode === nameError) return result;
     if (failure && endpoint === 'confirmAttendance') {
       const status = Number(event.payload?.status);
       const { errorCode } = parseApiProblemDetail(event.payload);
