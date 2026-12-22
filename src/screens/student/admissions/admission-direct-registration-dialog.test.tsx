@@ -1,6 +1,8 @@
 import type { AdmissionCycle } from 'src/redux/student/admissions/admission-cycles-api';
 import type { AdmissionOfferingListItem } from 'src/redux/student/admissions/admission-offerings-api';
 
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
 import { vi, it, expect, describe, beforeEach } from 'vitest';
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react';
@@ -41,7 +43,7 @@ vi.mock('src/redux/student/admissions/admission-offerings-api', () => ({
   useLazyGetAdmissionOfferingsQuery: () => [state.loadOfferings, { isError: state.offeringsError }],
 }));
 vi.mock('src/redux/student/admissions/admission-applications-api', () => ({
-  useLazyFindAdmissionDirectFamiliesQuery: () => [state.findFamilies, { isFetching: false }],
+  useReviewAdmissionDirectRegistrationMutation: () => [state.findFamilies, { isFetching: false }],
   useStartAdmissionDirectRegistrationMutation: () => [state.start, { isLoading: false }],
   useGetAdmissionApplicationCounsellorsQuery: () => ({ currentData: [] }),
 }));
@@ -176,8 +178,9 @@ const offering = {
 } as AdmissionOfferingListItem;
 const mobileMatchedFamily = {
   familyId: 'family-1',
-  familyNumber: 'FAM-1',
-  applicants: [],
+  applicantId: 'sibling-1',
+  applicantName: 'Raj Student',
+  canLinkFamily: true,
   matchByMobile: true,
   matchByEmail: false,
   parents: [
@@ -190,8 +193,13 @@ const mobileMatchedFamily = {
     },
   ],
 };
+const store = configureStore({ reducer: { confirmPopup: () => ({ isChanges: false }) } });
 const renderDrawer = () =>
-  render(<AdmissionDirectRegistrationDialog open academicYearId="year-1" onClose={state.close} />);
+  render(
+    <Provider store={store}>
+      <AdmissionDirectRegistrationDialog open academicYearId="year-1" onClose={state.close} />
+    </Provider>
+  );
 const selectOffering = async () => {
   await screen.findByRole('option', { name: cycle.name });
   fireEvent.change(screen.getByLabelText('Admission cycle'), { target: { value: cycle.id } });
@@ -218,7 +226,9 @@ beforeEach(() => {
   state.loadOfferings.mockImplementation(() => ({
     unwrap: async () => ({ totalCount: 1, items: [offering] }),
   }));
-  state.findFamilies.mockImplementation(() => ({ unwrap: async () => [] }));
+  state.findFamilies.mockImplementation(() => ({
+    unwrap: async () => ({ possibleDuplicate: false, matches: [] }),
+  }));
   state.start.mockImplementation(() => ({ unwrap: async () => ({ id: 'application-1' }) }));
 });
 
@@ -255,81 +265,82 @@ describe('Special direct-registration entry', () => {
     expect(state.findFamilies).toHaveBeenCalledOnce();
   });
 
-  it('keeps the entered email when the confirmed existing parent has no saved email', async () => {
+  it('confirms the matching family without replacing the entered parent details', async () => {
     state.findFamilies.mockImplementation(() => ({
-      unwrap: async () => [mobileMatchedFamily],
+      unwrap: async () => ({ possibleDuplicate: false, matches: [mobileMatchedFamily] }),
     }));
     renderDrawer();
     await selectOffering();
     fillApplicant('Entered@Example.COM');
-    await screen.findByText(/Existing family found/);
-    fireEvent.change(screen.getByLabelText('Parent'), { target: { value: 'sibling-1:father' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add Sibling' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add Sibling?' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add Sibling' }));
-    await waitFor(() => expect(dialog).not.toBeInTheDocument());
-    await screen.findByText(/Sibling family confirmed/);
-    expect(screen.getByLabelText('Relationship')).toHaveValue('father');
-    expect(screen.getByRole('textbox', { name: /^Email/ })).toHaveValue('entered@example.com');
-    expect(state.findFamilies).toHaveBeenCalledOnce();
+    await screen.findByText(/Possible siblings found/);
     fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm Siblings' });
+    expect(within(dialog).getByText('Raj Student')).toBeVisible();
+    expect(within(dialog).queryByLabelText('Parent')).not.toBeInTheDocument();
+    expect(state.start).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm siblings' }));
     await waitFor(() =>
-      expect(state.start).toHaveBeenCalledWith(
+      expect(state.start).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           existingFamilyId: 'family-1',
           existingParentApplicantId: 'sibling-1',
-          parentRelationship: 'father',
+          familyLinkOnly: true,
+          parentRelationship: 'mother',
+          guardianFirstName: 'Aarti',
+          guardianMobile: '9876543210',
           guardianEmail: 'entered@example.com',
-          familyContacts: { mainContactRelationship: 'father' },
+          familyContacts: { mainContactRelationship: 'mother' },
+          createSeparateFamily: false,
         })
       )
     );
   });
 
-  it('rejects the application email fallback when the entered email matches another family', async () => {
+  it('allows choosing a family when phone and email match different families', async () => {
     state.findFamilies.mockImplementation(() => ({
-      unwrap: async () => [
-        mobileMatchedFamily,
-        {
-          familyId: 'family-2',
-          familyNumber: 'FAM-2',
-          applicants: [],
-          matchByEmail: true,
-          matchByMobile: false,
-          parents: [
-            {
-              sourceApplicantId: 'sibling-2',
-              relationship: 'mother',
-              name: 'Aarti',
-              firstName: 'Aarti',
-              mobile: '9876543211',
-              email: 'entered@example.com',
-            },
-          ],
-        },
-      ],
+      unwrap: async () => ({
+        possibleDuplicate: false,
+        matches: [
+          mobileMatchedFamily,
+          {
+            familyId: 'family-2',
+            applicantId: 'sibling-2',
+            applicantName: 'Other child',
+            canLinkFamily: true,
+            matchByEmail: true,
+            matchByMobile: false,
+            parents: [],
+          },
+        ],
+      }),
     }));
     renderDrawer();
     await selectOffering();
     fillApplicant('entered@example.com');
-    await screen.findByText('Existing Family · FAM-1');
-    expect(screen.getByText('Existing Family · FAM-2')).toBeVisible();
-    fireEvent.change(screen.getAllByLabelText('Parent')[0], {
-      target: { value: 'sibling-1:father' },
-    });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Add Sibling' })[0]);
-    const dialog = await screen.findByRole('dialog', { name: 'Add Sibling?' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add Sibling' }));
-    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    await screen.findByText(/Possible siblings found/);
+    fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm Siblings' });
+    expect(within(dialog).getByRole('button', { name: 'Confirm siblings' })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText('Family'), { target: { value: 'family-2' } });
     expect(
-      screen.getByText(
-        'This email is saved for another matching family. Enter an email for the selected parent.'
+      within(within(dialog).getByRole('list', { name: 'Children in this family' })).getByText(
+        'Other child'
       )
     ).toBeVisible();
-    expect(screen.queryByText(/Sibling family confirmed/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
-    await screen.findByText(/Link an existing family or choose/);
-    expect(state.start).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm siblings' }));
+    await waitFor(() =>
+      expect(state.start).toHaveBeenCalledWith(
+        expect.objectContaining({
+          existingFamilyId: 'family-2',
+          existingParentApplicantId: 'sibling-2',
+          familyLinkOnly: true,
+          guardianFirstName: 'Aarti',
+          guardianEmail: 'entered@example.com',
+          guardianMobile: '9876543210',
+          parentRelationship: 'mother',
+        })
+      )
+    );
   });
 
   it.each([2, 3])(
@@ -502,7 +513,9 @@ describe('Special direct-registration entry', () => {
     expect(screen.getByRole('button', { name: 'Start registration' })).toBeDisabled();
     await screen.findByText(/No family is available to link/);
     expect(state.findFamilies).toHaveBeenCalledExactlyOnceWith({
-      offeringId: offering.id,
+      admissionOfferingId: offering.id,
+      applicantName: 'Riya',
+      applicantDateOfBirth: '2018-01-01',
       guardianMobile: '9876543210',
       guardianEmail: 'parent+direct@example.com',
     });
@@ -521,7 +534,9 @@ describe('Special direct-registration entry', () => {
       })
     );
     expect(state.success).toHaveBeenCalledOnce();
-    expect(state.push).toHaveBeenCalledWith('/student/admissions/pipeline?application=application-1');
+    expect(state.push).toHaveBeenCalledWith(
+      '/student/admissions/pipeline?application=application-1'
+    );
   });
   it('preserves data and RequestId on failed submit; never reports success for a missing application id', async () => {
     state.start.mockImplementation(() => ({ unwrap: async () => ({}) }));
@@ -545,69 +560,95 @@ describe('Special direct-registration entry', () => {
     await waitFor(() => expect(state.start).toHaveBeenCalledTimes(2));
     expect(state.start.mock.calls[1][0].requestId).toBe(firstRequestId);
   });
-  it('requires an explicit family link or separate-family reason when a matching family exists', async () => {
+
+  it('cancels the shared sibling popup without creating another family or changing the draft', async () => {
     state.findFamilies.mockImplementation(() => ({
-      unwrap: async () => [
-        {
-          familyId: 'family-1',
-          familyNumber: 'FAM-1',
-          primaryGuardianName: 'Aarti',
-          applicants: [],
-          parents: [
-            {
-              sourceApplicantId: 'existing-child',
-              relationship: 'mother',
-              name: 'Aarti',
-              firstName: 'Aarti',
-              email: 'parent@example.com',
-              mobile: '9876543210',
-            },
-          ],
-        },
-      ],
+      unwrap: async () => ({ possibleDuplicate: false, matches: [mobileMatchedFamily] }),
     }));
     renderDrawer();
     await selectOffering();
     fillApplicant();
-    await screen.findByText(/Existing family found/);
+    await screen.findByText(/Possible siblings found/);
+    expect(
+      screen.queryByRole('button', { name: 'Create a separate family' })
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
-    await screen.findByText(/Link an existing family or choose/);
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm Siblings' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(state.start).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Create a separate family' }));
+    expect(screen.getAllByLabelText(/First name/)[1]).toHaveValue('Aarti');
+    expect(screen.getByLabelText('Relationship')).toHaveValue('mother');
     fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
-    await screen.findByText('Reason for separate family is required.');
+    expect(await screen.findByRole('dialog', { name: 'Confirm Siblings' })).toBeVisible();
+  });
+
+  it('blocks the duplicate student before the sibling confirmation, even with no family match', async () => {
+    state.findFamilies.mockImplementation(() => ({
+      unwrap: async () => ({ possibleDuplicate: true, matches: [] }),
+    }));
+    renderDrawer();
+    await selectOffering();
+    fillApplicant();
+    await screen.findByText(/Possible duplicate student found/);
+    fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Possible Duplicate Student' });
+    expect(
+      within(dialog).queryByRole('button', { name: 'Confirm siblings' })
+    ).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Back to form' }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(state.start).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('Parent'), {
-      target: { value: 'existing-child:mother' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Add Sibling' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add Sibling?' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add Sibling' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'Add Sibling?' })).not.toBeInTheDocument()
+    expect(screen.getAllByLabelText(/First name/)[0]).toHaveValue('Riya');
+    state.findFamilies.mockImplementation(() => ({
+      unwrap: async () => ({ possibleDuplicate: false, matches: [] }),
+    }));
+    fireEvent.change(screen.getAllByLabelText(/First name/)[0], { target: { value: 'Rina' } });
+    await screen.findByText(/No family is available to link/);
+    expect(state.findFamilies).toHaveBeenLastCalledWith(
+      expect.objectContaining({ applicantName: 'Rina' })
     );
-    await screen.findByText(/Sibling family confirmed/);
     fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
-    await waitFor(() =>
-      expect(state.start).toHaveBeenCalledWith(
-        expect.objectContaining({
-          existingFamilyId: 'family-1',
-          existingParentApplicantId: 'existing-child',
-          parentRelationship: 'mother',
-          createSeparateFamily: false,
-        })
-      )
-    );
-  }, 15000);
+    await waitFor(() => expect(state.start).toHaveBeenCalledOnce());
+  });
+
+  it('shows the common duplicate popup when creation detects a newer duplicate', async () => {
+    state.start.mockImplementation(() => ({
+      unwrap: async () => {
+        const error = new Error('Duplicate student');
+        Object.assign(error, {
+          data: {
+            errorCode: 'Admissions.DirectRegistration.DuplicateStudent',
+            detail: 'Duplicate student',
+          },
+        });
+        throw error;
+      },
+    }));
+    renderDrawer();
+    await selectOffering();
+    fillApplicant();
+    await screen.findByText(/No family is available to link/);
+    fireEvent.click(screen.getByRole('button', { name: 'Start registration' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Possible Duplicate Student' });
+    expect(within(dialog).getByRole('button', { name: 'Back to form' })).toBeEnabled();
+    expect(state.start).toHaveBeenCalledOnce();
+    expect(state.success).not.toHaveBeenCalled();
+    expect(state.error).not.toHaveBeenCalled();
+  });
+
   it('ignores an older family result after mobile changes while the check is in flight', async () => {
     const staleFamily = {
       familyId: 'old-family',
-      familyNumber: 'FAM-OLD',
-      primaryGuardianName: 'Old contact',
-      applicants: [],
+      applicantId: 'old-child',
+      applicantName: 'Old child',
+      canLinkFamily: true,
       parents: [],
     };
-    let resolveOld!: (result: (typeof staleFamily)[]) => void;
+    let resolveOld!: (result: {
+      possibleDuplicate: boolean;
+      matches: (typeof staleFamily)[];
+    }) => void;
     state.findFamilies.mockImplementationOnce(() => ({
       unwrap: () =>
         new Promise((resolve) => {
@@ -624,12 +665,14 @@ describe('Special direct-registration entry', () => {
     await screen.findByText(/No family is available to link/);
     expect(state.findFamilies).toHaveBeenCalledTimes(2);
     expect(state.findFamilies).toHaveBeenLastCalledWith({
-      offeringId: offering.id,
+      admissionOfferingId: offering.id,
+      applicantName: 'Riya',
+      applicantDateOfBirth: '2018-01-01',
       guardianMobile: '9876543211',
       guardianEmail: 'parent@example.com',
     });
-    await act(async () => resolveOld([staleFamily]));
-    expect(screen.queryByText('FAM-OLD')).not.toBeInTheDocument();
+    await act(async () => resolveOld({ possibleDuplicate: true, matches: [staleFamily] }));
+    expect(screen.queryByText(/Possible duplicate student found/)).not.toBeInTheDocument();
     expect(screen.getByText(/No family is available to link/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Start registration' })).toBeEnabled();
   });
@@ -646,7 +689,9 @@ describe('Special direct-registration entry', () => {
     await screen.findByText(/No family is available to link/);
     expect(state.findFamilies).toHaveBeenCalledTimes(2);
     expect(state.findFamilies).toHaveBeenLastCalledWith({
-      offeringId: offering.id,
+      admissionOfferingId: offering.id,
+      applicantName: 'Riya',
+      applicantDateOfBirth: '2018-01-01',
       guardianMobile: '9876543210',
       guardianEmail: 'changed@example.com',
     });

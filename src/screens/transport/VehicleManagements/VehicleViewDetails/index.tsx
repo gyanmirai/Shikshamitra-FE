@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { DetailSection } from 'src/components/detail-view';
-import { Alert, Stack, Button, Skeleton } from '@mui/material';
+import { Alert, Stack, Button, Skeleton, Typography } from '@mui/material';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import {
   useGetVehicleDetailsQuery,
@@ -13,6 +13,7 @@ import {
 import VehicleInformationCard from './VehicleInformation';
 import VehicleDocumentsPanel from './vehicle-documents-panel';
 import { VehicleCompliancePanel } from './vehicle-compliance-panel';
+import SeatLayoutPreview from '../../seat-layouts/seat-layout-preview';
 import { RouteHistory, DriverHistory, MaintenanceHistoryTable } from './MaintenanceHistory';
 
 type VehicleScope = { vehicleId: string; academicYearId: string };
@@ -89,6 +90,22 @@ export default function VehicleViewDetails({
         ) : vehicle ? (
           <Stack spacing={2}>
             <VehicleInformationCard vehicle={vehicle} />
+            <VehicleRecordSection
+              title="Seat Layout"
+              icon="mdi:seat-passenger"
+              helpText="Review the physical layout saved for this vehicle."
+            >
+              {vehicle.seatLayout ? (
+                <Stack spacing={1}>
+                  <Typography variant="subtitle2">{vehicle.seatLayout.templateName}</Typography>
+                  <SeatLayoutPreview definition={vehicle.seatLayout.definition} />
+                </Stack>
+              ) : (
+                <Typography variant="body2" color="text.secondary">
+                  Seat layout pending. Choose a template when editing this vehicle.
+                </Typography>
+              )}
+            </VehicleRecordSection>
             <VehicleRecordSection
               title="Documents"
               defaultExpanded={initialSection === 'documents'}

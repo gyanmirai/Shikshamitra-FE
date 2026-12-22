@@ -101,6 +101,13 @@ const VehicleTableView = ({ onEdit, onView }: VehicleTableViewProps) => {
             minWidth: '100px',
             filterType: 'number',
           },
+          {
+            id: 'seatLayoutName',
+            label: 'Seat Layout',
+            minWidth: 150,
+            render: (value) =>
+              value === 'Pending' ? <Label color="default">Pending</Label> : value,
+          },
           { id: 'route', label: 'Route', align: 'left', minWidth: '120px' },
           { id: 'driver', label: 'Driver', align: 'left', minWidth: '150px' },
           { id: 'conductorName', label: 'Conductor', align: 'left', minWidth: '170px' },
@@ -184,7 +191,10 @@ const VehicleTableView = ({ onEdit, onView }: VehicleTableViewProps) => {
             },
           },
         ]}
-        data={data?.data || []}
+        data={(data?.data || []).map((vehicle: IVehicleData) => ({
+          ...vehicle,
+          seatLayoutName: vehicle.seatLayout?.templateName ?? 'Pending',
+        }))}
       />
 
       <CustomDialog

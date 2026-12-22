@@ -35,6 +35,7 @@ import { getInitialVehicleComplianceData } from './getInitialVehicleData';
 import VehicleDocumentsPanel from '../VehicleViewDetails/vehicle-documents-panel';
 import {
   registrationSchema,
+  savedSeatLayoutDraft,
   buildVehicleRegistration,
   registrationInitialValues,
   getVehicleRegistrationError,
@@ -75,6 +76,7 @@ function initialWizard(vehicle?: IVehicleData): WizardValues {
       vehicleTypeId: vehicle.vehicleTypeId ?? '',
       fuelTypeId: vehicle.fuelTypeId ?? '',
       seatingCapacity: String(vehicle.seatingCapacity ?? ''),
+      seatLayout: vehicle.seatLayout ? savedSeatLayoutDraft(vehicle.seatLayout) : undefined,
       ownershipType: vehicle.ownershipType ?? '',
       transportProviderName: vehicle.transportProviderName ?? '',
       schoolAssignedNo: vehicle.schoolAssignedNo ?? vehicle.schoolAssignedNumber ?? '',
@@ -222,6 +224,7 @@ export function RegisterVehicleDrawer({
             vehicleTypeId: body.vehicleTypeId,
             fuelTypeId: body.fuelTypeId,
             seatingCapacity: body.seatingCapacity,
+            ...(body.seatLayout && { seatLayout: body.seatLayout }),
             vehicleName: vehicle.vehicleName,
             schoolAssignedNo: body.schoolAssignedNo,
             vehicleCompany: body.vehicleCompany,
@@ -242,7 +245,15 @@ export function RegisterVehicleDrawer({
       return false;
     }
     setVehicle({ ...vehicle, ...saved });
-    savedDetails.current = snapshot;
+    if (saved?.seatLayout) {
+      const seatLayout = savedSeatLayoutDraft(saved.seatLayout);
+      await form.setFieldValue('seatLayout', seatLayout, false);
+      savedDetails.current = JSON.stringify(
+        buildVehicleRegistration({ ...form.values, seatLayout })
+      );
+    } else {
+      savedDetails.current = snapshot;
+    }
     markComplete(0);
     if (!vehicle) shikshaMitraToast.success({ message: 'Vehicle registered.' });
     return true;

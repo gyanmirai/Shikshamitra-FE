@@ -34,6 +34,8 @@ export function useAdmissionApproval(application: AdmissionApplication, readHist
   // History and evidence belong to a reopened finalized record, not the submission path.
   const historyQuery = useGetAdmissionApplicationDecisionHistoryQuery(application.id, {
     skip: !readHistory || ([0, 1].includes(application.status) && !application.decisionReason),
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
   });
   const [approve, approval] = useApproveAndFinalizeAdmissionApplicationMutation();
   const [reject, rejection] = useRejectAdmissionApplicationMutation();

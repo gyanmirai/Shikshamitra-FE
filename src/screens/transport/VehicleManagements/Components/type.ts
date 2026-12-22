@@ -46,6 +46,7 @@ export interface VehicleCompliance {
 }
 
 export interface IVehicleData {
+  seatLayout?: import('src/redux/transport/seat-layout-api').VehicleSeatLayout | null;
   id: string;
   registrationNo: string;
   vehicleName?: string | null;

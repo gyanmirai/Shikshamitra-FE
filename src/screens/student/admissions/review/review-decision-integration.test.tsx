@@ -4,6 +4,7 @@ import { it, vi, expect } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
 import userEvent from '@testing-library/user-event';
+import { shikshaMitraToast } from 'src/components/toast';
 import { screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import { renderReviewUi } from './review-ui-test-fixture';
@@ -184,13 +185,19 @@ it.each(['waitlist', 'reject'] as const)(
 
 it('reconsiders a rejected application only with a reason and retains its rejection history', async () => {
   const reconsider = vi.fn();
+  const errorToast = vi.spyOn(shikshaMitraToast, 'error');
+  const warningToast = vi.spyOn(shikshaMitraToast, 'warning');
   const reason = 'Previously rejected';
   mswServer.use(
+    http.get(path, () => HttpResponse.json({ ...application, status: 3, concurrencyStamp: 'latest' })),
     http.get(`${path}/decision-history`, () =>
       HttpResponse.json([{ id: 'old', status: 3, reason, occurredAt: '2026-12-22T03:00:00Z' }])
     ),
     http.post(`${path}/reconsider`, async ({ request }) => {
       reconsider(await request.json());
+      if (reconsider.mock.calls.length === 1) {
+        return HttpResponse.json({ detail: 'The requested resource was not found.' }, { status: 404 });
+      }
       return HttpResponse.json({ ...application, status: 1 });
     })
   );
@@ -220,4 +227,18 @@ it('reconsiders a rejected application only with a reason and retains its reject
       concurrencyStamp: 'stamp',
     })
   );
+  await waitFor(() => expect(errorToast).toHaveBeenCalledOnce());
+  expect(errorToast).toHaveBeenCalledWith({ message: 'The requested resource was not found.' });
+  expect(warningToast).not.toHaveBeenCalled();
+  expect(dialog.getByLabelText('Reason *')).toHaveValue('  New evidence provided  ');
+  expect(dialog.queryByText(/Unable to confirm the decision/)).not.toBeInTheDocument();
+  expect(dialog.queryByRole('button', { name: /Reload Latest/i })).not.toBeInTheDocument();
+  await waitFor(() => expect(dialog.getByRole('button', { name: 'Reconsider Admission' })).toBeEnabled());
+  await user.click(dialog.getByRole('button', { name: 'Reconsider Admission' }));
+  await waitFor(() => expect(reconsider).toHaveBeenLastCalledWith({
+    reason: 'New evidence provided',
+    concurrencyStamp: 'latest',
+  }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(errorToast).toHaveBeenCalledOnce();
 });

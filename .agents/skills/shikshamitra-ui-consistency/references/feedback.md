@@ -28,6 +28,9 @@ Use polite status announcements for refreshed summaries and retain alert announc
   `dismiss(id?)` closes feedback; it does not cancel or undo a request.
 - `promise(promise, { pending?, success?, error? })` observes that promise. Do not invent wrapper
   props such as `duration`, `position`, or `dedupeKey`; inspect the snackbar provider for policy.
+- Use `avoidBottomActions: true` on shared toast calls when a workspace has persistent bottom actions
+  that feedback could cover. A bottom-position toast moves to top center for that notification;
+  existing upper or center placements continue to follow the user's preferences.
 - The error wrapper converts generic permission errors into an `Access required` warning and
   deduplicates that case. Preserve its safe message handling; do not show raw backend exceptions.
 - Await mutation success before claiming completion. A loading indicator disappearing is not a

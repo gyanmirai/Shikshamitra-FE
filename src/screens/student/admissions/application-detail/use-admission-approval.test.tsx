@@ -57,7 +57,11 @@ it('retries the exact command after an uncertain response and does not eagerly l
   });
   expect(mocks.approve).toHaveBeenCalledTimes(2);
   expect(mocks.approve.mock.calls[1][0]).toEqual(mocks.approve.mock.calls[0][0]);
-  expect(mocks.history).toHaveBeenCalledWith('qa-app', { skip: true });
+  expect(mocks.history).toHaveBeenCalledWith('qa-app', {
+    skip: true,
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
+  });
   expect(hook.result.current.error).toBeTruthy();
 });
 

@@ -49,7 +49,10 @@ export function useApplicationDetail(
   selectedStageId?: string,
   view: 'journey' | 'form' | 'history' = 'journey'
 ) {
-  const applicationQuery = useGetAdmissionApplicationQuery(id);
+  const applicationQuery = useGetAdmissionApplicationQuery(id, {
+    refetchOnFocus: true,
+    refetchOnMountOrArgChange: true,
+  });
   // Both endpoints enforce application access. Neither response depends on the other.
   const workflowQueryResult = useGetAdmissionApplicationWorkflowQuery(id);
   const workflowQuery = { ...workflowQueryResult, data: workflowQueryResult.currentData };

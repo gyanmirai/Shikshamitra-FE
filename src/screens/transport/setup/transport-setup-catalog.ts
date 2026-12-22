@@ -4,7 +4,7 @@ export const transportSetupTasks = [
   { key: 'location', stage: 'location', title: 'School Location',
     description: 'Pin the school accurately to plan stops and calculate route distances.',
     path: transportPaths.settings.schoolLocation, permission: transportSchoolLocationPermissions.view },
-  ...transportVehicleSettingTasks.map((task) => ({
+  ...transportVehicleSettingTasks.filter((task) => task.key !== 'layouts').map((task) => ({
     key: task.key, stage: 'fleet', title: task.title,
     description: {
       vehicle: 'Define the vehicle types available when registering the school fleet.',

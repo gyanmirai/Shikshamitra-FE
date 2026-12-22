@@ -2,10 +2,10 @@ import { it, vi, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { TransportStatus } from 'src/enums/trasnport-status';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { screen, within, waitFor, fireEvent } from '@testing-library/react';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 
@@ -20,6 +20,7 @@ const mutations = vi.hoisted(() => ({
   searchMembers: vi.fn(),
   searchStops: vi.fn(),
   routeOptions: vi.fn(),
+  seating: vi.fn(),
 }));
 
 vi.mock('next/navigation', async (original) => ({
@@ -42,6 +43,11 @@ vi.mock('src/redux/transport/vehicle-management/member-manage-api', async (origi
   useAddTransportMemberMutation: () => [mutations.create, { isLoading: false }],
   useUpdateTransportApplicationMutation: () => [mutations.edit, { isLoading: false }],
   useLazyGetTransportMemberCandidatesQuery: () => [mutations.searchMembers],
+}));
+
+vi.mock('src/redux/transport/seating-api', async (original) => ({
+  ...(await original<typeof import('src/redux/transport/seating-api')>()),
+  useGetSeatingWorkspaceQuery: () => ({ currentData: mutations.seating() }),
 }));
 
 vi.mock('src/redux/student/records/student-record-photo-api', async (original) => ({
@@ -98,7 +104,8 @@ const eligibleRoute = {
 
 function renderRequest(
   record: ITransportApplicationPayload | null = request,
-  canAttachStop = false
+  canAttachStop = false,
+  canAssignSeats = false
 ) {
   const onClose = vi.fn();
   renderWithTransportYear(
@@ -109,6 +116,7 @@ function renderRequest(
           request={record ?? undefined}
           canAddStop={false}
           canAttachStop={canAttachStop}
+          canAssignSeats={canAssignSeats}
           onClose={onClose}
         />
       </ThemeProvider>
@@ -127,6 +135,27 @@ beforeEach(() => {
   mutations.changeStatus.mockReturnValue({
     unwrap: async () => ({ id: request.id, estimatedFeeAmount: 250 }),
   });
+});
+
+it('approves with both seat selections after suggesting the same seat for the shared vehicle', async () => {
+  const user = userEvent.setup();
+  const layout = { id: 'layout-1', definition: { rows: 6, leftSeats: 2, rightSeats: 2, numbering: 'RowLetter', driverPosition: 'Right', doorPosition: 'Left', lastRowSeats: 5, overrides: [] } };
+  mutations.seating.mockReturnValue({ canEdit: true, students: [], timings: [
+    { tripId: 'pickup', direction: 'Pickup', stopIds: ['stop-1'], vehicleId: 'bus', layout, occupied: [], studentCapacity: 25 },
+    { tripId: 'drop', direction: 'Drop', stopIds: ['stop-2'], vehicleId: 'bus', layout, occupied: [], studentCapacity: 25 },
+  ] });
+  renderRequest(request, false, true);
+  await user.click(screen.getByRole('button', { name: 'Review & Approve' }));
+  const review = await screen.findByRole('dialog', { name: 'Review & Approve Request' });
+  await user.click(within(review).getByRole('button', { name: 'Assign seat now' }));
+  expect(within(review).getByRole('button', { name: 'Approve request' })).toBeDisabled();
+  await user.click(within(review).getByRole('button', { name: 'Seat 3A, Available' }));
+  expect(within(review).getByText('Same vehicle · same seat suggested')).toBeVisible();
+  await user.click(within(review).getByRole('button', { name: 'Approve request' }));
+  expect(mutations.changeStatus).toHaveBeenCalledWith(expect.objectContaining({ body: expect.objectContaining({ seatSelections: [
+    { tripId: 'pickup', layoutId: 'layout-1', row: 3, position: 1, expectedAllocationId: null },
+    { tripId: 'drop', layoutId: 'layout-1', row: 3, position: 1, expectedAllocationId: null },
+  ] }) }));
 });
 
 it('shows why a Pickup route is unavailable for Both and reviews or saves the chosen route directly', async () => {

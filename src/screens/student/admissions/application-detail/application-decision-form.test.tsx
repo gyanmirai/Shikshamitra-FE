@@ -124,29 +124,26 @@ it('locks choices and the reason during submission and blocks duplicate saves', 
   await waitFor(() => expect(props.onBusyChange).toHaveBeenLastCalledWith(false));
 });
 
-it('retains failed input, blocks blind retries and recovers through the existing reload confirmation', async () => {
+it('retains failed input and refreshes the application before an explicit retry', async () => {
   const { user, props } = setup({ onSubmit: vi.fn().mockResolvedValue(false) });
   await user.click(screen.getByRole('radio', { name: 'Reject' }));
   await user.type(screen.getByRole('textbox', { name: 'Reason' }), 'Saved draft reason');
   await user.click(screen.getByRole('button', { name: 'Record Decision' }));
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Record Decision' })).toBeDisabled()
+    expect(props.onSubmit).toHaveBeenCalledOnce()
   );
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Record Decision' })).toBeEnabled());
   expect(screen.getByRole('textbox', { name: 'Reason' })).toHaveValue('Saved draft reason');
-  await user.click(screen.getByRole('button', { name: 'Reload Latest application' }));
   expect(props.onReload).not.toHaveBeenCalled();
-  await user.click(screen.getByRole('button', { name: 'Discard Edits and Reload' }));
-  await waitFor(() => expect(screen.queryByRole('textbox')).not.toBeInTheDocument());
-  expect(props.onReload).toHaveBeenCalledOnce();
-  await user.click(screen.getByRole('radio', { name: 'Reject' }));
-  await user.type(screen.getByRole('textbox', { name: 'Reason' }), 'Updated reason');
+  expect(screen.queryByRole('button', { name: 'Reload Latest application' })).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Record Decision' }));
   await waitFor(() =>
     expect(props.onSubmit).toHaveBeenLastCalledWith('reject', {
       concurrencyStamp: 'latest',
-      reason: 'Updated reason',
+      reason: 'Saved draft reason',
     })
   );
+  expect(props.onReload).toHaveBeenCalledOnce();
 });
 
 it('does not submit when busy or when the concurrency stamp is unavailable', async () => {

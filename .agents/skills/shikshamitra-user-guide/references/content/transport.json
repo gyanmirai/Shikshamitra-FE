@@ -24,6 +24,10 @@
       "title": "Transport Requests"
     },
     {
+      "id": "seating",
+      "title": "Seating Arrangement"
+    },
+    {
       "id": "reports",
       "title": "Reports"
     },
@@ -239,6 +243,7 @@
             "Choose the service and stop or stops. Use Find stop to open Requested Location. On a wide screen it opens beside Request Details, and Estimated Fare sits beside Select Student.",
             "Open Route. Pickup, Drop and Both show the published schedule coverage at the selected stops. A route with missing coverage appears unavailable and explains what is missing.",
             "Select an available route and choose the Effective start date to see the fare and seat availability for that date. Choose Review & Approve to review the selected route and confirm the assignment.",
+            "When seat assignment is available, choose Assign seat now to select a passenger seat. For both services using the same vehicle, the arrangement suggests the same available seat. You can change it or choose Assign later.",
             "The Effective start date is optional when saving a pending request and required for approval. A saved date appears when you reopen the request.",
             "Use Save as pending for a new request that needs more work, or Save changes for an existing request. The selected route is saved with the request.",
             "If no published route includes all selected stops, use Attach stop to a route when available. Add the stop in Route Setup and include it in the appropriate schedule."
@@ -247,6 +252,24 @@
           "sources": [
             "src/screens/transport/ApplicationManagement/Components/TransportApplicationForm.tsx",
             "src/screens/transport/ApplicationManagement/Components/TransportRequestForm.tsx"
+          ]
+        },
+        {
+          "id": "transfer-student-route",
+          "title": "Transfer a student to another route",
+          "location": "Transport › Transport Requests",
+          "access": "Transport Requests Add permission and access to the student and academic year are required.",
+          "steps": [
+            "On an approved student request, choose Transfer route from the row actions. Check the current route, stops, vehicle, seats and fare.",
+            "Select the destination route, its pickup or drop stops, and the effective date. The existing service direction is retained.",
+            "Review the estimated fare and available seats. Choose Assign now to select seats for each service direction, or Assign later.",
+            "Enter the transfer reason. Once the parent confirms the route, fare and date, select the confirmation checkbox and method.",
+            "Use Save as pending to finish later, or Approve transfer to schedule the new assignment. Reopen a pending route transfer using Review request."
+          ],
+          "result": "Pending transfers do not reserve seats. Approval reserves the new assignment and releases the previous assignment and seats from the effective date.",
+          "sources": [
+            "src/screens/transport/ApplicationManagement/Components/route-transfer-drawer.tsx",
+            "src/screens/transport/seating-arrangement/approval-seat-picker.tsx"
           ]
         }
       ]
@@ -275,6 +298,42 @@
             "src/screens/transport/reports/workspace/report-history.tsx",
             "src/redux/transport/report-workspace-api.ts"
           ]
+        }
+      ]
+    },
+    {
+      "id": "seating-arrangement",
+      "area": "seating",
+      "title": "Seating Arrangement",
+      "actions": [
+        {
+          "id": "assign-student-seat",
+          "title": "Assign or change a student's seat",
+          "location": "Transport › Seating Arrangement",
+          "access": "Transport Requests access is required to view seating. Seat changes require the Transport Requests Add permission and access to the student and academic year.",
+          "steps": [
+            "Select an academic year, Route, Direction and Effective date. Vehicle is taken from the published route timing. Configure a Seat Layout in Vehicle Setup and select it in Vehicle Management if the vehicle has no layout.",
+            "Select an eligible student in the Students table or click an available seat and then choose an unassigned student. Hover or focus an occupied seat to identify its student. Expand map opens the same seat selection in full screen.",
+            "Choose Pickup, Drop or Both when the student is eligible for both directions. Use same seat for both is available when the vehicle is shared. Choose the seat on the map or in each direction dropdown. Review the Current and New seats before choosing Assign seat or Move seat. Assign & next advances to another unassigned student.",
+            "To exchange occupied seats, select a student with a seat and choose Swap seats or click another assigned seat. Choose Pickup, Drop or Both in the confirmation and review both students' old and new seats. Both is available when both students have seats on both directions of the same vehicle. Choose Swap seats to save the exchange together.",
+            "Use Release seat to remove a seat allocation or Seat history to review previous assignments, including the earlier route after a transfer."
+          ],
+          "result": "A saved allocation identifies a seat for the route timing. The seat history retains previous allocations. Releasing a seat leaves the approved transport service active.",
+          "help": "If a seat becomes unavailable while editing, reload the seating arrangement and select another seat. Pending moves must be discarded or saved before starting a different swap. Past dates are read-only. Release affected allocations before replacing the configured vehicle layout or changing its assigned timing vehicle.",
+          "sources": [
+            "src/screens/transport/seating-arrangement/",
+            "src/redux/transport/seating-api.ts"
+          ],
+          "statusGuide": {
+            "title": "Student seat status",
+            "entries": [
+              { "label": "Unassigned", "meaning": "The student has an approved transport assignment but no seat in the selected timing.", "next": "Select the student and assign an available seat." },
+              { "label": "Assigned", "meaning": "The seat is occupied in the selected timing.", "next": "Review the allocation, move or swap the seat if required." },
+              { "label": "Current", "meaning": "The selected student's saved seat remains allocated until the change is saved.", "next": "Choose a new seat or leave it as it is." },
+              { "label": "Selected", "meaning": "A seat is proposed for the selected student and direction.", "next": "Review the direction and save the change." },
+              { "label": "Staff or Unavailable", "meaning": "The position cannot be assigned to a student.", "next": "Select an available passenger seat." }
+            ]
+          }
         }
       ]
     },

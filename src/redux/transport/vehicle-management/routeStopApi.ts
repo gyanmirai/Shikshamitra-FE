@@ -46,6 +46,8 @@ export type RequestRouteOption = {
   capacity: number;
   occupiedSeats: number;
   remainingSeats: number;
+  pickupRemainingSeats?: number | null;
+  dropRemainingSeats?: number | null;
   estimatedFeeAmount?: number | null;
   feePeriod?: string | null;
   pricingModel?: string | null;
@@ -168,7 +170,14 @@ export const routeStopApi = transportApi.injectEndpoints({
     statusRouteStopData: builder.mutation({
       query: buildApplicationStatusRequest,
       transformResponse: unwrapResult,
-      invalidatesTags: [transportType.routeStop, transportType.member],
+      invalidatesTags: [
+        transportType.routeStop,
+        transportType.member,
+        transportType.seatAllocations,
+        transportType.transportAttendance,
+        transportType.transportDashboard,
+        transportType.transportReports,
+      ],
     }),
     retryTransportRequestFinance: builder.mutation({
       query: ({ applicationId, academicYearId }: RequestScope & { applicationId: string }) => ({

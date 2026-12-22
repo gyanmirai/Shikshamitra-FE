@@ -149,7 +149,20 @@ export default function TransportApplicationDetail({ academicYearId, request }: 
                     ['Landmark', record.landmark],
                     ['Area or locality', record.areaLocality],
                     ['Address', record.addressLine1],
-                    ['Notes', record.description],
+                    [
+                      record.applicationType === 2 ? 'Transfer reason' : 'Notes',
+                      record.description,
+                    ],
+                    ...(record.applicationType === 2
+                      ? [
+                          [
+                            'Parent confirmation',
+                            record.parentConfirmationMethod === 'InPerson'
+                              ? 'In person'
+                              : record.parentConfirmationMethod || 'Pending',
+                          ] as [string, string],
+                        ]
+                      : []),
                   ]}
                 />
               </FormSectionCard>

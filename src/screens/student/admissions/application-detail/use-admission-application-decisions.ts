@@ -33,7 +33,10 @@ export function useAdmissionApplicationDecisions(
   journeyCompleted = false
 ) {
   const permissions = useSelector((state: RootState) => state.auth.permissions);
-  const historyQuery = useGetAdmissionApplicationDecisionHistoryQuery(id);
+  const historyQuery = useGetAdmissionApplicationDecisionHistoryQuery(id, {
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
+  });
   const canFinalize = hasGrantedPermission(permissions, ADMISSION_APPLICATION_PERMISSIONS.manage);
   const finalizationPreviewQuery = useGetAdmissionFinalizationPreviewQuery(id, {
     skip: !canFinalize || status !== 6 || !journeyCompleted,

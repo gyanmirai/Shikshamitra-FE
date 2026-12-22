@@ -1,4 +1,8 @@
 import type { FormikErrors } from 'formik';
+import type {
+  VehicleSeatLayout,
+  VehicleSeatLayoutSelection,
+} from 'src/redux/transport/seat-layout-api';
 
 import * as yup from 'yup';
 import {
@@ -7,12 +11,28 @@ import {
   isGenericApiProblemMessage,
 } from 'src/utils/api-problem-details';
 
+import { seatLayoutCapacity, validateSeatLayout } from '../../seat-layouts/seat-layout-model';
+
+export type VehicleSeatLayoutDraft = VehicleSeatLayoutSelection & {
+  vehicleTypeId: string;
+  templateName: string;
+};
+
+export const savedSeatLayoutDraft = (saved: VehicleSeatLayout): VehicleSeatLayoutDraft => ({
+  templateId: saved.templateId,
+  templateName: saved.templateName,
+  vehicleTypeId: saved.vehicleTypeId,
+  expectedVersion: saved.version,
+  definition: saved.definition,
+});
+
 export type VehicleRegistrationValues = {
   registrationNo: string;
   vehicleNo: string;
   vehicleTypeId: string;
   fuelTypeId: string;
   seatingCapacity: string;
+  seatLayout?: VehicleSeatLayoutDraft;
   ownershipType: '' | 'SchoolOwned' | 'ThirdParty';
   transportProviderName: string;
   schoolAssignedNo: string;
@@ -31,6 +51,7 @@ export const registrationInitialValues: VehicleRegistrationValues = {
   vehicleTypeId: '',
   fuelTypeId: '',
   seatingCapacity: '',
+  seatLayout: undefined,
   ownershipType: '',
   transportProviderName: '',
   schoolAssignedNo: '',
@@ -69,6 +90,20 @@ export const registrationSchema = yup.object({
     .integer('Enter a whole number from 1 to 100.')
     .min(1, 'Enter a whole number from 1 to 100.')
     .max(100, 'Enter a whole number from 1 to 100.'),
+  seatLayout: yup
+    .mixed<VehicleSeatLayoutDraft>()
+    .optional()
+    .test('seat-layout', function checkLayout(selection) {
+      if (!selection) return true;
+      const error = validateSeatLayout(selection.definition);
+      if (error) return this.createError({ message: error });
+      if (selection.vehicleTypeId !== this.parent.vehicleTypeId)
+        return this.createError({ message: 'Select a layout matching the vehicle type.' });
+      return (
+        seatLayoutCapacity(selection.definition).physical === Number(this.parent.seatingCapacity) ||
+        this.createError({ message: 'The layout must match the registered seating capacity.' })
+      );
+    }),
   ownershipType: yup
     .string()
     .required('Ownership type is required.')
@@ -99,6 +134,14 @@ export function buildVehicleRegistration(values: VehicleRegistrationValues) {
     vehicleTypeId: values.vehicleTypeId,
     fuelTypeId: values.fuelTypeId,
     seatingCapacity: Number(values.seatingCapacity),
+    ...(values.seatLayout && {
+      seatLayout: {
+        templateId: values.seatLayout.templateId,
+        templateConcurrencyStamp: values.seatLayout.templateConcurrencyStamp,
+        expectedVersion: values.seatLayout.expectedVersion,
+        definition: values.seatLayout.definition,
+      },
+    }),
     ownershipType: values.ownershipType,
     transportProviderName:
       values.ownershipType === 'ThirdParty' ? values.transportProviderName.trim() : undefined,
@@ -119,6 +162,10 @@ const knownFieldErrors: Record<string, FieldErrors> = {
   'TR:Vehicle:040001': { registrationNo: 'This registration number is already in use.' },
   'TR:Vehicle:040005': { vehicleTypeId: 'This vehicle type is unavailable. Choose another type.' },
   'TR:Vehicle:040006': { fuelTypeId: 'This fuel type is unavailable. Choose another type.' },
+  'TR:Vehicle:040007': {
+    seatingCapacity:
+      'The selected layout must match the vehicle type and registered seating capacity.',
+  },
 };
 
 const fieldNames = Object.keys(registrationInitialValues) as (keyof VehicleRegistrationValues)[];

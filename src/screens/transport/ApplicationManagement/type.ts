@@ -20,6 +20,9 @@ export interface ITransportApplicationPayload {
   standardIsIntended?: boolean | null;
   memberType?: number;
   applicationType?: number;
+  transferSourceAssignmentId?: string | null;
+  parentConfirmationMethod?: string | null;
+  transferConfirmedFeePeriod?: string | null;
   sourceId?: string;
   memberId?: string;
   selectedStudent: number | string;

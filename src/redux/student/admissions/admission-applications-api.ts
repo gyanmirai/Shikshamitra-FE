@@ -10,6 +10,7 @@ import {
   studentAdmissionsCrmType,
 } from 'src/redux/tagTypes';
 
+import type { DuplicateMatch } from './admission-inquiries-api';
 import type { ReviewDecisionCapabilities } from './admission-review-types';
 import type { AdmissionPrintAcademicDetails } from './admission-form-print-settings';
 import type {
@@ -63,6 +64,17 @@ export type AdmissionDirectFamilyMatch = {
   matchByEmail?: boolean;
   matchByMobile?: boolean;
 };
+export type AdmissionDirectRegistrationReviewInput = {
+  admissionOfferingId: string;
+  applicantName: string;
+  applicantDateOfBirth: string;
+  guardianMobile: string;
+  guardianEmail: string;
+};
+export type AdmissionDirectRegistrationReview = {
+  possibleDuplicate: boolean;
+  matches: DuplicateMatch[];
+};
 export type AdmissionApplicationCounsellor = { id: string; userName: string; name: string };
 export type AssignAdmissionApplicationCounsellorInput = {
   counsellorId: string;
@@ -77,6 +89,7 @@ export type StartAdmissionDirectRegistrationInput = {
   counsellorId?: string | null;
   existingFamilyId?: string | null;
   existingParentApplicantId?: string | null;
+  familyLinkOnly?: boolean;
   parentRelationship?: AdmissionParentRelationship;
   createSeparateFamily: boolean;
   separateFamilyReason?: string | null;
@@ -431,6 +444,26 @@ export const admissionApplicationsApi = api.injectEndpoints({
       transformResponse: (response: Result<AdmissionApplication> | AdmissionApplication) =>
         unwrap(response),
       providesTags: (_result, _error, id) => [applicationTag(id)],
+      async onQueryStarted(id, { dispatch, getCacheEntry, queryFulfilled }) {
+        const previous = getCacheEntry().data;
+        try {
+          const { data } = await queryFulfilled;
+          if (
+            previous &&
+            (previous.concurrencyStamp !== data.concurrencyStamp || previous.status !== data.status)
+          ) {
+            dispatch(
+              api.util.invalidateTags([
+                applicationTag(`DECISION-HISTORY-${id}`),
+                applicationTag(`WORKFLOW-${id}`),
+                applicationTag(`FINALIZATION-PREVIEW-${id}`),
+              ])
+            );
+          }
+        } catch {
+          // Retain the last successful record and its related data on a failed read.
+        }
+      },
     }),
     getAdmissionApplicationCounsellors: builder.query<
       AdmissionApplicationCounsellor[],
@@ -492,6 +525,19 @@ export const admissionApplicationsApi = api.injectEndpoints({
         response: Result<AdmissionDirectFamilyMatch[]> | AdmissionDirectFamilyMatch[]
       ) => unwrap(response),
     }),
+    reviewAdmissionDirectRegistration: builder.mutation<
+      AdmissionDirectRegistrationReview,
+      AdmissionDirectRegistrationReviewInput
+    >({
+      query: (body) => ({
+        url: '/student/enrollment/admissions/applications/direct-registration/review',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (
+        response: Result<AdmissionDirectRegistrationReview> | AdmissionDirectRegistrationReview
+      ) => unwrap(response),
+    }),
     startAdmissionDirectRegistration: builder.mutation<
       AdmissionApplication,
       StartAdmissionDirectRegistrationInput
@@ -518,7 +564,7 @@ export const admissionApplicationsApi = api.injectEndpoints({
       transformResponse: (
         response: Result<AdmissionApplicationWorkflow> | AdmissionApplicationWorkflow
       ) => unwrap(response),
-      providesTags: [studentAdmissionsCrmType.admissionApplication],
+      providesTags: (_result, _error, id) => [applicationTag(`WORKFLOW-${id}`)],
     }),
     getAdmissionApplicationForm: builder.query<AdmissionApplicationForm, string>({
       query: (id) => `/student/enrollment/admissions/applications/${id}/form`,
@@ -661,7 +707,7 @@ export const admissionApplicationsApi = api.injectEndpoints({
         response:
           Result<AdmissionApplicationDecisionHistory[]> | AdmissionApplicationDecisionHistory[]
       ) => unwrap(response),
-      providesTags: [studentAdmissionsCrmType.admissionApplication],
+      providesTags: (_result, _error, id) => [applicationTag(`DECISION-HISTORY-${id}`)],
     }),
     approveAdmissionApplication: builder.mutation<
       AdmissionApplication,
@@ -777,7 +823,7 @@ export const admissionApplicationsApi = api.injectEndpoints({
       transformResponse: (
         response: Result<AdmissionFinalizationPreview> | AdmissionFinalizationPreview
       ) => unwrap(response),
-      providesTags: [studentAdmissionsCrmType.admissionApplication],
+      providesTags: (_result, _error, id) => [applicationTag(`FINALIZATION-PREVIEW-${id}`)],
     }),
     getAdmissionApprovalPreview: builder.query<AdmissionFinalizationPreview, string>({
       query: (id) => ({
@@ -787,7 +833,7 @@ export const admissionApplicationsApi = api.injectEndpoints({
       transformResponse: (
         response: Result<AdmissionFinalizationPreview> | AdmissionFinalizationPreview
       ) => unwrap(response),
-      providesTags: [studentAdmissionsCrmType.admissionApplication],
+      providesTags: (_result, _error, id) => [applicationTag(`FINALIZATION-PREVIEW-${id}`)],
     }),
     approveAndFinalizeAdmissionApplication: builder.mutation<
       AdmissionFinalizationResult,
@@ -935,6 +981,7 @@ export const {
   useAssignAdmissionApplicationCounsellorMutation,
   useStartAdmissionApplicationMutation,
   useLazyFindAdmissionDirectFamiliesQuery,
+  useReviewAdmissionDirectRegistrationMutation,
   useStartAdmissionDirectRegistrationMutation,
   useGetAdmissionApplicationWorkflowQuery,
   useGetAdmissionApplicationFormQuery,

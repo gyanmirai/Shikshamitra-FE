@@ -1093,7 +1093,8 @@
             "From Applications, select Start Special Registration.",
             "Choose an Admission cycle, Admission type and Admission offering. Select the required academic options as prompted.",
             "Enter the applicant’s name, Date of birth, Gender and the parent details shown in the form. Review any possible duplicate or family match.",
-            "Select Start registration and continue in the case that opens."
+            "Select Start registration. If Confirm Siblings opens, review the read-only children, select the family if needed, then choose Confirm siblings. Choose Cancel to return to your draft. If Possible Duplicate Student opens, review the student's details before starting again.",
+            "Continue in the registration case that opens. The child's entered parent details and the matching family's existing details are preserved."
           ],
           "result": "The application receives a registration reference and enters the selected offering’s Registration stage. It appears in Pipeline before Admission Decision.",
           "help": "If an offering is unavailable, verify the period, admission type and academic selections. Ask your admissions administrator to check the offering if the combination should be available.",
@@ -1870,9 +1871,9 @@
           "steps": [
             "Open the application and select Admission Decision. Review Admission Summary and resolve any readiness issues, documents or possible student matches shown.",
             "Choose Waitlist or Reject and enter the reason if you are recording either of those outcomes.",
-            "Choose Approve after reviewing the student details and any requested profile-update choices. When the journey shows further required work after Approval, complete it before finalizing."
+            "Choose Approve after reviewing the student details and any requested profile-update choices. For terminal approval, check the student and class in the confirmation and select Approve Admission, or Cancel to return to the review. When the journey shows further required work after Approval, complete it before finalizing."
           ],
-          "result": "Waitlist keeps the stage pending. Reject records the outcome. Approve finalizes immediately for a terminal Approval when every check passes.",
+          "result": "Waitlist keeps the stage pending. Reject records the outcome. Confirmed terminal approval finalizes admission when every check passes.",
           "help": "Use Reload latest application if the case changed during review. Review the refreshed requirements before retrying.",
           "sources": [
             "src/screens/student/admissions/admission-applications.tsx",
@@ -1965,7 +1966,7 @@
                 "label": "Waitlist, Reject, Approve",
                 "purpose": "Selects the decision for the application.",
                 "requirement": "Required to record an outcome",
-                "details": "Use an available action on the current Admission Decision. A terminal Approve also finalizes the admission when readiness checks pass."
+                "details": "Use an available action on the current Admission Decision. Confirm terminal approval with Approve Admission to finalize when readiness checks pass."
               },
               {
                 "label": "Reason",

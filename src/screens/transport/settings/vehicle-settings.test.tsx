@@ -22,6 +22,8 @@ const api = vi.hoisted(() => ({
   update: vi.fn(),
   remove: vi.fn(),
   refetch: vi.fn(),
+  seatLayouts: vi.fn(),
+  saveLayout: vi.fn(),
 }));
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 
@@ -49,6 +51,10 @@ vi.mock('src/redux/transport/vehicle-management/vehicleSettingsApi', () => ({
   useDeleteVehicleTypeMutation: () => [api.remove, {}],
   useDeleteRequiredVehicleDocumentMutation: () => [api.remove, {}],
   useDeleteServiceTypeMutation: () => [api.remove, {}],
+}));
+vi.mock('src/redux/transport/seat-layout-api', () => ({
+  useGetSeatLayoutsQuery: api.seatLayouts,
+  useSaveSeatLayoutMutation: () => [api.saveLayout, {}],
 }));
 
 const permissions = [
@@ -113,7 +119,10 @@ function setup(ui: React.ReactElement, grants = permissions) {
   return { ...render(ui, { wrapper }), store };
 }
 
-function setupCatalog(kind: 'vehicle' | 'documents' | 'servicing', grants = permissions) {
+function setupCatalog(
+  kind: 'vehicle' | 'documents' | 'servicing' | 'layouts',
+  grants = permissions
+) {
   const url = new URL(window.location.href);
   url.searchParams.set('tab', kind);
   window.history.replaceState(null, '', url);
@@ -146,11 +155,47 @@ beforeEach(() => {
   api.add.mockImplementation(() => ({ unwrap: () => Promise.resolve({}) }));
   api.update.mockImplementation(() => ({ unwrap: () => Promise.resolve({}) }));
   api.remove.mockImplementation(() => ({ unwrap: () => Promise.resolve() }));
+  api.seatLayouts.mockReturnValue(result([]));
+  api.saveLayout.mockImplementation(() => ({ unwrap: () => Promise.resolve({}) }));
 });
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Transport Vehicle Settings', () => {
+  it('creates a reusable seat layout with a full-width final row and custom seat type', async () => {
+    api.vehicleTypes.mockReturnValue(result([{ ...oldVehicle, isActive: true }]));
+    setupCatalog('layouts');
+    fireEvent.click(screen.getByRole('button', { name: 'Add Seat Layout' }));
+    const drawer = screen.getByRole('dialog', { name: 'Add Seat Layout' });
+    fireEvent.change(within(drawer).getByRole('textbox', { name: /Layout name/i }), {
+      target: { value: 'Mini Bus 25' },
+    });
+    fireEvent.mouseDown(within(drawer).getByRole('combobox', { name: /Vehicle type/i }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Minibus' }));
+    fireEvent.click(within(drawer).getByRole('checkbox', { name: 'Full-width last row' }));
+    expect(within(drawer).getByRole('spinbutton', { name: /Last row seats/i })).toHaveValue(5);
+    expect(within(drawer).getByText('25 physical seats')).toBeInTheDocument();
+    fireEvent.mouseDown(within(drawer).getByRole('combobox', { name: 'Seat type' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Unavailable' }));
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Seat 6E, Passenger seat' }));
+    expect(within(drawer).getByText('24 usable')).toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Submit' }));
+    await waitFor(() =>
+      expect(api.saveLayout).toHaveBeenCalledWith(
+        expect.objectContaining({
+          academicYearId: 'year-1',
+          body: expect.objectContaining({
+            name: 'Mini Bus 25',
+            vehicleTypeId: oldVehicle.id,
+            definition: expect.objectContaining({
+              lastRowSeats: 5,
+              overrides: [{ row: 6, position: 5, type: 'Unavailable' }],
+            }),
+          }),
+        })
+      )
+    );
+  });
   it.each([
     ['vehicle', 'VehicleType', 'Minibus', 'vehicleTypeId'],
     ['documents', 'VehicleDocument', 'Insurance certificate', 'documentId'],
@@ -233,7 +278,7 @@ describe('Transport Vehicle Settings', () => {
     );
   });
 
-  it('shows the three Vehicle Setup tabs and keeps Status filtering in the table', () => {
+  it('shows the four Vehicle Setup tabs and keeps Status filtering in the table', () => {
     setup(<VehicleSettingsWorkspace />);
     expect(screen.getByRole('heading', { name: 'Vehicle Setup' })).toBeInTheDocument();
     const tabs = screen.getByRole('tablist', { name: 'Vehicle setup tasks' });
@@ -249,7 +294,7 @@ describe('Transport Vehicle Settings', () => {
       within(tabs)
         .getAllByRole('tab')
         .map((tab) => tab.textContent)
-    ).toEqual(['Vehicle Types', 'Vehicle Documents', 'Servicing Types']);
+    ).toEqual(['Vehicle Types', 'Vehicle Documents', 'Servicing Types', 'Seat Layouts']);
     const table = screen
       .getByRole('table', { name: 'Vehicle Types table' })
       .closest<HTMLElement>('#customizable-table-card-transport-settings-vehicle')!;

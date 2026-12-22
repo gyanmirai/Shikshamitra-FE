@@ -13,6 +13,7 @@ export const transportPaths = {
   vehicleManagement: '/transport/vehicle-management',
   driverManagement: '/transport/driverManagement',
   applicationManagement: '/transport/application-management',
+  seatingArrangement: '/transport/seating-arrangement',
   reports: '/transport/reports-analytics',
   attendance: '/transport/attendance',
   notification: '/transport/transport-notification',
@@ -64,6 +65,11 @@ export const transportAttendancePermissions = {
   officeScope: `${transportPermissions.attendance}.OfficeScope.View`,
 } as const;
 
+export const transportSeatingPermissions = {
+  view: transportPermissions.applicationManagement,
+  write: `${defaultTransportPermissionName}ApplicationManagement.Add`,
+} as const;
+
 export const transportReportPermissions = {
   view: `${defaultTransportPermissionName}Reports.View`,
   generate: `${defaultTransportPermissionName}Reports.Add`,
@@ -110,6 +116,15 @@ export const transportVehicleSettings = {
     writePermission: `${transportPermissions.settings.serviceType}.Add`,
     deletePermission: `${transportPermissions.settings.serviceType}.Delete`,
     icon: menuIconView('mdi:wrench-outline'),
+  },
+  layouts: {
+    key: 'layouts',
+    title: 'Seat Layouts',
+    path: `${transportPaths.settings.vehicleSettings}?tab=layouts`,
+    viewPermission: `${transportPermissions.settings.vehicleType}.View`,
+    writePermission: `${transportPermissions.settings.vehicleType}.Add`,
+    deletePermission: `${transportPermissions.settings.vehicleType}.Delete`,
+    icon: menuIconView('mdi:seat-passenger'),
   },
 } as const;
 
@@ -234,6 +249,13 @@ const transportModule = {
           shortcutKeyName: 'Alt+T+5',
           permissionName: transportPermissions.applicationManagement,
           icon: menuIconView('mdi:file-document-edit-outline'),
+        },
+        {
+          title: 'Seating Arrangement',
+          path: transportPaths.seatingArrangement,
+          _action: 'seating-arrangement',
+          permissionName: transportSeatingPermissions.view,
+          icon: menuIconView('mdi:seat-passenger'),
         },
         {
           title: 'Transport Attendance',

@@ -13,8 +13,12 @@ import { hasGrantedPermission } from 'src/utils/permissions';
 import { TransportStatus } from 'src/enums/trasnport-status';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { transportPaths, transportPermissions } from 'src/constants/transport-menu';
 import { useStatusRouteStopDataMutation } from 'src/redux/transport/vehicle-management/routeStopApi';
+import {
+  transportPaths,
+  transportPermissions,
+  transportSeatingPermissions,
+} from 'src/constants/transport-menu';
 
 import { requestErrorMessage } from './request-workflow';
 import { TransportDrawer } from '../components/transport-form-drawer';
@@ -23,6 +27,7 @@ import TransportRequestTable from './Components/TransportRequestTable';
 import type { ITransportApplicationPayload } from './type';
 
 const TransportRequestForm = dynamic(() => import('./Components/TransportRequestForm'));
+const RouteTransferDrawer = dynamic(() => import('./Components/route-transfer-drawer'));
 const TransportApplicationDetail = dynamic(
   () => import('./Components/TransportApplicationDetails/TransportApplicationDetail'),
   {
@@ -32,7 +37,7 @@ const TransportApplicationDetail = dynamic(
 
 type Screen =
   | { mode: 'new' }
-  | { mode: 'review' | 'view' | 'change-stop'; request: ITransportApplicationPayload };
+  | { mode: 'review' | 'view' | 'change-stop' | 'transfer'; request: ITransportApplicationPayload };
 
 function RequestsWorkspace({ academicYearId }: { academicYearId?: string }) {
   const permissions = useSelector((state: RootState) => state.auth.permissions);
@@ -40,6 +45,7 @@ function RequestsWorkspace({ academicYearId }: { academicYearId?: string }) {
   const [cancelRequest, setCancelRequest] = useState<ITransportApplicationPayload | null>(null);
   const [updateStatus, { isLoading: isCancelling }] = useStatusRouteStopDataMutation();
   const canAddStop = hasGrantedPermission(permissions, transportPermissions.stopManagement);
+  const canTransfer = hasGrantedPermission(permissions, transportSeatingPermissions.write);
   const canAttachStop =
     hasGrantedPermission(permissions, 'Transport.RouteManagement.Add') &&
     hasGrantedPermission(permissions, `${transportPermissions.routeManagement}.Publish`);
@@ -96,8 +102,13 @@ function RequestsWorkspace({ academicYearId }: { academicYearId?: string }) {
           <TransportRequestTable
             academicYearId={academicYearId}
             onView={(request) => setScreen({ mode: 'view', request })}
-            onReview={(request) => setScreen({ mode: 'review', request })}
+            onReview={(request) =>
+              setScreen({ mode: request.applicationType === 2 ? 'transfer' : 'review', request })
+            }
             onChangeStop={(request) => setScreen({ mode: 'change-stop', request })}
+            onTransfer={
+              canTransfer ? (request) => setScreen({ mode: 'transfer', request }) : undefined
+            }
             onCancel={setCancelRequest}
           />
         </Suspense>
@@ -138,14 +149,23 @@ function RequestsWorkspace({ academicYearId }: { academicYearId?: string }) {
             </TransportDrawer>
           }
         >
-          <TransportRequestForm
-            academicYearId={academicYearId}
-            request={screen.mode === 'new' ? undefined : screen.request}
-            changeStop={screen.mode === 'change-stop'}
-            canAddStop={canAddStop}
-            canAttachStop={canAttachStop}
-            onClose={closeScreen}
-          />
+          {screen.mode === 'transfer' ? (
+            <RouteTransferDrawer
+              academicYearId={academicYearId}
+              request={screen.request}
+              onClose={closeScreen}
+            />
+          ) : (
+            <TransportRequestForm
+              academicYearId={academicYearId}
+              request={screen.mode === 'new' ? undefined : screen.request}
+              changeStop={screen.mode === 'change-stop'}
+              canAddStop={canAddStop}
+              canAttachStop={canAttachStop}
+              canAssignSeats={hasGrantedPermission(permissions, transportSeatingPermissions.write)}
+              onClose={closeScreen}
+            />
+          )}
         </Suspense>
       )}
       {cancelRequest && (

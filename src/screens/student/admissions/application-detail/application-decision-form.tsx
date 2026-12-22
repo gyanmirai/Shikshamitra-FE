@@ -13,7 +13,6 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { Stack, Divider, TextField, FormLabel, FormControl } from '@mui/material';
 
-import { ReviewRecoveryAlert } from '../review/review-recovery-alert';
 import { ApplicationDecisionActions } from './application-decision-actions';
 import { useApplicationDecisionForm } from './use-application-decision-form';
 
@@ -49,28 +48,17 @@ export function ApplicationDecisionForm({
   const reasonInput = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
   const [choices, setChoices] = useState(actions);
   const [action, setAction] = useState<AdmissionDecisionAction | null>(null);
-  const { formik, recovery, canRecord, requiresReason } = useApplicationDecisionForm({
+  const { formik, setSummary, canRecord, requiresReason } = useApplicationDecisionForm({
     action,
     application,
     onReload,
     onClose: () => setAction(null),
     onSubmit: (input) => (action ? onSubmit(action, input) : Promise.resolve(false)),
   });
-  const localBusy = formik.isSubmitting || recovery.reloading;
+  const localBusy = formik.isSubmitting;
   const isBusy = busy || localBusy;
   const dirty = action !== null || formik.dirty;
   const outcomeUnavailable = Boolean(action && !actions.includes(action));
-  const recoveryError =
-    recovery.error ||
-    (outcomeUnavailable
-      ? 'The application decision changed. Your draft is still here. Reload the latest application before continuing.'
-      : '');
-  const reload = () =>
-    recovery.reload(() => {
-      formik.resetForm();
-      setAction(null);
-    });
-  const { setSummary } = recovery;
   const showReasonError = Boolean(
     (formik.touched.reason || formik.submitCount > 0) && formik.errors.reason
   );
@@ -156,17 +144,10 @@ export function ApplicationDecisionForm({
               />
             </ShakingTextField>
           )}
-          <ReviewRecoveryAlert
-            context="application"
-            error={recoveryError}
-            dirty={dirty}
-            busy={isBusy}
-            onReload={reload}
-          />
-          {action && !canRecord && !recoveryError && (
+          {action && outcomeUnavailable && (
             <StudentFeedback
               notificationKey="STU-0188"
-              presentation="persistent"
+              presentation="inline"
               severity="warning"
             >
               This decision is not available in the current application state. Refresh the

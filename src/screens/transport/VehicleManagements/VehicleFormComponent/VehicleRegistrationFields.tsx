@@ -12,6 +12,7 @@ import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
 import { useLazyGetVehicleTransportProvidersQuery } from 'src/redux/transport/vehicle-management/vehicle-management-api';
 
 import { additionalVehicleFields } from './register-vehicle-form';
+import VehicleSeatLayoutSection from './vehicle-seat-layout-section';
 
 import type { IVehicleData } from '../Components/type';
 import type { VehicleRegistrationValues } from './register-vehicle-form';
@@ -28,6 +29,8 @@ const airConditioningOptions = [
 
 const fieldSize = { xs: 12, sm: 6 } as const;
 const providerPageSize = 20;
+
+type RegistrationTextField = Exclude<keyof VehicleRegistrationValues, 'seatLayout'>;
 
 type SelectOption = { label: string; value: string };
 type SetupChoices = {
@@ -128,15 +131,15 @@ export default function VehicleRegistrationFields({
   const errors = { ...form.errors, ...serverErrors };
   if (!thirdParty) delete errors.transportProviderName;
 
-  const changeField = (name: keyof VehicleRegistrationValues, value: string) => {
+  const changeField = (name: RegistrationTextField, value: string) => {
     clearServerError(name);
     form.setFieldValue(name, value);
   };
 
-  const fieldError = (name: keyof VehicleRegistrationValues) =>
+  const fieldError = (name: RegistrationTextField) =>
     form.touched[name] ? errors[name] : undefined;
 
-  const fieldProps = (name: keyof VehicleRegistrationValues, label: string) => ({
+  const fieldProps = (name: RegistrationTextField, label: string) => ({
     name,
     label,
     size: 'small' as const,
@@ -148,7 +151,7 @@ export default function VehicleRegistrationFields({
   });
 
   const textField = (
-    name: keyof VehicleRegistrationValues,
+    name: RegistrationTextField,
     label: string,
     props?: TextFieldProps,
     uppercase = false
@@ -260,6 +263,12 @@ export default function VehicleRegistrationFields({
           <Grid size={fieldSize}>{numericField('seatingCapacity', 'Seating capacity')}</Grid>
         </Grid>
       </FormSectionCard>
+
+      <VehicleSeatLayoutSection
+        academicYearId={academicYearId}
+        savedVehicle={savedVehicle}
+        form={form}
+      />
 
       <FormSectionCard
         title="Ownership"

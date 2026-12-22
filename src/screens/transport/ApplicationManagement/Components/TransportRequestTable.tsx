@@ -28,6 +28,7 @@ type Props = {
   onReview: (row: ITransportApplicationPayload) => void;
   onCancel: (row: ITransportApplicationPayload) => void;
   onChangeStop: (row: ITransportApplicationPayload) => void;
+  onTransfer?: (row: ITransportApplicationPayload) => void;
 };
 
 const initialCriteria = {
@@ -42,6 +43,7 @@ export default function TransportRequestTable({
   onReview,
   onCancel,
   onChangeStop,
+  onTransfer,
 }: Props) {
   const [criteria, setCriteria] = useState(initialCriteria);
   const router = useRouter();
@@ -82,6 +84,10 @@ export default function TransportRequestTable({
       },
     ];
     if (isReviewable(row.status)) {
+      if (row.applicationType === 2 && !onTransfer)
+        return (
+          <AdaptiveThreeDotsActions actions={actions} moreLabel={`More actions for ${row.name}`} />
+        );
       actions.push(
         {
           id: 'review',
@@ -107,6 +113,14 @@ export default function TransportRequestTable({
         icon: GlobalIcons.transportStops,
         onClick: () => onChangeStop(row),
       });
+      if (onTransfer && row.memberType === 0 && row.studentId)
+        actions.push({
+          id: 'route-transfer',
+          label: 'Transfer route',
+          ariaLabel: `Transfer route for ${row.name}`,
+          icon: GlobalIcons.transportRoute,
+          onClick: () => onTransfer(row),
+        });
     }
 
     return (
@@ -202,6 +216,19 @@ export default function TransportRequestTable({
             isSort: false,
           },
           { id: 'grNo', label: 'Member ID', minWidth: 105, isFilter: false, isSort: false },
+          {
+            id: 'applicationType',
+            label: 'Request type',
+            minWidth: 130,
+            isFilter: false,
+            isSort: false,
+            render: (value) =>
+              Number(value) === 2
+                ? 'Route transfer'
+                : Number(value) === 1
+                  ? 'Stop change'
+                  : 'Enrollment',
+          },
           {
             id: 'class',
             label: 'Class / role',

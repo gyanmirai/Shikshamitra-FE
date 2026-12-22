@@ -13,7 +13,10 @@ import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
+import { DetailField } from 'src/components/detail-view';
 import { hasGrantedPermission } from 'src/utils/permissions';
+import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { LoadingButton } from 'src/components/loading-button';
 import { StudentFeedback } from 'src/components/student-feedback';
 import {
   Box,
@@ -74,6 +77,7 @@ export function ApplicationAdmissionReview({
   const [reviewed, setReviewed] = useState<string | null>(null);
   const [correctionOpen, setCorrectionOpen] = useState(false);
   const [repairOpen, setRepairOpen] = useState(false);
+  const [approvalOpen, setApprovalOpen] = useState(false);
   const [action, setAction] = useState<'waitlist' | 'reject' | 'reconsider' | null>(null);
   const preview = decisions.previewQuery.data;
   const reviewable = [1, 4, 5, 6].includes(application.status);
@@ -110,7 +114,7 @@ export function ApplicationAdmissionReview({
     !hasError &&
     !disabled &&
     !busy;
-  const modalOpen = correctionOpen || repairOpen || Boolean(action);
+  const modalOpen = correctionOpen || repairOpen || approvalOpen || Boolean(action);
   useEffect(() => {
     onBusyChange?.(busy);
   }, [busy, onBusyChange]);
@@ -141,6 +145,7 @@ export function ApplicationAdmissionReview({
         applyStudentProfileFields: existing && canReview && reviewed === selectedIdentity,
       });
       if (result) {
+        setApprovalOpen(false);
         // Keep progress mounted before cache invalidation can render a historical summary.
         setOpening(result);
         try {
@@ -208,7 +213,7 @@ export function ApplicationAdmissionReview({
             color="inherit"
             disabled={!canSubmit}
             startIcon={<Iconify icon="mdi:check-decagram-outline" />}
-            onClick={submit}
+            onClick={() => (principalDecision ? submit() : setApprovalOpen(true))}
           >
             {principalDecision ? 'Finalize Admission' : 'Approve'}
           </Button>
@@ -247,23 +252,63 @@ export function ApplicationAdmissionReview({
     </Box>
   ) : null;
 
+  const approvalConfirmation = (
+    <ConfirmDialog
+      open={approvalOpen}
+      title="Approve Admission"
+      icon={<Iconify icon="mdi:check-circle-outline" sx={{ color: 'success.main' }} />}
+      showCloseButton
+      onClose={() => setApprovalOpen(false)}
+      content={
+        <Stack spacing={1.5}>
+          <Typography variant="subtitle1" sx={{ overflowWrap: 'anywhere' }}>
+            Ready to welcome {application.applicantName}?
+          </Typography>
+          <Stack spacing={1}>
+            <DetailField label="Student" value={application.applicantName} layout="inline" />
+            <DetailField label="Class" value={application.standardName} layout="inline" />
+          </Stack>
+          <Typography variant="body2" color="text.secondary">
+            The student will move to onboarding after approval.
+          </Typography>
+        </Stack>
+      }
+      action={
+        <LoadingButton
+          type="button"
+          variant="contained"
+          color="inherit"
+          startIcon={<Iconify icon="mdi:check-circle-outline" />}
+          loading={submitting}
+          disabled={!canSubmit}
+          onClick={submit}
+        >
+          Approve Admission
+        </LoadingButton>
+      }
+    />
+  );
+
   if (submitting || opening)
     return (
       <>
-        <Stack
-          role="status"
-          aria-live="polite"
-          alignItems="center"
-          justifyContent="center"
-          spacing={2}
-          sx={{ flex: 1, minHeight: 0, py: 2, textAlign: 'center' }}
-        >
-          <CircularProgress size={28} />
-          <Typography variant="subtitle1">
-            {opening ? 'Opening Student Setup…' : 'Finalizing admission…'}
-          </Typography>
-        </Stack>
-        {renderFooter}
+        <>
+          <Stack
+            role="status"
+            aria-live="polite"
+            alignItems="center"
+            justifyContent="center"
+            spacing={2}
+            sx={{ flex: 1, minHeight: 0, py: 2, textAlign: 'center' }}
+          >
+            <CircularProgress size={28} />
+            <Typography variant="subtitle1">
+              {opening ? 'Opening Student Setup…' : 'Finalizing admission…'}
+            </Typography>
+          </Stack>
+          {renderFooter}
+        </>
+        {approvalConfirmation}
       </>
     );
   if (finalized)
@@ -282,7 +327,7 @@ export function ApplicationAdmissionReview({
       </>
     );
 
-  return (
+  const review = (
     <Stack spacing={2} sx={{ minWidth: 0, flex: 1 }}>
       <ApplicationStageHeader
         title="Admission Decision"
@@ -446,5 +491,11 @@ export function ApplicationAdmissionReview({
         onRefresh={resetReview}
       />
     </Stack>
+  );
+  return (
+    <>
+      {review}
+      {approvalConfirmation}
+    </>
   );
 }

@@ -38,6 +38,12 @@ const applicationErrorMessages: Record<string, string> = {
     'Select a date within the academic year and on or after the requested start date.',
   'TR:Application:080007': 'Enter a reason to put the request on hold.',
   'TR:Application:080008': 'Select the requested location again or clear the location pin.',
+  'TR:Application:080009': 'The transfer details have changed. Review the current route, new route, date and fare before confirming.',
+  'TR:Application:080010': 'Record the parent’s confirmation before approving the transfer.',
+  'TR:Seating:120001':
+    'The selected seat or vehicle layout is unavailable. Reopen the seat selection.',
+  'TR:Seating:120002':
+    'The seat was allocated or changed. Reopen the seat selection and choose an available seat.',
 };
 
 export function requestErrorMessage(error: unknown, fallback: string) {
