@@ -24,8 +24,14 @@ import VehicleTypes from './VehicleType';
 import ServicingTypes from './ServiceType';
 import VehicleDocuments from './VehicleDocument';
 import { settingCopy } from './vehicle-settings-model';
+import SeatLayoutsScreen from '../seat-layouts/seat-layouts-screen';
 
-const screens = { vehicle: VehicleTypes, documents: VehicleDocuments, servicing: ServicingTypes };
+const screens = {
+  vehicle: VehicleTypes,
+  documents: VehicleDocuments,
+  servicing: ServicingTypes,
+  layouts: SeatLayoutsScreen,
+};
 const documentCopy = {
   title: 'Vehicle Document',
   description: 'Configure the optional documents staff can upload for vehicles.',
@@ -52,7 +58,15 @@ export default function VehicleSettingsWorkspace() {
   if (!ready) return <SplashScreen />;
   if (!selected) return <View403 />;
   const Screen = screens[selected.key];
-  const copy = selected.key === 'documents' ? documentCopy : settingCopy[selected.key];
+  const copy =
+    selected.key === 'documents'
+      ? documentCopy
+      : selected.key === 'layouts'
+        ? {
+            title: 'Seat Layout',
+            description: 'Configure reusable seating layouts for your vehicles.',
+          }
+        : settingCopy[selected.key];
 
   return (
     <Box sx={{ height: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}>

@@ -31,6 +31,8 @@ import {
 import { RequestMemberSelection } from './RequestMemberSelection';
 import TransportApplicationForm from './TransportApplicationForm';
 import { TransportDrawer } from '../../components/transport-form-drawer';
+import { seatSelectionPayload } from '../../seating-arrangement/seating-model';
+import ApprovalSeatPicker from '../../seating-arrangement/approval-seat-picker';
 import { formatFare, RequestFare, getFarePeriod, type RequestRoute } from './request-fare';
 import {
   requestDate,
@@ -46,6 +48,7 @@ import {
 } from '../request-workflow';
 
 import type { ITransportApplicationPayload } from '../type';
+import type { SeatSelectionDraft } from '../../seating-arrangement/seating-model';
 
 type Decision = 'approve' | 'hold' | 'reject';
 type SaveAction = Decision | 'pending';
@@ -56,6 +59,7 @@ type Props = {
   changeStop?: boolean;
   canAddStop: boolean;
   canAttachStop: boolean;
+  canAssignSeats?: boolean;
   onClose: () => void;
 };
 
@@ -95,6 +99,7 @@ export default function TransportRequestForm({
   changeStop = false,
   canAddStop,
   canAttachStop,
+  canAssignSeats = false,
   onClose,
 }: Props) {
   const academicYear = useSelector((state: RootState) => state.globalState.currentYear);
@@ -105,6 +110,8 @@ export default function TransportRequestForm({
   const existingRequest = Boolean(request?.id && !changeStop);
   const [savedRequestId, setSavedRequestId] = useState(existingRequest ? request?.id : undefined);
   const [decision, setDecision] = useState<Decision | null>(null);
+  const [assignSeatNow, setAssignSeatNow] = useState(false);
+  const [seatSelections, setSeatSelections] = useState<SeatSelectionDraft[]>([]);
   const [busy, setBusy] = useState<SaveAction | null>(null);
   const saveInProgress = useRef(false);
   const [reason, setReason] = useState('');
@@ -191,7 +198,13 @@ export default function TransportRequestForm({
     let didSave = false;
     try {
       if (action === 'approve') {
-        if (!effectiveDate || approvalLoading || approvalRoutesQuery.isError || !approvalRoute) {
+        if (
+          !effectiveDate ||
+          approvalLoading ||
+          approvalRoutesQuery.isError ||
+          !approvalRoute ||
+          (assignSeatNow && !seatSelections.length)
+        ) {
           return;
         }
         const applicationId = await persistRequest();
@@ -205,6 +218,9 @@ export default function TransportRequestForm({
             pickupStopId: stops.pickup?.id,
             dropStopId: stops.drop?.id,
             effectiveDate,
+            ...(assignSeatNow && seatSelections.length
+              ? { seatSelections: seatSelectionPayload(seatSelections) }
+              : {}),
           },
         }).unwrap();
         if (approved?.estimatedFeeAmount == null) {
@@ -283,6 +299,8 @@ export default function TransportRequestForm({
     }
     setReason('');
     setReasonError('');
+    setAssignSeatNow(false);
+    setSeatSelections([]);
     setDecision(action);
   };
 
@@ -462,7 +480,9 @@ export default function TransportRequestForm({
                 ? 'Put Request on Hold'
                 : 'Reject Transport Request'
           }
-          maxWidth={decision === 'approve' ? 'xs' : 'sm'}
+          maxWidth={
+            decision === 'approve' && assignSeatNow ? 'md' : decision === 'approve' ? 'xs' : 'sm'
+          }
           icon={decision === 'approve' ? 'info' : decision === 'reject' ? 'error' : 'warning'}
           showCloseButton={decision === 'approve'}
           cancelText={decision === 'approve' ? 'Close' : undefined}
@@ -491,19 +511,65 @@ export default function TransportRequestForm({
               ) : !approvalRoute ? (
                 <Alert severity="warning">This route is unavailable for the selected date.</Alert>
               ) : (
-                <Typography variant="body2" aria-live="polite">
-                  Approve transport from{' '}
-                  <strong>{dayjs(effectiveDate).format('DD/MM/YYYY')}</strong>
-                  {approvalFareAmount == null ? (
-                    <> with fare pending?</>
-                  ) : (
+                <Stack spacing={2}>
+                  <Typography variant="body2" aria-live="polite">
+                    Approve transport from{' '}
+                    <strong>{dayjs(effectiveDate).format('DD/MM/YYYY')}</strong>
+                    {approvalFareAmount == null ? (
+                      <> with fare pending?</>
+                    ) : (
+                      <>
+                        {' at '}
+                        <strong>{formatFare(approvalFareAmount)}</strong>
+                        {approvalFarePeriod && ` per ${approvalFarePeriod}`}?
+                      </>
+                    )}
+                  </Typography>
+                  {canAssignSeats && (values.member?.memberType ?? 0) === 0 && (
                     <>
-                      {' at '}
-                      <strong>{formatFare(approvalFareAmount)}</strong>
-                      {approvalFarePeriod && ` per ${approvalFarePeriod}`}?
+                      <Stack direction="row" spacing={1}>
+                        <Button
+                          size="small"
+                          color="inherit"
+                          variant={assignSeatNow ? 'outlined' : 'contained'}
+                          disabled={Boolean(busy)}
+                          onClick={() => {
+                            setAssignSeatNow(false);
+                            setSeatSelections([]);
+                          }}
+                        >
+                          Assign later
+                        </Button>
+                        <Button
+                          size="small"
+                          color="inherit"
+                          variant={assignSeatNow ? 'contained' : 'outlined'}
+                          disabled={Boolean(busy)}
+                          onClick={() => setAssignSeatNow(true)}
+                        >
+                          Assign seat now
+                        </Button>
+                      </Stack>
+                      {assignSeatNow && effectiveDate && (
+                        <ApprovalSeatPicker
+                          academicYearId={academicYearId}
+                          routeId={approvalRoute.routeId}
+                          effectiveDate={effectiveDate}
+                          pickupStopId={stops.pickup?.id}
+                          dropStopId={stops.drop?.id}
+                          studentId={values.member?.studentId || values.member?.sourceId}
+                          selections={seatSelections}
+                          onChange={setSeatSelections}
+                          onAssignLater={() => {
+                            setAssignSeatNow(false);
+                            setSeatSelections([]);
+                          }}
+                          disabled={Boolean(busy)}
+                        />
+                      )}
                     </>
                   )}
-                </Typography>
+                </Stack>
               )
             ) : (
               <ShakingTextField error={Boolean(reasonError)}>
@@ -554,7 +620,8 @@ export default function TransportRequestForm({
                   (approvalLoading ||
                     approvalRoutesQuery.isError ||
                     !effectiveDate ||
-                    !approvalRoute))
+                    !approvalRoute ||
+                    (assignSeatNow && !seatSelections.length)))
               }
               onClick={() => save(decision)}
             >

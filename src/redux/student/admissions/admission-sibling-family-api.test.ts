@@ -103,6 +103,7 @@ it('posts confirmed sibling family, source applicant and explicit parent relatio
     requestId: 'request-1',
     admissionOfferingId: 'offering-1',
     existingFamilyId: 'family-1',
+    familyLinkOnly: true,
     existingParentApplicantId: 'child-1',
     parentRelationship: 'mother' as const,
     createSeparateFamily: false,
@@ -115,4 +116,36 @@ it('posts confirmed sibling family, source applicant and explicit parent relatio
     .dispatch(admissionApplicationsApi.endpoints.startAdmissionDirectRegistration.initiate(input))
     .unwrap();
   expect(body).toEqual(input);
+});
+
+it('reviews special registration identity and returns the common family matches independently of duplicate state', async () => {
+  const input = {
+    admissionOfferingId: 'offering-1',
+    applicantName: 'Asha Patel',
+    applicantDateOfBirth: '2018-05-15',
+    guardianMobile: '9876543210',
+    guardianEmail: 'parent@example.com',
+  };
+  const match = {
+    familyId: 'family-1',
+    applicantId: 'child-1',
+    applicantName: 'Other child',
+    canLinkFamily: true,
+    matchByEmail: true,
+  };
+  let body: unknown;
+  mswServer.use(
+    http.post(
+      '*/api/student/enrollment/admissions/applications/direct-registration/review',
+      async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ data: { possibleDuplicate: true, matches: [match] } });
+      }
+    )
+  );
+  const result = await store
+    .dispatch(admissionApplicationsApi.endpoints.reviewAdmissionDirectRegistration.initiate(input))
+    .unwrap();
+  expect(body).toEqual(input);
+  expect(result).toEqual({ possibleDuplicate: true, matches: [match] });
 });

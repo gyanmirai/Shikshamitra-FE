@@ -1746,6 +1746,7 @@ shikshaMitraToast.promise(saveRecord(payload).unwrap(), {
 - Make undo actions idempotent and report the result of the undo operation separately when it can fail.
 - Keep toast-triggering mutations in the owning workflow so a component does not report success for an operation it does not own.
 - Prefer one actionable toast per user operation and avoid firing multiple notifications from nested components for the same result.
+- In a workspace with persistent bottom actions, use the shared `avoidBottomActions: true` toast option when notifications could cover those controls. Bottom placement moves to top center for that notification; other placement preferences are retained.
 
 **Validation**
 

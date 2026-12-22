@@ -6,8 +6,8 @@ import dayjs from 'dayjs';
 import { it, vi, expect, beforeEach } from 'vitest';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 import { act, within, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import { VehicleStatusType } from '../Components/type';
@@ -24,6 +24,7 @@ const {
   vehicleTypes,
   fuelTypes,
   toastError,
+  seatLayoutOptions,
 } = vi.hoisted(() => ({
   addVehicle: vi.fn(),
   updateVehicle: vi.fn(),
@@ -33,6 +34,7 @@ const {
   vehicleTypes: vi.fn(),
   fuelTypes: vi.fn(),
   toastError: vi.fn(),
+  seatLayoutOptions: vi.fn(),
 }));
 
 vi.mock('src/components/toast', () => ({
@@ -70,6 +72,9 @@ vi.mock('src/redux/transport/vehicle-management/vehicle-management-api', () => (
 vi.mock('src/redux/transport/vehicle-management/vehicleDocumentDataApi', () => ({
   useGetvehicleTypeOptionsQuery: vehicleTypes,
   useGetfuelTypeOptionsQuery: fuelTypes,
+}));
+vi.mock('src/redux/transport/seat-layout-api', () => ({
+  useGetSeatLayoutOptionsQuery: seatLayoutOptions,
 }));
 
 const savedVehicle = { id: 'vehicle-1', registrationNo: 'GJ 05 XX 0123' };
@@ -120,6 +125,7 @@ beforeEach(() => {
   });
   vehicleTypes.mockReturnValue({ currentData: [{ value: 'bus-id', label: 'Bus' }] });
   fuelTypes.mockReturnValue({ currentData: [{ value: 'diesel-id', label: 'Diesel' }] });
+  seatLayoutOptions.mockReturnValue({ currentData: [], isFetching: false, isError: false });
 });
 
 function openRegistration(editVehicle?: IVehicleData) {
@@ -186,6 +192,66 @@ it('registers a school-owned vehicle with additional details collapsed and schoo
     },
   });
   expect(findProviders).not.toHaveBeenCalled();
+});
+
+it('registers a vehicle with a selected full-width last row layout', async () => {
+  const definition = {
+    rows: 10,
+    leftSeats: 2,
+    rightSeats: 2,
+    numbering: 'RowLetter',
+    driverPosition: 'Right',
+    doorPosition: 'Left',
+    lastRowSeats: 5,
+    overrides: [],
+  };
+  seatLayoutOptions.mockReturnValue({
+    currentData: [
+      {
+        id: 'layout-1',
+        name: 'School Bus 41',
+        vehicleTypeId: 'bus-id',
+        definition,
+        isActive: true,
+        concurrencyStamp: 'layout-version',
+      },
+    ],
+  });
+  addVehicle.mockReturnValue({
+    unwrap: () =>
+      Promise.resolve({
+        ...savedVehicle,
+        seatLayout: {
+          id: 'vehicle-layout-1',
+          templateId: 'layout-1',
+          templateName: 'School Bus 41',
+          vehicleTypeId: 'bus-id',
+          version: 1,
+          definition,
+        },
+      }),
+  });
+  openRegistration();
+  fillRequiredDetails();
+  selectValue(/seat layout/i, 'School Bus 41 · 41 seats');
+  expect(screen.getByText('41 physical seats')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Save & next' }));
+  expect(addVehicle).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText(/seating capacity/i), { target: { value: '41' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save & next' }));
+  expect(await screen.findByRole('heading', { name: 'Vehicle Documents' })).toBeVisible();
+  expect(addVehicle).toHaveBeenCalledWith(
+    expect.objectContaining({
+      body: expect.objectContaining({
+        seatingCapacity: 41,
+        seatLayout: expect.objectContaining({
+          templateId: 'layout-1',
+          templateConcurrencyStamp: 'layout-version',
+          definition,
+        }),
+      }),
+    })
+  );
 });
 
 it('requires a provider for third-party vehicles and can select an existing one', async () => {

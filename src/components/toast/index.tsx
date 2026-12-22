@@ -2,10 +2,10 @@ import type { SystemStyleObject } from '@mui/system';
 import type { Theme, AlertProps } from '@mui/material';
 
 import { toast } from 'sonner';
-import { isSessionRecoveryInProgress } from 'src/redux/auth/session-recovery';
 import Alert from '@mui/material/Alert';
 import AlertTitle from '@mui/material/AlertTitle';
 import { safeHrText } from 'src/screens/hr/recovery/hr-failure';
+import { isSessionRecoveryInProgress } from 'src/redux/auth/session-recovery';
 import { isHrRecoveryVisible } from 'src/screens/hr/recovery/hr-recovery-events';
 import {
   formatPermissionDenied,
@@ -80,6 +80,8 @@ type ToastOptions<Message = React.ReactNode> = {
   dedupeKey?: string;
   action?: ToastAction;
   compact?: boolean;
+  /** Keep bottom-aligned workspace actions reachable while feedback is displayed. */
+  avoidBottomActions?: boolean;
 };
 
 type InfoToastOptions = ToastOptions<React.ReactNode | ((id: ToastId) => React.ReactNode)>;
@@ -120,6 +122,7 @@ function showToast(
     dedupeKey,
     action,
     compact: requestedCompact,
+    avoidBottomActions,
   }: ToastOptions<React.ReactNode | ((id: ToastId) => React.ReactNode)>
 ) {
   if (severity === 'error' && isSessionRecoveryInProgress()) return 'session-recovery';
@@ -165,6 +168,9 @@ function showToast(
     buttonMode: rule.toastButtonMode,
     displayTimeMs: rule.toastDisplayTimeMs,
   };
+  if (avoidBottomActions && preferences.position.startsWith('bottom-')) {
+    preferences.position = 'top-center';
+  }
   return queue.add({
     id,
     scope: toasterId,

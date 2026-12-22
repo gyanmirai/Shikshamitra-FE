@@ -25,7 +25,10 @@ type Props = {
   parentRelationship?: 'father' | 'mother' | 'guardian';
   presentation?: 'inline' | 'dialog';
   reviewKey?: number;
+  possibleDuplicate?: boolean;
+  reviewContext?: 'inquiry' | 'registration';
   busy: boolean;
+  onClose?: () => void;
   onUseExisting: (familyId: string, sourceApplicantId: string) => void | Promise<void>;
 };
 
@@ -38,6 +41,7 @@ export function AdmissionInquiryDuplicateMatches({ reviewKey, ...props }: Props)
     applicantDateOfBirth,
     admissionCycleId,
     parentRelationship,
+    possibleDuplicate,
   } = props;
   // A changed identity, source or resubmission creates a fresh local review, without changing the form draft.
   const session = JSON.stringify([
@@ -49,8 +53,11 @@ export function AdmissionInquiryDuplicateMatches({ reviewKey, ...props }: Props)
     applicantDateOfBirth,
     admissionCycleId,
     parentRelationship,
+    possibleDuplicate,
   ]);
-  return matches.length ? <InquiryMatchReview key={session} {...props} /> : null;
+  return matches.length || possibleDuplicate ? (
+    <InquiryMatchReview key={session} {...props} />
+  ) : null;
 }
 
 function InquiryMatchReview({
@@ -61,19 +68,24 @@ function InquiryMatchReview({
   applicantDateOfBirth,
   admissionCycleId,
   presentation = 'inline',
+  possibleDuplicate,
+  reviewContext = 'inquiry',
   busy,
+  onClose,
   onUseExisting,
 }: Omit<Props, 'reviewKey'>) {
   const [open, setOpen] = useState(true);
   const inFlight = useRef(false);
-  const duplicate = matches.some((match) =>
-    isPossibleDuplicateInquiry(match, {
-      applicantName,
-      applicantDateOfBirth,
-      admissionCycleId,
-      guardianPhone,
-    })
-  );
+  const duplicate =
+    possibleDuplicate ??
+    matches.some((match) =>
+      isPossibleDuplicateInquiry(match, {
+        applicantName,
+        applicantDateOfBirth,
+        admissionCycleId,
+        guardianPhone,
+      })
+    );
   const families = buildInquiryFamilyReviews(
     matches.filter((match) => canLinkAdmissionInquiryFamily(match, guardianPhone, guardianEmail))
   );
@@ -101,20 +113,31 @@ function InquiryMatchReview({
   const locked = busy || formik.isSubmitting;
   const canConfirm = Boolean(selectedFamily?.children.length);
   const close = () => {
-    if (!locked && !inFlight.current) setOpen(false);
+    if (!locked && !inFlight.current) {
+      setOpen(false);
+      onClose?.();
+    }
   };
   if (!open) return null;
   if (duplicate) {
     return (
       <ConfirmDialog
         open
-        title="Possible Duplicate Inquiry"
+        title={
+          reviewContext === 'registration'
+            ? 'Possible Duplicate Student'
+            : 'Possible Duplicate Inquiry'
+        }
         icon="warning"
         showCloseButton
         onClose={close}
         disableCancel={locked}
         cancelText="Back to form"
-        content="An inquiry with this student name already exists. Check the name and mobile number."
+        content={
+          reviewContext === 'registration'
+            ? 'An admission record for this student already exists in this admission period. Check the name and date of birth.'
+            : 'An inquiry with this student name already exists. Check the name and mobile number.'
+        }
         action={null}
         sx={{
           '& .MuiDialogTitle-root': { borderBottom: 1, borderColor: 'divider' },

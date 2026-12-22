@@ -9,13 +9,11 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Stack, TextField, Typography } from '@mui/material';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { FormBusyRegion } from 'src/components/form-busy-region';
-import { StudentFeedback } from 'src/components/student-feedback';
 import { DialogScrollContent } from 'src/components/customDialog';
 import { FormSectionCard } from 'src/components/form-section-card';
 
 import { ReviewDialog } from '../review/review-dialog';
 import { formatAdmissionReference } from '../admission-reference';
-import { ReviewRecoveryAlert } from '../review/review-recovery-alert';
 import { useApplicationDecisionForm } from './use-application-decision-form';
 import { ADMISSION_DECISION_ACTION_LABELS } from './application-decision-model';
 import { ApplicationDecisionDialogActions } from './application-decision-dialog-actions';
@@ -41,9 +39,9 @@ export function ApplicationDecisionDialog({
   onSubmit,
   onReload,
 }: Props) {
-  const { formik, current, recovery, canRecord, requiresReason, reload } =
+  const { formik, current, canRecord, requiresReason } =
     useApplicationDecisionForm({ action, application, onSubmit, onClose, onReload });
-  const isBusy = busy || formik.isSubmitting || recovery.reloading;
+  const isBusy = busy || formik.isSubmitting;
 
   if (!action) return null;
   const concurrencyUnavailable = !canRecord;
@@ -80,23 +78,6 @@ export function ApplicationDecisionDialog({
       <DialogScrollContent>
         <FormBusyRegion busy={isBusy} label="Recording Admission Decision…">
           <Stack spacing={2}>
-            <ReviewRecoveryAlert
-              context="application"
-              error={recovery.error}
-              dirty={formik.dirty}
-              busy={isBusy}
-              onReload={reload}
-            />
-            {concurrencyUnavailable && (
-              <StudentFeedback
-                notificationKey="STU-0188"
-                presentation="persistent"
-                severity="warning"
-              >
-                This decision is not available in the current application state. Reload after a
-                failed request to check the latest permissions and decision state.
-              </StudentFeedback>
-            )}
             <FormSectionCard
               aria-label="Decision details"
               icon={GlobalIcons.admissionDetails}

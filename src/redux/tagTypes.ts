@@ -682,6 +682,8 @@ export const transportType = {
   documentDetailsData: 'documentDetailsData',
   vehicleDocuments: 'VehicleDocuments',
   vehicleTypes: 'VehicleTypes',
+  seatLayouts: 'TransportSeatLayouts',
+  seatAllocations: 'TransportSeatAllocations',
   serviceTypes: 'ServiceTypes',
   licenceTypes: 'LicenceTypes',
   fuelTypes: 'FuelTypes',

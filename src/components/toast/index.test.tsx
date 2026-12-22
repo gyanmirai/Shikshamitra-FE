@@ -38,6 +38,25 @@ it('applies separate severity settings through the shared feedback entry points'
   expect(screen.queryByRole('button', { name: 'OK' })).not.toBeInTheDocument();
 });
 
+it.each(['success', 'error'] as const)(
+  'keeps %s feedback clear of bottom workspace actions without changing the default placement',
+  (severity) => {
+    shikshaMitraToast[severity]({ message: 'Seat operation result', avoidBottomActions: true });
+    expect(toast.custom.mock.calls[0][1].position).toBe('top-center');
+
+    shikshaMitraToast[severity]({ message: 'Regular operation result' });
+    expect(toast.custom.mock.calls[1][1].position).toBe('bottom-right');
+  }
+);
+
+it('retains a configured upper placement when bottom workspace actions need to stay clear', () => {
+  setActiveToastPreferences({ ...defaultToastPreferences, success: { toastPosition: 'top-start' } });
+
+  shikshaMitraToast.success({ message: 'Seat saved', avoidBottomActions: true });
+
+  expect(toast.custom.mock.calls[0][1].position).toBe('top-left');
+});
+
 it('dismisses an informational Finance success toast without OK or Cancel', () => {
   const originalUrl = window.location.href;
   window.history.replaceState(null, '', '/finance/fee-structure');

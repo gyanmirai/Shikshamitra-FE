@@ -81,6 +81,22 @@ it('shows direct small decisions and pending setup without a manual verification
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
 });
 
+it('shows the student confirmation and cancels without recording approval', async () => {
+  render(<ApplicationAdmissionReview application={application} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Approve Admission' }));
+  expect(dialog.getByText('Ready to welcome QA Admission?')).toBeVisible();
+  expect(dialog.getByText('QA Admission')).toBeVisible();
+  expect(dialog.getByText('Class 2')).toBeVisible();
+  expect(mocks.run).not.toHaveBeenCalled();
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Approve Admission' })).not.toBeInTheDocument()
+  );
+  expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+  expect(mocks.run).not.toHaveBeenCalled();
+});
+
 it('holds the opening state across committed cache updates and never mounts the summary', async () => {
   let finish!: (result: any) => void;
   mocks.run.mockImplementation(
@@ -94,8 +110,12 @@ it('holds the opening state across committed cache updates and never mounts the 
     <ApplicationAdmissionReview application={application} onFinalized={onFinalized} />
   );
   fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-  const pendingApproval = screen.getByRole('button', { name: 'Approve' });
+  expect(mocks.run).not.toHaveBeenCalled();
+  const dialog = within(screen.getByRole('dialog', { name: 'Approve Admission' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Approve Admission' }));
+  const pendingApproval = dialog.getByRole('button', { name: 'Approve Admission' });
   expect(pendingApproval).toBeDisabled();
+  expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
   fireEvent.click(pendingApproval);
   expect(mocks.run).toHaveBeenCalledOnce();
   const progress = screen.getByText('Finalizing admission…').closest('[role="status"]');
@@ -111,6 +131,7 @@ it('holds the opening state across committed cache updates and never mounts the 
   expect(screen.queryByText('Historical finalized summary')).not.toBeInTheDocument();
   finish({ onboardingCaseId: 'qa-case' });
   await waitFor(() => expect(screen.getByText('Opening Student Setup…')).toBeVisible());
+  expect(screen.queryByRole('dialog', { name: 'Approve Admission' })).not.toBeInTheDocument();
   expect(screen.queryByText('Historical finalized summary')).not.toBeInTheDocument();
   expect(mocks.run).toHaveBeenCalledOnce();
 });
@@ -153,7 +174,11 @@ it('retains the review after a rejected request and permits a safe retry', async
   mocks.run.mockResolvedValueOnce(null);
   render(<ApplicationAdmissionReview application={application} />);
   fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled());
+  const dialog = within(screen.getByRole('dialog', { name: 'Approve Admission' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Approve Admission' }));
+  await waitFor(() => expect(dialog.getByRole('button', { name: 'Approve Admission' })).toBeEnabled());
+  expect(mocks.run).toHaveBeenCalledOnce();
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
   expect(screen.getByText('qa@example.test')).toBeVisible();
 });
 
@@ -172,6 +197,7 @@ it('places navigation recovery outside the locked content and never repeats fina
   );
   const button = screen.getByRole('button', { name: 'Approve' });
   fireEvent.click(button);
+  fireEvent.click(screen.getByRole('button', { name: 'Approve Admission' }));
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Open Student Setup' })).toBeEnabled()
   );

@@ -54,7 +54,7 @@ vi.mock('src/redux/student/admissions/admission-offerings-api', () => ({
   useLazyGetAdmissionOfferingsQuery: () => [mocks.loadOfferings, { isError: mocks.offeringError }],
 }));
 vi.mock('src/redux/student/admissions/admission-applications-api', () => ({
-  useLazyFindAdmissionDirectFamiliesQuery: () => [vi.fn(), { isFetching: false }],
+  useReviewAdmissionDirectRegistrationMutation: () => [vi.fn(), { isFetching: false }],
   useStartAdmissionDirectRegistrationMutation: () => [vi.fn(), { isLoading: false }],
   useGetAdmissionApplicationCounsellorsQuery: () => ({ currentData: [] }),
 }));

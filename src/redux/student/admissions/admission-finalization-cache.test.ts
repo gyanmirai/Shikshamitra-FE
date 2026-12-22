@@ -29,6 +29,32 @@ const input = {
   confirmGuardianContactVerified: true,
 };
 
+it('refreshes cached decision history when a different tab changes the application revision', async () => {
+  let status = 3;
+  const {endpoints} = admissionApplicationsApi;
+  mswServer.use(
+    http.get(path, () => HttpResponse.json({ data: { id: 'application', status, concurrencyStamp: String(status) } })),
+    http.get(`${path}/decision-history`, () => HttpResponse.json({ data: [{ id: String(status), status }] })),
+    http.get(`${path}/workflow`, () => HttpResponse.json({ data: { stages: [], status } }))
+  );
+  const application = store.dispatch(endpoints.getAdmissionApplication.initiate('application'));
+  const history = store.dispatch(endpoints.getAdmissionApplicationDecisionHistory.initiate('application'));
+  const workflow = store.dispatch(endpoints.getAdmissionApplicationWorkflow.initiate('application'));
+  try {
+    await Promise.all([application.unwrap(), history.unwrap(), workflow.unwrap()]);
+    status = 11;
+    await application.refetch().unwrap();
+    await waitFor(() => {
+      expect(endpoints.getAdmissionApplicationDecisionHistory.select('application')(store.getState()).data).toEqual([{ id: '11', status: 11 }]);
+      expect(endpoints.getAdmissionApplicationWorkflow.select('application')(store.getState()).data).toMatchObject({ status: 11 });
+    });
+  } finally {
+    application.unsubscribe();
+    history.unsubscribe();
+    workflow.unsubscribe();
+  }
+});
+
 it('uses the committed finalization result while an unrelated pending read delays tag invalidation', async () => {
   let finishRead!: () => void;
   const blocked = new Promise<void>((resolve) => {
