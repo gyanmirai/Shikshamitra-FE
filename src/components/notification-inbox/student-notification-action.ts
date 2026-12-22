@@ -1,8 +1,8 @@
 import type { NotificationInboxItem } from 'src/redux/communication/notification-self-api';
 
 import { studentPaths } from 'src/constants/student-menu';
-import { attendanceLiveRegisterHref } from 'src/constants/attendance-report-links';
 import { notificationRecordId } from 'src/redux/academic-notifications/delivery-adapters';
+import { attendanceRegisterConfigurationHref } from 'src/constants/attendance-report-links';
 import { studentLifecycleNotifications } from 'src/constants/student-lifecycle-notifications';
 
 const recordLabels = {
@@ -58,6 +58,6 @@ export function studentNotificationAction(item: NotificationInboxItem, safeLink:
   return {
     kind: 'link',
     label,
-    href: attendanceLiveRegisterHref(`${url.pathname}${url.search}${url.hash}`),
+    href: attendanceRegisterConfigurationHref(`${url.pathname}${url.search}${url.hash}`),
   } as const;
 }

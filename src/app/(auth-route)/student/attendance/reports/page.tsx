@@ -1,4 +1,4 @@
-import AttendanceReportsWorkspace from 'src/screens/student/attendance/reports/attendance-reports-workspace';
+import AttendanceReportsWorkspace from 'src/screens/student/attendance/reports';
 
 const AttendanceReport = () => <AttendanceReportsWorkspace />;
 

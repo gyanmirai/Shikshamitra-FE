@@ -16,6 +16,7 @@ const ACTION_LABELS: Record<AdmissionDecisionAction, string> = {
   approve: 'Approve',
   waitlist: 'Waitlist',
   reject: 'Reject',
+  reconsider: 'Reconsider Admission',
 };
 
 const ACTION_DETAILS: Record<
@@ -31,6 +32,11 @@ const ACTION_DETAILS: Record<
     description: 'Keep pending for a place',
     icon: 'mdi:clock-outline',
     color: 'warning.main',
+  },
+  reconsider: {
+    description: 'Return to the admission decision',
+    icon: 'mdi:restart',
+    color: 'text.primary',
   },
   reject: {
     description: 'Decline this application',

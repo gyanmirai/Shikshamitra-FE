@@ -1,6 +1,5 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import type {
   AdmissionApplication,
   AdmissionFinalizationResult,
@@ -29,7 +28,6 @@ import { ApplicationFinalizedSummary } from './application-finalized-summary';
 import { ApplicationFinalizationDialog } from './application-finalization-dialog';
 import { ApplicationFinalizationCallout } from './application-finalization-callout';
 import { ApplicationDecisionReviewSummary } from './application-decision-review-summary';
-import { AdmissionFamilyNotificationAction } from './admission-family-notification-action';
 import {
   getAdmissionApplicationStatusColor,
   getAdmissionApplicationStatusLabel,
@@ -59,31 +57,12 @@ type Props = {
   onFinalized?: (result: AdmissionFinalizationResult) => boolean | void;
   footerElement?: HTMLElement | null;
 };
-const ACTIONS: AdmissionDecisionAction[] = ['approve', 'waitlist', 'reject'];
+const ACTIONS: AdmissionDecisionAction[] = ['approve', 'waitlist', 'reject', 'reconsider'];
 
 export function ApplicationDecisionCard(props: Props) {
-  const { compact, simplified = true, application, disabled, navigationDisabled, workflow } = props;
-  const familyEmailAction =
-    !workflow?.principalFinalizationRequired &&
-    application.concurrencyStamp &&
-    [3, 5, 6].includes(application.status) ? (
-      <AdmissionFamilyNotificationAction
-        key={application.id}
-        applicationId={application.id}
-        concurrencyStamp={application.concurrencyStamp}
-        kind="decision"
-        disabled={disabled || navigationDisabled}
-      />
-    ) : undefined;
-  if (compact && simplified)
-    return (
-      <ApplicationAdmissionReview
-        key={application.id}
-        {...props}
-        familyEmailAction={familyEmailAction}
-      />
-    );
-  return <LegacyApplicationDecisionCard {...props} familyEmailAction={familyEmailAction} />;
+  const { compact, simplified = true, application } = props;
+  if (compact && simplified) return <ApplicationAdmissionReview key={application.id} {...props} />;
+  return <LegacyApplicationDecisionCard {...props} />;
 }
 
 function LegacyApplicationDecisionCard({
@@ -101,8 +80,7 @@ function LegacyApplicationDecisionCard({
   hideFinalizedActions = false,
   onPrepareFinalization,
   onFinalized,
-  familyEmailAction,
-}: Props & { familyEmailAction?: ReactNode }) {
+}: Props) {
   const decisions = useAdmissionApplicationDecisions(
     application.id,
     application.status,
@@ -139,7 +117,8 @@ function LegacyApplicationDecisionCard({
     (item) => canDecide && canPerformAdmissionDecision(application.status, item)
   );
   // Approved cases keep the guarded change-decision dialog beside finalization.
-  const inlineDecision = compact && (application.status !== 6 || inlineDraftDirty);
+  const inlineDecision =
+    compact && ((application.status !== 6 && application.status !== 3) || inlineDraftDirty);
   const openFinalization = async () => {
     if (preparingRef.current) return;
     finalizationDialog.onTrue();
@@ -269,6 +248,7 @@ function LegacyApplicationDecisionCard({
             isLoading={decisions.historyQuery.isLoading}
             isError={decisions.historyQuery.isError}
             data={decisions.historyQuery.data}
+            latestNote={application.decisionReason}
             onRetry={() => decisions.historyQuery.refetch()}
             compact
           />
@@ -280,6 +260,7 @@ function LegacyApplicationDecisionCard({
       isLoading={decisions.historyQuery.isLoading}
       isError={decisions.historyQuery.isError}
       data={decisions.historyQuery.data}
+      latestNote={application.decisionReason}
       onRetry={() => decisions.historyQuery.refetch()}
     />
   );
@@ -401,7 +382,6 @@ function LegacyApplicationDecisionCard({
               </Stack>
             )}
             <ApplicationDecisionStatus application={application} compact={compact} />
-            {familyEmailAction}
             {inlineDecision && (visibleActions.length > 0 || inlineDraftDirty) && (
               <ApplicationDecisionForm
                 key={application.id}

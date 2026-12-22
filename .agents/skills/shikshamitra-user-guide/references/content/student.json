@@ -7294,8 +7294,10 @@
           "location": "Student › Attendance › Reports",
           "access": "You need Attendance Reports access and access to the selected academic scope.",
           "steps": [
+            "From Reports, select Generate report (or Preview report if you have view-only access). Select Attendance Registers and then Eligible Attendance Register.",
             "Select the Academic Year, Board and Medium. Narrow the report by Class or Division if needed.",
-            "Set From and To. Turn on Below school target only to see students with complete records who fall below the 75% attendance target.",
+            "Set From and To to select the report period.",
+            "Select Preview to open the report with the chosen filters.",
             "Compare Attendance with Completion and State. Use Expected days, Recorded days and Unmarked days to see what is still missing."
           ],
           "result": "The report shows attendance credit and recording completeness for eligible students in the selected period.",
@@ -7324,16 +7326,6 @@
                 "label": "Not expected",
                 "meaning": "The student has no expected attendance days in the selected period.",
                 "next": "Check From, To and the academic filters if you expected attendance."
-              },
-              {
-                "label": "Below school target",
-                "meaning": "The calculated attendance is below the 75% target.",
-                "next": "Check State before following up. Below school target only lists students with complete results below the target."
-              },
-              {
-                "label": "Meets school target",
-                "meaning": "The calculated attendance is at or above the 75% target.",
-                "next": "Check State and Completion for provisional data before using the percentage."
               },
               {
                 "label": "—",
@@ -7382,12 +7374,6 @@
                 "details": "Defaults to the current date when the link has no dates. May match From or fall after it."
               },
               {
-                "label": "Below school target only",
-                "purpose": "Shows complete results below the 75% target.",
-                "requirement": "Optional",
-                "details": "Starts off on the standard report. A low-attendance digest link turns it on."
-              },
-              {
                 "label": "Completion",
                 "purpose": "Shows recorded out of expected days.",
                 "requirement": "Read-only",
@@ -7407,101 +7393,22 @@
         },
         {
           "id": "export-attendance-report",
-          "title": "Export attendance report rows",
+          "title": "Generate and download attendance reports",
           "location": "Student › Attendance › Reports",
-          "access": "You need Attendance Reports access for the rows you want to download.",
+          "access": "You need permission to generate attendance reports for the selected academic scope and to download the generated report.",
           "steps": [
-            "Set the academic filters and From and To dates. Open the page of results you want to export.",
-            "Select Export and choose Excel or PDF."
+            "Select Generate report and choose an attendance report from Attendance Registers, Daily Summaries or Monthly Summaries.",
+            "Set the academic filters and the date or period required by that report. Choose PDF or Excel under Export Format.",
+            "Select Preview to review the records, then Queue export to request the file.",
+            "Return to Generated Reports. When the report is Completed, select Open PDF or Download Excel."
           ],
-          "result": "The file contains the loaded report page. Repeat for additional pages if needed.",
+          "result": "The generated file contains the permitted records for the selected report and filters. It is available from report history.",
           "sources": [
             "src/constants/student-menu.ts",
             "src/screens/student/attendance/reports/",
             "src/redux/student/attendance-management/",
             "src/components/customizabaleTable/"
           ]
-        },
-        {
-          "id": "generate-attendance-report-with-ai",
-          "title": "Generate a custom attendance report",
-          "location": "Student › Attendance › Reports › Generate with AI",
-          "access": "You need Attendance Reports access and permission to generate reports for the academic scope.",
-          "steps": [
-            "Select Generate with AI and check the academic context.",
-            "Describe the report under What report would you like? Include the dates, classes, columns or file format you need.",
-            "Select Create report plan and answer any follow-up questions. Review the plan and select Edit request if you need to change it.",
-            "Select Approve & generate for the proposed format. When the report is ready, use the Download button for that format."
-          ],
-          "result": "You can download the report in the format shown in the plan.",
-          "sources": [
-            "docs/student/workflows.md",
-            "src/screens/student/attendance/reports/",
-            "src/redux/student/attendance-management/",
-            "src/screens/academic/curriculum-management/reports/"
-          ],
-          "statusGuide": {
-            "title": "Custom report progress",
-            "entries": [
-              {
-                "label": "Thinking",
-                "meaning": "The report planner is interpreting the request.",
-                "next": "Wait for the plan or answer the follow-up question if one appears."
-              },
-              {
-                "label": "Checking a live preview",
-                "meaning": "The report planner is checking access and sampling the available records.",
-                "next": "Wait for the preview before approving the plan."
-              },
-              {
-                "label": "Report plan ready",
-                "meaning": "The plan and its scope, filters and output format are available to review.",
-                "next": "Select Edit request to adjust it, or Approve & generate to continue."
-              },
-              {
-                "label": "Checking the report plan",
-                "meaning": "The report generator is validating the approved context, filters and fields.",
-                "next": "Keep the drawer open while validation completes."
-              },
-              {
-                "label": "Preparing your report",
-                "meaning": "The report is queued for generation.",
-                "next": "Wait for the report to finish processing."
-              },
-              {
-                "label": "Creating your report",
-                "meaning": "The approved report is being generated.",
-                "next": "Wait for the download button."
-              },
-              {
-                "label": "Your report is ready to download.",
-                "meaning": "The requested file is ready.",
-                "next": "Select Download for the format shown."
-              }
-            ]
-          },
-          "fieldGuide": {
-            "title": "Custom report input",
-            "entries": [
-              {
-                "label": "What report would you like?",
-                "purpose": "Describes the data and output you need.",
-                "requirement": "Required",
-                "details": "Enter up to 2,000 characters. Include dates, classes, output columns and format as needed."
-              }
-            ]
-          },
-          "example": {
-            "title": "Request an Excel report for one division",
-            "scenario": "A staff member needs a list of Class 6A’s recorded marks for June.",
-            "steps": [
-              "Select Generate with AI and check the academic context.",
-              "Ask for student, date and mark for Class 6 Division A from 1 to 30 June in the selected year, in Excel.",
-              "Select Create report plan and check the proposed dates, scope, columns and format.",
-              "If the plan matches, select Approve & generate Excel. Select Download Excel when ready."
-            ],
-            "result": "The file is generated in the approved format using permitted records."
-          }
         }
       ]
     },
@@ -7708,11 +7615,11 @@
           "access": "You need Student Notifications access and permission to manage notifications for the selected scope.",
           "steps": [
             "In Templates, choose an event under Attendance and the intended Template scope. Save and publish an In-app template for that event.",
-            "Use guardian templates for Absence recorded, Absence updated, Leave approved and Leave rejected. Register unsubmitted and Low attendance digest use Class teacher templates.",
+            "Use guardian templates for Absence recorded, Absence updated, Leave approved and Leave rejected. Register unsubmitted uses Class teacher templates.",
             "In Rules, choose the Rule scope and event. Open Configure, turn on Enabled, choose the Published templates, enter the Fallback language and select Submit.",
             "Open Delivery History and select the event to check delivery activity."
           ],
-          "result": "The enabled rule can send in-app alerts for eligible new events in its scope. Register unsubmitted checks at 2:00 PM school time. Low attendance digest checks at 9:00 AM on Mondays.",
+          "result": "The enabled rule can send in-app alerts for eligible new events in its scope. Register unsubmitted checks at 2:00 PM school time.",
           "help": "Enable Absence updated before Absence recorded at the intended scope. Disable Absence recorded first if you later need to turn corrections off.",
           "sources": [
             "docs/student/workflows.md",
@@ -8217,11 +8124,11 @@
           "access": "Sign in as a recipient of the alert. Links and record details depend on your current access to the application, class, case or child.",
           "steps": [
             "Open the notification bell and find the alert. Select its title to expand the message.",
-            "For a class register reminder, choose Open record to open the dated register. For a low-attendance digest, choose Review below-target students to open Attendance Reports for the division and previous week.",
+            "For a class register reminder, choose Open record to open the dated register.",
             "For a guardian attendance or leave alert, select View absence, View corrected attendance, View approved request or View decision to see the current record.",
             "For a staff alert, use Review Registration, Open Student Setup or Review Login Delivery. If the alert is still unread, select Mark as read when finished."
           ],
-          "result": "You can follow the alert to the record it concerns. The low-attendance report opens with Below school target only selected.",
+          "result": "You can follow the alert to the record it concerns.",
           "help": "If the linked student record could not be loaded, select Retry. If it is no longer available, ask the school to confirm your current access.",
           "sources": [
             "docs/student/routes.md",

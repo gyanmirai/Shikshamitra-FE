@@ -2103,3 +2103,41 @@ describe('Applicant 360 phase navigation', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 });
+
+it('opens the completed decision workspace for a rejected application so it can be reconsidered', () => {
+  loadPaymentDetail();
+  decisionCardProps.current = null;
+  pathname = '/student/admissions/applications/application-1';
+  returnParams = new URLSearchParams();
+  permissions = [{ name: 'Students.Admissions.Applications.Add', isGranted: true }];
+  Object.assign(detailState.applicationQuery.data, { status: 3, hasReachedDecision: true });
+  Object.assign(detailState.workflowQuery.data, {
+    status: 1,
+    currentStageInstanceId: undefined,
+    stages: [
+      { id: 'payment', name: 'Payment', stageType: 4, displayOrder: 1, status: 2 },
+      {
+        id: 'decision',
+        name: 'Admission Decision',
+        stageType: 7,
+        displayOrder: 2,
+        status: 2,
+        isTerminalStage: true,
+      },
+    ],
+  });
+  render(
+    <ThemeProvider theme={createTheme(defaultSettings)}>
+      <AdmissionApplicationDetailScreen presentation="drawer" />
+    </ThemeProvider>
+  );
+  expect(screen.getByRole('button', { name: 'Admission Decision' })).toHaveAttribute(
+    'aria-current',
+    'step'
+  );
+  expect(decisionCardProps.current).toMatchObject({
+    simplified: true,
+    disabled: false,
+    application: { status: 3 },
+  });
+});

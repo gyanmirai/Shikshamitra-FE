@@ -10,9 +10,10 @@ const registerScopeKeys = [
   'belowTarget',
 ];
 
+export function isAttendanceRegisterLink(params: Pick<URLSearchParams, 'get' | 'has'>) {
+  return params.get('view') === 'register' || registerScopeKeys.some((key) => params.has(key));
+}
+
 export function readAttendanceReportView(params: Pick<URLSearchParams, 'get' | 'has'>) {
-  const view = params.get('view');
-  if (view === 'picker') return 'picker';
-  if (view === 'register' || registerScopeKeys.some((key) => params.has(key))) return 'register';
-  return 'history';
+  return params.get('view') === 'picker' || isAttendanceRegisterLink(params) ? 'picker' : 'history';
 }

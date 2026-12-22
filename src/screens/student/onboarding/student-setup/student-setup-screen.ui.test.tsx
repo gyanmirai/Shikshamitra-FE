@@ -862,7 +862,6 @@ describe('Student Setup workspace selection wiring', () => {
 
   it.each([
     ['division', true],
-    ['readiness', false],
     ['gr-number', true],
     ['roll-number', true],
     ['fees', false],
@@ -883,12 +882,90 @@ describe('Student Setup workspace selection wiring', () => {
     expect(mocks.replace).toHaveBeenCalledOnce();
   });
 
-  it('does not offer All Classes in Setup Status', async () => {
+  it('loads all classes and divisions in Setup Status on first entry', () => {
+    mocks.params = new URLSearchParams();
+    render(element);
+    expect(screen.getByRole('combobox', { name: 'Class' })).toHaveTextContent(/^All Classes$/);
+    expect(screen.getByRole('combobox', { name: 'Division' })).toHaveTextContent(/^All Divisions$/);
+    expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        academicYearId: 'year-1',
+        boardId: 'board-cbse',
+        mediumId: 'medium-cbse-english',
+        standardId: undefined,
+        divisionId: undefined,
+        unassignedDivisionOnly: undefined,
+      }),
+      { skip: false }
+    );
+    expect(screen.getByTestId('worklist')).toHaveAttribute('data-selection', 'false');
+    expect(screen.getByRole('button', { name: 'Open setup case-1' })).toBeVisible();
+    expect(mocks.params.has('class')).toBe(false);
+    expect(mocks.params.has('division')).toBe(false);
+  });
+
+  it('resets the Setup Status division when changing class and can return to all classes', async () => {
     setRoute('readiness');
     const user = userEvent.setup();
-    render(element);
+    const { rerender } = render(element);
     await user.click(screen.getByRole('combobox', { name: 'Class' }));
-    expect(screen.queryByRole('option', { name: 'All Classes' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: 'Grade 7' }));
+    rerender(element);
+    expect(screen.getByRole('combobox', { name: 'Division' })).toHaveTextContent(/^All Divisions$/);
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      expect.objectContaining({ standardId: 'grade-7', divisionId: undefined }),
+      { skip: false }
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Division' }));
+    await user.click(screen.getByRole('option', { name: 'Unassigned' }));
+    rerender(element);
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        standardId: 'grade-7',
+        divisionId: undefined,
+        unassignedDivisionOnly: true,
+      }),
+      { skip: false }
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Class' }));
+    await user.click(screen.getByRole('option', { name: 'All Classes' }));
+    rerender(element);
+    expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        standardId: undefined,
+        divisionId: undefined,
+        unassignedDivisionOnly: undefined,
+      }),
+      { skip: false }
+    );
+  });
+
+  it('waits for academic filter options before loading the broad Setup Status worklist', () => {
+    mocks.params = new URLSearchParams();
+    mocks.optionsAvailable = false;
+    mocks.optionsFetching = true;
+    const { rerender } = render(element);
+    expect(mocks.query).toHaveBeenLastCalledWith(expect.any(Object), { skip: true });
+    expect(screen.getByTestId('worklist')).toHaveAttribute('data-loading', 'true');
+    mocks.optionsAvailable = true;
+    mocks.optionsFetching = false;
+    rerender(
+      <ThemeProvider theme={theme}>
+        <StudentSetupScreen />
+      </ThemeProvider>
+    );
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      expect.objectContaining({ standardId: undefined, divisionId: undefined }),
+      { skip: false }
+    );
   });
 
   it('limits Assign to chosen rows in the Division view', () => {

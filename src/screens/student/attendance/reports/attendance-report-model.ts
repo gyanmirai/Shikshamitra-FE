@@ -148,7 +148,7 @@ export function attendancePickerHref(
   const isRegister = period === 'register';
   return recordsQueryUrl(studentPaths.attendance.reports, '', {
     view: 'picker',
-    report: isRegister ? undefined : request?.reportType,
+    report: request ? request.reportType ?? registerReportType : undefined,
     history: historyParams && attendanceHistoryQuery(historyParams),
     year: request?.academicYearId,
     board: request?.boardId,
@@ -163,7 +163,7 @@ export function attendancePickerHref(
     to: isRegister ? request?.endDate.slice(0, 10) : undefined,
     gender:
       period === 'month' || period === 'monthly-range' ? (request?.gender ?? undefined) : undefined,
-    belowTarget: isRegister && request?.belowTargetOnly ? '1' : undefined,
+    belowTarget: undefined,
     assignedOnly: request?.assignedClassesOnly ? '1' : undefined,
     format: request?.format,
   });
@@ -179,11 +179,5 @@ export function attendanceRegisterDisplayRow(row: AttendanceMetrics) {
       : row.expectedDays === 0
         ? 'Not expected'
         : 'Complete',
-    targetState:
-      row.isBelowThreshold === true
-        ? 'Below school target'
-        : row.isBelowThreshold === false && row.percentage != null
-          ? 'Meets school target'
-          : '—',
   };
 }

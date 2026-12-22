@@ -12,6 +12,7 @@ import {
   getAdmissionInquiryFields,
   getAdmissionInquirySections,
   buildAdmissionInquiryPayload,
+  initialAdmissionInquiryValues,
   readAdmissionInquiryFormValues,
   type AdmissionInquiryFormValues,
   preserveCompatibleInquiryAnswers,
@@ -64,6 +65,17 @@ const values: AdmissionInquiryFormValues = {
     LEARNING_NOTES: 'Benefits from visual learning prompts',
   },
 };
+
+it('defaults new staff inquiries to Walk-In', () => {
+  expect(initialAdmissionInquiryValues.source).toBe(1);
+  expect(
+    buildAdmissionInquiryPayload(
+      { ...values, source: initialAdmissionInquiryValues.source },
+      fields,
+      offering
+    ).source
+  ).toBe(1);
+});
 
 const offering = {
   id: 'offering-1',

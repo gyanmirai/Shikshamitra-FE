@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { Provider } from 'react-redux';
 import { api } from 'src/redux/service';
 import { http, HttpResponse } from 'msw';
@@ -23,23 +25,40 @@ const route = vi.hoisted(() => ({ search: '', push: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(route.search),
   usePathname: () => '/student/attendance/reports',
-  useRouter: () => ({ push: route.push }),
+  useRouter: () => ({ push: route.push, replace: route.push }),
 }));
 vi.mock('src/components/iconify/iconify', () => ({ Iconify: () => null }));
+// Happy DOM cannot reliably cancel the native animations used by the report picker.
+vi.mock('framer-motion', () => ({
+  motion: { div: ({ children }: { children: ReactNode }) => <div>{children}</div> },
+  AnimatePresence: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
 
 const linkedYearId = '11111111-1111-4111-8111-111111111111';
 const headerYearId = '22222222-2222-4222-8222-222222222222';
 const theme = createTheme(defaultSettings);
 const linkedYearBoard = {
-  id: 'board', name: 'Board', academicYearId: linkedYearId,
-  educationMediums: [{
-    id: 'medium', name: 'English',
-    educationMediumStages: [{
-      id: 'stage', standards: [{
-        id: 'class', name: 'Class 6', divisions: [{ id: 'division', name: 'A' }],
-      }],
-    }],
-  }],
+  id: 'board',
+  name: 'Board',
+  academicYearId: linkedYearId,
+  educationMediums: [
+    {
+      id: 'medium',
+      name: 'English',
+      educationMediumStages: [
+        {
+          id: 'stage',
+          standards: [
+            {
+              id: 'class',
+              name: 'Class 6',
+              divisions: [{ id: 'division', name: 'A' }],
+            },
+          ],
+        },
+      ],
+    },
+  ],
 };
 const session = {
   accessToken: 'attendance-report-test-token',
@@ -51,7 +70,11 @@ const reports: Record<string, string>[] = [];
 function renderReport(currentYearId = headerYearId) {
   const store = configureStore({
     reducer: {
-      auth: () => ({ permissions: [{ name: 'Students.Attendance.Reports.Add', isGranted: true }] }),
+      auth: () => ({
+        permissions: [{ name: 'Students.Attendance.Reports.Add', isGranted: true }],
+        sessionContext: { tenantId: 'school' },
+        user: { sub: 'teacher' },
+      }),
       globalState: () => ({
         currentYear: { id: currentYearId, name: 'Header year' },
         currentBoard: { id: 'header-board', name: 'Header board' },
@@ -81,48 +104,89 @@ beforeEach(() => {
   clearCachedAuthSession();
   mswServer.use(
     http.get('*/api/auth/session', () => HttpResponse.json(session)),
-    http.get('*/api/app/academic-year/:id', ({ params }) => HttpResponse.json({
-      id: params.id, name: '2026–2027',
-    })),
-    http.get('*/api/app/user-scope/user-scope-hierarchy', () => HttpResponse.json({
-      userId: 'teacher', isAdmin: false,
-      accessibleHierarchy: [{ academicYearId: linkedYearId, hasFullBoardAccess: true }],
-    })),
-    http.get('*/api/app/education-board', () => HttpResponse.json({
-      items: [linkedYearBoard],
-    })),
-    http.get('*/api/app/education-board/hierarchy', ({ request }) => HttpResponse.json({
-      items: new URL(request.url).searchParams.get('academicYearId') === linkedYearId ? [linkedYearBoard] : [],
-    })),
+    http.get('*/api/app/academic-year/:id', ({ params }) =>
+      HttpResponse.json({
+        id: params.id,
+        name: '2026–2027',
+      })
+    ),
+    http.get('*/api/app/user-scope/user-scope-hierarchy', () =>
+      HttpResponse.json({
+        userId: 'teacher',
+        isAdmin: false,
+        accessibleHierarchy: [{ academicYearId: linkedYearId, hasFullBoardAccess: true }],
+      })
+    ),
+    http.get('*/api/app/education-board', () =>
+      HttpResponse.json({
+        items: [linkedYearBoard],
+      })
+    ),
+    http.get('*/api/app/education-board/hierarchy', ({ request }) =>
+      HttpResponse.json({
+        items:
+          new URL(request.url).searchParams.get('academicYearId') === linkedYearId
+            ? [linkedYearBoard]
+            : [],
+      })
+    ),
     http.get('*/api/students/attendance/register', ({ request }) => {
       reports.push(Object.fromEntries(new URL(request.url).searchParams));
       return HttpResponse.json({ rows: [], totalCount: 0 });
-    }),
+    })
   );
 });
 
 afterEach(clearCachedAuthSession);
 
+async function openPreview() {
+  const preview = await screen.findByRole('button', { name: 'Preview' });
+  await waitFor(() => expect(preview).toBeEnabled());
+  expect(reports).toEqual([]);
+  fireEvent.click(preview);
+}
+
 it('uses the digest year, placement, and full week in the report request', async () => {
   renderReport();
-  await waitFor(() => expect(reports).toEqual([{
-    academicYearId: linkedYearId, boardId: 'board', educationMediumId: 'medium',
-    standardId: 'class', divisionId: 'division', startDate: '2026-11-23', endDate: '2026-11-29',
-    belowTargetOnly: 'false', skipCount: '0', maxResultCount: '50',
-  }]));
-  expect(screen.getByText('Academic year 2026–2027')).toBeVisible();
-  expect(screen.getByRole('checkbox', { name: 'Below school target only' })).not.toBeChecked();
+  await openPreview();
+  await waitFor(() =>
+    expect(reports).toEqual([
+      {
+        academicYearId: linkedYearId,
+        boardId: 'board',
+        educationMediumId: 'medium',
+        standardId: 'class',
+        divisionId: 'division',
+        startDate: '2026-11-23',
+        endDate: '2026-11-29',
+        belowTargetOnly: 'false',
+        skipCount: '0',
+        maxResultCount: '10',
+      },
+    ])
+  );
+  expect(screen.getByRole('dialog', { name: 'Eligible Attendance Register' })).toBeVisible();
 });
 
 it('preserves the all-assigned-class trend population instead of defaulting to the first board and medium', async () => {
   route.search = `year=${linkedYearId}&from=2026-11-23&to=2026-11-29&assignedOnly=1&belowTarget=1`;
   renderReport();
-  await waitFor(() => expect(reports).toEqual([{
-    academicYearId: linkedYearId, startDate: '2026-11-23', endDate: '2026-11-29',
-    belowTargetOnly: 'true', assignedClassesOnly: 'true', skipCount: '0', maxResultCount: '50',
-  }]));
-  expect(screen.getByText('My assigned classes')).toBeVisible();
-  expect(screen.getByRole('checkbox', { name: 'Below school target only' })).toBeChecked();
+  expect(screen.queryByRole('checkbox', { name: 'Low attendance only' })).not.toBeInTheDocument();
+  await openPreview();
+  await waitFor(() =>
+    expect(reports).toEqual([
+      {
+        academicYearId: linkedYearId,
+        startDate: '2026-11-23',
+        endDate: '2026-11-29',
+        belowTargetOnly: 'false',
+        assignedClassesOnly: 'true',
+        skipCount: '0',
+        maxResultCount: '10',
+      },
+    ])
+  );
+  expect(screen.getByRole('dialog', { name: 'Eligible Attendance Register' })).toBeVisible();
 });
 
 it.each([headerYearId, linkedYearId])(
@@ -130,62 +194,39 @@ it.each([headerYearId, linkedYearId])(
   async (currentYearId) => {
     route.search += '&belowTarget=1';
     mswServer.use(
-      http.get('*/api/app/education-board', () => HttpResponse.json({
-        totalCount: 12,
-        items: Array.from({ length: 10 }, (_, index) => ({
-          id: `other-board-${index}`, name: 'Other board', academicYearId: headerYearId,
-        })),
-      }))
+      http.get('*/api/app/education-board', () =>
+        HttpResponse.json({
+          totalCount: 12,
+          items: Array.from({ length: 10 }, (_, index) => ({
+            id: `other-board-${index}`,
+            name: 'Other board',
+            academicYearId: headerYearId,
+          })),
+        })
+      )
     );
     renderReport(currentYearId);
-    await waitFor(() => expect(reports).toContainEqual(expect.objectContaining({
-      academicYearId: linkedYearId, boardId: 'board', divisionId: 'division', belowTargetOnly: 'true',
-    })));
+    await openPreview();
+    await waitFor(() =>
+      expect(reports).toContainEqual(
+        expect.objectContaining({
+          academicYearId: linkedYearId,
+          boardId: 'board',
+          divisionId: 'division',
+          belowTargetOnly: 'false',
+        })
+      )
+    );
   }
 );
 
-it.each([true, false])('toggles the below-target filter from %s and resets pagination', async (isFiltered) => {
-  const scope = route.search;
-  route.search = `${scope}&page=2${isFiltered ? '&belowTarget=1' : ''}`;
-  renderReport();
-  await waitFor(() => expect(reports).toEqual([
-    expect.objectContaining({ belowTargetOnly: String(isFiltered), skipCount: '100' }),
-  ]));
-  const filter = screen.getByRole('checkbox', { name: 'Below school target only' });
-  expect(filter).toHaveProperty('checked', isFiltered);
-  fireEvent.click(filter);
-  expect(route.push).toHaveBeenCalledWith(
-    `/student/attendance/reports?${scope}${isFiltered ? '' : '&belowTarget=1'}`
-  );
-});
 
 it('keeps an unavailable linked division from opening a broader report', async () => {
   route.search = route.search.replace('division=division', 'division=unavailable');
   renderReport(linkedYearId);
-  expect(await screen.findByText('The class or division in this link is unavailable.')).toBeVisible();
+  expect(
+    await screen.findByText('The academic year or class scope in this link is unavailable.')
+  ).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Preview' })).toBeDisabled();
   expect(reports).toEqual([]);
-});
-
-it('plans an AI report in the academic scope opened from the digest', async () => {
-  const plans: unknown[] = [];
-  mswServer.use(
-    http.post('*/api/app/academic-report/ai/plan', async ({ request }) => {
-      plans.push(await request.json());
-      return HttpResponse.json({ status: 'NeedsClarification', clarificationQuestions: [] });
-    }),
-  );
-  renderReport();
-  await waitFor(() => expect(reports).toHaveLength(1));
-  fireEvent.click(screen.getByRole('button', { name: 'Generate with AI' }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'What report would you like?' }), {
-    target: { value: 'Review weekly attendance by division' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Create report plan' }));
-  await waitFor(() => expect(plans).toEqual([
-    expect.objectContaining({
-      academicYearId: linkedYearId, educationBoardId: 'board', educationMediumId: 'medium',
-      module: 'Student Attendance',
-    }),
-  ]));
-  expect(screen.getByText('Using: 2026–2027 / Board / English')).toBeVisible();
 });

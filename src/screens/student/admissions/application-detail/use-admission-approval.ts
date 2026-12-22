@@ -17,6 +17,7 @@ import {
   useLazyGetAdmissionApplicationQuery,
   useRejectAdmissionApplicationMutation,
   useWaitlistAdmissionApplicationMutation,
+  useReconsiderAdmissionApplicationMutation,
   useLazyGetAdmissionApplicationWorkflowQuery,
   useGetAdmissionApplicationDecisionHistoryQuery,
   useApproveAndFinalizeAdmissionApplicationMutation,
@@ -32,10 +33,11 @@ export function useAdmissionApproval(application: AdmissionApplication, readHist
   });
   // History and evidence belong to a reopened finalized record, not the submission path.
   const historyQuery = useGetAdmissionApplicationDecisionHistoryQuery(application.id, {
-    skip: !readHistory || application.status !== 11,
+    skip: !readHistory || ([0, 1].includes(application.status) && !application.decisionReason),
   });
   const [approve, approval] = useApproveAndFinalizeAdmissionApplicationMutation();
   const [reject, rejection] = useRejectAdmissionApplicationMutation();
+  const [reconsider, reconsideration] = useReconsiderAdmissionApplicationMutation();
   const [waitlist, waiting] = useWaitlistAdmissionApplicationMutation();
   const [reload] = useLazyGetAdmissionApplicationQuery();
   const [reloadWorkflow] = useLazyGetAdmissionApplicationWorkflowQuery();
@@ -73,14 +75,20 @@ export function useAdmissionApproval(application: AdmissionApplication, readHist
     }
   };
   const runDecision = async (
-    action: 'reject' | 'waitlist',
+    action: 'reject' | 'waitlist' | 'reconsider',
     input: AdmissionApplicationDecisionInput
   ) => {
     if (!canManage || !input.concurrencyStamp) return false;
     try {
-      await (action === 'reject' ? reject : waitlist)({ id: application.id, input }).unwrap();
+      const command = { reject, waitlist, reconsider }[action];
+      await command({ id: application.id, input }).unwrap();
       shikshaMitraToast.success({
-        message: action === 'reject' ? 'Application rejected' : 'Application waitlisted',
+        message:
+          action === 'reconsider'
+            ? 'Admission reopened for reconsideration'
+            : action === 'reject'
+              ? 'Application rejected'
+              : 'Application waitlisted',
       });
       return true;
     } catch (error) {
@@ -96,7 +104,12 @@ export function useAdmissionApproval(application: AdmissionApplication, readHist
     historyQuery,
     runApproval,
     runDecision,
-    busy: recovering || approval.isLoading || rejection.isLoading || waiting.isLoading,
+    busy:
+      recovering ||
+      approval.isLoading ||
+      rejection.isLoading ||
+      waiting.isLoading ||
+      reconsideration.isLoading,
     reloadApplication: () => reload(application.id).unwrap(),
     error: errorMessage,
     reloadLatest: async () => {

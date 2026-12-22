@@ -1,15 +1,13 @@
 import type { DateRange } from 'src/components/custom-date-range-picker';
 
-import Link from 'next/link';
 import { useState } from 'react';
-import { Iconify } from 'src/components/iconify';
 import { Chart, useChart } from 'src/components/chart';
-import { fNumber, fPercent } from 'src/utils/format-number';
+import { fPercent } from 'src/utils/format-number';
 import { EmptyContent } from 'src/components/empty-content';
 import { CustomDateRangePicker } from 'src/components/custom-date-range-picker';
 import { toDateOnly, parseDateOnly, formatDateOnly } from 'src/utils/date-only';
-import { attendanceLiveRegisterHref } from 'src/constants/attendance-report-links';
 import { Box, Stack, Button, Skeleton, Typography, useMediaQuery } from '@mui/material';
+import { attendanceRegisterConfigurationHref } from 'src/constants/attendance-report-links';
 import { useGetTeacherStudentDashboardTrendQuery } from 'src/redux/student/dashboard/student-module-dashboard-api';
 
 import {
@@ -98,7 +96,7 @@ export function TeacherDashboardTrend({
             />
           </Box>
           <DashboardWorkspaceLink
-            href={trend?.reportHref ? attendanceLiveRegisterHref(trend.reportHref) : undefined}
+            href={trend?.reportHref ? attendanceRegisterConfigurationHref(trend.reportHref) : undefined}
             label="View attendance report"
             text="View report"
             icon="mdi:arrow-right"
@@ -120,27 +118,6 @@ export function TeacherDashboardTrend({
           <Skeleton variant="rounded" height={200} aria-label="Loading attendance trend" />
         ) : (
           <>
-            {trend.belowTargetHref ? (
-              <Button
-                component={Link}
-                href={attendanceLiveRegisterHref(trend.belowTargetHref)}
-                prefetch={false}
-                color="inherit"
-                size="small"
-                endIcon={<Iconify icon="mdi:arrow-right" width={16} />}
-                sx={{ alignSelf: 'flex-start' }}
-              >
-                {fNumber(trend.belowTargetCount)}{' '}
-                {trend.belowTargetCount === 1 ? 'student' : 'students'} below{' '}
-                {fPercent(trend.threshold)}
-              </Button>
-            ) : trend.belowTargetCount > 0 ? (
-              <Typography variant="body2" color="text.secondary">
-                {fNumber(trend.belowTargetCount)}{' '}
-                {trend.belowTargetCount === 1 ? 'student' : 'students'} below{' '}
-                {fPercent(trend.threshold)}
-              </Typography>
-            ) : null}
             {hasRates ? (
               <Box
                 role="img"
