@@ -1,7 +1,45 @@
 import { api } from '../service';
 import { calendarModuleType } from '../tagTypes';
+import { isAuthSessionOwnerCurrent, getAuthSessionCacheRevision } from '../session-cache';
 
-const toCalendarViewSearchParams = (params: Record<string, any>) => {
+export interface CalendarViewItem {
+  id: string;
+  title: string;
+  calendarItemType: number | string;
+  color?: string;
+  typeName?: string;
+  description?: string;
+  mode?: string;
+  venue?: string;
+  startTime?: string;
+  endTime?: string;
+  audienceCount?: number;
+  status?: number;
+  startDate: string;
+  endDate: string;
+}
+
+type CalendarPage = { items: CalendarViewItem[]; totalCount: number };
+
+export const calendarRowId = (item: CalendarViewItem) => `${item.calendarItemType}:${item.id}`;
+
+export type CalendarFilters = {
+  eventTypeIds?: string[];
+  holidayTypeIds?: string[];
+  status?: number;
+  statuses?: number[];
+};
+
+type CalendarRequest = CalendarFilters & { academicYearId: string; owner: string };
+
+const calendarChanged = () => ({
+  error: {
+    status: 'CUSTOM_ERROR' as const,
+    error: 'The calendar changed. Reload it to try again.',
+  },
+});
+
+const toCalendarViewSearchParams = (params: Record<string, unknown>) => {
   const searchParams = new URLSearchParams();
 
   Object.entries(params).forEach(([key, value]) => {
@@ -24,12 +62,52 @@ const toCalendarViewSearchParams = (params: Record<string, any>) => {
 
 export const calendarModuleApi = api.injectEndpoints({
   endpoints: (builder) => ({
-    getCalendarView: builder.query({
-      query: (params) => ({
-        url: '/calendar/view',
-        method: 'GET',
-        params: toCalendarViewSearchParams(params),
-      }),
+    getCalendarView: builder.query<CalendarPage, CalendarRequest>({
+      async queryFn({ owner, statuses, ...filters }, { signal }, _options, baseQuery) {
+        const revision = getAuthSessionCacheRevision();
+        const items: CalendarViewItem[] = [];
+        const seen = new Set<string>();
+        let totalCount: number | undefined;
+        const allStatuses = [0, 1, 2].every((value) => statuses?.includes(value));
+
+        do {
+          const request = {
+            url: '/calendar/view',
+            method: 'GET',
+            expectedSessionOwner: owner,
+            params: toCalendarViewSearchParams({
+              ...filters,
+              statuses: allStatuses ? undefined : statuses,
+              skipCount: items.length,
+              maxResultCount: 500,
+            }),
+          };
+          // eslint-disable-next-line no-await-in-loop -- Each offset depends on the previous page size.
+          const response = await baseQuery(request);
+          if (response.error) return { error: response.error };
+          if (signal.aborted || !isAuthSessionOwnerCurrent(revision, owner))
+            return calendarChanged();
+
+          // Publish only a complete, consistent result. A failed later page must never look empty.
+          const page = response.data as CalendarPage;
+          if (!Array.isArray(page?.items) || !Number.isSafeInteger(page.totalCount)) {
+            return calendarChanged();
+          }
+          totalCount ??= page.totalCount;
+          if (
+            totalCount !== page.totalCount ||
+            items.length + page.items.length > totalCount ||
+            (items.length < totalCount && !page.items.length)
+          ) {
+            return calendarChanged();
+          }
+          page.items.forEach((item) => seen.add(calendarRowId(item)));
+          if (seen.size !== items.length + page.items.length) return calendarChanged();
+          items.push(...page.items);
+        } while (items.length < totalCount);
+
+        return { data: { items, totalCount } };
+      },
       providesTags: [calendarModuleType.events, calendarModuleType.holiday],
     }),
   }),

@@ -1,45 +1,25 @@
 'use client';
 
-import type { RootState } from 'src/redux/store';
-
-import { useSelector } from 'react-redux';
 import { useTheme } from '@mui/material/styles';
 import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
-import { toDateOnly } from 'src/utils/date-only';
 import CommonCalender from 'src/components/calender';
+import { calendarRowId } from 'src/redux/calendar/calendarApi';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { useGetCalendarViewQuery } from 'src/redux/calendar/calendarApi';
 import { Box, Chip, Stack, Paper, Button, Typography } from '@mui/material';
 import { useGetEventTypeOptionsQuery } from 'src/redux/calendar/events/eventTypeApi';
 import { useGetHolidayTypeQuery } from 'src/redux/communication/holiday/holidayDataApi';
 
+import { toCalendarEvent } from './calendar-event';
+import { useCalendarView } from '../use-calendar-view';
 import CalendarViewDialog from './Components/ViewDialog';
-import FilterControls, { statusOptions } from './Components/FilterControls';
+import FilterControls from './Components/FilterControls';
+import { CalendarLoadError } from '../calendar-load-error';
 
 import type { Filters } from './Components/FilterControls';
-import type { CalendarDialogItem } from './Components/ViewDialog';
-
-interface CalendarViewItem {
-  id: string;
-  title: string;
-  calendarItemType: number | string;
-  color?: string;
-  typeName?: string;
-  description?: string;
-  mode?: string;
-  venue?: string;
-  startTime?: string;
-  endTime?: string;
-  audienceCount?: number;
-  status?: number;
-  startDate: string;
-  endDate: string;
-}
 
 const CalendarView = () => {
   const theme = useTheme();
-  const { currentYear } = useSelector((state: RootState) => state.globalState);
   const { data: eventTypeData } = useGetEventTypeOptionsQuery({});
   const { data: holidayTypeData } = useGetHolidayTypeQuery({});
   const eventTypeOptions = useMemo(
@@ -63,9 +43,9 @@ const CalendarView = () => {
   const [filters, setFilters] = useState<Filters>({
     eventType: ['ALL'],
     holidayType: ['ALL'],
-    status: statusOptions,
+    status: ['ALL'],
   });
-  const [currentDateClick, setCurrentDateClick] = useState<CalendarDialogItem | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedStatuses = filters.status.filter((item) => item !== 'ALL');
   const selectedEventTypeIds = filters.eventType.filter((item) => item !== 'ALL');
   const selectedHolidayTypeIds = filters.holidayType.filter((item) => item !== 'ALL');
@@ -73,45 +53,21 @@ const CalendarView = () => {
   const selectedStatusValues = selectedStatuses
     .map((status) => statusMap[status])
     .filter((status): status is number => status !== undefined);
-  const {
-    data: calendarViewData,
-    isLoading,
-    isFetching,
-  } = useGetCalendarViewQuery(
-    {
-      academicYearId: currentYear?.id,
-      eventTypeIds: selectedEventTypeIds.length ? selectedEventTypeIds : undefined,
-      holidayTypeIds: selectedHolidayTypeIds.length ? selectedHolidayTypeIds : undefined,
-      status: selectedStatusValues.length === 1 ? selectedStatusValues[0] : undefined,
-      statuses: selectedStatusValues.length > 1 ? selectedStatusValues : undefined,
-      maxResultCount: 500,
-    },
-    { skip: !currentYear?.id }
-  );
+  const { currentData, isFetching, isUninitialized, isError, refetch } = useCalendarView({
+    eventTypeIds: selectedEventTypeIds.length ? selectedEventTypeIds : undefined,
+    holidayTypeIds: selectedHolidayTypeIds.length ? selectedHolidayTypeIds : undefined,
+    status: selectedStatusValues.length === 1 ? selectedStatusValues[0] : undefined,
+    statuses: selectedStatusValues.length > 1 ? selectedStatusValues : undefined,
+  });
+  const calendarViewData = isError || isUninitialized ? undefined : currentData;
 
   const calendarData = useMemo(
-    () =>
-      (calendarViewData?.items || []).map((i: CalendarViewItem) => {
-        const holiday = isHolidayItem(i);
-        const fallbackColor = holiday ? theme.palette.error.main : theme.vars.palette.success.main;
-
-        return {
-          ...i,
-          start: holiday ? toDateOnly(i.startDate) : buildCalendarDate(i.startDate, i.startTime),
-          color: i.color || fallbackColor,
-          end: holiday ? toDateOnly(i.endDate) : buildCalendarDate(i.endDate, i.endTime),
-          allDay: holiday,
-          textColor: fallbackColor,
-          title: i.title,
-        };
-      }) || [],
-    [calendarViewData?.items, theme.palette.error.main, theme.vars.palette.success.main]
+    () => calendarViewData?.items.map((item) => toCalendarEvent(item, theme.palette)) ?? [],
+    [calendarViewData?.items, theme.palette]
   );
 
-  const handleEventClick = (info: any) => {
-    const clickedEvent = calendarData.find((event: any) => event.id.toString() === info.event.id);
-    setCurrentDateClick(clickedEvent || null);
-  };
+  const currentDateClick =
+    calendarViewData?.items.find((item) => calendarRowId(item) === selectedId) ?? null;
 
   const handleApply = (currentFilters: Filters) => {
     setFilters(currentFilters);
@@ -229,13 +185,25 @@ const CalendarView = () => {
         )}
       </Paper>
 
+      {isError && <CalendarLoadError onRetry={refetch} />}
+      {!isFetching && !isError && calendarViewData?.totalCount === 0 && (
+        <Typography role="status" color="text.secondary" sx={{ mb: 2 }}>
+          {hasActiveFilters
+            ? 'No events or holidays match these filters.'
+            : 'No events or holidays are scheduled for this academic year.'}
+        </Typography>
+      )}
       <CommonCalender
         data={calendarData}
-        isLoading={isLoading || isFetching}
+        editable={false}
+        droppable={false}
+        selectable={false}
+        isLoading={isUninitialized || isFetching}
+        loadingVariant="skeleton"
         showCalendarToolbar
         initialView="timeGridWeek"
         onDateClick={(e) => {
-          handleEventClick(e);
+          setSelectedId(e.event.id);
         }}
         showCalendarFilter={false}
         containerProps={{
@@ -243,7 +211,7 @@ const CalendarView = () => {
             flexGrow: 1,
             '--Paper-shadow': 'var(--shadows-0)',
             height: '100%',
-            display: 'flex',
+            display: isError ? 'none' : 'flex',
             flexDirection: 'column',
             minHeight: '0',
           },
@@ -254,7 +222,7 @@ const CalendarView = () => {
 
       <CalendarViewDialog
         open={Boolean(currentDateClick)}
-        onClose={() => setCurrentDateClick(null)}
+        onClose={() => setSelectedId(null)}
         data={currentDateClick}
       />
     </Box>
@@ -262,22 +230,6 @@ const CalendarView = () => {
 };
 
 export default CalendarView;
-
-const isHolidayItem = (item: CalendarViewItem) =>
-  item.calendarItemType === 1 || item.calendarItemType === 'Holiday';
-
-const buildCalendarDate = (date?: string, time?: string) => {
-  if (!date || !time) {
-    return date;
-  }
-
-  const datePart = date.split('T')[0];
-  if (!datePart || !/^\d{2}:\d{2}/.test(time)) {
-    return date;
-  }
-
-  return `${datePart}T${time}`;
-};
 
 interface FilterGroupBlockProps {
   title: string;

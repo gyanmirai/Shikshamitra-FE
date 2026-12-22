@@ -1,13 +1,9 @@
 'use client';
 
-import type { RootState } from 'src/redux/store';
-
 import dayjs from 'dayjs';
 import React, { useMemo } from 'react';
-import { useSelector } from 'react-redux';
 import { useTheme } from '@mui/material/styles';
 import { DashboardCard } from 'src/components/dashboard-card';
-import { useGetCalendarViewQuery } from 'src/redux/calendar/calendarApi';
 import { AppCurrentDownload } from 'src/sections/overview/app/app-current-download';
 import { AnalyticsWebsiteVisits } from 'src/sections/overview/analytics/analytics-website-visits';
 import { AnalyticsConversionRates } from 'src/sections/overview/analytics/analytics-conversion-rates';
@@ -24,7 +20,11 @@ import {
   TableCell,
   Typography,
   CardContent,
+  LinearProgress,
 } from '@mui/material';
+
+import { useCalendarView } from '../../use-calendar-view';
+import { CalendarLoadError } from '../../calendar-load-error';
 
 type CalendarDashboardItem = {
   id: string;
@@ -63,14 +63,13 @@ const isHoliday = (item: CalendarDashboardItem) =>
 
 const PrincipalDashboard = () => {
   const theme = useTheme();
-  const { currentYear } = useSelector((state: RootState) => state.globalState);
-  const { data: calendarViewData } = useGetCalendarViewQuery(
-    {
-      academicYearId: currentYear?.id,
-      maxResultCount: 500,
-    },
-    { skip: !currentYear?.id }
-  );
+  const {
+    currentData: calendarViewData,
+    isError,
+    isFetching,
+    isUninitialized,
+    refetch,
+  } = useCalendarView();
 
   const items = useMemo<CalendarDashboardItem[]>(
     () => calendarViewData?.items || [],
@@ -169,8 +168,12 @@ const PrincipalDashboard = () => {
     };
   }, [events]);
 
+  if (isError) return <CalendarLoadError onRetry={refetch} />;
+  if (isUninitialized || !calendarViewData) return <LinearProgress aria-label="Loading calendar" />;
+
   return (
     <Box sx={{ flexGrow: 1 }}>
+      {isFetching && <LinearProgress aria-label="Refreshing calendar" />}
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, sm: 6, md: 4 }}>
           <DashboardCard

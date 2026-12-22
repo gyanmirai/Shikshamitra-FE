@@ -85,8 +85,8 @@ const FilterControls = ({
             eventType: normalize(value, eventTypeOptions, reason, details),
           })
         }
-        renderOption={(props, option, { selected }) => (
-          <li {...props}>
+        renderOption={({ key, ...props }, option, { selected }) => (
+          <li key={key} {...props}>
             <Checkbox size="small" style={{ marginRight: 8 }} checked={selected} />
             {getOptionLabel(option)}
           </li>
@@ -113,8 +113,8 @@ const FilterControls = ({
             holidayType: normalize(value, holidayTypeOptions, reason, details),
           })
         }
-        renderOption={(props, option, { selected }) => (
-          <li {...props}>
+        renderOption={({ key, ...props }, option, { selected }) => (
+          <li key={key} {...props}>
             <Checkbox size="small" style={{ marginRight: 8 }} checked={selected} />
             {getOptionLabel(option)}
           </li>
@@ -140,8 +140,8 @@ const FilterControls = ({
             status: normalize(value, statusOptions, reason, details),
           })
         }
-        renderOption={(props, option, { selected }) => (
-          <li {...props}>
+        renderOption={({ key, ...props }, option, { selected }) => (
+          <li key={key} {...props}>
             <Checkbox size="small" style={{ marginRight: 8 }} checked={selected} />
             {option}
           </li>
