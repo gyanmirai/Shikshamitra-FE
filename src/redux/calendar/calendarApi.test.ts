@@ -67,6 +67,20 @@ it('loads every authorized page and never sends owner or redundant status filter
   });
 });
 
+it('preserves school dates for holidays and separately timed meetings while retaining instants', async () => {
+  const dates = { startDate: '2026-12-23T00:00:00+00:00', endDate: '2026-12-24T00:00:00+00:00' };
+  const expected = { startDate: '2026-12-23', endDate: '2026-12-24' };
+  const items = [
+    { id: 'break', calendarItemType: 1, ...dates },
+    { id: 'festival', calendarItemType: 'Holiday', ...dates },
+    { ...event('staff'), ...dates, startTime: '09:00:00', endTime: '10:00:00' },
+    { ...event('instant'), ...dates },
+  ];
+  transport.request.mockResolvedValueOnce({ data: { totalCount: items.length, items } });
+  const data = await store.dispatch(query.initiate(args)).unwrap();
+  expect(data.items).toMatchObject([expected, expected, expected, dates]);
+});
+
 it('keeps repeated filters and advances by actual rows returned when the server caps pages', async () => {
   transport.request.mockResolvedValueOnce(page(2, 'a')).mockResolvedValueOnce(page(2, 'b'));
   const data = await store

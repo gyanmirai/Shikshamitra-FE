@@ -1,3 +1,5 @@
+import { toDateOnly } from 'src/utils/date-only';
+
 import { api } from '../service';
 import { calendarModuleType } from '../tagTypes';
 import { isAuthSessionOwnerCurrent, getAuthSessionCacheRevision } from '../session-cache';
@@ -22,6 +24,18 @@ export interface CalendarViewItem {
 type CalendarPage = { items: CalendarViewItem[]; totalCount: number };
 
 export const calendarRowId = (item: CalendarViewItem) => `${item.calendarItemType}:${item.id}`;
+
+// Calendar days must agree across the grid, details and dashboard in every browser zone.
+// Keep actual timestamps intact for events without a separate wall-clock field.
+function normalizeCalendarDates(item: CalendarViewItem): CalendarViewItem {
+  const holiday = item.calendarItemType === 1 || item.calendarItemType === 'Holiday';
+  if (!holiday && !item.startTime && !item.endTime) return item;
+  return {
+    ...item,
+    startDate: holiday || item.startTime ? toDateOnly(item.startDate) : item.startDate,
+    endDate: holiday || item.endTime ? toDateOnly(item.endDate) : item.endDate,
+  };
+}
 
 export type CalendarFilters = {
   eventTypeIds?: string[];
@@ -103,7 +117,7 @@ export const calendarModuleApi = api.injectEndpoints({
           }
           page.items.forEach((item) => seen.add(calendarRowId(item)));
           if (seen.size !== items.length + page.items.length) return calendarChanged();
-          items.push(...page.items);
+          items.push(...page.items.map(normalizeCalendarDates));
         } while (items.length < totalCount);
 
         return { data: { items, totalCount } };
