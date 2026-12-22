@@ -3,6 +3,7 @@ import * as Yup from 'yup';
 
 import { hasFamilyDetails } from './family-member';
 import { indiaToday } from '../hr-dashboard/operational-dashboard-state';
+import { optionalCitySchema, optionalLocationSchema } from './staff-location-validation';
 import { birthDate, joiningDate, staffContactFields } from './staff-personal-validation';
 
 import type { FamilyMember } from './family-member';
@@ -124,12 +125,26 @@ export const personalInformationValidationSchema = getPersonalInformationValidat
 const memberName = (key: FamilyMember, label: string) =>
   Yup.string()
     .trim()
+    .max(256, `${label} name must be at most 256 characters.`)
     .nullable()
     .test('named-contact', `${label} name is required`, (value, context) =>
       Boolean(value) || !hasFamilyDetails(context.parent, key)
     );
 
+const familyFields = (key: FamilyMember) => ({
+  [`${key}Occupation`]: Yup.string().nullable().max(256, 'Occupation must be at most 256 characters.'),
+  [`${key}Address1`]: Yup.string().nullable().max(512, 'Address must be at most 512 characters.'),
+  [`${key}Address2`]: Yup.string().nullable().max(512, 'Address must be at most 512 characters.'),
+  [`${key}Address3`]: Yup.string().nullable().max(512, 'Address must be at most 512 characters.'),
+  [`${key}Country`]: optionalLocationSchema('Country'),
+  [`${key}State`]: optionalLocationSchema('State'),
+  [`${key}City`]: optionalCitySchema,
+});
+
 const familyInformationValidationSchema = Yup.object({
+  ...familyFields('father'),
+  ...familyFields('mother'),
+  ...familyFields('spouse'),
   fatherName: memberName('father', 'Father'),
   fatherContactNo: Yup.string()
     .nullable()
@@ -194,15 +209,17 @@ const workDate = (label: string) =>
 export const workExperienceValidationSchema = Yup.object({
   experiences: Yup.array().of(
     Yup.object({
-      mediumStageName: Yup.string().trim().required('Organization Name is required'),
-      designation: Yup.string().trim().required('Designation is required'),
-      city: Yup.object().shape({ name: Yup.string() }).nullable(),
+      mediumStageName: Yup.string().trim().required('Organization Name is required').max(256, 'Organization must be at most 256 characters.'),
+      designation: Yup.string().trim().required('Designation is required').max(256, 'Designation must be at most 256 characters.'),
+      country: optionalLocationSchema('Country'),
+      state: optionalLocationSchema('State'),
+      city: optionalCitySchema,
       startDate: workDate('start').required('Start date is required'),
       endDate: workDate('end').test('date-order', 'End date cannot be before start date', (end, context) => {
         const start = context.parent.startDate;
         return !dayjs.isDayjs(start) || !dayjs.isDayjs(end) || !end.isBefore(start, 'day');
       }),
-      department: Yup.string().nullable(),
+      department: Yup.string().trim().nullable().max(256, 'Department must be at most 256 characters.'),
     })
   ),
 });
