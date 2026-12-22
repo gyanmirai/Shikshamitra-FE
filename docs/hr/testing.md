@@ -3,7 +3,7 @@ module: hr
 domain: testing
 content_type: Reference
 status: canonical
-updated_on: 2026-12-18
+updated_on: 2026-12-22
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -21,6 +21,29 @@ node --require ./src/test/patch-vite-windows-net-use.cjs ./node_modules/vitest/v
 npm run build
 git diff --check
 ```
+
+## Local HR regression plan
+
+Use a disposable school with synthetic staff and isolated mail capture.
+Keep the report worker running for generation and downloads.
+Record the frontend and backend commits, permissions, school date, data setup, browser size and observed result for each failure.
+Reproduce with the real API first, add a regression, then repeat on the integrated branches.
+Keep simulated errors separate from signed-in checks.
+
+| Area | Acceptance checks |
+| --- | --- |
+| Staff and onboarding | Create directly and through onboarding, inspect captured credentials, verify first sign-in and reset, discard an invite, retry a failed invite and prevent a second submission. |
+| Calendar, policies and leave | Check retired bookmarks, restricted navigation, holiday dates, half-day details and overlapping leave. |
+| Attendance | Check missing status, explicit keep, clear and replace, wrong school dates, locked rows and scope boundaries. |
+| Components and compensation | Duplicate both names on add and edit, retain the draft, correct and save, then verify PF month boundaries, paging and retry in template and staff editors. |
+| Payroll and documents | Preview with incomplete settings, correct blockers, review, retry an interrupted lock and compare the payslip to the locked result. |
+| Performance and notifications | Exercise employee and reviewer actions separately and verify denied users cannot see delivery details. |
+| Reporting | Sort, filter, reload, generate two periods and compare downloaded rows with the authorized API total across pages. |
+
+Check navigation and horizontal overflow on every static HR route.
+Repeat interactive cases at 390, 768 and 1440 pixels in light and dark themes where supported.
+Use the backend release checks for PostgreSQL concurrency, payroll close and authorization.
+Track opt-in suites, untested roles and external delivery separately from passing checks.
 
 ## Coverage map
 

@@ -269,13 +269,12 @@ test('staff directory exports every matching page and excludes action controls @
   const file = path.join(output, 'staff-directory-complete.xlsx');
   await (await downloading).saveAs(file);
   const workbook = XLSX.read(await readFile(file), { cellDates: true });
-  const rows = XLSX.utils.sheet_to_json(workbook.Sheets.Report, {
-    header: 1,
-    range: 4,
-  }) as unknown[][];
-  expect(rows.length - 1).toBe(expected.totalCount);
-  expect(rows[0]).not.toContain('Actions');
-  expect(rows[0]).not.toContain('Bank Account Number');
+  const rows = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets.Report, { header: 1 });
+  const headerIndex = rows.findIndex((row) => row.includes('Name') && row.includes('Role'));
+  expect(headerIndex).toBeGreaterThanOrEqual(0);
+  expect(rows.slice(headerIndex + 1)).toHaveLength(expected.totalCount);
+  expect(rows[headerIndex]).not.toContain('Actions');
+  expect(rows[headerIndex]).not.toContain('Bank Account Number');
   await table.getByRole('textbox', { name: 'Search table' }).fill('Patel');
   const filtered = await (
     await page.request.get(`${api}/api/employees?page=1&pageSize=1&search=Patel`, { headers: auth })
@@ -394,6 +393,7 @@ test('reporting tables preserve global criteria and export all matching rows', a
   const codeColumn = run.columns.find((column: any) => column.id === 'employeeCode');
   const dateColumn = run.columns.find((column: any) => column.type === 'date');
   await page.goto(`${base}/hr/reports/runs/${run.id}`);
+  await expect(page.getByRole('cell', { name: code, exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: `Filter ${codeColumn.label}`, exact: true }).click();
   await page.getByRole('combobox', { name: 'Filter Type *', exact: true }).click();
   await page.getByRole('option', { name: 'Equals', exact: true }).click();
