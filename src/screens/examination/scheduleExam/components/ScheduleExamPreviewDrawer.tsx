@@ -316,7 +316,7 @@ const ScheduleExamPreviewDrawer = ({
       [];
     const list = Array.isArray(rawDivisions) ? rawDivisions : rawDivisions ? [rawDivisions] : [];
     return list
-      .map((item: any) => {
+      .map((item: any): string => {
         if (!item) return '';
         if (typeof item === 'object' && item.name) return item.name;
         const str = String(item);
@@ -325,7 +325,8 @@ const ScheduleExamPreviewDrawer = ({
         }
         return str;
       })
-      .filter((d: string) => Boolean(d) && d !== 'all');
+      .filter((d: string) => Boolean(d) && d !== 'all')
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   }, [
     allDivisionsInMedium,
     basicDetails?.divisionIds,
@@ -339,7 +340,8 @@ const ScheduleExamPreviewDrawer = ({
     .map((id) => ({
       id,
       name: allDivisionsInMedium.get(id) ?? 'Division name unavailable',
-    }));
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
   const resolvedCreatedBy =
     previewExam?.creatorName ||
