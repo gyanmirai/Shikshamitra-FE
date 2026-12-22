@@ -1,12 +1,10 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
-import type { IColumn } from 'src/components/customizabaleTable/types';
 
 import { LoadingButton } from '@mui/lab';
 import { createPortal } from 'react-dom';
 import { Add } from '@mui/icons-material';
-import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { hrPaths } from 'src/constants/hr-menus';
@@ -14,17 +12,15 @@ import { useBoolean } from 'src/hooks/use-boolean';
 import { useSelector, useDispatch } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
+import React, { useMemo, useState, useEffect } from 'react';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import ThreeDotsActions from 'src/components/three-dots-actions';
+import { Box, Card, Alert, Stack, Button } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
-import { EmployeeLeaveStatusOptions } from 'src/enums/employee-leave-status';
-import { Box, Card, Alert, Stack, Button, MenuItem, MenuList } from '@mui/material';
 import SendInstantNotificationDialog from 'src/components/send-instant-notification-dialog';
 import { useAcademicOrganizationOptions } from 'src/screens/hr/hooks/useAcademicOrganizationOptions';
 import {
@@ -37,16 +33,12 @@ import {
 } from 'src/redux/hr/leaveApi';
 
 import AddLeaveRequest from './leave-request-form';
+import { getLeaveStatusFilterValue } from './leave-status.utils';
 import LeaveCalender, { LeaveRequestForm } from './leave-calender';
-import {
-  getLeaveStatusColor,
-  getLeaveStatusLabel,
-  getLeaveStatusFilterValue,
-} from './leave-status.utils';
+import { useLeaveRequestColumns } from './use-leave-request-columns';
 import {
   parseApiProblemDetail,
   selfLeaveAccessMessage,
-  APPLY_LEAVE_ROW_ACTION_LABELS,
   formatLeaveCalendarDateForDisplay,
 } from './leave-request.utils';
 
@@ -54,7 +46,6 @@ const MY_LEAVE_PATH = '/dashboard/my-leave';
 const LEAVE_REQUESTS_LOAD_ERROR_MESSAGE = 'Unable to load leave requests. Please try again.';
 const LEAVE_REQUESTS_NETWORK_ERROR_MESSAGE =
   'Unable to connect to the leave service. Please check that the backend is running and try again.';
-const compactColumnPadding = { headerSx: { px: 1 }, cellSx: { px: 1 } };
 
 type ApplyLeaveProps = {
   mode?: 'hr' | 'self';
@@ -205,35 +196,6 @@ const ApplyLeave = ({
   const viewCalendarView = useBoolean();
   const [editData, setEditData] = useState<any>(null);
 
-  const actions = useCallback(
-    ({ popover }: any, row: any) => (
-      <MenuList>
-        <MenuItem
-          onClick={() => {
-            setEditData(row);
-            addLeaveRequestDialog?.onTrue?.();
-            popover.onClose();
-          }}
-        >
-          <Iconify icon="carbon:view-filled" sx={{ height: '16px', width: '16px' }} />
-          {APPLY_LEAVE_ROW_ACTION_LABELS[0]}
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setEditData(row);
-            cancelConfirmation.onTrue();
-            popover.onClose();
-          }}
-          sx={{ color: 'error.main' }}
-        >
-          <Iconify icon={GlobalIcons.delete} sx={{ height: '16px', width: '16px' }} />
-          {APPLY_LEAVE_ROW_ACTION_LABELS[1]}
-        </MenuItem>
-      </MenuList>
-    ),
-    [addLeaveRequestDialog, cancelConfirmation]
-  );
-
   const tableData = useMemo(() => {
     const apiData =
       leaveRequests?.map((item: any) => ({
@@ -295,136 +257,12 @@ const ApplyLeave = ({
     }
   };
 
-  const columns: IColumn[] = useMemo(
-    () => [
-      {
-        label: 'Name',
-        id: 'name',
-        sticky: true,
-        stickyOnMobile: false,
-        minWidth: 180,
-        align: 'left',
-        render(value, row) {
-          return (
-            <Box display="flex" alignItems="center" gap={1}>
-              {value} ({row.employeeIdentifier})
-            </Box>
-          );
-        },
-      },
-      {
-        ...compactColumnPadding,
-        label: 'Paid Type',
-        id: 'paidType',
-        filterType: 'enum',
-        enumOptions: ['Paid', 'Unpaid'].map((value) => ({ label: value, value })),
-        align: 'left',
-        minWidth: 100,
-      },
-      ...(!isSelfMode
-        ? [
-            {
-              label: 'Submitted By',
-              id: 'submittedBy',
-              defaultHidden: true,
-              align: 'left' as const,
-              minWidth: '12vw',
-              render(value: any) {
-                return value || '-';
-              },
-            },
-          ]
-        : []),
-      {
-        ...compactColumnPadding,
-        label: 'Applied Date',
-        id: 'appliedDate',
-        filterType: 'date',
-        minWidth: '120px',
-        align: 'left',
-        isDateFilter: true,
-        cellSx: { ...compactColumnPadding.cellSx, whiteSpace: 'nowrap' },
-      },
-      {
-        ...compactColumnPadding,
-        label: 'Start Date',
-        id: 'startDate',
-        filterType: 'date',
-        minWidth: '120px',
-        align: 'left',
-        isDateFilter: true,
-      },
-      {
-        ...compactColumnPadding,
-        label: 'End Date',
-        id: 'endDate',
-        filterType: 'date',
-        minWidth: '120px',
-        align: 'left',
-        isDateFilter: true,
-      },
-      {
-        ...compactColumnPadding,
-        label: 'Total Days',
-        id: 'totalDays',
-        minWidth: 132,
-        align: 'left',
-        filterType: 'number',
-      },
-      {
-        label: 'Organization',
-        id: 'organization',
-        defaultHidden: true,
-        align: 'left',
-        minWidth: '14vw',
-      },
-      {
-        label: 'Reason',
-        id: 'description',
-        align: 'left',
-        minWidth: 180,
-      },
-      {
-        label: 'Remarks',
-        id: 'remarks',
-        defaultHidden: true,
-        align: 'left',
-        minWidth: '12vw',
-        render(value) {
-          return value || '-';
-        },
-      },
-      {
-        ...compactColumnPadding,
-        label: 'Status',
-        id: 'status',
-        filterType: 'enum',
-        align: 'left',
-        enumOptions: EmployeeLeaveStatusOptions,
-        sticky: true,
-        stickyOnMobile: false,
-        stickyPosition: 'right' as const,
-        minWidth: '100px',
-        render(value) {
-          return <Label color={getLeaveStatusColor(value)}>{getLeaveStatusLabel(value)}</Label>;
-        },
-      },
-      {
-        label: 'Action',
-        id: 'action',
-        isFilter: false,
-        isSort: false,
-        sticky: true,
-        stickyOnMobile: false,
-        stickyPosition: 'right' as const,
-        render(_value, row) {
-          return <ThreeDotsActions placement="right-top" actions={(prop) => actions(prop, row)} />;
-        },
-      },
-    ],
-    [actions, isSelfMode]
-  );
-
+  const columns = useLeaveRequestColumns({
+    isSelfMode,
+    setEditData,
+    openRequest: addLeaveRequestDialog.onTrue,
+    openCancellation: cancelConfirmation.onTrue,
+  });
   const renderActions = (content: React.ReactNode) =>
     actionsContainer ? (
       createPortal(content, actionsContainer)

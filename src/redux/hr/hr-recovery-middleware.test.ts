@@ -45,6 +45,14 @@ describe('HR mutation recovery observer', () => {
     expect(receive).toHaveBeenCalledTimes(global ? 1 : 0);
   });
 
+  it.each([409, 500, 401, 403])('keeps invitation errors inline except for access failures (%i)', (status) => {
+    const pending = action('pending');
+    pending.meta.arg.endpointName = 'saveInvitationIntroduction';
+    dispatch(pending);
+    dispatch({ ...pending, type: 'api/executeMutation/rejected', payload: { status } });
+    expect(receive).toHaveBeenCalledTimes([401, 403].includes(status) ? 1 : 0);
+  });
+
   it('avoids a duplicate global message for the exact inline-owned salary preview request', () => {
     const pending = action('pending', 'owned');
     pending.meta.arg.endpointName = 'previewSalaryTemplate';

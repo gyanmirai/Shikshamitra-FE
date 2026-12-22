@@ -49,6 +49,12 @@ export const hrRecoveryMiddleware: Middleware = (store) => {
     if (event.meta?.aborted || event.meta?.condition) return result;
     const inlineOwned = takeInlineSalaryPreviewRecovery(id, route);
     const failure = event.type.endsWith('/rejected') ? normalizeHrFailure(event.payload) : undefined;
+    // Keep the invitation draft and its inline retry in a single dialog.
+    if (
+      failure &&
+      endpoint === 'saveInvitationIntroduction' &&
+      ![401, 403].includes(Number(event.payload?.status))
+    ) return result;
     // The component editor keeps the draft visible and focuses the rejected name.
     const nameError = componentNameErrors.get(endpoint);
     if (failure && nameError && Number(event.payload?.status) === 400 &&

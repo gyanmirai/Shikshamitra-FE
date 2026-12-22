@@ -26,12 +26,27 @@ export function useResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const userId = searchParams.get('userId') || '';
-  const token = searchParams.get('resetToken') || searchParams.get('token') || '';
   const tenantId =
     searchParams.get('tenantId') ||
     searchParams.get('__tenant') ||
     searchParams.get('tenant') ||
     '';
+  // Staff setup links carry the token in the fragment to keep it out of server logs.
+  const [setup] = useState(() => {
+    if (typeof window === 'undefined' || !tenantId || !userId) return null;
+    const value = new URLSearchParams(window.location.hash.slice(1)).get('resetToken');
+    return value ? { userId, tenantId, value } : null;
+  });
+  const setupToken = setup?.userId === userId && setup.tenantId === tenantId ? setup.value : '';
+  const token = setupToken || searchParams.get('resetToken') || searchParams.get('token') || '';
+
+  useEffect(() => {
+    if (setupToken) {
+      const { pathname, search } = window.location;
+      window.history.replaceState(window.history.state, '', pathname + search);
+    }
+  }, [setupToken]);
+
   const [tokenChecked, setTokenChecked] = useState(false);
   const [isValidToken, setIsValidToken] = useState(false);
   const [complete, setComplete] = useState(false);

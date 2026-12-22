@@ -15,12 +15,13 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { useMemo, useState, useEffect, useCallback } from 'react';
 import { useCustomSearchParams } from 'src/hooks/use-search-param';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
+import { useStaffSessionOwner } from 'src/screens/hr/staff-self-service/use-staff-session-owner';
 import {
   Box,
   Card,
@@ -41,6 +42,7 @@ import {
 
 import { InviteDialog } from './invite-dialog';
 import { workAssignmentText } from './work-assignment';
+import { useInvitationGuard } from './use-invitation-guard';
 import { getOnboardingErrorMessage } from './error-message';
 import { formatDate, StatusChip } from './application-display';
 import { EmployeeOnboardingDetailView } from './application-detail';
@@ -78,6 +80,12 @@ type EmployeeOnboardingListParams = {
 export default function EmployeeOnboardingScreen() {
   const router = useRouter();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const owner = useStaffSessionOwner();
+  const regenerating = useRef(false);
+  const mayManageLinks =
+    Boolean(owner) &&
+    hasGrantedPermission(permissions, `${hrPermissions.employee.onboarding}.View`) &&
+    hasGrantedPermission(permissions, `${hrPermissions.employee.onboarding}.Edit`);
   const mayFinalize = hasGrantedPermission(
     permissions,
     `${hrPermissions.employee.onboarding}.Finalize`
@@ -85,6 +93,7 @@ export default function EmployeeOnboardingScreen() {
   const { getAllParams, setParam, deleteParam } = useCustomSearchParams();
   const searchParams = getAllParams();
   const applicationId = searchParams.application || '';
+  const captureInvitation = useInvitationGuard(mayManageLinks ? owner : undefined, applicationId);
   const [employeeParams, setEmployeeParams] = useState<EmployeeOnboardingListParams>(() =>
     readOnboardingListContext(searchParams)
   );
@@ -173,19 +182,35 @@ export default function EmployeeOnboardingScreen() {
     deleteParam('application');
   }, [deleteParam]);
 
-  const handleCopyInviteLink = useCallback(async (application: EmployeeApplication) => {
-    if (!application.publicPath) {
-      return;
-    }
+  const handleCopyInviteLink = useCallback(
+    async (application: EmployeeApplication) => {
+      if (!mayManageLinks || !owner || !application.publicPath) {
+        return;
+      }
 
-    await copyToClipboard(buildPublicLink(application.publicPath), 'Application link');
-  }, []);
+      await copyToClipboard(
+        buildPublicLink(application.publicPath),
+        'Application link',
+        captureInvitation()
+      );
+    },
+    [mayManageLinks, owner, captureInvitation]
+  );
 
   const handleRegenerateLink = useCallback(
     async (application: EmployeeApplication) => {
+      if (!mayManageLinks || !owner || regenerating.current) return;
+      const isCurrent = captureInvitation();
+      regenerating.current = true;
       try {
-        const result = await regenerateLink(application.id).unwrap();
-        await copyToClipboard(buildPublicLink(result.publicPath), 'New application link');
+        const result = await regenerateLink({ id: application.id, owner }).unwrap();
+        if (!isCurrent()) return;
+        await copyToClipboard(
+          buildPublicLink(result.publicPath),
+          'New application link',
+          isCurrent
+        );
+        if (!isCurrent()) return;
         showInviteEmailDeliveryToast(
           result.emailDeliverySucceeded,
           'Link regenerated and emailed',
@@ -193,10 +218,16 @@ export default function EmployeeOnboardingScreen() {
           result.emailDeliveryMessage
         );
       } catch {
-        shikshaMitraToast.error({ message: 'Could not regenerate link' });
+        if (!isCurrent()) return;
+        shikshaMitraToast.error({
+          message:
+            'Link replacement was not confirmed. Check the latest invitation before trying again.',
+        });
+      } finally {
+        regenerating.current = false;
       }
     },
-    [regenerateLink]
+    [mayManageLinks, owner, regenerateLink, captureInvitation]
   );
 
   const requestDeleteApplication = useCallback(
@@ -367,7 +398,10 @@ export default function EmployeeOnboardingScreen() {
           const canFinalize = mayFinalize && canFinalizeEmployeeApplication(application.status);
           const normalizedStatus = normalizeEmployeeApplicationStatus(application.status);
           const canRegenerate =
-            canRegenerateEmployeeApplicationLink(normalizedStatus) && !application.submittedAt;
+            mayManageLinks &&
+            !regenerateLoading &&
+            canRegenerateEmployeeApplicationLink(normalizedStatus) &&
+            !application.submittedAt;
           const canDelete = normalizedStatus !== EmployeeApplicationStatus.Finalized;
           const name = String(row.fullName || row.id);
           const rowActions: AdaptiveThreeDotsAction[] = [
@@ -402,7 +436,9 @@ export default function EmployeeOnboardingScreen() {
                   },
                 ]
               : []),
-            ...(application.publicPath && canCopyEmployeeApplicationLink(normalizedStatus)
+            ...(mayManageLinks &&
+            application.publicPath &&
+            canCopyEmployeeApplicationLink(normalizedStatus)
               ? [
                   {
                     id: 'copy-invite-link',
@@ -451,6 +487,8 @@ export default function EmployeeOnboardingScreen() {
       handleRegenerateLink,
       requestDeleteApplication,
       handleOpenFinalize,
+      mayManageLinks,
+      regenerateLoading,
       mayFinalize,
     ]
   );
@@ -542,6 +580,7 @@ export default function EmployeeOnboardingScreen() {
             size="small"
             startIcon={<Iconify icon="mdi:link-plus" />}
             onClick={() => setInviteOpen(true)}
+            disabled={!owner}
             data-testid="employee-onboarding-create-invite"
             sx={{ ml: 'auto' }}
           >
@@ -583,7 +622,14 @@ export default function EmployeeOnboardingScreen() {
           {...operationalTableProps}
         />
 
-        <InviteDialog open={inviteOpen} onClose={() => setInviteOpen(false)} />
+        {owner && (
+          <InviteDialog
+            key={owner}
+            owner={owner}
+            open={inviteOpen}
+            onClose={() => setInviteOpen(false)}
+          />
+        )}
         {deleteConfirmation}
       </Stack>
     </Box>

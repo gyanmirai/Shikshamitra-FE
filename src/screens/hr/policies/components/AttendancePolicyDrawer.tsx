@@ -5,18 +5,9 @@ import type { EditablePolicyStatus } from 'src/redux/hr/hr-policy-api';
 import { useState } from 'react';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
-import {
-  Box,
-  Chip,
-  Alert,
-  Paper,
-  Stack,
-  Button,
-  MenuItem,
-  TextField,
-  Typography,
-} from '@mui/material';
+import { Box, Chip, Alert, Stack, Button, MenuItem, TextField, Typography } from '@mui/material';
 
+import { AttendanceAdvancedRules } from './AttendanceAdvancedRules';
 import { defaultAttendanceForm, ATTENDANCE_ADVANCED_KEYS } from '../hr-policy-workspace.constants';
 import {
   DrawerField,
@@ -29,8 +20,11 @@ import {
 
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
 
-// --- helpers (module-level to avoid re-creation on render) --------------------
-
+export {
+  ATTENDANCE_PENALTY_ACTION_OPTIONS,
+  ATTENDANCE_HOLIDAY_COMPENSATION_OPTIONS,
+  ATTENDANCE_OVERTIME_CALCULATION_OPTIONS,
+} from './AttendanceAdvancedRules';
 export const ATTENDANCE_MISSING_PUNCH_OPTIONS = [
   { label: 'Requires Review', value: 'requires_review' },
   { label: 'Mark Absent', value: 'mark_absent' },
@@ -42,68 +36,6 @@ export const ATTENDANCE_CAPTURE_MODE_OPTIONS = [
   { label: 'Manual with time', value: 'manual_with_time' },
   { label: 'Integrated', value: 'integrated' },
 ] as const;
-
-export const ATTENDANCE_PENALTY_ACTION_OPTIONS = [
-  { label: 'None', value: 'none' },
-  { label: 'Warning', value: 'warning' },
-  { label: 'Salary Deduction', value: 'salary_deduction' },
-  { label: 'Half Day', value: 'deduct_half_day' },
-  { label: 'Full Day', value: 'deduct_full_day' },
-] as const;
-
-export const ATTENDANCE_HOLIDAY_COMPENSATION_OPTIONS = [
-  { label: 'No Benefit', value: 'no_benefit' },
-  { label: 'Comp Off', value: 'comp_off' },
-  { label: 'Overtime Pay', value: 'ot_payout' },
-  { label: 'Both', value: 'both' },
-  { label: 'Paid', value: 'paid' },
-] as const;
-
-export const ATTENDANCE_OVERTIME_CALCULATION_OPTIONS = [
-  { label: 'Fixed Rate', value: 'flat' },
-  { label: 'Multiplier (1.5x)', value: '1.5x' },
-  { label: 'Multiplier (2x)', value: '2.0x' },
-] as const;
-
-const optionLabel = (
-  options: readonly { label: string; value: string }[],
-  value: string | null | undefined,
-  fallback = 'None'
-) => options.find((option) => option.value === value)?.label ?? fallback;
-
-function buildAttendanceSummary(form: HRPolicyWorkspaceContext['attendanceForm']) {
-  const penaltyLabel = optionLabel(ATTENDANCE_PENALTY_ACTION_OPTIONS, form.penaltyType);
-  const holidayLabel = optionLabel(
-    ATTENDANCE_HOLIDAY_COMPENSATION_OPTIONS,
-    form.holidayWorkBehavior,
-    'Comp Off'
-  );
-  const earlyExitSummary = form.earlyExitEnabled
-    ? `Early exit tracking enabled after ${Number(form.earlyExitGraceTime || 0)} minutes grace`
-    : 'Early exit tracking disabled';
-  const holidaySummary =
-    form.holidayWorkBehavior === 'paid'
-      ? 'Holiday work is paid as regular work'
-      : `Holiday work grants ${holidayLabel}`;
-  const penaltyAmount = Number(form.penaltyDeductionAmount || 0);
-  const penaltySummary =
-    form.penaltyType === 'salary_deduction' && penaltyAmount > 0
-      ? `${penaltyLabel} applies after ${Number(form.penaltyCountThreshold || 0)} violations at INR ${penaltyAmount} each`
-      : `${penaltyLabel} applies after ${Number(form.penaltyCountThreshold || 0)} violations`;
-  const summary = [
-    `Staff receive ${Number(form.graceTime || 0)} minutes grace period`,
-    `${Number(form.maxLateAllowedPerMonth || 0)} late arrivals allowed per month`,
-    form.penaltyType === 'none' ? 'No late-arrival penalty configured' : penaltySummary,
-    earlyExitSummary,
-    form.overtimeEnabled
-      ? `Overtime enabled from ${Number(form.minOvertimeMinutes || 0)} minutes`
-      : 'Overtime disabled',
-    holidaySummary,
-  ];
-
-  return summary;
-}
-
 
 export function AttendancePolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
   const [resetOpen, setResetOpen] = useState(false);
@@ -382,208 +314,7 @@ export function AttendancePolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
           )}
         </DrawerFormGrid>
       </PolicySection>
-      {!isManualStatusMode && attendanceAdvancedMode ? (
-        <PolicySection
-          title="Advanced Rules"
-          description="Readable attendance behavior grouped by business rule."
-        >
-          <Stack spacing={2}>
-            <Paper
-              variant="outlined"
-              sx={{
-                p: 2,
-                bgcolor: 'primary.lighter',
-                borderColor: 'primary.light',
-                borderRadius: 1,
-              }}
-            >
-              <Typography variant="subtitle2" sx={{ mb: 1, color: 'primary.darker' }}>
-                Attendance Policy Summary
-              </Typography>
-              <Stack spacing={0.75}>
-                {buildAttendanceSummary(attendanceForm).map((item) => (
-                  <Typography key={item} variant="body2" color="primary.darker">
-                    - {item}
-                  </Typography>
-                ))}
-              </Stack>
-            </Paper>
-
-            <DrawerFormGrid columns={2} alignItems="flex-start">
-              <Paper variant="outlined" sx={{ p: 2, borderRadius: 1, height: '100%' }}>
-                <Stack spacing={2}>
-                  <Typography variant="subtitle2">Late Arrival Policy</Typography>
-                  <DrawerField
-                    label="Grace Period"
-                    help="Late arrival minutes ignored before the staff is counted as late."
-                  >
-                    <TextField {...getAttendanceNumericFieldProps('graceTime')} />
-                  </DrawerField>
-                  <DrawerField
-                    label="Monthly Late Allowance"
-                    help="Number of late arrivals allowed in a month before penalties can apply."
-                  >
-                    <TextField {...getAttendanceNumericFieldProps('maxLateAllowedPerMonth')} />
-                  </DrawerField>
-                  <DrawerSelectField
-                    label="Penalty Action"
-                    help="Action applied after the configured late-arrival threshold is crossed."
-                    value={attendanceForm.penaltyType}
-                    onChange={(event) =>
-                      setAttendanceForm((current) => ({
-                        ...current,
-                        penaltyType: event.target.value,
-                        penaltyDeductionAmount:
-                          event.target.value === 'salary_deduction'
-                            ? current.penaltyDeductionAmount
-                            : '',
-                      }))
-                    }
-                  >
-                    {ATTENDANCE_PENALTY_ACTION_OPTIONS.map((option) => (
-                      <MenuItem key={option.value} value={option.value}>
-                        {option.label}
-                      </MenuItem>
-                    ))}
-                  </DrawerSelectField>
-                  {attendanceForm.penaltyType !== 'none' ? (
-                    <DrawerField
-                      label="Apply Penalty After"
-                      help="Number of qualifying late instances required before the selected action is applied."
-                    >
-                      <TextField {...getAttendanceNumericFieldProps('penaltyCountThreshold')} />
-                    </DrawerField>
-                  ) : null}
-                  {attendanceForm.penaltyType === 'salary_deduction' ? (
-                    <DrawerField
-                      label="Deduction Amount"
-                      help="Payroll deduction amount charged for each qualifying late arrival."
-                    >
-                      <TextField {...getAttendanceNumericFieldProps('penaltyDeductionAmount')} />
-                    </DrawerField>
-                  ) : null}
-                </Stack>
-              </Paper>
-
-              <Paper variant="outlined" sx={{ p: 2, borderRadius: 1, height: '100%' }}>
-                <Stack spacing={2}>
-                  <Typography variant="subtitle2">Early Exit Policy</Typography>
-                  <DrawerSwitchField
-                    compact
-                    label="Track Early Exit"
-                    help="Tracks staff leaving before the scheduled end time."
-                    checked={attendanceForm.earlyExitEnabled}
-                    onChange={(checked) =>
-                      setAttendanceForm((current) => ({ ...current, earlyExitEnabled: checked }))
-                    }
-                  />
-                  {attendanceForm.earlyExitEnabled ? (
-                    <DrawerField
-                      label="Grace Period"
-                      help="Early departure minutes ignored before the exit is flagged."
-                    >
-                      <TextField {...getAttendanceNumericFieldProps('earlyExitGraceTime')} />
-                    </DrawerField>
-                  ) : null}
-                </Stack>
-              </Paper>
-
-              <Paper variant="outlined" sx={{ p: 2, borderRadius: 1, height: '100%' }}>
-                <Stack spacing={2}>
-                  <Typography variant="subtitle2">Overtime Policy</Typography>
-                  <DrawerSwitchField
-                    compact
-                    label="Enable Overtime"
-                    help="Enables overtime calculation when staff work beyond the scheduled time."
-                    checked={attendanceForm.overtimeEnabled}
-                    onChange={(checked) =>
-                      setAttendanceForm((current) => ({
-                        ...current,
-                        overtimeEnabled: checked,
-                        overtimeRate: checked ? current.overtimeRate || 'flat' : '',
-                      }))
-                    }
-                  />
-                  {attendanceForm.overtimeEnabled ? (
-                    <>
-                      <DrawerField
-                        label="Minimum Overtime Minutes"
-                        help="Minimum extra minutes required before overtime is counted."
-                      >
-                        <TextField {...getAttendanceNumericFieldProps('minOvertimeMinutes')} />
-                      </DrawerField>
-                      <DrawerField
-                        label="Overtime Rate"
-                        help="Business-facing rate currently selected for overtime."
-                      >
-                        <TextField
-                          fullWidth
-                          size="small"
-                          value={optionLabel(
-                            ATTENDANCE_OVERTIME_CALCULATION_OPTIONS,
-                            attendanceForm.overtimeRate,
-                            'Fixed Rate'
-                          )}
-                          disabled
-                        />
-                      </DrawerField>
-                      <DrawerSelectField
-                        label="Calculation Method"
-                        help="How payroll should interpret overtime for this policy."
-                        value={attendanceForm.overtimeRate || 'flat'}
-                        onChange={(event) =>
-                          setAttendanceForm((current) => ({
-                            ...current,
-                            overtimeRate: event.target.value,
-                          }))
-                        }
-                      >
-                        {ATTENDANCE_OVERTIME_CALCULATION_OPTIONS.map((option) => (
-                          <MenuItem key={option.value} value={option.value}>
-                            {option.label}
-                          </MenuItem>
-                        ))}
-                      </DrawerSelectField>
-                    </>
-                  ) : null}
-                </Stack>
-              </Paper>
-
-              <Paper variant="outlined" sx={{ p: 2, borderRadius: 1, height: '100%' }}>
-                <Stack spacing={2}>
-                  <Typography variant="subtitle2">Holiday Rules</Typography>
-                  <DrawerSelectField
-                    label="Holiday Compensation"
-                    help="Defines how work on holidays should be compensated."
-                    value={attendanceForm.holidayWorkBehavior}
-                    onChange={(event) =>
-                      setAttendanceForm((current) => ({
-                        ...current,
-                        holidayWorkBehavior: event.target.value,
-                      }))
-                    }
-                  >
-                    {ATTENDANCE_HOLIDAY_COMPENSATION_OPTIONS.map((option) => (
-                      <MenuItem key={option.value} value={option.value}>
-                        {option.label}
-                      </MenuItem>
-                    ))}
-                  </DrawerSelectField>
-                </Stack>
-              </Paper>
-            </DrawerFormGrid>
-
-            <DrawerFormGrid columns={2}>
-              <DrawerField
-                label="Absence Conversion Threshold"
-                help="Worked time percentage at or below this value is treated as absent."
-              >
-                <TextField {...getAttendanceNumericFieldProps('absentThresholdPercentage')} />
-              </DrawerField>
-            </DrawerFormGrid>
-          </Stack>
-        </PolicySection>
-      ) : null}
+      {!isManualStatusMode && attendanceAdvancedMode ? <AttendanceAdvancedRules ctx={ctx} /> : null}
     </PolicyDrawerLayout>
   );
 }

@@ -30,11 +30,34 @@ const password = 'Secure123!';
 describe('password reset', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.history.replaceState(null, '', '/account/reset-password');
     mocks.params = new URLSearchParams('userId=user-1&resetToken=reset-token&tenantId=school-1');
     mocks.verifyResult.mockResolvedValue(true);
     mocks.resetResult.mockResolvedValue(undefined);
     mocks.verify.mockReturnValue({ unwrap: mocks.verifyResult });
     mocks.reset.mockReturnValue({ unwrap: mocks.resetResult });
+  });
+
+  it('uses the staff setup fragment without retaining the secret in the URL', async () => {
+    mocks.params = new URLSearchParams('userId=user-1&tenantId=school-1');
+    window.history.replaceState(null, '', `/account/reset-password?${mocks.params}#resetToken=a%2Bb%2Fc%3D`);
+    const { result } = renderHook(() => useResetPasswordForm(), { reactStrictMode: true });
+    await waitFor(() => expect(result.current.isValidToken).toBe(true));
+    expect(window.location.hash).toBe('');
+    expect(mocks.verify).toHaveBeenCalledWith({
+      body: { userId: 'user-1', resetToken: 'a+b/c=' },
+      tenantId: 'school-1',
+    });
+    await act(async () => {
+      await result.current.formik.setValues({ password, confirmPassword: password });
+    });
+    await act(async () => {
+      await result.current.formik.submitForm();
+    });
+    expect(mocks.reset).toHaveBeenCalledWith({
+      body: { userId: 'user-1', resetToken: 'a+b/c=', password },
+      tenantId: 'school-1',
+    });
   });
 
   it('rejects a missing link without making an API request', async () => {

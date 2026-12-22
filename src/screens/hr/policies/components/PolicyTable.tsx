@@ -7,6 +7,7 @@ import type { PayrollPolicy, AttendancePolicy } from 'src/redux/hr/hr-policy-api
 import { useState } from 'react';
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import { formatHrAuditDateTime } from 'src/utils/hr-audit-format';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -24,12 +25,7 @@ import { POLICY_PAGE_SIZE } from '../hr-policy-workspace.constants';
 
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
 
-
 type PolicyType = 'payroll' | 'attendance';
-
-
-
-
 
 export function PolicyTable({ type, ctx }: { type: PolicyType; ctx: HRPolicyWorkspaceContext }) {
   const {
@@ -101,6 +97,7 @@ export function PolicyTable({ type, ctx }: { type: PolicyType; ctx: HRPolicyWork
   const usesEagerCalendars = type === 'payroll';
   const isLoading = pageResult.isFetching && !pageResult.currentData;
 
+  const pinStatus = useMediaQuery('(min-width: 1440px)');
   const columns: IColumn[] = [
     {
       id: 'name',
@@ -147,7 +144,7 @@ export function PolicyTable({ type, ctx }: { type: PolicyType; ctx: HRPolicyWork
       id: 'status',
       label: 'Status',
       filterType: 'enum',
-      sticky: true,
+      sticky: pinStatus,
       stickyOnMobile: false,
       stickyPosition: 'right' as const,
       enumOptions: [

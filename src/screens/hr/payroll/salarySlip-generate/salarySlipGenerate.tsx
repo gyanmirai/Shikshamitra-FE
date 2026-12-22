@@ -14,7 +14,6 @@ import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { useLazyGetEmployeeOptionsQuery } from 'src/redux/hr/employeeApi';
 import { useLazyGetPayslipDocumentPdfQuery } from 'src/redux/hr/payslip-api';
 import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
 import { Box, Stack, Alert, Button, Skeleton, Typography } from '@mui/material';
@@ -22,13 +21,14 @@ import { Box, Stack, Alert, Button, Skeleton, Typography } from '@mui/material';
 import { PayslipHistory } from './payslip-history';
 import { usePayslipSend } from './use-payslip-send';
 import { usePayslipActions } from './use-payslip-actions';
+import { buildPayslipSelection } from './payslip-selection';
 import { usePayslipDocuments } from './use-payslip-documents';
 import PayslipCorrectionDialog from './payslip-correction-dialog';
 import { usePayrollMonth } from '../payroll-cycle/use-payroll-month';
 import PayslipAvailabilityNotice from './payslip-availability-notice';
+import { usePayslipEmployeeSearch } from './use-payslip-employee-search';
 import PayslipDocumentActionDialog from './payslip-document-action-dialog';
 import EmployeeAccountEmailAction from '../../employee/employee-account-email-action';
-import { buildPayslipSelection, buildPayslipEmployeeSearch } from './payslip-selection';
 
 const PayslipPdfViewer = dynamic(() => import('./payslip-pdf-viewer'), { ssr: false });
 
@@ -74,17 +74,7 @@ export default function PaySlipGenerationScreen({
   const canApplyCorrection =
     canCorrect && hasGrantedPermission(permissions, hrPermissions.payroll.runPayrollLock);
   const [correctionDocument, setCorrectionDocument] = useState<PayslipDocument | null>(null);
-  const [searchEmployees] = useLazyGetEmployeeOptionsQuery();
-  const fetchEmployees = useCallback(
-    async (query: string, page: number) => {
-      const result = await searchEmployees(buildPayslipEmployeeSearch(query, page)).unwrap();
-      return {
-        data: result.items.map((item) => ({ id: item.id, label: item.fullName })),
-        hasMore: result.hasMore,
-      };
-    },
-    [searchEmployees]
-  );
+  const fetchEmployees = usePayslipEmployeeSearch();
   const selection = buildPayslipSelection(employee?.id, month);
   const documents = usePayslipDocuments(selection, canView);
   const {
