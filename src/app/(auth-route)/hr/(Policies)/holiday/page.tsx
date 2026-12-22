@@ -1,5 +1,6 @@
-import HRPolicyWorkspace from 'src/screens/hr/policies/HRPolicyWorkspace';
+import { redirect } from 'next/navigation';
+import { hrPaths } from 'src/constants/hr-menus';
 
-const HolidayPage = () => <HRPolicyWorkspace focus="holiday" />;
-
-export default HolidayPage;
+export default function RetiredHolidayPage() {
+  redirect(hrPaths.policies.calendars);
+}

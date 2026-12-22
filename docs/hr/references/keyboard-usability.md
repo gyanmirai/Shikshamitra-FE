@@ -55,7 +55,7 @@ Owners are relative to `src/screens/hr/`. “Shared coverage” means the route'
 | `/hr/employee/onboarding` | `employee-onboarding` | Shared coverage | Unverified |
 | `/hr/employee` | `employee/employee` | Changed + shared coverage | Unverified |
 | `/hr/i-card` | `i-card` | Changed + shared coverage | Unverified |
-| `/hr/events-holidays` | `events-holidays` | Changed + shared coverage | Unverified |
+| `/hr/events-holidays` | `Redirect /calendar/view` | Calendar View owns the destination | Unverified |
 | `/hr/events-holidays/request` | `events-holidays/request` | Shared coverage | Unverified |
 | `/hr/apply-leave` | `Redirect /hr/leave-center` | Passed source: redirect retained | Unverified |
 | `/hr/leave-approvals` | `Redirect /hr/leave-center?tab=approvals` | Passed source: redirect retained | Unverified |
@@ -81,7 +81,7 @@ Owners are relative to `src/screens/hr/`. “Shared coverage” means the route'
 | `/hr/assignments` | `policies/HRPolicyWorkspace` | Shared coverage | Unverified |
 | `/hr/attendance` | `policies/HRPolicyWorkspace` | Shared coverage | Unverified |
 | `/hr/calendars` | `policies/HRPolicyWorkspace` | Shared coverage | Unverified |
-| `/hr/holiday` | `policies/HRPolicyWorkspace` | Shared coverage | Unverified |
+| `/hr/holiday` | `Redirect /hr/calendars` | Work Calendars owns the destination | Unverified |
 | `/hr/leave-policies` | `policies/HRPolicyWorkspace` | Shared coverage | Unverified |
 | `/hr/payrollPolicies` | `policies/HRPolicyWorkspace` | Changed + shared coverage | Unverified |
 | `/hr/dashboard` | `hr-dashboard` | Shared coverage | Unverified |
