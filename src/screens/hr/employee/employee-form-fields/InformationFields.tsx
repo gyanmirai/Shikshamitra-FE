@@ -3,7 +3,6 @@
 import type { UseBooleanReturn } from 'src/hooks/use-boolean';
 
 import dayjs from 'dayjs';
-import { setNestedObjectValues } from 'formik';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -13,7 +12,6 @@ import { fileToBase64 } from 'src/utils/file-to-base64';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { REGEXP_ONLY_DIGITS, REGEXP_ONLY_DIGITS_AND_CHARS } from 'input-otp';
 import { EmployeeCastType, EmployeeCastTypeArray } from 'src/enums/employee-cast';
-import { focusFirstFormikError } from 'src/components/custom-stepper/formik-validation';
 import {
   Box,
   Grid,
@@ -32,6 +30,7 @@ import RenderShift from './RenderShift';
 import { RenderRole } from './RenderRole';
 import { IdentityNumberField } from './identity-number-field';
 import { SectionCard, CardActions } from './staff-information-card';
+import { profileCardActions, type SaveProfileCard } from './profile-card-actions';
 import {
   fieldFeedback,
   StaffNameField,
@@ -56,34 +55,49 @@ export const shouldDisableEmployeeEmailField = (
 type StaffInformationProps = {
   formik: StaffInformationForm;
   isMainForm?: boolean;
+  saveProfileCard?: SaveProfileCard;
   editData?: { id?: string | null } | null;
 };
 
-const InformationAllFields = ({ formik, isMainForm, editData = null }: StaffInformationProps) => {
+const InformationAllFields = ({
+  formik,
+  isMainForm,
+  saveProfileCard,
+  editData = null,
+}: StaffInformationProps) => {
+  const canUploadPhoto = !!isMainForm && !editData?.id && !formik.values.employeeId;
   const isBasicDetailsEditable = useBoolean(!!isMainForm);
   const isContactDetailsEditable = useBoolean(!!isMainForm);
   const isIdentificationEditable = useBoolean(!!isMainForm);
   const isProfessionalDetailsEditable = useBoolean(!!isMainForm);
   const isAddressDetailsEditable = useBoolean(!!isMainForm);
-  const handleSave = async (): Promise<void | false | undefined> => {
-    const validation = await formik.validateForm();
-    if (Object.keys(validation).length > 0) {
-      focusFirstFormikError(validation);
-      formik.setTouched(setNestedObjectValues(validation, true));
-      return false;
-    }
-    const result: unknown = await formik.submitForm();
-    if (result === false) return false;
-    formik.resetForm({ values: formik.values });
-    return undefined;
-  };
-  const actions = (isEdit: UseBooleanReturn) =>
-    !isMainForm && (
-      <CardActions isEdit={isEdit} isLoading={formik.isSubmitting} onSave={handleSave} />
+  const actions = (isEdit: UseBooleanReturn, fields: (keyof StaffInformationForm['values'])[]) =>
+    !isMainForm &&
+    saveProfileCard && (
+      <CardActions
+        isEdit={isEdit}
+        isLoading={formik.isSubmitting}
+        {...profileCardActions(formik, fields, saveProfileCard)}
+      />
     );
   return (
     <Box sx={{ overflowX: 'hidden' }}>
-      <SectionCard title="Basic Details" headerContent={actions(isBasicDetailsEditable)}>
+      <SectionCard
+        title="Basic Details"
+        headerContent={actions(isBasicDetailsEditable, [
+          'firstName',
+          'middleName',
+          'lastName',
+          'shortName',
+          'dob',
+          'religion',
+          'castType',
+          'familyCast',
+          'maritalStatus',
+          'bloodGroup',
+          'gender',
+        ])}
+      >
         <Grid size={{ xs: 12, md: 3, lg: 2.4 }} sx={{ display: 'flex', justifyContent: 'center' }}>
           <UploadAvatar
             onDrop={async (acceptedFiles: File[]) => {
@@ -99,7 +113,8 @@ const InformationAllFields = ({ formik, isMainForm, editData = null }: StaffInfo
             helperText={
               formik.touched.photo || formik.submitCount > 0 ? formik.errors.photo : undefined
             }
-            disabled={!isBasicDetailsEditable.value}
+            disabled={!canUploadPhoto}
+            title={canUploadPhoto ? undefined : 'Profile photo'}
           />
         </Grid>
         <Grid size={{ xs: 12, md: 9, lg: 9.5 }}>
@@ -257,7 +272,10 @@ const InformationAllFields = ({ formik, isMainForm, editData = null }: StaffInfo
           </Grid>
         </Grid>
       </SectionCard>
-      <SectionCard title="Contact Information" headerContent={actions(isContactDetailsEditable)}>
+      <SectionCard
+        title="Contact Information"
+        headerContent={actions(isContactDetailsEditable, ['mobileNo', 'secondaryMobileNo'])}
+      >
         <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
           <ShakingTextField error={fieldFeedback(formik, 'email').error}>
             <TextField
@@ -314,7 +332,10 @@ const InformationAllFields = ({ formik, isMainForm, editData = null }: StaffInfo
         </Grid>
       </SectionCard>
 
-      <SectionCard title="Identification Details" headerContent={actions(isIdentificationEditable)}>
+      <SectionCard
+        title="Identification Details"
+        headerContent={actions(isIdentificationEditable, ['adharNo', 'panNo'])}
+      >
         <Grid size={{ xs: 12, md: 6.5 }}>
           <ShakingTextField error={fieldFeedback(formik, 'adharNo').error}>
             <IdentityNumberField
@@ -364,7 +385,12 @@ const InformationAllFields = ({ formik, isMainForm, editData = null }: StaffInfo
 
       <SectionCard
         title="Professional Details"
-        headerContent={actions(isProfessionalDetailsEditable)}
+        headerContent={actions(isProfessionalDetailsEditable, [
+          'dateOfJoining',
+          'employeeGroup',
+          'department',
+          'role',
+        ])}
       >
         <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
           <ShakingTextField error={fieldFeedback(formik, 'dateOfJoining').error}>
@@ -426,7 +452,18 @@ const InformationAllFields = ({ formik, isMainForm, editData = null }: StaffInfo
         </SectionCard>
       ) : null}
 
-      <SectionCard title="Address Details" headerContent={actions(isAddressDetailsEditable)}>
+      <SectionCard
+        title="Address Details"
+        headerContent={actions(isAddressDetailsEditable, [
+          'addressLine1',
+          'addressLine2',
+          'addressLine3',
+          'country',
+          'state',
+          'city',
+          'pincode',
+        ])}
+      >
         <StaffAddressFields formik={formik} disabled={!isAddressDetailsEditable.value} />
       </SectionCard>
     </Box>

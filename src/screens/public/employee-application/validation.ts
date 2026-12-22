@@ -36,8 +36,8 @@ export type EmployeeApplicationWorkExperienceValues = {
   country: EmployeeApplicationLocation | null;
   state: EmployeeApplicationLocation | null;
   city: string;
-  startDate: string;
-  endDate: string;
+  startDate: string | dayjs.Dayjs | null;
+  endDate: string | dayjs.Dayjs | null;
 };
 
 export type EmployeeApplicationFormValues = {
@@ -257,6 +257,23 @@ const familyMemberSchema = () =>
     }
   );
 
+const workDate = (label: string) =>
+  Yup.string()
+    .nullable()
+    .transform((value, original) =>
+      dayjs.isDayjs(original) ? original.format('YYYY-MM-DD') : value
+    )
+    .test(
+      'valid-work-date',
+      `Enter a valid ${label.toLowerCase()} date.`,
+      (value) => !value || (dayjs(value).isValid() && formatDatePayload(value) === value)
+    )
+    .test(
+      'not-future',
+      `${label} date cannot be in the future.`,
+      (value) => !isAfterEmployeeApplicationInstitutionDate(value)
+    );
+
 export const employeeApplicationValidationSchema = Yup.object({
   personalInfo: Yup.object({
     firstName: Yup.string().trim().required('First name is required.').max(256),
@@ -313,7 +330,6 @@ export const employeeApplicationValidationSchema = Yup.object({
     isLibraryMember: Yup.boolean().required(),
     isTransportMember: Yup.boolean().required(),
   }),
-  // Work experience entries are fully optional — only validate end >= start if both provided
   workExperiences: Yup.array().of(
     Yup.object({
       mediumStageName: Yup.string()
@@ -340,34 +356,21 @@ export const employeeApplicationValidationSchema = Yup.object({
       country: optionalLocationSchema('Country'),
       state: optionalLocationSchema('State'),
       city: Yup.string().trim().max(128),
-      startDate: Yup.string()
-        .test(
-          'start-required-when-entered',
-          'Start date is required.',
-          function startRequired(value) {
-            return isEmptyWorkExperience(this.parent) || Boolean(value);
-          }
-        )
-        .test(
-          'start-not-future',
-          'Start date cannot be in the future.',
-          (value) => !isAfterEmployeeApplicationInstitutionDate(value)
-        ),
-      endDate: Yup.string()
-        .test(
-          'end-not-future',
-          'End date cannot be in the future.',
-          (value) => !isAfterEmployeeApplicationInstitutionDate(value)
-        )
-        .test(
-          'end-after-start',
-          'End date must be on or after start date.',
-          function endAfterStart(value) {
-            const { startDate } = this.parent;
-            if (!value || !startDate) return true;
-            return new Date(value) >= new Date(startDate);
-          }
-        ),
+      startDate: workDate('Start').test(
+        'start-required-when-entered',
+        'Start date is required.',
+        function startRequired(value) {
+          return isEmptyWorkExperience(this.parent) || Boolean(value);
+        }
+      ),
+      endDate: workDate('End').test(
+        'end-after-start',
+        'End date must be on or after start date.',
+        function endAfterStart(value) {
+          const { startDate } = this.parent;
+          return !value || !startDate || value >= startDate;
+        }
+      ),
     })
   ),
 });

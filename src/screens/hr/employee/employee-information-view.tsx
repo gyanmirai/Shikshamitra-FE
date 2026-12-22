@@ -58,7 +58,7 @@ export const ViewInformationScreen = ({
   isBackClick,
   activeTabIndex,
   allFields,
-  saveFamily,
+  saveProfileCard,
   formik,
   editData,
   isEdit,
@@ -182,7 +182,7 @@ export const ViewInformationScreen = ({
                   {field.renderComp ? (
                     field.renderComp({
                       formik,
-                      saveFamily,
+                      saveProfileCard,
                       field,
                       editData,
                     })

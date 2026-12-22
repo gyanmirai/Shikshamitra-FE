@@ -16,6 +16,29 @@ const profile = vi.hoisted(() => ({
   failed: false,
   retry: vi.fn(),
   additional: { bplCardNo: 'Old' },
+  personal: {
+    id: 'staff',
+    firstName: 'Alex',
+    lastName: 'Teacher',
+    shortName: '',
+    email: 'alex@example.test',
+    mobileNo: '9876543210',
+    dob: '1989-04-11',
+    doj: '2020-08-12',
+    gender: 1,
+    familyCaste: 'Test',
+    casteType: 1,
+    religion: 1,
+    maritalStatus: 1,
+    department: 'Science',
+    roleId: 'teacher',
+    isTeaching: true,
+    address1: 'Building One',
+    address2: 'Test Road',
+    state: { name: 'Gujarat', isoCode: 'GJ' },
+    city: 'Surat',
+    pinCode: '395001',
+  },
   family: { fatherDetails: { name: 'Alex' }, motherDetails: { name: 'Blair' } },
   work: [{ mediumStageName: 'School', designation: 'Teacher', startDate: '2020-01-01' }],
 }));
@@ -42,7 +65,9 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
         ? profile.family
         : profile.tab === 'workExperience'
           ? profile.work
-          : profile.additional;
+          : profile.tab === 'personalInformation'
+            ? profile.personal
+            : profile.additional;
     return { data, currentData: data };
   },
 }));
@@ -57,10 +82,13 @@ vi.mock('./employee-form', async () => ({
   ...(await import('./employee-form-initial-values')),
   ...(await import('./personal-info-initial-values')),
 }));
-vi.mock('./employee-form-fields/InformationFields', async () => ({
-  ...(await import('./employee-form-fields/staff-information-card')),
-  InformationFields: [],
+vi.mock('src/components/upload', () => ({
+  UploadAvatar: ({ disabled }: { disabled: boolean }) => (
+    <input type="file" aria-label="Staff photo" disabled={disabled} />
+  ),
 }));
+vi.mock('./employee-form-fields/RenderRole', () => ({ RenderRole: () => null }));
+vi.mock('./employee-form-fields/RenderShift', () => ({ default: () => null }));
 vi.mock('./employee-form-fields/PayrollFields', () => ({ PayrollFields: [] }));
 vi.mock('./employee-form-fields/AssignReportingManager', () => ({ AssignReportingManager: [] }));
 
@@ -80,6 +108,71 @@ describe('staff profile edits', () => {
     profile.family = { fatherDetails: { name: 'Alex' }, motherDetails: { name: 'Blair' } };
     profile.failed = false;
     profile.tab = 'familyInformation';
+  });
+
+  function openPersonalDetails() {
+    profile.tab = 'personalInformation';
+    return renderWithProviders(
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+        <EmployeeInformation editData={{ id: 'staff' }} />
+      </LocalizationProvider>
+    );
+  }
+
+  it('does not persist cancelled personal details with an address change', async () => {
+    openPersonalDetails();
+    const firstName = await screen.findByDisplayValue('Alex');
+    fireEvent.click(screen.getAllByLabelText('Edit staff information')[0]);
+    expect(screen.getByLabelText('Staff photo')).toBeDisabled();
+    fireEvent.change(firstName, { target: { value: 'Discarded' } });
+    fireEvent.click(screen.getByLabelText('Cancel staff information changes'));
+    fireEvent.click(screen.getAllByLabelText('Edit staff information')[4]);
+    fireEvent.change(screen.getByDisplayValue('Building One'), { target: { value: 'Building Two' } });
+    fireEvent.click(screen.getByLabelText('Save staff information'));
+    await waitFor(() => expect(profile.save).toHaveBeenCalledOnce());
+    expect(profile.submit.mock.calls[0][0].body).toMatchObject({
+      firstName: 'Alex',
+      address1: 'Building Two',
+    });
+    expect(firstName).toHaveValue('Alex');
+  });
+
+  it('saves one personal card and leaves the other draft cancellable', async () => {
+    openPersonalDetails();
+    const firstName = await screen.findByDisplayValue('Alex');
+    const address = screen.getByDisplayValue('Building One');
+    const edits = screen.getAllByLabelText('Edit staff information');
+    fireEvent.click(edits[0]);
+    fireEvent.click(edits[4]);
+    fireEvent.change(firstName, { target: { value: 'New' } });
+    fireEvent.change(address, { target: { value: 'Draft' } });
+    fireEvent.click(screen.getAllByLabelText('Save staff information')[0]);
+    await waitFor(() => expect(profile.save).toHaveBeenCalledOnce());
+    expect(profile.submit.mock.calls[0][0].body).toMatchObject({
+      firstName: 'New',
+      address1: 'Building One',
+    });
+    expect(address).toHaveValue('Draft');
+    fireEvent.click(await screen.findByLabelText('Cancel staff information changes'));
+    expect(firstName).toHaveValue('New');
+    expect(address).toHaveValue('Building One');
+  });
+
+  it('retains a rejected personal change until cancelled and blocks implicit tab saves', async () => {
+    profile.save.mockRejectedValueOnce(new Error('offline'));
+    openPersonalDetails();
+    const department = await screen.findByDisplayValue('Science');
+    fireEvent.click(screen.getAllByLabelText('Edit staff information')[3]);
+    fireEvent.change(department, { target: { value: 'Art' } });
+    fireEvent.submit(department.closest('form')!);
+    fireEvent.click(screen.getByLabelText('Save staff information'));
+    await waitFor(() => expect(profile.error).toHaveBeenCalledOnce());
+    expect(profile.submit).toHaveBeenCalledOnce();
+    expect(profile.submit.mock.calls[0][0].body.department).toBe('Art');
+    expect(department).toBeEnabled();
+    expect(department).toHaveValue('Art');
+    fireEvent.click(screen.getByLabelText('Cancel staff information changes'));
+    expect(department).toHaveValue('Science');
   });
 
   it('saves only the selected family member and keeps the other draft cancellable', async () => {
