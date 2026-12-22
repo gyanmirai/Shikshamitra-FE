@@ -26,7 +26,7 @@ export const familyInformationInitialValues = (editData?: IFamilyInformationResp
         name: editData?.fatherDetails?.country.name,
         isoCode: editData?.fatherDetails?.country.isoCode,
       }
-    : { name: 'India', isoCode: 'IN' },
+    : editData?.fatherDetails ? { name: '', isoCode: '' } : { name: 'India', isoCode: 'IN' },
 
   fatherState: editData?.fatherDetails?.state
     ? {
@@ -52,7 +52,7 @@ export const familyInformationInitialValues = (editData?: IFamilyInformationResp
         name: editData?.motherDetails?.country.name,
         isoCode: editData?.motherDetails?.country.isoCode,
       }
-    : { name: 'India', isoCode: 'IN' },
+    : editData?.motherDetails ? { name: '', isoCode: '' } : { name: 'India', isoCode: 'IN' },
 
   motherState: editData?.motherDetails?.state
     ? {
@@ -78,7 +78,7 @@ export const familyInformationInitialValues = (editData?: IFamilyInformationResp
         name: editData?.spouseDetails?.country.name,
         isoCode: editData?.spouseDetails?.country.isoCode,
       }
-    : { name: 'India', isoCode: 'IN' },
+    : editData?.spouseDetails ? { name: '', isoCode: '' } : { name: 'India', isoCode: 'IN' },
 
   spouseState: editData?.spouseDetails?.state
     ? {

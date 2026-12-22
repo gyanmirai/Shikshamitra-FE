@@ -29,7 +29,7 @@ const AdditionalDetailsAllFields = ({ formik, isMainForm }: any) => {
       formik.setTouched(setNestedObjectValues(validation, true));
       return false;
     }
-    await formik?.submitForm?.();
+    if ((await formik.submitForm()) === false) return false;
     formik.resetForm({ values: formik.values });
     return undefined;
   };
@@ -68,7 +68,7 @@ const AdditionalDetailsAllFields = ({ formik, isMainForm }: any) => {
               }}
               error={formik.touched.bplCardNo && Boolean(formik.errors.bplCardNo)}
               helperText={formik.touched.bplCardNo && formik.errors.bplCardNo}
-              disabled={!isEditable.value}
+              disabled={formik.isSubmitting || !isEditable.value}
             />
           </ShakingTextField>
         </Grid>
@@ -90,7 +90,7 @@ const AdditionalDetailsAllFields = ({ formik, isMainForm }: any) => {
                 label="Person with Disability"
                 {...formik.getFieldProps('personWithDisability')}
                 value={formik.values.personWithDisability || 'No'}
-                disabled={!isEditable.value}
+                disabled={formik.isSubmitting || !isEditable.value}
               >
                 <MenuItem value="Yes">Yes</MenuItem>
                 <MenuItem value="No">No</MenuItem>
@@ -120,7 +120,7 @@ const AdditionalDetailsAllFields = ({ formik, isMainForm }: any) => {
               }}
               error={formik.touched.secondLanguage && Boolean(formik.errors.secondLanguage)}
               helperText={formik.touched.secondLanguage && formik.errors.secondLanguage}
-              disabled={!isEditable.value}
+              disabled={formik.isSubmitting || !isEditable.value}
             />
           </ShakingTextField>
         </Grid>
@@ -131,7 +131,7 @@ const AdditionalDetailsAllFields = ({ formik, isMainForm }: any) => {
                 checked={Boolean(formik.values.libraryMember)}
                 onChange={(e, val) => formik.setFieldValue('libraryMember', val)}
                 name="libraryMember"
-                disabled={!isEditable.value}
+                disabled={formik.isSubmitting || !isEditable.value}
               />
             }
             label="Library Member?"
@@ -144,7 +144,7 @@ const AdditionalDetailsAllFields = ({ formik, isMainForm }: any) => {
                 checked={Boolean(formik.values.transportMember)}
                 onChange={(e, val) => formik.setFieldValue('transportMember', val)}
                 name="transportMember"
-                disabled={!isEditable.value}
+                disabled={formik.isSubmitting || !isEditable.value}
               />
             }
             label="Transport Member?"
