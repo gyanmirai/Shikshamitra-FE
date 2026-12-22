@@ -313,12 +313,13 @@ const EmployeeInformation = ({ editData }: { editData: any }) => {
         shikshaMitraToast.success({ message: 'Assign Reporting Manager updated successfully' });
       }
     } catch (error) {
-      console.error(error);
       shikshaMitraToast.error({
         message:
           (error as any)?.data?.message || (error as any)?.error || 'Failed to save staff details',
       });
+      return false;
     }
+    return true;
   };
 
   const formik = useFormik({
@@ -480,10 +481,7 @@ const ViewInformationScreen = ({
       }));
       initializedStepsRef.current[activeTabIndex] = true;
     } else if (familyDetails && activeTabIndex === 1) {
-      formik.setValues((pre: any) => ({
-        ...pre,
-        ...familyInformationInitialValues(familyDetails),
-      }));
+      formik.resetForm({ values: { ...formik.values, ...familyInformationInitialValues(familyDetails) } });
       initializedStepsRef.current[activeTabIndex] = true;
     } else if (additionalDetails && activeTabIndex === 2) {
       formik.setValues((pre: any) => ({
@@ -492,10 +490,7 @@ const ViewInformationScreen = ({
       }));
       initializedStepsRef.current[activeTabIndex] = true;
     } else if (workExperience && activeTabIndex === 3) {
-      formik.setValues((pre: any) => ({
-        ...pre,
-        ...workExperienceInitialValues(workExperience),
-      }));
+      formik.resetForm({ values: { ...formik.values, ...workExperienceInitialValues(workExperience) } });
       initializedStepsRef.current[activeTabIndex] = true;
     } else if (bankDetails && activeTabIndex === 4) {
       formik.setValues((pre: any) => ({

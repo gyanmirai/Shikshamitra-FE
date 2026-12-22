@@ -1,7 +1,11 @@
 import dayjs from 'dayjs';
 import * as Yup from 'yup';
 
+import { hasFamilyDetails } from './family-member';
+import { indiaToday } from '../hr-dashboard/operational-dashboard-state';
 import { birthDate, joiningDate, staffContactFields } from './staff-personal-validation';
+
+import type { FamilyMember } from './family-member';
 
 const MAX_PHOTO_SIZE_BYTES = 3 * 1024 * 1024;
 
@@ -117,8 +121,16 @@ export const personalInformationValidationSchema = getPersonalInformationValidat
   requireIdentity: true,
 });
 
+const memberName = (key: FamilyMember, label: string) =>
+  Yup.string()
+    .trim()
+    .nullable()
+    .test('named-contact', `${label} name is required`, (value, context) =>
+      Boolean(value) || !hasFamilyDetails(context.parent, key)
+    );
+
 const familyInformationValidationSchema = Yup.object({
-  fatherName: Yup.string().nullable(),
+  fatherName: memberName('father', 'Father'),
   fatherContactNo: Yup.string()
     .nullable()
     .test('valid-indian-mobile', 'Mobile No. is not valid', (value) => {
@@ -131,7 +143,7 @@ const familyInformationValidationSchema = Yup.object({
   fatherPinCode: Yup.string()
     .test('pincode', 'Must be exactly 6 numbers', isValidPincode)
     .nullable(),
-  motherName: Yup.string().nullable(),
+  motherName: memberName('mother', 'Mother'),
   motherContactNo: Yup.string()
     .nullable()
     .test('valid-indian-mobile', 'Mobile No. is not valid', (value) => {
@@ -143,8 +155,7 @@ const familyInformationValidationSchema = Yup.object({
   motherPinCode: Yup.string()
     .test('pincode', 'Must be exactly 6 numbers', isValidPincode)
     .nullable(),
-  spouseName: Yup.string()
-    .nullable()
+  spouseName: memberName('spouse', 'Spouse')
     .when('maritalStatus', {
       is: 'Married',
       then: (schema) => schema.required('Spouse name is required'),
@@ -172,34 +183,26 @@ export const additionalDetailsValidationSchema = Yup.object({
   transportMember: Yup.boolean(),
 });
 
+const workDate = (label: string) =>
+  Yup.mixed<dayjs.Dayjs>()
+    .nullable()
+    .test('work-date', `Enter a valid ${label} date`, (value) => value == null || (dayjs.isDayjs(value) && value.isValid()))
+    .test('not-future', `The ${label} date cannot be in the future`, (value) =>
+      !dayjs.isDayjs(value) || !value.isValid() || value.format('YYYY-MM-DD') <= indiaToday()
+    );
+
 export const workExperienceValidationSchema = Yup.object({
   experiences: Yup.array().of(
     Yup.object({
-      mediumStageName: Yup.string().required('Organization Name is required'),
-      city: Yup.object().shape({
-        name: Yup.string(),
+      mediumStageName: Yup.string().trim().required('Organization Name is required'),
+      designation: Yup.string().trim().required('Designation is required'),
+      city: Yup.object().shape({ name: Yup.string() }).nullable(),
+      startDate: workDate('start').required('Start date is required'),
+      endDate: workDate('end').test('date-order', 'End date cannot be before start date', (end, context) => {
+        const start = context.parent.startDate;
+        return !dayjs.isDayjs(start) || !dayjs.isDayjs(end) || !end.isBefore(start, 'day');
       }),
-      startDate: Yup.mixed()
-        .test(
-          'is-valid-dayjs',
-          'Start Date is required',
-          (value) => value && dayjs(value as any).isValid()
-        )
-        .required('Start date is required'),
-      endDate: Yup.mixed()
-        .nullable()
-        .test('is-valid-dayjs', 'End Date is required', (value) =>
-          value ? dayjs(value as any).isValid() : true
-        )
-        // eslint-disable-next-line func-names
-        .test('toDate', 'End Date must be greater than start date', function () {
-          const { startDate, endDate } = this.parent as any;
-          if (startDate && endDate) {
-            return dayjs(endDate).isAfter(dayjs(startDate));
-          }
-          return true;
-        }),
-      department: Yup.string(),
+      department: Yup.string().nullable(),
     })
   ),
 });
