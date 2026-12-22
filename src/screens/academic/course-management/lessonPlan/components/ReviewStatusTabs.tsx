@@ -15,6 +15,7 @@ export type ReviewStatusFilter = 'pending' | 'approved' | 'changes' | 'rejected'
 type Props = {
   value: ReviewStatusFilter;
   counts: Record<ReviewStatusFilter, number>;
+  isLoading?: boolean;
   onChange: (value: ReviewStatusFilter) => void;
   viewMode?: 'card' | 'table';
   onViewModeChange?: (mode: 'card' | 'table') => void;
@@ -42,6 +43,7 @@ const statusLabelColors: Record<
 export const ReviewStatusTabs = ({
   value,
   counts,
+  isLoading = false,
   onChange,
   viewMode,
   onViewModeChange,
@@ -87,7 +89,7 @@ export const ReviewStatusTabs = ({
                 variant="soft"
                 sx={{ height: 20, minWidth: 20, px: 0.75, fontSize: '0.75rem', fontWeight: 700 }}
               >
-                {counts[status] ?? 0}
+                {isLoading ? '–' : (counts[status] ?? 0)}
               </Label>
             </Stack>
           }

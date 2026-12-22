@@ -216,7 +216,7 @@ export function AcademicNotificationPreviewDialog({
             <Typography variant="body2">Messages can stay queued until processing resumes.</Typography>
           </Alert>
         )}
-        <DialogActions sx={{ flexWrap: 'wrap' }}>
+        <DialogActions sx={{ flexWrap: 'wrap', gap: 1, '& > :not(style) ~ :not(style)': { ml: 0 } }}>
           <Button size="small" variant="outlined" color="inherit" disabled={busy} startIcon={<Iconify icon={GlobalIcons.cancel} />}
             onClick={() => requestNavigation(() => {})}>Close</Button>
           {operation && history ? (

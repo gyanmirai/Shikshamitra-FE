@@ -194,6 +194,12 @@ const NewExamForm = ({ onClose, editData, onBusyChange }: INewExamFormProps) => 
         height: '100%',
         minHeight: 0,
         minWidth: 0,
+        '& .mnl__scrollbar__root .simplebar-content-wrapper': {
+          overflowX: 'hidden !important',
+        },
+        '& .mnl__scrollbar__root .simplebar-track.simplebar-horizontal': {
+          display: 'none',
+        },
         '& .MuiStepper-root': {
           pt: 2,
           pb: 1.5,

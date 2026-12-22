@@ -216,7 +216,7 @@ const HomeworkTable: React.FC<IHomeworkTableProps> = ({
             return (
               <Box onClick={(event) => event.stopPropagation()}>
                 <AdaptiveThreeDotsActions
-                  directActionLimit={2}
+                  sx={{ justifyContent: 'flex-start' }}
                   actions={actions}
                   placement="right-top"
                   moreLabel="More homework actions"

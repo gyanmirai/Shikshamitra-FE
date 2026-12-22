@@ -376,6 +376,7 @@ export const ReviewQueueTab = ({
           <ReviewStatusTabs
             value={statusFilter}
             counts={statusCounts}
+            isLoading={isLoading}
             onChange={onStatusFilterChange}
             viewMode={viewMode}
             onViewModeChange={setViewMode}

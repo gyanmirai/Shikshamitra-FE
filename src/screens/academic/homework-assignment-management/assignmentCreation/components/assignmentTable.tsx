@@ -238,7 +238,7 @@ const AssignmentTable: React.FC<IAssignmentTableProps> = ({
               return (
                 <Box onClick={(event) => event.stopPropagation()}>
                   <AdaptiveThreeDotsActions
-                    directActionLimit={2}
+                    sx={{ justifyContent: 'flex-start' }}
                     actions={rowActions}
                     placement="right-top"
                     moreLabel="More assignment actions"

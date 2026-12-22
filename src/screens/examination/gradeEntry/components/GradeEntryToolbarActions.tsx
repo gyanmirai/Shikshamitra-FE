@@ -44,6 +44,9 @@ export function GradeEntryToolbarActions({
 }: Props) {
   if (!canManageMarks) return null;
 
+  const busy = isSaveDraftLoading || isBulkSaveLoading || isReviewLoading ||
+    isRequestChangesLoading || isVerifyLoading || isPublishLoading || isUnlockLoading;
+
   return (
     <>
       {workflowStatus === GradeEntryWorkflowStatus.Draft && (
@@ -51,8 +54,8 @@ export function GradeEntryToolbarActions({
           variant="outlined"
           size="small"
           color="inherit"
-          loading={isSaveDraftLoading || isBulkSaveLoading}
-          disabled={!canSaveDraft}
+          loading={isSaveDraftLoading}
+          disabled={!canSaveDraft || busy}
           startIcon={<Iconify icon="solar:diskette-bold" />}
           onClick={onSaveDraft}
         >
@@ -66,7 +69,7 @@ export function GradeEntryToolbarActions({
           size="small"
           color="inherit"
           loading={isReviewLoading}
-          disabled={!allMarksAssigned}
+          disabled={!allMarksAssigned || busy}
           startIcon={<Iconify icon="solar:plain-bold" />}
           onClick={onReview}
           sx={{
@@ -85,6 +88,7 @@ export function GradeEntryToolbarActions({
             size="small"
             color="error"
             loading={isRequestChangesLoading}
+            disabled={busy}
             startIcon={<Iconify icon="solar:close-circle-bold" />}
             onClick={onRequestChanges}
           >
@@ -95,6 +99,7 @@ export function GradeEntryToolbarActions({
             size="small"
             color="warning"
             loading={isVerifyLoading}
+            disabled={busy}
             startIcon={<Iconify icon="solar:check-circle-bold" />}
             onClick={onVerify}
           >
@@ -108,7 +113,7 @@ export function GradeEntryToolbarActions({
           size="small"
           color="inherit"
           loading={isPublishLoading}
-          disabled={!allMarksAssigned}
+          disabled={!allMarksAssigned || busy}
           startIcon={<Iconify icon={GlobalIcons.publish} />}
           onClick={onPublish}
           sx={{
@@ -126,6 +131,7 @@ export function GradeEntryToolbarActions({
           size="small"
           color="error"
           loading={isUnlockLoading}
+          disabled={busy}
           startIcon={<Iconify icon="solar:lock-open-bold" />}
           onClick={onUnlock}
         >

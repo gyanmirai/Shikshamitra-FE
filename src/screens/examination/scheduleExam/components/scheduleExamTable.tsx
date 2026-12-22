@@ -511,7 +511,9 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
                 label={
                   <Box display="flex" justifyContent="center" gap={1} alignItems="center">
                     {tab.label}{' '}
-                    <Label color={(tab?.color as LabelColor) || 'default'}>{tab.count}</Label>
+                    <Label color={(tab?.color as LabelColor) || 'default'}>
+                      {getExams?.isLoading || getExams?.isFetching ? '–' : tab.count}
+                    </Label>
                   </Box>
                 }
                 value={tab.value}
@@ -605,6 +607,7 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
               id: 'divisions',
               label: 'Divisions',
               align: 'left',
+              minWidth: 145,
               isFilter: false,
               isSort: false,
               render: (value) => (
@@ -657,7 +660,7 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
               align: 'left',
               sticky: true,
               stickyPosition: 'right',
-              minWidth: 120,
+              minWidth: 100,
               filterType: 'enum',
               enumOptions: [
                 { label: 'Draft', value: examScheduledStatus.Pending },
@@ -675,7 +678,7 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
             {
               id: 'action',
               label: 'Action',
-              minWidth: 210,
+              minWidth: 160,
               align: 'left',
               isSort: false,
               sticky: true,
@@ -685,6 +688,19 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
                 const primaryAction = getScheduleExamPrimaryAction(row.status, row.issueCount ?? 0);
                 const isPending = tabs.value === examScheduledStatus.Pending;
                 const actions = [
+                  ...(canAdd && primaryAction?.kind === 'complete'
+                    ? [
+                        {
+                          id: 'complete',
+                          label: primaryAction.label,
+                          icon: primaryAction.icon,
+                          onClick: () => {
+                            setOpenDialog?.(true);
+                            setEditData?.(row as IExamFormValues);
+                          },
+                        },
+                      ]
+                    : []),
                   ...(canAdd && primaryAction?.kind === 'publish'
                     ? [
                         {
@@ -738,31 +754,7 @@ const ScheduledExamTable: React.FC<IScheduledExamTableProps> = ({
                     : []),
                 ];
 
-                return (
-                  <Stack direction="row" spacing={0.5} alignItems="center">
-                    {canAdd && primaryAction?.kind === 'complete' && (
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        aria-label={`${primaryAction.label} for ${row.examName}`}
-                        startIcon={<Iconify icon={primaryAction.icon} width={18} />}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setOpenDialog?.(true);
-                          setEditData?.(row as IExamFormValues);
-                        }}
-                        sx={{ whiteSpace: 'nowrap' }}
-                      >
-                        {primaryAction.label}
-                      </Button>
-                    )}
-                    <AdaptiveThreeDotsActions
-                      directActionLimit={2}
-                      actions={actions}
-                      placement="right-top"
-                    />
-                  </Stack>
-                );
+                return <AdaptiveThreeDotsActions actions={actions} placement="right-top" />;
               },
             },
           ]}

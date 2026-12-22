@@ -387,7 +387,6 @@ const ExamTypeSettings = () => {
 
               return (
                 <AdaptiveThreeDotsActions
-                  directActionLimit={2}
                   collapseOnOverflow={false}
                   moreLabel={`More actions for ${examType.examType}`}
                   actions={actions}
