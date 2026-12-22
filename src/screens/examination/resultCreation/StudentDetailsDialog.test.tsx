@@ -33,7 +33,7 @@ vi.mock('src/redux/academicAPI/ExaminationApi/ResultApi/resultApi', () => ({
       query.state === 'loaded'
         ? {
             studentName: 'Advait Badgujar',
-            grNo: '10013',
+            grNo: 'GR-00013',
             rollNo: '1',
             dateOfBirth: '2019-01-01',
             className: 'LKG',
@@ -44,7 +44,7 @@ vi.mock('src/redux/academicAPI/ExaminationApi/ResultApi/resultApi', () => ({
             totalStudentsInClass: 1,
             totalMarks: '100.00',
             obtainedMarks: '55.00',
-            attendancePercentage: 92,
+            attendancePercentage: '0%',
             percentage: '55%',
             status: 'PASS',
             subjects: [
@@ -105,6 +105,8 @@ describe('StudentDetailsDialog', () => {
 
     expect(screen.getByText('Subject Marks')).toBeVisible();
     expect(screen.getByLabelText('Student subject results')).toHaveTextContent('Hindi');
+    expect(screen.getAllByText('GR-00013')).toHaveLength(2);
+    expect(screen.getAllByText('0%')).toHaveLength(2);
     expect(screen.queryByText('Calculation Explanation')).not.toBeInTheDocument();
     expect(screen.queryByText(/Percentage is calculated from/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Close' })).toBeVisible();
