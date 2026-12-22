@@ -59,16 +59,25 @@ test.describe(
           else await route.continue();
         });
         await openGuide(page, `stage=timetable&setting=${setting}`);
-        await expect(page.getByRole('progressbar', { name: loading, exact: true })).toBeVisible();
         const table = page.locator(
           `[id="customizable-table-card-${setting === 'weekly-lectures' ? 'weekly-lectures' : 'lecture-slots'}-setting-table"]`
         );
+        const progressBar = page.getByRole('progressbar', { name: loading, exact: true });
+        const loadingIndicator =
+          setting === 'lecture-slots'
+            ? table.locator('[aria-busy="true"]').and(table.getByRole('table'))
+            : progressBar;
+        await expect(loadingIndicator).toBeVisible();
+        if (setting === 'lecture-slots') {
+          await expect(progressBar).toHaveCount(0);
+          await expect(table.getByRole('progressbar')).toHaveCount(0);
+        }
         await expect(table.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
         fail = false;
         await table.getByRole('button', { name: 'Retry', exact: true }).click();
-        await expect(page.getByRole('progressbar', { name: loading, exact: true })).toBeVisible();
+        await expect(loadingIndicator).toBeVisible();
         await expect(table.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
-        await expect(page.getByRole('progressbar', { name: loading, exact: true })).toHaveCount(0);
+        await expect(loadingIndicator).toHaveCount(0);
         const other = title === 'Weekly Lectures' ? 'Lecture Slots' : 'Weekly Lectures';
         await page.getByRole('tab', { name: other, exact: true }).click();
         await expect(page.getByRole('tab', { name: other, exact: true })).toHaveAttribute(
@@ -82,8 +91,8 @@ test.describe(
           })
         ).toBeVisible();
         await page.getByRole('tab', { name: title, exact: true }).click();
-        await expect(page.getByRole('progressbar', { name: loading, exact: true })).toBeVisible();
-        await expect(page.getByRole('progressbar', { name: loading, exact: true })).toHaveCount(0);
+        await expect(loadingIndicator).toBeVisible();
+        await expect(loadingIndicator).toHaveCount(0);
         await page.screenshot({
           path: `.artifacts/timetable-settings-feedback/${setting}.png`,
           fullPage: true,

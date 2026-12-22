@@ -5,6 +5,7 @@ import { vi, it, expect, describe, afterEach, beforeEach } from 'vitest';
 
 import { api } from '../service';
 import LoadSession from './load-session';
+import { resetSessionRecovery, SESSION_EXPIRED_LOGIN } from './session-recovery';
 import { clearCachedAuthSession } from '../session-cache';
 import { openLibraryApi } from '../library/LibraryDataSearch';
 import globalStateReducer, { setCurrentYear } from '../globalState/globalSlice';
@@ -120,6 +121,8 @@ const successfulResponse = (input: RequestInfo | URL) =>
   jsonResponse(requestStage(input) === 'context' ? schoolContext : effectivePermissions);
 
 beforeEach(() => {
+    resetSessionRecovery();
+    window.sessionStorage.clear();
   auth.session = staffSession();
   auth.status = 'authenticated';
   auth.segments = ['(auth-route)', 'dashboard'];
@@ -129,6 +132,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    resetSessionRecovery();
   cleanup();
   clearCachedAuthSession();
   vi.unstubAllGlobals();
@@ -198,7 +202,7 @@ describe('private session validity', () => {
       store.dispatch(setCurrentYear({ id: 'private-year' }));
       const { redraw } = renderSession(store);
       await waitFor(() => expect(auth.signOut).toHaveBeenCalledOnce());
-      expect(auth.signOut).toHaveBeenCalledWith({ callbackUrl: '/login' });
+      expect(auth.signOut).toHaveBeenCalledWith({ callbackUrl: SESSION_EXPIRED_LOGIN });
       expect(store.getState().auth).toMatchObject({
         user: null,
         isAuthenticated: false,
@@ -312,8 +316,8 @@ describe('session initialization recovery', () => {
   );
 
   it.each([
-    ['context', 401, undefined, '/login'],
-    ['permissions', 401, undefined, '/login'],
+    ['context', 401, undefined, SESSION_EXPIRED_LOGIN],
+    ['permissions', 401, undefined, SESSION_EXPIRED_LOGIN],
     ['context', 403, 'TENANT_INACTIVE', '/login?reason=tenant-inactive'],
     ['permissions', 403, 'TENANT_INACTIVE', '/login?reason=tenant-inactive'],
   ])(

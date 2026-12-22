@@ -5,6 +5,7 @@ import { useDispatch } from 'react-redux';
 import { setDriverNextEnabled } from 'src/utils/driverBtnConfig';
 import { findCurrentAcademicYear } from 'src/utils/academic-year';
 import { academicYearResolved } from 'src/redux/globalState/globalSlice';
+import { isSessionRecoveryInProgress, takeAcademicRecoveryContext } from 'src/redux/auth/session-recovery';
 
 import type { GlobalAcademicSearchOption } from './types';
 import type { useAcademicOptions } from './use-academic-options';
@@ -17,6 +18,8 @@ type Props = ReturnType<typeof useAcademicOptions> & {
 
 export function useAcademicDefault({
   accessToken,
+  recoveryOwner,
+  scopeResolved,
   years,
   isLoading,
   isStudentModule,
@@ -32,6 +35,23 @@ export function useAcademicDefault({
 
   useEffect(() => {
     if (!accessToken || isLoading) return;
+
+    if (
+      !isSessionRecoveryInProgress() && scopeResolved && recoveryOwner?.sub && window.location.pathname === '/academic/courseSubjects' &&
+      years?.items && options.length
+    ) {
+      const recovery = takeAcademicRecoveryContext(recoveryOwner);
+      const matchingOption = recovery && options.find((option) =>
+        option.academicYear.id === recovery.yearId &&
+        option.board?.id === recovery.boardId && option.medium?.id === recovery.mediumId
+      );
+      if (matchingOption) {
+        applyAcademicOption(matchingOption);
+        setDriverNextEnabled(true);
+        autoSelectedAccessTokenRef.current = accessToken;
+        return;
+      }
+    }
 
     if (isAttendance && !currentYearId && yearOptions.length) {
       const current = findCurrentAcademicYear(yearOptions.map((item) => item.academicYear));
@@ -66,6 +86,8 @@ export function useAcademicDefault({
     if (isStudentModule && !currentYearId) dispatch(academicYearResolved());
   }, [
     accessToken,
+    recoveryOwner,
+    scopeResolved,
     applyAcademicOption,
     currentRouteSelectionIsScoped,
     dispatch,

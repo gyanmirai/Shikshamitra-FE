@@ -611,7 +611,7 @@ export function AssignmentPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
                       effectiveFrom: val?.format('YYYY-MM-DD') || '',
                     }));
                   }}
-                  format="DD/MM/YYYY"
+            format="DD-MM-YYYY"
                   slotProps={{
                     textField: {
                       id: fromId,
@@ -643,7 +643,7 @@ export function AssignmentPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
                       effectiveTo: val?.format('YYYY-MM-DD') || '',
                     }));
                   }}
-                  format="DD/MM/YYYY"
+            format="DD-MM-YYYY"
                   slotProps={{
                     textField: {
                       id: toId,

@@ -114,6 +114,7 @@ const HrEmployee = () => {
     [router]
   );
   const [editData, setEditData] = useState<any>(null);
+  const [recentlyUpdatedStaff, setRecentlyUpdatedStaff] = useState<string>();
   const requestedEditId = open ? searchParams.editEmployee || '' : '';
   const canOpenAdd = hasGrantedPermission(permissions, `${hrPermissions.employee.list}.Add`);
   const canOpenEdit = hasGrantedPermission(permissions, `${hrPermissions.employee.list}.Edit`);
@@ -239,6 +240,11 @@ const HrEmployee = () => {
     if (employeeParams.reportingManagerStatus) deleteParam('reportingManagerStatus');
   };
   const exportTable = useHrTableExport('employee-table', processedEmployeeParams);
+  useEffect(() => {
+    if (!recentlyUpdatedStaff || isFetching) return undefined;
+    const timeout = setTimeout(() => setRecentlyUpdatedStaff(undefined), 8000);
+    return () => clearTimeout(timeout);
+  }, [recentlyUpdatedStaff, isFetching]);
   const handleClose = useCallback(
     (_e?: any, isSubmit?: boolean) => {
       if (staffFormBusy) return;
@@ -582,16 +588,17 @@ const HrEmployee = () => {
             hideRedundantLink
             links={[{ name: 'Staff Directory' }]}
             action={canOpenAdd ? (
-              <Button
-                data-testid="hr-employee-add-button"
-                aria-label="Add Staff"
-                variant="contained"
-                size="small"
-                startIcon={<Add />}
-                onClick={() => setOpen(true)}
-              >
-                Staff
-              </Button>
+              <CustomTooltip title="Add Staff">
+                <Button
+                  data-testid="hr-employee-add-button"
+                  variant="contained"
+                  size="small"
+                  startIcon={<Add />}
+                  onClick={() => setOpen(true)}
+                >
+                  Add Staff
+                </Button>
+              </CustomTooltip>
             ) : undefined}
             description="Find staff by organization, group or status and open a profile to view details."
           />
@@ -694,8 +701,8 @@ const HrEmployee = () => {
             noDataText="No staff in the directory yet."
             emptyAction={
               canOpenAdd && (
-                <Button size="small" variant="outlined" onClick={() => setOpen(true)}>
-                  Add staff
+                <Button size="small" variant="outlined" startIcon={<Add />} onClick={() => setOpen(true)}>
+                  Add Staff
                 </Button>
               )
             }
@@ -720,6 +727,11 @@ const HrEmployee = () => {
             page={employeeParams.page - 1}
             rowsPerPage={employeeParams.pageSize}
             data={tableData || []}
+            rowProps={(row) =>
+              row.id === recentlyUpdatedStaff && recentlyUpdatedStaff
+                ? { sx: { bgcolor: 'action.selected' } }
+                : {}
+            }
             defaultSearchTerm={employeeParams.search}
             searchFieldProps={
               employeeParams.search &&
@@ -756,6 +768,7 @@ const HrEmployee = () => {
               employeeName={editData?.fullName}
               status={editData?.status}
               joiningDate={editData?.doj}
+              onStatusUpdated={() => setRecentlyUpdatedStaff(editData?.id)}
             />
           </CustomDialog>
         </>

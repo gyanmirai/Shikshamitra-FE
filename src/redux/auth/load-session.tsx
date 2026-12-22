@@ -11,10 +11,12 @@ import { api } from '../service';
 import { yearApi } from '../year/yearApi';
 import { boardApi } from '../board/boardApi';
 import { userScopeApi } from '../userScope/userScopeApi';
-import { discardSessionDraftForOtherOwner } from '../session-draft-recovery';
+import { discardSessionDraftForOtherOwner, SESSION_EXPIRY_EVENT } from '../session-draft-recovery';
 import { openLibraryApi } from '../library/LibraryDataSearch';
 import { loadUser, clearUser, getEmployee } from './authSlice';
 import { primeTenantSession, clearCachedAuthSession } from '../session-cache';
+import { beginSessionRecovery, SESSION_EXPIRED_LOGIN, isSessionRecoveryInProgress } from './session-recovery';
+import type { RecoveryAcademicContext } from './session-recovery';
 import { setCurrentYear, setCurrentBoard, setCurrentMedium } from '../globalState/globalSlice';
 
 import type { RootState, AppDispatch } from '../store';
@@ -41,11 +43,15 @@ export default function LoadSession() {
   const isPayrollEntry =
     `/${segments.filter((segment) => !segment.startsWith('(')).join('/')}` === hrPaths.payroll.runPayroll;
   const initializationVersion = useSelector((state: RootState) => state.auth.initializationVersion);
+  const academicContext = useSelector((state: RootState) => state.globalState as RecoveryAcademicContext);
+  const previousAcademicContext = useRef(academicContext);
+  previousAcademicContext.current = academicContext;
   const loadedIdentity = useRef<string | null>(null);
   const loadedVersion = useRef<number | null>(null);
   const invalidatedToken = useRef<string | null>(null);
   const previousToken = useRef<string | undefined>(undefined);
   const awaitingInitialSession = useRef(status === 'loading');
+  const previousOwner = useRef<ApplicationSession['profile']>(undefined);
   const userId = session?.profile?.sub;
   const tenantId = session?.profile?.tenantid;
   const accessToken = session?.accessToken;
@@ -70,6 +76,7 @@ export default function LoadSession() {
     const identity = userId ? `${userId}:${tenantId ?? 'host'}` : null;
     const usable = status === 'authenticated' && Boolean(userId && accessToken) && !sessionError;
     if (usable && userId) discardSessionDraftForOtherOwner(`${tenantId}:${userId}`);
+    if (usable) previousOwner.current = currentSession?.profile;
     let active = true;
     let contextRequest: ReturnType<ReturnType<typeof loadUser>> | undefined;
     let employeeRequest: ReturnType<ReturnType<typeof getEmployee>> | undefined;
@@ -93,9 +100,18 @@ export default function LoadSession() {
       const key = accessToken || 'missing-access-token';
       if (invalidatedToken.current === key) return;
       invalidatedToken.current = key;
+      if (!inactiveTenant && !beginSessionRecovery(
+        currentSession?.profile?.sub ? currentSession.profile : previousOwner.current,
+        previousAcademicContext.current
+      )) return;
+      const retainedDraft = !inactiveTenant &&
+        !window.dispatchEvent(new Event(SESSION_EXPIRY_EVENT, { cancelable: true }));
       clearCachedAuthSession();
       setWebPushOwner(null).catch(() => undefined).finally(() =>
-        signOut({ callbackUrl: inactiveTenant ? '/login?reason=tenant-inactive' : '/login' })
+        signOut({
+          callbackUrl: inactiveTenant ? '/login?reason=tenant-inactive' : SESSION_EXPIRED_LOGIN,
+          ...(retainedDraft ? { redirect: false } : {}),
+        })
       );
     };
     const handleFailure = (failure: unknown) => {
@@ -106,8 +122,8 @@ export default function LoadSession() {
       };
       const inactiveTenant = failureStatus === 403 && errorCode === 'TENANT_INACTIVE';
       if (failureStatus === 401 || inactiveTenant) {
-        clear();
         expire(inactiveTenant);
+        clear();
       }
       // Other bootstrap failures stay fail-closed in Redux, with an explicit retry in route guards.
     };
@@ -122,10 +138,10 @@ export default function LoadSession() {
       previousToken.current = accessToken;
     }
     if (status === 'unauthenticated' || (status === 'authenticated' && !usable)) {
-      clear();
       if (status === 'authenticated' && !isPublicRoute) expire();
       else invalidatedToken.current = null;
-    } else if (usable && identity && !isPublicRoute) {
+      clear();
+    } else if (usable && identity && !isPublicRoute && !isSessionRecoveryInProgress()) {
       if (loadedIdentity.current !== identity || loadedVersion.current !== initializationVersion) {
         clear();
         if (freshProviderSession && currentSession) primeTenantSession(currentSession);

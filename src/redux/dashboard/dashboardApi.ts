@@ -83,6 +83,7 @@ export const dashboardApi = api.injectEndpoints({
       query: (query) => ({
         url: '/dashboard/summary',
         params: buildDashboardSummaryQueryParams(query),
+        timeout: 45_000,
       }),
       providesTags: [dashboardType.summary],
     }),

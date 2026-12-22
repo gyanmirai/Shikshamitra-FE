@@ -17,11 +17,14 @@ type AcademicArchiveDialogProps = Pick<
 export function AcademicArchiveDialog({
   loading = false,
   onConfirm,
+  titleInfo,
   ...dialogProps
 }: AcademicArchiveDialogProps) {
   return (
     <ConfirmDialog
       {...dialogProps}
+      titleInfo={titleInfo}
+      sx={titleInfo ? { '& .MuiDialogTitle-root': { py: 1 } } : undefined}
       icon="warning"
       disableBackdropClick
       action={

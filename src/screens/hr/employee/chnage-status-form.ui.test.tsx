@@ -1,5 +1,6 @@
 import type React from 'react';
 
+import dayjs from 'dayjs';
 import userEvent from '@testing-library/user-event';
 import { hrPermissions } from 'src/constants/hr-menus';
 import { screen, waitFor } from '@testing-library/react';
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   updateStatus: vi.fn(),
   getEmployeeStatusDeactivationCheck: vi.fn(),
   toastError: vi.fn(),
+  toastSuccess: vi.fn(),
   readiness: {
     currentData: { canActivate: true, blockerCodes: [] },
     isFetching: false,
@@ -34,7 +36,9 @@ vi.mock('src/redux/hr/compensation-revision-api', () => ({
 }));
 
 vi.mock('@mui/x-date-pickers/DatePicker', () => ({
-  DatePicker: ({ label }: { label: string }) => <input aria-label={label} readOnly />,
+  DatePicker: ({ label, value, format }: any) => (
+    <input aria-label={label} value={value?.format(format) ?? ''} readOnly />
+  ),
 }));
 
 vi.mock('src/components/iconify', () => ({
@@ -52,7 +56,7 @@ vi.mock('src/components/customDialog', () => ({
 vi.mock('src/components/toast', () => ({
   shikshaMitraToast: {
     error: mocks.toastError,
-    success: vi.fn(),
+    success: mocks.toastSuccess,
   },
 }));
 
@@ -97,6 +101,30 @@ describe('ChangeStatusForm manager deactivation warning', () => {
       isFetching: false,
       isError: false,
     });
+  });
+
+  it('defaults to today in the directory date format and confirms the updated status', async () => {
+    const user = userEvent.setup();
+    mocks.getEmployeeStatusDeactivationCheck.mockReturnValue({
+      data: { canDeactivate: true, activeDirectReportCount: 0 },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    });
+    renderForm(EmployeeStatusType.Inactive);
+    expect(screen.getByLabelText('Effective Date')).toHaveValue(dayjs().format('DD-MM-YYYY'));
+
+    await user.click(screen.getByRole('combobox', { name: 'Select Status' }));
+    await user.click(screen.getByRole('option', { name: /^Active/ }));
+    expect(screen.queryByLabelText('Effective Date')).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('hr-employee-status-update-button'));
+
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Status updated to Active for Manager One.' })
+    ));
+    expect(mocks.updateStatus).toHaveBeenCalledWith(expect.objectContaining({
+      body: expect.objectContaining({ employeeStatusType: EmployeeStatusType.Active, effectiveDate: null })
+    }));
   });
 
   it('lists every server blocker and prevents activation until a successful recheck', async () => {

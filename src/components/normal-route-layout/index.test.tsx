@@ -3,6 +3,8 @@ import type { HostSessionContext } from 'src/redux/host-tenants/types';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import authReducer from 'src/redux/auth/authSlice';
+import { beginSessionRecovery, resetSessionRecovery, navigateAfterSessionRecovery } from 'src/redux/auth/session-recovery';
+import { retainSessionDraft, discardSessionDraftForOtherOwner } from 'src/redux/session-draft-recovery';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 
@@ -12,6 +14,10 @@ const replace = vi.fn();
 const useSession = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
 vi.mock('next-auth/react', () => ({ useSession: () => useSession(), signOut: vi.fn() }));
+vi.mock('src/redux/auth/session-recovery', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('src/redux/auth/session-recovery')>()),
+  navigateAfterSessionRecovery: vi.fn(),
+}));
 vi.mock('../loading-screen', () => ({ SplashScreen: () => <div>Loading</div> }));
 const host: HostSessionContext = {
   accountMode: 'host',
@@ -48,6 +54,10 @@ describe('verified login landing', () => {
   beforeEach(() => {
     replace.mockReset();
     useSession.mockReset();
+    vi.mocked(navigateAfterSessionRecovery).mockReset();
+    resetSessionRecovery();
+    discardSessionDraftForOtherOwner('test-cleanup');
+    window.sessionStorage.clear();
     window.history.replaceState(null, '', '/login');
     useSession.mockReturnValue({
       status: 'authenticated',
@@ -62,6 +72,31 @@ describe('verified login landing', () => {
   it('keeps the school dashboard landing', () => {
     renderLogin({ ...host, accountMode: 'tenant', tenantId: 'school-id', setupCompleted: true });
     expect(replace).toHaveBeenCalledWith('/dashboard');
+  });
+  it('loads a fresh document at the same account’s recovered destination', () => {
+    window.history.replaceState(null, '', '/academic/courseSubjects');
+    beginSessionRecovery({ sub: 'user-1' });
+    resetSessionRecovery();
+    window.history.replaceState(null, '', '/login?reason=session-expired');
+    renderLogin({ ...host, accountMode: 'tenant', tenantId: 'school-id', setupCompleted: true });
+    expect(navigateAfterSessionRecovery).toHaveBeenCalledWith('/academic/courseSubjects');
+    expect(replace).not.toHaveBeenCalled();
+  });
+  it('keeps the document alive when the recovered chapter has in-memory attachments', () => {
+    const profile = { sub: 'user-1', tenantid: 'school-id' };
+    useSession.mockReturnValue({ status: 'authenticated', data: { profile, accessToken: 'token' } });
+    window.history.replaceState(null, '', '/academic/courseSubjects');
+    beginSessionRecovery(profile);
+    retainSessionDraft('school-id:user-1', 'chapter', { documents: [new File(['draft'], 'draft.pdf')] });
+    resetSessionRecovery();
+    window.history.replaceState(null, '', '/login?reason=session-expired');
+    renderLogin(
+      { ...host, accountMode: 'tenant', tenantId: 'school-id', setupCompleted: true },
+      'user-1',
+      { user: profile }
+    );
+    expect(replace).toHaveBeenCalledWith('/academic/courseSubjects');
+    expect(navigateAfterSessionRecovery).not.toHaveBeenCalled();
   });
   it('reopens notifications after the school identity is verified', () => {
     window.history.replaceState(null, '', '/login?openNotifications=1&returnTo=https://example.test');

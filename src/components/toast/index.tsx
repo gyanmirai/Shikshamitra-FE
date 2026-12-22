@@ -2,6 +2,7 @@ import type { SystemStyleObject } from '@mui/system';
 import type { Theme, AlertProps } from '@mui/material';
 
 import { toast } from 'sonner';
+import { isSessionRecoveryInProgress } from 'src/redux/auth/session-recovery';
 import Alert from '@mui/material/Alert';
 import AlertTitle from '@mui/material/AlertTitle';
 import { safeHrText } from 'src/screens/hr/recovery/hr-failure';
@@ -121,6 +122,7 @@ function showToast(
     compact: requestedCompact,
   }: ToastOptions<React.ReactNode | ((id: ToastId) => React.ReactNode)>
 ) {
+  if (severity === 'error' && isSessionRecoveryInProgress()) return 'session-recovery';
   if (severity === 'error' && isHrRecoveryVisible()) return 'hr-recovery-dialog';
   if (
     severity === 'error' &&

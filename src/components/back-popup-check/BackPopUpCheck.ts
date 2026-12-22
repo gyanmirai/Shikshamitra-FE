@@ -15,6 +15,9 @@ export const BackPopUpChecked = ({
 
   useEffect(() => {
     dispatch(setIsChanges(!isEqualValue));
+    return () => {
+      if (!isEqualValue) dispatch(setIsChanges(false));
+    };
   }, [dispatch, isEqualValue]);
   return children;
 };

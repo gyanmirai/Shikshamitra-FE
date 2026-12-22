@@ -163,7 +163,7 @@ function ReviewSection({
             minDate={minDate}
             maxDate={maxDate}
             disabled={saving || isFetching}
-            format="DD/MM/YYYY"
+            format="DD-MM-YYYY"
             onChange={setSampleDate}
             slotProps={{
               textField: {

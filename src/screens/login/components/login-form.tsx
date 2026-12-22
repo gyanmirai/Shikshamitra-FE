@@ -4,6 +4,7 @@ import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
 import { Iconify } from 'src/components/iconify';
 import { RouterLink } from 'src/routes/components';
+import { SESSION_EXPIRED_MESSAGE } from 'src/redux/auth/session-recovery';
 
 import { AuthCard } from './auth-card';
 import { LoginHelp } from './login-help';
@@ -18,7 +19,7 @@ type Props = {
 };
 
 export function LoginForm({ form, onPasswordFocusChange }: Props) {
-  const { formik, tenantInactive, errorMessage, handleSchoolCodeChange } = form;
+  const { formik, tenantInactive, sessionExpired, errorMessage, handleSchoolCodeChange } = form;
 
   return (
     <Box sx={{ width: 1, maxWidth: 440, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
@@ -53,6 +54,7 @@ export function LoginForm({ form, onPasswordFocusChange }: Props) {
                 This school is inactive. Contact the platform administrator.
               </Alert>
             )}
+            {sessionExpired && !tenantInactive && <Alert severity="warning">{SESSION_EXPIRED_MESSAGE}</Alert>}
             {errorMessage && <Alert severity="error">{errorMessage}</Alert>}
             <LoginCredentials formik={formik} handleSchoolCodeChange={handleSchoolCodeChange} />
             <Link

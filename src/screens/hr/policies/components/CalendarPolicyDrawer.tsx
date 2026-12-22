@@ -194,7 +194,7 @@ export function CalendarPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext })
                   effectiveFrom: val?.format('YYYY-MM-DD') || '',
                 }))
               }
-              format="DD/MM/YYYY"
+            format="DD-MM-YYYY"
               slotProps={{
                 textField: {
                   size: 'small',
@@ -218,7 +218,7 @@ export function CalendarPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext })
                   effectiveTo: val?.format('YYYY-MM-DD') || '',
                 }))
               }
-              format="DD/MM/YYYY"
+            format="DD-MM-YYYY"
               slotProps={{
                 textField: {
                   size: 'small',

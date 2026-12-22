@@ -17,6 +17,10 @@ Saving guide progress records navigation and deferred choices; configuration is 
 
 Staff search the paged student roster by name, then use the row's **+** action to compose a remark or **eye** to review its history. A remark records incident date, category, title, and description. **Save draft** stores it for staff only; **Post remark** publishes it immediately to linked parent/guardian and student accounts. Staff do not choose a recipient or subject. A saved draft can be posted directly from history. The API enforces employee view, draft, publish, edit, withdraw, and category capabilities. The author may edit before family action; after acknowledgement or reply, staff withdraw and repost so the history remains traceable. Category edits archive used categories instead of deleting them.
 
+## Syllabus chapter editing
+
+When leaving a changed chapter form, Keep editing preserves the entries and Discard changes closes the form. If the session expires, signing in with the same account can restore changes for the original academic year and medium in the same browser tab. Local attachments need to be attached again.
+
 ## Use the Insights dashboard
 
 Select the academic year, board and medium with the shared global selector, then open Academic Dashboard.

@@ -30,6 +30,9 @@ export const createChangeStatusValidationSchema = (joiningDate?: string) => Yup.
     is: (statusValue: { value: EmployeeStatusType } | null) =>
       statusValue?.value !== EmployeeStatusType.Active,
     then: (schema) => schema.required('Effective date is required')
+      .test('valid-date', 'Enter a valid effective date', (value) =>
+        dayjs.isDayjs(value) && value.isValid()
+      )
       .test(
         'non-future-effective-date',
         'Effective date must be today or earlier',
@@ -54,3 +57,15 @@ export const createChangeStatusValidationSchema = (joiningDate?: string) => Yup.
 });
 
 export const changeStatusValidationSchema = createChangeStatusValidationSchema();
+
+export function activationBlockerMessage(code: string) {
+  if (code === 'ESI_POLICY_REQUIRED')
+    return 'Choose an ESIC policy or external management in this staff member’s salary setup.';
+  if (code === 'PAYROLL_SETUP_REQUIRED')
+    return 'Salary structure is not configured for the required activation month. Complete salary setup, including PF membership review.';
+  if (/^ESI_[A-Z0-9_]+$/.test(code))
+    return `ESIC setup needs attention: ${code.slice(4).replaceAll('_', ' ').toLowerCase()}. Review statutory registration and salary setup.`;
+  if (/^PF_[A-Z0-9_]+$/.test(code))
+    return `PF enrollment needs attention: ${code.slice(3).replaceAll('_', ' ').toLowerCase()}. Review PF membership in salary setup.`;
+  return 'A configured activation requirement needs review. Review salary and statutory setup or contact your HR administrator.';
+}

@@ -43,16 +43,16 @@ const FormFooter: React.FC<IFormFooterProps> = ({
         Cancel
       </Button>
       <Button
-        aria-label={isEdit ? 'Submit lecture slot changes' : 'Submit lecture slots'}
+        aria-label={isEdit ? 'Update lecture slots' : 'Submit lecture slots'}
         variant="contained"
         size="small"
         disabled={disabled}
         loading={loading}
         color="inherit"
-        startIcon={<Iconify icon={GlobalIcons.submit} width={18} />}
+        startIcon={<Iconify icon={isEdit ? GlobalIcons.edit : GlobalIcons.submit} width={18} />}
         onClick={onSubmit}
       >
-        Submit
+        {isEdit ? 'Update' : 'Submit'}
       </Button>
     </Box>
   );

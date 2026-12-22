@@ -5,6 +5,7 @@ import { useFormik } from 'formik';
 import { signIn } from 'next-auth/react';
 import { useState, useEffect } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
+import { resetSessionRecovery } from 'src/redux/auth/session-recovery';
 import { AUTH_ERROR_CODE, getLoginErrorMessage } from 'src/constants/auth-errors';
 
 export type LoginValues = { organization: string; email: string; password: string };
@@ -19,6 +20,7 @@ const loginSchema = Yup.object({
 
 export function useLoginForm() {
   const [tenantInactive, setTenantInactive] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [loginSucceeded, setLoginSucceeded] = useState(false);
 
@@ -26,6 +28,7 @@ export function useLoginForm() {
     setTenantInactive(
       new URLSearchParams(window.location.search).get('reason') === 'tenant-inactive'
     );
+    setSessionExpired(new URLSearchParams(window.location.search).get('reason') === 'session-expired');
   }, []);
 
   const formik = useFormik<LoginValues>({
@@ -35,6 +38,7 @@ export function useLoginForm() {
       setTenantInactive(false);
       setErrorMessage('');
       setLoginSucceeded(false);
+      resetSessionRecovery();
       try {
         const res = await signIn('credentials', {
           email: values.email.trim(),
@@ -89,5 +93,5 @@ export function useLoginForm() {
     }
   };
 
-  return { formik, tenantInactive, errorMessage, loginSucceeded, handleSchoolCodeChange };
+  return { formik, tenantInactive, sessionExpired, errorMessage, loginSucceeded, handleSchoolCodeChange };
 }

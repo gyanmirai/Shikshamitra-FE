@@ -5,6 +5,7 @@ import { Provider } from 'react-redux';
 import { it, expect, describe } from 'vitest';
 import { configureStore } from '@reduxjs/toolkit';
 import { renderHook } from '@testing-library/react';
+import { beginSessionRecovery, resetSessionRecovery } from 'src/redux/auth/session-recovery';
 import globalStateReducer, {
   setCurrentYear,
   setCurrentBoard,
@@ -48,6 +49,8 @@ const year = {
 function createAcademicOptions(academicYear = year, academicMedium = medium) {
   return {
     accessToken: undefined,
+    recoveryOwner: undefined,
+    scopeResolved: false,
     years: { items: [academicYear] },
     boardData: { items: [board] },
     isLoading: false,
@@ -111,4 +114,34 @@ describe('academic selection normalization on year-only routes', () => {
     expect(store.getState().globalState.currentYear).toEqual(updatedYear);
     expect(store.getState().globalState.currentMedium).toEqual(updatedMedium);
   });
+});
+
+it('restores a previously selected syllabus medium only from the newly verified options', () => {
+  const owner = { sub: 'user-1', tenantid: 'school-1' };
+  const previousMedium = { ...medium, id: 'medium-2', name: 'Gujarati' };
+  window.history.replaceState({}, '', '/academic/courseSubjects');
+  window.sessionStorage.clear();
+  resetSessionRecovery();
+  beginSessionRecovery(owner, { currentYear: year, currentBoard: board, currentMedium: previousMedium });
+  resetSessionRecovery();
+  const store = configureStore({ reducer: { globalState: globalStateReducer } });
+  const first = createAcademicOptions();
+  const data = {
+    ...first,
+    accessToken: 'token',
+    recoveryOwner: owner,
+    scopeResolved: true,
+    isYearOnly: false,
+    isCommunicationModule: false,
+    options: [...first.options, { ...first.options[0], value: 'year-1-board-1-medium-2', medium: previousMedium }],
+  };
+  const wrapper = ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider>;
+  try {
+    renderHook(useAcademicSelection, { wrapper, initialProps: data });
+    expect(store.getState().globalState.currentMedium).toMatchObject({ id: 'medium-2' });
+  } finally {
+    resetSessionRecovery();
+    window.sessionStorage.clear();
+    window.history.replaceState({}, '', '/');
+  }
 });

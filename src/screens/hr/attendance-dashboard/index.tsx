@@ -142,7 +142,7 @@ function AttendanceDashboardScreen() {
             </Box>
             <DatePicker
               label="Attendance date"
-              format="DD/MM/YYYY"
+            format="DD-MM-YYYY"
               value={dayjs(activeDate)}
               maxDate={dayjs(data?.asOfDate ?? today)}
               onError={(error) => setDateError(Boolean(error))}

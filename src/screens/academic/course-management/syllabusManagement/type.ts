@@ -2,6 +2,7 @@ import type React from 'react';
 import type { Dayjs } from 'dayjs';
 import type { UseBooleanReturn } from 'src/hooks/use-boolean';
 
+import type { ChapterDraft, ChapterDraftContext, ChapterDraftScope } from './chapterDraft';
 import type { ChapterDocument } from './chapterMultipartPayload';
 
 // Interface for document object containing file information
@@ -147,6 +148,10 @@ export interface IAddNewChapterProps {
   classId?: string;
   subjectId?: string;
   existingChapters?: Array<{ chapterNumber: number; id: string }>;
+  draft?: ChapterDraft | null;
+  draftScope?: ChapterDraftScope | null;
+  draftContext?: ChapterDraftContext;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 export interface IChapterTableProps {

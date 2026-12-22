@@ -40,14 +40,23 @@ const ChapterTable = ({
         canAdd,
         canView,
         canDelete,
-        onViewDocuments,
+        onViewDocuments: (row) => onViewDocuments(data.find((item) => item.id === row.id) || row),
         onEdit: (row) => {
-          setEditData(row);
+          setEditData(data.find((item) => item.id === row.id) || row);
           addChapterDialog.onTrue();
         },
         onDelete,
       }),
-    [addChapterDialog, canAdd, canDelete, canView, onDelete, onViewDocuments, setEditData]
+    [
+      addChapterDialog,
+      canAdd,
+      canDelete,
+      canView,
+      data,
+      onDelete,
+      onViewDocuments,
+      setEditData,
+    ]
   );
 
   /**

@@ -104,17 +104,9 @@ const ActiveDaysSlider: React.FC<IActiveDaysSliderProps> = ({
           role="group"
           aria-label="Weekdays"
           sx={{
-            display: 'grid',
-            gridTemplateColumns: {
-              xs: 'repeat(3, minmax(0, 1fr))',
-              sm: 'repeat(6, minmax(0, 1fr))',
-            },
-            gap: '1px',
-            border: 1,
-            borderColor: error ? 'error.main' : 'divider',
-            borderRadius: 1,
-            bgcolor: 'divider',
-            overflow: 'hidden',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 1.25,
           }}
         >
           {dayMarks.map((day) => (
@@ -123,6 +115,7 @@ const ActiveDaysSlider: React.FC<IActiveDaysSliderProps> = ({
               label={day.label}
               selected={selectedDays.includes(day.value)}
               disabled={disabled}
+              error={Boolean(error)}
               onClick={() => handleDayToggle(day.value)}
             />
           ))}

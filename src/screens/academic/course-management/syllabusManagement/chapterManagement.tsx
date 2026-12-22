@@ -3,11 +3,13 @@
 import type { RootState } from 'src/redux/store';
 import type { Standards, Organization } from 'src/types/school';
 
+import { useRouter } from 'next/navigation';
 import { LoadingButton } from '@mui/lab';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
-import { useSelector, useDispatch } from 'react-redux';
+import { useSelector } from 'react-redux';
+import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
@@ -15,8 +17,7 @@ import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { academicPermissions } from 'src/constants/academic-menu';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import React, { useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { Box, Card, Stack, Button, MenuItem, MenuList } from '@mui/material';
 import { useGetSubjectAssignmentsQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/subject-assignment-api';
@@ -26,6 +27,8 @@ import {
 } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/Chapter-management-api';
 
 import { AddNewChapter } from './addChapterForm';
+import { clearChapterDraft, readChapterDraft } from './chapterDraft';
+import type { ChapterDraft } from './chapterDraft';
 import { subjectTempData } from '../subjectsData';
 import ChapterTable from './components/chapterTable';
 import ChapterDocuments from './components/chapterDocuments';
@@ -40,12 +43,15 @@ import {
 import type { IChapter, SubjectOption } from './type';
 
 const Subjects = () => {
+  const router = useRouter();
   const [allClass, setAllClass] = useState<Standards[]>([]);
   const [deleteChapter, { isLoading: isDeleteLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useDeleteChapterMutation,
   });
-  const { permissions } = useSelector((state: RootState) => state.auth);
+  const { permissions, user, sessionContext, isAuthenticated } = useSelector(
+    (state: RootState) => state.auth
+  );
 
   // Permission checks
   const canAdd = hasGrantedPermission(
@@ -66,7 +72,9 @@ const Subjects = () => {
   const [divisionId, setDivisionId] = useState<string>('all');
   const [subjectId, setSubjectId] = useState<string>(''); // plain item.id — used for API
   const [subjectSelectValue, setSubjectSelectValue] = useState<string>(''); // composite key — used for dropdown display
-  const { currentMedium: medium } = useSelector((state: RootState) => state.globalState);
+  const { currentMedium: medium, currentYear } = useSelector(
+    (state: RootState) => state.globalState
+  );
   const [subject, setSubject] = useState<string>('');
   const chapterDialog = useBoolean();
   const viewDocumentDialog = useBoolean();
@@ -80,8 +88,47 @@ const Subjects = () => {
   const [selectedChapter, setSelectedChapter] = useState<IChapter | null>(null);
   const [isEditMode, setIsEditMode] = useState<boolean>(false);
 
-  const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
-  const dispatch = useDispatch();
+  const [dirty, setDirty] = useState(false);
+  const [draft, setDraft] = useState<ChapterDraft | null>(null);
+  const [restoring, setRestoring] = useState(false);
+  const scope = useMemo(() => {
+    const tenantId = sessionContext?.tenantId || user?.tenantid;
+    if (!isAuthenticated || !tenantId || !user?.sub || !medium?.id || !currentYear?.id) return null;
+    return { tenantId, userId: user.sub, mediumId: medium.id, yearId: currentYear.id };
+  }, [
+    isAuthenticated,
+    sessionContext?.tenantId,
+    user?.tenantid,
+    user?.sub,
+    medium?.id,
+    currentYear?.id,
+  ]);
+  const draftContext = useMemo(
+    () => ({
+      classId,
+      divisionId,
+      subjectId,
+      subjectSelectValue,
+      chapterId: selectedChapter?.id || null,
+    }),
+    [classId, divisionId, subjectId, subjectSelectValue, selectedChapter?.id]
+  );
+  const discardDraft = useCallback(() => {
+    if (scope) clearChapterDraft(scope);
+    setDirty(false);
+    setDraft(null);
+  }, [scope]);
+  const navigation = useUnsavedNavigation(addChapterDialog.value && dirty, {
+    title: 'Discard changes?',
+    push: router.push,
+    guardContextChanges: true,
+    onNavigationApproved: () => {
+      discardDraft();
+      addChapterDialog.onFalse();
+      setSelectedChapter(null);
+      setIsEditMode(false);
+    },
+  });
 
   const handleEyeClick = (subjectName: string) => {
     const selectedClassData = subjectData.classes.find(
@@ -126,7 +173,7 @@ const Subjects = () => {
   );
 
   const {
-    data: subjectOptionsData,
+    currentData: subjectOptionsData,
     isLoading: isSubjectOptionsLoading,
     isFetching: isSubjectOptionsFetching,
   } = useQueryAndMutation({
@@ -147,7 +194,7 @@ const Subjects = () => {
   });
 
   const {
-    data: chapterResponse,
+    currentData: chapterResponse,
     isLoading: isChapterLoading,
     isFetching: isChapterFetching,
     refetch: refetchChapters,
@@ -165,16 +212,14 @@ const Subjects = () => {
   });
 
   const handleClose = (_e: unknown, isSubmit?: boolean) => {
-    if (isSubmit || (isChanges && window.confirm('Are u sure to leave this page ?'))) {
+    const close = () => {
+      discardDraft();
       addChapterDialog.onFalse();
       setIsEditMode(false);
       setSelectedChapter(null);
-      dispatch(setIsChanges(false));
-    } else if (!isChanges) {
-      addChapterDialog.onFalse();
-      setIsEditMode(false);
-      setSelectedChapter(null);
-    }
+    };
+    if (isSubmit) close();
+    else navigation.requestNavigation(close);
   };
 
   const handleBulkClose = () => bulkChapterDialog.onFalse();
@@ -183,8 +228,10 @@ const Subjects = () => {
     setSelectedChapter(null);
   };
 
-  const filteredChapters = (subjectId ? chapterResponse || [] : []) as IChapter[];
-
+  const chapterRows = useMemo(
+    () => (subjectId ? chapterResponse || [] : []) as IChapter[],
+    [chapterResponse, subjectId]
+  );
   const divisionOptions = useMemo(
     () => [
       { id: 'all', name: 'All Divisions' },
@@ -193,15 +240,101 @@ const Subjects = () => {
     [allClass, classId]
   );
 
+  const initializedScope = useRef('');
   useEffect(() => {
     const allClasses =
       medium?.educationMediumStages?.flatMap((stage: Organization) => stage.standards || []) || [];
 
     setAllClass(allClasses);
+    if (!allClasses.length) return;
+    const contextKey = JSON.stringify([medium?.id, scope, canAdd]);
+    if (initializedScope.current === contextKey) return;
+    initializedScope.current = contextKey;
+    const saved = scope && canAdd ? readChapterDraft(scope) : null;
+    const matchingClass =
+      saved && allClasses.find((standard: Standards) => standard.id === saved.context.classId);
+    if (saved && matchingClass) {
+      setDraft(saved);
+      setRestoring(true);
+      setClasses(matchingClass.name);
+      setClassId(matchingClass.id);
+      setDivisionId(saved.context.divisionId);
+      setSubjectId(saved.context.subjectId);
+      setSubjectSelectValue(saved.context.subjectSelectValue);
+      return;
+    }
+    setDraft(null);
+    setRestoring(false);
+    setSubjectId('');
+    setSubjectSelectValue('');
+    setSubject('');
     setClasses(allClasses[0]?.name || '');
     setClassId(allClasses[0]?.id || '');
     setDivisionId('all');
-  }, [medium]);
+  }, [medium, scope, canAdd]);
+
+  useEffect(() => {
+    if (
+      !restoring ||
+      !draft ||
+      !subjectOptionsData ||
+      isSubjectOptionsLoading ||
+      isSubjectOptionsFetching ||
+      isChapterLoading ||
+      isChapterFetching ||
+      !chapterResponse
+    )
+      return;
+    if (
+      !buildSyllabusSubjectOptions(
+        (subjectOptionsData.data?.items || []) as SyllabusAssignmentItem[]
+      ).some((option) => option.value === draft.context.subjectSelectValue)
+    ) {
+      discardDraft();
+      setRestoring(false);
+      return;
+    }
+    const resolved = resolveSyllabusSubject(
+      draft.context.subjectSelectValue,
+      (subjectOptionsData.data?.items || []) as SyllabusAssignmentItem[]
+    );
+    if (resolved.subjectId !== subjectId) return;
+    setSubject(resolved.label || '');
+    const chapter = draft.context.chapterId
+      ? chapterRows.find(
+          (row) =>
+            row.id === draft.context.chapterId &&
+            row.standardId === classId &&
+            row.subjectId === subjectId
+        )
+      : null;
+    if (draft.context.chapterId && !chapter) {
+      discardDraft();
+      setRestoring(false);
+      shikshaMitraToast.error({
+        message: 'The chapter for your unsaved changes is no longer available.',
+      });
+      return;
+    }
+    setSelectedChapter(chapter || null);
+    setIsEditMode(Boolean(chapter));
+    addChapterDialog.onTrue();
+    setRestoring(false);
+  }, [
+    restoring,
+    draft,
+    subjectOptionsData,
+    isSubjectOptionsLoading,
+    isSubjectOptionsFetching,
+    isChapterLoading,
+    isChapterFetching,
+    chapterResponse,
+    subjectId,
+    classId,
+    chapterRows,
+    discardDraft,
+    addChapterDialog,
+  ]);
 
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
@@ -251,6 +384,10 @@ const Subjects = () => {
             classId={classId}
             subjectId={subjectId}
             existingChapters={chapterResponse || []}
+            draft={draft}
+            draftScope={scope}
+            draftContext={draftContext}
+            onDirtyChange={setDirty}
           />
         </Card>
       ) : (
@@ -261,19 +398,28 @@ const Subjects = () => {
             <Box
               sx={{
                 display: 'flex',
+                flexWrap: 'wrap',
                 gap: 1,
                 alignItems: 'center',
                 justifyContent: 'space-between',
               }}
             >
-              <Box sx={{ display: 'flex', gap: 1 }}>
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))',
+                  flex: '1 1 600px',
+                  minWidth: 0,
+                  gap: 1,
+                }}
+              >
                 <CustomSelect
                   label="Class"
                   name="class"
                   options={allClass}
                   valueKey="id"
                   labelKey="name"
-                  formControlProps={{ sx: { minWidth: '248px', width: '100%' } }}
+                  formControlProps={{ sx: { minWidth: 0, width: '100%' } }}
                   value={classId}
                   onChange={(value) => {
                     const standard = allClass.find((std) => std.id === value);
@@ -295,7 +441,7 @@ const Subjects = () => {
                   disabled={!classId}
                   value={divisionId || 'all'}
                   onChange={(value) => setDivisionId(value as string)}
-                  formControlProps={{ sx: { minWidth: '200px', width: '100%' } }}
+                  formControlProps={{ sx: { minWidth: 0, width: '100%' } }}
                 />
                 <CustomSelect
                   options={
@@ -348,11 +494,17 @@ const Subjects = () => {
                   valueKey="value"
                   labelKey="label"
                   isLoading={isSubjectOptionsLoading || isSubjectOptionsFetching}
-                  formControlProps={{ sx: { minWidth: '248px', width: '100%' } }}
+                  formControlProps={{ sx: { minWidth: 0, width: '100%' } }}
                 />
               </Box>
               {canAdd && (
-                <Stack direction="row" gap={1} flexWrap="wrap" justifyContent="flex-end">
+                <Stack
+                  direction="row"
+                  gap={1}
+                  flexWrap="wrap"
+                  justifyContent="flex-end"
+                  sx={{ ml: 'auto', maxWidth: 1 }}
+                >
                   <Button
                     size="small"
                     startIcon={<Iconify icon="mdi:cloud-upload-outline" width={18} />}
@@ -394,7 +546,7 @@ const Subjects = () => {
             isLoading={isChapterLoading || isChapterFetching}
             setEditData={setSelectedChapter}
             addChapterDialog={addChapterDialog}
-            data={filteredChapters}
+            data={chapterRows}
             actions={actions}
             handleEyeClick={handleEyeClick}
             onViewDocuments={(chapter) => {
@@ -407,6 +559,7 @@ const Subjects = () => {
         </>
       )}
 
+      {navigation.confirmation}
       <BulkChapterForm
         open={bulkChapterDialog.value}
         onClose={handleBulkClose}

@@ -165,6 +165,7 @@ export function FinalizeEmploymentDetails({
         <Grid size={{ xs: 12, sm: 6 }}>
           <DatePicker
             label="Shift effective from"
+            format="DD-MM-YYYY"
             value={toDatePickerValue(form.shiftEffectiveFrom)}
             minDate={dayjs(shiftsData?.today)}
             onChange={(value) =>

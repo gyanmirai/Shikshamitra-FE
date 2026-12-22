@@ -1,16 +1,14 @@
-import { varAlpha } from 'src/theme/styles';
-import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
-import { Box, ToggleButton } from '@mui/material';
+import { ToggleButton } from '@mui/material';
 
 interface Props {
   label: string;
   selected: boolean;
   disabled?: boolean;
+  error?: boolean;
   onClick: () => void;
 }
 
-export default function ActiveDayButton({ label, selected, disabled, onClick }: Props) {
+export default function ActiveDayButton({ label, selected, disabled, error, onClick }: Props) {
   return (
     <ToggleButton
       value={label}
@@ -20,34 +18,46 @@ export default function ActiveDayButton({ label, selected, disabled, onClick }: 
       aria-pressed={selected}
       aria-label={`${label}: ${selected ? 'active' : 'inactive'}`}
       sx={(theme) => ({
-        minHeight: 44,
-        minWidth: 44,
-        px: 1,
-        borderRadius: 0,
-        fontSize: '0.875rem',
-        fontWeight: selected ? 700 : 500,
-        border: 0,
+        width: 40,
+        height: 40,
+        flexShrink: 0,
+        p: 0,
+        position: 'relative',
+        borderRadius: '50%',
+        fontSize: '0.6875rem',
+        fontWeight: selected ? 700 : 600,
+        border: 1,
+        borderColor: error ? 'error.main' : 'grey.600',
         textTransform: 'none',
-        gap: 0.75,
-        bgcolor: 'background.paper',
+        bgcolor: 'transparent',
         color: 'text.secondary',
+        '&::after': {
+          content: '""',
+          position: 'absolute',
+          inset: -2,
+          borderRadius: '50%',
+        },
         '&.Mui-selected, &.Mui-selected:hover': {
-          bgcolor: 'primary.lighter',
-          color: 'primary.darker',
+          bgcolor: 'background.default',
+          color: 'text.primary',
+          borderWidth: 2,
+          borderColor: error ? 'error.main' : 'text.primary',
           ...theme.applyStyles('dark', {
-            bgcolor: varAlpha(theme.vars.palette.primary.mainChannel, 0.16),
-            color: theme.vars.palette.primary.light,
+            borderColor: error ? 'error.main' : 'grey.300',
           }),
         },
+        '&.Mui-selected.Mui-disabled': {
+          bgcolor: 'action.disabledBackground',
+          color: 'action.disabled',
+          borderColor: 'divider',
+        },
         '&:focus-visible': {
-          outline: `2px solid ${theme.vars.palette.primary.main}`,
-          outlineOffset: -2,
+          outline: '2px solid',
+          outlineColor: 'text.primary',
+          outlineOffset: 2,
         },
       })}
     >
-      <Box component="span" sx={{ width: 16, height: 16, display: 'inline-flex' }}>
-        {selected && <Iconify icon={GlobalIcons.approvedIcon} width={16} aria-hidden />}
-      </Box>
       {label}
     </ToggleButton>
   );

@@ -142,7 +142,7 @@ export function HolidayImpactTab({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
               fromDate: val?.format('YYYY-MM-DD') || '',
             }))
           }
-          format="DD/MM/YYYY"
+            format="DD-MM-YYYY"
           slotProps={{ textField: { size: 'small' } }}
         />
         <DatePicker
@@ -155,7 +155,7 @@ export function HolidayImpactTab({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
               toDate: val?.format('YYYY-MM-DD') || '',
             }))
           }
-          format="DD/MM/YYYY"
+            format="DD-MM-YYYY"
           slotProps={{ textField: { size: 'small' } }}
         />
         <Button

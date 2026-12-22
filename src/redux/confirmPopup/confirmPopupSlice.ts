@@ -17,6 +17,9 @@ const confirmPopup = createSlice({
       state.dialog = action.payload;
     },
   },
+  extraReducers: (builder) => {
+    builder.addCase('auth/clearUser', () => ({ isChanges: false, currentRoute: '', nextRoute: '', dialog: false }));
+  },
 });
 
 export const { setIsChanges, setCurrentRoute, setNextRoute, setDialog } = confirmPopup.actions;

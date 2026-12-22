@@ -1,5 +1,6 @@
 import { vi, it, expect, describe } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
+import { hrPermissions } from 'src/constants/hr-menus';
 
 import HrEmployee from './employee';
 
@@ -8,11 +9,12 @@ const state = vi.hoisted(() => ({
   params: { employee: '' } as Record<string, string>,
   useQuery: vi.fn(),
   table: vi.fn(),
+  permissions: [] as { name: string; isGranted: boolean }[],
 }));
 
 vi.mock('react-redux', () => ({
   useSelector: (select: any) =>
-    select({ auth: { permissions: [] }, confirmPopup: {}, globalState: {} }),
+    select({ auth: { permissions: state.permissions }, confirmPopup: {}, globalState: {} }),
   useDispatch: () => vi.fn(),
 }));
 vi.mock('src/routes/hooks', () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -38,7 +40,7 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
     return { ...state.query, refetch: vi.fn() };
   },
 }));
-vi.mock('src/components/custom-breadcrumbs', () => ({ CustomBreadcrumbs: () => null }));
+vi.mock('src/components/custom-breadcrumbs', () => ({ CustomBreadcrumbs: ({ action }: any) => action ?? null }));
 vi.mock('src/components/custom-select', () => ({ default: () => null }));
 vi.mock('src/components/customDialog', () => ({ default: () => null }));
 vi.mock('src/components/student-popover', () => ({ default: () => null }));
@@ -75,6 +77,18 @@ describe('staff directory loading', () => {
     expect(table().rowsPerPage).toBe(25);
     expect(table().emptyAction).toBeFalsy();
     state.params = { employee: '' };
+  });
+
+  it('keeps the Add Staff action visibly labelled when records already exist', () => {
+    state.query = {
+      currentData: { items: [{ id: '1', fullName: 'Current staff' }], totalCount: 1 },
+      data: undefined,
+      isFetching: false,
+    };
+    state.permissions = [{ name: `${hrPermissions.employee.list}.Add`, isGranted: true }];
+    render(<HrEmployee />);
+    expect(screen.getByRole('button', { name: 'Add Staff' })).toHaveTextContent('Add Staff');
+    state.permissions = [];
   });
 
   it('gives every directory data column a global sort/filter capability and useful categorical options', () => {

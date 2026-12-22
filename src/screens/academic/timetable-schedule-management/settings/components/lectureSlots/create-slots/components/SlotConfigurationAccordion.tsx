@@ -6,6 +6,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import {
   Box,
+  Chip,
   Stack,
   Tooltip,
   Accordion,
@@ -55,6 +56,7 @@ export default function SlotConfigurationAccordion(props: SlotConfigurationAccor
       >
         <AccordionSummary
           id={summaryId}
+          aria-label={title}
           aria-controls={`${summaryId}-content`}
           expandIcon={<ExpandMoreIcon />}
           sx={{
@@ -66,28 +68,41 @@ export default function SlotConfigurationAccordion(props: SlotConfigurationAccor
           <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
             <Box
               sx={{
-                width: 36,
-                height: 36,
+                width: 30,
+                height: 30,
                 display: 'grid',
                 placeItems: 'center',
-                borderRadius: 0.75,
-                bgcolor: 'background.neutral',
-                color: 'text.secondary',
+                borderRadius: '50%',
+                bgcolor: 'primary.lighter',
+                color: 'primary.darker',
+                fontWeight: 700,
+                typography: 'subtitle2',
                 flexShrink: 0,
               }}
             >
-              <Iconify icon={GlobalIcons.clock} width={20} aria-hidden />
+              {configIndex + 1}
             </Box>
-            <Stack spacing={0.5} sx={{ minWidth: 0 }}>
-              <Typography component="h2" variant="subtitle1" fontWeight={600}>
-                {title}
-              </Typography>
-              {!expanded && (
-                <Typography variant="body2" color="text.secondary">
-                  {String(config.totalSlots || 0)} slots ·{' '}
-                  {getActiveDaysLabel(config.weekRange) || 'No active days'}
-                  {times && ` · ${times}`}
+            <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap" sx={{ minWidth: 0 }}>
+              {expanded ? (
+                <Typography component="h2" variant="subtitle2" fontWeight={700}>
+                  {title}
                 </Typography>
+              ) : (
+                <>
+                  <Chip
+                    size="small"
+                    variant="soft"
+                    color="primary"
+                    label={`Total slots: ${String(config.totalSlots || 0)}`}
+                  />
+                  <Chip
+                    size="small"
+                    variant="soft"
+                    color="info"
+                    label={getActiveDaysLabel(config.weekRange) || 'No active days'}
+                  />
+                  {times && <Chip size="small" variant="soft" color="warning" label={times} />}
+                </>
               )}
               {errors.hasError && (
                 <Typography data-slot-error variant="caption" color="error">
