@@ -27,6 +27,8 @@ The route map is frontend integration truth, not backend product truth:
 | Staff Directory           | `/hr/employee`                                                                                          | `HR.Employee.EmployeeList`                                                 |
 | Staff finalization | `/hr/employee/onboarding/{applicationId}/finalize` | Inherits HR/Staff Directory navigation guards; application reads require `HR.Employee.EmployeeOnboarding.View`, and the page requires the existing `.Finalize` action. Salary/statutory write gates remain independent. |
 | I-card                    | `/hr/i-card`                                                                                            | `HR.Employee.ICard.View`                                                   |
+| Events and holidays | `/hr/events-holidays` redirects to `/calendar/view` | Calendar and Calendar View visibility apply at the destination. The calendar API enforces `HR.Calendar.View`. |
+| Staff holidays | `/hr/holiday` redirects to `/hr/calendars` | The bookmark uses the same `HR.Policies.Calendars` guard as Work Calendars. |
 | Document settings         | `/hr/setting`                                                                                           | `HR.Employee.Setting.DocumentTypes`                                        |
 | Payroll overview          | `/hr/payroll`                                                                                           | `HR.PayrollManagement.Overview`                                            |
 | Payroll dashboard | `/hr/payroll/dashboard` | In addition to payroll module visibility, both `HR.Dashboard.View` and `HR.PayrollManagement.Dashboard.View` are required before loading the preview. |
@@ -95,7 +97,6 @@ These routes require source verification before product claims:
 
 | Route                     | Status                                                             |
 | ------------------------- | ------------------------------------------------------------------ |
-| `/hr/events-holidays`     | Page exists, but HR menu visibility may be commented               |
 | `/hr/payroll/setting/tds` | Inactive setup destination with no staff lookup or writes. The register link requires both payslip and report View. |
 | `/hr/training`            | Legacy or unconfirmed ownership                                    |
 | `/hr/performance`         | Prefer professional-management routes unless menu proves otherwise |
