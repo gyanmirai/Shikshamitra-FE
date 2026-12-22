@@ -126,6 +126,7 @@ vi.mock('src/redux/hr/statutory-scheme-api', () => ({
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 
 vi.mock('src/redux/PF/PFApi', () => ({
+  useLazyGetPFQuery: () => [vi.fn()],
   useGetPFQuery: () => ({
     currentData: {
       items: mocks.pfRuleAvailable

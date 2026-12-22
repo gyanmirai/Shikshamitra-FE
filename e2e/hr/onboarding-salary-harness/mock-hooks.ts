@@ -106,14 +106,21 @@ const standardPfRule = {
   employerPercentage: 12,
 };
 const laterPfRule = { ...standardPfRule, id: 'pf-page-two', name: 'Later PF rule', code: 'LATER' };
-export const useGetPFQuery = (args?: { search?: string }) => ({
-  currentData: args?.search
-    ? {
-        items: /later/i.test(args.search) ? [laterPfRule] : [],
-        totalCount: /later/i.test(args.search) ? 1 : 0,
-      }
-    : { items: [standardPfRule], totalCount: 2 },
-});
+const pfPage = ({ search, page = 1 }: { search?: string; page?: number } = {}) => {
+  const matches = [standardPfRule, laterPfRule].filter(
+    (rule) => !search || `${rule.name} ${rule.code}`.toLowerCase().includes(search.toLowerCase())
+  );
+  return {
+    items: matches.slice(page - 1, page),
+    totalCount: matches.length,
+    currentPage: page,
+    totalPages: matches.length,
+  };
+};
+export const useGetPFQuery = () => ({ currentData: pfPage() });
+export const useLazyGetPFQuery = () => [
+  (args: { search?: string; page?: number }) => ({ unwrap: async () => pfPage(args) }),
+];
 export const useGetPFRuleQuery = (id: string) => ({
   currentData:
     id === laterPfRule.id ? laterPfRule : id === standardPfRule.id ? standardPfRule : undefined,

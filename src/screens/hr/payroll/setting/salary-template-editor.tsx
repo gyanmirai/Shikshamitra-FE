@@ -43,6 +43,7 @@ import {
 } from 'src/redux/hr/salary-template-api';
 
 import SalaryTemplateReview from './salary-template-review';
+import { currentPayrollMonth } from './esi-statutory-utils';
 import SalaryTemplateSkeleton from './salary-template-skeleton';
 import SalaryTemplateConfigure from './salary-template-configure';
 import { EarningEsiTreatmentDialog } from './earning-esi-treatment-dialog';
@@ -341,7 +342,7 @@ function SalaryTemplateWorkflow({
   const [addKind, setAddKind] = useState<SalaryTemplateRule['lineKind'] | null>(null);
   const [serverError, setServerError] = useState('');
   const [sampleAmount, setSampleAmount] = useState(50000);
-  const [effectiveMonth, setEffectiveMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [effectiveMonth, setEffectiveMonth] = useState(currentPayrollMonth);
   const [preview, setPreview] = useState<{
     signature: string;
     result: SalaryTemplatePreview;

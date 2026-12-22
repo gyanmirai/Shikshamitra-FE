@@ -59,6 +59,7 @@ export const pfApi = employeeApi.injectEndpoints({
 
 export const {
   useGetPFQuery,
+  useLazyGetPFQuery,
   useGetPFRuleQuery,
   useAddPFMutation,
   useUpdatePFMutation,
