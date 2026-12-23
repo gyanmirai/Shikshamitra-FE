@@ -145,7 +145,6 @@ export default function TransportRequestTable({
         totalCount={page?.totalCount ?? 0}
         maxServerRowsPerPage={100}
         exportScope="loaded"
-        exportLabel="Export page"
         serverSideSearch
         searchFieldProps={{ placeholder: 'Search transport requests' }}
         onServerSearch={(search) =>

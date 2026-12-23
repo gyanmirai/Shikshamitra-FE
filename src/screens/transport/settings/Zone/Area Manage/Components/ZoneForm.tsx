@@ -29,10 +29,11 @@ import type { IZoneArea } from './type';
 type Props = {
   academicYearId: string;
   editData?: IZoneArea;
+  rows: IZoneArea[];
   onClose: () => void;
 };
 
-export default function ZoneAreaForm({ academicYearId, onClose, editData }: Props) {
+export default function ZoneAreaForm({ academicYearId, onClose, editData, rows }: Props) {
   const fieldId = useId();
   const router = useRouter();
   const saving = useRef(false);
@@ -41,7 +42,7 @@ export default function ZoneAreaForm({ academicYearId, onClose, editData }: Prop
 
   const form = useFormik({
     initialValues: getZoneAreaInitialValues(editData ?? null),
-    validationSchema: zoneValidationSchema,
+    validationSchema: zoneValidationSchema(rows, editData?.id),
     onSubmit: async (values, helpers) => {
       if (saving.current) return;
       saving.current = true;
@@ -109,19 +110,7 @@ export default function ZoneAreaForm({ academicYearId, onClose, editData }: Prop
                 name="zoneName"
                 size="small"
                 value={form.values.zoneName}
-                onChange={(event) => {
-                  const name = event.target.value
-                    .replace(/[^a-zA-Z0-9\s]/g, '')
-                    .replace(/\s+/g, ' ')
-                    .replace(/^\d+/, '')
-                    .trimStart()
-                    .split(' ')
-                    .map((word) =>
-                      word ? word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() : ''
-                    )
-                    .join(' ');
-                  form.setFieldValue('zoneName', name);
-                }}
+                onChange={form.handleChange}
                 onBlur={form.handleBlur}
                 disabled={form.isSubmitting}
                 error={Boolean(nameError)}

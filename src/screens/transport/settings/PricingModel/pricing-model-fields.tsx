@@ -7,7 +7,6 @@ import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import ShakingTextField from 'src/components/shaking-text-field';
-import NumericFormatCustom from 'src/components/custom-numeric-format';
 import {
   Box,
   Stack,
@@ -19,16 +18,13 @@ import {
   FormControl,
   FormHelperText,
   FormControlLabel,
+  TextField,
 } from '@mui/material';
 
-import {
-  maxPrice,
-  modelChoices,
-  feePeriodOptions,
-  type PricingFormValues,
-} from './pricing-model-form';
+import { modelChoices, feePeriodOptions, type PricingFormValues } from './pricing-model-form';
 
 type Props = { form: FormikProps<PricingFormValues>; disabled: boolean };
+const horizontalLayout = '@container (min-width: 640px)';
 
 function fieldError(form: Props['form'], name: keyof PricingFormValues) {
   const error = form.errors[name];
@@ -61,7 +57,12 @@ export function PricingModelChoices({ form, disabled }: Props) {
           onBlur={form.handleBlur}
           onChange={form.handleChange}
           sx={{
-            gap: 1,
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1fr)',
+            gap: 1.5,
+            [horizontalLayout]: {
+              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            },
           }}
         >
           {modelChoices.map(({ value, label, description, icon }) => {
@@ -83,21 +84,31 @@ export function PricingModelChoices({ form, disabled }: Props) {
                     component="span"
                     direction="row"
                     spacing={1}
+                    useFlexGap
                     alignItems="center"
-                    sx={{ minWidth: 0, flex: 1 }}
+                    sx={{
+                      minWidth: 0,
+                      flex: 1,
+                      [horizontalLayout]: {
+                        flexDirection: 'column',
+                        alignItems: 'flex-start',
+                      },
+                    }}
                   >
                     <Box
                       component="span"
-                      sx={{
+                      sx={(theme) => ({
                         display: 'grid',
                         placeItems: 'center',
                         flexShrink: 0,
                         width: 36,
                         height: 36,
                         borderRadius: 0.75,
-                        bgcolor: 'background.neutral',
-                        color: 'text.secondary',
-                      }}
+                        bgcolor: selected
+                          ? alpha(theme.palette.primary.main, 0.16)
+                          : 'background.neutral',
+                        color: selected ? 'primary.main' : 'text.secondary',
+                      })}
                     >
                       <Iconify icon={icon} width={20} aria-hidden />
                     </Box>
@@ -119,6 +130,8 @@ export function PricingModelChoices({ form, disabled }: Props) {
                 sx={(theme) => ({
                   m: 0,
                   p: 1,
+                  minWidth: 0,
+                  position: 'relative',
                   alignItems: 'center',
                   gap: 0.5,
                   border: 1,
@@ -132,6 +145,15 @@ export function PricingModelChoices({ form, disabled }: Props) {
                     outline: '2px solid',
                     outlineColor: 'primary.main',
                     outlineOffset: 2,
+                  },
+                  [horizontalLayout]: {
+                    p: 1.5,
+                    alignItems: 'stretch',
+                    '& .MuiRadio-root': {
+                      position: 'absolute',
+                      top: 4,
+                      right: 4,
+                    },
                   },
                 })}
               />
@@ -207,21 +229,15 @@ export function PriceField({ form, disabled }: Props) {
   const error = fieldError(form, name);
   return (
     <ShakingTextField error={Boolean(error)}>
-      <NumericFormatCustom
+      <TextField
         fullWidth
         required
         size="small"
         name={name}
         label={name === 'amount' ? 'Fixed Amount (₹)' : 'Rate per km (₹)'}
-        prefix=""
         value={form.values[name]}
-        valueIsNumericString
-        roundToWholeRupees={false}
-        onValueChange={({ value }, { source }) => {
-          if (source === 'event') form.setFieldValue(name, value);
-        }}
-        decimalScale={2}
-        isAllowed={({ floatValue }) => floatValue === undefined || floatValue <= maxPrice}
+        onChange={form.handleChange}
+        slotProps={{ htmlInput: { inputMode: 'decimal' } }}
         onBlur={form.handleBlur}
         error={Boolean(error)}
         helperText={error}

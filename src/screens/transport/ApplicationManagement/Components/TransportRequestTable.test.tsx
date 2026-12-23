@@ -18,8 +18,16 @@ vi.mock('src/redux/transport/vehicle-management/member-manage-api', () => ({
   useGetTransportApplicationsQuery: vi.fn(),
 }));
 vi.mock('src/components/customizabaleTable', () => ({
-  default: ({ filters, onClearCriteria }: ICustomizableTableProps) => (
+  default: ({
+    filters,
+    onClearCriteria,
+    exportLabel = 'Export',
+    exportScope,
+  }: ICustomizableTableProps) => (
     <>
+      <button type="button" data-export-scope={exportScope}>
+        {exportLabel}
+      </button>
       {filters?.map((filter) => (
         <span key={filter.column}>{filter.displayValue}</span>
       ))}
@@ -59,6 +67,10 @@ describe('Transport request dashboard links', () => {
       { skip: false }
     );
     expect(screen.getByText('Pending')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export' })).toHaveAttribute(
+      'data-export-scope',
+      'loaded'
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(replace).toHaveBeenCalledWith('/transport/application-management', { scroll: false });
   });

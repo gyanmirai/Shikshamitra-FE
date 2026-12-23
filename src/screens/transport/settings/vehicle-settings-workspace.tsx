@@ -24,6 +24,7 @@ import VehicleTypes from './VehicleType';
 import ServicingTypes from './ServiceType';
 import VehicleDocuments from './VehicleDocument';
 import { settingCopy } from './vehicle-settings-model';
+import { useTransportSettingsBack } from './use-transport-settings-back';
 import SeatLayoutsScreen from '../seat-layouts/seat-layouts-screen';
 
 const screens = {
@@ -39,6 +40,7 @@ const documentCopy = {
 
 export default function VehicleSettingsWorkspace() {
   const params = useSearchParams();
+  const goBack = useTransportSettingsBack(transportPaths.setup);
   const { permissions, loading, permissionsInitialized } = useSelector(
     (state: RootState) => state.auth
   );
@@ -73,6 +75,8 @@ export default function VehicleSettingsWorkspace() {
       <CustomBreadcrumbs
         heading={transportVehicleSetupTitle}
         layout="inline"
+        isBack
+        onBack={goBack}
         description={copy.description}
         links={[
           { name: 'Transport', href: transportPaths.dashboard },

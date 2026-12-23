@@ -8,24 +8,43 @@ import { DetailField } from 'src/components/detail-view';
 import { FormSectionCard, FormSectionHeader } from 'src/components/form-section-card';
 
 import { pricingIcons } from './pricing-model-fields';
-import { formatMoney, periodLabels, type PricingFormValues } from './pricing-model-form';
+import {
+  formatMoney,
+  periodLabels,
+  isValidPrice,
+  type PricingFormValues,
+} from './pricing-model-form';
 
 export function FarePreview({ values }: { values: PricingFormValues }) {
   const { model, feePeriod, amount, ratePerKm } = values;
   const period = feePeriod && periodLabels[feePeriod];
   const exampleKm = 5;
   const price = model === 'SchoolFixed' ? amount : ratePerKm;
-  const hasPrice = price !== '' && Number.isFinite(Number(price));
+  const hasPrice = isValidPrice(price);
 
   return (
-    <Stack spacing={1}>
-      <FormSectionHeader title="Fare Preview" icon={pricingIcons.preview} />
+    <Stack spacing={1.5}>
+      <FormSectionHeader
+        title="Fare Preview"
+        icon={pricingIcons.preview}
+        iconSize={18}
+        iconContainerSize={28}
+      />
       {model === 'StopBased' ? (
-        <Typography variant="body2">Fare uses the assigned route stop.</Typography>
+        <Stack spacing={0.5} aria-live="polite">
+          <Typography variant="h4">Per stop</Typography>
+          <Typography variant="body2" color="text.secondary">
+            Fare uses the assigned route stop.
+          </Typography>
+        </Stack>
       ) : (
         <Stack spacing={0.5} aria-live="polite">
           {hasPrice ? (
-            <Typography variant="h5" component="p">
+            <Typography
+              variant="h4"
+              component="p"
+              sx={{ fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}
+            >
               <span>
                 {formatMoney(Number(price) * (model === 'DistanceBased' ? exampleKm : 1))}
               </span>

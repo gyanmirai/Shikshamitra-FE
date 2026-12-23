@@ -17,10 +17,12 @@ import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 
 import LicenceTypeForm from './Components/LicenceTypeForm';
 import LicenceTypeTable from './Components/LicenceTypeTable';
+import { useTransportSettingsBack } from '../use-transport-settings-back';
 
 import type { ILicenceType } from './Components/type';
 
 const LicenceTypeSettingScreen = () => {
+  const goBack = useTransportSettingsBack();
   // Dialog control states
   const deleteLicenceTypeDialog = useBoolean(); // Controls delete confirmation dialog
   const addLicenceTypeDialog = useBoolean(); // Controls add/edit licence type dialog
@@ -66,6 +68,9 @@ const LicenceTypeSettingScreen = () => {
     <Box height="100%" display="flex" flexDirection="column">
       <CustomBreadcrumbs
         heading="Licence Type"
+        isBack
+        onBack={goBack}
+        backDisabled={addLicenceTypeDialog.value || deleteLicenceTypeDialog.value}
         description="This screen displays all created license types within the transport system. Admins can add, edit, or deactivate different license categories (e.g., LMV, HMV, etc.) that will be assigned to drivers based on their qualifications."
         links={[
           { name: 'Transport', href: '/transport/dashboard' },

@@ -153,7 +153,7 @@ export default function VehicleSettingEditor({
       if (source === 'event') form.setFieldValue(name, value);
     },
   });
-  const intervalField = numericField('defaultServiceIntervalDays');
+  const intervalField = field('defaultServiceIntervalDays');
   const legacyRange = hasLegacySeatRange(row);
   const handleSubmit = (event: React.FormEvent) => {
     if (busy || locked.current || conflict) {
@@ -238,7 +238,7 @@ export default function VehicleSettingEditor({
               )}
               {kind === 'servicing' && (
                 <Box>
-                  <NumericFormatCustom
+                  <TextField
                     {...intervalField}
                     label="Default service interval (optional)"
                     helperText={intervalField.helperText || intervalHelp}

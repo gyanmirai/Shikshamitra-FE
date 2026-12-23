@@ -162,6 +162,15 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Transport Vehicle Settings', () => {
+  it.each(['vehicle', 'documents', 'servicing', 'layouts'] as const)(
+    'returns to the setup guide from the %s tab',
+    (tab) => {
+      setupCatalog(tab);
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      expect(router.push).toHaveBeenCalledExactlyOnceWith('/transport/setup');
+    }
+  );
+
   it('creates a reusable seat layout with a full-width final row and custom seat type', async () => {
     api.vehicleTypes.mockReturnValue(result([{ ...oldVehicle, isActive: true }]));
     setupCatalog('layouts');
@@ -370,37 +379,42 @@ describe('Transport Vehicle Settings', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('creates an optional vehicle document from the shared tab card', async () => {
-    setupCatalog('documents');
-    const controls = screen.getByRole('group', { name: 'Vehicle Documents controls' });
-    fireEvent.click(within(controls).getByRole('button', { name: 'Add Vehicle Document' }));
-    const form = screen.getByRole('dialog', { name: 'Add Vehicle Document' });
-    expect(within(form).queryByRole('switch')).not.toBeInTheDocument();
-    await act(async () => {
-      fireEvent.change(within(form).getByRole('textbox', { name: /Document name/i }), {
-        target: { value: 'Vehicle permit' },
+  it.each([false, true])(
+    'creates a vehicle document with isRequired=%s from the shared tab card',
+    async (isRequired) => {
+      setupCatalog('documents');
+      const controls = screen.getByRole('group', { name: 'Vehicle Documents controls' });
+      fireEvent.click(within(controls).getByRole('button', { name: 'Add Vehicle Document' }));
+      const form = screen.getByRole('dialog', { name: 'Add Vehicle Document' });
+      const requirement = within(form).getByRole('switch', { name: 'Required document' });
+      expect(requirement).not.toBeChecked();
+      if (isRequired) fireEvent.click(requirement);
+      await act(async () => {
+        fireEvent.change(within(form).getByRole('textbox', { name: /Document name/i }), {
+          target: { value: 'Vehicle permit' },
+        });
       });
-    });
-    fireEvent.mouseDown(within(form).getByRole('combobox', { name: /Accepted file formats/i }));
-    const pdf = await screen.findByRole('option', { name: 'PDF' });
-    await act(async () => {
-      fireEvent.click(pdf);
-      fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
-    });
-    fireEvent.click(await within(form).findByRole('button', { name: 'Submit' }));
-    await waitFor(() =>
-      expect(api.add).toHaveBeenCalledWith({
-        academicYearId: 'year-1',
-        body: {
-          name: 'Vehicle permit',
-          maxSizeMb: 5,
-          acceptedFormats: [4],
-          isRequired: false,
-          isActive: true,
-        },
-      })
-    );
-  });
+      fireEvent.mouseDown(within(form).getByRole('combobox', { name: /Accepted file formats/i }));
+      const pdf = await screen.findByRole('option', { name: 'PDF' });
+      await act(async () => {
+        fireEvent.click(pdf);
+        fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+      });
+      fireEvent.click(await within(form).findByRole('button', { name: 'Submit' }));
+      await waitFor(() =>
+        expect(api.add).toHaveBeenCalledWith({
+          academicYearId: 'year-1',
+          body: {
+            name: 'Vehicle permit',
+            maxSizeMb: 5,
+            acceptedFormats: [4],
+            isRequired,
+            isActive: true,
+          },
+        })
+      );
+    }
+  );
 
   it.each(['vehicle', 'documents', 'servicing'] as const)(
     'applies, replaces and clears the Status column filter on the %s tab',
@@ -572,6 +586,11 @@ describe('Transport Vehicle Settings', () => {
     setupCatalog('servicing');
     fireEvent.click(screen.getAllByRole('button', { name: /add servicing type/i })[0]);
     change(/servicing type name/i, 'Oil change');
+    change(/service interval/i, '1e2');
+    submit();
+    expect(await screen.findByText('Enter a whole number greater than 0.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /service interval/i })).toHaveValue('1e2');
+    expect(api.add).not.toHaveBeenCalled();
     change(/service interval/i, '0');
     submit();
     expect(await screen.findByText('Enter a whole number greater than 0.')).toBeInTheDocument();

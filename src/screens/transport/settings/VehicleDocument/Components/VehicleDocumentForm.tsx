@@ -14,7 +14,15 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { useFormikErrorFocus } from 'src/hooks/use-formik-error-focus';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
-import { Alert, Stack, Button, TextField, DialogActions } from '@mui/material';
+import {
+  Alert,
+  Stack,
+  Button,
+  TextField,
+  DialogActions,
+  FormControlLabel,
+  Switch,
+} from '@mui/material';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 
 import { settingErrorMessage } from '../../vehicle-settings-model';
@@ -153,6 +161,18 @@ export default function VehicleDocumentForm({ onClose, editData, onSave }: Props
                   helperText={formatsError}
                 />
               </ShakingTextField>
+              <FormControlLabel
+                label="Required document"
+                control={
+                  <Switch
+                    name="isRequired"
+                    checked={values.isRequired}
+                    onChange={form.handleChange}
+                    disabled={isSubmitting}
+                    slotProps={{ input: { role: 'switch' } }}
+                  />
+                }
+              />
             </FormSectionCard>
           </Stack>
         </DialogScrollContent>

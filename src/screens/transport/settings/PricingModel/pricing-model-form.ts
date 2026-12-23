@@ -39,7 +39,13 @@ export const periodLabels: Record<PricingFeePeriod, string> = {
 };
 export const feePeriodOptions = feePeriods.map((value) => ({ label: value, value }));
 
-export const maxPrice = 99_999_999.99;
+export const maxPrice = 9_999_999.99;
+const decimalPrice = /^\d+(\.\d{1,2})?$/;
+
+export function isValidPrice(value: string) {
+  const amount = value.trim();
+  return decimalPrice.test(amount) && Number(amount) > 0 && Number(amount) <= maxPrice;
+}
 export const formatMoney = new Intl.NumberFormat('en-IN', {
   style: 'currency',
   currency: 'INR',
@@ -91,14 +97,15 @@ export const initialValues = (
 export const getPricingSchema = (minDate: Dayjs, maxDate: Dayjs) => {
   const priceSchema = yup
     .string()
-    .matches(/^\d+(\.\d{1,2})?$/, {
+    .trim()
+    .matches(decimalPrice, {
       excludeEmptyString: true,
-      message: 'Enter an amount with up to two decimal places.',
+      message: 'Enter a valid amount with up to two decimal places.',
     })
     .test(
       'max-price',
       `Enter ${formatMoney(maxPrice)} or less.`,
-      (value) => !value || Number(value) <= maxPrice
+      (value) => !value || !decimalPrice.test(value) || Number(value) <= maxPrice
     );
 
   return yup.object({
@@ -128,7 +135,14 @@ export const getPricingSchema = (minDate: Dayjs, maxDate: Dayjs) => {
       }),
     amount: yup.string().when('model', {
       is: 'SchoolFixed',
-      then: () => priceSchema.required('Enter a fixed amount.'),
+      then: () =>
+        priceSchema
+          .required('Enter a fixed amount.')
+          .test(
+            'positive-amount',
+            'Enter an amount greater than zero.',
+            (value) => !value || !decimalPrice.test(value) || Number(value) > 0
+          ),
     }),
     ratePerKm: yup.string().when('model', {
       is: 'DistanceBased',
@@ -138,7 +152,7 @@ export const getPricingSchema = (minDate: Dayjs, maxDate: Dayjs) => {
           .test(
             'positive-rate',
             'Enter a rate greater than zero.',
-            (value) => !value || Number(value) > 0
+            (value) => !value || !decimalPrice.test(value) || Number(value) > 0
           ),
     }),
   });

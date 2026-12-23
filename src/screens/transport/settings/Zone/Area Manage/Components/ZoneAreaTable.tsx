@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import type { IData, IColumn } from 'src/components/customizabaleTable/types';
 
 import { useMemo } from 'react';
@@ -19,7 +18,6 @@ type Props = {
   refreshing: boolean;
   error?: unknown;
   onRetry: () => void;
-  emptyAction?: ReactNode;
   onEdit?: (row: IZoneArea) => void;
   onDelete?: (row: IZoneArea) => void;
 };
@@ -33,7 +31,6 @@ export default function ZoneAreaTable({
   refreshing,
   error,
   onRetry,
-  emptyAction,
   onEdit,
   onDelete,
 }: Props) {
@@ -142,7 +139,6 @@ export default function ZoneAreaTable({
         searchableFields={searchFields}
         searchFieldProps={{ placeholder: 'Search zones or areas' }}
         noDataText="No zones or areas yet."
-        emptyAction={emptyAction}
         errorContent={
           error ? (
             <Alert

@@ -103,6 +103,7 @@ export function StopEditorDrawer({
       {canAddZone && zoneEditorYear && zoneEditorYear === yearId && (
         <ZoneAreaForm
           academicYearId={zoneEditorYear}
+          rows={(zones.currentData ?? []).map((zoneName) => ({ id: zoneName, zoneName }))}
           onClose={() => setZoneEditorYear(undefined)}
         />
       )}

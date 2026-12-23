@@ -40,7 +40,7 @@ type LocationFields = {
 };
 
 const schema = yup.object({
-  placeId: yup.string().trim().required('Select the school on Google Maps.').max(512),
+  placeId: yup.string().trim().required('School location is required.').max(512),
   latitude: yup.number().nullable().required().min(-90).max(90),
   longitude: yup.number().nullable().required().min(-180).max(180),
 });
@@ -54,6 +54,30 @@ const workspaceGrid = {
   gridTemplateRows: { md: 'auto 1fr' },
   alignItems: 'start',
 };
+
+function SchoolLocationHeader({
+  onBack,
+  backDisabled,
+}: {
+  onBack: () => void;
+  backDisabled?: boolean;
+}) {
+  return (
+    <CustomBreadcrumbs
+      heading="School Location"
+      layout="inline"
+      description="Set the school bus gate location for transport."
+      links={[
+        { name: 'Transport', href: transportPaths.dashboard },
+        { name: 'Settings', href: transportPaths.settings.root },
+        { name: 'School Location' },
+      ]}
+      isBack
+      onBack={onBack}
+      backDisabled={backDisabled}
+    />
+  );
+}
 
 function SchoolLocationForm({
   tenantId,
@@ -126,7 +150,7 @@ function SchoolLocationForm({
       setEditing(false);
     });
 
-  return (
+  const formContent = (
     <Card
       component="form"
       variant="outlined"
@@ -156,11 +180,17 @@ function SchoolLocationForm({
                   variant="contained"
                   size="small"
                   loading={busy}
-                  disabled={loadingPlace || Boolean(searchRequest) || !form.dirty || !coordinates}
+                  disabled={
+                    loadingPlace ||
+                    Boolean(searchRequest) ||
+                    !form.dirty ||
+                    !coordinates ||
+                    !placeId
+                  }
                   aria-label="Save school location"
                   startIcon={<Iconify icon={GlobalIcons.submit} />}
                 >
-                  School location
+                  Save
                 </Button>
               </>
             ) : (
@@ -251,6 +281,7 @@ function SchoolLocationForm({
             onSearch={setSearchRequest}
             onSelecting={setLoadingPlace}
             onSelect={(place) => {
+              setSearchRequest(undefined);
               form.setValues({
                 placeId: place.id,
                 latitude: place.latitude,
@@ -318,9 +349,20 @@ function SchoolLocationForm({
       {confirmation}
     </Card>
   );
+
+  return (
+    <>
+      <SchoolLocationHeader
+        onBack={() => requestNavigation(() => router.push(transportPaths.settings.root))}
+        backDisabled={busy}
+      />
+      {formContent}
+    </>
+  );
 }
 
 export default function SchoolLocationSettings() {
+  const router = useRouter();
   const tenantId = useSelector((state: RootState) => state.auth.sessionContext?.tenantId);
   const canWrite = useSelector((state: RootState) =>
     hasGrantedPermission(state.auth.permissions, transportSchoolLocationPermissions.write)
@@ -330,16 +372,9 @@ export default function SchoolLocationSettings() {
 
   return (
     <Stack spacing={2} sx={{ minWidth: 0 }}>
-      <CustomBreadcrumbs
-        heading="School Location"
-        layout="inline"
-        description="Set the school bus gate location for transport."
-        links={[
-          { name: 'Transport', href: transportPaths.dashboard },
-          { name: 'Settings', href: transportPaths.settings.root },
-          { name: 'School Location' },
-        ]}
-      />
+      {!(tenantId && settings) && (
+        <SchoolLocationHeader onBack={() => router.push(transportPaths.settings.root)} />
+      )}
       {tenantId && settings ? (
         <SchoolLocationForm key={tenantId} tenantId={tenantId} canWrite={canWrite} {...settings} />
       ) : query.isError ? (

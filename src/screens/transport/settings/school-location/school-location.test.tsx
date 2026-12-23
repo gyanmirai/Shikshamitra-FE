@@ -5,11 +5,12 @@ import { renderWithTransportYear } from 'src/screens/transport/test-utils';
 
 import SchoolLocationSettings from './index';
 
-const { suggest, save, getSavedPin, canWrite } = vi.hoisted(() => ({
+const { suggest, save, getSavedPin, canWrite, push } = vi.hoisted(() => ({
   suggest: vi.fn(),
   save: vi.fn(),
   getSavedPin: vi.fn(),
   canWrite: vi.fn(),
+  push: vi.fn(),
 }));
 
 vi.mock('react-redux', async (importOriginal) => ({
@@ -19,7 +20,7 @@ vi.mock('react-redux', async (importOriginal) => ({
 }));
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push }),
 }));
 vi.mock('src/utils/permissions', () => ({ hasGrantedPermission: canWrite }));
 vi.mock('src/redux/transport/school-location-api', () => ({
@@ -94,6 +95,27 @@ it('saves the pin from a selected address without a map adjustment', async () =>
   expect(submit).not.toBeInTheDocument();
 });
 
+it('returns to transport settings from the header when no changes are pending', async () => {
+  const user = userEvent.setup();
+  getSavedPin.mockReturnValue(schoolPin);
+  renderWithTransportYear(<SchoolLocationSettings />);
+
+  await user.click(screen.getByRole('button', { name: 'Back' }));
+  expect(push).toHaveBeenCalledExactlyOnceWith('/transport/settings');
+});
+
+it('protects unsaved location changes when using the header back button', async () => {
+  const { user } = await selectSavedAddress();
+  await user.click(screen.getByRole('button', { name: 'Back' }));
+  expect(push).not.toHaveBeenCalled();
+  await user.click(await screen.findByRole('button', { name: 'Keep editing' }));
+  expect(push).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole('button', { name: 'Back' }));
+  await user.click(await screen.findByRole('button', { name: 'Discard changes' }));
+  expect(push).toHaveBeenCalledExactlyOnceWith('/transport/settings');
+});
+
 it('opens saved locations locked and restores the saved pin on discard', async () => {
   const user = userEvent.setup();
   getSavedPin.mockReturnValue(schoolPin);
@@ -108,9 +130,7 @@ it('opens saved locations locked and restores the saved pin on discard', async (
   expect(screen.queryByRole('combobox', { name: /school location/i })).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Unlock to edit' }));
 
-  expect(screen.getByRole('button', { name: /save school location/i })).toHaveTextContent(
-    /^School location$/
-  );
+  expect(screen.getByRole('button', { name: /save school location/i })).toHaveTextContent(/^Save$/);
   await user.click(screen.getByRole('button', { name: 'Use saved address' }));
   await user.click(await screen.findByRole('option', { name: 'Lakeview School entrance' }));
   await user.click(screen.getByRole('button', { name: 'Set bus gate pin' }));

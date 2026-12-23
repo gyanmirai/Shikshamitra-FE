@@ -23,6 +23,7 @@ import {
 
 import ZoneAreaForm from './Components/ZoneForm';
 import ZoneAreaTable from './Components/ZoneAreaTable';
+import { useTransportSettingsBack } from '../../use-transport-settings-back';
 
 import type { IZoneArea } from './Components/type';
 
@@ -36,6 +37,7 @@ export default function ZoneAreaSettingScreen() {
 }
 
 function ZoneAreaWorkspace({ yearId: academicYearId }: { yearId?: string }) {
+  const goBack = useTransportSettingsBack();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canWrite = hasGrantedPermission(permissions, `${permission}.Add`);
   const canDelete = hasGrantedPermission(permissions, `${permission}.Delete`);
@@ -111,6 +113,8 @@ function ZoneAreaWorkspace({ yearId: academicYearId }: { yearId?: string }) {
       <CustomBreadcrumbs
         heading={title}
         layout="inline"
+        isBack
+        onBack={goBack}
         description="Manage the zones and areas used to group transport stops."
         links={[
           { name: 'Transport', href: transportPaths.dashboard },
@@ -127,7 +131,6 @@ function ZoneAreaWorkspace({ yearId: academicYearId }: { yearId?: string }) {
           refreshing={query.isFetching && Boolean(query.currentData)}
           error={query.isError ? query.error : undefined}
           onRetry={query.refetch}
-          emptyAction={addButton}
           onEdit={canWrite ? (row) => setEditor({ row }) : undefined}
           onDelete={canDelete ? setDeleteRow : undefined}
         />
@@ -141,6 +144,7 @@ function ZoneAreaWorkspace({ yearId: academicYearId }: { yearId?: string }) {
         <ZoneAreaForm
           academicYearId={academicYearId}
           editData={editor.row}
+          rows={rows}
           onClose={() => setEditor(null)}
         />
       )}
