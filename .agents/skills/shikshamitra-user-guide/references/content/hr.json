@@ -92,7 +92,7 @@
             "Select your academic year, then choose Check HR setup.",
             "Start with the first unfinished step. Read the evidence for each setup check and use the available setup action to fix gaps.",
             "Save each change before moving on. Review shifts, calendars and policies, earning components, the salary template and current PF Coverage when prompted.",
-            "Run the final readiness check and read any remaining blockers."
+            "Run the final readiness check and read any remaining blockers. If a leave rule has zero days, confirm the school intended that allocation. You can finish setup with zero days."
           ],
           "result": "Saved changes stay available when you return. Required checks count as complete when the school configuration passes them.",
           "sources": [
@@ -1522,7 +1522,7 @@
               {
                 "label": "Approved",
                 "meaning": "The authorized approver approved the request.",
-                "next": "Check the dates in View Calendar. Ask HR if the decision needs a correction."
+                "next": "Check the dates in View Calendar. If the medium stage filter is available, choose a stage or show all stages. Ask HR if the decision needs a correction."
               },
               {
                 "label": "Rejected",

@@ -19,6 +19,7 @@ import { useAddWorkShiftMutation, useUpdateWorkShiftMutation } from 'src/redux/h
 import {
   SetupEditorBody,
   SetupEditorActions,
+  useHrSetupToasterId,
   useHrSetupEditorState,
 } from 'src/screens/hr/setup/hr-setup-editor-context';
 import {
@@ -65,6 +66,7 @@ export const ShiftManagementForm = ({
   editData: ShiftRow | null;
   onStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
 }) => {
+  const toasterId = useHrSetupToasterId();
   const [addShift, { isLoading: isAdding }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useAddWorkShiftMutation,
@@ -107,14 +109,15 @@ export const ShiftManagementForm = ({
       try {
         if (editData?.id) {
           await updateShift({ id: editData.id, body }).unwrap();
-          shikshaMitraToast.success({ message: 'Shift updated successfully.' });
+          shikshaMitraToast.success({ toasterId, message: 'Shift updated successfully.' });
         } else {
           await addShift(body).unwrap();
-          shikshaMitraToast.success({ message: 'Shift added successfully.' });
+          shikshaMitraToast.success({ toasterId, message: 'Shift added successfully.' });
         }
         (onSaved || handleClose)();
       } catch (error) {
         shikshaMitraToast.error({
+          toasterId,
           message: parseApiProblemDetail(error).detail || 'Failed to save work shift.',
         });
       }

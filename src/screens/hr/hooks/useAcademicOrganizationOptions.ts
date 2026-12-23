@@ -13,6 +13,8 @@ export const useAcademicOrganizationOptions = (academicYearId?: string, enabled 
     currentData: data,
     isLoading,
     isFetching,
+    isError,
+    refetch,
   } = useGetAcademicOrganizationOptionsQuery(
     { academicYearId: academicYearId || '' },
     { skip: !academicYearId || !enabled }
@@ -29,5 +31,7 @@ export const useAcademicOrganizationOptions = (academicYearId?: string, enabled 
     options,
     byId,
     isLoading: isLoading || isFetching,
+    isError,
+    refetch,
   };
 };

@@ -19,6 +19,44 @@ vi.hoisted(() => {
 });
 
 describe('leaveApi contracts', () => {
+  it('sends a stage before calendar paging and omits it when cleared', async () => {
+    const stages: (string | null)[] = [];
+    mswServer.use(
+      http.get('*/api/auth/session', () => HttpResponse.json(null)),
+      http.get('*/api/leave-management/calendar', ({ request }) => {
+        stages.push(new URL(request.url).searchParams.get('mediumStageId'));
+        return HttpResponse.json({ items: [], totalCount: 0 });
+      })
+    );
+    const store = configureStore({
+      reducer: { [api.reducerPath]: api.reducer },
+      middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(api.middleware),
+    });
+    const args = {
+      academicYearId: 'year',
+      rangeStart: '2026-03-01',
+      rangeEnd: '2026-03-31',
+      page: 1,
+      pageSize: 500,
+    };
+    const load = (mediumStageId?: string) =>
+      store
+        .dispatch(
+          leaveApi.endpoints.getLeaveCalendar.initiate(
+            { ...args, mediumStageId },
+            { subscribe: false }
+          )
+        )
+        .unwrap();
+    try {
+      await load('primary');
+      await load();
+      expect(stages).toEqual(['primary', null]);
+    } finally {
+      store.dispatch(api.util.resetApiState());
+    }
+  });
+
   it('refreshes the open attendance day after leave approval and cancellation', async () => {
     let isApprovedLeave = false;
     mswServer.use(

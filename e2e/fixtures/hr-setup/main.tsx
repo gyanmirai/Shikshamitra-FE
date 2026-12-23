@@ -72,6 +72,7 @@ const grants = [
 ].filter(
   (name) =>
     (scenario !== 'pf-view-only' || name === 'HR.PayrollManagement.Settings.PfRule.View') &&
+    (scenario !== 'leave-edit-only' || name !== 'HR.LeaveManagement.Setting.LeavePolicy.Add') &&
     (scenario !== 'no-deduction-create' ||
       name !== 'HR.PayrollManagement.Settings.DeductionComponents.Add')
 );

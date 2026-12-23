@@ -6,12 +6,12 @@ import { Iconify } from 'src/components/iconify';
 import CommonCalender from 'src/components/calender';
 import CustomDialog from 'src/components/customDialog';
 import CustomTooltip from 'src/components/custom-tooltip';
-import { SearchableMenuList } from 'src/components/custom-select/searchable-menu-list';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { useMemo, useState, useEffect, useCallback } from 'react';
 import { useLazyGetLeaveCalendarQuery } from 'src/redux/hr/leaveApi';
-import { usePopover, CustomPopover } from 'src/components/custom-popover';
 import { Box, Stack, Button, MenuItem, Typography } from '@mui/material';
+import { usePopover, CustomPopover } from 'src/components/custom-popover';
+import { SearchableMenuList } from 'src/components/custom-select/searchable-menu-list';
 import { shouldClearSelectedOrganization } from 'src/screens/hr/leave-request/leave-calender.utils';
 import { parseApiDateWithoutTimezoneShift } from 'src/screens/hr/leave-request/leave-request.utils';
 import { useAcademicOrganizationOptions } from 'src/screens/hr/hooks/useAcademicOrganizationOptions';
@@ -22,9 +22,10 @@ import {
   shouldMarkCalendarCapReached,
   buildCalendarVisibleRangePayload,
 } from 'src/screens/hr/leave-request/leave-calendar.utils';
-import type { LeaveRequestItem } from './leave-request-row';
 
 import { LeaveRequestForm } from './leave-calendar-details';
+
+import type { LeaveRequestItem } from './leave-request-row';
 
 // FullCalendar excludes the end date. Both leave and academic year dates are inclusive.
 function calendarRange(startDate: string, endDate: string) {
@@ -35,12 +36,21 @@ function calendarRange(startDate: string, endDate: string) {
 }
 
 const LeaveCalender = () => {
+  const yearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
+  return <LeaveCalendarForYear key={yearId} />;
+};
+
+const LeaveCalendarForYear = () => {
   const [currentDateClick, setCurrentDateClick] = useState<EventClickArg | null>(null);
   const popover = usePopover();
   const { employee } = useSelector((state: RootState) => state.auth);
   const { currentYear } = useSelector((state: RootState) => state.globalState);
-  const { options: organizationOptions, isLoading: organizationOptionsLoading } =
-    useAcademicOrganizationOptions(currentYear?.id);
+  const {
+    options: organizationOptions,
+    isLoading: organizationOptionsLoading,
+    isError: stagesFailed,
+    refetch: retryStages,
+  } = useAcademicOrganizationOptions(currentYear?.id);
   const [selectedMediumStageId, setSelectedMediumStageId] = useState<string>('');
   const [calendarVisibleRange, setCalendarVisibleRange] = useState<{
     rangeStart: string;
@@ -66,65 +76,50 @@ const LeaveCalender = () => {
 
   useEffect(() => {
     let isActive = true;
+    let pending: ReturnType<typeof triggerCalendarQuery> | undefined;
 
     const loadCalendarData = async () => {
       setCalendarLoadFailed(false);
+      setCalendarItems([]);
+      setCalendarTotalCount(0);
+      setCalendarCapReached(false);
       if (!currentYear?.id || !calendarVisibleRange) {
-        setCalendarItems([]);
-        setCalendarTotalCount(0);
-        setCalendarCapReached(false);
         setIsCalendarLoading(false);
         return;
       }
 
       setIsCalendarLoading(true);
-      setCalendarCapReached(false);
-
       try {
         const allItems: LeaveRequestItem[] = [];
-
-        const loadPageRecursively = async (
-          page: number,
-          knownTotalCount: number
-        ): Promise<{ totalCount: number; reachedPageLimit: boolean }> => {
-          const response = await triggerCalendarQuery(
+        let totalCount = 0;
+        let reachedPageLimit = false;
+        const loadPage = async (page: number): Promise<void> => {
+          pending = triggerCalendarQuery(
             {
               academicYearId: currentYear.id,
-              rangeStart: calendarVisibleRange.rangeStart,
-              rangeEnd: calendarVisibleRange.rangeEnd,
+              ...calendarVisibleRange,
+              mediumStageId: selectedMediumStageId || undefined,
               page,
               pageSize: CALENDAR_PAGE_SIZE,
             },
             false
-          ).unwrap();
-
-          const totalCount = page === 1 ? (response?.totalCount ?? 0) : knownTotalCount;
-
-          const pageItems = Array.isArray(response?.items) ? response.items : [];
-          allItems.push(...pageItems);
-
-          const shouldStop =
-            allItems.length >= totalCount ||
-            pageItems.length === 0 ||
-            pageItems.length < CALENDAR_PAGE_SIZE;
-
-          if (shouldStop) {
-            return { totalCount, reachedPageLimit: false };
+          );
+          // Fetch in order so changing the view can stop the remaining pages.
+          const { items, totalCount: count } = await pending.unwrap();
+          pending = undefined;
+          if (!isActive) return;
+          if (page === 1) totalCount = count;
+          allItems.push(...items);
+          if (allItems.length >= totalCount || items.length < CALENDAR_PAGE_SIZE) return;
+          if (page === CALENDAR_MAX_PAGES) {
+            reachedPageLimit = true;
+            return;
           }
-
-          if (page >= CALENDAR_MAX_PAGES) {
-            return { totalCount, reachedPageLimit: true };
-          }
-
-          return loadPageRecursively(page + 1, totalCount);
+          await loadPage(page + 1);
         };
 
-        const { totalCount, reachedPageLimit } = await loadPageRecursively(1, 0);
-
-        if (!isActive) {
-          return;
-        }
-
+        await loadPage(1);
+        if (!isActive) return;
         const deduped = dedupeCalendarItemsById(allItems);
         setCalendarItems(deduped);
         setCalendarTotalCount(totalCount);
@@ -135,9 +130,6 @@ const LeaveCalender = () => {
         if (!isActive) {
           return;
         }
-        setCalendarItems([]);
-        setCalendarTotalCount(0);
-        setCalendarCapReached(false);
         setCalendarLoadFailed(true);
       } finally {
         if (isActive) {
@@ -150,11 +142,19 @@ const LeaveCalender = () => {
 
     return () => {
       isActive = false;
+      pending?.abort?.();
     };
-  }, [calendarVisibleRange, currentYear?.id, triggerCalendarQuery, calendarAttempt]);
+  }, [
+    calendarVisibleRange,
+    currentYear?.id,
+    triggerCalendarQuery,
+    calendarAttempt,
+    selectedMediumStageId,
+  ]);
 
   useEffect(() => {
     if (
+      !stagesFailed &&
       shouldClearSelectedOrganization(
         selectedMediumStageId,
         organizationOptions,
@@ -163,38 +163,37 @@ const LeaveCalender = () => {
     ) {
       setSelectedMediumStageId('');
     }
-  }, [organizationOptions, organizationOptionsLoading, selectedMediumStageId]);
+  }, [organizationOptions, organizationOptionsLoading, selectedMediumStageId, stagesFailed]);
 
   const calendarData = useMemo(
     () =>
-      calendarItems
-        .filter((i) =>
-          selectedMediumStageId ? String(i?.mediumStageId ?? '') === selectedMediumStageId : true
-        )
-        .map((i) => {
-          const paidType = i.paidType ?? i.leaveTypeName ?? i.leaveType ?? '';
-          const color = paidType === 'Unpaid' ? '#ED6C02' : '#2E7D32';
-          const desc = String(i.description ?? '');
-          const plainDesc = desc.replace(/<[^>]+>/g, '');
-          return {
-            ...i,
-            ...calendarRange(i.startDate, i.endDate),
-            color,
-            allDay: true,
-            employeeCode: i.employeeCode,
-            textColor: color,
-            title: `${paidType} [${i.employeeName ?? i.name ?? ''}] ${i.status ?? ''}`,
-            reason: i.reason ?? plainDesc,
-            description: plainDesc,
-            paidType,
-            name: i.employeeName ?? i.name,
-            viewStartDate: i.startDate,
-            viewEndDate: i.endDate,
-            ...(i.employeeId === employee?.id ? { className: 'ownEvent' } : {}),
-          };
-        }) || [],
-    [calendarItems, employee?.id, selectedMediumStageId]
+      calendarItems.map((i) => {
+        const paidType = i.paidType ?? i.leaveTypeName ?? i.leaveType ?? '';
+        const color = paidType === 'Unpaid' ? '#ED6C02' : '#2E7D32';
+        const desc = String(i.description ?? '');
+        const plainDesc = desc.replace(/<[^>]+>/g, '');
+        return {
+          ...i,
+          ...calendarRange(i.startDate, i.endDate),
+          color,
+          allDay: true,
+          employeeCode: i.employeeCode,
+          textColor: color,
+          title: `${paidType} [${i.employeeName ?? i.name ?? ''}] ${i.status ?? ''}`,
+          reason: i.reason ?? plainDesc,
+          description: plainDesc,
+          paidType,
+          name: i.employeeName ?? i.name,
+          viewStartDate: i.startDate,
+          viewEndDate: i.endDate,
+          ...(i.employeeId === employee?.id ? { className: 'ownEvent' } : {}),
+        };
+      }) || [],
+    [calendarItems, employee?.id]
   );
+  const stageLabel =
+    organizationOptions.find((option) => option.id === selectedMediumStageId)?.name ??
+    'All medium stages';
   const editData = useMemo(() => {
     if (currentDateClick) {
       return calendarData.find((i) => i.id === currentDateClick.event.id);
@@ -204,6 +203,18 @@ const LeaveCalender = () => {
 
   return (
     <Stack spacing={1} sx={{ flex: 1, minHeight: 0, minWidth: 0 }}>
+      {stagesFailed && (
+        <HrNotice
+          severity="warning"
+          action={
+            <Button color="inherit" size="small" onClick={() => retryStages()}>
+              Retry stages
+            </Button>
+          }
+        >
+          Medium stages could not be loaded.
+        </HrNotice>
+      )}
       {calendarLoadFailed && (
         <HrNotice
           severity="error"
@@ -222,6 +233,33 @@ const LeaveCalender = () => {
       )}
       <CommonCalender
         data={calendarData}
+        renderCompToHeader={
+          organizationOptions.length > 0 && (
+            <Button
+              aria-haspopup="menu"
+              aria-expanded={popover.open}
+              aria-label={`Filter by medium stage: ${stageLabel}`}
+              size="small"
+              variant="outlined"
+              endIcon={<Iconify icon="eva:arrow-ios-downward-fill" />}
+              onClick={popover.onOpen}
+              sx={{ maxWidth: '100%' }}
+            >
+              <Box
+                component="span"
+                sx={{
+                  maxWidth: 220,
+                  typography: 'inherit',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {stageLabel}
+              </Box>
+            </Button>
+          )
+        }
         isLoading={isCalendarLoading}
         datesSet={onDatesSet}
         onDateClick={(arg) => {
@@ -267,9 +305,8 @@ const LeaveCalender = () => {
       />
       {calendarCapReached && (
         <Typography variant="caption" color="warning.main">
-          {selectedMediumStageId
-            ? `Showing ${calendarData.length} filtered events from ${calendarItems.length} loaded of ${calendarTotalCount} total leave events for this view. Refine filters or date range to load remaining events.`
-            : `Showing ${calendarData.length} of ${calendarTotalCount} leave events for this view. Refine filters or date range to load remaining events.`}
+          Showing {calendarItems.length} of {calendarTotalCount} leave events for this view. Select
+          a narrower date range to see more.
         </Typography>
       )}
       <CustomDialog
@@ -297,7 +334,7 @@ const LeaveCalender = () => {
         onClose={popover.onClose}
         slotProps={{ arrow: { placement: 'top-left' } }}
       >
-        <SearchableMenuList aria-label="Medium stages">
+        <SearchableMenuList aria-label="Medium stages" autoFocusItem>
           <MenuItem
             selected={!selectedMediumStageId}
             onClick={() => {
@@ -305,7 +342,7 @@ const LeaveCalender = () => {
               popover.onClose();
             }}
           >
-            All Medium Stages
+            All medium stages
           </MenuItem>
           {organizationOptions.map((org) => (
             <MenuItem

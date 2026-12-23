@@ -297,6 +297,7 @@ export const leaveApi = api.injectEndpoints({
     getLeaveCalendar: builder.query({
       query: ({
         academicYearId,
+        mediumStageId,
         rangeStart,
         rangeEnd,
         page = 1,
@@ -310,6 +311,7 @@ export const leaveApi = api.injectEndpoints({
         method: 'GET',
         params: {
           academicYearId,
+          mediumStageId,
           rangeStart,
           rangeEnd,
           page,
