@@ -2,7 +2,10 @@ import type { HTMLAttributes } from 'react';
 import type { AutocompleteRenderGroupParams } from '@mui/material/Autocomplete';
 
 import { Box, Typography } from '@mui/material';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
+
+import CustomTooltip from '../custom-tooltip';
 
 import type { RoomOption } from './roomOptions';
 
@@ -43,13 +46,16 @@ export function renderRoomOption(
   { selected }: { selected: boolean }
 ) {
   const { key, ...restProps } = optionProps;
-  return (
+  const conflict = option.divisionBookingConflict;
+  const roomTile = (
     <Box
       component="li"
       key={key}
       {...restProps}
+      aria-label={conflict ? `${option.roomName}, ${conflict}` : undefined}
+      onClick={conflict ? undefined : restProps.onClick}
       sx={{
-        width: option.divisionBookingConflict ? '100% !important' : 'auto !important',
+        width: 'auto !important',
         minWidth: 64,
         maxWidth: '100%',
         minHeight: 44,
@@ -70,7 +76,12 @@ export function renderRoomOption(
         textAlign: 'center !important',
         overflowWrap: 'anywhere',
         transition: 'border-color 120ms ease, background-color 120ms ease',
-        '&&&[aria-disabled="true"]': { opacity: 1, color: 'text.secondary' },
+        '&&&[aria-disabled="true"]': {
+          opacity: 1,
+          color: 'text.secondary',
+          pointerEvents: 'auto',
+          cursor: 'not-allowed',
+        },
         '&:hover, &.Mui-focused, &.Mui-focusVisible': {
           bgcolor: 'action.hover',
           borderColor: 'text.secondary',
@@ -79,11 +90,15 @@ export function renderRoomOption(
     >
       {selected && <CheckCircleRoundedIcon color="primary" sx={{ fontSize: 16 }} />}
       {option.roomName}
-      {option.divisionBookingConflict && (
-        <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }}>
-          {option.divisionBookingConflict}
-        </Typography>
-      )}
+      {conflict && <LockOutlinedIcon sx={{ fontSize: 14 }} />}
     </Box>
+  );
+
+  return conflict ? (
+    <CustomTooltip key={key} title={conflict} placement="top" arrow describeChild>
+      {roomTile}
+    </CustomTooltip>
+  ) : (
+    roomTile
   );
 }
