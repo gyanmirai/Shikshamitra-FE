@@ -24,11 +24,11 @@ import {
   useGetEffectiveCompensationRevisionQuery,
 } from 'src/redux/hr/compensation-revision-api';
 
-import { staffSalaryEditorHref } from './payroll-profile-utils';
 import { StatutoryProfileEditor } from './statutory-profile-editor';
 import { EmployeeEsiDetails } from '../payroll/setting/employee-esi-details';
 import { PayrollProfilePolicyEditor } from './payroll-profile-policy-editor';
 import { PayrollProfileDetailsEditor } from './payroll-profile-details-editor';
+import { payrollDetailsAccess, staffSalaryEditorHref } from './payroll-profile-utils';
 import { useSalaryEditorPrefetch } from '../payroll/structure/use-salary-editor-prefetch';
 import { DetailRows, SalarySkeleton, DetailRowsSkeleton } from './payroll-profile-details';
 import {
@@ -64,9 +64,7 @@ export function PayrollProfileWorkspace({
   const canReadPolicies = can(hrPermissions.policyActions.view);
   const canAssignPolicies =
     can(hrPermissions.policyActions.assign) && can(hrPermissions.policyActions.previewImpact);
-  const canEditDetails =
-    can(`${hrPermissions.employee.list}.Edit`) &&
-    can(hrPermissions.payroll.payrollStructureActions.add);
+  const { canRead: canReadDetails, canEdit: canEditDetails } = payrollDetailsAccess(permissions);
   const [editor, setEditor] = useState<'details' | 'policies' | null>(null);
   const today = dayjs();
   const month = today.format('YYYY-MM');
@@ -76,7 +74,10 @@ export function PayrollProfileWorkspace({
   const policyDate = yearStart && todayDate < yearStart ? yearStart : todayDate;
   const resolvedPolicyDate = yearEnd && policyDate > yearEnd ? yearEnd : policyDate;
   const queryOptions = { skip: !employeeId, refetchOnMountOrArgChange: true, refetchOnFocus: true };
-  const details = useGetBankDetailsQuery(employeeId, queryOptions);
+  const details = useGetBankDetailsQuery(
+    { employeeId, editable: canEditDetails },
+    { ...queryOptions, skip: !employeeId || !canReadDetails }
+  );
   const salary = useGetEffectiveCompensationRevisionQuery(
     { employeeId, month },
     { ...queryOptions, skip: !employeeId || !canReadSalary }
@@ -85,8 +86,8 @@ export function PayrollProfileWorkspace({
     { employeeId, academicYearId, date: resolvedPolicyDate },
     { ...queryOptions, skip: !employeeId || !academicYearId || !canReadPolicies }
   );
-  const bank = details.data?.bankDetails;
-  const identifiers = details.data?.salaryDetails;
+  const bank = details.currentData?.bankDetails;
+  const identifiers = details.currentData?.salaryDetails;
   const initialDetails = payrollProfileInitialValues(bank, identifiers);
   const effective = policies.currentData;
   if (!employeeId)
@@ -120,7 +121,7 @@ export function PayrollProfileWorkspace({
         >
           <StatutoryProfileEditor
             employeeId={employeeId}
-            grossSalary={salary.data?.grossSalary}
+            grossSalary={canReadSalary ? salary.currentData?.grossSalary : undefined}
             disabled={actionsDisabled}
             editorRef={statutoryEditorRef}
             onEditorStateChange={onStatutoryStateChange}
@@ -172,10 +173,14 @@ export function PayrollProfileWorkspace({
           <Typography variant="body2">No applicable policies found.</Typography>
         )}
       </FormSectionCard>
-      {detailsContent && details.isError && details.data && (
+      {canEditDetails && detailsContent && details.isError && details.currentData && (
         <Alert severity="warning">Unable to refresh details. Your edits are preserved.</Alert>
       )}
-      {details.isLoading ? (
+      {!canReadDetails ? (
+        <Typography variant="body2" color="text.secondary">
+          You do not have permission to view bank details or attendance integration.
+        </Typography>
+      ) : details.isLoading ? (
         <>
           <FormSectionCard icon="mdi:bank-outline" title="Bank details">
             <DetailRowsSkeleton label="Loading bank details" rows={5} />
@@ -184,7 +189,7 @@ export function PayrollProfileWorkspace({
             <DetailRowsSkeleton label="Loading attendance integration" rows={2} />
           </FormSectionCard>
         </>
-      ) : details.isError && (!detailsContent || !details.data) ? (
+      ) : details.isError && (!detailsContent || !canEditDetails || !details.currentData) ? (
         <Alert
           severity="error"
           action={
@@ -195,7 +200,7 @@ export function PayrollProfileWorkspace({
         >
           Unable to load payroll profile details.
         </Alert>
-      ) : detailsContent ? (
+      ) : detailsContent && canEditDetails ? (
         detailsContent(initialDetails, canEditDetails)
       ) : (
         <>
@@ -267,7 +272,7 @@ function StaffSalary({
   month: string;
   origin: 'staff-profile' | 'staff-edit';
   salary: {
-    data?: CompensationRevision | null;
+    currentData?: CompensationRevision | null;
     isLoading: boolean;
     isError: boolean;
     refetch: () => unknown;
@@ -284,11 +289,11 @@ function StaffSalary({
     refetchOnFocus: true,
     skip: !employeeId || !canReadSalary,
   });
-  const templateId = salary.data?.sourceSalaryTemplateId || '';
+  const templateId = canReadSalary ? salary.currentData?.sourceSalaryTemplateId || '' : '';
   const template = useGetSalaryTemplateQuery(templateId, {
     skip: !templateId || !can(hrPermissions.payroll.settings.salaryTemplateActions.view),
   });
-  const scheduled = (revisions.data?.items || [])
+  const scheduled = (revisions.currentData?.items || [])
     .filter((item) => item.isScheduled && item.status !== 'SUPERSEDED')
     .sort((a, b) => a.effectiveMonth.localeCompare(b.effectiveMonth));
 
@@ -312,7 +317,7 @@ function StaffSalary({
             variant="outlined"
             disabled={actionsDisabled}
           >
-            {salary.data ? 'Change salary' : 'Set up salary'}
+            {salary.currentData ? 'Change salary' : 'Set up salary'}
           </Button>
         )
       }
@@ -340,8 +345,8 @@ function StaffSalary({
         >
           Unable to load salary.
         </Alert>
-      ) : salary.data ? (
-        <EffectiveSalary revision={salary.data} templateName={template.data?.name} />
+      ) : salary.currentData ? (
+        <EffectiveSalary revision={salary.currentData} templateName={template.currentData?.name} />
       ) : (
         <Typography variant="body2" color="text.secondary">
           No salary is effective for {fDate(`${month}-01`, 'MMM YYYY')}. Set up salary before

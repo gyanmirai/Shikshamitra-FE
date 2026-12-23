@@ -106,6 +106,7 @@ export function useSalaryTemplateWorkflow({
   const [calculate, calculationState] = usePreviewSalaryTemplateMutation();
   const [addKind, setAddKind] = useState<SalaryTemplateRule['lineKind'] | null>(null);
   const [serverError, setServerError] = useState('');
+  const [jurisdictionCode, setJurisdictionCode] = useState('');
   const [sampleAmount, setSampleAmount] = useState(50000);
   const [effectiveMonth, setEffectiveMonth] = useState(currentPayrollMonth);
   const [preview, setPreview] = useState<{
@@ -127,6 +128,7 @@ export function useSalaryTemplateWorkflow({
   const calculatingRef = useRef(false);
   const pfApplicable = hasPfDeduction(formik.values.rules);
   const previewInput: PreviewSalaryTemplateRequest = {
+    statutoryProfile: jurisdictionCode,
     templateId: templateId || null,
     expectedActiveVersionId: template?.activeVersion ? template.editableVersion.id : null,
     concurrencyStamp: template?.concurrencyStamp || null,
@@ -159,7 +161,7 @@ export function useSalaryTemplateWorkflow({
   };
   useEffect(() => {
     operationKeyRef.current = '';
-  }, [formik.values, sampleAmount, effectiveMonth]);
+  }, [formik.values, sampleAmount, effectiveMonth, jurisdictionCode]);
   useEffect(() => {
     if (!preview) return undefined;
     const timer = setTimeout(
@@ -226,6 +228,7 @@ export function useSalaryTemplateWorkflow({
     operationKeyRef.current ||= operationKey();
     const body = {
       previewToken: preview.result.previewToken,
+      statutoryProfile: previewInput.statutoryProfile,
       sampleMonthlyAmount: sampleAmount,
       sampleEffectiveMonth: previewInput.effectiveMonth,
       name: formik.values.name.trim(),
@@ -340,6 +343,13 @@ export function useSalaryTemplateWorkflow({
         setPendingFocus('salary-sample-calculation');
         return;
       }
+      if (!jurisdictionCode) {
+        setPreviewFields(['statutoryProfile']);
+        setPreviewRecovery(null);
+        setPreviewError('Choose the professional tax state or union territory for this preview.');
+        setPendingFocus('salary-preview-state');
+        return;
+      }
       await calculateSample();
     } finally {
       calculatingRef.current = false;
@@ -449,6 +459,8 @@ export function useSalaryTemplateWorkflow({
     addKind,
     setAddKind,
     serverError,
+    jurisdictionCode,
+    setJurisdictionCode,
     sampleAmount,
     setSampleAmount,
     effectiveMonth,

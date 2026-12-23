@@ -138,6 +138,8 @@ export function SalaryTemplateWorkflow(props: WorkflowProps) {
             previewCurrent={Boolean(previewCurrent)}
             hasPreviewed={hasPreviewed}
             busy={busy}
+            jurisdictionCode={workflow.jurisdictionCode}
+            setJurisdictionCode={workflow.setJurisdictionCode}
             sampleAmount={workflow.sampleAmount}
             setSampleAmount={workflow.setSampleAmount}
             effectiveMonth={effectiveMonth}
@@ -172,7 +174,9 @@ export function SalaryTemplateWorkflow(props: WorkflowProps) {
                     ? 'salary-default-pf-rule'
                     : field === 'effectiveMonth'
                       ? 'salary-preview-effective-month'
-                      : 'salary-preview-monthly-amount'
+                      : field === 'statutoryProfile'
+                        ? 'salary-preview-state'
+                        : 'salary-preview-monthly-amount'
               );
             }}
             calculation={previewCurrent ? preview?.result.calculation : undefined}

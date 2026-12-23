@@ -6,7 +6,7 @@ import type { EsiConfigurationDraft } from './esi-configuration-api';
 export type EsiRule = {
   id: string;
   schemeCode: 'ESI';
-  jurisdictionCode: 'IN-GJ';
+  jurisdictionCode: 'IN';
   version: number;
   effectiveFrom: string;
   effectiveTo?: string | null;
@@ -26,7 +26,7 @@ export type EsiRule = {
 export type EsiEstablishment = {
   id?: string | null;
   schemeCode: 'ESI';
-  jurisdictionCode: 'IN-GJ';
+  jurisdictionCode: 'IN';
   registrationNumber?: string | null;
   employeeCount: number;
   coveredSince?: string | null;

@@ -2,6 +2,7 @@ import type { EsiManagementMode } from 'src/redux/hr/esi-policy-api';
 import type { SalaryTemplateCalculation } from 'src/redux/hr/salary-template-api';
 
 import { contractLabel } from './salary-structure-builder-utils';
+import { professionalTaxStates } from '../professional-tax-state';
 
 export type OnboardingSalaryIssue = { key: string; message: string; selector?: string };
 
@@ -9,6 +10,7 @@ type SalaryEditorState = {
   templateLookupReady: boolean;
   hasVersion: boolean;
   templateChangeRequired: boolean;
+  jurisdictionCode: string;
   monthlyAmount: number;
   effectiveMonth: string;
   reasonInvalid: boolean;
@@ -85,7 +87,9 @@ export function getSalaryReadiness(state: SalaryEditorState) {
   const amountTooHigh = monthlyAmount > 100000000;
   const monthValid = /^\d{4}-(0[1-9]|1[0-2])$/.test(effectiveMonth);
   const templateReady = templateLookupReady && hasVersion && !templateChangeRequired;
-  const salaryDetailsReady = templateReady && !amountInvalid && !amountTooHigh && monthValid;
+  const stateValid = Object.hasOwn(professionalTaxStates, state.jurisdictionCode);
+  const salaryDetailsReady =
+    stateValid && templateReady && !amountInvalid && !amountTooHigh && monthValid;
   const statutoryIncomplete =
     pfRuleMissing || pfChoiceMissing || pfConfigurationInvalid || esiInvalid;
   const reviewStatutory = statutoryIncomplete || statutoryBlocked;
@@ -104,6 +108,7 @@ export function getSalaryReadiness(state: SalaryEditorState) {
     (!calculationCurrent || reasonInvalid || reviewStatutory || targetBlocked);
   const canFinalize = editable && previewReady && !reasonInvalid;
   return {
+    stateValid,
     amountPrecisionError,
     amountInvalid,
     amountTooHigh,
@@ -165,6 +170,12 @@ function collectSalaryDetailIssues(
       'salary-amount-limit',
       'Monthly salary amount cannot exceed 100,000,000.',
       '[name="monthlyAmount"]'
+    );
+  if (!readiness.stateValid)
+    issue(
+      'salary-state',
+      'Choose the professional tax state or union territory.',
+      '[data-tax-state] [role="combobox"]'
     );
   if (!monthValid) issue('salary-month', 'Choose a valid salary effective month.');
 }
@@ -273,6 +284,7 @@ function salaryDetailStatus(
   if (templateChangeRequired) return 'Review the template version change';
   if (amountInvalid) return readiness.amountPrecisionError || 'Enter an amount greater than zero';
   if (amountTooHigh) return 'Monthly amount must not exceed 100,000,000';
+  if (!readiness.stateValid) return 'Choose the professional tax state or union territory';
   if (!monthValid) return 'Choose an effective month';
   return null;
 }

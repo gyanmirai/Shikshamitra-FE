@@ -3,7 +3,7 @@ module: hr
 domain: clients
 content_type: Reference
 status: canonical
-updated_on: 2026-12-22
+updated_on: 2026-12-23
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -274,7 +274,15 @@ No arbitrary payslip recipient or separate contact field is sent.
 ## Staff payroll profile integration
 
 `src/redux/hr/employee-payroll-profile-api.ts` owns the typed profile-details PATCH and invalidates the existing employee/payroll tags.
-The profile reads existing bank details, effective compensation revisions, revision history, and effective policy assignments.
+PayrollProfileWorkspace owns the bank and attendance integration request.
+It requires both Employee List View and Payroll Structure View.
+Only Employee List editors with Payroll Structure Add can open the bank editor.
+The RTK Query key separates editable and masked responses and discards unused details immediately.
+Compensation and policy reads use their independent grants.
+The personal information view shows PAN and Aadhaar only to Employee List editors.
+Salary preview and revision requests send the selected jurisdiction as statutoryProfile.
+Template previews and saves use the same field for the reviewed sample.
+Professional tax rules send jurisdictionCode.
 Salary changes reuse the compensation workspace; policy changes reuse direct employee override, disable-override, and impact-preview clients.
 The backend owns permitted groups, atomic validation, and authorization in [HR API contracts](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/api.md).
 

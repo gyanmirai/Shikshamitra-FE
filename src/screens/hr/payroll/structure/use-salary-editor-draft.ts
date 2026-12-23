@@ -88,6 +88,7 @@ export function useSalaryEditorDraft({
     refetchOnMountOrArgChange: 30,
   });
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
+  const [jurisdictionCode, setJurisdictionCode] = useState('');
   const [salaryBasis, setSalaryBasis] = useState<SalaryBasis>('EMPLOYER_COST');
   const [effectiveMonth, setEffectiveMonth] = useState(initialMonth || getLocalMonthKey());
   const [pendingMonth, setPendingMonth] = useState<string | null>(null);
@@ -193,6 +194,7 @@ export function useSalaryEditorDraft({
       return;
     }
     const source = sourceRevision;
+    setJurisdictionCode(source?.statutoryProfile || '');
     if (source) {
       setSelectedTemplateId(source.sourceSalaryTemplateId || selectedTemplate.id);
       setSalaryBasis(source.salaryBasis);
@@ -242,6 +244,7 @@ export function useSalaryEditorDraft({
   }, [initialized, pfApplicable, pfRuleId, selectedVersion?.defaultPfRuleId, pfOptions.onlyRuleId]);
 
   const { signature, salaryInputs, statutoryOverrides, reviewedSalary } = buildSalaryDraft({
+    jurisdictionCode,
     templateChangeAccepted,
     statutoryDraft,
     templateVersionId: selectedVersion?.id,
@@ -342,6 +345,8 @@ export function useSalaryEditorDraft({
     revisionsFetching,
     revisionsError,
     refetchRevisions,
+    jurisdictionCode,
+    setJurisdictionCode,
     salaryBasis,
     setSalaryBasis,
     effectiveMonth,

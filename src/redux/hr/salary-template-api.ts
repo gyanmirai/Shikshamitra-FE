@@ -66,6 +66,7 @@ export type SalaryTemplate = {
 };
 
 export type SaveSalaryTemplate = {
+  statutoryProfile: string;
   previewToken: string;
   sampleMonthlyAmount: number;
   sampleEffectiveMonth: string;
@@ -84,6 +85,7 @@ export type SaveSalaryTemplate = {
 };
 
 export type PreviewSalaryTemplateRequest = {
+  statutoryProfile: string;
   templateId?: string | null;
   expectedActiveVersionId?: string | null;
   concurrencyStamp?: string | null;
@@ -213,6 +215,7 @@ export const buildSalaryTemplateCalculationRequest = ({
   templateVersionId,
   ...body
 }: {
+  statutoryProfile: string;
   statutoryProfileOverride?: StaffStatutoryProfile;
   statutoryProfileConcurrencyStamp?: string | null;
   statutoryProfileUpdatePf?: boolean;
@@ -233,7 +236,7 @@ export const buildSalaryTemplateCalculationRequest = ({
 }) => ({
   url: `${salaryTemplateEndpoint}/versions/${templateVersionId}/calculate`,
   method: 'POST' as const,
-  body: { ...body, statutoryProfile: 'IN-GJ' },
+  body,
 });
 
 export const salaryTemplateApi = api.injectEndpoints({

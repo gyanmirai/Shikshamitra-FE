@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   academicYear: { id: 'year' } as { id: string; startDate?: string; endDate?: string },
   permissions: [] as Array<{ name: string; isGranted: boolean }>,
   details: {
-    data: {
+    currentData: {
       bankDetails: {
         bankName: 'Test bank',
         branchName: 'Main',
@@ -34,8 +34,13 @@ const mocks = vi.hoisted(() => ({
     isError: false,
     refetch: vi.fn(),
   },
-  salary: { data: null as any, isLoading: false, isError: false, refetch: vi.fn() },
-  revisions: { data: { items: [] as any[] }, isLoading: false, isError: false, refetch: vi.fn() },
+  salary: { currentData: null as any, isLoading: false, isError: false, refetch: vi.fn() },
+  revisions: {
+    currentData: { items: [] as any[] },
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  },
   policies: { currentData: null as any, isFetching: false, isError: false, refetch: vi.fn() },
   save: vi.fn(),
 }));
@@ -86,14 +91,14 @@ vi.mock('src/redux/hr/compensation-revision-api', () => ({
   useGetCompensationRevisionsQuery: () => mocks.revisions,
 }));
 vi.mock('src/redux/hr/salary-template-api', () => ({
-  useGetSalaryTemplateQuery: () => ({ data: { name: 'Teaching salary' } }),
+  useGetSalaryTemplateQuery: () => ({ currentData: { name: 'Teaching salary' } }),
 }));
 vi.mock('src/redux/hr/employee-payroll-profile-api', () => ({
   useUpdatePayrollProfileDetailsMutation: () => [mocks.save, { isLoading: false }],
 }));
 
 const initialDetails = {
-  bankDetails: mocks.details.data.bankDetails,
+  bankDetails: mocks.details.currentData.bankDetails,
   statutoryIdentifiers: { epfNumber: 'legacy-format', uanNumber: '123456789012' },
   attendanceIntegration: { punchId: 'STAFF01', totalWorkingHourPerMonth: 160 },
 };
@@ -106,11 +111,13 @@ beforeEach(() => {
     'HR.Policies.View',
     'HR.Policies.Assign',
     'HR.Policies.PreviewImpact',
+    'HR.Employee.EmployeeList.View',
+    'HR.PayrollManagement.PayrollStructure.View',
     'HR.Employee.EmployeeList.Edit',
     'HR.PayrollManagement.PayrollStructure.Add',
     'HR.PayrollManagement.RunPayroll.View',
   ].map((name) => ({ name, isGranted: true }));
-  mocks.salary.data = null;
+  mocks.salary.currentData = null;
   mocks.salary.isLoading = false;
   mocks.salary.isError = false;
   mocks.details.isLoading = false;
@@ -120,7 +127,7 @@ beforeEach(() => {
   mocks.policies.isError = false;
   mocks.academicYear = { id: 'year' };
   mocks.getPolicies.mockReturnValue(mocks.policies);
-  mocks.revisions.data.items = [];
+  mocks.revisions.currentData.items = [];
   mocks.save.mockReturnValue({ unwrap: async () => undefined });
 });
 
@@ -193,7 +200,7 @@ describe('staff payroll overview', () => {
     ).not.toBeInTheDocument();
   });
   it('shows current recurring components and scheduled salary separately', () => {
-    mocks.salary.data = {
+    mocks.salary.currentData = {
       grossSalary: 40000,
       estimatedStatutoryDeductions: [{ code: 'PT', name: 'Professional tax', amount: 200 }],
       netSalary: 38000,
@@ -203,7 +210,7 @@ describe('staff payroll overview', () => {
         { id: 'pf', name: 'PF', amount: 2000, isEarning: false, displayOrder: 2 },
       ],
     };
-    mocks.revisions.data.items = [
+    mocks.revisions.currentData.items = [
       {
         isScheduled: true,
         status: 'EFFECTIVE',
@@ -232,6 +239,22 @@ describe('staff payroll overview', () => {
     expect(screen.getByText(/Unable to resolve policies/)).toBeVisible();
     expect(screen.queryByText('Organization policies')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Change assignment' })).not.toBeInTheDocument();
+  });
+  it('allows both view grants to read a masked account but keeps the editor closed after revocation', async () => {
+    const view = render(<PayrollProfileWorkspace employeeId="staff-1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
+    expect(screen.getByLabelText('Account number *')).toHaveValue('1234567890');
+    mocks.permissions = mocks.permissions.filter(({ name }) => !name.endsWith('.Add'));
+    view.rerender(<PayrollProfileWorkspace employeeId="staff-1" />);
+    expect(screen.queryByLabelText('Account number *')).toBeNull();
+    expect(screen.getByText('•••• 7890')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Edit details' })).toBeNull();
+    mocks.permissions = mocks.permissions.filter(
+      ({ name }) => !name.endsWith('.PayrollStructure.View')
+    );
+    view.rerender(<PayrollProfileWorkspace employeeId="staff-1" />);
+    expect(screen.queryByText('•••• 7890')).toBeNull();
+    expect(screen.queryByText('Test bank')).toBeNull();
   });
   it('does not offer mutations with view-only permissions', () => {
     mocks.permissions = [

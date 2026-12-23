@@ -188,12 +188,36 @@ vi.mock('src/redux/hr/salary-template-api', () => ({
 }));
 
 const theme = createTheme(defaultSettings);
-const renderEditor = (ui: React.ReactNode) =>
-  render(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
+const renderEditor = (ui: React.ReactNode) => {
+  const view = render(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
+  const state = view.container.querySelector<HTMLInputElement>('input[name="jurisdictionCode"]');
+  if (state && !state.value && !state.disabled)
+    fireEvent.change(state, { target: { value: 'IN-KA' } });
+  return view;
+};
 
 const originalTemplate = structuredClone(mocks.template);
 
 describe('SalaryTemplateEditor', () => {
+  it('requires an explicit example state before calculating an existing template', async () => {
+    const user = userEvent.setup();
+    const view = render(
+      <ThemeProvider theme={theme}>
+        <SalaryTemplateEditor templateId="template-1" />
+      </ThemeProvider>
+    );
+    const state = view.container.querySelector<HTMLInputElement>('input[name="jurisdictionCode"]')!;
+    expect(state).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Preview salary' }));
+    expect(await screen.findByText('Choose a state or union territory.')).toBeVisible();
+    expect(mocks.calculate).not.toHaveBeenCalled();
+    fireEvent.change(state, { target: { value: 'IN-AP' } });
+    await user.click(screen.getByRole('button', { name: 'Preview salary' }));
+    expect(mocks.calculate).toHaveBeenCalledWith(expect.objectContaining({ statutoryProfile: 'IN-AP' }));
+    fireEvent.change(state, { target: { value: 'IN-AS' } });
+    expect(screen.getByRole('button', { name: 'Refresh preview' })).toBeVisible();
+  });
+
   it('leaves loading navigation to the wizard instead of rendering an inert embedded Cancel action', () => {
     mocks.catalogLoading = true;
     renderEditor(

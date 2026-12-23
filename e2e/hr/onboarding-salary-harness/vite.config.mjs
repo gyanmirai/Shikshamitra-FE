@@ -33,6 +33,8 @@ export default defineConfig({
           !id.includes('/src/screens/hr/employee-onboarding/') &&
           !id.endsWith('/src/screens/hr/payroll/structure/SalaryStructureBuilder.tsx') &&
           !id.endsWith('/src/screens/hr/payroll/structure/use-salary-statutory.ts') &&
+          !id.endsWith('/src/screens/hr/payroll/structure/use-salary-editor-draft.ts') &&
+          !id.endsWith('/src/screens/hr/payroll/structure/use-salary-editor-commands.ts') &&
           !id.endsWith('/src/screens/hr/payroll/setting/esi-policy-fields.tsx') &&
           !id.endsWith('/src/screens/hr/payroll/setting/pf-rule-picker.tsx')
         )

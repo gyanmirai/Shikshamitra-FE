@@ -119,7 +119,7 @@ export type SaveEmployeeCompensation = {
   esiManagementMode?: EsiManagementMode;
   esiPolicyId?: string | null;
   esiExternalReason?: string | null;
-  statutoryProfile: 'IN-GJ';
+  statutoryProfile: string;
   overrides: SalaryRuleOverride[];
   customizationReason?: string | null;
   idempotencyKey: string;

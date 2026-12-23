@@ -12,6 +12,7 @@ const validDraft: Draft = {
   templateLookupReady: true,
   hasVersion: true,
   templateChangeRequired: false,
+  jurisdictionCode: 'IN-MH',
   monthlyAmount: 30000,
   effectiveMonth: '2026-07',
   reasonInvalid: false,
@@ -44,6 +45,16 @@ const loaded = {
   templatesEmpty: false,
   operationError: '',
 };
+
+it.each(['', 'IN-NOT-VALID'])(
+  'requires a valid state before salary preview and save: %s',
+  (jurisdictionCode) => {
+    const ready = getSalaryReadiness({ ...validDraft, jurisdictionCode });
+    expect(ready.canPreview).toBe(false);
+    expect(ready.canSave).toBe(false);
+    expect(ready.canFinalize).toBe(false);
+  }
+);
 
 describe('Salary editor guidance', () => {
   it.each<[Partial<Draft>, string, string[]]>([

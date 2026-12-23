@@ -14,7 +14,14 @@ const mocks = vi.hoisted(() => ({
 vi.mock('react-redux', () => ({
   useSelector: (selector: any) =>
     selector({
-      auth: { permissions: [] },
+      auth: {
+        permissions: [
+          'HR.Employee.EmployeeList.View',
+          'HR.Employee.EmployeeList.Edit',
+          'HR.PayrollManagement.PayrollStructure.View',
+          'HR.PayrollManagement.PayrollStructure.Add',
+        ].map((name) => ({ name, isGranted: true })),
+      },
       globalState: { currentYear: { id: 'year' } },
       confirmPopup: { isChanges: false },
     }),

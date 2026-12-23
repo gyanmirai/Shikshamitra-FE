@@ -14,6 +14,8 @@ type Props = {
   isStale: boolean;
   isCurrent: boolean;
   selectedCount: number;
+  otherPendingCount: number;
+  clearSelection: () => void;
   hasSelection: boolean;
   canReviewPayroll: boolean;
   selectedPendingIds: string[];
@@ -30,6 +32,8 @@ export function PayrollRegisterHeader({
   isStale,
   isCurrent,
   selectedCount,
+  otherPendingCount,
+  clearSelection,
   hasSelection,
   canReviewPayroll,
   selectedPendingIds,
@@ -64,13 +68,15 @@ export function PayrollRegisterHeader({
             />
           )}
         </Stack>
-        {(previewReadiness || selectedCount > 0) && (
+        {(previewReadiness || hasSelection) && (
           <Typography variant="caption" color="text.secondary">
             {[
               previewReadiness &&
                 (usesApproval
                   ? `${previewReadiness.lockedCount} of ${previewReadiness.employeeCount} staff finalized`
                   : `${previewReadiness.employeeCount} staff`),
+              otherPendingCount > 0 &&
+                `${selectedPendingIds.length} pending selected across pages (${otherPendingCount} on other pages)`,
               selectedCount > 0 && `${selectedCount} selected on this page`,
             ]
               .filter(Boolean)
@@ -91,6 +97,11 @@ export function PayrollRegisterHeader({
             usesApproval ? 'Review selected payroll rows' : 'Review and lock selected payroll rows'
           }
         >
+          {selectedPendingIds.length > 0 && (
+            <Button size="small" onClick={clearSelection} disabled={payrollActionBusy}>
+              Clear selection
+            </Button>
+          )}
           {unmarkBlocked && canReviewPayroll && (
             <Typography id="payroll-unmark-explanation" variant="caption" color="text.secondary">
               Deselect rows with payroll adjustments to unmark other reviews.

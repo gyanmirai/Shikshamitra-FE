@@ -43,6 +43,9 @@ it('retains the wizard save contract, precise decimal amounts and failed draft',
   );
   expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText(/Effective from/), { target: { value: '2026-04-01' } });
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: /Professional tax state/ }));
+  fireEvent.click(screen.getByRole('option', { name: /Karnataka/ }));
   fireEvent.change(screen.getByLabelText('From salary', { exact: false }), {
     target: { value: '12000.25' },
   });
@@ -56,6 +59,7 @@ it('retains the wizard save contract, precise decimal amounts and failed draft',
   await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
   expect(mocks.create.mock.calls[0][0]).toMatchObject({
     fromSalary: 12000.25,
+    jurisdictionCode: 'IN-KA',
     toSalary: null,
     taxAmount: 200.5,
   });

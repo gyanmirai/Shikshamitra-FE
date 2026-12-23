@@ -12,6 +12,7 @@ const draft: Parameters<typeof buildSalaryDraft>[0] = {
   templateVersionId: 'version-1',
   salaryBasis: 'GROSS',
   effectiveMonth: '2026-12',
+  jurisdictionCode: 'IN-MH',
   monthlyAmount: 23000,
   pfEnrollment: { membership: 'UNKNOWN' },
   pfHandledExternally: true,
@@ -28,6 +29,13 @@ const draft: Parameters<typeof buildSalaryDraft>[0] = {
 };
 
 describe('salary draft', () => {
+  it('binds calculations and revisions to the selected state', () => {
+    const first = buildSalaryDraft(draft);
+    const second = buildSalaryDraft({ ...draft, jurisdictionCode: 'IN-KA' });
+    expect(first.signature).not.toBe(second.signature);
+    expect(second.salaryInputs.statutoryProfile).toBe('IN-KA');
+    expect(second.reviewedSalary.statutoryProfile).toBe('IN-KA');
+  });
   it('retains inactive PF choices for dirty detection without sending a rule', () => {
     const first = buildSalaryDraft(draft);
     const second = buildSalaryDraft({ ...draft, pfRuleId: 'another-rule' });

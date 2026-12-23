@@ -1,11 +1,11 @@
 import React, { useEffect } from 'react';
+import { useSelector } from 'react-redux';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { Box, Grid, Alert, Button, TextField } from '@mui/material';
 import {
-  useGetBankDetailsQuery,
   useGetWorkExperienceQuery,
   useGetBasicInformationQuery,
   useGetFamilyInformationQuery,
@@ -14,6 +14,7 @@ import {
 } from 'src/redux/hr/employeeApi';
 
 import { staffAddressInitialValues } from './personal-info-initial-values';
+import { canEditStaffInformation } from './employee-form-fields/profile-card-actions';
 import {
   payrollInitialValues,
   workExperienceInitialValues,
@@ -75,10 +76,11 @@ export const ViewInformationScreen = ({
   setIsEdit,
 }: any) => {
   const initializedStepsRef = React.useRef<Record<number, boolean>>({});
+  const editable = useSelector(canEditStaffInformation);
   const basicDetailsQuery = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetBasicInformationQuery,
-    params: editData?.id,
+    params: { employeeId: editData?.id, editable },
     options: {
       skip: !(editData?.id && (activeTabIndex === 0 || activeTabIndex === 1)),
     },
@@ -113,14 +115,6 @@ export const ViewInformationScreen = ({
       skip: !(editData?.id && activeTabIndex === 3),
     },
   });
-  const bankDetailsQuery = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetBankDetailsQuery,
-    params: editData?.id,
-    options: {
-      skip: !(editData?.id && activeTabIndex === 4),
-    },
-  });
 
   const reportingManagerDetailsQuery = useQueryAndMutation({
     type: 'query',
@@ -136,10 +130,10 @@ export const ViewInformationScreen = ({
     familyDetailsQuery,
     additionalDetailsQuery,
     workExperienceQuery,
-    bankDetailsQuery,
+    null, // PayrollProfileWorkspace owns its permission-scoped reads.
     reportingManagerDetailsQuery,
   ][activeTabIndex];
-  const { currentData, isError, isFetching, isLoading } = request;
+  const { currentData, isError, isFetching, isLoading } = request ?? {};
   const initialized = initializedStepsRef.current[activeTabIndex];
   const waitingForRead = !initialized && (isLoading || isFetching);
   const needsRevision = activeTabIndex === 1 || activeTabIndex === 3;
@@ -162,6 +156,7 @@ export const ViewInformationScreen = ({
   }, [activeTabIndex, currentData, isError, missingRevision, waitingForRead, formik]);
 
   const reloadTab = async () => {
+    if (!request) return;
     formik.setSubmitting(true);
     try {
       const current = await request.refetch().unwrap();
@@ -183,7 +178,7 @@ export const ViewInformationScreen = ({
       <Alert
         severity="error"
         action={
-          <Button color="inherit" onClick={() => request.refetch()}>
+          <Button color="inherit" onClick={() => request?.refetch()}>
             Retry
           </Button>
         }

@@ -3,6 +3,7 @@
 import type { UseBooleanReturn } from 'src/hooks/use-boolean';
 
 import dayjs from 'dayjs';
+import { useSelector } from 'react-redux';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -30,7 +31,11 @@ import { RenderRole } from './RenderRole';
 import { useStaffPhotoInput } from './use-staff-photo-input';
 import { IdentityNumberField } from './identity-number-field';
 import { SectionCard, CardActions } from './staff-information-card';
-import { profileCardActions, type SaveProfileCard } from './profile-card-actions';
+import {
+  profileCardActions,
+  type SaveProfileCard,
+  canEditStaffInformation,
+} from './profile-card-actions';
 import {
   fieldFeedback,
   StaffNameField,
@@ -72,6 +77,7 @@ const InformationAllFields = ({
     isBasicDetailsEditable.value
   );
   const isContactDetailsEditable = useBoolean(!!isMainForm);
+  const canReadIdentification = useSelector(canEditStaffInformation);
   const isIdentificationEditable = useBoolean(!!isMainForm);
   const isProfessionalDetailsEditable = useBoolean(!!isMainForm);
   const isAddressDetailsEditable = useBoolean(!!isMainForm);
@@ -332,56 +338,58 @@ const InformationAllFields = ({
         </Grid>
       </SectionCard>
 
-      <SectionCard
-        title="Identification Details"
-        headerContent={actions(isIdentificationEditable, ['adharNo', 'panNo'])}
-      >
-        <Grid size={{ xs: 12, md: 6.5 }}>
-          <ShakingTextField error={fieldFeedback(formik, 'adharNo').error}>
-            <IdentityNumberField
-              label="Aadhaar No. *"
-              name="adharNo"
-              maxLength={12}
-              pattern={REGEXP_ONLY_DIGITS}
-              groupBy={4}
-              value={String(formik.values.adharNo || '')}
-              onChange={(val) => {
-                formik.setFieldValue('adharNo', val);
-              }}
-              onBlur={() => formik.setFieldTouched('adharNo', true, true)}
-              {...fieldFeedback(formik, 'adharNo')}
-              disabled={!isIdentificationEditable.value}
-              pasteTransformer={(s) => s.replace(/\D/g, '').slice(0, 12)}
-            />
-          </ShakingTextField>
-        </Grid>
+      {((isMainForm && !editData?.id) || canReadIdentification) && (
+        <SectionCard
+          title="Identification Details"
+          headerContent={actions(isIdentificationEditable, ['adharNo', 'panNo'])}
+        >
+          <Grid size={{ xs: 12, md: 6.5 }}>
+            <ShakingTextField error={fieldFeedback(formik, 'adharNo').error}>
+              <IdentityNumberField
+                label="Aadhaar No. *"
+                name="adharNo"
+                maxLength={12}
+                pattern={REGEXP_ONLY_DIGITS}
+                groupBy={4}
+                value={String(formik.values.adharNo || '')}
+                onChange={(val) => {
+                  formik.setFieldValue('adharNo', val);
+                }}
+                onBlur={() => formik.setFieldTouched('adharNo', true, true)}
+                {...fieldFeedback(formik, 'adharNo')}
+                disabled={!isIdentificationEditable.value}
+                pasteTransformer={(s) => s.replace(/\D/g, '').slice(0, 12)}
+              />
+            </ShakingTextField>
+          </Grid>
 
-        <Grid size={{ xs: 12, md: 5.5 }}>
-          <ShakingTextField error={fieldFeedback(formik, 'panNo').error}>
-            <IdentityNumberField
-              label="PAN No. *"
-              name="panNo"
-              maxLength={10}
-              pattern={REGEXP_ONLY_DIGITS_AND_CHARS}
-              inputMode="text"
-              groupBy={5}
-              value={String(formik.values.panNo ?? '').toUpperCase()}
-              onChange={(val) => {
-                formik.setFieldValue('panNo', val.toUpperCase());
-              }}
-              onBlur={() => formik.setFieldTouched('panNo', true, true)}
-              {...fieldFeedback(formik, 'panNo')}
-              disabled={!isIdentificationEditable.value}
-              pasteTransformer={(s) =>
-                s
-                  .replace(/[^A-Za-z0-9]/g, '')
-                  .toUpperCase()
-                  .slice(0, 10)
-              }
-            />
-          </ShakingTextField>
-        </Grid>
-      </SectionCard>
+          <Grid size={{ xs: 12, md: 5.5 }}>
+            <ShakingTextField error={fieldFeedback(formik, 'panNo').error}>
+              <IdentityNumberField
+                label="PAN No. *"
+                name="panNo"
+                maxLength={10}
+                pattern={REGEXP_ONLY_DIGITS_AND_CHARS}
+                inputMode="text"
+                groupBy={5}
+                value={String(formik.values.panNo ?? '').toUpperCase()}
+                onChange={(val) => {
+                  formik.setFieldValue('panNo', val.toUpperCase());
+                }}
+                onBlur={() => formik.setFieldTouched('panNo', true, true)}
+                {...fieldFeedback(formik, 'panNo')}
+                disabled={!isIdentificationEditable.value}
+                pasteTransformer={(s) =>
+                  s
+                    .replace(/[^A-Za-z0-9]/g, '')
+                    .toUpperCase()
+                    .slice(0, 10)
+                }
+              />
+            </ShakingTextField>
+          </Grid>
+        </SectionCard>
+      )}
 
       <SectionCard
         title="Professional Details"

@@ -18,7 +18,7 @@ const defaultEsiPolicy: EsiPolicy = {
     {
       id: 'default-esic-v1',
       schemeCode: 'ESI',
-      jurisdictionCode: 'IN-GJ',
+      jurisdictionCode: 'IN',
       version: 1,
       effectiveFrom: '2026-10-01T00:00:00Z',
       employeePercentage: 0.75,
@@ -346,7 +346,7 @@ async function mockPayroll(
               ...payload,
               id: 'created-esic-v1',
               schemeCode: 'ESI',
-              jurisdictionCode: 'IN-GJ',
+              jurisdictionCode: 'IN',
               version: 1,
             },
           ],
@@ -431,6 +431,21 @@ test.describe('Payroll settings recovery', () => {
       new URL(route.request().url()).origin === origin ? route.continue() : route.abort()
     );
     await mockPayroll(page, { esiEnabled: true });
+  });
+
+  test('new professional tax rules require an explicit state or union territory', async ({
+    page,
+  }) => {
+    await page.goto('/hr/payroll/setting/professional-tax');
+    await page.getByRole('button', { name: 'Add tax range' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Add Tax Range' });
+    const region = dialog.getByRole('combobox', { name: /Professional tax state/ });
+    await expect(region).toBeEnabled();
+    await expect(region).not.toHaveText(/Gujarat/);
+    await region.click();
+    await page.getByPlaceholder('Search state or union territory').fill('Karnataka');
+    await page.getByRole('option', { name: /Karnataka/ }).click();
+    await expect(region).toContainText('Karnataka');
   });
 
   test('reversed tax range blocks submission and a failed correction keeps the draft', async ({
@@ -688,6 +703,61 @@ test.describe('Payroll interface consistency', () => {
     await salarySetup.click();
     await expect(page).toHaveURL(`/hr/payroll/structure?month=${readiness.month}`);
     await expect(page.getByRole('heading', { name: 'Staff Salaries' })).toBeVisible();
+  });
+
+  test('reviews 500 explicitly selected pending rows in one request across five pages', async ({
+    page,
+  }) => {
+    await mockPayroll(page, { pendingReview: true });
+    const writes: string[][] = [];
+    await page.route('**/api/payroll/run/reviews', async (route) => {
+      writes.push(route.request().postDataJSON().employeeIds);
+      await route.fulfill({ json: { employeesProcessed: 500 } });
+    });
+    await page.route('**/api/payroll/run/register?*', async (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      const offset = Number(params.get('page')) * Number(params.get('pageSize'));
+      const items = Array.from({ length: Number(params.get('pageSize')) }, (_, index) => ({
+        employeeId: `staff-${  offset + index}`,
+        employeeName: `Employee ${  offset + index}`,
+        employeeIdentifier: `ID${  offset + index}`,
+        reviewStatus: 'PENDING',
+        issueCodes: [],
+        totalWorkingDays: 22,
+        payableDays: 22,
+        netPay: 15000,
+      }));
+      await route.fulfill({
+        json: {
+          previewRunId: 'ui-preview',
+          isCurrent: true,
+          totalCount: 1000,
+          pageSize: items.length,
+          currentPage: Number(params.get('page')),
+          items,
+          readiness: { ...readiness, employeeCount: 1000 },
+        },
+      });
+    });
+    await page.goto('/hr/payroll/run-payroll?month=2026-10&previewRunId=ui-preview&pageSize=100');
+    const select = page.getByRole('checkbox', {
+      name: 'Select all eligible payroll rows on this page',
+    });
+    for (let i = 0; i < 5; i += 1) {
+      await expect(
+        page.getByRole('checkbox', {
+          name: `Select payroll for Employee ${  i * 100 + 99}`,
+          exact: true,
+        })
+      ).toBeVisible();
+      await select.check();
+      if (i < 4) await page.getByRole('button', { name: /next page/i }).click();
+    }
+    await expect(page.getByText(/500 pending selected across pages/)).toBeVisible();
+    await page.getByRole('button', { name: 'Mark Reviewed', exact: true }).click();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0].sort()).toEqual(Array.from({ length: 500 }, (_, i) => `staff-${  i}`).sort());
+    await expect(page.getByText(/pending selected across pages/)).toHaveCount(0);
   });
 
   test('review enables locking for a clean row and keeps a blocked row ineligible', async ({

@@ -108,12 +108,11 @@ export function PayrollRegisterTable({
         totalCount={preview.data?.totalCount || 0}
         page={preview.page}
         rowsPerPage={preview.pageSize}
-        rowsPerPageOptions={[10, 25, 50]}
-        maxServerRowsPerPage={50}
+        rowsPerPageOptions={[10, 25, 50, 100]}
+        maxServerRowsPerPage={100}
         searchTerm={preview.searchInput}
         onSearchInputChange={preview.setSearchInput}
         onServerPagination={(page, pageSize) => {
-          setSelectedEmployeeIds([]);
           preview.updateQuery({ page: page - 1, pageSize });
         }}
         columns={showingOpeningRows ? openingColumns : pagedColumns}

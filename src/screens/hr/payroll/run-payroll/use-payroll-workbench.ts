@@ -11,6 +11,7 @@ import { usePayrollPeriod } from './use-payroll-period';
 import { toPayrollRow } from './payroll-register-mapping';
 import { getPayrollChecks } from './payroll-checks-drawer';
 import { usePayrollCommands } from './use-payroll-commands';
+import { usePayrollSelection } from './use-payroll-selection';
 import { usePayrollPreviewRun } from './use-payroll-preview-run';
 import { getRegisterGuidance } from './payroll-register-guidance';
 import { isAttendanceReviewBlocked } from './payroll-register-row';
@@ -56,7 +57,6 @@ export function usePayrollWorkbench() {
     permissions,
     hrPermissions.payroll.runPayrollViewAudit
   );
-  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<string[]>([]);
   const [activeRow, setActiveRow] = useState<PayrollRow | null>(null);
   const mutationPending = useRef(false);
   const [readinessDrawerContext, setReadinessDrawerContext] = useState<string | null>(null);
@@ -139,18 +139,15 @@ export function usePayrollWorkbench() {
       ),
     [tableData]
   );
-  const selectedIds = useMemo(() => new Set(selectedEmployeeIds), [selectedEmployeeIds]);
-  const selectedRows = useMemo(
-    () => tableData.filter((row) => selectedIds.has(row.id)),
-    [selectedIds, tableData]
-  );
-  const selectedPendingIds = useMemo(
-    () =>
-      selectedRows
-        .filter((row) => row.status === 'PENDING' && !isAttendanceReviewBlocked(row))
-        .map((row) => row.id),
-    [selectedRows]
-  );
+  const {
+    selectedRows,
+    selectedIds,
+    selectedPendingIds,
+    otherPendingCount,
+    setSelectedEmployeeIds,
+    clearSelection,
+    finishReview,
+  } = usePayrollSelection(preview, previewContextKey, canReviewPayroll, tableData, selectableRows);
   const selectedReviewedIds = useMemo(
     () => selectedRows.filter((row) => row.status === 'REVIEWED').map((row) => row.id),
     [selectedRows]
@@ -186,7 +183,8 @@ export function usePayrollWorkbench() {
     sectionReview,
     lockableIds,
     hasPendingSectionReview: lockableRows.some((row) => row.hasPendingSectionReview),
-    clearSelection: () => setSelectedEmployeeIds([]),
+    clearSelection,
+    finishReview,
   });
   const {
     reviewAction,
@@ -242,16 +240,8 @@ export function usePayrollWorkbench() {
   ]);
 
   useEffect(() => {
-    setSelectedEmployeeIds([]);
     setActiveRow(null);
   }, [selectedMonthKey, academicYearId]);
-  useEffect(() => {
-    const selectableIds = new Set(selectableRows.map((row) => row.id));
-    setSelectedEmployeeIds((prev) => {
-      const next = prev.filter((id) => selectableIds.has(id));
-      return next.length === prev.length ? prev : next;
-    });
-  }, [selectableRows]);
 
   useEffect(() => {
     if (!activeRow) return;
@@ -285,23 +275,26 @@ export function usePayrollWorkbench() {
     : previewBusy
       ? 'Preparing payroll preview'
       : 'Loading payroll rows';
-  const registerGuidance = getRegisterGuidance({
-    preview,
-    registerBusy,
-    isDataForSelectedMonth,
-    selectableRows,
-    tableData,
-    approvalMode: approvalSettings?.mode,
-    canSubmitPayroll,
-    sendableRows,
-    payrollActionBusy,
-    canReviewPayroll,
-    canLockPayroll,
-    selectedRows,
-    lockableIds,
-    selectedPendingIds,
-    selectedReviewedIds,
-  });
+  const registerGuidance =
+    otherPendingCount && preview.isCurrent
+      ? 'Pending selections carry across pages for review. Lock, approval and unmark apply only to this page.'
+      : getRegisterGuidance({
+          preview,
+          registerBusy,
+          isDataForSelectedMonth,
+          selectableRows,
+          tableData,
+          approvalMode: approvalSettings?.mode,
+          canSubmitPayroll,
+          sendableRows,
+          payrollActionBusy,
+          canReviewPayroll,
+          canLockPayroll,
+          selectedRows,
+          lockableIds,
+          selectedPendingIds,
+          selectedReviewedIds,
+        });
 
   const reloadReviewRows = async () => {
     const requestedContext = previewContext.current;
@@ -327,8 +320,8 @@ export function usePayrollWorkbench() {
     canManagePayrollWorkflow,
     canAdjustPayroll,
     canViewPayrollAudit,
-    selectedEmployeeIds,
-    setSelectedEmployeeIds,
+    otherPendingCount,
+    clearSelection,
     activeRow,
     setActiveRow,
     setReadinessDrawerContext,

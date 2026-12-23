@@ -24,6 +24,7 @@ type SalaryDraft = {
   templateVersionId?: string;
   salaryBasis: SalaryBasis;
   effectiveMonth: string;
+  jurisdictionCode: string;
   monthlyAmount: number;
   pfEnrollment: PfEnrollment;
   pfHandledExternally: boolean;
@@ -47,6 +48,7 @@ export function buildSalaryDraft({
   templateVersionId,
   salaryBasis,
   effectiveMonth,
+  jurisdictionCode,
   monthlyAmount,
   pfEnrollment,
   pfHandledExternally,
@@ -68,6 +70,7 @@ export function buildSalaryDraft({
     templateVersionId,
     salaryBasis,
     effectiveMonth,
+    jurisdictionCode,
     monthlyAmount,
     pfEnrollment,
     pfHandledExternally,
@@ -87,6 +90,7 @@ export function buildSalaryDraft({
     customizationReason: customizing ? customizationReason.trim() : '',
   });
   const salaryInputs = {
+    statutoryProfile: jurisdictionCode,
     salaryBasis,
     monthlyAmount,
     effectiveMonth: monthlyPayload(effectiveMonth),
@@ -110,7 +114,6 @@ export function buildSalaryDraft({
     ...salaryInputs,
     expectedEsiPolicyVersionId: calculation?.employeeStateInsurance.ruleId || null,
     expectedPfHandledExternally: calculation?.pfEligibility?.status === 'HANDLED_EXTERNALLY',
-    statutoryProfile: 'IN-GJ' as const,
   };
   return { signature, salaryInputs, statutoryOverrides, reviewedSalary };
 }

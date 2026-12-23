@@ -315,7 +315,7 @@
                 "label": "Salary preview",
                 "purpose": "Shows the current result of the entered salary and statutory choices.",
                 "requirement": "Required",
-                "details": "Generate a fresh preview after edits or refreshed setup choices."
+                "details": "Choose the applicable professional tax state or union territory. Generate a fresh preview after edits or refreshed setup choices."
               }
             ]
           },
@@ -332,7 +332,7 @@
           "id": "find-staff",
           "title": "Find a staff record and review its profile",
           "location": "HR › Staff › Staff Directory",
-          "access": "You need access to this HR screen and the staff members in your assigned scope. Write actions require their own permissions.",
+          "access": "You need access to this HR screen and the staff members in your assigned scope. Identification details require Staff Directory Edit access. Bank and attendance integration details also require Payroll Structure View access. Only authorized editors can see a complete account number when editing.",
           "steps": [
             "Use table search for a name or Staff Code. Narrow results by Organization, Group or Status as needed.",
             "Open the staff name. Use the profile’s tabs for general information, attendance, leave, work schedule, compensation or documents where available.",
@@ -567,7 +567,7 @@
             "Choose Payroll month. Open Payroll checks and review attendance, salary setup, policy and registration blockers.",
             "Use Generate payroll if there is no saved run. Use Recalculate payroll when inputs changed or a saved result is stale.",
             "Review payable days, earnings, deductions, net pay and Issues for each staff member you intend to process.",
-            "Resolve blocking issues in the owning screen and recalculate. Select the eligible rows you checked and choose Mark Reviewed. Select all selects eligible rows on the current page."
+            "Resolve blocking issues and recalculate. Select all checks eligible rows on this page. You can select up to 500 pending staff across pages. Check the count and choose Mark Reviewed, or use Clear selection to start again. Lock, approval and Unmark use the current page only."
           ],
           "result": "The register shows the saved review markers for those rows. Reviewed rows can move to the configured approval or locking procedure.",
           "sources": [
@@ -706,7 +706,7 @@
           "location": "HR › Payroll Management › Staff Salaries › staff row",
           "access": "You need staff salary access and authorization to manage compensation. PF and ESIC actions have additional grants.",
           "steps": [
-            "Find the staff member and open the salary editor. In Salary Details, review the template, the amount basis, the monthly amount and when the revision should take effect.",
+            "Find the staff member and open the salary editor. In Salary Details, choose the professional tax state or union territory and review the template, salary basis, monthly amount and effective month.",
             "In Statutory Setup, check the staff member’s applicable PF and ESIC status and required details.",
             "In Review & Save, choose Preview salary. Review estimated monthly earnings, staff deductions, employer contributions and net salary, along with any blockers.",
             "After any change, preview again. When the current preview passes, select Save salary and check the saved revision and its effective period."
@@ -941,7 +941,7 @@
           "steps": [
             "Choose Create Template or open an editable template. In Basic Information, identify the template and choose the default Monthly salary or Monthly cost to school (CTC) basis.",
             "Use Add Earning and Add Deduction for the applicable components. Review their calculation bases and any statutory dependency the form identifies.",
-            "Run the sample preview, review the basis and result, then use Create Template or Save Changes.",
+            "In Salary preview, select a professional tax state or union territory for this example. Preview the salary and check the result, then use Create Template or Save Changes. Select the applicable state separately for each staff member.",
             "Review the saved template and its availability before selecting it for a staff salary."
           ],
           "result": "The template provides reusable defaults for future salary setup. Existing staff revisions remain effective until changed in Staff Salaries.",
@@ -1045,14 +1045,16 @@
           "location": "HR › Payroll Management › Settings › Professional tax",
           "access": "You need Professional tax access and permission to create or update ranges. Use the school’s approved local setup.",
           "steps": [
-            "Open a listed range or choose Add Tax Range.",
-            "Review Jurisdiction, Effective from, Effective to, From salary, To salary and Tax amount. Check Active rule and the employment cessation month setting against the approved rule.",
-            "Save and confirm the displayed dates and amounts. Read any validation error before retrying."
+            "Open a listed range or choose Add tax range.",
+            "Choose the approved professional tax state or union territory. Enter Effective from and review Effective to, From salary, To salary and Tax amount. Check Active rule and the employment cessation month setting against the approved rule.",
+            "Select Submit and confirm the displayed dates and amounts. If payroll reports no matching rule, check the state, effective dates and earned gross salary before recalculating."
           ],
           "result": "The saved rule applies according to the configured jurisdiction, effective period and salary range.",
           "sources": [
             "src/constants/hr-menus.ts",
             "src/screens/hr/payroll/setting/professional-tax.tsx",
+            "src/screens/hr/payroll/setting/professional-tax-form.tsx",
+            "src/screens/hr/payroll/professional-tax-state.tsx",
             "docs/hr/workflows.md"
           ]
         }

@@ -176,7 +176,9 @@ function PayrollWorkbench() {
                 !academicYearId
               }
               startIcon={
-                <Iconify icon={workbench.isDataForSelectedMonth ? 'mdi:refresh' : 'mdi:calculator'} />
+                <Iconify
+                  icon={workbench.isDataForSelectedMonth ? 'mdi:refresh' : 'mdi:calculator'}
+                />
               }
               onClick={requestPreview}
             >
@@ -261,8 +263,10 @@ function PayrollWorkbench() {
               usesApproval={usesApproval}
               isStale={preview.isStale}
               isCurrent={preview.isCurrent}
-              selectedCount={workbench.selectedEmployeeIds.length}
-              hasSelection={workbench.selectedRows.length > 0}
+              selectedCount={workbench.selectedRows.length}
+              otherPendingCount={workbench.otherPendingCount}
+              clearSelection={workbench.clearSelection}
+              hasSelection={workbench.selectedRows.length > 0 || workbench.otherPendingCount > 0}
               canReviewPayroll={canReviewPayroll}
               selectedPendingIds={workbench.selectedPendingIds}
               unmarkableIds={unmarkBlocked ? [] : workbench.reviewRemovalRows.map((row) => row.id)}
@@ -293,7 +297,7 @@ function PayrollWorkbench() {
                         }
                       : null
                   }
-                  onSubmitted={() => workbench.setSelectedEmployeeIds([])}
+                  onSubmitted={workbench.clearSelection}
                 />
               </Box>
             )}

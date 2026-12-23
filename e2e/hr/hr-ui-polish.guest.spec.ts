@@ -212,6 +212,47 @@ for (const width of [1280, 1440]) {
   });
 }
 
+test('professional tax readers cannot change rules', async ({ page }) => {
+  await mockHr(
+    page,
+    [
+      hrPermissions.root,
+      hrPermissions.payroll.root,
+      hrPermissions.payroll.settings.root,
+      `${hrPermissions.payroll.settings.professionalTax}.View`,
+    ],
+    'teacher'
+  );
+  await page.goto('/hr/payroll/setting/professional-tax');
+  await expect(page.getByText('No professional tax ranges configured.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add tax range' })).toHaveCount(0);
+});
+
+test('directory-only readers cannot request payroll data on the staff profile', async ({
+  page,
+}) => {
+  await mockHr(
+    page,
+    [hrPermissions.root, hrPermissions.employee.root, `${hrPermissions.employee.list}.View`],
+    'teacher'
+  );
+  const requests: string[] = [];
+  await page.route('**/api/employees/hr-ui-staff**', async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.includes('/payroll')) requests.push(pathname);
+    await route.fulfill({ json: employee });
+  });
+  await page.goto('/hr/employee?employee=hr-ui-staff&tab=personalInformation&infoTab=payroll');
+  await expect(page.getByText('You do not have permission to view salary.')).toBeVisible();
+  expect(requests).toEqual([]);
+  await expect(page.getByText('Bank details', { exact: true })).toHaveCount(0);
+  await page.goto(
+    '/hr/employee?employee=hr-ui-staff&tab=personalInformation&infoTab=personalInformation'
+  );
+  await expect(page.getByText('Basic Details', { exact: true })).toBeVisible();
+  await expect(page.getByText('Identification Details', { exact: true })).toHaveCount(0);
+});
+
 test('staff directory viewers only see actions they can use', async ({ page }) => {
   const staffRow = await openStaffDirectory(page);
   await expect(staffRow.getByRole('button', { name: 'View', exact: true })).toBeVisible();
