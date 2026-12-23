@@ -22,6 +22,7 @@ import { claimInlineSalaryPreviewRecovery } from 'src/screens/hr/recovery/inline
 import {
   useHrSetupEmbedded,
   HrSetupTaskContext,
+  useHrSetupToasterId,
   useHrSetupEditorState,
 } from 'src/screens/hr/setup/hr-setup-editor-context';
 import {
@@ -68,6 +69,7 @@ export function useSalaryTemplateWorkflow({
   onRefreshCatalog,
   dependencyRevision,
 }: WorkflowProps) {
+  const toasterId = useHrSetupToasterId();
   const embedded = useHrSetupEmbedded();
   const openTask = useContext(HrSetupTaskContext);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
@@ -259,6 +261,7 @@ export function useSalaryTemplateWorkflow({
         },
       });
       shikshaMitraToast.success({
+        toasterId,
         message: isCreate
           ? 'Salary template is active for new salary setups.'
           : `Version ${result.activeVersion} is active for new salary setups. Existing staff are unchanged.`,

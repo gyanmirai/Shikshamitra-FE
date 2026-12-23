@@ -14,6 +14,8 @@ export type SetupEditorState = {
   disabled?: boolean;
 };
 export const HrSetupEditorContext = createContext<((state: SetupEditorState) => void) | null>(null);
+export const HrSetupToastContext = createContext<string | undefined>(undefined);
+export const useHrSetupToasterId = () => useContext(HrSetupToastContext);
 export const HrSetupTaskContext = createContext<((task: string) => void) | null>(null);
 export const HrSetupNavigationContext = createContext<(action: () => void) => void>((action) =>
   action()

@@ -181,6 +181,13 @@ Organization changes clear staff selection. Staff pagination and filtering retai
 
 ## Leave Center balance and history
 
+In Leave Calendar, select a medium stage to narrow the current year’s staff before the server counts and pages results.
+Search **Medium stage** by board, medium or stage, then choose **All medium stages** to clear the filter.
+Changing the school year resets the selection.
+If only part of the range loads, check a shorter period before relying on the results.
+Changing the date range or filter, or closing the calendar, cancels obsolete page requests.
+If the stage list fails, **Retry stages** requests only that list and keeps the current leave events visible.
+
 My Leave reads the signed-in staff member without a selectable employee ID.
 A rejected link or forbidden request hides cached history and balances and directs the user to HR.
 Only a staff-link error asks HR to verify the profile link.
@@ -198,15 +205,9 @@ The session appears in **View Leave Request** for staff and approvers.
 A missing allocation shows one scoped message, while loading, failed reads, and missing academic-year or employee context remain distinct states.
 My Requests owns the single searchable request/history table, including applied date, reason, status, existing request actions, and export.
 Submitted By, Organization, and Remarks remain available through Columns without crowding the default request view.
-In the HR Leave Center, View Calendar opens read-only Month, Week, and Agenda views with leave shown through its final day.
-When the selected year has accessible stages, search **Medium stage** by board, medium or stage and choose **All medium stages** to clear the filter.
-The filter matches the single stage returned for each visible request across loaded pages.
-Requests without a stage remain visible in the unfiltered view.
-If a warning shows only part of the range loaded, check a shorter period before relying on stage matches.
-Changing the academic year resets the selection.
+View Calendar opens read-only Month, Week, and Agenda views with leave shown through its final day.
 The calendar uses the available desktop workspace height and scrolls within the calendar when needed.
 Failed calendar reads show a persistent Retry action for the currently visible date range.
-If stage choices fail to load, **Retry stages** reloads only those choices and keeps loaded leave visible.
 If a request's detail read fails, its dialog stays open and offers Retry for temporary errors.
 Unavailable requests show the access or availability message in place of the detail fields.
 The staff-profile leave tab retains its existing employee-specific history.
@@ -226,10 +227,10 @@ Checklists, embedded editors and completion share the same viewport-bounded heig
 Phones use the full viewport and show the current step and its position as text.
 The overall progress bar counts only server-reported ready checks; navigating between steps does not increase completion, and read failures do not display completion progress.
 Unfinished items appear first and completed items can be expanded for review.
-When the server flags a zero allocation for a leave policy viewer, the wizard keeps the warning visible above collapsed completed items and repeats it on the final step.
-Intentional zero allocations remain valid and do not block setup.
-Review Default Leave Policy opens the saved active default for editors.
-An operator with Edit and no Add access can choose a draft during incomplete setup, but needs an administrator to create a policy if none is available.
+An intentional zero-day allocation can pass readiness while the warning remains visible on the policy step and completion screen.
+**Review Default Leave Policy** opens the existing active default.
+If it disappears, recheck setup before editing.
+An operator with edit access alone needs a non-archived policy to configure leave.
 Optional deductions remain separate from required checks.
 Users can configure shifts, policies and calendars, earning components, and salary templates through embedded versions of the existing editors.
 The Earning Components step also exposes optional deduction setup to operators with exact Deduction Components View and Add access, including before a template exists. Deductions are not an additional readiness requirement.

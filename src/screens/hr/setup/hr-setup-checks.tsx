@@ -16,6 +16,45 @@ const checkStatusLabels = {
   unknown: 'Waiting for academic year',
 };
 
+function SetupWarning({ message }: { message: string }) {
+  return (
+    <Alert
+      role="status"
+      severity="warning"
+      variant="outlined"
+      sx={{
+        bgcolor: 'background.paper',
+        borderColor: 'divider',
+        color: 'text.primary',
+        '& .MuiAlert-icon': { color: 'text.secondary' },
+      }}
+    >
+      {message}
+    </Alert>
+  );
+}
+
+export function SetupCompletion({ readiness }: { readiness?: HrSetupReadiness }) {
+  return (
+    <>
+      {readiness?.isReady ? (
+        <Alert severity="success">
+          Your school’s HR setup is ready. Set up salary for each staff member before activation.
+        </Alert>
+      ) : (
+        <Alert severity="warning">
+          Some setup still needs attention. Complete the unresolved steps, then check again.
+        </Alert>
+      )}
+      {readiness?.checks.map((check) =>
+        check.warning ? <SetupWarning key={check.code} message={check.warning} /> : null
+      )}
+    </>
+  );
+}
+
+const canCollapse = (check: HrSetupCheck) => check.state === 'ready' && !check.warning;
+
 export function HrSetupChecks({
   checks,
   readiness,
@@ -27,7 +66,7 @@ export function HrSetupChecks({
   disabled: boolean;
   onOpen: (task: string) => void;
 }) {
-  const completed = checks.filter((check) => check.state === 'ready' && !check.warning);
+  const completed = checks.filter(canCollapse);
   const renderCheck = (check: HrSetupCheck) => {
     const task = setupTaskForCheck(readiness, check.code);
     return (
@@ -47,8 +86,8 @@ export function HrSetupChecks({
             <Chip
               size="small"
               variant="soft"
-              color={check.state === 'ready' && !check.warning ? 'success' : 'warning'}
-              label={check.warning ? 'Review recommended' : checkStatusLabels[check.state]}
+              color={check.state === 'ready' ? 'success' : 'warning'}
+              label={checkStatusLabels[check.state]}
             />
           }
         >
@@ -59,7 +98,7 @@ export function HrSetupChecks({
           >
             <Box sx={{ flex: 1, minWidth: 0 }}>
               {check.warning ? (
-                <Alert severity="warning">{check.warning}</Alert>
+                <SetupWarning message={check.warning} />
               ) : (
                 <Typography variant="body2" color="text.secondary">
                   {check.code === 'pf-coverage' && check.state === 'missing'
@@ -94,8 +133,7 @@ export function HrSetupChecks({
   };
   return (
     <>
-      {checks.filter((check) => check.state !== 'ready').map(renderCheck)}
-      {checks.filter((check) => check.state === 'ready' && check.warning).map(renderCheck)}
+      {checks.filter((check) => !canCollapse(check)).map(renderCheck)}
       {completed.length > 0 && (
         <Box component="details">
           <Typography component="summary" variant="subtitle2" sx={{ cursor: 'pointer' }}>

@@ -89,8 +89,11 @@ describe('controlled employee account email change', () => {
   it('requires HR verification and a reason before saving', async () => {
     render(<EmployeeAccountEmailDialog employeeId="employee" onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Change email' }));
-    await screen.findByText('Confirm that HR verified the address with the employee.');
-    expect(screen.getByText('Enter a reason.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('Confirm that HR verified the address with the employee.')).toBeVisible();
+      expect(screen.getByText('Enter a reason.')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Change email' })).toBeEnabled();
+    });
     expect(state.save).not.toHaveBeenCalled();
   });
 

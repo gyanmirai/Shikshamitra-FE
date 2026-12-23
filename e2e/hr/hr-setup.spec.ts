@@ -264,7 +264,7 @@ test.describe.serial('HR setup wizard with disposable SQLite and real backend AP
     const wizard = page.getByRole('dialog', { name: 'Let’s Complete Your HR Setup', exact: true });
     await wizard.getByRole('button', { name: 'Policies and Calendar', exact: true }).click();
     const leave = wizard.getByTestId('hr-setup-check-leave-policy');
-    await expect(leave.getByRole('alert')).toContainText('zero days');
+    await expect(leave.getByRole('status')).toContainText('zero days');
     await leave.getByRole('button', { name: 'Review Default Leave Policy' }).click();
     await expect(wizard.getByRole('textbox', { name: 'Policy Name *', exact: true })).toHaveValue(
       'Starter Leave Policy (configure entitlements)'
@@ -361,10 +361,10 @@ test.describe.serial('HR setup wizard with disposable SQLite and real backend AP
     await expect(wizard.getByText('Preview ready', { exact: true }).first()).toBeVisible();
     await wizard.getByRole('button', { name: 'Save and next', exact: true }).click();
     await expect(wizard.getByTestId('hr-setup-check-pf-coverage')).toContainText('Needs setup');
-    await page
+    await wizard
       .locator('[data-sonner-toast]')
       .filter({ hasText: 'Salary template is active for new salary setups.' })
-      .getByText('OK', { exact: true })
+      .getByRole('button', { name: 'OK', exact: true })
       .click();
     await wizard.getByTestId('hr-setup-next').click();
     await expect(
@@ -386,11 +386,11 @@ test.describe.serial('HR setup wizard with disposable SQLite and real backend AP
         'Your school’s HR setup is ready. Set up salary for each staff member before activation.'
       )
     ).toBeVisible();
-    await expect(wizard.getByRole('alert').filter({ hasText: 'zero days' })).toBeVisible();
-    await page
+    await expect(wizard.getByRole('status').filter({ hasText: 'zero days' })).toBeVisible();
+    await wizard
       .locator('[data-sonner-toast]')
       .filter({ hasText: 'School PF coverage saved.' })
-      .getByText('OK', { exact: true })
+      .getByRole('button', { name: 'OK', exact: true })
       .click();
     await wizard.getByRole('button', { name: 'Explore HR', exact: true }).click();
     await expect(wizard).toHaveCount(0);

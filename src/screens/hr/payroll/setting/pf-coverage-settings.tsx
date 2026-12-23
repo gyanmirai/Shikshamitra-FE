@@ -33,6 +33,7 @@ import {
 import {
   SetupEditorBody,
   SetupEditorActions,
+  useHrSetupToasterId,
   useHrSetupEditorState,
   SetupInlineCustomDialog,
 } from 'src/screens/hr/setup/hr-setup-editor-context';
@@ -112,6 +113,7 @@ function PfCoverageSummary({
 }
 
 export function PfCoverageSettings({ onSaved }: { onSaved?: () => void } = {}) {
+  const toasterId = useHrSetupToasterId();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canView = hasGrantedPermission(permissions, 'HR.PayrollManagement.Settings.PfRule.View');
   const query = useGetPfCoverageQuery(undefined, { skip: !canView });
@@ -170,7 +172,7 @@ export function PfCoverageSettings({ onSaved }: { onSaved?: () => void } = {}) {
         request.current = { signature: '', key: '' };
         form.resetForm();
         setEditing(false);
-        shikshaMitraToast.success({ message: 'School PF coverage saved.' });
+        shikshaMitraToast.success({ toasterId, message: 'School PF coverage saved.' });
         onSaved?.();
       } catch (error) {
         form.setFieldValue('error', parseApiProblemDetail(error).detail);

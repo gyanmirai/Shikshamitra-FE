@@ -1,7 +1,7 @@
 import userEvent from '@testing-library/user-event';
 import { createTheme } from 'src/theme/create-theme';
 import { it, vi, expect, afterEach, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { ThemeProvider, getContrastRatio } from '@mui/material/styles';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
@@ -31,6 +31,7 @@ const leave = {
   mediumStageId: 'primary',
 };
 const trigger = vi.fn(() => ({
+  abort: vi.fn(),
   unwrap: async () => ({ totalCount: 1, items: [leave] }),
 }));
 
@@ -104,7 +105,7 @@ it('retries unavailable medium stages without discarding or refetching loaded le
   expect(trigger).toHaveBeenCalledTimes(1);
 });
 
-it('searches, filters and clears the stage across pages without reloading the calendar', async () => {
+it('searches and sends the selected stage on every page and clears it on the server', async () => {
   const user = userEvent.setup();
   const other = {
     ...leave,
@@ -114,14 +115,20 @@ it('searches, filters and clears the stage across pages without reloading the ca
     startDate: '2026-03-30',
     endDate: '2026-03-30',
   };
+  render(<Calendar />);
+  await screen.findByText('Paid [Test Staff] APPROVED');
   trigger
     .mockReturnValueOnce({
-      unwrap: async () => ({ totalCount: 501, items: Array(500).fill(leave) }),
+      abort: vi.fn(),
+      unwrap: async () => ({ totalCount: 501, items: Array(500).fill(other) }),
     })
-    .mockReturnValueOnce({ unwrap: async () => ({ totalCount: 501, items: [other] }) });
-  render(<Calendar />);
-  expect(await screen.findByText('Paid [Other Staff] APPROVED')).toBeVisible();
-  expect(trigger).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }), false);
+    .mockReturnValueOnce({
+      abort: vi.fn(),
+      unwrap: async () => ({
+        totalCount: 501,
+        items: [{ ...other, id: 'third', employeeName: 'Third Staff' }],
+      }),
+    });
   const selector = screen.getByRole('combobox', { name: 'Medium stage' });
   selector.focus();
   await user.keyboard('{Enter}');
@@ -129,23 +136,40 @@ it('searches, filters and clears the stage across pages without reloading the ca
   expect(screen.queryByRole('option', { name: 'English - Primary' })).toBeNull();
   await user.click(screen.getByRole('option', { name: 'English - Secondary' }));
   await waitFor(() => expect(screen.queryByText('Paid [Test Staff] APPROVED')).toBeNull());
-  expect(screen.getByText('Paid [Other Staff] APPROVED')).toBeVisible();
+  expect(await screen.findByText('Paid [Other Staff] APPROVED')).toBeVisible();
+  [1, 2].forEach((page) => {
+    expect(trigger).toHaveBeenNthCalledWith(
+      page + 1,
+      expect.objectContaining({ mediumStageId: 'secondary', page }),
+      false
+    );
+  });
   expect(screen.getByRole('alert')).toHaveTextContent('Loaded 2 of 501 leave events');
   await user.click(selector);
   await user.click(screen.getByRole('option', { name: 'All medium stages' }));
   expect(await screen.findByText('Paid [Test Staff] APPROVED')).toBeVisible();
-  expect(trigger).toHaveBeenCalledTimes(2);
+  expect(trigger).toHaveBeenLastCalledWith(
+    expect.objectContaining({ mediumStageId: undefined, page: 1 }),
+    false
+  );
 });
 
 it('distinguishes a filtered empty result and resets the filter and dates on year change', async () => {
   const user = userEvent.setup();
   const { rerender } = render(<Calendar />);
   await screen.findByText('Paid [Test Staff] APPROVED');
+  trigger.mockReturnValueOnce({
+    abort: vi.fn(),
+    unwrap: async () => ({ totalCount: 0, items: [] }),
+  });
   await user.click(screen.getByRole('combobox', { name: 'Medium stage' }));
   await user.click(screen.getByRole('option', { name: 'English - Secondary' }));
   expect(await screen.findByText(/No leave events for this stage/)).toBeVisible();
   currentYear = { id: 'next', startDate: '2026-04-01', endDate: '2027-03-31' };
-  trigger.mockReturnValueOnce({ unwrap: async () => ({ totalCount: 0, items: [] }) });
+  trigger.mockReturnValueOnce({
+    abort: vi.fn(),
+    unwrap: async () => ({ totalCount: 0, items: [] }),
+  });
   rerender(<Calendar />);
   expect(await screen.findByText('No leave events in the selected dates.')).toBeVisible();
   expect(screen.getByRole('combobox', { name: 'Medium stage' })).toHaveTextContent(
@@ -154,8 +178,34 @@ it('distinguishes a filtered empty result and resets the filter and dates on yea
   expect(trigger).toHaveBeenLastCalledWith(
     expect.objectContaining({
       academicYearId: 'next',
+      mediumStageId: undefined,
       rangeStart: expect.stringMatching(/^2026-04-01T/),
     }),
     false
   );
+});
+
+it('aborts the active request and never starts another page after leaving the calendar', async () => {
+  trigger.mockClear();
+  const abort = vi.fn();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  trigger.mockImplementationOnce(() => ({
+    abort,
+    unwrap: async () => {
+      await gate;
+      return {
+        totalCount: 20001,
+        items: Array.from({ length: 500 }, (_, i) => ({ ...leave, id: String(i) })),
+      };
+    },
+  }));
+  const view = render(<Calendar />);
+  await waitFor(() => expect(trigger).toHaveBeenCalledTimes(1));
+  view.unmount();
+  await act(async () => release());
+  expect(abort).toHaveBeenCalledTimes(1);
+  expect(trigger).toHaveBeenCalledTimes(1);
 });

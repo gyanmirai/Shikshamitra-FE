@@ -91,6 +91,7 @@ function YearCalendar({
     if (!calendarVisibleRange) return undefined;
     const controller = new AbortController();
     const { signal } = controller;
+    let pending: ReturnType<typeof triggerCalendarQuery> | undefined;
     const loadCalendarData = async () => {
       setCalendarLoadFailed(false);
       setIsCalendarLoading(true);
@@ -98,19 +99,19 @@ function YearCalendar({
       setCalendarTotalCount(0);
 
       try {
-        const result = await loadCalendarPages<LeaveRequestItem>(
-          (page) =>
-            triggerCalendarQuery(
-              {
-                academicYearId: currentYear.id,
-                ...calendarVisibleRange,
-                page,
-                pageSize: CALENDAR_PAGE_SIZE,
-              },
-              false
-            ).unwrap(),
-          signal
-        );
+        const result = await loadCalendarPages<LeaveRequestItem>((page) => {
+          pending = triggerCalendarQuery(
+            {
+              academicYearId: currentYear.id,
+              ...calendarVisibleRange,
+              mediumStageId: selectedMediumStageId || undefined,
+              page,
+              pageSize: CALENDAR_PAGE_SIZE,
+            },
+            false
+          );
+          return pending.unwrap();
+        }, signal);
         if (!result || signal.aborted) return;
         setCalendarItems(result.items);
         setCalendarTotalCount(result.totalCount);
@@ -123,11 +124,21 @@ function YearCalendar({
 
     loadCalendarData();
 
-    return () => controller.abort();
-  }, [calendarVisibleRange, currentYear.id, triggerCalendarQuery, calendarAttempt]);
+    return () => {
+      controller.abort();
+      pending?.abort();
+    };
+  }, [
+    calendarVisibleRange,
+    currentYear.id,
+    triggerCalendarQuery,
+    calendarAttempt,
+    selectedMediumStageId,
+  ]);
 
   useEffect(() => {
     if (
+      !stagesFailed &&
       shouldClearSelectedOrganization(
         selectedMediumStageId,
         organizationOptions,
@@ -136,38 +147,34 @@ function YearCalendar({
     ) {
       setSelectedMediumStageId('');
     }
-  }, [organizationOptions, organizationOptionsLoading, selectedMediumStageId]);
+  }, [organizationOptions, organizationOptionsLoading, selectedMediumStageId, stagesFailed]);
 
   const calendarData = useMemo(
     () =>
-      calendarItems
-        .filter((i) =>
-          selectedMediumStageId ? String(i?.mediumStageId ?? '') === selectedMediumStageId : true
-        )
-        .map((i) => {
-          const paidType = i.paidType ?? i.leaveTypeName ?? i.leaveType ?? '';
-          const color = paidType === 'Unpaid' ? palette.warning.main : palette.success.main;
-          const { white, black } = palette.common;
-          const desc = String(i.description ?? '');
-          const plainDesc = desc.replace(/<[^>]+>/g, '');
-          return {
-            ...i,
-            ...calendarRange(i.startDate, i.endDate),
-            color,
-            allDay: true,
-            employeeCode: i.employeeCode,
-            textColor: getContrastRatio(color, white) >= 4.5 ? white : black,
-            title: `${paidType} [${i.employeeName ?? i.name ?? ''}] ${i.status ?? ''}`,
-            reason: i.reason ?? plainDesc,
-            description: plainDesc,
-            paidType,
-            name: i.employeeName ?? i.name,
-            viewStartDate: i.startDate,
-            viewEndDate: i.endDate,
-            ...(i.employeeId === employee?.id ? { className: 'ownEvent' } : {}),
-          };
-        }) || [],
-    [calendarItems, employee?.id, selectedMediumStageId, palette]
+      calendarItems.map((i) => {
+        const paidType = i.paidType ?? i.leaveTypeName ?? i.leaveType ?? '';
+        const color = paidType === 'Unpaid' ? palette.warning.main : palette.success.main;
+        const { white, black } = palette.common;
+        const desc = String(i.description ?? '');
+        const plainDesc = desc.replace(/<[^>]+>/g, '');
+        return {
+          ...i,
+          ...calendarRange(i.startDate, i.endDate),
+          color,
+          allDay: true,
+          employeeCode: i.employeeCode,
+          textColor: getContrastRatio(color, white) >= 4.5 ? white : black,
+          title: `${paidType} [${i.employeeName ?? i.name ?? ''}] ${i.status ?? ''}`,
+          reason: i.reason ?? plainDesc,
+          description: plainDesc,
+          paidType,
+          name: i.employeeName ?? i.name,
+          viewStartDate: i.startDate,
+          viewEndDate: i.endDate,
+          ...(i.employeeId === employee?.id ? { className: 'ownEvent' } : {}),
+        };
+      }) || [],
+    [calendarItems, employee?.id, palette]
   );
   const editData = useMemo(() => {
     if (currentDateClick) {
@@ -271,9 +278,8 @@ function YearCalendar({
       />
       {calendarItems.length < calendarTotalCount ? (
         <HrNotice severity="warning">
-          Loaded {calendarItems.length} of {calendarTotalCount} leave events.
-          {selectedMediumStageId && ` ${calendarData.length} loaded events match this stage.`}{' '}
-          Switch to a shorter date range to check for more events.
+          Loaded {calendarItems.length} of {calendarTotalCount} leave events. Switch to a shorter
+          date range to check for more events.
         </HrNotice>
       ) : (
         calendarVisibleRange &&
