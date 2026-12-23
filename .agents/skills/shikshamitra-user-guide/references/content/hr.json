@@ -92,7 +92,8 @@
             "Select your academic year, then choose Check HR setup.",
             "Start with the first unfinished step. Read the evidence for each setup check and use the available setup action to fix gaps.",
             "Save each change before moving on. Review shifts, calendars and policies, earning components, the salary template and current PF Coverage when prompted.",
-            "Run the final readiness check and read any remaining blockers. If a leave rule has zero days, confirm the school intended that allocation. You can finish setup with zero days."
+            "If you have permission to view leave policies, the setup checklist flags a limited leave rule with zero days. Check whether the school intends to offer zero days. This warning also appears on the final step and does not block setup.",
+            "Run the final readiness check and read any remaining blockers."
           ],
           "result": "Saved changes stay available when you return. Required checks count as complete when the school configuration passes them.",
           "sources": [
@@ -1522,7 +1523,7 @@
               {
                 "label": "Approved",
                 "meaning": "The authorized approver approved the request.",
-                "next": "Check the dates in View Calendar. If the medium stage filter is available, choose a stage or show all stages. Ask HR if the decision needs a correction."
+                "next": "Check the dates in My Requests. Ask HR if the decision needs a correction."
               },
               {
                 "label": "Rejected",
@@ -1582,6 +1583,24 @@
             ],
             "result": "A correctly submitted request starts in Pending while the approver reviews it."
           }
+        },
+        {
+          "id": "filter-leave-calendar",
+          "title": "Check staff leave by stage",
+          "location": "HR › Leave Management › Leave Center › My Requests",
+          "access": "Use the HR Leave Center with access to staff leave. Stage choices depend on your academic access for the selected year.",
+          "steps": [
+            "Choose View Calendar and switch between Month, Week and Agenda to find the dates.",
+            "If Medium stage appears, search by board, medium or stage and select the matching option.",
+            "Choose All medium stages to include requests without an assigned stage. Choose Back to Requests to return to the list."
+          ],
+          "result": "The calendar requests leave for the selected stage before counting and displaying results. Changing the academic year clears the selection.",
+          "help": "If only some events loaded, check a shorter date range. Choose Retry stages to reload unavailable stage choices while keeping leave events visible. If the calendar failed to load, choose Retry.",
+          "sources": [
+            "src/screens/hr/leave-request/apply-leave.tsx",
+            "src/screens/hr/leave-request/leave-calender.tsx",
+            "docs/hr/workflows.md"
+          ]
         },
         {
           "id": "approve-or-reject-leave",
@@ -2301,13 +2320,13 @@
       "actions": [
         {
           "id": "open-own-leave",
-          "title": "Check your own leave history and calendar",
+          "title": "Check your own leave history",
           "location": "Account menu › Leave Center",
           "access": "Use a signed-in account linked to a staff profile with personal leave access.",
           "steps": [
             "From the account menu, choose Leave Center and select the academic year.",
             "Open My Balance for leave balances or My Requests for the status and details of applications.",
-            "Use View Calendar for the read-only Month, Week or Agenda view. Use Apply Leave for a new request."
+            "Use Apply Leave for a new request."
           ],
           "result": "You can review your own balance and requests and open the personal application form.",
           "sources": [

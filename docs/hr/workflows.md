@@ -182,7 +182,9 @@ Organization changes clear staff selection. Staff pagination and filtering retai
 ## Leave Center balance and history
 
 In Leave Calendar, select a medium stage to narrow the current year’s staff before the server counts and pages results.
+Search **Medium stage** by board, medium or stage, then choose **All medium stages** to clear the filter.
 Changing the school year resets the selection.
+If only part of the range loads, check a shorter period before relying on the results.
 Changing the date range or filter, or closing the calendar, cancels obsolete page requests.
 If the stage list fails, **Retry stages** requests only that list and keeps the current leave events visible.
 

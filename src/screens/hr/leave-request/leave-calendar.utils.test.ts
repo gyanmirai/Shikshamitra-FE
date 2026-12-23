@@ -1,7 +1,9 @@
-import { it, expect, describe } from 'vitest';
+import { it, vi, expect, describe } from 'vitest';
 import {
+  loadCalendarPages,
+  CALENDAR_PAGE_SIZE,
+  CALENDAR_MAX_PAGES,
   dedupeCalendarItemsById,
-  shouldMarkCalendarCapReached,
   buildCalendarVisibleRangePayload,
 } from 'src/screens/hr/leave-request/leave-calendar.utils';
 
@@ -34,9 +36,29 @@ describe('leave calendar utils', () => {
     ]);
   });
 
-  it('can flag guard-cap scenario when total exceeds fetched rows', () => {
-    expect(shouldMarkCalendarCapReached(true, 20500, 20000)).toBe(true);
-    expect(shouldMarkCalendarCapReached(false, 20500, 20000)).toBe(false);
-    expect(shouldMarkCalendarCapReached(true, 20000, 20000)).toBe(false);
+  it('stops at the page limit and retains the reported total for the incomplete-results warning', async () => {
+    const totalCount = CALENDAR_MAX_PAGES * CALENDAR_PAGE_SIZE + 1;
+    const fetchPage = vi.fn(async (page: number) => ({
+      totalCount,
+      items: Array.from({ length: CALENDAR_PAGE_SIZE }, (_, i) => ({
+        id: page * CALENDAR_PAGE_SIZE + i,
+      })),
+    }));
+    const result = await loadCalendarPages(fetchPage, new AbortController().signal);
+    expect(fetchPage).toHaveBeenCalledTimes(CALENDAR_MAX_PAGES);
+    expect(result?.items).toHaveLength(totalCount - 1);
+    expect(result?.totalCount).toBe(totalCount);
+  });
+
+  it('does not request another page or return stale data after navigation', async () => {
+    const controller = new AbortController();
+    const fetchPage = vi.fn(async () => ({
+      totalCount: CALENDAR_PAGE_SIZE + 1,
+      items: Array.from({ length: CALENDAR_PAGE_SIZE }, (_, id) => ({ id })),
+    }));
+    const result = loadCalendarPages(fetchPage, controller.signal);
+    controller.abort();
+    await expect(result).resolves.toBeUndefined();
+    expect(fetchPage).toHaveBeenCalledTimes(1);
   });
 });
