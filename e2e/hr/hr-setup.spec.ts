@@ -242,6 +242,9 @@ test.describe.serial('HR setup wizard with disposable SQLite and real backend AP
     await page.getByRole('button', { name: 'Check HR setup', exact: true }).click();
     const wizard = page.getByRole('dialog', { name: 'Let’s Complete Your HR Setup', exact: true });
     await wizard.getByRole('button', { name: 'Policies and Calendar', exact: true }).click();
+    await expect(
+      wizard.getByTestId('hr-setup-check-leave-policy').getByRole('status')
+    ).toContainText('A leave rule has zero days.');
     await wizard.getByText(/^View completed setup/).click();
     await wizard
       .getByTestId('hr-setup-check-calendar')
@@ -333,10 +336,10 @@ test.describe.serial('HR setup wizard with disposable SQLite and real backend AP
     await expect(wizard.getByText('Preview ready', { exact: true }).first()).toBeVisible();
     await wizard.getByRole('button', { name: 'Save and next', exact: true }).click();
     await expect(wizard.getByTestId('hr-setup-check-pf-coverage')).toContainText('Needs setup');
-    await page
+    await wizard
       .locator('[data-sonner-toast]')
       .filter({ hasText: 'Salary template is active for new salary setups.' })
-      .getByLabel('Close')
+      .getByRole('button', { name: 'OK', exact: true })
       .click();
     await wizard.getByTestId('hr-setup-next').click();
     await expect(
@@ -358,10 +361,11 @@ test.describe.serial('HR setup wizard with disposable SQLite and real backend AP
         'Your school’s HR setup is ready. Set up salary for each staff member before activation.'
       )
     ).toBeVisible();
-    await page
+    await expect(wizard.getByText(/A leave rule has zero days/)).toBeVisible();
+    await wizard
       .locator('[data-sonner-toast]')
       .filter({ hasText: 'School PF coverage saved.' })
-      .getByLabel('Close')
+      .getByRole('button', { name: 'OK', exact: true })
       .click();
     await wizard.getByRole('button', { name: 'Explore HR', exact: true }).click();
     await expect(wizard).toHaveCount(0);

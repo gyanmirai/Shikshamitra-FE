@@ -181,6 +181,10 @@ Organization changes clear staff selection. Staff pagination and filtering retai
 
 ## Leave Center balance and history
 
+In Leave Calendar, select a medium stage to narrow the current year’s staff before the server counts and pages results.
+Changing the school year resets the selection.
+Changing the date range or filter, or closing the calendar, cancels obsolete page requests.
+
 My Leave reads the signed-in staff member without a selectable employee ID.
 A rejected link or forbidden request hides cached history and balances and directs the user to HR.
 Only a staff-link error asks HR to verify the profile link.

@@ -68,6 +68,17 @@ describe('setup user validation', () => {
     expect(result.message).toContain('Please use a different email');
     expect(isSetupConflict(failure)).toBe(false);
   });
+  it.each([
+    ['DuplicateUserName', 'userName'],
+    ['DuplicateEmail', 'email'],
+  ] as const)('routes setup validation %s to %s', (code, field) => {
+    const failure = {
+      status: 400,
+      data: { errorCode: `ShikshaMitra:InitialSetup:${code}` },
+    };
+    expect(setupUserError(failure, values).fields[field]).toContain(values[field]);
+    expect(isSetupConflict(failure)).toBe(false);
+  });
   it('maps nested ABP identity errors and normalized field errors', () => {
     expect(
       setupUserError(

@@ -6,6 +6,7 @@ export type HrSetupCheck = {
   step: 'staff' | 'policies' | 'earnings' | 'salary';
   state: 'ready' | 'missing' | 'inactive' | 'invalid' | 'conflicting' | 'unknown';
   reason: string;
+  warning?: string | null;
   canConfigure: boolean;
 };
 

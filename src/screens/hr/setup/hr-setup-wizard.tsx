@@ -8,16 +8,17 @@ import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
+import { Snackbar } from 'src/components/snackbar';
 import { hrSetupSteps } from 'src/constants/hr-setup';
 import { useDispatch, useSelector } from 'react-redux';
 import { hrPermissions } from 'src/constants/hr-menus';
 import CustomStepper from 'src/components/custom-stepper';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { useRef, useState, useEffect, useCallback } from 'react';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { setCurrentYear } from 'src/redux/globalState/globalSlice';
 import { HrLoadingNotice } from 'src/screens/hr/components/hr-notice';
+import { useId, useRef, useState, useEffect, useCallback } from 'react';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import {
@@ -33,12 +34,13 @@ import {
   useMediaQuery,
 } from '@mui/material';
 
-import { HrSetupChecks } from './hr-setup-checks';
 import { HrSetupEditor } from './hr-setup-editor';
 import { HrSetupProgress } from './hr-setup-progress';
+import { HrSetupChecks, SetupCompletion } from './hr-setup-checks';
 import { setupCheckLabels, setupStepComplete, firstIncompleteSetupStep } from './hr-setup-model';
 import {
   HrSetupTaskContext,
+  HrSetupToastContext,
   HrSetupEditorContext,
   HrSetupNavigationContext,
 } from './hr-setup-editor-context';
@@ -62,6 +64,7 @@ type Props = {
 };
 
 export default function HrSetupWizard({ readiness, error, refreshing, refresh, onClose }: Props) {
+  const toasterId = useId();
   const dispatch = useDispatch();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canCreateDeduction = ['View', 'Add'].every((action) =>
@@ -147,7 +150,7 @@ export default function HrSetupWizard({ readiness, error, refreshing, refresh, o
   const completedChecks = checks.filter((check) => check.state === 'ready').length;
   const editorTitle = setupCheckLabels[auxiliary || task || ''] || 'Required Configuration';
   return (
-    <>
+    <HrSetupToastContext.Provider value={toasterId}>
       <CustomDialog
         open
         title="Let’s Complete Your HR Setup"
@@ -168,6 +171,7 @@ export default function HrSetupWizard({ readiness, error, refreshing, refresh, o
           },
         }}
       >
+        <Snackbar id={toasterId} />
         <SetupStepNavigation
           activeStep={activeStep}
           busy={busy}
@@ -277,7 +281,7 @@ export default function HrSetupWizard({ readiness, error, refreshing, refresh, o
                 )}
               </HrSetupNavigationContext.Provider>
             ) : step.id === 'completion' ? (
-              <SetupCompletion ready={Boolean(readiness?.isReady)} />
+              <SetupCompletion readiness={readiness} />
             ) : (
               readiness && (
                 <HrSetupChecks
@@ -438,7 +442,7 @@ export default function HrSetupWizard({ readiness, error, refreshing, refresh, o
           </Button>
         }
       />
-    </>
+    </HrSetupToastContext.Provider>
   );
 }
 
@@ -483,17 +487,5 @@ function SetupStepNavigation({
         />
       )}
     </Box>
-  );
-}
-
-function SetupCompletion({ ready }: { ready: boolean }) {
-  return ready ? (
-    <Alert severity="success">
-      Your school’s HR setup is ready. Set up salary for each staff member before activation.
-    </Alert>
-  ) : (
-    <Alert severity="warning">
-      Some setup still needs attention. Complete the unresolved steps, then check again.
-    </Alert>
   );
 }
