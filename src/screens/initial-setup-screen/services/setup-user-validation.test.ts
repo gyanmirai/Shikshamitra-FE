@@ -68,6 +68,19 @@ describe('setup user validation', () => {
     expect(result.message).toContain('Please use a different email');
     expect(isSetupConflict(failure)).toBe(false);
   });
+  it.each([
+    ['DuplicateUserName', 'userName'],
+    ['DuplicateEmail', 'email'],
+  ] as const)('keeps %s on the editable field for a setup retry', (code, field) => {
+    const failure = {
+      status: 400,
+      data: { errorCode: `ShikshaMitra:InitialSetup:${code}`, detail: 'Business rule violated' },
+    };
+    const result = setupUserError(failure, values);
+    expect(Object.keys(result.fields)).toEqual([field]);
+    expect(result.fields[field]).toContain(values[field].trim());
+    expect(isSetupConflict(failure)).toBe(false);
+  });
   it('maps nested ABP identity errors and normalized field errors', () => {
     expect(
       setupUserError(

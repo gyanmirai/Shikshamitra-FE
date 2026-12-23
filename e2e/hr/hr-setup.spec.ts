@@ -27,7 +27,9 @@ test.describe.serial('HR setup wizard with disposable SQLite and real backend AP
       };
       await seed('earning', 'Basic Pay');
       await seed(kind, 'Existing');
-      await page.goto(`/hr/payroll/setting/${kind}-component?scenario=${kind}-components&recovery=1`);
+      await page.goto(
+        `/hr/payroll/setting/${kind}-component?scenario=${kind}-components&recovery=1`
+      );
       await page.getByRole('button', { name: `Add ${kind}`, exact: true }).click();
       const form = page.getByRole('dialog', { name: `Add ${label} Component`, exact: true });
       const name = form.getByLabel(`${label} Name *`, { exact: true });
@@ -88,10 +90,13 @@ test.describe.serial('HR setup wizard with disposable SQLite and real backend AP
     await confirmation.getByRole('button', { name: 'Discard Changes', exact: true }).click();
     await expect(wizard.getByTestId('hr-setup-check-pf-coverage')).toContainText('Needs setup');
   });
-  test('only requests the setup checklist after an explicit check, including after reload', async ({ page }) => {
+  test('only requests the setup checklist after an explicit check, including after reload', async ({
+    page,
+  }) => {
     const requests: string[] = [];
     page.on('request', (request) => {
-      if (new URL(request.url()).pathname === '/api/hr/setup-readiness') requests.push(request.url());
+      if (new URL(request.url()).pathname === '/api/hr/setup-readiness')
+        requests.push(request.url());
     });
     await page.goto('/hr/dashboard');
     const wizard = page.getByRole('dialog', { name: 'Let’s Complete Your HR Setup', exact: true });
@@ -235,6 +240,22 @@ test.describe.serial('HR setup wizard with disposable SQLite and real backend AP
     await expect(page).toHaveURL(/entry=before-hr/);
   });
 
+  test('helps an edit-only operator if the default disappears after the check', async ({
+    page,
+  }) => {
+    await page.route('**/api/leave-policies?*', (route) =>
+      route.fulfill({ json: { items: [], totalCount: 0 } })
+    );
+    await page.goto('/?scenario=leave-edit-only');
+    await page.getByRole('button', { name: 'Check HR setup', exact: true }).click();
+    const wizard = page.getByRole('dialog', { name: 'Let’s Complete Your HR Setup', exact: true });
+    await wizard.getByRole('button', { name: 'Policies and Calendar', exact: true }).click();
+    await wizard.getByRole('button', { name: 'Review Default Leave Policy' }).click();
+    await expect(wizard.getByText(/No leave policy is available to edit/)).toBeVisible();
+    await expect(wizard.getByRole('combobox', { name: 'Leave policy' })).toHaveCount(0);
+    await expect(wizard.getByRole('textbox', { name: 'Policy Name *' })).toHaveCount(0);
+  });
+
   test('reuses the policy editor inside the popup without treating review as completion', async ({
     page,
   }) => {
@@ -242,6 +263,13 @@ test.describe.serial('HR setup wizard with disposable SQLite and real backend AP
     await page.getByRole('button', { name: 'Check HR setup', exact: true }).click();
     const wizard = page.getByRole('dialog', { name: 'Let’s Complete Your HR Setup', exact: true });
     await wizard.getByRole('button', { name: 'Policies and Calendar', exact: true }).click();
+    const leave = wizard.getByTestId('hr-setup-check-leave-policy');
+    await expect(leave.getByRole('alert')).toContainText('zero days');
+    await leave.getByRole('button', { name: 'Review Default Leave Policy' }).click();
+    await expect(wizard.getByRole('textbox', { name: 'Policy Name *', exact: true })).toHaveValue(
+      'Starter Leave Policy (configure entitlements)'
+    );
+    await wizard.getByRole('button', { name: 'Back', exact: true }).click();
     await wizard.getByText(/^View completed setup/).click();
     await wizard
       .getByTestId('hr-setup-check-calendar')
@@ -336,7 +364,7 @@ test.describe.serial('HR setup wizard with disposable SQLite and real backend AP
     await page
       .locator('[data-sonner-toast]')
       .filter({ hasText: 'Salary template is active for new salary setups.' })
-      .getByLabel('Close')
+      .getByText('OK', { exact: true })
       .click();
     await wizard.getByTestId('hr-setup-next').click();
     await expect(
@@ -358,10 +386,11 @@ test.describe.serial('HR setup wizard with disposable SQLite and real backend AP
         'Your school’s HR setup is ready. Set up salary for each staff member before activation.'
       )
     ).toBeVisible();
+    await expect(wizard.getByRole('alert').filter({ hasText: 'zero days' })).toBeVisible();
     await page
       .locator('[data-sonner-toast]')
       .filter({ hasText: 'School PF coverage saved.' })
-      .getByLabel('Close')
+      .getByText('OK', { exact: true })
       .click();
     await wizard.getByRole('button', { name: 'Explore HR', exact: true }).click();
     await expect(wizard).toHaveCount(0);

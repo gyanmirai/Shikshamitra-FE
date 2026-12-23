@@ -37,10 +37,22 @@ export function dedupeCalendarItemsById<T extends CalendarEventLike>(items: T[])
   return Array.from(map.values());
 }
 
-export function shouldMarkCalendarCapReached(
-  reachedPageLimit: boolean,
-  totalCount: number,
-  fetchedItemCount: number
-): boolean {
-  return reachedPageLimit && totalCount > fetchedItemCount;
+type CalendarPage<T> = { totalCount: number; items: T[] };
+
+export async function loadCalendarPages<T extends CalendarEventLike>(
+  fetchPage: (page: number) => Promise<CalendarPage<T>>,
+  signal: AbortSignal
+): Promise<CalendarPage<T> | undefined> {
+  const allItems: T[] = [];
+  let totalCount = 0;
+  for (let page = 1; page <= CALENDAR_MAX_PAGES; page += 1) {
+    // Each page tells us whether another request is necessary.
+    // eslint-disable-next-line no-await-in-loop
+    const { totalCount: reportedTotal, items } = await fetchPage(page);
+    if (signal.aborted) return undefined;
+    totalCount = reportedTotal;
+    allItems.push(...items);
+    if (allItems.length >= totalCount || items.length < CALENDAR_PAGE_SIZE) break;
+  }
+  return { items: dedupeCalendarItemsById(allItems), totalCount };
 }

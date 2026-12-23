@@ -277,7 +277,17 @@ export default function HrSetupWizard({ readiness, error, refreshing, refresh, o
                 )}
               </HrSetupNavigationContext.Provider>
             ) : step.id === 'completion' ? (
-              <SetupCompletion ready={Boolean(readiness?.isReady)} />
+              <>
+                <SetupCompletion ready={Boolean(readiness?.isReady)} />
+                {readiness?.checks.map(
+                  (check) =>
+                    check.warning && (
+                      <Alert key={check.code} severity="warning">
+                        {check.warning}
+                      </Alert>
+                    )
+                )}
+              </>
             ) : (
               readiness && (
                 <HrSetupChecks

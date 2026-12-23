@@ -4,7 +4,7 @@ import type { MenuListProps } from '@mui/material/MenuList';
 import { styled } from '@mui/material/styles';
 import MenuItem from '@mui/material/MenuItem';
 import MenuList from '@mui/material/MenuList';
-import { useState, Children, forwardRef, useEffect, cloneElement, isValidElement } from 'react';
+import { useState, Children, useEffect, forwardRef, cloneElement, isValidElement } from 'react';
 
 import { SearchHeader } from './search-header';
 

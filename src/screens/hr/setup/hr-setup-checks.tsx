@@ -3,7 +3,7 @@ import type { HrSetupCheck, HrSetupReadiness } from 'src/redux/hr/hr-setup-readi
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { Box, Chip, Stack, Button, Typography } from '@mui/material';
+import { Box, Chip, Alert, Stack, Button, Typography } from '@mui/material';
 
 import { setupCheckLabels, setupTaskForCheck } from './hr-setup-model';
 
@@ -27,7 +27,7 @@ export function HrSetupChecks({
   disabled: boolean;
   onOpen: (task: string) => void;
 }) {
-  const completed = checks.filter((check) => check.state === 'ready');
+  const completed = checks.filter((check) => check.state === 'ready' && !check.warning);
   const renderCheck = (check: HrSetupCheck) => {
     const task = setupTaskForCheck(readiness, check.code);
     return (
@@ -47,8 +47,8 @@ export function HrSetupChecks({
             <Chip
               size="small"
               variant="soft"
-              color={check.state === 'ready' ? 'success' : 'warning'}
-              label={checkStatusLabels[check.state]}
+              color={check.state === 'ready' && !check.warning ? 'success' : 'warning'}
+              label={check.warning ? 'Review recommended' : checkStatusLabels[check.state]}
             />
           }
         >
@@ -58,11 +58,15 @@ export function HrSetupChecks({
             alignItems={{ xs: 'flex-start', sm: 'center' }}
           >
             <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography variant="body2" color="text.secondary">
-                {check.code === 'pf-coverage' && check.state === 'missing'
-                  ? 'Confirm whether PF applies to your school.'
-                  : check.reason}
-              </Typography>
+              {check.warning ? (
+                <Alert severity="warning">{check.warning}</Alert>
+              ) : (
+                <Typography variant="body2" color="text.secondary">
+                  {check.code === 'pf-coverage' && check.state === 'missing'
+                    ? 'Confirm whether PF applies to your school.'
+                    : check.reason}
+                </Typography>
+              )}
               {check.state !== 'ready' && !check.canConfigure && check.code !== 'academic-year' && (
                 <Typography variant="body2">An administrator must complete this step.</Typography>
               )}
@@ -91,6 +95,7 @@ export function HrSetupChecks({
   return (
     <>
       {checks.filter((check) => check.state !== 'ready').map(renderCheck)}
+      {checks.filter((check) => check.state === 'ready' && check.warning).map(renderCheck)}
       {completed.length > 0 && (
         <Box component="details">
           <Typography component="summary" variant="subtitle2" sx={{ cursor: 'pointer' }}>
