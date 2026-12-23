@@ -3,9 +3,21 @@ import type {
   PayrollProfileDetailsPatch,
 } from 'src/redux/hr/employee-payroll-profile-api';
 
-import { hrPaths } from 'src/constants/hr-menus';
+import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
+import { hasGrantedPermission, type GrantedPermission } from 'src/utils/permissions';
 
 import { salaryEditorHref } from '../payroll/structure/salary-editor-navigation';
+
+export function payrollDetailsAccess(permissions?: GrantedPermission[]) {
+  const canRead =
+    hasGrantedPermission(permissions, `${hrPermissions.employee.list}.View`) &&
+    hasGrantedPermission(permissions, hrPermissions.payroll.payrollStructureActions.view);
+  const canEdit =
+    canRead &&
+    hasGrantedPermission(permissions, `${hrPermissions.employee.list}.Edit`) &&
+    hasGrantedPermission(permissions, hrPermissions.payroll.payrollStructureActions.add);
+  return { canRead, canEdit };
+}
 
 export function staffPayrollProfileHref(employeeId: string) {
   return `${hrPaths.employee.list}?${new URLSearchParams({ employee: employeeId, tab: 'personalInformation', infoTab: 'payroll' })}`;

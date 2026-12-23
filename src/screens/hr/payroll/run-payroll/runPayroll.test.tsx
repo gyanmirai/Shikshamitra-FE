@@ -253,6 +253,32 @@ beforeEach(() => {
 });
 
 describe('Run Payroll preview feedback', () => {
+  it.each(['requestedRunId', 'searchInput', 'pageSize'])(
+    'drops multi-page selection when %s changes',
+    async (field) => {
+      mocks.preview.data.items[0].reviewStatus = 'PENDING';
+      const ui = render(view());
+      await userEvent.click(screen.getByRole('checkbox'));
+      mocks.preview = {
+        ...mocks.preview,
+        page: 1,
+        data: {
+          ...mocks.preview.data,
+          items: [
+            { employeeId: 'other', employeeName: 'Other', reviewStatus: 'PENDING', issueCodes: [] },
+          ],
+        },
+      };
+      ui.rerender(view());
+      expect(screen.getByText(/1 pending selected across pages/)).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Lock Reviewed' })).toBeDisabled();
+      mocks.preview = { ...mocks.preview, [field]: field === 'pageSize' ? 100 : 'changed' };
+      ui.rerender(view());
+      expect(screen.queryByRole('button', { name: 'Mark Reviewed' })).toBeNull();
+      expect(mocks.mark).not.toHaveBeenCalled();
+    }
+  );
+
   it('guides a settled month back to the existing payroll preview', () => {
     mocks.preview.data = undefined;
     mocks.preview.isCurrent = false;
@@ -1058,6 +1084,7 @@ describe('Run Payroll preview feedback', () => {
       'COMPENSATION_REVISION_REQUIRED',
       'UNKNOWN_INTERNAL_CODE',
       'PF_WAGE_BASIS_REQUIRED',
+      'PROFESSIONAL_TAX_RULE_REQUIRED',
     ];
     render(view());
     await userEvent.click(screen.getByRole('button', { name: 'Payroll checks' }));
@@ -1070,6 +1097,7 @@ describe('Run Payroll preview feedback', () => {
         'PF wage basis required. Update the salary structure to match the assigned PF rule.'
       )
     ).toBeVisible();
+    expect(within(additional).getByText(/No professional tax rule matches/)).toBeVisible();
     expect(screen.queryByText('UNKNOWN_INTERNAL_CODE')).not.toBeInTheDocument();
   });
 

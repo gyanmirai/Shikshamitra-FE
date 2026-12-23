@@ -54,6 +54,9 @@ test('Bug6564 preserves onboarding salary after context failure and retries the 
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   const amount = page.getByLabel('Monthly salary', { exact: true });
   await amount.fill('18000');
+  await page.getByRole('combobox', { name: /Professional tax state/ }).click();
+  await page.getByPlaceholder('Search state or union territory').fill('Karnataka');
+  await page.getByRole('option', { name: /Karnataka/ }).click();
   await page.evaluate(() => {
     (window as any).failNextPreviewContext = true;
   });
@@ -68,6 +71,7 @@ test('Bug6564 preserves onboarding salary after context failure and retries the 
   expect(requests).toHaveLength(2);
   expect(requests[1]).toMatchObject({
     employeeId: null,
+    statutoryProfile: 'IN-KA',
     statutoryProfileUpdatePf: true,
     statutoryProfileUpdateEsic: true,
     statutoryProfileOverride: { applyPf: true, applyEsic: true },
@@ -97,6 +101,9 @@ test('salary precedes Finalize; back, cancel, failure and retry preserve the dra
   await expect(page.getByRole('button', { name: 'Save salary', exact: true })).toHaveCount(0);
   const amount = page.getByLabel('Monthly salary', { exact: true });
   await amount.fill('18000');
+  await page.getByRole('combobox', { name: /Professional tax state/ }).click();
+  await page.getByPlaceholder('Search state or union territory').fill('Karnataka');
+  await page.getByRole('option', { name: /Karnataka/ }).click();
   await page.getByRole('button', { name: 'Preview salary', exact: true }).click();
   await page.getByRole('button', { name: 'Refresh preview', exact: true }).click();
   await expect(finalize).toBeEnabled();

@@ -30,6 +30,7 @@ export type PayrollAdjustment = PayrollAdjustmentLike & {
 };
 
 type Props = PayrollLockOptions & {
+  finishReview: (ids: string[]) => void;
   activeRow: { id: string; status: 'PENDING' | 'REVIEWED' | 'SUBMITTED' | 'LOCKED' } | null;
   activeRowIsCurrent: boolean;
   canReviewPayroll: boolean;
@@ -38,6 +39,7 @@ type Props = PayrollLockOptions & {
 
 export function usePayrollCommands(options: Props) {
   const {
+    finishReview,
     activeRow,
     activeRowIsCurrent,
     academicYearId,
@@ -159,6 +161,7 @@ export function usePayrollCommands(options: Props) {
       if (
         !previewMounted.current ||
         previewContext.current !== renderedPreviewContext ||
+        reviewPreviewRunId.current !== preview.requestedRunId ||
         !actionAccess.current.canReviewPayroll ||
         !canReviewPayroll ||
         payrollActionBusy ||
@@ -191,6 +194,7 @@ export function usePayrollCommands(options: Props) {
           operationId: crypto.randomUUID(),
         }).unwrap();
         if (!isCurrentRequest()) return;
+        if (action === 'mark') finishReview(employeeIds);
         setReviewProgress({ context: requestedContext, action: 'Loading updated payroll rows' });
         const refreshed = await refreshStatus();
         if (!isCurrentRequest()) return;
@@ -216,8 +220,10 @@ export function usePayrollCommands(options: Props) {
       payrollActionBusy,
       markReviewed,
       unmarkReviewed,
+      finishReview,
       refreshStatus,
       preview.isCurrent,
+      preview.requestedRunId,
       preview.runId,
       renderedPreviewContext,
       previewMounted,

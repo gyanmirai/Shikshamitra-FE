@@ -13,7 +13,6 @@ import {
   compressExplicitAcademicSelection,
 } from 'src/utils/academicHierarchyUtils';
 import {
-  useGetBankDetailsQuery,
   useGetAccessControlQuery,
   useGetWorkExperienceQuery,
   useGetBasicInformationQuery,
@@ -26,8 +25,8 @@ import { allFields } from './employee-form-fields';
 import { StepSkeleton } from './employee-form-skeleton';
 import { personalInformationInitialValues } from './personal-info-initial-values';
 import { steps, getEmployeeUserId, getSavedEmployeeId } from './employee-form-steps';
+import { canEditStaffInformation } from './employee-form-fields/profile-card-actions';
 import {
-  payrollInitialValues,
   workExperienceInitialValues,
   familyInformationInitialValues,
   additionalDetailsInitialValues,
@@ -68,10 +67,11 @@ export const FormSlider = ({
     initializedStepsRef.current[7] = false;
   }, [currentYear?.id]);
 
+  const editable = useSelector(canEditStaffInformation);
   const basicQuery = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetBasicInformationQuery,
-    params: editData?.id,
+    params: { employeeId: editData?.id, editable },
     options: {
       skip: !(editData?.id && (step === 0 || (step === 7 && !initialAccessControlUserId))),
     },
@@ -101,14 +101,6 @@ export const FormSlider = ({
     params: { id: editData?.id, page: 1, pageSize: 100 },
     options: {
       skip: !(editData?.id && step === 4),
-    },
-  });
-  const { currentData: bankDetails, isLoading: bankDetailsLoading } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetBankDetailsQuery,
-    params: editData?.id,
-    options: {
-      skip: !(editData?.id && step === 5),
     },
   });
 
@@ -235,15 +227,6 @@ export const FormSlider = ({
         },
       });
       initializedStepsRef.current[step] = true;
-    } else if (bankDetails && step === 5) {
-      const updatedFields = payrollInitialValues(bankDetails);
-      formikRef.current.resetForm({
-        values: {
-          ...formikRef.current.values,
-          ...updatedFields,
-        },
-      });
-      initializedStepsRef.current[step] = true;
     } else if (reportingManagerDetails && step === 6) {
       const updatedFields = assignReportingManagerInitialValues(reportingManagerDetails);
       formikRef.current.resetForm({
@@ -277,7 +260,6 @@ export const FormSlider = ({
     familyDetails,
     additionalDetails,
     workExperience,
-    bankDetails,
     reportingManagerDetails,
     activeAccessControl,
     accessControlUserId,
@@ -329,7 +311,6 @@ export const FormSlider = ({
                   >
                     {(step === 7 && basicQuery.isLoading) ||
                     profileLoading ||
-                    bankDetailsLoading ||
                     isAcademicPermissionInitialLoading ? (
                       <StepSkeleton step={step} />
                     ) : (

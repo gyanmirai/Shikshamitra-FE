@@ -8,11 +8,6 @@ import { FormSectionCard } from 'src/components/form-section-card';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
 import {
-  SetupEditorBody,
-  SetupEditorActions,
-  useHrSetupEditorState,
-} from 'src/screens/hr/setup/hr-setup-editor-context';
-import {
   Box,
   Grid,
   Stack,
@@ -23,9 +18,16 @@ import {
   FormControlLabel,
 } from '@mui/material';
 import {
+  SetupEditorBody,
+  SetupEditorActions,
+  useHrSetupEditorState,
+} from 'src/screens/hr/setup/hr-setup-editor-context';
+import {
   useAddProfessionalTaxMutation,
   useUpdateProfessionalTaxMutation,
 } from 'src/redux/ProfessionalTax/ProfessionalTaxApi';
+
+import { ProfessionalTaxState, professionalTaxStates } from '../professional-tax-state';
 
 export interface IProfessionalTaxRange {
   id: string;
@@ -72,8 +74,8 @@ export const ProfessionalTaxForm = ({
   });
   const formik = useFormik({
     initialValues: {
-      jurisdictionCode: editData?.jurisdictionCode || 'IN-GJ',
-      effectiveFrom: editData?.effectiveFrom?.slice(0, 10) || '2022-04-01',
+      jurisdictionCode: editData?.jurisdictionCode || '',
+      effectiveFrom: editData?.effectiveFrom?.slice(0, 10) || '',
       effectiveTo: editData?.effectiveTo?.slice(0, 10) || '',
       fromSalary: editData?.fromSalary?.toString() ?? '',
       toSalary: editData?.toSalary?.toString() ?? '',
@@ -82,7 +84,9 @@ export const ProfessionalTaxForm = ({
       deductInCessationMonth: editData?.deductInCessationMonth ?? true,
     },
     validationSchema: Yup.object().shape({
-      jurisdictionCode: Yup.string().oneOf(['IN-GJ']).required('Jurisdiction is required'),
+      jurisdictionCode: Yup.string()
+        .oneOf(Object.keys(professionalTaxStates), 'Choose a supported state or union territory.')
+        .required('Choose a state or union territory.'),
       effectiveFrom: Yup.string().required('Effective date is required'),
       effectiveTo: Yup.string().test(
         'effective-range',
@@ -144,12 +148,13 @@ export const ProfessionalTaxForm = ({
           >
             <Grid container spacing={2}>
               <Grid size={12}>
-                <TextField
-                  fullWidth
-                  size="small"
-                  label="Jurisdiction"
+                <ProfessionalTaxState
                   value={formik.values.jurisdictionCode}
-                  disabled
+                  disabled={busy}
+                  onChange={(code) => formik.setFieldValue('jurisdictionCode', code)}
+                  error={
+                    formik.touched.jurisdictionCode ? formik.errors.jurisdictionCode : undefined
+                  }
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>

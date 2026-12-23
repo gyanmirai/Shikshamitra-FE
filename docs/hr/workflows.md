@@ -408,7 +408,12 @@ Generate payroll starts the first calculation, and Recalculate payroll requests 
 Retry lookup and Reconnect repeat reads after a loading or polling error.
 The month selector sits on the left, with Payroll checks, Payroll activity when permitted, and Generate payroll or Recalculate payroll grouped on the right.
 Payroll checks opens a drawer with readiness checks and the PF and ESIC registration list.
-Select all applies to eligible rows on the current page, and Mark Reviewed acts on the pending rows among them.
+The register supports up to 100 rows per page.
+Select all checks eligible rows on the visible page.
+Mark Reviewed includes explicitly checked pending rows from previous pages of this preview, up to 500 staff per request.
+The header shows the count from other pages and offers Clear selection.
+Changing the run, period, search, filters, sort or page size clears the selection.
+Lock, approval and Unmark act on the current page only.
 Pending rows with missing attendance show Attendance missing in Issues and cannot be selected for review.
 Record attendance and recalculate payroll to make those rows reviewable.
 Review operations retain the visible rows while the server saves and the current result reloads.
@@ -587,6 +592,12 @@ Staff Directory activation reads the existing server activation-readiness endpoi
 Staff set their first password from the expiring setup link in their welcome email.
 The reset page removes the fragment after reading it.
 The separate sign-in link prefills the editable school code.
+Professional tax rules require the applicable state or union territory, effective start and salary range.
+New staff salary setup and onboarding also require an explicit state or union territory.
+The staff editor starts with the saved revision’s state when available.
+Changing the state invalidates a previous calculation.
+A salary template uses the selected state only for its sample preview.
+If no configured tax rule covers the staff member’s state and earned gross, resolve the critical issue and recalculate before locking.
 Salary setup saves amounts and template provenance in the compensation revision, without copying partial salary metadata into the separate bank-details or one-time-component form.
 The salary editor initializes from the latest effective revision as of the opening month.
 When the operator changes the effective month, the save uses the latest effective revision number for that exact month or null when none exists.

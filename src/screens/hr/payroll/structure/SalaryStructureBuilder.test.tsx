@@ -237,10 +237,15 @@ vi.mock('src/redux/hr/compensation-revision-api', () => ({
 }));
 
 const theme = createTheme(defaultSettings);
-const renderWithTheme = (ui: React.ReactElement) =>
-  render(ui, {
+const renderWithTheme = (ui: React.ReactElement, selectState = true) => {
+  const view = render(ui, {
     wrapper: ({ children }) => <ThemeProvider theme={theme}>{children}</ThemeProvider>,
   });
+  const state = view.container.querySelector<HTMLInputElement>('input[name="jurisdictionCode"]');
+  if (selectState && state && !state.value && !state.disabled)
+    fireEvent.change(state, { target: { value: 'IN-KA' } });
+  return view;
+};
 const formik = {
   values: { quotedMonthlyAmount: null },
   setFieldValue: vi.fn(),
@@ -1817,7 +1822,14 @@ describe('SalaryStructureBuilder initialization and activation', () => {
   it('includes an ESIC-only edit in salary navigation protection', async () => {
     const user = userEvent.setup();
     const onEditorStateChange = vi.fn();
-    renderBuilder({ onEditorStateChange });
+    renderWithTheme(
+      <SalaryStructureBuilder
+        formik={formik}
+        employeeId="employee-1"
+        onEditorStateChange={onEditorStateChange}
+      />,
+      false
+    );
     await waitFor(() =>
       expect(onEditorStateChange).toHaveBeenLastCalledWith({ dirty: false, busy: false })
     );

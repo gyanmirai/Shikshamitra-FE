@@ -90,6 +90,12 @@ export const PAYROLL_ISSUE_LABELS: Record<
     severity: 'WARNING',
     color: 'warning',
   },
+  PROFESSIONAL_TAX_RULE_REQUIRED: {
+    label: 'No professional tax rule matches the staff member’s state and earned gross salary.',
+    guidance: 'Check the salary state and effective tax range, then recalculate payroll.',
+    severity: 'CRITICAL',
+    color: 'error',
+  },
   PF_WAGE_BASIS_REQUIRED: {
     label: 'PF wage basis required. Update the salary structure to match the assigned PF rule.',
     guidance: 'Open salary setup for the affected staff, then recalculate payroll.',

@@ -16,6 +16,7 @@ import { useStaffSteps } from './use-staff-steps';
 import { FormSlider } from './employee-form-slider';
 import { SyncReduxDirty } from './sync-employee-dirty';
 import { getEmployeeUserId } from './employee-form-steps';
+import { payrollDetailsAccess } from './payroll-profile-utils';
 import { PayrollProfileWorkspace } from './payroll-profile-workspace';
 import { useEmployeeFormCommands } from './use-employee-form-commands';
 import { saveStaffSection, staffSaveFailure } from './save-staff-section';
@@ -86,6 +87,9 @@ const EmployeeForm = ({
     busy: false,
     ready: false,
   });
+  const canEditPayrollDetails = useSelector(
+    (state: RootState) => payrollDetailsAccess(state.auth?.permissions).canEdit
+  );
   const inlinePayroll = Boolean(savedEmployeeId && activeStep === 5);
   const payrollDirty = payrollState.dirty || statutoryState.dirty;
   const payrollBusy = payrollState.busy || statutoryState.busy;
@@ -153,7 +157,7 @@ const EmployeeForm = ({
         try {
           if (
             (!statutoryEditRef.current || (await statutoryEditRef.current.save())) &&
-            (await payrollEditRef.current?.save())
+            (!canEditPayrollDetails || (await payrollEditRef.current?.save()))
           ) {
             dispatch(setIsChanges(false));
             if (!editData) setCompletedSteps((prev) => [...new Set([...prev, 5])]);
@@ -222,6 +226,7 @@ const EmployeeForm = ({
       activeStep,
       profileReadPending,
       inlinePayroll,
+      canEditPayrollDetails,
       editData,
       commands,
       onBusyChange,
@@ -265,7 +270,10 @@ const EmployeeForm = ({
           profileReadPending
             ? { disabled: true }
             : inlinePayroll
-              ? { disabled: !payrollState.ready, loading: payrollBusy || payrollSubmitting }
+              ? {
+                  disabled: canEditPayrollDetails && !payrollState.ready,
+                  loading: payrollBusy || payrollSubmitting,
+                }
               : undefined
         }
         disableSubmit={disableStepperSubmit}

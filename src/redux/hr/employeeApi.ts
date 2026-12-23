@@ -212,6 +212,7 @@ export const employeeApi = api.injectEndpoints({
       invalidatesTags: [employeeType.employee],
     }),
     getBasicInformation: builder.query({
+      keepUnusedDataFor: 0,
       query: (id) => ({
         url: buildEmployeeSubresourceUrl(id, 'personal-info'),
         redirect: 'follow',
@@ -276,6 +277,7 @@ export const employeeApi = api.injectEndpoints({
       invalidatesTags: (_, error) => (error ? [] : [employeeType.employee]),
     }),
     getBankDetails: builder.query({
+      keepUnusedDataFor: 0,
       query: (id) => ({
         url: buildEmployeeSubresourceUrl(id, 'payroll'),
         method: 'GET',

@@ -83,6 +83,7 @@ it.each([
     rules: [],
     salaryBasis: 'GROSS',
     monthlyAmount: 5000,
+    statutoryProfile: 'IN-MH',
     effectiveMonth: '2026-10-01T00:00:00.000Z',
     pfApplicable: false,
   };

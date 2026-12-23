@@ -17,6 +17,7 @@ import { Box, Chip, Grid, Alert, Button, Typography } from '@mui/material';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 
 import { SalaryTotals } from '../structure/salary-summary-view';
+import { ProfessionalTaxState } from '../professional-tax-state';
 import { formatRuleLabel } from './salary-template-editor-utils';
 import { SectionCard } from '../../employee/employee-form-fields/InformationFields';
 import { SalaryTemplatePreviewBreakdown } from './salary-template-preview-breakdown';
@@ -27,6 +28,8 @@ type Props = {
   previewCurrent: boolean;
   hasPreviewed: boolean;
   busy: boolean;
+  jurisdictionCode: string;
+  setJurisdictionCode: (code: string) => void;
   sampleAmount: number;
   setSampleAmount: (value: number) => void;
   effectiveMonth: string;
@@ -57,6 +60,8 @@ export default function SalaryTemplateReview({
   previewCurrent,
   hasPreviewed,
   busy,
+  jurisdictionCode,
+  setJurisdictionCode,
   sampleAmount,
   setSampleAmount,
   effectiveMonth,
@@ -171,8 +176,21 @@ export default function SalaryTemplateReview({
                 />
               </LocalizationProvider>
             </Grid>
+            <Grid size={{ xs: 12, sm: 8, md: 4 }} id="salary-preview-state" tabIndex={-1}>
+              <ProfessionalTaxState
+                sample
+                value={jurisdictionCode}
+                onChange={setJurisdictionCode}
+                disabled={busy || archived}
+                error={
+                  previewError && previewFields.includes('statutoryProfile')
+                    ? 'Choose a state or union territory.'
+                    : undefined
+                }
+              />
+            </Grid>
             <Grid
-              size={{ xs: 12, md: 6 }}
+              size={{ xs: 12, sm: 4, md: 2 }}
               sx={{ display: 'flex', justifyContent: 'flex-end', alignSelf: 'center' }}
             >
               <LoadingButton
@@ -223,7 +241,9 @@ export default function SalaryTemplateReview({
                           ? 'Review PF rule'
                           : field === 'effectiveMonth'
                             ? 'Review preview month'
-                            : 'Review monthly amount'}
+                            : field === 'statutoryProfile'
+                              ? 'Review professional tax state'
+                              : 'Review monthly amount'}
                   </Button>
                 ))}
               </Box>

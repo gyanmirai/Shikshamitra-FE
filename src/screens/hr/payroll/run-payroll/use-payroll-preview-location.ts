@@ -7,7 +7,7 @@ export function usePayrollPreviewLocation(month: string) {
   const params = useSearchParams();
   const urlRunId = params.get('month') === month ? params.get('previewRunId') || '' : '';
   const page = Math.min(1000000, Math.max(0, Math.floor(Number(params.get('page')) || 0)));
-  const pageSize = [10, 25, 50].includes(Number(params.get('pageSize')))
+  const pageSize = [10, 25, 50, 100].includes(Number(params.get('pageSize')))
     ? Number(params.get('pageSize'))
     : 25;
   const search = params.get('search') || '';

@@ -17,6 +17,7 @@ describe('salary template API contract', () => {
 
   it('creates a complete active template and updates through the same contract', () => {
     const body = {
+      statutoryProfile: 'IN-MH',
       previewToken: 'proof',
       sampleMonthlyAmount: 20000,
       sampleEffectiveMonth: '2026-09-01T00:00:00.000Z',
@@ -42,10 +43,11 @@ describe('salary template API contract', () => {
     });
   });
 
-  it('sends the salary basis, effective month, staff context, and Gujarat statutory profile', () => {
+  it('sends the salary basis, effective month, staff context, and selected statutory profile', () => {
     expect(
       buildSalaryTemplateCalculationRequest({
         templateVersionId: 'version-1',
+        statutoryProfile: 'IN-MH',
         salaryBasis: 'GROSS',
         monthlyAmount: 25990,
         effectiveMonth: '2026-08-01T00:00:00.000Z',
@@ -63,7 +65,7 @@ describe('salary template API contract', () => {
         employeeId: 'employee-1',
         pfApplicable: true,
         pfRuleId: 'pf-rule-1',
-        statutoryProfile: 'IN-GJ',
+        statutoryProfile: 'IN-MH',
       },
     });
   });

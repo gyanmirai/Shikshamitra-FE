@@ -1,11 +1,15 @@
+import type { RootState } from 'src/redux/store';
+
+import { useSelector } from 'react-redux';
 import { Add } from '@mui/icons-material';
 import { useState, useEffect } from 'react';
 import { Box, Button } from '@mui/material';
-import { hrPaths } from 'src/constants/hr-menus';
 import { useBoolean } from 'src/hooks/use-boolean';
 import CustomDialog from 'src/components/customDialog';
 import { formatCurrency } from 'src/utils/cureencyFormater';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
@@ -17,10 +21,16 @@ import {
   useDeleteProfessionalTaxMutation,
 } from 'src/redux/ProfessionalTax/ProfessionalTaxApi';
 
+import { professionalTaxStates } from '../professional-tax-state';
 import { ProfessionalTaxForm, type IProfessionalTaxRange } from './professional-tax-form';
 
 export { ProfessionalTaxForm };
 const ProfessionalTax = () => {
+  const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const permission = hrPermissions.payroll.settings.professionalTax;
+  const canRead = hasGrantedPermission(permissions, `${permission}.View`);
+  const canWrite = hasGrantedPermission(permissions, `${permission}.Add`);
+  const canDelete = hasGrantedPermission(permissions, `${permission}.Delete`);
   const [tableQuery, setTableQuery] = useState({ page: 1, pageSize: 20, search: '' });
   const exportTable = useHrTableExport('hr-professional-tax', tableQuery);
   const dialog = useBoolean();
@@ -47,6 +57,7 @@ const ProfessionalTax = () => {
     {
       table: 'hr-professional-tax',
       genericSearch: true,
+      skip: !canRead,
       query: tableQuery,
       page: tableQuery.page - 1,
       size: tableQuery.pageSize,
@@ -56,6 +67,7 @@ const ProfessionalTax = () => {
       type: 'query',
       currentQueryAndMutation: useGetProfessionalTaxQuery,
       params: tableQuery,
+      options: { skip: !canRead },
     })
   );
   const [deletePF, { isLoading: isPFDeleteLoading }] = useQueryAndMutation({
@@ -71,6 +83,8 @@ const ProfessionalTax = () => {
     dialog.onFalse();
   };
 
+  if (!canRead)
+    return <Box role="alert">You do not have permission to view professional tax rules.</Box>;
   const tableData = PFData?.items || [];
   return (
     <Box sx={{ height: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
@@ -89,13 +103,15 @@ const ProfessionalTax = () => {
           { name: 'Professional tax' },
         ]}
         action={
-          <Button size="small" startIcon={<Add />} variant="contained" onClick={dialog.onTrue}>
-            Add tax range
-          </Button>
+          canWrite && (
+            <Button size="small" startIcon={<Add />} variant="contained" onClick={dialog.onTrue}>
+              Add tax range
+            </Button>
+          )
         }
       />
       <ConfirmDialog
-        open={confirm.value}
+        open={canDelete && confirm.value}
         onClose={() => {
           setEditData(null);
           confirm.onFalse();
@@ -109,7 +125,9 @@ const ProfessionalTax = () => {
             loading={isPFDeleteLoading}
             color="error"
             onClick={async () => {
-              await deletePF(editData?.id || '');
+              if (!canDelete || !editData?.id) return;
+              const result = await deletePF(editData.id);
+              if (result.error) return;
               confirm.onFalse();
               setEditData(null);
             }}
@@ -125,9 +143,11 @@ const ProfessionalTax = () => {
         exportScope="all"
         noDataText="No professional tax ranges configured."
         emptyAction={
-          <Button size="small" variant="outlined" onClick={dialog.onTrue}>
-            Add tax range
-          </Button>
+          canWrite && (
+            <Button size="small" variant="outlined" onClick={dialog.onTrue}>
+              Add tax range
+            </Button>
+          )
         }
         tableId="professional-table"
         tableTitle="Professional tax ranges"
@@ -147,7 +167,12 @@ const ProfessionalTax = () => {
         tableContainerProps={{ sx: { height: 1 } }}
         isLoading={isLoading || tableFetching}
         columns={[
-          { id: 'jurisdictionCode', label: 'Jurisdiction' },
+          {
+            id: 'jurisdictionCode',
+            label: 'State or union territory',
+            render: (code: string) =>
+              professionalTaxStates[code] ? `${professionalTaxStates[code]} (${code})` : code,
+          },
           { id: 'effectiveFrom', label: 'Effective from' },
           {
             id: 'fromSalary',
@@ -195,8 +220,8 @@ const ProfessionalTax = () => {
             render(value, row) {
               return (
                 <ThreeDotsActions
-                  showEditIcon
-                  showDeleteIcon
+                  showEditIcon={canWrite}
+                  showDeleteIcon={canDelete}
                   showThreeDots={false}
                   handleEditClick={() => {
                     setEditData(row as IProfessionalTaxRange);
@@ -215,7 +240,7 @@ const ProfessionalTax = () => {
         {...operationalTableProps}
       />
       <CustomDialog
-        open={dialog.value}
+        open={canWrite && dialog.value}
         handleClose={() => handleClose()}
         hasForm={false}
         disableClose={formBusy}

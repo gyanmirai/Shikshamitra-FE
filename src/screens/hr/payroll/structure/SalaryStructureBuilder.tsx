@@ -5,7 +5,7 @@ import { useRef, useState, useEffect } from 'react';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
-import { Box, Alert, Button, Typography, LinearProgress } from '@mui/material';
+import { Box, Grid, Alert, Button, Typography, LinearProgress } from '@mui/material';
 import { activationBlockerMessage } from 'src/screens/hr/employee/change-status-utils';
 
 import { SalaryAmountFields } from './SalaryAmountFields';
@@ -13,6 +13,7 @@ import { SalarySetupProgress } from './SalarySetupProgress';
 import { SalaryCustomization } from './salary-customization';
 import { SalaryEditorActions } from './salary-editor-actions';
 import { SalaryPreviewSection } from './salary-preview-section';
+import { ProfessionalTaxState } from '../professional-tax-state';
 import { SalaryRevisionHistory } from './salary-revision-history';
 import { SalaryTemplateSection } from './salary-template-section';
 import { getSalaryFooterStatus } from './salary-editor-readiness';
@@ -371,6 +372,16 @@ export function SalaryStructureBuilder(props: SalaryStructureProps) {
             }}
             onAmountTouched={() => setAmountTouched(true)}
           />
+          <Grid size={{ xs: 12, sm: 6 }} data-tax-state>
+            <ProfessionalTaxState
+              value={draft.jurisdictionCode}
+              disabled={!canManage || busy}
+              onChange={(code) => {
+                draft.setJurisdictionCode(code);
+                setCalculation(null);
+              }}
+            />
+          </Grid>
         </SalaryTemplateSection>
         <SalaryStatutorySection
           draft={draft}

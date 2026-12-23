@@ -3,12 +3,17 @@ module: hr
 domain: testing
 content_type: Reference
 status: canonical
-updated_on: 2026-12-22
+updated_on: 2026-12-23
 owner: frontend-team
 audience: humans-and-agents
 ---
 
 # Validate HR frontend changes
+
+Use the synthetic directory and tax reader cases in `e2e/hr/hr-ui-polish.guest.spec.ts` to verify that a directory reader makes no payroll request and a tax viewer has no add action.
+Run the bulk review case in `e2e/hr/hr-payroll-ui.guest.spec.ts` to check that five explicitly selected 100-row pages submit exactly 500 unique staff IDs in one request.
+The salary setup and onboarding Playwright configurations cover selection of Karnataka before preview.
+These checks use simulated API responses.
 
 Start with the affected area in the coverage map.
 Before merging, run the HR suites and check the changed paths with ESLint.

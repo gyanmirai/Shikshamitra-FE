@@ -156,6 +156,7 @@ export function useSalaryEditorCommands(
   }, [signature]);
 
   const editorState = {
+    jurisdictionCode: draft.jurisdictionCode,
     templateLookupReady,
     hasVersion: Boolean(selectedVersion),
     templateChangeRequired,

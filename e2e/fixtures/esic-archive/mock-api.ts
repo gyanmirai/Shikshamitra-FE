@@ -18,7 +18,7 @@ export const policy: EsiPolicy = {
       effectiveTo: '2026-12-31',
       appliesUntil: '2026-12-31',
       schemeCode: 'ESI',
-      jurisdictionCode: 'IN-GJ',
+      jurisdictionCode: 'IN',
       establishmentThreshold: 10,
       standardWageCeiling: 21000,
       disabilityWageCeiling: 25000,
