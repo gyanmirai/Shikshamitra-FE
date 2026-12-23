@@ -1,3 +1,4 @@
+import type { FormikProps } from 'formik';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useRef, useState, useEffect } from 'react';
@@ -32,7 +33,39 @@ import {
 
 import type { FieldsType } from './types';
 
-export const RenderAssignReportingManager = ({ formik, isMainForm, editData }: any) => {
+import type { IReportingManager } from '../types';
+import type { assignReportingManagerInitialValues } from '../employee-form-initial-values';
+
+type Manager = Omit<Partial<IReportingManager>, 'status' | 'kind'> & {
+  id: string;
+  fullName: string;
+  status?: number | null;
+  kind?: string;
+  roleName?: string;
+};
+type ManagerFields = ReturnType<typeof assignReportingManagerInitialValues> & {
+  employeeId?: string;
+};
+type ManagerProps = {
+  formik: Pick<
+    FormikProps<ManagerFields>,
+    | 'values'
+    | 'touched'
+    | 'errors'
+    | 'submitCount'
+    | 'isSubmitting'
+    | 'setFieldValue'
+    | 'setFieldTouched'
+    | 'setFieldError'
+    | 'validateForm'
+    | 'submitForm'
+    | 'resetForm'
+  >;
+  isMainForm?: boolean;
+  editData?: { id?: string } | null;
+};
+
+export const RenderAssignReportingManager = ({ formik, isMainForm, editData }: ManagerProps) => {
   const theme = useTheme();
   const { setFieldValue } = formik;
 
@@ -43,7 +76,7 @@ export const RenderAssignReportingManager = ({ formik, isMainForm, editData }: a
     status: 'Active',
   });
 
-  const [selectedManager, setSelectedManager] = useState<any>(
+  const [selectedManager, setSelectedManager] = useState<Manager | null>(
     formik.values.reportingManager
       ? {
           id: formik.values.reportingManager,
@@ -59,7 +92,7 @@ export const RenderAssignReportingManager = ({ formik, isMainForm, editData }: a
       : null
   );
 
-  const [selectedManagerDetails, setSelectedManagerDetails] = useState<any>(null);
+  const [selectedManagerDetails, setSelectedManagerDetails] = useState<Manager | null>(null);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState(false);
 
@@ -96,7 +129,7 @@ export const RenderAssignReportingManager = ({ formik, isMainForm, editData }: a
 
   useEffect(() => {
     if (formik.values.reportingManager) {
-      setSelectedManager((prev: any) => {
+      setSelectedManager((prev) => {
         if (prev?.id === formik.values.reportingManager) return prev;
         return {
           id: formik.values.reportingManager,
@@ -154,7 +187,8 @@ export const RenderAssignReportingManager = ({ formik, isMainForm, editData }: a
       return false;
     }
 
-    if ((await formik.submitForm()) === false) return false;
+    const submitted: unknown = await formik.submitForm();
+    if (submitted === false) return false;
     formik.resetForm({ values: formik.values });
     return undefined;
   };
@@ -162,8 +196,8 @@ export const RenderAssignReportingManager = ({ formik, isMainForm, editData }: a
   const handleCancel = () => formik.resetForm();
 
   const currentEmployeeId = editData?.id || formik.values.employeeId;
-  const filteredOptions = (employees?.items || []).filter(
-    (emp: any) => emp?.id !== currentEmployeeId
+  const filteredOptions: Manager[] = (employees?.items || []).filter(
+    (emp: Manager) => emp?.id !== currentEmployeeId
   );
 
   const previewEmployee = selectedManagerDetails ?? (selectedManager?.id ? selectedManager : null);
@@ -215,18 +249,18 @@ export const RenderAssignReportingManager = ({ formik, isMainForm, editData }: a
                 <CustomTooltip placement="top" title={selectedManager?.fullName || ''}>
                   <Autocomplete
                     options={filteredOptions}
-                    getOptionKey={(option: any) => `${option.kind ?? 'Employee'}:${option.id}`}
+                    getOptionKey={(option) => `${option.kind ?? 'Employee'}:${option.id}`}
                     noOptionsText={
                       isError
                         ? 'Could not load reporting managers'
                         : 'No eligible reporting managers'
                     }
-                    getOptionLabel={(option: any) =>
+                    getOptionLabel={(option) =>
                       option?.kind === 'TenantAdministrator'
                         ? `${option.fullName} (Tenant administrator)`
                         : option?.fullName || ''
                     }
-                    isOptionEqualToValue={(option: any, value: any) =>
+                    isOptionEqualToValue={(option, value) =>
                       option?.id === value?.id &&
                       (option?.kind ?? 'Employee') === (value?.kind ?? 'Employee')
                     }

@@ -1,3 +1,5 @@
+import type { FormikProps } from 'formik';
+
 import { Add, Today } from '@mui/icons-material';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { formatCurrency } from 'src/utils/cureencyFormater';
@@ -16,6 +18,23 @@ import {
 } from '../salary-utils';
 
 import type { FieldsType } from './types';
+import type { StaffSalaryComponent } from './PayrollComponentDialog';
+
+type ComponentsForm = {
+  sourceSalaryTemplateVersionId?: string | null;
+  earningComponents: StaffSalaryComponent[];
+  deductionComponents: StaffSalaryComponent[];
+};
+type ComponentProps = {
+  formik: Pick<FormikProps<ComponentsForm>, 'values' | 'setFieldValue' | 'setFieldTouched'>;
+  name: 'earningComponents' | 'deductionComponents';
+  label: string;
+  type: 'earning' | 'deduction';
+  showTempAdd?: boolean;
+  temporaryOnly?: boolean;
+  emptyMessage?: string;
+  emptyActionLabel?: string;
+};
 
 export const RenderComponents = ({
   formik,
@@ -26,11 +45,11 @@ export const RenderComponents = ({
   temporaryOnly = false,
   emptyMessage,
   emptyActionLabel,
-}: any) => {
+}: ComponentProps) => {
   const { values } = formik;
   const allComponents = values[name] || [];
   const components = temporaryOnly
-    ? allComponents.filter((component: any) => component.isTemp)
+    ? allComponents.filter((component) => component.isTemp)
     : allComponents;
   const isDialogOpen = useBoolean();
   const isAddingTemp = useBoolean(false);
@@ -40,11 +59,11 @@ export const RenderComponents = ({
     }
   };
 
-  const handleAdd = (selectedComponents: any[]) => {
-    const tempComponents = components.filter((c: any) => !!c?.isTemp);
-    const normalized = selectedComponents.map((c: any) => {
+  const handleAdd = (selectedComponents: StaffSalaryComponent[]) => {
+    const tempComponents = components.filter((c) => !!c?.isTemp);
+    const normalized = selectedComponents.map((c) => {
       const cComponentId = c._id || c.componentId || c.id;
-      const existing = components.find((ex: any) => (ex.componentId || ex.id) === cComponentId);
+      const existing = components.find((ex) => (ex.componentId || ex.id) === cComponentId);
       return {
         ...c,
         id: existing?.id ?? null,
@@ -60,7 +79,7 @@ export const RenderComponents = ({
     }
   };
 
-  const handleAddTemp = (selectedValues: any) => {
+  const handleAddTemp = (selectedValues: StaffSalaryComponent) => {
     const updatedComponents = [...allComponents, selectedValues];
     formik.setFieldValue(name, updatedComponents);
     markGeneratedModified();
@@ -68,12 +87,12 @@ export const RenderComponents = ({
   };
 
   const handleRemove = (index: number) => {
-    const updatedComponents = allComponents.filter((_: any, i: number) => i !== index);
+    const updatedComponents = allComponents.filter((_, i) => i !== index);
     formik.setFieldValue(name, updatedComponents);
     markGeneratedModified();
   };
 
-  const tableRows = components.map((c: any) => ({
+  const tableRows = components.map((c) => ({
     _idx: allComponents.indexOf(c),
     _raw: c,
     name: c?.earningComponentName || c?.deductionComponentName || c?.name || '-',
@@ -227,7 +246,7 @@ export const RenderComponents = ({
             {
               id: 'name',
               label: 'Component',
-              render(value: any, row: any) {
+              render(value, row) {
                 return (
                   <Box display="flex" flexDirection="column" gap={1} py={0.5}>
                     <Box display="flex" alignItems="center" gap={1}>
@@ -311,7 +330,7 @@ export const RenderComponents = ({
               filterValue: (_value, row) => (row.isPercentage ? row.percentage : row.amount),
               sortValue: (_value, row) =>
                 Number(row.isPercentage ? row.percentage : row.amount) || 0,
-              render(value: any, row: any) {
+              render(value, row) {
                 if (row.isPercentage) {
                   return (
                     <Chip
@@ -337,7 +356,7 @@ export const RenderComponents = ({
                     label=""
                     name={`${name}.${row._idx}.amount`}
                     value={value ?? 0}
-                    onChange={(e: any) => {
+                    onChange={(e) => {
                       let val = e.target.value;
                       val = val.replace(/[₹,\s]/g, '');
                       if (!/^\d*$/.test(val)) return;
@@ -364,7 +383,7 @@ export const RenderComponents = ({
               sticky: true,
               stickyPosition: 'right' as const,
               minWidth: '56px',
-              render(_value: any, row: any) {
+              render(_value, row) {
                 return (
                   <ThreeDotsActions
                     showThreeDots={false}
@@ -393,7 +412,6 @@ export const RenderComponents = ({
           onClose={isAddingTemp.onFalse}
           type={type}
           onAdd={handleAddTemp}
-          initialValues={components}
         />
       )}
     </Paper>
@@ -414,7 +432,9 @@ export const PayrollFields: FieldsType[] = [
           employeeName={
             [formik.values.firstName, formik.values.middleName, formik.values.lastName]
               .filter(Boolean)
-              .join(' ') || editData?.fullName || 'Staff'
+              .join(' ') ||
+            editData?.fullName ||
+            'Staff'
           }
         />
       );

@@ -1,7 +1,12 @@
+import type { AccessSelection } from 'src/utils/academicHierarchyUtils';
+
 import dayjs from 'dayjs';
 import { parseDateOnly } from 'src/utils/date-only';
 
+import { personalInformationInitialValues } from './personal-info-initial-values';
+
 import type {
+  EmployeeEditRecord,
   IPayrollInformation,
   IWorkExperienceResponse,
   IFamilyInformationResponse,
@@ -176,7 +181,7 @@ export const assignReportingManagerInitialValues = (editData?: IReportingInforma
   reportingManagerEmail: editData?.reportingManager?.email ?? '',
 });
 
-export const academicPermissionInitialValues = (editData?: any) => ({
+export const academicPermissionInitialValues = (editData?: AccessSelection) => ({
   academicPermission: editData || {
     boards: [],
     mediums: [],
@@ -192,3 +197,18 @@ export const academicPermissionInitialValues = (editData?: any) => ({
     divisions: [],
   },
 });
+
+export const employeeFormInitialValues = (editData?: EmployeeEditRecord | null) => ({
+  ...personalInformationInitialValues(editData ?? undefined),
+  userId: editData?.userId ?? null,
+  employeeId: editData?.id ?? '',
+  ...familyInformationInitialValues(),
+  ...additionalDetailsInitialValues(),
+  ...documentsInitialValues(),
+  ...workExperienceInitialValues(),
+  ...payrollInitialValues(),
+  ...assignReportingManagerInitialValues(),
+  ...academicPermissionInitialValues(),
+});
+
+export type EmployeeFormValues = ReturnType<typeof employeeFormInitialValues>;

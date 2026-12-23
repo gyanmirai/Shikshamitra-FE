@@ -31,6 +31,7 @@ import {
   useLazyGetMyLeaveRequestsQuery,
   useCancelMyLeaveRequestMutation,
 } from 'src/redux/hr/leaveApi';
+import type { LeaveRequestItem, LeaveSelection } from './leave-request-row';
 
 import AddLeaveRequest from './leave-request-form';
 import { getLeaveStatusFilterValue } from './leave-status.utils';
@@ -63,7 +64,7 @@ const ApplyLeave = ({
   const isSelfMode = mode === 'self';
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const { byId: organizationById } = useAcademicOrganizationOptions(currentYear?.id);
-  const [baseLeaveRequests, setLeaveRequests] = useState<any[]>([]);
+  const [baseLeaveRequests, setLeaveRequests] = useState<LeaveRequestItem[]>([]);
   const [baseIsLeaveRequestsLoading, setIsLeaveRequestsLoading] = useState(false);
   const [selfAccessVerified, setSelfAccessVerified] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -102,9 +103,8 @@ const ApplyLeave = ({
   const selfLeaveAccessError = isSelfMode
     ? selfLeaveAccessMessage(baseTableError, tableError)
     : null;
-  const canOpenRequest = !isSelfMode || Boolean(
-    currentYear?.id && selfAccessVerified && !baseTableError && !tableError
-  );
+  const canOpenRequest =
+    !isSelfMode || Boolean(currentYear?.id && selfAccessVerified && !baseTableError && !tableError);
   const exportTable = useHrTableExport(isSelfMode ? 'hr-self-leave-history' : 'hr-leave-requests', {
     academicYearId: currentYear?.id,
     ...tableQuery,
@@ -148,7 +148,7 @@ const ApplyLeave = ({
         }
 
         const message =
-          (e as any)?.status === 'FETCH_ERROR'
+          e && typeof e === 'object' && 'status' in e && e.status === 'FETCH_ERROR'
             ? LEAVE_REQUESTS_NETWORK_ERROR_MESSAGE
             : parsedError.detail || LEAVE_REQUESTS_LOAD_ERROR_MESSAGE;
 
@@ -194,11 +194,11 @@ const ApplyLeave = ({
   const addLeaveRequestDialog = useBoolean(openCreateOnMount);
   const cancelConfirmation = useBoolean();
   const viewCalendarView = useBoolean();
-  const [editData, setEditData] = useState<any>(null);
+  const [editData, setEditData] = useState<LeaveSelection | null>(null);
 
   const tableData = useMemo(() => {
     const apiData =
-      leaveRequests?.map((item: any) => ({
+      leaveRequests?.map((item: LeaveRequestItem) => ({
         id: item.id,
         name: item.name || item.employeeName,
         employeeId: item.employeeId,
@@ -223,7 +223,7 @@ const ApplyLeave = ({
     return apiData;
   }, [leaveRequests, organizationById]);
 
-  const handleClose = (_e?: any, isSubmit?: boolean) => {
+  const handleClose = (_e?: unknown, isSubmit?: boolean) => {
     const resetState = () => {
       setTimeout(() => {
         setEditData(null);
@@ -248,7 +248,6 @@ const ApplyLeave = ({
     }
   };
 
-  const [selectedStudents] = useState<any>([]);
   const sendInstantNotificationDialogValue = useBoolean();
 
   const handlerSendNotification = () => {
@@ -354,7 +353,9 @@ const ApplyLeave = ({
                     color="inherit"
                     size="small"
                     startIcon={<Add />}
-                    disabled={!currentYear?.id || !canOpenRequest || (isSelfMode && isLeaveRequestsLoading)}
+                    disabled={
+                      !currentYear?.id || !canOpenRequest || (isSelfMode && isLeaveRequestsLoading)
+                    }
                     onClick={addLeaveRequestDialog.onTrue}
                   >
                     Apply Leave
@@ -386,7 +387,7 @@ const ApplyLeave = ({
                   }
                   noDataText="No leave requests for this academic year."
                   onSendNotification={handlerSendNotification}
-                  showCheckbox={selectedStudents.length !== 0}
+                  showCheckbox={false}
                   isLoading={isLeaveRequestsLoading}
                   tableId="apply-leave-table"
                   data={tableData}
@@ -420,7 +421,8 @@ const ApplyLeave = ({
             size="small"
             loading={isDeleteLoading}
             onClick={async () => {
-              const deleteResult: any = await deleteLeave(editData?.id);
+              if (!editData?.id) return;
+              const deleteResult = await deleteLeave(editData.id);
               if (!deleteResult?.error) {
                 setReloadKey((prev) => prev + 1);
               }
@@ -439,7 +441,7 @@ const ApplyLeave = ({
           open={sendInstantNotificationDialogValue.value}
           onClose={sendInstantNotificationDialogValue.onFalse}
           data={[]}
-          userList={selectedStudents}
+          userList={[]}
         />
       )}
 
@@ -458,7 +460,8 @@ const ApplyLeave = ({
             : 'Create a leave request by entering all required fields.'
         }
       >
-        {canOpenRequest && addLeaveRequestDialog.value &&
+        {canOpenRequest &&
+          addLeaveRequestDialog.value &&
           (editData ? (
             <LeaveRequestForm
               editData={editData}

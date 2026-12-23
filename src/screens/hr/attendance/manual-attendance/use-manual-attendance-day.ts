@@ -36,6 +36,7 @@ import { useAttendanceDaySave } from './use-attendance-day-save';
 import { useHrSubstitution } from './substitution/use-hr-substitution';
 import { useManualAttendanceTable } from './use-manual-attendance-table';
 
+type ManualRows = ReturnType<typeof mapManualAttendanceDayResponseToRows>;
 type AttendanceStatusType = (typeof STATUS)[keyof typeof STATUS];
 
 const toAttendanceDateParam = (value: Dayjs | null) => (value ? value.format('YYYY-MM-DD') : '');
@@ -55,11 +56,11 @@ export function useManualAttendanceDay() {
       ? dayjs(requestedDate)
       : dayjs(today);
   });
-  const [employeeData, setEmployeeData] = useState<any[]>([]);
+  const [employeeData, setEmployeeData] = useState<ManualRows>([]);
   const [isLocked, setIsLocked] = useState(false);
   const [editingCell, setEditingCell] = useState<EditingCell>(null);
 
-  const originalDataRef = useRef<any[]>([]);
+  const originalDataRef = useRef<ManualRows>([]);
   const draftRefreshRef = useRef(false);
   const appliedDraftRefreshRef = useRef<unknown>(null);
   const hasMountedRef = useRef(false);
@@ -221,13 +222,16 @@ export function useManualAttendanceDay() {
     },
     [applyDate, date, discardConfirmDialog, isDirty]
   );
-  const updateRow = useCallback((id: string, patch: any) => {
-    setEmployeeData((prev) =>
-      prev.map((emp) =>
-        emp.id === id && canEditManualAttendanceRow(emp) ? { ...emp, ...patch } : emp
-      )
-    );
-  }, []);
+  const updateRow = useCallback(
+    (id: string, patch: Partial<Pick<ManualRows[number], 'remarks' | 'timeIn' | 'timeOut'>>) => {
+      setEmployeeData((prev) =>
+        prev.map((emp) =>
+          emp.id === id && canEditManualAttendanceRow(emp) ? { ...emp, ...patch } : emp
+        )
+      );
+    },
+    []
+  );
 
   const statusReadOnly =
     !canMutateCurrentDay || isLocked || isHoliday || isFutureDate || isOutsideAcademicYear;

@@ -31,16 +31,28 @@ import {
   appliedRegisterFilterLabel,
 } from './register-filters';
 
-const getEmployeeCode = (option: any) =>
+export type RegisterEmployeeOption = {
+  id: string;
+  employeeCode?: string | null;
+  employeeIdentifier?: string | null;
+  code?: string | null;
+  employeeName?: string | null;
+  fullName?: string | null;
+  firstName?: string | null;
+  middleName?: string | null;
+  lastName?: string | null;
+};
+
+const getEmployeeCode = (option: RegisterEmployeeOption) =>
   option?.employeeCode || option?.employeeIdentifier || option?.code || '';
 
-const getEmployeeName = (option: any) =>
+const getEmployeeName = (option: RegisterEmployeeOption) =>
   option?.employeeName ||
   option?.fullName ||
   [option?.firstName, option?.middleName, option?.lastName].filter(Boolean).join(' ') ||
   '';
 
-export const getEmployeeOptionLabel = (option: any) => {
+export const getEmployeeOptionLabel = (option: RegisterEmployeeOption | string) => {
   if (typeof option === 'string') return option;
 
   const name = getEmployeeName(option);
@@ -76,7 +88,8 @@ export function useAttendanceRegister(queryLocked: boolean) {
       setSelectedIds([]);
     }
   }, [dashboardFilters]);
-  const [selectedEmployeeOption, setSelectedEmployeeOption] = useState<any | null>(null);
+  const [selectedEmployeeOption, setSelectedEmployeeOption] =
+    useState<RegisterEmployeeOption | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);

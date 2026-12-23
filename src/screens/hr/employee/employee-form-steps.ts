@@ -1,8 +1,20 @@
-export const getEmployeeUserId = (values: any, editData?: any) =>
-  values?.userId || editData?.userId || null;
-export const getSavedEmployeeId = (values: any, editData?: any) =>
-  values?.employeeId || editData?.id || '';
-export const getResolvedEmployeeIdentity = (values: any, editData?: any) => ({
+import type {
+  EmployeeIdentityFormValues,
+  EmployeeCreateResponseForForm,
+} from './employee-form-state';
+
+export const getEmployeeUserId = (
+  values: EmployeeIdentityFormValues,
+  editData?: EmployeeCreateResponseForForm | null
+) => values?.userId || editData?.userId || null;
+export const getSavedEmployeeId = (
+  values: EmployeeIdentityFormValues,
+  editData?: EmployeeCreateResponseForForm | null
+) => values?.employeeId || editData?.id || '';
+export const getResolvedEmployeeIdentity = (
+  values: EmployeeIdentityFormValues,
+  editData?: EmployeeCreateResponseForForm | null
+) => ({
   employeeId: getSavedEmployeeId(values, editData),
   userId: getEmployeeUserId(values, editData),
 });

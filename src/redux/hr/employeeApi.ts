@@ -14,6 +14,8 @@ import {
   libraryModuleType,
 } from 'src/redux/tagTypes';
 
+import type { EmployeeDashboardData } from './employee-dashboard-contract';
+
 export type { BulkUserScopeAssignmentScope, BulkUserScopeAssignmentPayload };
 
 const profileRevision = (_: unknown, meta?: { response?: Response }) => ({
@@ -56,58 +58,7 @@ export type EmployeeStatusDeactivationCheck = {
   libraryOutstandingCustodyCount?: number | null;
 };
 
-export type EmployeeDashboardStatus =
-  | 'Present'
-  | 'HalfDay'
-  | 'Absent'
-  | 'HalfDayLeave'
-  | 'FullDayLeave'
-  | 'Holiday'
-  | 'WeeklyOff'
-  | 'NotMarked'
-  | 'NotAvailable';
-
-export interface EmployeeDashboardAttendanceDay {
-  date: string;
-  status: EmployeeDashboardStatus;
-  timeIn?: string | null;
-  timeOut?: string | null;
-  remarks?: string | null;
-}
-
-export interface EmployeeDashboardAttendanceMonth {
-  month: string;
-  present: number;
-  halfDay: number;
-  absent: number;
-  halfDayLeave: number;
-  fullDayLeave: number;
-}
-
-export interface EmployeeDashboardHoliday {
-  name: string;
-  fromDate: string;
-  toDate: string;
-}
-
-export interface EmployeeDashboardData {
-  employeeId: string;
-  date: string;
-  academicYearId?: string | null;
-  academicYearName?: string | null;
-  dataNotice?: string | null;
-  todayStatus: EmployeeDashboardStatus;
-  attendancePercentage?: number | null;
-  recordedAttendanceDays: number;
-  leaveBalanceDays?: number | null;
-  hasUnlimitedLeave: boolean;
-  isLeaveBalanceAvailable: boolean;
-  pendingLeaveRequests: number;
-  upcomingHoliday?: EmployeeDashboardHoliday | null;
-  attendanceDays: EmployeeDashboardAttendanceDay[];
-  attendanceTrend: EmployeeDashboardAttendanceMonth[];
-  holidays: EmployeeDashboardHoliday[];
-}
+export type * from './employee-dashboard-contract';
 
 const compactParams = (params: Record<string, unknown>) =>
   Object.fromEntries(
@@ -151,12 +102,15 @@ export const buildEmployeeListQueryParams = (args?: Record<string, unknown>) => 
   });
 };
 
-export const resolveEmployeeIdParam = (input: any): string | null => {
-  const id = typeof input === 'string' ? input : input?.id || input?.employeeId;
+export const resolveEmployeeIdParam = (input: unknown): string | null => {
+  let id: unknown = input;
+  if (input && typeof input === 'object') {
+    id = ('id' in input && input.id) || ('employeeId' in input && input.employeeId);
+  }
   return typeof id === 'string' && id.trim() ? id.trim() : null;
 };
 
-export const buildWorkExperienceUrl = (input: any): string => {
+export const buildWorkExperienceUrl = (input: unknown): string => {
   const id = resolveEmployeeIdParam(input);
   if (!id) {
     throw new Error('Staff id is required to fetch work experience.');
@@ -165,7 +119,7 @@ export const buildWorkExperienceUrl = (input: any): string => {
   return `/employees/${id}/work-experience`;
 };
 
-export const buildEmployeeSubresourceUrl = (input: any, resourceName: string): string => {
+export const buildEmployeeSubresourceUrl = (input: unknown, resourceName: string): string => {
   const id = resolveEmployeeIdParam(input);
   if (!id) {
     throw new Error(`Staff id is required to access ${resourceName}.`);
@@ -174,10 +128,10 @@ export const buildEmployeeSubresourceUrl = (input: any, resourceName: string): s
   return `/employees/${id}/${resourceName}`;
 };
 
-export const buildReportingManagerUrl = (input: any): string =>
+export const buildReportingManagerUrl = (input: unknown): string =>
   buildEmployeeSubresourceUrl(input, 'reporting-manager');
 
-export const buildEmployeeDashboardUrl = (input: any): string =>
+export const buildEmployeeDashboardUrl = (input: unknown): string =>
   buildEmployeeSubresourceUrl(input, 'dashboard');
 
 export const employeePayrollInvalidationTags = [
@@ -240,7 +194,10 @@ export const employeeApi = api.injectEndpoints({
 
     updateEmployee: builder.mutation({
       query: ({ id, body }) => ({
-        url: buildEmployeeSubresourceUrl({ id }, body instanceof FormData ? 'personal-info/with-picture' : 'personal-info'),
+        url: buildEmployeeSubresourceUrl(
+          { id },
+          body instanceof FormData ? 'personal-info/with-picture' : 'personal-info'
+        ),
         method: 'PUT',
         body,
       }),

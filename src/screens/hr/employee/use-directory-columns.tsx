@@ -20,13 +20,15 @@ import { EmployeeStatusType, EmployeeStatusTypeColor } from 'src/enums/employee-
 import { salaryEditorHref } from '../payroll/structure/salary-editor-navigation';
 import { withStaffDirectoryCapabilities } from './staff-directory-column-capabilities';
 
+import type { EmployeeDirectoryRecord } from './types';
+
 type DirectoryOptions = {
   canOpenEdit: boolean;
   canOpenSalary: boolean;
   salaryReturnHref: string;
   onView: (id: string) => void;
-  onEdit: (row: any) => void;
-  onChangeStatus: (row: any) => void;
+  onEdit: (row: EmployeeDirectoryRecord) => void;
+  onChangeStatus: (row: EmployeeDirectoryRecord) => void;
 };
 export function useDirectoryColumns({
   canOpenEdit,
@@ -37,7 +39,7 @@ export function useDirectoryColumns({
   onChangeStatus,
 }: DirectoryOptions) {
   const actions = useCallback(
-    ({ popover: pop, row }: any) => (
+    ({ popover: pop, row }: { popover: { onClose: () => void }; row: EmployeeDirectoryRecord }) => (
       <MenuList>
         {canOpenSalary && (
           <MenuItem
@@ -280,7 +282,9 @@ export function useDirectoryColumns({
           minWidth: 104,
           headerSx: { px: 1.5 },
           cellSx: { px: 1.5 },
-          render(value, row) {
+          render(_value, data) {
+            // The shared table erases the directory record type at the cell boundary.
+            const row = data as EmployeeDirectoryRecord;
             return (
               <ThreeDotsActions
                 actions={(props) => actions({ ...props, row })}

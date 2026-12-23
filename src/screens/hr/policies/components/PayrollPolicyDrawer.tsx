@@ -1,6 +1,5 @@
 'use client';
 
-
 import type { EditablePolicyStatus } from 'src/redux/hr/hr-policy-api';
 
 import { varAlpha } from 'src/theme/styles';
@@ -29,10 +28,19 @@ import {
 } from '@mui/material';
 
 import { PolicyCalendarPicker } from './PolicyCalendarPicker';
+import { payrollPolicyPreview } from '../payroll-policy-preview';
 import {
   PAYROLL_DAY_CALCULATION_OPTIONS,
   PAYROLL_SATURDAY_POLICY_OPTIONS,
 } from '../hr-policy-workspace.constants';
+import {
+  toLabel,
+  formatRange,
+  numberOrNull,
+  formatBasisDays,
+  isValidManualDayCount,
+  buildManualMonthDaysMap,
+} from '../hr-policy-workspace-utils';
 import {
   EmptyRows,
   DrawerField,
@@ -42,18 +50,6 @@ import {
   DrawerSwitchField,
   PolicyDrawerLayout,
 } from './HRPolicySharedUI';
-import {
-  toLabel,
-  formatRange,
-  numberOrNull,
-  formatBasisDays,
-  buildCalendarDaysMap,
-  isValidManualDayCount,
-  buildManualMonthDaysMap,
-  buildPayrollBasisPreviewRows,
-  isSaturdayWorkingForCalendar,
-  normalizePayrollDayCalculationType,
-} from '../hr-policy-workspace-utils';
 
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
 
@@ -104,39 +100,15 @@ export function PayrollPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) 
 
   if (!drawer || drawer.kind !== 'payroll') return null;
 
-  const payrollPreviewMode = normalizePayrollDayCalculationType(payrollForm.dayCalculationType);
-
-  const payrollBasisPreviewRows = buildPayrollBasisPreviewRows({
-    academicYearStart: currentYear?.startDate,
-    academicYearEnd: currentYear?.endDate,
-    calendar: selectedPayrollCalendarForPreview,
-    dayCalculationType: payrollForm.dayCalculationType,
-    saturdayWorkPolicy: payrollForm.saturdayWorkPolicy,
-    manualMonthDays: payrollForm.manualMonthDays,
-  });
-
-  const payrollPreviewTotalBasis = payrollBasisPreviewRows.reduce(
-    (total, row) => total + (row.basisDays ?? 0),
-    0
-  );
-
-  const payrollPreviewMissingManualDays =
-    payrollPreviewMode === 'manual-days' &&
-    payrollBasisPreviewRows.some((row) => row.basisDays == null);
-
-  const saturdayPolicyLabel =
-    PAYROLL_SATURDAY_POLICY_OPTIONS.find(
-      (option) => option.value === payrollForm.saturdayWorkPolicy
-    )?.label || 'Full Day';
-
-  const isSaturdayWorking = isSaturdayWorkingForCalendar(selectedPayrollCalendarForPreview);
-  const saturdayPreviewLabel = isSaturdayWorking
-    ? saturdayPolicyLabel
-    : selectedPayrollCalendar
-      ? 'Off in calendar'
-      : 'Select calendar';
-
-  const calendarDaysManualMap = buildCalendarDaysMap(currentYear?.startDate, currentYear?.endDate);
+  const {
+    payrollPreviewMode,
+    payrollBasisPreviewRows,
+    payrollPreviewTotalBasis,
+    payrollPreviewMissingManualDays,
+    isSaturdayWorking,
+    saturdayPreviewLabel,
+    calendarDaysManualMap,
+  } = payrollPolicyPreview(payrollForm, currentYear, selectedPayrollCalendarForPreview);
 
   const selectPayrollDayCalculationType = (value: string) => {
     setPayrollForm((current) => ({

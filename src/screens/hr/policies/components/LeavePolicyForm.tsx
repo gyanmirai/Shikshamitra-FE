@@ -103,8 +103,8 @@ export function LeavePolicyForm({
     () => ({
       policyTitle: editData?.policyTitle || editData?.title || '',
       status: toLeavePolicyFormStatus(editData?.status),
-      effectiveFrom: toDateInput(editData?.effectiveFrom || (currentYear as any)?.startDate),
-      effectiveTo: toDateInput(editData?.effectiveTo || (currentYear as any)?.endDate),
+      effectiveFrom: toDateInput(editData?.effectiveFrom || currentYear?.startDate),
+      effectiveTo: toDateInput(editData?.effectiveTo || currentYear?.endDate),
       isDefault: Boolean(editData?.isDefault),
       description: editData?.description || '',
       paid: buildRuleValue('Paid', getRuleFromPolicy(editData, 'Paid')),
@@ -146,6 +146,12 @@ export function LeavePolicyForm({
         rules: [toRulePayload(values.paid), toRulePayload(values.unpaid)],
       };
 
+      const reportFailure = (error: unknown) => {
+        const fallback = editData?.id
+          ? 'Failed to update leave policy'
+          : 'Failed to add leave policy';
+        shikshaMitraToast.error({ message: getErrorMessage(error, fallback) });
+      };
       try {
         const needsReview = Boolean(
           (editData?.id &&
@@ -177,19 +183,20 @@ export function LeavePolicyForm({
                 impactToken: reviewed?.impactToken,
               });
         };
-        let result = await save(approval);
+        let result: { error?: { data?: { code?: string; error?: { code?: string } } } } =
+          await save(approval);
         // A default can appear while the initial list is loading. Obtain a review
         // after the server rejects the unreviewed write; never retry a stale token.
-        const code =
-          (result as any)?.error?.data?.error?.code || (result as any)?.error?.data?.code;
+        const code = result?.error?.data?.error?.code || result?.error?.data?.code;
         if (!approval && code === 'ShikshaMitra:HrPolicyImpactConfirmationRequired') {
           approval = await reviewProposal();
           if (!approval) return;
           result = await save(approval);
         }
 
-        if ((result as any)?.error) {
-          throw (result as any).error;
+        if (result?.error) {
+          reportFailure(result.error);
+          return;
         }
 
         shikshaMitraToast.success({
@@ -199,12 +206,8 @@ export function LeavePolicyForm({
         });
         handleClose(null, true);
         formik.resetForm();
-      } catch (error: any) {
-        console.error('Failed to save leave policy:', error);
-        const fallback = editData?.id
-          ? 'Failed to update leave policy'
-          : 'Failed to add leave policy';
-        shikshaMitraToast.error({ message: getErrorMessage(error, fallback) });
+      } catch (error: unknown) {
+        reportFailure(error);
       }
     },
   });

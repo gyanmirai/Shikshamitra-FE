@@ -115,7 +115,7 @@ export function AttendanceRegisterDays({
         const missingPunch = isRegisterMissingPunch(row as AttendanceRegisterRow);
         return (
           <Stack direction="column" spacing={0.75} alignItems="center">
-            <Label color={meta.color as any}>{meta.label}</Label>
+            <Label color={meta.color}>{meta.label}</Label>
             {row.isHoliday && <Label color="default">Holiday</Label>}
             {missingPunch && <Label color="warning">Missing punch</Label>}
           </Stack>

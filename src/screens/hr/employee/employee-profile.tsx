@@ -51,6 +51,7 @@ export default function EmployeeProfile({
   return (
     <>
       <CustomBreadcrumbs
+        sx={{ flexShrink: 0 }}
         heading={heading}
         links={[
           { name: 'Staff Directory', onClick: goBack },

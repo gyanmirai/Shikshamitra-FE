@@ -1,6 +1,6 @@
+import type { FormikProps } from 'formik';
 import type { RootState } from 'src/redux/store';
 
-import dayjs from 'dayjs';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useDispatch, useSelector } from 'react-redux';
@@ -15,10 +15,11 @@ import { HrSetupCoordinator } from 'src/screens/hr/setup/hr-setup-coordinator';
 import { normalizeHrFailure, staffCreationSetupMessage } from 'src/screens/hr/recovery/hr-failure';
 
 import { FormSlider } from './employee-form-slider';
-import { steps, getEmployeeUserId } from './employee-form-steps';
+import { SyncReduxDirty } from './sync-employee-dirty';
+import { useStaffSteps } from './use-staff-steps';
+import { getEmployeeUserId } from './employee-form-steps';
 import { PayrollProfileWorkspace } from './payroll-profile-workspace';
 import { useEmployeeFormCommands } from './use-employee-form-commands';
-import { personalInformationInitialValues } from './personal-info-initial-values';
 import {
   PayrollEditDetails,
   type PayrollEditState,
@@ -32,6 +33,7 @@ import {
 import {
   payrollInitialValues,
   documentsInitialValues,
+  employeeFormInitialValues,
   workExperienceInitialValues,
   familyInformationInitialValues,
   additionalDetailsInitialValues,
@@ -39,6 +41,8 @@ import {
   assignReportingManagerInitialValues,
 } from './employee-form-initial-values';
 
+import type { EmployeeEditRecord } from './types';
+import type { EmployeeFormValues } from './employee-form-initial-values';
 import type { StatutoryProfileEditHandle } from './statutory-profile-editor';
 
 export { personalInformationInitialValues } from './personal-info-initial-values';
@@ -60,7 +64,14 @@ const EmployeeForm = ({
   initialStep = 0,
   onBusyChange,
   createOnly = false,
-}: any) => {
+}: {
+  editData?: EmployeeEditRecord | null;
+  handleClose: (event: null, submitted?: boolean) => void;
+  onCreated?: (employee: { id: string; name: string }) => void;
+  initialStep?: number;
+  onBusyChange?: (busy: boolean) => void;
+  createOnly?: boolean;
+}) => {
   const dispatch = useDispatch();
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
@@ -89,7 +100,7 @@ const EmployeeForm = ({
   }, [activeStep, editData?.id]);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [academicPermissionSubmitReady, setAcademicPermissionSubmitReady] = useState(false);
-  const formikRef = React.useRef<any>(null);
+  const formikRef = React.useRef<FormikProps<EmployeeFormValues>>(null);
   const resetCurrentStepRef = React.useRef<(() => void) | null>(null);
 
   const {
@@ -104,18 +115,7 @@ const EmployeeForm = ({
     handleAcademicPermission,
   } = useEmployeeFormCommands({ editData, activeStep, currentYear, setCreatedEmployeeId });
   const initialValues = useMemo(
-    () => ({
-      ...personalInformationInitialValues(editData),
-      userId: editData?.userId ?? null,
-      employeeId: editData?.id ?? '',
-      ...familyInformationInitialValues(),
-      ...additionalDetailsInitialValues(),
-      ...documentsInitialValues(),
-      ...workExperienceInitialValues(),
-      ...payrollInitialValues(),
-      ...assignReportingManagerInitialValues(),
-      ...academicPermissionInitialValues(),
-    }),
+    () => employeeFormInitialValues(editData),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [editData?.id]
   );
@@ -142,8 +142,8 @@ const EmployeeForm = ({
   const handleSave = useCallback(
     async (
       isLastStep: boolean,
-      values: any,
-      formik: any,
+      values: EmployeeFormValues,
+      formik: FormikProps<EmployeeFormValues>,
       setIsLoading: (val: boolean) => void,
       isSaveButton: boolean = false
     ) => {
@@ -202,19 +202,21 @@ const EmployeeForm = ({
           }
           saveSucceeded = true;
         } else if (activeStep === 1) {
-          revisions.familyRevision = (await handleFamilyInformation(values, formik))?.revision ?? values.familyRevision;
+          revisions.familyRevision =
+            (await handleFamilyInformation(values))?.revision ?? values.familyRevision;
           if (isSaveButton) {
             shikshaMitraToast.success({ message: 'Family information updated successfully' });
           }
           saveSucceeded = true;
         } else if (activeStep === 2) {
-          await handleAdditionalDetails(values, formik);
+          await handleAdditionalDetails(values);
           shikshaMitraToast.success({ message: 'Additional details updated successfully' });
           saveSucceeded = true;
         } else if (activeStep === 3) {
           saveSucceeded = true;
         } else if (activeStep === 4) {
-          revisions.experienceRevision = (await handleWorkExperience(values, formik))?.revision ?? values.experienceRevision;
+          revisions.experienceRevision =
+            (await handleWorkExperience(values))?.revision ?? values.experienceRevision;
           if (isSaveButton) {
             shikshaMitraToast.success({ message: 'Work experience updated successfully' });
           }
@@ -222,13 +224,13 @@ const EmployeeForm = ({
         } else if (activeStep === 5) {
           saveSucceeded = true;
         } else if (activeStep === 6) {
-          await handleReportingManager(values, formik, values.employeeId);
+          await handleReportingManager(values);
           if (isSaveButton) {
             shikshaMitraToast.success({ message: 'Reporting manager updated successfully' });
           }
           saveSucceeded = true;
         } else if (activeStep === 7) {
-          await handleAcademicPermission(values, formik, values.employeeId);
+          await handleAcademicPermission(values, formik);
           shikshaMitraToast.success(
             isSaveButton
               ? { message: 'Academic permissions updated successfully' }
@@ -264,7 +266,9 @@ const EmployeeForm = ({
         setIsLoading(false);
         const status = (error as { status?: number } | null)?.status;
         if (status === 412 || status === 428) {
-          setSaveError('Someone updated this record. Keep a copy of your changes and reload before saving.');
+          setSaveError(
+            'Someone updated this record. Keep a copy of your changes and reload before saving.'
+          );
           return;
         }
         const failure = normalizeHrFailure(error);
@@ -318,24 +322,21 @@ const EmployeeForm = ({
     ]
   );
 
-  const canNavigateToStep = useCallback(
-    (step: number) => {
-      if (editData) {
-        return true;
+  const navigation = useStaffSteps({
+    activeStep,
+    completedSteps,
+    editing: Boolean(editData),
+    createOnly,
+    busy: inlinePayroll && (payrollBusy || payrollSubmitting),
+    onNavigate: (step) => {
+      if (inlinePayroll ? payrollDirty : isChanges) {
+        setPendingStep(step);
+        return;
       }
-      return step === activeStep || completedSteps.includes(step);
+      resetCurrentStepRef.current?.();
+      setActiveStep(step);
     },
-    [activeStep, completedSteps, editData]
-  );
-  const navigateToStep = (step: number) => {
-    if (step === activeStep || !canNavigateToStep(step)) return;
-    if (inlinePayroll ? payrollDirty : isChanges) {
-      setPendingStep(step);
-      return;
-    }
-    resetCurrentStepRef.current?.();
-    setActiveStep(step);
-  };
+  });
   useEffect(() => {
     if (inlinePayroll) onBusyChange?.(payrollBusy || payrollSubmitting);
   }, [inlinePayroll, payrollBusy, payrollSubmitting, onBusyChange]);
@@ -360,29 +361,19 @@ const EmployeeForm = ({
         disableSubmit={disableStepperSubmit}
         key={editData?.id || 'new'}
         initialValues={initialValues}
-        steps={createOnly ? steps.slice(0, 1) : steps}
+        {...navigation}
         viewMode="vertical"
         activeStep={activeStep}
         completedSteps={!editData ? completedSteps : undefined}
-        isStepClickable={canNavigateToStep}
-        handleBack={() => navigateToStep(activeStep - 1)}
+        handleBack={() => navigation.onStepClick(activeStep - 1)}
         validationSchema={employeeValidations[activeStep]}
-        onStepClick={navigateToStep}
         isDisabledLabel={!editData}
         validateOnChange
-        handleNext={(
-          isLastStep: boolean,
-          value: any,
-          formik: any,
-          setIsLoading: (val: boolean) => void
-        ) => handleSave(isLastStep, value, formik, setIsLoading)}
-        onSave={(
-          isLastStep: boolean,
-          value: any,
-          formik: any,
-          setIsLoading: (val: boolean) => void
-        ) => handleSave(isLastStep, value, formik, setIsLoading, true)}
-        renderItem={({ activeStep: step, formik }: any) => {
+        handleNext={handleSave}
+        onSave={(last, values, formik, setLoading) =>
+          handleSave(last, values, formik, setLoading, true)
+        }
+        renderItem={({ activeStep: step, formik }) => {
           formikRef.current = formik;
           return (
             <>
@@ -487,55 +478,3 @@ const EmployeeForm = ({
 };
 
 export default EmployeeForm;
-
-const SyncReduxDirty = ({ formik, dirtyOverride }: { formik: any; dirtyOverride?: boolean }) => {
-  const dispatch = useDispatch();
-  useEffect(() => {
-    if (dirtyOverride !== undefined) {
-      dispatch(setIsChanges(dirtyOverride));
-      return;
-    }
-    let isReallyDirty = false;
-
-    if (formik.dirty) {
-      isReallyDirty = Object.keys(formik.values).some((key) => {
-        const val1 = formik.values[key];
-        const val2 = formik.initialValues[key];
-
-        if (val1 === val2) return false;
-
-        if (val1 instanceof FormData || val2 instanceof FormData) return false;
-
-        if (dayjs.isDayjs(val1) || dayjs.isDayjs(val2)) {
-          if (dayjs.isDayjs(val1) && dayjs.isDayjs(val2)) {
-            return val1.format('YYYY-MM-DD') !== val2.format('YYYY-MM-DD');
-          }
-          return val1 !== val2;
-        }
-
-        if (key === 'mobileNo' || key === 'secondaryMobileNo') {
-          const clean1 = (val1 || '').replace(/[^0-9]/g, '');
-          const clean2 = (val2 || '').replace(/[^0-9]/g, '');
-
-          if (clean1 !== clean2) {
-            if (!clean2 && clean1.length <= 2) return false;
-            return true;
-          }
-          return false;
-        }
-
-        if (Array.isArray(val1) && Array.isArray(val2)) {
-          return JSON.stringify(val1) !== JSON.stringify(val2);
-        }
-
-        if (val1 && val2 && typeof val1 === 'object' && typeof val2 === 'object') {
-          return JSON.stringify(val1) !== JSON.stringify(val2);
-        }
-        return val1 !== val2;
-      });
-    }
-    dispatch(setIsChanges(isReallyDirty));
-  }, [dispatch, dirtyOverride, formik.dirty, formik.values, formik.initialValues]);
-
-  return null;
-};

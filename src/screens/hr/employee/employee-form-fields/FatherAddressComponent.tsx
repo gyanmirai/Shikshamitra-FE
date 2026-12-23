@@ -1,11 +1,17 @@
+import type { FormikProps } from 'formik';
+
 import { Grid, TextField } from '@mui/material';
 import ShakingTextField from 'src/components/shaking-text-field';
 import CityComponent from 'src/components/stardard-address/city-component';
 import StateComponent from 'src/components/stardard-address/state-component';
 import CountryComponent from 'src/components/stardard-address/country-component';
 
+import type { familyInformationInitialValues } from '../employee-form-initial-values';
+
+const fieldMessage = (value: unknown) => (typeof value === 'string' ? value : undefined);
+
 interface FatherAddressComponentProps {
-  formik: any;
+  formik: FormikProps<ReturnType<typeof familyInformationInitialValues>>;
   disabled?: boolean;
 }
 
@@ -14,12 +20,12 @@ export const FatherAddressComponent = ({ formik, disabled }: FatherAddressCompon
     <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }}>
       <CountryComponent
         value={formik.values.fatherCountry}
-        onChange={(_e: any, value: any) => {
+        onChange={(_e, value) => {
           formik.setFieldValue('fatherState', null);
           formik.setFieldValue('fatherCountry', value);
         }}
         error={formik.touched.fatherCountry && Boolean(formik.errors.fatherCountry)}
-        helperText={formik.touched.fatherCountry && formik.errors.fatherCountry}
+        helperText={formik.touched.fatherCountry && fieldMessage(formik.errors.fatherCountry)}
       />
     </Grid>
 
@@ -27,7 +33,7 @@ export const FatherAddressComponent = ({ formik, disabled }: FatherAddressCompon
       <StateComponent
         value={formik.values.fatherState}
         countryValue={formik.values.fatherCountry}
-        onChange={(_e: any, value: any) => {
+        onChange={(_e, value) => {
           formik.setFieldValue('fatherState', {
             ...(value || {}),
             name: value?.name,
@@ -37,19 +43,19 @@ export const FatherAddressComponent = ({ formik, disabled }: FatherAddressCompon
           formik.setFieldValue('fatherCity', null);
         }}
         error={formik.touched.fatherState && Boolean(formik.errors.fatherState)}
-        helperText={formik.touched.fatherState && formik.errors.fatherState}
+        helperText={formik.touched.fatherState && fieldMessage(formik.errors.fatherState)}
       />
     </Grid>
 
     <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }}>
       <CityComponent
         value={formik.values.fatherCity}
-        onChange={(_e: any, value: any) => {
+        onChange={(_e, value) => {
           formik.setFieldValue('fatherCity', value);
         }}
         stateValue={formik.values.fatherState}
         error={formik.touched.fatherCity && Boolean(formik.errors.fatherCity)}
-        helperText={formik.touched.fatherCity && formik.errors.fatherCity}
+        helperText={formik.touched.fatherCity && fieldMessage(formik.errors.fatherCity)}
       />
     </Grid>
 

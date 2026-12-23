@@ -2,7 +2,7 @@
 
 import type { Dayjs } from 'dayjs';
 import type { RootState } from 'src/redux/store';
-import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { IData, IColumn } from 'src/components/customizabaleTable/types';
 
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
@@ -29,6 +29,7 @@ import {
   EmployeeLeaveStatusType,
   EmployeeLeaveStatusOptions,
 } from 'src/enums/employee-leave-status';
+import type { LeaveRequestItem, LeaveSelection, LeaveActionMenu } from './leave-request-row';
 
 import { LeaveRequestForm } from './leave-calender';
 import { ApproveRejectForm } from './approve-reject-form';
@@ -133,10 +134,10 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
 
   const viewDialog = useBoolean();
   const approveOrRejectConfirmation = useBoolean();
-  const [editData, setEditData] = useState<any>(null);
+  const [editData, setEditData] = useState<LeaveSelection | null>(null);
 
   const actions = useCallback(
-    ({ popover }: any, row: any) => {
+    ({ popover }: LeaveActionMenu, row: LeaveSelection) => {
       const normalizedStatus = normalizeLeaveStatus(row?.status);
       const isOwnLeave = String(row?.employeeId ?? '') === String(employee?.id ?? '');
       const canAct =
@@ -190,7 +191,7 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
 
   const tableData = useMemo(() => {
     const apiData =
-      data?.items?.map((item: any) => ({
+      data?.items?.map((item: LeaveRequestItem) => ({
         id: item.id,
         employeeId: item.employeeId,
         name: item.name || item.employeeName,
@@ -301,8 +302,12 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
         isSort: false,
         sticky: true,
         stickyPosition: 'right' as const,
-        render(_value, row) {
-          return <ThreeDotsActions placement="right-top" actions={(prop) => actions(prop, row)} />;
+        render(_value: unknown, row: IData) {
+          if (typeof row.id !== 'string') return null;
+          const selected: LeaveSelection = { ...row, id: row.id };
+          return (
+            <ThreeDotsActions placement="right-top" actions={(prop) => actions(prop, selected)} />
+          );
         },
       },
     ],

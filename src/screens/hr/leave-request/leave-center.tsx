@@ -1,5 +1,6 @@
 'use client';
 
+import type { GrantedPermission } from 'src/utils/permissions';
 import type { RootState } from 'src/redux/store';
 
 import { useSelector } from 'react-redux';
@@ -45,9 +46,11 @@ const LeaveCenter = ({ context, initialTab = 'balance' }: LeaveCenterProps) => {
   const { permissions, employee, user } = useSelector((state: RootState) => state.auth);
   const { currentYear } = useSelector((state: RootState) => state.globalState);
 
-  const isAdminUser = isAdminFromProfile((session as any)?.profile);
+  const isAdminUser = isAdminFromProfile(
+    session && 'profile' in session ? session.profile : undefined
+  );
   const hasApprovalPermission = permissions?.some(
-    (permission: any) =>
+    (permission: GrantedPermission) =>
       permission?.name === `${hrPermissions.leaveManagement.approvals}.Add` && permission?.isGranted
   );
   const shouldCheckReports = !isSelfContext && !isAdminUser && !hasApprovalPermission;
@@ -102,9 +105,7 @@ const LeaveCenter = ({ context, initialTab = 'balance' }: LeaveCenterProps) => {
 
   const breadcrumbItems = isSelfContext
     ? [{ name: 'Dashboard', href: '/dashboard/' }, { name: 'My Leave' }]
-    : [
-        { name: pageTitle },
-      ];
+    : [{ name: pageTitle }];
 
   const handleTabChange = (_event: SyntheticEvent, nextTab: LeaveCenterTab) => {
     if (!visibleTabs.includes(nextTab)) {
@@ -214,7 +215,8 @@ const LeaveCenter = ({ context, initialTab = 'balance' }: LeaveCenterProps) => {
               disabled={
                 !currentYear?.id ||
                 Boolean(leaveOverviewState.selfAccessError) ||
-                (isSelfContext && (leaveOverviewState.isLoadingBalance || leaveOverviewState.isLoadingHistory))
+                (isSelfContext &&
+                  (leaveOverviewState.isLoadingBalance || leaveOverviewState.isLoadingHistory))
               }
               startIcon={<Iconify icon={GlobalIcons.addIcon} />}
               onClick={(event) => {
@@ -229,9 +231,7 @@ const LeaveCenter = ({ context, initialTab = 'balance' }: LeaveCenterProps) => {
       </Paper>
 
       {leaveOverviewState.selfAccessError && (
-        <Alert severity="warning">
-          {leaveOverviewState.selfAccessError}
-        </Alert>
+        <Alert severity="warning">{leaveOverviewState.selfAccessError}</Alert>
       )}
 
       <Box
@@ -258,7 +258,9 @@ const LeaveCenter = ({ context, initialTab = 'balance' }: LeaveCenterProps) => {
         {activeTab === 'balance' &&
           !leaveOverviewState.selfAccessError &&
           (!currentYear?.id ? (
-            <HrNotice severity="info">Select an academic year to view your leave balances.</HrNotice>
+            <HrNotice severity="info">
+              Select an academic year to view your leave balances.
+            </HrNotice>
           ) : !isSelfContext && !employee?.id ? (
             <Alert severity="warning">
               Your user is not linked to an employee profile. Contact admin/HR.

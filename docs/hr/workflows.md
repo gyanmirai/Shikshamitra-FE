@@ -22,6 +22,9 @@ Show the page title once when the only breadcrumb repeats the heading.
 Keep navigable ancestors and the current item on detail screens.
 Use one spacing unit between the filter card and table, including any reserved refresh space.
 The [Staff Directory](../../src/screens/hr/employee/employee.tsx) offers Add staff to authorized users on first use.
+On phones and tablets, use the step selector above the staff form to return to a completed step.
+In a staff profile, Calendar shows the school events and holidays visible to the signed-in viewer under their own calendar permissions.
+Selecting a staff member does not grant access to that person's private agenda.
 Clearing search and filters returns to the first page and preserves the page size.
 The [desktop checks](../../e2e/hr/hr-ui-polish.guest.spec.ts) cover the directory at 1280 and 1440 pixels.
 

@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 
-export function isSalaryComponentFixed(item: Record<string, any>): boolean {
+export function isSalaryComponentFixed(item: Record<string, unknown>): boolean {
   if (item?.earningType === 'FIXED' || item?.deductionType === 'FIXED') {
     return true;
   }
@@ -18,11 +18,11 @@ export function isSalaryComponentFixed(item: Record<string, any>): boolean {
   return false;
 }
 
-export function isPercentageSalaryComponent(item: Record<string, any>): boolean {
+export function isPercentageSalaryComponent(item: Record<string, unknown>): boolean {
   return item?.calculationType === 1 || item?.calculationType === 'PERCENTAGE';
 }
 
-export function getSalaryComponentPayloadAmount(item: Record<string, any>): number | null {
+export function getSalaryComponentPayloadAmount(item: Record<string, unknown>): number | null {
   if (isPercentageSalaryComponent(item)) {
     return null;
   }
@@ -30,7 +30,7 @@ export function getSalaryComponentPayloadAmount(item: Record<string, any>): numb
   return Number(item?.amount ?? 0);
 }
 
-function getYearMonth(value: any): { year: string; month: string } | null {
+function getYearMonth(value: dayjs.ConfigType): { year: string; month: string } | null {
   if (!value) return null;
 
   if (typeof value === 'string') {
@@ -53,17 +53,17 @@ function getYearMonth(value: any): { year: string; month: string } | null {
   };
 }
 
-export function toApplicableMonthPayload(value: any): string | null {
+export function toApplicableMonthPayload(value: dayjs.ConfigType): string | null {
   const yearMonth = getYearMonth(value);
   return yearMonth ? `${yearMonth.year}-${yearMonth.month}-01` : null;
 }
 
-export function formatApplicableMonthLabel(value: any): string {
+export function formatApplicableMonthLabel(value: dayjs.ConfigType): string {
   const payload = toApplicableMonthPayload(value);
   return payload ? dayjs(payload).format('MMM YYYY') : '-';
 }
 
-export function isApplicableToMonth(value: any, monthKey: string): boolean {
+export function isApplicableToMonth(value: dayjs.ConfigType, monthKey: string): boolean {
   const yearMonth = getYearMonth(value);
   return Boolean(yearMonth && `${yearMonth.year}-${yearMonth.month}` === monthKey);
 }

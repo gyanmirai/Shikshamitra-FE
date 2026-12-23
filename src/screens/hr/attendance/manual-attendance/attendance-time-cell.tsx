@@ -37,7 +37,7 @@ export function AttendanceTimeCell({
   setEditingCell: React.Dispatch<React.SetStateAction<EditingCell>>;
   canMutateCurrentDay: boolean;
   statusReadOnly: boolean;
-  updateRow: (id: string, patch: Partial<Record<'timeIn' | 'timeOut', string | null>>) => void;
+  updateRow: (id: string, patch: Partial<Record<'timeIn' | 'timeOut', string>>) => void;
 }) {
   if (row.captureMode === 'manual_status') {
     return <Typography variant="body2">-</Typography>;
@@ -51,9 +51,13 @@ export function AttendanceTimeCell({
         <TimePicker
           value={editingCell.value}
           disabled={!canMutateCurrentDay}
-          onChange={(newVal) => setEditingCell((prev) => prev && { ...prev, value: newVal, changed: true })}
+          onChange={(newVal) =>
+            setEditingCell((prev) => prev && { ...prev, value: newVal, changed: true })
+          }
           format={row.requiresExplicitPunchEdit ? 'HH:mm:ss' : 'HH:mm'}
-          views={row.requiresExplicitPunchEdit ? ['hours', 'minutes', 'seconds'] : ['hours', 'minutes']}
+          views={
+            row.requiresExplicitPunchEdit ? ['hours', 'minutes', 'seconds'] : ['hours', 'minutes']
+          }
           ampm={false}
           slotProps={{
             textField: {
@@ -87,9 +91,9 @@ export function AttendanceTimeCell({
               if (!canMutateCurrentDay) return;
               if (!row.requiresExplicitPunchEdit || editingCell.changed) {
                 if (editingCell.value && !editingCell.value.isValid()) return;
-                const formatted = editingCell.value?.format(
-                  row.requiresExplicitPunchEdit ? 'HH:mm:ss' : 'HH:mm'
-                ) ?? '';
+                const formatted =
+                  editingCell.value?.format(row.requiresExplicitPunchEdit ? 'HH:mm:ss' : 'HH:mm') ??
+                  '';
                 updateRow(row.id, { [field]: formatted });
               }
               setEditingCell(null);

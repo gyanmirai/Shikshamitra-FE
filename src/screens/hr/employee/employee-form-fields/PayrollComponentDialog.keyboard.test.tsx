@@ -40,3 +40,25 @@ it('selects and deselects all through the listbox keyboard contract, then submit
   expect(add.mock.calls[0][0]).toHaveLength(2);
   expect(close).toHaveBeenCalledOnce();
 });
+
+it('resolves saved component identifiers in selection order against the current catalog', async () => {
+  const add = vi.fn();
+  const user = userEvent.setup();
+  renderWithProviders(
+    <PayrollComponentDialog
+      open
+      type="earning"
+      onAdd={add}
+      onClose={vi.fn()}
+      values={[{ componentId: 'travel', id: 'assignment-id' }, { id: 'basic' }]}
+    />
+  );
+  expect(screen.getByText('2 selected')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Submit' }));
+  await waitFor(() =>
+    expect(add).toHaveBeenCalledWith([
+      { _id: 'travel', earningComponentName: 'Travel allowance' },
+      { _id: 'basic', earningComponentName: 'Basic salary' },
+    ])
+  );
+});

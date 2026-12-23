@@ -24,14 +24,13 @@ import {
   buildLeaveAttachmentDownloadUrl,
   formatLeaveCalendarDateForDisplay,
 } from 'src/screens/hr/leave-request/leave-request.utils';
-
-type LeaveDetailHook = (arg: any, options?: any) => any;
+import type { LeaveSelection } from './leave-request-row';
 
 type LeaveRequestFormProps = {
-  editData: any;
+  editData?: LeaveSelection | null;
   mode?: 'hr' | 'self';
-  hrDetailHook?: LeaveDetailHook;
-  selfDetailHook?: LeaveDetailHook;
+  hrDetailHook?: typeof useGetLeaveRequestByIdQuery;
+  selfDetailHook?: typeof useGetMyLeaveRequestByIdQuery;
 };
 
 export const LeaveRequestForm = ({
@@ -85,13 +84,14 @@ export const LeaveRequestForm = ({
     }
 
     try {
-      const session: any = await getSession();
+      const session = await getSession();
+      const token = session && 'accessToken' in session ? session.accessToken : null;
       const response = await fetch(
         buildLeaveAttachmentDownloadUrl(detail.id, isSelfMode ? 'self' : 'hr'),
         {
           credentials: 'include',
           headers: {
-            ...(session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {}),
+            ...(typeof token === 'string' && token ? { Authorization: `Bearer ${token}` } : {}),
           },
         }
       );

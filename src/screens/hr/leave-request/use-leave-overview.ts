@@ -29,7 +29,7 @@ export function useLeaveOverview({
   const isSelfMode = mode === 'self';
   const isEmployeeProfileMode = Boolean(employeeId);
   const { currentYear } = useSelector((state: RootState) => state.globalState);
-  const { employee } = useSelector((state: any) => state.auth);
+  const { employee } = useSelector((state: RootState) => state.auth);
   const resolvedEmployeeId = isEmployeeProfileMode ? employeeId : employee?.id;
   const canFetchHrEmployeeOverview = shouldFetchHrEmployeeLeaveOverview({
     enabled,
@@ -108,7 +108,10 @@ export function useLeaveOverview({
     enabled && isSelfMode ? selfLeaveAccessMessage(balanceErrorForSelf, historyErrorForSelf) : null;
 
   const overview = useMemo(
-    () => selfAccessError ? buildLeaveOverview(undefined, undefined) : buildLeaveOverview(balanceData, historyData),
+    () =>
+      selfAccessError
+        ? buildLeaveOverview(undefined, undefined)
+        : buildLeaveOverview(balanceData, historyData),
     [selfAccessError, balanceData, historyData]
   );
 

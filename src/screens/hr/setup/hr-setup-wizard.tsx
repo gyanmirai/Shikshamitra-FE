@@ -1,7 +1,7 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
-import type { HrSetupCheck, HrSetupReadiness } from 'src/redux/hr/hr-setup-readiness-api';
+import type { HrSetupReadiness } from 'src/redux/hr/hr-setup-readiness-api';
 
 import { useRouter } from 'src/routes/hooks';
 import { Label } from 'src/components/label';
@@ -31,21 +31,17 @@ import {
   Typography,
   DialogActions,
   useMediaQuery,
-  LinearProgress,
 } from '@mui/material';
 
+import { HrSetupChecks } from './hr-setup-checks';
 import { HrSetupEditor } from './hr-setup-editor';
+import { HrSetupProgress } from './hr-setup-progress';
+import { setupCheckLabels, setupStepComplete, firstIncompleteSetupStep } from './hr-setup-model';
 import {
   HrSetupTaskContext,
   HrSetupEditorContext,
   HrSetupNavigationContext,
 } from './hr-setup-editor-context';
-import {
-  setupCheckLabels,
-  setupTaskForCheck,
-  setupStepComplete,
-  firstIncompleteSetupStep,
-} from './hr-setup-model';
 
 import type { SetupEditorState } from './hr-setup-editor-context';
 
@@ -56,14 +52,6 @@ const stepDescriptions: Record<string, string> = {
   earnings: 'Configure the earning components used in salary templates.',
   salary: 'Confirm school PF coverage and review the salary template for new salary setups.',
   completion: 'Review the saved setup before finishing. Unresolved checks still need attention.',
-};
-const checkStatusLabels = {
-  ready: 'Complete',
-  missing: 'Needs setup',
-  inactive: 'Inactive',
-  invalid: 'Needs review',
-  conflicting: 'Conflicting setup',
-  unknown: 'Waiting for academic year',
 };
 type Props = {
   readiness?: HrSetupReadiness;
@@ -157,113 +145,18 @@ export default function HrSetupWizard({ readiness, error, refreshing, refresh, o
   const step = hrSetupSteps[activeStep];
   const checks = readiness?.checks.filter((check) => check.step === step.id) || [];
   const completedChecks = checks.filter((check) => check.state === 'ready').length;
-  const totalChecks = readiness?.checks.length ?? 0;
-  const totalCompletedChecks =
-    readiness?.checks.filter((check) => check.state === 'ready').length ?? 0;
-  const remainingChecks = totalChecks - totalCompletedChecks;
-  const completionText = `${totalCompletedChecks} of ${totalChecks} setup items complete`;
   const stepStates = hrSetupSteps.map((_, index) => {
     if (readiness && setupStepComplete(readiness, index)) return 'completed';
     return index === activeStep ? 'active' : 'pending';
   });
   const editorTitle = setupCheckLabels[auxiliary || task || ''] || 'Required Configuration';
-  const renderCheck = (check: HrSetupCheck) => (
-    <Box key={check.code} data-testid={`hr-setup-check-${check.code}`}>
-      <FormSectionCard
-        title={setupCheckLabels[check.code] || check.code}
-        titleTypographyProps={{ component: 'h3' }}
-        icon={
-          check.step === 'policies'
-            ? GlobalIcons.calendar
-            : check.step === 'staff'
-              ? GlobalIcons.family
-              : GlobalIcons.documentIcon
-        }
-        descriptionTooltip="Status reflects the saved school configuration. Opening a setup does not mark it complete."
-        action={
-          <Chip
-            size="small"
-            variant="soft"
-            color={check.state === 'ready' ? 'success' : 'warning'}
-            label={checkStatusLabels[check.state]}
-          />
-        }
-      >
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          spacing={2}
-          alignItems={{ xs: 'flex-start', sm: 'center' }}
-        >
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant="body2" color="text.secondary">
-              {check.code === 'pf-coverage' && check.state === 'missing'
-                ? 'Confirm whether PF applies to your school.'
-                : check.reason}
-            </Typography>
-            {check.state !== 'ready' && !check.canConfigure && check.code !== 'academic-year' && (
-              <Typography variant="body2">An administrator must complete this step.</Typography>
-            )}
-          </Box>
-          {check.canConfigure && check.code !== 'academic-year' && (
-            <Button
-              size="small"
-              variant="outlined"
-              sx={{ flexShrink: 0 }}
-              disabled={busy || refreshing}
-              startIcon={<Iconify icon={GlobalIcons.edit} />}
-              onClick={() => setTask(setupTaskForCheck(readiness!, check.code))}
-            >
-              {setupTaskForCheck(readiness!, check.code) !== check.code
-                ? 'Set up calendar first'
-                : check.state === 'ready'
-                  ? `Review ${setupCheckLabels[check.code] || 'configuration'}`
-                  : `Configure ${setupCheckLabels[check.code] || 'configuration'}`}
-            </Button>
-          )}
-        </Stack>
-      </FormSectionCard>
-    </Box>
-  );
   return (
     <>
       <CustomDialog
         open
         title="Let’s Complete Your HR Setup"
         titleInfo="Saved setup is shared by this school. Staff still need individual salary setup before activation."
-        headerContent={
-          <Stack spacing={1.5}>
-            <Typography variant="body2" color="text.secondary">
-              Finish setup for attendance, leave and payroll. You can close this window and return
-              to your saved progress.
-            </Typography>
-            {!error && totalChecks > 0 && (
-              <Stack spacing={0.75}>
-                <Stack
-                  direction="row"
-                  useFlexGap
-                  spacing={1}
-                  justifyContent="space-between"
-                  alignItems="center"
-                  flexWrap="wrap"
-                >
-                  <Typography variant="body2">{completionText}</Typography>
-                  <Label color={readiness?.isReady ? 'success' : 'default'}>
-                    {readiness?.isReady
-                      ? 'Ready to finish'
-                      : `${remainingChecks} ${remainingChecks === 1 ? 'item' : 'items'} remaining`}
-                  </Label>
-                </Stack>
-                <LinearProgress
-                  variant="determinate"
-                  value={(totalCompletedChecks / totalChecks) * 100}
-                  aria-label="Saved HR setup completion"
-                  aria-valuetext={completionText}
-                  color="success"
-                />
-              </Stack>
-            )}
-          </Stack>
-        }
+        headerContent={<HrSetupProgress readiness={error ? undefined : readiness} />}
         maxWidth="lg"
         fullScreen={mobile}
         hasForm={false}
@@ -408,19 +301,15 @@ export default function HrSetupWizard({ readiness, error, refreshing, refresh, o
                   : 'Some setup still needs attention. Complete the unresolved steps, then check again.'}
               </Alert>
             ) : (
-              <>
-                {checks.filter((check) => check.state !== 'ready').map(renderCheck)}
-                {completedChecks > 0 && (
-                  <Box component="details" key={step.id}>
-                    <Typography component="summary" variant="subtitle2" sx={{ cursor: 'pointer' }}>
-                      View completed setup ({completedChecks})
-                    </Typography>
-                    <Stack spacing={2} sx={{ mt: 1.5 }}>
-                      {checks.filter((check) => check.state === 'ready').map(renderCheck)}
-                    </Stack>
-                  </Box>
-                )}
-              </>
+              readiness && (
+                <HrSetupChecks
+                  key={step.id}
+                  checks={checks}
+                  readiness={readiness}
+                  disabled={busy || refreshing}
+                  onOpen={setTask}
+                />
+              )
             )}
             {!task && step.id === 'earnings' && (
               <FormSectionCard

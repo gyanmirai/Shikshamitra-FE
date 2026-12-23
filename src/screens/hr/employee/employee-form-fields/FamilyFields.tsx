@@ -1,3 +1,5 @@
+import type { FormikProps } from 'formik';
+
 import { useBoolean } from 'src/hooks/use-boolean';
 import PhoneInput from 'src/components/phone-input';
 import ShakingTextField from 'src/components/shaking-text-field';
@@ -12,13 +14,26 @@ import { profileCardActions, type SaveProfileCard } from './profile-card-actions
 import type { FieldsType } from './types';
 import type { staffAddressInitialValues } from '../personal-info-initial-values';
 
+import type { familyInformationInitialValues } from '../employee-form-initial-values';
+
+type FamilyValues = ReturnType<typeof familyInformationInitialValues> & Partial<StaffAddress>;
+type FamilyForm = FormikProps<FamilyValues>;
+type FamilyProps = {
+  formik: FamilyForm;
+  isMainForm: boolean;
+  saveProfileCard?: SaveProfileCard;
+  staffAddress?: Partial<StaffAddress>;
+};
+
+const fieldMessage = (value: unknown) => (typeof value === 'string' ? value : undefined);
+
 const pincodeInputProps = {
   maxLength: 6,
   inputMode: 'numeric',
   pattern: '[0-9]*',
 } as const;
 
-const setPincodeFieldValue = (formik: any, fieldName: string, rawValue: string) => {
+const setPincodeFieldValue = (formik: FamilyForm, fieldName: string, rawValue: string) => {
   const value = rawValue.replace(/\D/g, '');
   if (value.length <= 6) {
     formik.setFieldValue(fieldName, value);
@@ -43,18 +58,18 @@ function FamilyAddress({
   staffAddress,
 }: {
   type: FamilyMember;
-  staffAddress?: StaffAddress;
-  formik: any;
+  staffAddress?: Partial<StaffAddress>;
+  formik: FamilyForm;
   disabled: boolean;
 }) {
   const copyField = copyFields[type];
-  const address1 = `${type}Address1`;
-  const address2 = `${type}Address2`;
-  const address3 = `${type}Address3`;
-  const country = `${type}Country`;
-  const state = `${type}State`;
-  const city = `${type}City`;
-  const pinCode = `${type}PinCode`;
+  const address1 = `${type}Address1` as const;
+  const address2 = `${type}Address2` as const;
+  const address3 = `${type}Address3` as const;
+  const country = `${type}Country` as const;
+  const state = `${type}State` as const;
+  const city = `${type}City` as const;
+  const pinCode = `${type}PinCode` as const;
   const isSameAsEmployeeAddress =
     Boolean(staffAddress) &&
     staffAddress?.addressLine1 === formik?.values?.[address1] &&
@@ -158,7 +173,7 @@ function FamilyAddress({
             formik.setFieldValue(country, value);
           }}
           error={formik.touched[country] && Boolean(formik.errors[country])}
-          helperText={formik.touched[country] && formik.errors[country]}
+          helperText={formik.touched[country] && fieldMessage(formik.errors[country])}
           textFieldProps={{ label: 'Country' }}
           disabled={disabled}
         />
@@ -179,7 +194,7 @@ function FamilyAddress({
           }}
           disabled={disabled}
           error={formik.touched[state] && Boolean(formik.errors[state])}
-          helperText={formik.touched[state] && formik.errors[state]}
+          helperText={formik.touched[state] && fieldMessage(formik.errors[state])}
         />
       </Grid>
 
@@ -192,7 +207,7 @@ function FamilyAddress({
           disabled={disabled}
           stateValue={formik.values[state]}
           error={formik.touched[city] && Boolean(formik.errors[city])}
-          helperText={formik.touched[city] && formik.errors[city]}
+          helperText={formik.touched[city] && fieldMessage(formik.errors[city])}
         />
       </Grid>
 
@@ -229,9 +244,9 @@ const FamilyMemberSection = ({
   saveProfileCard,
 }: {
   type: FamilyMember;
-  staffAddress?: StaffAddress;
+  staffAddress?: Partial<StaffAddress>;
   title: string;
-  formik: any;
+  formik: FamilyForm;
   isMainForm: boolean;
   saveProfileCard?: SaveProfileCard;
 }) => {
@@ -240,13 +255,16 @@ const FamilyMemberSection = ({
     <SectionCard
       title={title}
       headerContent={
-        !isMainForm && saveProfileCard && (
+        !isMainForm &&
+        saveProfileCard && (
           <CardActions
             isEdit={isEditable}
             isLoading={formik.isSubmitting}
             {...profileCardActions(
               formik,
-              Object.keys(formik.values).filter((field) => field.startsWith(type)),
+              Object.keys(formik.values).filter((field): field is keyof FamilyValues =>
+                field.startsWith(type)
+              ),
               saveProfileCard
             )}
           />
@@ -318,7 +336,7 @@ const FamilyMemberSection = ({
   );
 };
 
-function RenderFamilyInformation(props: any) {
+function RenderFamilyInformation(props: FamilyProps) {
   const { formik, isMainForm, saveProfileCard, staffAddress } = props;
   return (
     <Box sx={{ width: '100%' }}>
@@ -355,7 +373,7 @@ export const FamilyFields: FieldsType[] = [
     type: 'text',
     label: 'Father Name',
     name: 'fatherName',
-    renderComp(props: any) {
+    renderComp(props: FamilyProps) {
       return <RenderFamilyInformation {...props} />;
     },
   },

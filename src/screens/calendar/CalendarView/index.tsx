@@ -21,7 +21,7 @@ import { CalendarLoadError } from '../calendar-load-error';
 
 import type { Filters } from './Components/FilterControls';
 
-const CalendarView = () => {
+const CalendarView = ({ embedded = false }: { embedded?: boolean }) => {
   const theme = useTheme();
   const { data: eventTypeData } = useGetEventTypeOptionsQuery({});
   const { data: holidayTypeData } = useGetHolidayTypeQuery({});
@@ -101,10 +101,16 @@ const CalendarView = () => {
 
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', pb: 2 }}>
-      <CustomBreadcrumbs
-        heading="Calendar View"
-        links={[{ name: 'Calendar' }, { name: 'Calendar View' }]}
-      />
+      {embedded ? (
+        <Typography variant="subtitle2" sx={{ mb: 1 }}>
+          School calendar · Events and holidays visible to you
+        </Typography>
+      ) : (
+        <CustomBreadcrumbs
+          heading="Calendar View"
+          links={[{ name: 'Calendar' }, { name: 'Calendar View' }]}
+        />
+      )}
 
       <Paper
         sx={{
