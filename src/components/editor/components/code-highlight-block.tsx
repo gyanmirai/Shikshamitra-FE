@@ -1,6 +1,8 @@
 import type { NodeViewProps } from '@tiptap/core';
 
 import { NodeViewWrapper, NodeViewContent, type ReactNodeViewProps } from '@tiptap/react';
+import Select from '@mui/material/Select';
+import MenuItem from '@mui/material/MenuItem';
 
 import { editorClasses } from '../classes';
 
@@ -15,21 +17,25 @@ export function CodeHighlightBlock({
 }: EditorCodeHighlightBlockProps) {
   return (
     <NodeViewWrapper className={editorClasses.content.codeBlock}>
-      <select
+      <Select
         name="language"
+        inputProps={{ 'aria-label': 'Code language' }}
         contentEditable={false}
-        defaultValue={defaultLanguage}
+        value={defaultLanguage ?? 'null'}
         onChange={(event) => updateAttributes({ language: event.target.value })}
         className={editorClasses.content.langSelect}
+        size="small"
+        variant="standard"
+        disableUnderline
+        sx={{ '& .MuiSelect-icon': { color: 'inherit' } }}
       >
-        <option value="null">auto</option>
-        <option disabled>—</option>
+        <MenuItem value="null">auto</MenuItem>
         {extension.options.lowlight.listLanguages().map((lang: string) => (
-          <option key={lang} value={lang}>
+          <MenuItem key={lang} value={lang}>
             {lang}
-          </option>
+          </MenuItem>
         ))}
-      </select>
+      </Select>
 
       <pre>
         <NodeViewContent />

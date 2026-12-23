@@ -3,10 +3,10 @@ import type { Theme, SxProps } from '@mui/material/styles';
 import { useId, useRef } from 'react';
 import { varAlpha } from 'src/theme/styles';
 import MenuItem from '@mui/material/MenuItem';
-import MenuList from '@mui/material/MenuList';
 import { Iconify } from 'src/components/iconify';
 import ButtonBase from '@mui/material/ButtonBase';
 import { focusAdjacentControl } from 'src/utils/dropdown-focus';
+import { SearchableMenuList } from 'src/components/custom-select/searchable-menu-list';
 
 import { Scrollbar } from '../scrollbar';
 import { usePopover, CustomPopover } from '../custom-popover';
@@ -62,12 +62,11 @@ export function ChartSelect({ options, value, onChange, slotProps, ...other }: P
             maxHeight: 200, // Set a fixed height or max-height to make it scrollable
             overflowY: 'auto', // Enable vertical scrolling
             overflowX: 'hidden',
-            width: 150,
+            width: 180,
           }}
         >
-          <MenuList
+          <SearchableMenuList
             id={menuId}
-            autoFocusItem
             sx={slotProps?.popover}
             onKeyDownCapture={(event) => {
               if (
@@ -107,7 +106,7 @@ export function ChartSelect({ options, value, onChange, slotProps, ...other }: P
                 {option}
               </MenuItem>
             ))}
-          </MenuList>
+          </SearchableMenuList>
         </Scrollbar>
       </CustomPopover>
     </>

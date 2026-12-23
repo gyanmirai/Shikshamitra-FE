@@ -4,7 +4,7 @@ import type { IconButtonProps } from '@mui/material/IconButton';
 
 import { motion } from 'framer-motion';
 import { useState, useCallback } from 'react';
-import MenuList from '@mui/material/MenuList';
+import { SearchableMenuList } from 'src/components/custom-select/searchable-menu-list';
 import MenuItem from '@mui/material/MenuItem';
 import IconButton from '@mui/material/IconButton';
 import { varHover } from 'src/components/animate';
@@ -57,7 +57,7 @@ export function LanguagePopover({ data = [], sx, ...other }: LanguagePopoverProp
       </IconButton>
 
       <CustomPopover open={popover.open} anchorEl={popover.anchorEl} onClose={popover.onClose}>
-        <MenuList sx={{ width: 160, minHeight: 72 }}>
+        <SearchableMenuList aria-label="Languages" sx={{ width: 180, minHeight: 72 }}>
           {data?.map((option) => (
             <MenuItem
               key={option.value}
@@ -68,7 +68,7 @@ export function LanguagePopover({ data = [], sx, ...other }: LanguagePopoverProp
               {option.label}
             </MenuItem>
           ))}
-        </MenuList>
+        </SearchableMenuList>
       </CustomPopover>
     </>
   );

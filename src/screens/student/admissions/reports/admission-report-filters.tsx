@@ -169,8 +169,7 @@ export default function AdmissionReportFilters({
     label: string,
     fieldOptions: SelectOption[],
     anyLabel: string | null,
-    resetFields: Partial<AdmissionReportRequest> = {},
-    searchable = false
+    resetFields: Partial<AdmissionReportRequest> = {}
   ) => {
     const raw = values[field];
     const value =
@@ -201,7 +200,6 @@ export default function AdmissionReportFilters({
           ...fieldOptions,
         ]}
         disabledValues={hasValue ? [value] : []}
-        isSearch={searchable && fieldOptions.length > 5}
         error={Boolean(errors[field])}
         helperText={errors[field]}
       />
@@ -242,8 +240,7 @@ export default function AdmissionReportFilters({
                 standardId: undefined,
                 track: undefined,
                 offeringId: undefined,
-              },
-              true
+              }
             )}
             {filter(
               'boardId',
@@ -278,8 +275,7 @@ export default function AdmissionReportFilters({
                 label: item.standardName ?? item.name,
               })),
               'All permitted classes',
-              { offeringId: undefined, track: undefined },
-              true
+              { offeringId: undefined, track: undefined }
             )}
             {filter(
               'track',
@@ -295,9 +291,7 @@ export default function AdmissionReportFilters({
               'offeringId',
               'Offering',
               namedOptions(inTrack),
-              'All permitted offerings',
-              {},
-              true
+              'All permitted offerings'
             )}
           </Box>
         </Stack>
@@ -346,9 +340,7 @@ export default function AdmissionReportFilters({
                   'counsellorId',
                   'Counsellor',
                   namedOptions(options.counsellors),
-                  'All counsellors',
-                  {},
-                  true
+                  'All counsellors'
                 )}
                 {filter(
                   'followUp',
@@ -376,9 +368,7 @@ export default function AdmissionReportFilters({
                   'applicationStatus',
                   'Application status',
                   applicationStatuses,
-                  'All statuses',
-                  {},
-                  true
+                  'All statuses'
                 )}
                 {filter(
                   'pendingWith',

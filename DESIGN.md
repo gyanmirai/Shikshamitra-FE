@@ -1343,13 +1343,18 @@ Use `ShakingTextField` to provide the shared validation feedback animation aroun
 | Field requirement                                           | Required component                                                                       |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | Text, multiline text, identifier, or free-form value        | MUI text field wrapped in `ShakingTextField`                                             |
-| One or multiple values from a bounded option list           | `CustomSelect` wrapped in `ShakingTextField` when validation feedback is needed          |
+| One or multiple values from a bounded option list           | Searchable `CustomSelect` wrapped in `ShakingTextField` when validation feedback is needed |
 | Currency, amount, count, or constrained numeric value       | `NumericFormatCustom` wrapped in `ShakingTextField`                                      |
 | One-time password or fixed-length verification code         | `OtpInputField` wrapped in `ShakingTextField`                                            |
 | Large or remote option list requiring search and pagination | `PaginatedSearchSelect` wrapped in `ShakingTextField`                                    |
 | Country, state, and city address data                       | Standard address components from `src/components/stardard-address/`                      |
 | General date interval                                       | `CustomDateRangePicker` wrapped in `ShakingTextField` when validation feedback is needed |
 | Academic-calendar-aware date or date-time                   | `AcademicDatePicker` or its academic date-time variant, only inside the academic module  |
+
+Bounded dropdowns include a search field in the expanded option list by default. Use
+`CustomSelect` for local options and `PaginatedSearchSelect` for remote results. The application
+theme supplies the same local search behavior for direct MUI selects and select-enabled text
+fields. Search text is independent of the selected value and clears when the menu closes.
 
 **Date picker rules**
 

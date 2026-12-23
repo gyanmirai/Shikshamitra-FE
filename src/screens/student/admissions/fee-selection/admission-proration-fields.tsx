@@ -39,7 +39,6 @@ function AdmissionProrationPolicySelect({
       ]}
       disabled={disabled || state.isLocked}
       isLoading={controller.query.isFetching}
-      isSearch={policies.length > 6}
       noOptionsMessage="No active proration policies are available for this academic year."
       onChange={(value) =>
         controller.changePolicy(value === NO_POLICY ? null : String(value) || null)

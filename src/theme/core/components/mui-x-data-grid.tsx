@@ -93,7 +93,7 @@ const MuiDataGrid: Components<Theme>['MuiDataGrid'] = {
       // @ts-ignore
       baseTextField: { variant: 'outlined' },
       // @ts-ignore
-      baseSelect: { native: true, variant: 'outlined' },
+      baseSelect: { native: false, variant: 'outlined' },
     },
   },
 

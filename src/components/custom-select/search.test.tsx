@@ -9,7 +9,6 @@ it('searches options without changing the selected value or calling onChange', (
   render(
     <CustomSelect
       label="Policy"
-      isSearch
       value="saved"
       onChange={change}
       options={[

@@ -42,6 +42,9 @@ Read the applicable design-contract section when a rule requires additional deta
 - Reuse or extend the appropriate shared component before creating a local primitive. Use MUI
   when no suitable project component exists. Preserve feature-specific patterns that are
   explicitly required by the user or contract.
+- Every editable value-selection dropdown must follow the
+  [mandatory searchable dropdown rule](searchable-dropdowns.md#mandatory-system-wide-rule),
+  including small lists and filter dropdowns. Keep shared search enabled.
 - Inspect wrappers before adopting them: `CancelButton` currently has no disabled/loading prop.
   For blocking operations, use an existing action component that supports the required lock or
   extend the shared wrapper within the authorized task; never invent unsupported props.

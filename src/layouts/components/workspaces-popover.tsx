@@ -6,7 +6,7 @@ import Box from '@mui/material/Box';
 import Avatar from '@mui/material/Avatar';
 import { Label } from 'src/components/label';
 import { useState, useCallback } from 'react';
-import MenuList from '@mui/material/MenuList';
+import { SearchableMenuList } from 'src/components/custom-select/searchable-menu-list';
 import MenuItem from '@mui/material/MenuItem';
 import { Iconify } from 'src/components/iconify';
 import ButtonBase from '@mui/material/ButtonBase';
@@ -86,7 +86,7 @@ export function WorkspacesPopover({ data = [], sx, ...other }: WorkspacesPopover
         onClose={popover.onClose}
         slotProps={{ arrow: { placement: 'top-left' } }}
       >
-        <MenuList sx={{ width: 240 }}>
+        <SearchableMenuList aria-label="Workspaces" sx={{ width: 240 }}>
           {data.map((option) => (
             <MenuItem
               key={option.id}
@@ -103,7 +103,7 @@ export function WorkspacesPopover({ data = [], sx, ...other }: WorkspacesPopover
               <Label color={option.plan === 'Free' ? 'default' : 'info'}>{option.plan}</Label>
             </MenuItem>
           ))}
-        </MenuList>
+        </SearchableMenuList>
       </CustomPopover>
     </>
   );

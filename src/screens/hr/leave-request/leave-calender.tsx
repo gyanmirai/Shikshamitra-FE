@@ -6,11 +6,12 @@ import { Iconify } from 'src/components/iconify';
 import CommonCalender from 'src/components/calender';
 import CustomDialog from 'src/components/customDialog';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { SearchableMenuList } from 'src/components/custom-select/searchable-menu-list';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { useMemo, useState, useEffect, useCallback } from 'react';
 import { useLazyGetLeaveCalendarQuery } from 'src/redux/hr/leaveApi';
 import { usePopover, CustomPopover } from 'src/components/custom-popover';
-import { Box, Stack, Button, MenuList, MenuItem, Typography } from '@mui/material';
+import { Box, Stack, Button, MenuItem, Typography } from '@mui/material';
 import { shouldClearSelectedOrganization } from 'src/screens/hr/leave-request/leave-calender.utils';
 import { parseApiDateWithoutTimezoneShift } from 'src/screens/hr/leave-request/leave-request.utils';
 import { useAcademicOrganizationOptions } from 'src/screens/hr/hooks/useAcademicOrganizationOptions';
@@ -296,7 +297,7 @@ const LeaveCalender = () => {
         onClose={popover.onClose}
         slotProps={{ arrow: { placement: 'top-left' } }}
       >
-        <MenuList>
+        <SearchableMenuList aria-label="Medium stages">
           <MenuItem
             selected={!selectedMediumStageId}
             onClick={() => {
@@ -319,7 +320,7 @@ const LeaveCalender = () => {
               {org.name}
             </MenuItem>
           ))}
-        </MenuList>
+        </SearchableMenuList>
       </CustomPopover>
     </Stack>
   );

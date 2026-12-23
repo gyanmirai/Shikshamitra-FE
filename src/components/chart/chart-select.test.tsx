@@ -35,8 +35,8 @@ describe('ChartSelect keyboard selection', () => {
     await user.tab();
     await user.keyboard(key);
 
-    expect(screen.getByRole('menuitem', { name: 'Week' })).toHaveFocus();
-    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('textbox', { name: 'Search options' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}{ArrowDown}');
     await user.keyboard(key);
 
     expect(screen.getByLabelText('Selected period')).toHaveTextContent('Month');
@@ -48,7 +48,7 @@ describe('ChartSelect keyboard selection', () => {
     const user = userEvent.setup();
     render(<ChartSelectFixture />);
     await user.click(screen.getByRole('button', { name: 'Week' }));
-    await user.keyboard('{ArrowDown}');
+    await user.keyboard('{ArrowDown}{ArrowDown}');
     await user.tab();
 
     expect(screen.getByLabelText('Selected period')).toHaveTextContent('Month');
@@ -60,7 +60,7 @@ describe('ChartSelect keyboard selection', () => {
     const user = userEvent.setup();
     render(<ChartSelectFixture />);
     await user.click(screen.getByRole('button', { name: 'Week' }));
-    await user.keyboard('{ArrowDown}');
+    await user.keyboard('{ArrowDown}{ArrowDown}');
     await user.tab({ shift: true });
 
     expect(screen.getByLabelText('Selected period')).toHaveTextContent('Week');

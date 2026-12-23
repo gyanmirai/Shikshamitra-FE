@@ -64,8 +64,12 @@ it('loads authorized child choices and saves only the selected category and curr
     return HttpResponse.json({ ...saved, enabledChannels: [3, 4], concurrencyStamp: 'version-2' });
   }));
   const { close, user } = setup();
-  await user.selectOptions(await screen.findByLabelText('Apply to'), child.studentId);
-  expect(screen.getByRole('option', { name: 'Student Attendance' })).toHaveValue('Student.Attendance');
+  await user.click(await screen.findByRole('combobox', { name: 'Apply to' }));
+  await user.type(screen.getByRole('textbox', { name: 'Search Apply to' }), 'Learner');
+  await user.click(screen.getByRole('option', { name: child.displayName }));
+  await user.click(screen.getByRole('combobox', { name: 'Category' }));
+  expect(screen.getByRole('option', { name: 'Student Attendance' })).toHaveAttribute('data-value', 'Student.Attendance');
+  await user.keyboard('{Escape}');
   expect(screen.getByRole('checkbox', { name: 'WhatsApp' })).not.toBeChecked();
   await user.click(screen.getByRole('checkbox', { name: 'Email' }));
   await user.click(screen.getByRole('button', { name: 'Submit' }));
@@ -88,7 +92,8 @@ it('keeps edits after a conflict and confirms before using a fresh saved revisio
     })
   );
   const { close, user } = setup();
-  await user.selectOptions(await screen.findByLabelText('Apply to'), child.studentId);
+  await user.click(await screen.findByRole('combobox', { name: 'Apply to' }));
+  await user.click(screen.getByRole('option', { name: child.displayName }));
   await user.click(screen.getByRole('checkbox', { name: 'Email' }));
   await user.click(screen.getByRole('button', { name: 'Submit' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('changed');

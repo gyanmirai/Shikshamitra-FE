@@ -2,7 +2,7 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Tooltip from '@mui/material/Tooltip';
 import { useState, useCallback } from 'react';
-import MenuList from '@mui/material/MenuList';
+import { SearchableMenuList } from 'src/components/custom-select/searchable-menu-list';
 import MenuItem from '@mui/material/MenuItem';
 import { Iconify } from 'src/components/iconify';
 import IconButton from '@mui/material/IconButton';
@@ -98,7 +98,7 @@ export function KanbanDetailsToolbar({
         onClose={popover.onClose}
         slotProps={{ arrow: { placement: 'top-right' } }}
       >
-        <MenuList>
+        <SearchableMenuList aria-label="Task status">
           {['To do', 'In progress', 'Ready to test', 'Done'].map((option) => (
             <MenuItem
               key={option}
@@ -110,7 +110,7 @@ export function KanbanDetailsToolbar({
               {option}
             </MenuItem>
           ))}
-        </MenuList>
+        </SearchableMenuList>
       </CustomPopover>
 
       <ConfirmDialog

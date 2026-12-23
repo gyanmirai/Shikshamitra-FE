@@ -58,7 +58,6 @@ export default function StudentReportScopeFields({ editor }: Props) {
                   ]}
                   disabledValues={unavailable ? [value] : []}
                   disabled={!editor.scopeReady || editor.form.isSubmitting || editor.isQueueing}
-                  isSearch={options.length > 5}
                   error={invalid}
                   onChange={(next) =>
                     editor.change(field.key, next === allReportFilterValue ? '' : String(next))

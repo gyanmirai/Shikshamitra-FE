@@ -2,10 +2,11 @@ import type { MenuProps } from '@mui/material/Menu';
 import type { FormControlProps } from '@mui/material/FormControl';
 
 import { useForkRef } from '@mui/material/utils';
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState, useLayoutEffect } from 'react';
 
 export function useSearchMenu(
   enabled: boolean,
+  open: boolean,
   menuProps: Partial<MenuProps> | undefined,
   forwardedRef: FormControlProps['ref']
 ) {
@@ -13,15 +14,15 @@ export function useSearchMenu(
   const ref = useForkRef(controlRef, forwardedRef);
   const [width, setWidth] = useState<number>();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const control = controlRef.current;
-    if (!enabled || !control) return undefined;
+    if (!enabled || !open || !control) return undefined;
     const measure = () => setWidth(control.getBoundingClientRect().width || undefined);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(control);
     return () => observer.disconnect();
-  }, [enabled]);
+  }, [enabled, open]);
 
   const searchMenuProps: Partial<MenuProps> = {
     autoFocus: false,

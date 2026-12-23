@@ -1067,7 +1067,6 @@ function AssignmentEditor({
           label="Fee structure"
           size="small"
           required={creating}
-          isSearch={creating}
           value={values.structureId}
           isLoading={candidates.isLoading}
           disabled={

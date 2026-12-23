@@ -6,7 +6,7 @@ import Avatar from '@mui/material/Avatar';
 import Divider from '@mui/material/Divider';
 import Tooltip from '@mui/material/Tooltip';
 import { useState, useCallback } from 'react';
-import MenuList from '@mui/material/MenuList';
+import { SearchableMenuList } from 'src/components/custom-select/searchable-menu-list';
 import MenuItem from '@mui/material/MenuItem';
 import { Iconify } from 'src/components/iconify';
 import ListItemText from '@mui/material/ListItemText';
@@ -66,7 +66,7 @@ export function FileManagerInvitedItem({ person }: Props) {
       </Box>
 
       <CustomPopover open={popover.open} anchorEl={popover.anchorEl} onClose={popover.onClose}>
-        <MenuList>
+        <SearchableMenuList aria-label="Permissions">
           <MenuItem
             selected={permission === 'view'}
             onClick={() => {
@@ -100,7 +100,7 @@ export function FileManagerInvitedItem({ person }: Props) {
             <Iconify icon="solar:trash-bin-trash-bold" />
             Remove
           </MenuItem>
-        </MenuList>
+        </SearchableMenuList>
       </CustomPopover>
     </>
   );

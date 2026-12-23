@@ -11,9 +11,10 @@ type Props = {
 export function SearchHeader({ label, placeholder, value, onChange }: Props) {
   return (
     <ListSubheader
+      data-dropdown-search=""
       role="presentation"
       disableGutters
-      sx={{ px: 1, py: 0.5, display: 'flex', lineHeight: 'normal' }}
+      sx={{ px: 1, py: 0.5, display: 'flex', lineHeight: 'normal', bgcolor: 'background.paper' }}
     >
       <TextField
         autoFocus
@@ -30,9 +31,9 @@ export function SearchHeader({ label, placeholder, value, onChange }: Props) {
             event.preventDefault();
             event.stopPropagation();
             const choices = event.currentTarget
-              .closest('[role="listbox"]')
+              .closest('[role="listbox"], [role="menu"]')
               ?.querySelectorAll<HTMLElement>(
-                '[role="option"][data-value]:not([aria-disabled="true"])'
+                '[role="option"][data-value]:not([aria-disabled="true"]), [role="menuitem"]:not([aria-disabled="true"])'
               );
             const choice = event.key === 'ArrowDown' ? choices?.[0] : choices?.[choices.length - 1];
             choice?.focus();

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { it, vi, expect } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { menu } from 'src/theme/core/components/menu';
-import { extendTheme, ThemeProvider } from '@mui/material/styles';
+import { createTheme } from 'src/theme/create-theme';
+import { ThemeProvider } from '@mui/material/styles';
+import { defaultSettings } from 'src/components/settings/config-settings';
 import { render, screen, fireEvent } from '@testing-library/react';
 
 import CustomSelect from './index';
@@ -80,7 +81,7 @@ it('returns to the complete list after keyboard selection and reopening', async 
     );
   }
   render(
-    <ThemeProvider theme={extendTheme({ components: menu })}>
+    <ThemeProvider theme={createTheme(defaultSettings)}>
       <BoardPicker />
     </ThemeProvider>
   );

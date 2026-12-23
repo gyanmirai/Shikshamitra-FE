@@ -3,11 +3,13 @@
 Use the existing `CustomSelect` for a bounded list of known options. This guide applies in
 [drawers](drawers.md), [dialogs](form-dialogs.md), and [page forms](page-forms.md). All forms and
 corresponding [view details](detail-pages.md) use the same [section standard](sections.md).
+The [mandatory searchable dropdown rule](searchable-dropdowns.md#mandatory-system-wide-rule)
+applies to every editable dropdown, regardless of how many options it contains.
 
 | Interaction | Read / use |
 | --- | --- |
 | Known local choices | This guide: `CustomSelect` |
-| Search within local options | [Searchable dropdowns](searchable-dropdowns.md): `CustomSelect isSearch` |
+| Search within local options | [Searchable dropdowns](searchable-dropdowns.md): `CustomSelect` searches by default |
 | Search remote/paged options | [Searchable dropdowns](searchable-dropdowns.md): `PaginatedSearchSelect` |
 | One date / timestamp | [Date pickers](date-pickers.md); do not simulate dates with a dropdown |
 | Start/end dates | [Range picker](date-range-picker.md) |
@@ -56,7 +58,7 @@ Inspect [source and exported props](../../../../src/components/custom-select/ind
 | Label/required | `label` is a string; inherited `required` is forwarded to FormControl; `formControlProps` is supported; do not cast ReactNode labels to strings |
 | Feedback | `error`, string `helperText`, `helperTextProps`; `onBlur` can mark the owning field touched |
 | Availability | `disabled`, `isLoading` skeleton, `disabledValues`, `disabledLabel`, `noOptionsMessage` |
-| Search | `isSearch` filters the supplied options locally; not a server-search callback |
+| Search | `isSearch` defaults to true; keep it enabled for all option counts. Filtering uses the supplied local options. `searchPlaceholder` optionally customizes the hint. |
 | Contextual info | `optionDescriptionKey` names the description field in each option; no extra network lookup is implied |
 
 The schema validates an allowed option ID, and an array's permitted membership/minimum count for
