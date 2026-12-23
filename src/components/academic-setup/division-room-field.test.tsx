@@ -139,6 +139,14 @@ it('shows booked rooms as disabled with the conflict while allowing a free room'
     name: /B101.*Room already booked for A in Morning/,
   });
   expect(booked).toHaveAttribute('aria-disabled', 'true');
+  expect(booked).toHaveTextContent('B101');
+  expect(booked).not.toHaveTextContent(divisionBookingConflict);
+  fireEvent.mouseOver(booked);
+  expect(await screen.findByRole('tooltip')).toHaveTextContent(divisionBookingConflict);
+  fireEvent.click(booked);
+  expect(onChange).not.toHaveBeenCalled();
+  expect(screen.getByRole('listbox')).toBeVisible();
+  fireEvent.mouseLeave(booked);
   fireEvent.keyDown(input, { key: 'End' });
   fireEvent.keyDown(input, { key: 'Enter' });
   expect(onChange).not.toHaveBeenCalled();
