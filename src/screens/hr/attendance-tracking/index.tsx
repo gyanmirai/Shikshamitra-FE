@@ -35,41 +35,22 @@ const AttendanceTrackingScreen = () => {
   const { register, queryLocked, openBulk, columns, renderAdjustmentDialog } =
     useAttendanceAdjustments();
   const {
-    canAdjust,
-    canEditRows,
     selectedRows,
     filters,
     shiftMonth,
     setPeriod,
     resetFilters,
     advancedFiltersOpen,
-    setAdvancedFiltersOpen,
     appliedFilters,
     tableError,
     isFetching,
     data,
     missingYear,
     periodError,
-    stagesLoading,
-    stages,
     setFilter,
-    selectedEmployeeOption,
-    fetchStaffOptions,
-    setSelectedEmployeeOption,
-    departmentInput,
-    setDepartmentInput,
-    exportTable,
-    retryTable,
-    rows,
     changingYear,
     skipRegister,
     isLoading,
-    tableProps,
-    page,
-    pageSize,
-    setPage,
-    setPageSize,
-    setSelectedIds,
   } = register;
   return (
     <Box
@@ -85,12 +66,12 @@ const AttendanceTrackingScreen = () => {
       <CustomBreadcrumbs
         layout="inline"
         action={
-          canAdjust && (
+          register.canAdjust && (
             <Button
               size="small"
               variant="contained"
               startIcon={<Iconify icon="solar:pen-2-bold" />}
-              disabled={!canEditRows || !selectedRows.some((row) => row.canEdit)}
+              disabled={!register.canEditRows || !selectedRows.some((row) => row.canEdit)}
               onClick={() => openBulk(selectedRows)}
             >
               Bulk adjust{selectedRows.length ? ` (${selectedRows.length})` : ''}
@@ -164,7 +145,7 @@ const AttendanceTrackingScreen = () => {
             startIcon={<Iconify icon="solar:filter-linear" />}
             aria-expanded={advancedFiltersOpen}
             aria-controls="attendance-register-filters"
-            onClick={() => setAdvancedFiltersOpen((prev) => !prev)}
+            onClick={() => register.setAdvancedFiltersOpen((prev) => !prev)}
           >
             Filters{appliedFilters.length ? ` (${appliedFilters.length})` : ''}
           </Button>
@@ -221,9 +202,9 @@ const AttendanceTrackingScreen = () => {
               fullWidth
               label="Divisions"
               disabled={queryLocked}
-              isLoading={stagesLoading}
+              isLoading={register.stagesLoading}
               value={filters.educationMediumStageIds}
-              options={stages.map((stage) => ({
+              options={register.stages.map((stage) => ({
                 value: stage.id,
                 label: stage.label,
               }))}
@@ -241,14 +222,14 @@ const AttendanceTrackingScreen = () => {
               fullWidth
               label="Staff"
               disabled={queryLocked}
-              value={selectedEmployeeOption}
-              fetchOptions={fetchStaffOptions}
+              value={register.selectedEmployeeOption}
+              fetchOptions={register.fetchStaffOptions}
               getOptionLabel={getEmployeeOptionLabel}
               getOptionKey={(option) => option.id}
               isOptionEqualToValue={(option, value) => option.id === value.id}
               filterOptions={(options) => options}
               onChange={(_event, value) => {
-                setSelectedEmployeeOption(value);
+                register.setSelectedEmployeeOption(value);
                 setFilter('employeeId', value?.id || '');
               }}
             />
@@ -300,9 +281,9 @@ const AttendanceTrackingScreen = () => {
             <TextField
               size="small"
               label="Department contains"
-              value={departmentInput}
+              value={register.departmentInput}
               disabled={queryLocked}
-              onChange={(event) => setDepartmentInput(event.target.value)}
+              onChange={(event) => register.setDepartmentInput(event.target.value)}
             />
             <CustomSelect
               size="small"
@@ -350,17 +331,17 @@ const AttendanceTrackingScreen = () => {
         exportScope="all"
         tableId="hr-attendance-register"
         tableTitle="Attendance register"
-        onExport={exportTable}
+        onExport={register.exportTable}
         error={tableError}
-        onRetry={retryTable}
+        onRetry={register.retryTable}
         columns={columns}
-        data={rows}
+        data={register.rows}
         getRowKey={(row) => row.employeeId}
         isLoading={
           changingYear || (!skipRegister && !tableError && (isLoading || (isFetching && !data)))
         }
         isRefreshing={isFetching && !!data}
-        {...tableProps}
+        {...register.tableProps}
         serverSide
         serverSidePagination
         totalCount={data?.totalCount || 0}
@@ -369,13 +350,13 @@ const AttendanceTrackingScreen = () => {
         searchFieldProps={{ disabled: queryLocked }}
         paginationDisabled={queryLocked}
         onServerSearch={(search) => setFilter('search', search)}
-        page={page - 1}
-        rowsPerPage={pageSize}
+        page={register.page - 1}
+        rowsPerPage={register.pageSize}
         onServerPagination={(nextPage, nextPageSize) => {
           if (queryLocked) return;
-          setPage(nextPage);
-          setPageSize(nextPageSize);
-          setSelectedIds([]);
+          register.setPage(nextPage);
+          register.setPageSize(nextPageSize);
+          register.setSelectedIds([]);
         }}
         wrapperProps={{ sx: { flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' } }}
         tableContainerProps={{

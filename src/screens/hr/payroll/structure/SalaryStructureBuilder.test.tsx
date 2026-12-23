@@ -540,6 +540,34 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     expect(onSalaryChange).toHaveBeenLastCalledWith(null);
   });
 
+  it('keeps the draft policy while ESIC options are unavailable and restores the selection', async () => {
+    const user = userEvent.setup();
+    const onSalaryChange = vi.fn();
+    const content = () => <OnboardingBuilder onSalaryChange={onSalaryChange} />;
+    const view = renderWithTheme(content());
+    await user.type(screen.getByLabelText('Monthly cost to school (CTC)'), '18000');
+    const policy = () => screen.getByRole('combobox', { name: /ESIC policy/ });
+    expect(policy()).toHaveTextContent('Standard ESIC');
+
+    const warn = vi.spyOn(console, 'warn');
+    try {
+      mocks.esiPolicyAvailable = false;
+      view.rerender(content());
+      expect(policy()).not.toHaveTextContent('Standard ESIC');
+      expect(screen.getByRole('button', { name: 'Preview salary' })).toBeDisabled();
+      expect(onSalaryChange).toHaveBeenLastCalledWith(null);
+      expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('out-of-range value'));
+      expect(screen.getByText(/Selected ESIC policy is unavailable/)).toBeVisible();
+    } finally {
+      warn.mockRestore();
+    }
+
+    mocks.esiPolicyAvailable = true;
+    view.rerender(content());
+    expect(policy()).toHaveTextContent('Standard ESIC');
+    expect(screen.getByRole('button', { name: 'Preview salary' })).toBeEnabled();
+  });
+
   it('keeps an effective ESIC policy mandatory even with both schemes off and reasons complete', async () => {
     mocks.esiPolicyAvailable = false;
     const user = userEvent.setup();

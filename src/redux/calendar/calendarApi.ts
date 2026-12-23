@@ -27,6 +27,17 @@ export interface CalendarViewItem {
 }
 
 type CalendarPage = { items: CalendarViewItem[]; totalCount: number };
+type CalendarOption = {
+  id: string;
+  name: string;
+  isDefault?: boolean;
+  isMeeting?: boolean;
+  isActive?: boolean;
+  academicYearId?: string;
+};
+type CalendarOptionRequest =
+  | { owner: string; kind: 'event' | 'holiday'; activeOnly?: boolean }
+  | { owner: string; kind: 'group'; academicYearId: string };
 
 export const calendarRowId = (item: CalendarViewItem) => {
   const key = `${item.calendarItemType}:${item.id}`;
@@ -97,6 +108,71 @@ const toCalendarViewSearchParams = (params: Record<string, unknown>) => {
 
 export const calendarModuleApi = api.injectEndpoints({
   endpoints: (builder) => ({
+    getCalendarOptions: builder.query<CalendarOption[], CalendarOptionRequest>({
+      async queryFn(input, { signal }, _options, baseQuery) {
+        const { owner, kind } = input;
+        const activeOnly = input.kind !== 'group' && Boolean(input.activeOnly);
+        const revision = getAuthSessionCacheRevision();
+        const items: CalendarOption[] = [];
+        const seen = new Set<string>();
+        const pageSize = 100;
+        let totalCount: number | undefined;
+        do {
+          const pageParams = { skipCount: items.length, maxResultCount: pageSize };
+          const request = {
+            url: kind === 'group' ? '/groups' : `/calendar/${kind}-types`,
+            expectedSessionOwner: owner,
+            params:
+              input.kind === 'group'
+                ? { ...pageParams, academicYearId: input.academicYearId, includeDetails: false }
+                : kind === 'event'
+                  ? { ...pageParams, activeOnly }
+                  : { activeOnly, pageNumber: items.length / pageSize + 1, pageSize },
+          };
+          // eslint-disable-next-line no-await-in-loop -- Only advance after verifying the previous page.
+          const response = await baseQuery(request);
+          if (response.error) return { error: response.error };
+          if (signal.aborted || !isAuthSessionOwnerCurrent(revision, owner))
+            return calendarChanged();
+          const page = response.data as { items: CalendarOption[]; totalCount: number };
+          if (!Array.isArray(page?.items) || !Number.isSafeInteger(page.totalCount))
+            return calendarChanged();
+          totalCount ??= page.totalCount;
+          if (
+            totalCount !== page.totalCount ||
+            page.items.length !== Math.min(pageSize, totalCount - items.length)
+          ) {
+            return calendarChanged();
+          }
+          if (
+            page.items.some(
+              (item) =>
+                !item?.id ||
+                !item.name ||
+                (activeOnly && item.isActive !== true) ||
+                (input.kind === 'group' && item.academicYearId !== input.academicYearId)
+            )
+          ) {
+            return calendarChanged();
+          }
+          page.items.forEach((item) => seen.add(item.id));
+          if (seen.size !== items.length + page.items.length) {
+            return calendarChanged();
+          }
+          items.push(
+            ...(kind === 'group' ? page.items.map(({ id, name }) => ({ id, name })) : page.items)
+          );
+        } while (items.length < totalCount);
+        return { data: items };
+      },
+      providesTags: (_data, _error, { kind }) => [
+        {
+          event: calendarModuleType.eventTypeOptions,
+          holiday: calendarModuleType.holidayType,
+          group: calendarModuleType.groups,
+        }[kind],
+      ],
+    }),
     getCalendarView: builder.query<CalendarPage, CalendarRequest>({
       async queryFn({ owner, statuses, ...filters }, { signal }, _options, baseQuery) {
         const revision = getAuthSessionCacheRevision();
@@ -148,4 +224,4 @@ export const calendarModuleApi = api.injectEndpoints({
   }),
 });
 
-export const { useGetCalendarViewQuery } = calendarModuleApi;
+export const { useGetCalendarViewQuery, useGetCalendarOptionsQuery } = calendarModuleApi;

@@ -10,39 +10,51 @@ import CommonCalender from 'src/components/calender';
 import { calendarRowId } from 'src/redux/calendar/calendarApi';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { Box, Chip, Stack, Paper, Button, Typography } from '@mui/material';
-import { useGetEventTypeOptionsQuery } from 'src/redux/calendar/events/eventTypeApi';
-import { useGetHolidayTypeQuery } from 'src/redux/communication/holiday/holidayDataApi';
 
 import { toCalendarEvent } from './calendar-event';
-import { useCalendarView } from '../use-calendar-view';
 import CalendarViewDialog from './Components/ViewDialog';
 import FilterControls from './Components/FilterControls';
 import { CalendarLoadError } from '../calendar-load-error';
+import { CalendarYearRequired } from '../calendar-year-required';
+import { useCalendarView, useCalendarTypes, useCalendarOwner } from '../use-calendar-view';
 
 import type { Filters } from './Components/FilterControls';
 
 const CalendarView = ({ embedded = false }: { embedded?: boolean }) => {
+  const owner = useCalendarOwner();
+  return (
+    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', pb: 2 }}>
+      {embedded ? (
+        <Typography variant="subtitle2" sx={{ mb: 1 }}>
+          School calendar · Events and holidays visible to you
+        </Typography>
+      ) : (
+        <CustomBreadcrumbs
+          heading="Calendar View"
+          links={[{ name: 'Calendar' }, { name: 'Calendar View' }]}
+        />
+      )}
+      <CalendarYearRequired>
+        <CalendarContent key={owner} />
+      </CalendarYearRequired>
+    </Box>
+  );
+};
+
+const CalendarContent = () => {
   const theme = useTheme();
-  const { data: eventTypeData } = useGetEventTypeOptionsQuery({});
-  const { data: holidayTypeData } = useGetHolidayTypeQuery({});
-  const eventTypeOptions = useMemo(
-    () => ['ALL', ...((eventTypeData?.items || []).map((item: any) => item.id) as string[])],
-    [eventTypeData?.items]
-  );
-  const holidayTypeOptions = useMemo(
-    () => ['ALL', ...((holidayTypeData?.items || []).map((item: any) => item.id) as string[])],
-    [holidayTypeData?.items]
-  );
+  const eventTypes = useCalendarTypes('event');
+  const holidayTypes = useCalendarTypes('holiday');
   const typeLabelById = useMemo(() => {
     const labels: Record<string, string> = { ALL: 'ALL' };
-    (eventTypeData?.items || []).forEach((item: any) => {
+    eventTypes.items?.forEach((item) => {
       labels[item.id] = item.name;
     });
-    (holidayTypeData?.items || []).forEach((item: any) => {
+    holidayTypes.items?.forEach((item) => {
       labels[item.id] = item.name;
     });
     return labels;
-  }, [eventTypeData?.items, holidayTypeData?.items]);
+  }, [eventTypes.items, holidayTypes.items]);
   const [filters, setFilters] = useState<Filters>({
     eventType: ['ALL'],
     holidayType: ['ALL'],
@@ -100,18 +112,7 @@ const CalendarView = ({ embedded = false }: { embedded?: boolean }) => {
   );
 
   return (
-    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', pb: 2 }}>
-      {embedded ? (
-        <Typography variant="subtitle2" sx={{ mb: 1 }}>
-          School calendar · Events and holidays visible to you
-        </Typography>
-      ) : (
-        <CustomBreadcrumbs
-          heading="Calendar View"
-          links={[{ name: 'Calendar' }, { name: 'Calendar View' }]}
-        />
-      )}
-
+    <>
       <Paper
         sx={{
           mb: 3,
@@ -132,8 +133,8 @@ const CalendarView = ({ embedded = false }: { embedded?: boolean }) => {
             <FilterControls
               filters={filters}
               onChange={handleApply}
-              eventTypeOptions={eventTypeOptions}
-              holidayTypeOptions={holidayTypeOptions}
+              eventTypes={eventTypes}
+              holidayTypes={holidayTypes}
               getOptionLabel={(value) => typeLabelById[value] || value}
             />
           </Box>
@@ -252,7 +253,7 @@ const CalendarView = ({ embedded = false }: { embedded?: boolean }) => {
         onClose={() => setSelection(null)}
         data={currentDateClick}
       />
-    </Box>
+    </>
   );
 };
 

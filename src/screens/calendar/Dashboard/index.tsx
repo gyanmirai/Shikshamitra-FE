@@ -6,6 +6,7 @@ import { useSelector } from 'react-redux';
 
 import AdminDashboard from './admin';
 import PrincipalDashboard from './principal';
+import { CalendarYearRequired } from '../calendar-year-required';
 
 const CalendarDashboard = () => {
   const { employee } = useSelector((state: any) => state.auth);
@@ -13,10 +14,9 @@ const CalendarDashboard = () => {
 
   return (
     <Box>
-      {role === 'Admin' && <AdminDashboard />}
-      {role === 'Principal' && <PrincipalDashboard />}
-      {/* Fallback to AdminDashboard for other roles or if role is undefined */}
-      {!['Admin', 'Principal'].includes(role) && <AdminDashboard />}
+      <CalendarYearRequired>
+        {role === 'Principal' ? <PrincipalDashboard /> : <AdminDashboard />}
+      </CalendarYearRequired>
     </Box>
   );
 };

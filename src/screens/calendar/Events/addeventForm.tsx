@@ -23,8 +23,6 @@ import { getAuthSessionCacheRevision } from 'src/redux/session-cache';
 import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { DatePicker, DateTimePicker, MobileTimePicker } from '@mui/x-date-pickers';
-import { useGetEventTypeOptionsQuery } from 'src/redux/calendar/events/eventTypeApi';
-import { useGetGroupsQuery } from 'src/redux/calendar/GroupManagement/groupManagementApi';
 import { SectionCard } from 'src/screens/hr/employee/employee-form-fields/InformationFields';
 import {
   useGetEventByIdQuery,
@@ -48,6 +46,8 @@ import {
   FormControlLabel,
 } from '@mui/material';
 
+import { useCalendarFormOptions } from '../use-calendar-view';
+import { getCalendarFormStatus } from '../calendar-form-status';
 import RecurringScheduleForm from './components/RecurringScheduleForm';
 import { getRecurrenceSummary } from './components/getReccuringMessage';
 import { getEventInitialValues } from './components/getEventInitialValues';
@@ -61,26 +61,12 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
   const [uploadPoster] = useUploadEventPosterMutation();
   const { currentYear } = useSelector((state: RootState) => state.globalState);
 
-  const { data: groupData, isLoading: isGroupDataLoading } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetGroupsQuery,
-    params: { academicYearId: currentYear?.id, includeDetails: true },
-    options: { skip: !currentYear?.id },
-  });
+  const options = useCalendarFormOptions('event', currentYear?.id);
   const { data: eventData, isFetching: loadingEvent, refetch: retryEvent } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetEventByIdQuery,
     params: { id: initialValues?.id || '' },
-    options: { skip: !isEdit || !initialValues?.id },
-  });
-  const {
-    data: eventTypeData,
-    isLoading: isEventTypeDataLoading,
-    isFetching: isEventTypeDataFetching,
-  } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetEventTypeOptionsQuery,
-    params: { activeOnly: true },
+    options: { skip: !isEdit || !initialValues?.id || options.changed },
   });
   const [createEvent, { isLoading: addEventTypeLoading }] = useQueryAndMutation({
     type: 'mutation',
@@ -95,7 +81,7 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
 
   const openRecurringDialog = useBoolean();
   const [pendingFrequency, setPendingFrequency] = useState('');
-  const typeOptions: EventTypeOption[] = eventTypeData?.items ?? [];
+  const typeOptions: EventTypeOption[] = options.types.currentData ?? [];
   const defaultType = isEdit
     ? undefined
     : (typeOptions.find((option) => option.isDefault && !option.isMeeting) ??
@@ -163,6 +149,9 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
       }
     },
   });
+
+  const status = getCalendarFormStatus(options, [...(eventData?.audienceIds ?? []), ...formik.values.audience]);
+  if (status) return status;
 
   if (isEdit && (!initialValues?.id || eventData?.id !== initialValues.id)) {
     return loadingEvent ? (
@@ -237,7 +226,6 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
                   <ShakingTextField error={!!(formik.touched.type && formik.errors.type)}>
                     <CustomSelect
                       label="Event Type *"
-                      isLoading={isEventTypeDataLoading || isEventTypeDataFetching}
                       options={selectableTypes}
                       value={formik.values.type}
                       onChange={(val) => {
@@ -273,13 +261,10 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
                   <ShakingTextField error={!!(formik.touched.audience && formik.errors.audience)}>
                     <Autocomplete
                       multiple
-                      loading={isGroupDataLoading}
                       disableCloseOnSelect
-                      options={groupData?.items || []}
+                      options={options.groups.currentData ?? []}
                       getOptionLabel={(option) => option?.name || ''}
-                      value={formik.values.audience
-                        .map((val: any) => groupData?.items.find((opt: any) => opt.id === val))
-                        .filter(Boolean)}
+                      value={formik.values.audience.map((id) => options.groupById.get(id)!)}
                       onChange={(_, newValue) =>
                         formik.setFieldValue(
                           'audience',

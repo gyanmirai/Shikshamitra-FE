@@ -2,6 +2,7 @@ import type { RootState } from 'src/redux/store';
 
 import dayjs from 'dayjs';
 import { useFormik } from 'formik';
+import React, { useMemo } from 'react';
 import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
@@ -9,7 +10,6 @@ import { Editor } from 'src/components/editor';
 import { useTheme } from '@mui/material/styles';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
-import React, { useMemo } from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
 import CustomSelect from 'src/components/custom-select';
 import FileUploader from 'src/components/custom-upload';
@@ -19,8 +19,11 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CheckBox, CheckBoxOutlineBlank } from '@mui/icons-material';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
-import { useGetGroupsQuery } from 'src/redux/calendar/GroupManagement/groupManagementApi';
 import { SectionCard } from 'src/screens/hr/employee/employee-form-fields/InformationFields';
+import {
+  useAddHolidayMutation,
+  useUpdateHolidayMutation,
+} from 'src/redux/communication/holiday/holidayDataApi';
 import {
   Box,
   Chip,
@@ -31,12 +34,9 @@ import {
   Autocomplete,
   DialogActions,
 } from '@mui/material';
-import {
-  useAddHolidayMutation,
-  useGetHolidayTypeQuery,
-  useUpdateHolidayMutation,
-} from 'src/redux/communication/holiday/holidayDataApi';
 
+import { useCalendarFormOptions } from '../../use-calendar-view';
+import { getCalendarFormStatus } from '../../calendar-form-status';
 import { holidayValidationSchema } from './getHolidayValidationSchema';
 
 import type { IHoliday, IHolidayFormProps, HolidayTypeOption } from './type';
@@ -76,23 +76,9 @@ const HolidayForm: React.FC<IHolidayFormProps> = ({ initialValues, onClose, isEd
     currentQueryAndMutation: useUpdateHolidayMutation,
   });
 
-  const {
-    data: holidayTypeData,
-    isLoading,
-    isFetching,
-  } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetHolidayTypeQuery,
-    params: { activeOnly: true },
-  });
-  const { data: groupData, isLoading: isGroupDataLoading } = useQueryAndMutation({
-    type: 'query',
-    currentQueryAndMutation: useGetGroupsQuery,
-    params: { academicYearId: currentYear?.id, includeDetails: true },
-    options: { skip: !currentYear?.id },
-  });
+  const options = useCalendarFormOptions('holiday', currentYear?.id);
 
-  const typeOptions: HolidayTypeOption[] = holidayTypeData?.items ?? [];
+  const typeOptions: HolidayTypeOption[] = options.types.currentData ?? [];
   const defaultTypeId =
     isEdit || initialValues ? undefined : typeOptions.find((option) => option.isDefault)?.id;
   const savedType = initialValues?.holidayType;
@@ -179,6 +165,9 @@ const HolidayForm: React.FC<IHolidayFormProps> = ({ initialValues, onClose, isEd
     },
   });
 
+  const status = getCalendarFormStatus(options, formik.values.audience);
+  if (status) return status;
+
   return (
     <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
       <form onSubmit={formik.handleSubmit} style={{ height: '100%' }}>
@@ -233,7 +222,6 @@ const HolidayForm: React.FC<IHolidayFormProps> = ({ initialValues, onClose, isEd
                       label="Holiday Type *"
                       value={formik.values.holidayTypeId}
                       onChange={(val) => formik.setFieldValue('holidayTypeId', val)}
-                      isLoading={isLoading || isFetching}
                       options={
                         selectableTypes.map((item) => ({
                           value: item.id,
@@ -335,13 +323,10 @@ const HolidayForm: React.FC<IHolidayFormProps> = ({ initialValues, onClose, isEd
                   <ShakingTextField error={!!(formik.touched.audience && formik.errors.audience)}>
                     <Autocomplete
                       multiple
-                      loading={isGroupDataLoading}
                       disableCloseOnSelect
-                      options={groupData?.items || []}
+                      options={options.groups.currentData ?? []}
                       getOptionLabel={(option) => option?.name || ''}
-                      value={formik.values.audience
-                        .map((val) => groupData?.items.find((opt: any) => opt.id === val))
-                        .filter(Boolean)}
+                      value={formik.values.audience.map((id) => options.groupById.get(id)!)}
                       onChange={(_, newValue) =>
                         formik.setFieldValue(
                           'audience',

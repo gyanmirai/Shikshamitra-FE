@@ -35,63 +35,34 @@ const RunPayroll = () => {
 };
 
 function PayrollWorkbench() {
+  const workbench = usePayrollWorkbench();
   const {
-    permissions,
     month,
-    setMonth,
     academicYearId,
-    currentYear,
-    academicYearStart,
-    academicYearEnd,
     selectedMonthKey,
-    isMonthInAcademicYear,
     canInspectPayroll,
     canReviewPayroll,
     canLockPayroll,
     canSubmitPayroll,
-    canExportReviewSheet,
-    canManagePayrollWorkflow,
-    canAdjustPayroll,
-    canViewPayrollAudit,
-    selectedEmployeeIds,
-    setSelectedEmployeeIds,
-    activeRow,
-    setActiveRow,
     setReadinessDrawerContext,
     preview,
     approval,
     approvalSettings,
     usesApproval,
-    sectionReview,
-    directLockAvailable,
     checks,
     previewError,
     previewBusy,
     previewContextKey,
     readinessOpen,
-    refreshStatus,
-    selectedRows,
-    selectedPendingIds,
     schoolDetailsReady,
-    reviewRemovalRows,
     unmarkBlocked,
     sendableRows,
-    activeRowIsCurrent,
-    commands,
     reviewRefreshFailed,
     payrollActionBusy,
     lock,
-    adjustments,
     requestPreview,
-    previewButtonLabel,
-    retryGeneration,
-    retryPreviewLabel,
     registerGuidance,
-    reloadReviewRows,
-    isDataForSelectedMonth,
-    registerBusy,
-    table,
-  } = usePayrollWorkbench();
+  } = workbench;
   return (
     <Box
       sx={{
@@ -111,7 +82,7 @@ function PayrollWorkbench() {
           { name: 'Run Payroll' },
         ]}
         description={
-          sectionReview
+          workbench.sectionReview
             ? 'Generate payroll, send ready rows for section review, and lock payroll.'
             : usesApproval
               ? 'Generate payroll, review staff, then send ready rows for finalization.'
@@ -141,10 +112,10 @@ function PayrollWorkbench() {
           closeOnSelect
           format="MMMM YYYY"
           value={month}
-          onChange={(newValue) => setMonth(newValue)}
-          minDate={academicYearStart ?? undefined}
-          maxDate={academicYearEnd ?? undefined}
-          shouldDisableMonth={(value) => !isMonthInAcademicYear(value)}
+          onChange={(newValue) => workbench.setMonth(newValue)}
+          minDate={workbench.academicYearStart ?? undefined}
+          maxDate={workbench.academicYearEnd ?? undefined}
+          shouldDisableMonth={(value) => !workbench.isMonthInAcademicYear(value)}
           disabled={!academicYearId}
           slotProps={{
             textField: {
@@ -187,7 +158,7 @@ function PayrollWorkbench() {
             academicYearId={academicYearId}
             month={selectedMonthKey}
             monthLabel={month.format('MMMM YYYY')}
-            canViewPayrollAudit={canViewPayrollAudit}
+            canViewPayrollAudit={workbench.canViewPayrollAudit}
             canInspectPayroll={canInspectPayroll}
             inspectionGuidanceId={!canInspectPayroll ? 'payroll-inspection-guidance' : undefined}
           />
@@ -206,11 +177,11 @@ function PayrollWorkbench() {
                 !academicYearId
               }
               startIcon={
-                <Iconify icon={isDataForSelectedMonth ? 'mdi:refresh' : 'mdi:calculator'} />
+                <Iconify icon={workbench.isDataForSelectedMonth ? 'mdi:refresh' : 'mdi:calculator'} />
               }
               onClick={requestPreview}
             >
-              {previewButtonLabel}
+              {workbench.previewButtonLabel}
             </LoadingButton>
           </Box>
         </Stack>
@@ -242,7 +213,7 @@ function PayrollWorkbench() {
                 <LoadingButton
                   size="small"
                   loading={preview.refreshingStatus}
-                  onClick={reloadReviewRows}
+                  onClick={workbench.reloadReviewRows}
                 >
                   Reload rows
                 </LoadingButton>
@@ -259,10 +230,10 @@ function PayrollWorkbench() {
                   size="small"
                   color="inherit"
                   loading={previewBusy}
-                  onClick={retryGeneration ? requestPreview : refreshStatus}
+                  onClick={workbench.retryGeneration ? requestPreview : workbench.refreshStatus}
                   startIcon={<Iconify icon="mdi:refresh" />}
                 >
-                  {retryPreviewLabel}
+                  {workbench.retryPreviewLabel}
                 </LoadingButton>
               }
             >
@@ -276,7 +247,7 @@ function PayrollWorkbench() {
           <Box
             component="section"
             aria-labelledby="payroll-register-title"
-            aria-busy={registerBusy}
+            aria-busy={workbench.registerBusy}
             sx={{
               display: 'flex',
               flexDirection: 'column',
@@ -287,17 +258,17 @@ function PayrollWorkbench() {
           >
             <PayrollRegisterHeader
               checks={checks}
-              commands={commands}
+              commands={workbench.commands}
               usesApproval={usesApproval}
               isStale={preview.isStale}
               isCurrent={preview.isCurrent}
-              selectedCount={selectedEmployeeIds.length}
-              hasSelection={selectedRows.length > 0}
+              selectedCount={workbench.selectedEmployeeIds.length}
+              hasSelection={workbench.selectedRows.length > 0}
               canReviewPayroll={canReviewPayroll}
-              selectedPendingIds={selectedPendingIds}
-              unmarkableIds={unmarkBlocked ? [] : reviewRemovalRows.map((row) => row.id)}
+              selectedPendingIds={workbench.selectedPendingIds}
+              unmarkableIds={unmarkBlocked ? [] : workbench.reviewRemovalRows.map((row) => row.id)}
               unmarkBlocked={unmarkBlocked}
-              directLockAvailable={directLockAvailable}
+              directLockAvailable={workbench.directLockAvailable}
               registerGuidance={registerGuidance}
             />
             {approvalSettings && selectedMonthKey && academicYearId && (
@@ -308,9 +279,9 @@ function PayrollWorkbench() {
                   settings={approvalSettings}
                   canSubmit={canSubmitPayroll}
                   canSelfFinalize={canSubmitPayroll && canReviewPayroll && canLockPayroll}
-                  canExport={canExportReviewSheet}
+                  canExport={workbench.canExportReviewSheet}
                   approvalSettingsHref={
-                    canManagePayrollWorkflow
+                    workbench.canManagePayrollWorkflow
                       ? `${hrPaths.payroll.settings.approvalWorkflow}?returnMonth=${selectedMonthKey}`
                       : undefined
                   }
@@ -323,7 +294,7 @@ function PayrollWorkbench() {
                         }
                       : null
                   }
-                  onSubmitted={() => setSelectedEmployeeIds([])}
+                  onSubmitted={() => workbench.setSelectedEmployeeIds([])}
                 />
               </Box>
             )}
@@ -334,7 +305,7 @@ function PayrollWorkbench() {
                   Complete school identity and payslip settings before finalizing payroll.
                 </Typography>
                 {hasGrantedPermission(
-                  permissions,
+                  workbench.permissions,
                   hrPermissions.payroll.settings.payrollDocuments
                 ) && (
                   <Button
@@ -365,7 +336,7 @@ function PayrollWorkbench() {
               </Typography>
             )}
             <PayrollLockNotice lock={lock} />
-            <PayrollRegisterTable {...table} />
+            <PayrollRegisterTable {...workbench.table} />
           </Box>
 
           <PayrollChecksDrawer
@@ -373,19 +344,19 @@ function PayrollWorkbench() {
             open={readinessOpen}
             onClose={() => setReadinessDrawerContext(null)}
             month={month}
-            yearName={currentYear?.name}
+            yearName={workbench.currentYear?.name}
             registrationMonth={academicYearId && month.isValid() ? selectedMonthKey : null}
             checks={checks}
             isPreparing={preview.isPreparing}
             previousPreview={preview.isPreparing || preview.isStale || Boolean(previewError)}
           />
           <PayrollStaffDrawer
-            activeRow={activeRow}
-            activeRowIsCurrent={activeRowIsCurrent}
-            onClose={() => setActiveRow(null)}
+            activeRow={workbench.activeRow}
+            activeRowIsCurrent={workbench.activeRowIsCurrent}
+            onClose={() => workbench.setActiveRow(null)}
             month={month}
-            canAdjustPayroll={canAdjustPayroll}
-            adjustments={adjustments}
+            canAdjustPayroll={workbench.canAdjustPayroll}
+            adjustments={workbench.adjustments}
           />
 
           <PayrollLockDialog lock={lock} monthLabel={month.format('MMMM YYYY')} />
