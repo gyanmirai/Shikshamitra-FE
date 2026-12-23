@@ -110,8 +110,9 @@ vi.mock('src/components/three-dots-actions', () => ({
   ),
 }));
 vi.mock('src/components/customizabaleTable', () => ({
-  default: ({ columns, data, isLoading }: any) => (
+  default: ({ columns, data, isLoading, noDataText }: any) => (
     <section aria-label="Payroll rows" data-loading={String(isLoading)}>
+      {!isLoading && data.length === 0 && noDataText}
       {data.map((row: any) => (
         <div key={row.id}>
           {columns
@@ -252,6 +253,24 @@ beforeEach(() => {
 });
 
 describe('Run Payroll preview feedback', () => {
+  it('guides a settled month back to the existing payroll preview', () => {
+    mocks.preview.data = undefined;
+    mocks.preview.isCurrent = false;
+    render(view());
+    expect(screen.getByRole('button', { name: 'Recalculate payroll' })).toBeEnabled();
+    expect(screen.getByText('Recalculate payroll to see updated rows for this month.')).toBeVisible();
+  });
+
+  it('does not prompt another generation while the settlement preview is being refreshed', () => {
+    mocks.preview.data.items = [];
+    mocks.preview.isPreparing = true;
+    mocks.preview.isCalculating = true;
+    mocks.preview.isCurrent = false;
+    render(view());
+    expect(screen.getByText('Preparing payroll preview')).toBeVisible();
+    expect(screen.queryByText(/No payroll has been generated/)).not.toBeInTheDocument();
+  });
+
   it('sends the selected statutory earning component with a bonus adjustment', async () => {
     mocks.adjustment.mockReturnValue({ unwrap: () => Promise.resolve({}) });
     render(view());

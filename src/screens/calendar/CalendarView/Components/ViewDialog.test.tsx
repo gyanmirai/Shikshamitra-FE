@@ -7,6 +7,31 @@ import { defaultSettings } from 'src/components/settings/config-settings';
 import CalendarViewDialog from './ViewDialog';
 
 const theme = createTheme(defaultSettings);
+
+it.each([
+  ['Weekly', 'Occurs every Monday until 31 Mar 2027'],
+  ['Monthly', 'Occurs on day 25 of every month until 31 Mar 2027'],
+])('shows the inherited day of a saved %s occurrence', (repeatFrequency, expected) => {
+  render(
+    <ThemeProvider theme={theme}>
+      <CalendarViewDialog
+        open
+        onClose={() => {}}
+        data={{
+          title: 'Team meeting',
+          startDate: '2027-01-25',
+          isRecurring: true,
+          recurrenceJson: JSON.stringify({
+            repeatFrequency,
+            repeatUntil: '2027-03-30T18:30:00.000Z',
+          }),
+        }}
+      />
+    </ThemeProvider>
+  );
+  expect(screen.getByText(expected)).toBeVisible();
+});
+
 it('distinguishes unrestricted events from missing group data and refreshes details', () => {
   const dialog = (title: string, audienceCount?: number) => (
     <ThemeProvider theme={theme}>

@@ -120,7 +120,13 @@ It sends `visibleStart` and exclusive `visibleEnd` with each local midnight's UT
 The annual dashboard omits both boundaries.
 Ordinary events use both date-time picker values in the browser's time zone.
 The event editor requires a positive duration, stores an online meeting's HTTP or HTTPS link in `venue` and uploads new posters through the authenticated files API before saving.
+Choose a PNG, JPEG or PDF up to 5 MB and keep images within 16 megapixels.
+Reopening an event reuses the saved file reference and excludes untrusted URLs from previews and downloads.
+Event details display ordinary event clocks in the same browser time zone as the date pickers.
 The editor restores repeat settings from `recurrenceJson` with a calendar-only end date and shows them in event details.
+Older UTC picker timestamps use the India school date.
+Use Edit schedule to change an existing recurrence without switching frequency.
+Cancelling the schedule dialog preserves the previous repeat settings.
 The visible calendar uses the server's dated meeting occurrences and keys each one by item type, series ID and written day.
 Details keep the original meeting ID and the annual dashboard counts the series once.
 Meetings and older events with two midnight boundaries use their written dates and separate clocks.

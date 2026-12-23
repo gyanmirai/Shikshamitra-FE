@@ -60,6 +60,7 @@ Use this table to choose validation:
 | Change area | First checks |
 | --- | --- |
 | Employee list, profile, documents, or status | `e2e/hr/employee/**`, employee Redux tests, employee screen tests |
+| Staff draft isolation and conditional saves | Run `employee-form.sections.test.tsx`, `staff-record-editor.test.tsx` and `employee-profile-revisions.test.ts` for cross-tab drafts, implicit submits, step revisits, late responses, conflicts and failed reads, including academic permissions. |
 | Employee profile dashboard | `employeeApi.contract.test.ts`, `employee-dashboard-utils.test.ts`, and the employee profile browser flow |
 | Employee onboarding and public applications | Status graph, full finalization validation, academic permission, explicit role-approval and employee-group audience, incompatible role-selection clearing, forward-step opt-in, busy-dialog close, public validation, table export, and shared-toast unit tests, plus `e2e/hr/employee-onboarding/employee-onboarding.spec.ts` |
 | Employee I-card designer or export | `src/screens/hr/i-card/i-card-builder-utils.test.ts`, I-card client contract tests, and `e2e/hr/employee/employee-email-icard-regression.spec.ts` |
@@ -102,6 +103,23 @@ Check the [calculation matrix](https://github.com/gyanmirai/Shikshamitra-BE/blob
 | Lock and retry | Confirm the exact batch, recover its receipt and verify a single issuance |
 | Delivery | Test missing recipients, partial failures, revoked access and duplicate submissions |
 | Export | Check the saved file, authorized rows, selected columns and order |
+
+### Browser settlement regressions
+
+Use the [backend payroll browser fixtures](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/testing.md) with a new disposable loopback database for each run.
+Keep automatic email off and configure the capture transport.
+Use the trusted local HTTPS API, enable preview workers, and point a local frontend at that API with the matching synthetic client.
+Set `E2E_BASE_URL` to the frontend's `http://localhost` origin including its port, and set `PAYSLIP_BROWSER_FIXTURE_OUTPUT` to the private identity file generated for this database.
+Run `npx playwright test --config=e2e/hr/payslip-settlement.config.ts` once per scenario.
+
+| PAYSLIP_SCENARIO | Setup and browser checks | Independent backend check |
+| --- | --- | --- |
+| `doc` | Prepare the paid document, history employee and target attendance. Verify delivery history, replace twice, correct one working day, settle, recalculate and lock one reviewed row. | `verify-settlement-result` |
+| `matrix` | Prepare the document matrix without target attendance. Record payment and restore the missing working day, then settle the arrears. | `prepare-settlement-attendance` |
+
+Use a fixture month with a working first weekday and the next month available in the academic year.
+Both tests write data and require fresh fixtures after any interrupted run.
+Keep identity files, test outputs and document captures private and out of Git.
 
 ### Settings acknowledgement recovery
 

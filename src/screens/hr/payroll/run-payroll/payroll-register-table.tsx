@@ -73,6 +73,17 @@ export function PayrollRegisterTable({
   const sortedColumn = Object.keys(payrollRegisterSortFields).find(
     (column) => payrollRegisterSortFields[column] === registerSort
   );
+  function emptyRegisterMessage() {
+    if (previewError) return 'Payroll results are unavailable.';
+    if (registerBusy) return registerProgressLabel;
+    if (preview.searchInput) return 'No employees match your search.';
+    if (!isDataForSelectedMonth && selectedMonthKey && academicYearId) {
+      return preview.requestedRunId
+        ? 'Recalculate payroll to see updated rows for this month.'
+        : 'Generate payroll to see rows for this month.';
+    }
+    return 'No payroll preview rows found for this month.';
+  }
   return (
     <>
       {' '}
@@ -86,22 +97,7 @@ export function PayrollRegisterTable({
         showExport={Boolean(preview.data)}
         showFullScreen
         exportScope="all"
-        noDataText={
-          previewError ? (
-            'Payroll results are unavailable.'
-          ) : !isDataForSelectedMonth && selectedMonthKey && academicYearId ? (
-            <>
-              No payroll has been generated for this month. Use <strong>Generate payroll</strong>{' '}
-              above.
-            </>
-          ) : (
-            <>
-              {preview.searchInput
-                ? 'No employees match your search.'
-                : 'No payroll preview rows found for this month.'}
-            </>
-          )
-        }
+        noDataText={emptyRegisterMessage()}
         tableId="payroll-monthly-workbench-table"
         tableTitle="Monthly payroll workbench"
         onExport={exportTable}

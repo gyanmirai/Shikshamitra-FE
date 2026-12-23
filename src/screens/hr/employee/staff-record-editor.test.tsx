@@ -21,6 +21,13 @@ const profile = vi.hoisted(() => ({
   failed: false,
   retry: vi.fn(),
   additional: { bplCardNo: 'Old' },
+  manager: {
+    reportingManager: { id: 'existing', fullName: 'Current', kind: 'TenantAdministrator' },
+    items: [
+      { id: 'new', fullName: 'Other', kind: 'TenantAdministrator' },
+      { id: 'staff', fullName: 'Self', kind: 'Employee' },
+    ],
+  },
   personal: {
     id: 'staff',
     firstName: 'Alex',
@@ -76,6 +83,9 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
     if (currentQueryAndMutation === useGetBasicInformationQuery) {
       return { data: profile.personal, currentData: profile.personal };
     }
+    if (profile.tab === 'assignReportingManager') {
+      return { data: profile.manager, currentData: profile.manager };
+    }
     const data =
       profile.tab === 'familyInformation'
         ? { ...profile.family, revision: profile.revision }
@@ -126,7 +136,6 @@ vi.mock('src/components/upload', () => ({
 vi.mock('./employee-form-fields/RenderRole', () => ({ RenderRole: () => null }));
 vi.mock('./employee-form-fields/RenderShift', () => ({ default: () => null }));
 vi.mock('./employee-form-fields/PayrollFields', () => ({ PayrollFields: [] }));
-vi.mock('./employee-form-fields/AssignReportingManager', () => ({ AssignReportingManager: [] }));
 
 vi.mock('./employee-form-fields/AcademicPermissionFields', () => ({
   AcademicPermissionFields: [],
@@ -306,6 +315,30 @@ describe('staff profile edits', () => {
     const input = await screen.findByDisplayValue(field);
     expect(screen.queryByLabelText('Edit staff information')).not.toBeInTheDocument();
     await act(async () => { fireEvent.submit(input.closest('form')!); });
+    expect(profile.submit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { tab: 'additionalFields', field: 'Old' },
+    { tab: 'workExperience', field: 'Teacher' },
+    { tab: 'assignReportingManager', field: 'Current (Tenant administrator)' },
+  ])('requires an explicit card save for a reopened $tab draft', async ({ tab, field }) => {
+    const view = renderWithProviders(visitTab(tab));
+    const input = await screen.findByDisplayValue(field);
+    fireEvent.click(screen.getByLabelText('Edit staff information'));
+    if (tab === 'assignReportingManager') {
+      fireEvent.mouseDown(input);
+      fireEvent.click(await screen.findByRole('option', { name: 'Other (Tenant administrator)' }));
+    } else {
+      fireEvent.change(input, { target: { value: 'Other' } });
+    }
+    view.rerender(visitTab('familyInformation'));
+    await screen.findByDisplayValue('Alex');
+    view.rerender(visitTab(tab));
+    const reopened = await screen.findByDisplayValue(/^Other/);
+    await act(async () => {
+      fireEvent.submit(reopened.closest('form')!);
+    });
     expect(profile.submit).not.toHaveBeenCalled();
   });
 
@@ -554,6 +587,64 @@ describe('staff profile edits', () => {
     expect(card).toHaveValue('New');
     fireEvent.click(screen.getByLabelText('Cancel staff information changes'));
     expect(card).toHaveValue('Old');
+  });
+
+  it('keeps manager and additional drafts independent and excludes the staff member from manager options', async () => {
+    profile.tab = 'assignReportingManager';
+    const editor = () => <EmployeeInformation editData={{ id: 'staff' }} />;
+    const { rerender } = renderWithProviders(editor());
+    await screen.findByDisplayValue('Current (Tenant administrator)');
+    fireEvent.click(screen.getByLabelText('Edit staff information'));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: /Reporting manager/i }));
+    const other = await screen.findByRole('option', { name: 'Other (Tenant administrator)' });
+    expect(screen.queryByRole('option', { name: 'Self' })).not.toBeInTheDocument();
+    fireEvent.click(other);
+    profile.tab = 'additionalFields';
+    rerender(editor());
+    const card = await screen.findByDisplayValue('Old');
+    fireEvent.click(screen.getByLabelText('Edit staff information'));
+    fireEvent.change(card, { target: { value: 'Updated' } });
+    fireEvent.click(screen.getByLabelText('Save staff information'));
+    await waitFor(() => expect(profile.submit).toHaveBeenCalledOnce());
+    await screen.findByLabelText('Edit staff information');
+    profile.tab = 'assignReportingManager';
+    rerender(editor());
+    await screen.findByDisplayValue('Other (Tenant administrator)');
+    fireEvent.click(screen.getByLabelText('Edit staff information'));
+    fireEvent.click(screen.getByLabelText('Cancel staff information changes'));
+    await screen.findByDisplayValue('Current (Tenant administrator)');
+    profile.tab = 'additionalFields';
+    rerender(editor());
+    await screen.findByDisplayValue('Updated');
+    expect(profile.submit.mock.calls[0][0].body).not.toHaveProperty('reportingManagerId');
+  });
+
+  it('does not promote an additional details draft when the reporting manager is saved', async () => {
+    profile.tab = 'additionalFields';
+    const editor = () => <EmployeeInformation editData={{ id: 'staff' }} />;
+    const { rerender } = renderWithProviders(editor());
+    const card = await screen.findByDisplayValue('Old');
+    fireEvent.click(screen.getByLabelText('Edit staff information'));
+    fireEvent.change(card, { target: { value: 'Draft' } });
+    profile.tab = 'assignReportingManager';
+    rerender(editor());
+    await screen.findByDisplayValue('Current (Tenant administrator)');
+    fireEvent.click(screen.getByLabelText('Edit staff information'));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: /Reporting manager/i }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Other (Tenant administrator)' }));
+    fireEvent.click(screen.getByLabelText('Save staff information'));
+    await waitFor(() => expect(profile.submit).toHaveBeenCalledOnce());
+    await screen.findByLabelText('Edit staff information');
+    expect(profile.submit.mock.calls[0][0]).toEqual({
+      id: 'staff',
+      body: { reportingManagerId: 'new', reportingManagerKind: 'TenantAdministrator' },
+    });
+    profile.tab = 'additionalFields';
+    rerender(editor());
+    await screen.findByDisplayValue('Draft');
+    fireEvent.click(screen.getByLabelText('Edit staff information'));
+    fireEvent.click(screen.getByLabelText('Cancel staff information changes'));
+    await screen.findByDisplayValue('Old');
   });
 
   it('never edits a blank replacement after a failed profile read', async () => {

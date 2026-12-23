@@ -54,6 +54,46 @@ it.each(['12:00', '13:00'])(
 it('permits an overnight activity', () => {
   expect(valid({ ...values, endDate: dayjs('2026-12-26T08:00') })).toBe(true);
 });
+it('rejects incomplete clocks and fractional repeat intervals', () => {
+  const single = { ...values, isMeeting: true, startTime: values.startDate, endTime: values.endDate };
+  expect(valid({ ...single, endTime: dayjs('') })).toBe(false);
+  expect(valid({ ...single, startTime: dayjs('') })).toBe(false);
+  const recurring = {
+    ...single,
+    meetingDate: values.startDate,
+    isRecurring: true,
+    repeatFrequency: 'Custom',
+    customInterval: 'days',
+    customIntervalCount: 1,
+    repeatUntil: dayjs('2027-01-28'),
+  };
+  expect(valid(recurring)).toBe(true);
+  expect(valid({ ...recurring, customIntervalCount: 1.5 })).toBe(false);
+  expect(valid({ ...recurring, repeatUntil: dayjs('2026-12-01') })).toBe(false);
+});
+it('reopens old UTC date-picker timestamps on the original India school day', () => {
+  const edit = getEventInitialValues(
+    {
+      ...buildEventPayload(values, year.id),
+      isRecurring: true,
+      meetingDate: '2026-12-23',
+      eventType: { isMeeting: true },
+      recurrenceJson: JSON.stringify({
+        repeatFrequency: 'Weekly',
+        customDays: ['Wednesday'],
+        repeatUntil: '2026-12-29T18:30:00.000Z',
+      }),
+    },
+    year
+  );
+  expect(edit.repeatUntil?.format('YYYY-MM-DD')).toBe('2026-12-30');
+  expect(JSON.parse(buildEventPayload(edit, year.id).recurrenceJson).repeatUntil).toBe('2026-12-30');
+});
+it('rejects empty and unsupported new files and allows clearing a saved poster', () => {
+  expect(valid({ ...values, attachment: new File([], 'school.png', { type: 'image/png' }) })).toBe(false);
+  expect(valid({ ...values, attachment: new File(['x'], 'file.txt', { type: 'text/plain' }) })).toBe(false);
+  expect(buildEventPayload({ ...values, attachment: null }, year.id).poster).toBe('');
+});
 it.each(['Weekly', 'Monthly'])(
   'restores simple %s from the written meeting date',
   (repeatFrequency) => {
@@ -113,3 +153,11 @@ it('keeps an existing poster reference without requiring local file metadata', (
   expect(() => posterPath('/api/files/../other')).toThrow();
   expect(() => posterPath('/api/files/%2e%2e')).toThrow();
 });
+
+it.each(['https://example.test/image.png', 'data:text/plain,test', '/api/files/%2e%2e'])(
+  'does not expose an unsafe old poster to upload previews: %s',
+  (poster) => {
+    const edit = getEventInitialValues({ ...buildEventPayload(values, year.id), poster }, year);
+    expect(edit.attachment).toBeNull();
+  }
+);

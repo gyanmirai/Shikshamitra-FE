@@ -133,9 +133,12 @@ const EmployeeForm = ({
   );
 
   const [readyProfileStep, setReadyProfileStep] = useState<number | null>(null);
-  const profileReadPending = Boolean(
-    editData?.id && (activeStep === 1 || activeStep === 4) && activeStep !== readyProfileStep
-  );
+  const profileReadPending =
+    activeStep === 7
+      ? !academicPermissionSubmitReady ||
+        academicPermissionBoardsFetching ||
+        !allBoardsForAcademicPermission?.length
+      : Boolean(editData?.id && !inlinePayroll && activeStep !== readyProfileStep);
   const handleSave = useCallback(
     async (
       isLastStep: boolean,
@@ -249,15 +252,12 @@ const EmployeeForm = ({
               userId: resolvedUserId || formik.values.userId,
             },
           });
-          // Keep the acknowledged revision on in-place saves. A pending read can
-          // still contain the version from before the update.
-          const keepRevision = isSaveButton && (activeStep === 1 || activeStep === 4);
-          if (!keepRevision && (!isLastStep || isSaveButton)) {
-            resetCurrentStepRef.current?.();
-          }
         }
 
         if (!isSaveButton && !isLastStep) {
+          // Read a fresh snapshot on return. An in-place save keeps the acknowledged
+          // values so a delayed refetch cannot replace a newer draft.
+          resetCurrentStepRef.current?.();
           setActiveStep(activeStep + 1);
         }
       } catch (error) {
@@ -327,28 +327,28 @@ const EmployeeForm = ({
     },
     [activeStep, completedSteps, editData]
   );
-  const academicPermissionHierarchyReady =
-    activeStep === 7 &&
-    Boolean(
-      currentYear?.id &&
-      Array.isArray(allBoardsForAcademicPermission) &&
-      allBoardsForAcademicPermission.length > 0 &&
-      !academicPermissionBoardsFetching
-    );
+  const navigateToStep = (step: number) => {
+    if (step === activeStep || !canNavigateToStep(step)) return;
+    if (inlinePayroll ? payrollDirty : isChanges) {
+      setPendingStep(step);
+      return;
+    }
+    resetCurrentStepRef.current?.();
+    setActiveStep(step);
+  };
   useEffect(() => {
     if (inlinePayroll) onBusyChange?.(payrollBusy || payrollSubmitting);
   }, [inlinePayroll, payrollBusy, payrollSubmitting, onBusyChange]);
   useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
 
-  const disableStepperSubmit =
-    activeStep === 7
-      ? !(academicPermissionSubmitReady && academicPermissionHierarchyReady)
-      : profileReadPending || !isChanges;
+  const disableStepperSubmit = profileReadPending || (activeStep !== 7 && !isChanges);
 
   return (
     <>
       <CustomStepperWithFormik
-        showSaveButton={!createOnly && (inlinePayroll ? payrollDirty : isChanges)}
+        showSaveButton={
+          !createOnly && !profileReadPending && (inlinePayroll ? payrollDirty : isChanges)
+        }
         finalButtonLabel={createOnly ? 'Add Staff' : undefined}
         saveAndNextButtonProps={
           profileReadPending
@@ -365,21 +365,9 @@ const EmployeeForm = ({
         activeStep={activeStep}
         completedSteps={!editData ? completedSteps : undefined}
         isStepClickable={canNavigateToStep}
-        handleBack={() => {
-          if (inlinePayroll && payrollDirty) setPendingStep(activeStep - 1);
-          else setActiveStep(activeStep - 1);
-        }}
+        handleBack={() => navigateToStep(activeStep - 1)}
         validationSchema={employeeValidations[activeStep]}
-        onStepClick={(step) => {
-          if (step === activeStep || !canNavigateToStep(step)) {
-            return;
-          }
-          if (isChanges) {
-            setPendingStep(step);
-          } else {
-            setActiveStep(step);
-          }
-        }}
+        onStepClick={navigateToStep}
         isDisabledLabel={!editData}
         validateOnChange
         handleNext={(

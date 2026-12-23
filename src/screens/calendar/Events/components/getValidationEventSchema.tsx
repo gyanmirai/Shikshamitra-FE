@@ -13,6 +13,8 @@ dayjs.extend(isSameOrBefore);
 const formatDate = (value: dayjs.Dayjs | null) =>
   value && value.isValid() ? value.format('DD/MM/YYYY') : '-';
 
+const isValidClock = (value: unknown): value is Dayjs => dayjs.isDayjs(value) && value.isValid();
+
 export const eventAnnouncementValidationSchema = (currentYear: any) => {
   const academicStart = currentYear?.startDate ? dayjs(currentYear.startDate) : null;
   const academicEnd = currentYear?.endDate ? dayjs(currentYear.endDate) : null;
@@ -96,9 +98,15 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
 
     attachment: Yup.mixed<File | { url?: string }>()
       .nullable()
-      .test('fileSize', 'File size is too large (max 5MB)', (file) => {
+      .test('fileSize', 'Upload a non-empty poster up to 5 MB', (file) => {
         if (!file || !(file instanceof File)) return true;
-        return file.size <= 5 * 1024 * 1024;
+        return file.size > 0 && file.size <= 5 * 1024 * 1024;
+      })
+      .test('fileType', 'Upload a PNG, JPEG or PDF poster', (file) => {
+        if (!(file instanceof File)) return true;
+        if (file.type === 'application/pdf') return /\.pdf$/i.test(file.name);
+        if (file.type === 'image/png') return /\.png$/i.test(file.name);
+        return ['image/jpeg', 'image/jpg'].includes(file.type) && /\.jpe?g$/i.test(file.name);
       }),
 
     eventMode: Yup.string()
@@ -156,9 +164,9 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
         if (isMeeting && !value) {
           return this.createError({ message: 'Start Time is required' });
         }
-        if (!isMeeting || !value || !endTime) return true;
-
-        return (value as Dayjs).format('HH:mm') < endTime.format('HH:mm');
+        if (!isMeeting) return true;
+        if (!isValidClock(value)) return this.createError({ message: 'Enter a valid Start Time' });
+        return !isValidClock(endTime) || value.format('HH:mm') < endTime.format('HH:mm');
       }),
     endTime: Yup.mixed()
       .nullable()
@@ -169,8 +177,9 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
         if (isMeeting && !value) {
           return this.createError({ message: 'End Time is required' });
         }
-        if (!isMeeting || !value || !startTime) return true;
-        return (value as Dayjs).format('HH:mm') > startTime.format('HH:mm');
+        if (!isMeeting) return true;
+        if (!isValidClock(value)) return this.createError({ message: 'Enter a valid End Time' });
+        return !isValidClock(startTime) || value.format('HH:mm') > startTime.format('HH:mm');
       }),
     isRecurring: Yup.boolean().when('isMeeting', {
       is: (isMeeting: boolean) => isMeeting,
@@ -186,7 +195,10 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
 
     repeatUntil: Yup.mixed().when(['isMeeting', 'isRecurring'], {
       is: (isMeeting: boolean, isRecurring: boolean) => isMeeting && isRecurring === true,
-      then: (schema) => schema.required('Repeat until date is required'),
+      then: (schema) => schema.required('Repeat until date is required')
+        .test('repeat-range', 'Last date cannot be before the meeting date', (value, { parent }) =>
+          dayjs(value as Dayjs).isSameOrAfter(parent.meetingDate, 'day')
+        ),
       otherwise: (schema) => schema.nullable(),
     }),
 
@@ -205,7 +217,7 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
       is: (isMeeting: boolean, isRecurring: boolean, repeatFrequency: string) =>
         isMeeting && isRecurring && repeatFrequency === 'Custom',
       then: (schema) =>
-        schema.required('Interval count is required').min(1, 'Interval must be at least 1'),
+        schema.required('Interval count is required').integer().min(1, 'Interval must be at least 1'),
       otherwise: (schema) => schema.nullable(),
     }),
 

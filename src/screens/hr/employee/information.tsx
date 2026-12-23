@@ -187,11 +187,7 @@ const EmployeeInformationForm = ({ editData }: { editData: { id?: string } | nul
                 )}
                 <form
                   key={String(canEdit)}
-                  onSubmit={
-                    !canEdit || activeTabIndex < 2
-                      ? (event) => event.preventDefault()
-                      : formik.handleSubmit
-                  }
+                  onSubmit={(event) => event.preventDefault()}
                   aria-busy={formik.isSubmitting}
                   inert={formik.isSubmitting}
                 >

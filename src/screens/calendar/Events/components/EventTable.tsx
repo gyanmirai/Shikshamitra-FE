@@ -159,12 +159,10 @@ const EventAnnouncementTable: React.FC<IEventAnnouncementTableProps> = ({
         render: renderAudienceCount,
       },
       {
-        id: 'eventMode',
+        id: 'mode',
         label: 'Mode',
         align: 'left',
-        render: (val: string) => (
-          <Typography fontSize="13px">{val === 'online' ? 'Online' : 'Offline'}</Typography>
-        ),
+        render: renderMode,
       },
       {
         id: 'startDate',
@@ -258,9 +256,7 @@ const EventAnnouncementTable: React.FC<IEventAnnouncementTableProps> = ({
         id: 'mode',
         label: 'Mode',
         align: 'left',
-        render: (val: number) => (
-          <Typography fontSize="13px">{val === 0 ? 'Online' : 'Offline'}</Typography>
-        ),
+        render: renderMode,
       },
       {
         id: 'startDate',
@@ -379,6 +375,12 @@ const EventAnnouncementTable: React.FC<IEventAnnouncementTableProps> = ({
 };
 
 export default EventAnnouncementTable;
+
+const renderMode = (mode: number | string) => (
+  <Typography fontSize="13px">
+    {mode === 0 || mode === '0' || String(mode).toLowerCase() === 'online' ? 'Online' : 'Offline'}
+  </Typography>
+);
 
 const renderAudienceCount = (value: unknown) => {
   const count = Array.isArray(value) ? value.length : 0;

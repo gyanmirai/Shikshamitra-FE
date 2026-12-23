@@ -24,6 +24,14 @@ import {
 
 import { LeaveRequestForm } from './leave-calendar-details';
 
+// FullCalendar excludes the end date. Both leave and academic year dates are inclusive.
+function calendarRange(startDate: string, endDate: string) {
+  return {
+    start: parseApiDateWithoutTimezoneShift(startDate).format('YYYY-MM-DD'),
+    end: parseApiDateWithoutTimezoneShift(endDate).add(1, 'day').format('YYYY-MM-DD'),
+  };
+}
+
 const LeaveCalender = () => {
   const [currentDateClick, setCurrentDateClick] = useState<EventClickArg | null>(null);
   const popover = usePopover();
@@ -168,8 +176,7 @@ const LeaveCalender = () => {
           const plainDesc = desc.replace(/<[^>]+>/g, '');
           return {
             ...i,
-            start: parseApiDateWithoutTimezoneShift(i.startDate).format('YYYY-MM-DD'),
-            end: parseApiDateWithoutTimezoneShift(i.endDate).add(1, 'day').format('YYYY-MM-DD'),
+            ...calendarRange(i.startDate, i.endDate),
             color,
             allDay: true,
             employeeCode: i.employeeCode,
@@ -250,7 +257,11 @@ const LeaveCalender = () => {
           { value: 'timeGridWeek', label: 'Week', icon: 'mingcute:calendar-week-line' },
           { value: 'listWeek', label: 'Agenda', icon: 'fluent:calendar-agenda-24-regular' },
         ]}
-        validRange={{ start: currentYear?.startDate, end: currentYear?.endDate }}
+        validRange={
+          currentYear?.startDate && currentYear.endDate
+            ? calendarRange(currentYear.startDate, currentYear.endDate)
+            : undefined
+        }
       />
       {calendarCapReached && (
         <Typography variant="caption" color="warning.main">

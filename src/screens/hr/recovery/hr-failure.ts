@@ -141,8 +141,12 @@ const known: Record<string, { message: string; setup?: HrSetup }> = {
       'These leave dates overlap an existing leave request. Review your dates and existing requests.',
   },
   'HR:Leave:020028': { message: 'Leave dates must be within the selected academic year.' },
+  'HR:Leave:020032': { message: 'Choose leave dates that include at least one working day.' },
   'HR:Leave:020040': {
     message: 'This leave request requires an attachment. Add the required document.',
+  },
+  'HR:Leave:020047': {
+    message: 'Leave dates must fall within the staff member’s employment period.',
   },
   'HR:Employee:010211': { message: 'Enter a valid IFSC code in bank details.' },
   'HR:Employee:010212': { message: 'Enter a valid bank account number.' },
