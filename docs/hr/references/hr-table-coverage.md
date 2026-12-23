@@ -3,7 +3,7 @@ module: hr
 domain: reference
 content_type: Reference
 status: active
-updated_on: 2026-12-22
+updated_on: 2026-12-23
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -30,7 +30,7 @@ See [HR testing](../testing.md) for runtime checks.
 | `/hr/manual-attendance` | 1 | page |
 | `/hr/employee/onboarding/[applicationId]/finalize` | 0 | page |
 | `/hr/employee/onboarding` | 1 | page |
-| `/hr/employee` | 15 | page |
+| `/hr/employee` | 19 | page |
 | `/hr/i-card` | 2 | page |
 | `/hr/events-holidays` | 0 | redirect |
 | `/hr/events-holidays/request` | 1 | page |
@@ -39,11 +39,11 @@ See [HR testing](../testing.md) for runtime checks.
 | `/hr/leave-balance` | 0 | redirect |
 | `/hr/leave-center` | 2 | page |
 | `/hr/payroll/dashboard` | 0 | page |
-| `/hr/payroll/employee-statements` | 18 | page |
-| `/hr/payroll` | 14 | page |
-| `/hr/payroll/payslip-generation` | 18 | page |
+| `/hr/payroll/employee-statements` | 22 | page |
+| `/hr/payroll` | 18 | page |
+| `/hr/payroll/payslip-generation` | 22 | page |
 | `/hr/payroll/run-payroll` | 8 | page |
-| `/hr/payroll/school-payroll-register` | 18 | page |
+| `/hr/payroll/school-payroll-register` | 22 | page |
 | `/hr/payroll/setting/approval-workflow` | 0 | page |
 | `/hr/payroll/setting/deduction-component` | 1 | page |
 | `/hr/payroll/setting/earning-component` | 1 | page |
@@ -68,21 +68,21 @@ See [HR testing](../testing.md) for runtime checks.
 | `/hr/dashboard` | 9 | page |
 | `/hr/hr-notification` | 0 | page |
 | `/hr/performance` | 0 | page |
-| `/hr/professional-management/appraisals` | 19 | page |
-| `/hr/professional-management/cpd-verification` | 16 | page |
+| `/hr/professional-management/appraisals` | 23 | page |
+| `/hr/professional-management/cpd-verification` | 20 | page |
 | `/hr/professional-management/cycles` | 0 | redirect |
-| `/hr/professional-management/my-work` | 17 | page |
+| `/hr/professional-management/my-work` | 21 | page |
 | `/hr/professional-management/outcomes` | 0 | redirect |
 | `/hr/professional-management/overview` | 0 | redirect |
 | `/hr/professional-management` | 0 | page |
-| `/hr/professional-management/pilot-setup` | 16 | page |
+| `/hr/professional-management/pilot-setup` | 20 | page |
 | `/hr/professional-management/reports` | 0 | redirect |
 | `/hr/professional-management/reviews` | 0 | redirect |
-| `/hr/professional-management/school-cpd` | 18 | page |
+| `/hr/professional-management/school-cpd` | 22 | page |
 | `/hr/professional-management/settings` | 0 | redirect |
 | `/hr/professional-management/settings/setup` | 0 | redirect |
 | `/hr/professional-management/setup` | 0 | redirect |
-| `/hr/profile` | 14 | page |
+| `/hr/profile` | 18 | page |
 | `/hr/reports/generate/[templateId]` | 5 | page |
 | `/hr/reports/generate` | 5 | page |
 | `/hr/reports` | 5 | page |

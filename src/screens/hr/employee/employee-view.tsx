@@ -120,13 +120,13 @@ export const TABS = [
     value: 'communications',
     label: 'Communication',
     icon: <Icon icon="fluent-mdl2:office-chat" width={18} height={18} />,
-    component: (props: ProfileTabProps) => <EmployeeCommunication employee={props.employee} />,
+    component: () => <EmployeeCommunication />,
   },
   {
     value: 'library',
     label: 'Library',
     icon: <Icon icon="ph:books-light" width={18} height={18} />,
-    component: (props: ProfileTabProps) => <EmployeeLibrary employee={props.employee} />,
+    component: () => <EmployeeLibrary />,
   },
   {
     value: 'calendar',

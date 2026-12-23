@@ -2,7 +2,11 @@ import { toDateOnly } from 'src/utils/date-only';
 
 import { normalizeLocationOption } from './staff-location';
 
-export const buildWorkExperiencePayload = (experience: any) => ({
+import type { EmployeeFormValues } from './employee-form-initial-values';
+
+export const buildWorkExperiencePayload = (
+  experience: Partial<EmployeeFormValues['experiences'][number]>
+) => ({
   id: experience.id,
   mediumStageName: experience.mediumStageName?.trim() ?? '',
   designation: experience.designation?.trim(),

@@ -2,7 +2,6 @@
 
 import type { RootState } from 'src/redux/store';
 
-import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
@@ -163,7 +162,7 @@ function PayrollWorkbench() {
             inspectionGuidanceId={!canInspectPayroll ? 'payroll-inspection-guidance' : undefined}
           />
           <Box role="group" aria-label="Payroll preview">
-            <LoadingButton
+            <Button
               variant={preview.isCurrent ? 'outlined' : 'contained'}
               loading={preview.isCalculating}
               size="small"
@@ -182,7 +181,7 @@ function PayrollWorkbench() {
               onClick={requestPreview}
             >
               {workbench.previewButtonLabel}
-            </LoadingButton>
+            </Button>
           </Box>
         </Stack>
       </Stack>
@@ -210,13 +209,13 @@ function PayrollWorkbench() {
             <Alert
               severity="info"
               action={
-                <LoadingButton
+                <Button
                   size="small"
                   loading={preview.refreshingStatus}
                   onClick={workbench.reloadReviewRows}
                 >
                   Reload rows
-                </LoadingButton>
+                </Button>
               }
             >
               Review changes were saved. Reload the payroll rows to see the new status.
@@ -226,7 +225,7 @@ function PayrollWorkbench() {
             <Alert
               severity="error"
               action={
-                <LoadingButton
+                <Button
                   size="small"
                   color="inherit"
                   loading={previewBusy}
@@ -234,7 +233,7 @@ function PayrollWorkbench() {
                   startIcon={<Iconify icon="mdi:refresh" />}
                 >
                   {workbench.retryPreviewLabel}
-                </LoadingButton>
+                </Button>
               }
             >
               <Stack spacing={1}>

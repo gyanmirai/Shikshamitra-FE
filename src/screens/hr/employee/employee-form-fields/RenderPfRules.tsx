@@ -5,9 +5,11 @@ import { TextField, Autocomplete } from '@mui/material';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 
+import type { EmployeeFormValues } from '../employee-form-initial-values';
+
 interface RenderPfRulesProps {
   disabled?: boolean;
-  formik: FormikProps<any>;
+  formik: FormikProps<EmployeeFormValues>;
 }
 
 export const RenderPfRules = ({ disabled, formik }: RenderPfRulesProps) => {
@@ -17,11 +19,12 @@ export const RenderPfRules = ({ disabled, formik }: RenderPfRulesProps) => {
     params: {},
   });
 
-  const pfRuleValue = PFData?.items?.find((item: any) => item.id === formik.values.pfRule) || null;
+  const options: { id: string; name: string }[] = PFData?.items || [];
+  const pfRuleValue = options.find((item) => item.id === formik.values.pfRule) || null;
   return (
     <ShakingTextField error={formik.touched.pfRule && Boolean(formik.errors.pfRule)}>
       <Autocomplete
-        options={PFData?.items || []}
+        options={options}
         getOptionLabel={(option) => option?.name}
         renderInput={(params) => (
           <TextField

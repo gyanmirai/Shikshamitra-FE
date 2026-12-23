@@ -1,23 +1,24 @@
 import type { ReactNode } from 'react';
 import type { RootState } from 'src/redux/store';
+import type { CompensationRevision } from 'src/redux/hr/compensation-revision-api';
 import type { PayrollProfileDetails } from 'src/redux/hr/employee-payroll-profile-api';
 
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { fDate } from 'src/utils/format-time';
+import { toDateOnly } from 'src/utils/date-only';
 import { formatCurrency } from 'src/utils/cureencyFormater';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { RouterLink } from 'src/routes/components/router-link';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
-import { toDateOnly, formatDateOnly } from 'src/utils/date-only';
 import { useGetBankDetailsQuery } from 'src/redux/hr/employeeApi';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { useGetSalaryTemplateQuery } from 'src/redux/hr/salary-template-api';
 import { hrLeavePolicyPermissions } from 'src/constants/hr-policy-permissions';
 import { useGetPolicyAssignmentPreviewQuery } from 'src/redux/hr/hr-policy-api';
-import { Box, Link, Alert, Stack, Button, Divider, Skeleton, Typography } from '@mui/material';
+import { Box, Link, Alert, Stack, Button, Skeleton, Typography } from '@mui/material';
 import {
   useGetCompensationRevisionsQuery,
   useGetEffectiveCompensationRevisionQuery,
@@ -29,13 +30,12 @@ import { EmployeeEsiDetails } from '../payroll/setting/employee-esi-details';
 import { PayrollProfilePolicyEditor } from './payroll-profile-policy-editor';
 import { PayrollProfileDetailsEditor } from './payroll-profile-details-editor';
 import { useSalaryEditorPrefetch } from '../payroll/structure/use-salary-editor-prefetch';
+import { DetailRows, SalarySkeleton, DetailRowsSkeleton } from './payroll-profile-details';
 import {
-  DetailRows,
-  SalarySummary,
-  SalarySkeleton,
-  SalaryBreakdown,
-  DetailRowsSkeleton,
-} from './payroll-profile-details';
+  EffectiveSalary,
+  AssignedPolicies,
+  payrollProfileInitialValues,
+} from './payroll-profile-sections';
 
 export function PayrollProfileWorkspace({
   employeeId,
@@ -55,7 +55,6 @@ export function PayrollProfileWorkspace({
   onStatutoryStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
 }) {
   const permissions = useSelector((state: RootState) => state.auth.permissions);
-  const prefetchSalaryEditor = useSalaryEditorPrefetch(employeeId);
   const academicYear = useSelector((state: RootState) => state.globalState.currentYear);
   const academicYearId = academicYear?.id;
   const can = (permission: string) => hasGrantedPermission(permissions, permission);
@@ -82,40 +81,13 @@ export function PayrollProfileWorkspace({
     { employeeId, month },
     { ...queryOptions, skip: !employeeId || !canReadSalary }
   );
-  const revisions = useGetCompensationRevisionsQuery(employeeId, {
-    ...queryOptions,
-    skip: !employeeId || !canReadSalary,
-  });
   const policies = useGetPolicyAssignmentPreviewQuery(
     { employeeId, academicYearId, date: resolvedPolicyDate },
     { ...queryOptions, skip: !employeeId || !academicYearId || !canReadPolicies }
   );
-  const templateId = salary.data?.sourceSalaryTemplateId || '';
-  const template = useGetSalaryTemplateQuery(templateId, {
-    skip: !templateId || !can(hrPermissions.payroll.settings.salaryTemplateActions.view),
-  });
-  const scheduled = (revisions.data?.items || [])
-    .filter((item) => item.isScheduled && item.status !== 'SUPERSEDED')
-    .sort((a, b) => a.effectiveMonth.localeCompare(b.effectiveMonth));
   const bank = details.data?.bankDetails;
   const identifiers = details.data?.salaryDetails;
-  const initialDetails: PayrollProfileDetails = {
-    bankDetails: {
-      bankName: bank?.bankName || '',
-      branchName: bank?.branchName || '',
-      accountHolderName: bank?.accountHolderName || '',
-      accountNumber: bank?.accountNumber || '',
-      ifscCode: bank?.ifscCode || '',
-    },
-    statutoryIdentifiers: {
-      epfNumber: identifiers?.epfNumber || '',
-      uanNumber: identifiers?.uanNumber || '',
-    },
-    attendanceIntegration: {
-      punchId: identifiers?.punchId || '',
-      totalWorkingHourPerMonth: identifiers?.totalWorkingHourPerMonth ?? null,
-    },
-  };
+  const initialDetails = payrollProfileInitialValues(bank, identifiers);
   const effective = policies.currentData;
   if (!employeeId)
     return (
@@ -131,113 +103,15 @@ export function PayrollProfileWorkspace({
         '@media (prefers-reduced-motion: reduce)': { '& .MuiSkeleton-root': { animation: 'none' } },
       }}
     >
-      <FormSectionCard
-        icon="mdi:cash-multiple"
-        title="Salary"
-        action={
-          canManageSalary &&
-          !salary.isError &&
-          !salary.isLoading && (
-            <Button
-              component={RouterLink}
-              href={staffSalaryEditorHref(employeeId, origin)}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Opens salary setup in a new tab. Unsaved payroll changes stay in this tab."
-              onMouseEnter={actionsDisabled ? undefined : prefetchSalaryEditor}
-              onFocus={actionsDisabled ? undefined : prefetchSalaryEditor}
-              size="small"
-              variant="outlined"
-              disabled={actionsDisabled}
-            >
-              {salary.data ? 'Change salary' : 'Set up salary'}
-            </Button>
-          )
-        }
-      >
-        {origin === 'staff-edit' && (
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-            Salary setup opens in a new tab. Keep this tab open to preserve unsaved payroll changes,
-            then use Save &amp; Next when you return.
-          </Typography>
-        )}
-        {!canReadSalary ? (
-          <Typography variant="body2" color="text.secondary">
-            You do not have permission to view salary.
-          </Typography>
-        ) : salary.isLoading ? (
-          <SalarySkeleton />
-        ) : salary.isError ? (
-          <Alert
-            severity="error"
-            action={
-              <Button size="small" onClick={() => salary.refetch()}>
-                Retry
-              </Button>
-            }
-          >
-            Unable to load salary.
-          </Alert>
-        ) : salary.data ? (
-          <>
-            <SalarySummary revision={salary.data} />
-            <DetailRows
-              rows={[
-                ['Effective from', fDate(salary.data.effectiveMonth, 'MMM YYYY')],
-                [
-                  'Salary template',
-                  templateId
-                    ? `${template.data?.name || 'Assigned template'}${salary.data.sourceSalaryTemplateVersion ? ` · Version ${salary.data.sourceSalaryTemplateVersion}` : ''}`
-                    : 'No template reference',
-                ],
-              ]}
-            />
-            <Typography variant="caption" color="text.secondary">
-              Payroll uses current registration, rules, attendance and adjustments. This saved net
-              estimate excludes monthly attendance effects and one-time adjustments.
-            </Typography>
-            <Divider />
-            <SalaryBreakdown revision={salary.data} />
-          </>
-        ) : (
-          <Typography variant="body2" color="text.secondary">
-            No salary is effective for {fDate(`${month}-01`, 'MMM YYYY')}. Set up salary before
-            processing payroll.
-          </Typography>
-        )}
-        {canReadSalary &&
-          (revisions.isLoading ? (
-            <Skeleton aria-label="Loading scheduled salary changes" width="45%" />
-          ) : revisions.isError ? (
-            <Alert
-              severity="warning"
-              action={
-                <Button size="small" onClick={() => revisions.refetch()}>
-                  Retry
-                </Button>
-              }
-            >
-              Scheduled salary changes could not be loaded.
-            </Alert>
-          ) : (
-            scheduled.length > 0 && (
-              <Box>
-                <Typography variant="subtitle2">Scheduled changes</Typography>
-                <DetailRows
-                  rows={scheduled.map((revision) => [
-                    `From ${fDate(revision.effectiveMonth, 'MMM YYYY')}`,
-                    `Gross ${formatCurrency(revision.grossSalary)} · Estimated net ${formatCurrency(revision.netSalary)}`,
-                  ])}
-                />
-              </Box>
-            )
-          ))}
-        {can(`${hrPermissions.payroll.runPayroll}.View`) && (
-          <Link href={hrPaths.payroll.runPayroll} variant="body2">
-            One-time adjustments are managed in monthly payroll
-          </Link>
-        )}
-      </FormSectionCard>
+      <StaffSalary
+        employeeId={employeeId}
+        origin={origin}
+        salary={salary}
+        month={month}
+        canManageSalary={canManageSalary}
+        canReadSalary={canReadSalary}
+        actionsDisabled={actionsDisabled}
+      />
       {(canReadSalary || can(hrPermissions.payroll.settings.statutorySchemes)) && (
         <FormSectionCard
           icon="mdi:shield-check-outline"
@@ -293,40 +167,7 @@ export function PayrollProfileWorkspace({
             Unable to resolve policies. Retry to see the applicable assignment.
           </Alert>
         ) : effective ? (
-          <>
-            <Typography variant="body2">
-              {effective.policySource === 'employee'
-                ? 'Employee-specific assignment'
-                : 'Organization policies'}
-              {effective.matchedTargetDisplayName ? ` · ${effective.matchedTargetDisplayName}` : ''}
-            </Typography>
-            <DetailRows
-              rows={[
-                ['Resolved for', formatDateOnly(effective.date, 'DD MMM YYYY')],
-                ...(effective.assignment?.effectiveFrom
-                  ? [
-                      [
-                        'Assignment effective from',
-                        formatDateOnly(effective.assignment.effectiveFrom, 'DD MMM YYYY'),
-                      ] satisfies [string, string],
-                    ]
-                  : []),
-                ['Payroll policy', effective.payrollPolicy?.name || 'Not assigned'],
-                ['Attendance policy', effective.attendancePolicy?.name || 'Not assigned'],
-                [
-                  'Leave policy',
-                  effective.leavePolicy?.policyTitle ||
-                    effective.leavePolicy?.name ||
-                    'Not assigned',
-                ],
-                ['Payroll calendar', effective.payrollWorkCalendarPolicy?.name || 'Not assigned'],
-                [
-                  'Attendance calendar',
-                  effective.attendanceWorkCalendarPolicy?.name || 'Not assigned',
-                ],
-              ]}
-            />
-          </>
+          <AssignedPolicies effective={effective} />
         ) : (
           <Typography variant="body2">No applicable policies found.</Typography>
         )}
@@ -410,5 +251,135 @@ export function PayrollProfileWorkspace({
         />
       )}
     </Stack>
+  );
+}
+
+function StaffSalary({
+  employeeId,
+  month,
+  origin,
+  salary,
+  canManageSalary,
+  canReadSalary,
+  actionsDisabled,
+}: {
+  employeeId: string;
+  month: string;
+  origin: 'staff-profile' | 'staff-edit';
+  salary: {
+    data?: CompensationRevision | null;
+    isLoading: boolean;
+    isError: boolean;
+    refetch: () => unknown;
+  };
+  canManageSalary: boolean;
+  canReadSalary: boolean;
+  actionsDisabled: boolean;
+}) {
+  const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const can = (permission: string) => hasGrantedPermission(permissions, permission);
+  const prefetchSalaryEditor = useSalaryEditorPrefetch(employeeId);
+  const revisions = useGetCompensationRevisionsQuery(employeeId, {
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
+    skip: !employeeId || !canReadSalary,
+  });
+  const templateId = salary.data?.sourceSalaryTemplateId || '';
+  const template = useGetSalaryTemplateQuery(templateId, {
+    skip: !templateId || !can(hrPermissions.payroll.settings.salaryTemplateActions.view),
+  });
+  const scheduled = (revisions.data?.items || [])
+    .filter((item) => item.isScheduled && item.status !== 'SUPERSEDED')
+    .sort((a, b) => a.effectiveMonth.localeCompare(b.effectiveMonth));
+
+  return (
+    <FormSectionCard
+      icon="mdi:cash-multiple"
+      title="Salary"
+      action={
+        canManageSalary &&
+        !salary.isError &&
+        !salary.isLoading && (
+          <Button
+            component={RouterLink}
+            href={staffSalaryEditorHref(employeeId, origin)}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Opens salary setup in a new tab. Unsaved payroll changes stay in this tab."
+            onMouseEnter={actionsDisabled ? undefined : prefetchSalaryEditor}
+            onFocus={actionsDisabled ? undefined : prefetchSalaryEditor}
+            size="small"
+            variant="outlined"
+            disabled={actionsDisabled}
+          >
+            {salary.data ? 'Change salary' : 'Set up salary'}
+          </Button>
+        )
+      }
+    >
+      {origin === 'staff-edit' && (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+          Salary setup opens in a new tab. Keep this tab open to preserve unsaved payroll changes,
+          then use Save &amp; Next when you return.
+        </Typography>
+      )}
+      {!canReadSalary ? (
+        <Typography variant="body2" color="text.secondary">
+          You do not have permission to view salary.
+        </Typography>
+      ) : salary.isLoading ? (
+        <SalarySkeleton />
+      ) : salary.isError ? (
+        <Alert
+          severity="error"
+          action={
+            <Button size="small" onClick={() => salary.refetch()}>
+              Retry
+            </Button>
+          }
+        >
+          Unable to load salary.
+        </Alert>
+      ) : salary.data ? (
+        <EffectiveSalary revision={salary.data} templateName={template.data?.name} />
+      ) : (
+        <Typography variant="body2" color="text.secondary">
+          No salary is effective for {fDate(`${month}-01`, 'MMM YYYY')}. Set up salary before
+          processing payroll.
+        </Typography>
+      )}
+      {canReadSalary &&
+        (revisions.isLoading ? (
+          <Skeleton aria-label="Loading scheduled salary changes" width="45%" />
+        ) : revisions.isError ? (
+          <Alert
+            severity="warning"
+            action={
+              <Button size="small" onClick={() => revisions.refetch()}>
+                Retry
+              </Button>
+            }
+          >
+            Scheduled salary changes could not be loaded.
+          </Alert>
+        ) : (
+          scheduled.length > 0 && (
+            <Box>
+              <Typography variant="subtitle2">Scheduled changes</Typography>
+              <DetailRows
+                rows={scheduled.map((revision) => [
+                  `From ${fDate(revision.effectiveMonth, 'MMM YYYY')}`,
+                  `Gross ${formatCurrency(revision.grossSalary)} · Estimated net ${formatCurrency(revision.netSalary)}`,
+                ])}
+              />
+            </Box>
+          )
+        ))}
+      {can(`${hrPermissions.payroll.runPayroll}.View`) && (
+        <Link href={hrPaths.payroll.runPayroll} variant="body2">
+          One-time adjustments are managed in monthly payroll
+        </Link>
+      )}
+    </FormSectionCard>
   );
 }

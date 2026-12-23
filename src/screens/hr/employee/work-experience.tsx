@@ -1,8 +1,10 @@
+import type { FormikProps } from 'formik';
+
 import dayjs from 'dayjs';
 import { useState } from 'react';
-import { setNestedObjectValues } from 'formik';
 import { DatePicker } from '@mui/x-date-pickers';
 import { useBoolean } from 'src/hooks/use-boolean';
+import { getIn, setNestedObjectValues } from 'formik';
 import { Add, RemoveCircle } from '@mui/icons-material';
 import { EmptyContent } from 'src/components/empty-content';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
@@ -16,12 +18,17 @@ import { focusFirstFormikError } from 'src/components/custom-stepper/formik-vali
 import { CardActions } from './employee-form-fields/InformationFields';
 import { indiaToday } from '../hr-dashboard/operational-dashboard-state';
 
+import type { EmployeeFormValues } from './employee-form-initial-values';
+
 const locationTextFieldProps = {
   FormHelperTextProps: { sx: { margin: 0, position: 'static', whiteSpace: 'normal' } },
   InputLabelProps: { sx: { lineHeight: '1.2em' } },
 };
 
-const WorkExperiences = (props: any) => {
+const WorkExperiences = (props: {
+  formik: FormikProps<EmployeeFormValues>;
+  isMainForm?: boolean;
+}) => {
   const deleteExperienceDialog = useBoolean();
   const [selectedExperience, setSelectedExperience] = useState<number | null>();
   const { formik, isMainForm } = props;
@@ -29,9 +36,11 @@ const WorkExperiences = (props: any) => {
   const isEditable = useBoolean(isMainForm);
   const today = dayjs(indiaToday());
   const fieldFeedback = (index: number, name: string) => {
-    const message = formik.errors.experiences?.[index]?.[name];
+    const message = getIn(formik.errors, ['experiences', String(index), name]);
     const helperText =
-      formik.touched.experiences?.[index]?.[name] && typeof message === 'string' ? message : undefined;
+      getIn(formik.touched, ['experiences', String(index), name]) && typeof message === 'string'
+        ? message
+        : undefined;
     return { error: Boolean(helperText), helperText };
   };
 
@@ -42,7 +51,8 @@ const WorkExperiences = (props: any) => {
       focusFirstFormikError(validation);
       return false;
     }
-    if ((await formik.submitForm()) === false) return false;
+    const submitted: unknown = await formik.submitForm();
+    if (submitted === false) return false;
     return undefined;
   };
   const handleCancel = () => {
@@ -92,7 +102,7 @@ const WorkExperiences = (props: any) => {
 
       <Box display="flex" flexDirection="column" gap={1} mt={2} width="100%">
         {values.experiences.length === 0 && <EmptyContent title="No work experience added yet." />}
-        {values.experiences.map((experience: any, index: number) => (
+        {values.experiences.map((experience, index) => (
           <Paper
             key={index}
             elevation={3}
@@ -135,15 +145,12 @@ const WorkExperiences = (props: any) => {
             >
               {experience.originalAddress && (
                 <Alert severity="info" sx={{ gridColumn: '1 / -1', overflowWrap: 'anywhere' }}>
-                  Check the city, state and country before saving. The original address was {experience.originalAddress}
+                  Check the city, state and country before saving. The original address was{' '}
+                  {experience.originalAddress}
                 </Alert>
               )}
               <Box sx={{ width: '100%' }}>
-                <ShakingTextField
-                  error={
-                    formik?.touched?.experiences?.[index]?.mediumStageName && formik?.errors?.experiences?.[index]?.mediumStageName
-                  }
-                >
+                <ShakingTextField error={fieldFeedback(index, 'mediumStageName').error}>
                   <TextField
                     fullWidth
                     size="small"
@@ -159,14 +166,7 @@ const WorkExperiences = (props: any) => {
                       );
                       formik.handleBlur(e);
                     }}
-                    error={
-                      formik?.touched?.experiences?.[index]?.mediumStageName &&
-                      formik?.errors?.experiences?.[index]?.mediumStageName
-                    }
-                    helperText={
-                      formik?.touched?.experiences?.[index]?.mediumStageName &&
-                      formik?.errors?.experiences?.[index]?.mediumStageName
-                    }
+                    {...fieldFeedback(index, 'mediumStageName')}
                     FormHelperTextProps={{
                       sx: {
                         margin: 0,
@@ -180,12 +180,7 @@ const WorkExperiences = (props: any) => {
                 </ShakingTextField>
               </Box>
               <Box sx={{ width: '100%' }}>
-                <ShakingTextField
-                  error={
-                    formik?.touched?.experiences?.[index]?.designation &&
-                    formik?.errors?.experiences?.[index]?.designation
-                  }
-                >
+                <ShakingTextField error={fieldFeedback(index, 'designation').error}>
                   <TextField
                     fullWidth
                     size="small"
@@ -202,14 +197,7 @@ const WorkExperiences = (props: any) => {
                       );
                       formik.handleBlur(e);
                     }}
-                    error={
-                      formik?.touched?.experiences?.[index]?.designation &&
-                      formik?.errors?.experiences?.[index]?.designation
-                    }
-                    helperText={
-                      formik?.touched?.experiences?.[index]?.designation &&
-                      formik?.errors?.experiences?.[index]?.designation
-                    }
+                    {...fieldFeedback(index, 'designation')}
                     FormHelperTextProps={{
                       sx: {
                         margin: 0,
@@ -273,7 +261,7 @@ const WorkExperiences = (props: any) => {
                     setFieldValue(`experiences.${index}.city`, { name: '' });
                   }}
                   disabled={formik.isSubmitting || !isEditable.value || !experience.country}
-                  countryValue={experience.country}
+                  countryValue={experience.country ?? undefined}
                   {...fieldFeedback(index, 'state')}
                   textFieldProps={{
                     ...locationTextFieldProps,
@@ -289,23 +277,18 @@ const WorkExperiences = (props: any) => {
                     setFieldValue(`experiences.${index}.city`, value);
                   }}
                   disabled={formik.isSubmitting || !isEditable.value || !experience.state?.isoCode}
-                  stateValue={experience.state}
+                  stateValue={experience.state ?? undefined}
                   {...fieldFeedback(index, 'city')}
                   textFieldProps={{
                     ...locationTextFieldProps,
                     label: 'City',
                     name: `experiences.${index}.city`,
                   }}
-                  countryValue={experience.country}
+                  countryValue={experience.country ?? undefined}
                 />
               </Box>
               <Box sx={{ width: '100%' }}>
-                <ShakingTextField
-                  error={
-                    formik?.touched?.experiences?.[index]?.startDate &&
-                    formik?.errors?.experiences?.[index]?.startDate
-                  }
-                >
+                <ShakingTextField error={fieldFeedback(index, 'startDate').error}>
                   <DatePicker
                     label="Start Date"
                     name={`experiences.${index}.startDate`}
@@ -321,15 +304,7 @@ const WorkExperiences = (props: any) => {
                         required: true,
                         size: 'small',
                         fullWidth: true,
-                        error:
-                          !!(
-                            formik?.touched?.experiences?.[index]?.startDate &&
-                            formik?.errors?.experiences?.[index]?.startDate
-                          ) || false,
-                        helperText:
-                          (formik?.touched?.experiences?.[index]?.startDate &&
-                            formik?.errors?.experiences?.[index]?.startDate) ||
-                          '',
+                        ...fieldFeedback(index, 'startDate'),
                         FormHelperTextProps: {
                           sx: {
                             margin: 0,
@@ -344,12 +319,7 @@ const WorkExperiences = (props: any) => {
                 </ShakingTextField>
               </Box>
               <Box sx={{ width: '100%' }}>
-                <ShakingTextField
-                  error={
-                    formik?.touched?.experiences?.[index]?.endDate &&
-                    formik?.errors?.experiences?.[index]?.endDate
-                  }
-                >
+                <ShakingTextField error={fieldFeedback(index, 'endDate').error}>
                   <DatePicker
                     label="End Date"
                     minDate={experience.startDate?.isValid() ? experience.startDate : undefined}
@@ -365,15 +335,7 @@ const WorkExperiences = (props: any) => {
                       textField: {
                         size: 'small',
                         fullWidth: true,
-                        error:
-                          !!(
-                            formik?.touched?.experiences?.[index]?.endDate &&
-                            formik?.errors?.experiences?.[index]?.endDate
-                          ) || false,
-                        helperText:
-                          (formik?.touched?.experiences?.[index]?.endDate &&
-                            formik?.errors?.experiences?.[index]?.endDate) ||
-                          '',
+                        ...fieldFeedback(index, 'endDate'),
                         FormHelperTextProps: {
                           sx: {
                             margin: 0,
@@ -419,7 +381,7 @@ const WorkExperiences = (props: any) => {
               deleteExperienceDialog.onFalse();
               setFieldValue(
                 'experiences',
-                values.experiences.filter((_e: any, i: number) => i !== selectedExperience)
+                values.experiences.filter((_e, i) => i !== selectedExperience)
               );
             }}
           >

@@ -49,7 +49,7 @@ export function createICardStaffColumns({
       sticky: true,
       isFilter: false,
       align: 'center' as const,
-      render: (_: unknown, row: any) => (
+      render: (_: unknown, row) => (
         <Checkbox
           size="small"
           inputProps={{ 'aria-label': `Select ${(row as EmployeeICardRow).fullName || 'staff'}` }}
@@ -67,7 +67,7 @@ export function createICardStaffColumns({
       align: 'left' as const,
       isFilter: true,
       filterType: 'string',
-      render: (_: unknown, row: any) => (
+      render: (_: unknown, row) => (
         <Box>
           <Typography variant="body2">
             {(row as EmployeeICardRow).fullName || 'Unnamed staff'}
@@ -96,7 +96,7 @@ export function createICardStaffColumns({
       isSort: true,
       isFilter: true,
       filterType: 'string',
-      render: (_: unknown, row: any) => (
+      render: (_: unknown, row) => (
         <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
           {!(row as EmployeeICardRow).thumbnailPicture && (
             <Label color="warning" variant="soft">

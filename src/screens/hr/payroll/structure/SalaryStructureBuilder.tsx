@@ -24,6 +24,69 @@ import { SalaryEditorFailure, SalaryEditorSkeleton } from './salary-editor-feedb
 import { useSalaryEditorDraft, type SalaryStructureProps } from './use-salary-editor-draft';
 
 export type { OnboardingSalaryIssue } from './salary-editor-readiness';
+function ActivationNotice({ commands }: { commands: ReturnType<typeof useSalaryEditorCommands> }) {
+  const {
+    readiness,
+    readinessError,
+    checkingActivation,
+    activating,
+    activationReady,
+    activationState,
+    refetchReadiness,
+    activate,
+    busy,
+  } = commands;
+  return (
+    <Alert
+      severity={
+        readinessError
+          ? 'error'
+          : activating || checkingActivation
+            ? 'info'
+            : activationReady
+              ? 'success'
+              : 'warning'
+      }
+      action={
+        !busy && !checkingActivation && !activationReady ? (
+          <Button size="small" onClick={() => refetchReadiness()}>
+            Recheck requirements
+          </Button>
+        ) : (
+          <Button
+            color="success"
+            variant="contained"
+            onClick={activate}
+            disabled={busy || !activationReady}
+            loading={activating || activationState.isLoading}
+            size="small"
+          >
+            Activate staff
+          </Button>
+        )
+      }
+    >
+      {activating
+        ? 'Activating staff…'
+        : checkingActivation
+          ? 'Checking activation requirements…'
+          : readinessError
+            ? 'Unable to verify activation requirements. Recheck before activating staff.'
+            : readiness?.canActivate
+              ? 'Salary is ready. Activate the staff when the remaining onboarding checks are complete.'
+              : 'Staff remains inactive until the activation requirements are met.'}
+      {!readinessError &&
+        !checkingActivation &&
+        !readiness?.canActivate &&
+        readiness?.blockerCodes.map((code) => (
+          <Typography key={code} variant="body2">
+            {activationBlockerMessage(code)}
+          </Typography>
+        ))}
+    </Alert>
+  );
+}
+
 export function SalaryStructureBuilder(props: SalaryStructureProps) {
   const {
     formik,
@@ -141,8 +204,6 @@ export function SalaryStructureBuilder(props: SalaryStructureProps) {
     activating,
     historyReloadError,
     busy,
-    checkingActivation,
-    activationReady,
     historyUnavailable,
     refreshSetup,
     reloadSalaryHistory,
@@ -152,7 +213,6 @@ export function SalaryStructureBuilder(props: SalaryStructureProps) {
     canPreview,
     calculateSalary,
     save,
-    activate,
     onboardingSalary,
   } = commands;
   if (
@@ -376,53 +436,7 @@ export function SalaryStructureBuilder(props: SalaryStructureProps) {
         !employeeIsActive &&
         !activationCompleted &&
         (readiness?.canActivate || savedReceipt || readinessError) ? (
-          <Alert
-            severity={
-              readinessError
-                ? 'error'
-                : activating || checkingActivation
-                  ? 'info'
-                  : activationReady
-                    ? 'success'
-                    : 'warning'
-            }
-            action={
-              !busy && !checkingActivation && !activationReady ? (
-                <Button size="small" onClick={() => refetchReadiness()}>
-                  Recheck requirements
-                </Button>
-              ) : (
-                <Button
-                  color="success"
-                  variant="contained"
-                  onClick={activate}
-                  disabled={busy || !activationReady}
-                  loading={activating || activationState.isLoading}
-                  size="small"
-                >
-                  Activate staff
-                </Button>
-              )
-            }
-          >
-            {activating
-              ? 'Activating staff…'
-              : checkingActivation
-                ? 'Checking activation requirements…'
-                : readinessError
-                  ? 'Unable to verify activation requirements. Recheck before activating staff.'
-                  : readiness?.canActivate
-                    ? 'Salary is ready. Activate the staff when the remaining onboarding checks are complete.'
-                    : 'Staff remains inactive until the activation requirements are met.'}
-            {!readinessError &&
-              !checkingActivation &&
-              !readiness?.canActivate &&
-              readiness?.blockerCodes.map((code) => (
-                <Typography key={code} variant="body2">
-                  {activationBlockerMessage(code)}
-                </Typography>
-              ))}
-          </Alert>
+          <ActivationNotice commands={commands} />
         ) : null}
 
         {historyUnavailable ? (

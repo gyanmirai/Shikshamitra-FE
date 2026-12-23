@@ -1,4 +1,3 @@
-import { LoadingButton } from '@mui/lab';
 import { Add } from '@mui/icons-material';
 import { useState, useEffect } from 'react';
 import { Box, Button } from '@mui/material';
@@ -104,7 +103,7 @@ const ProfessionalTax = () => {
         title="Delete"
         content="Are you sure you want to delete?"
         action={
-          <LoadingButton
+          <Button
             size="small"
             variant="contained"
             loading={isPFDeleteLoading}
@@ -116,7 +115,7 @@ const ProfessionalTax = () => {
             }}
           >
             Delete
-          </LoadingButton>
+          </Button>
         }
       />
       <CustomizableTable

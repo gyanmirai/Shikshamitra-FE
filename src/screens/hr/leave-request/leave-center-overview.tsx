@@ -30,18 +30,19 @@ type LeaveCenterOverviewPanelProps = {
   onRetry?: () => void;
 };
 
+function balanceStatus(row: LeaveBucketBreakdown) {
+  if (row.isUnlimited) return { label: 'No limit', color: 'info' } as const;
+  if (row.remaining < 0) return { label: 'Overdrawn', color: 'error' } as const;
+  if (row.remaining === 0) return { label: 'No days left', color: 'warning' } as const;
+  return { label: 'Available', color: 'success' } as const;
+}
+
 function LeaveTypeBalanceCard({ row }: { row: LeaveBucketBreakdown }) {
   const detailsId = useId();
   const isOverdrawn = !row.isUnlimited && row.remaining < 0;
   const usagePercent =
     row.total > 0 ? Math.max(0, Math.min(100, Math.round((row.used / row.total) * 100))) : null;
-  const status = row.isUnlimited
-    ? 'No limit'
-    : isOverdrawn
-      ? 'Overdrawn'
-      : row.remaining === 0
-        ? 'No days left'
-        : 'Available';
+  const status = balanceStatus(row);
 
   return (
     <Card
@@ -66,19 +67,8 @@ function LeaveTypeBalanceCard({ row }: { row: LeaveBucketBreakdown }) {
             : 'Your leave allocation for the current academic year, including available, used, and pending days.'
         }
         action={
-          <Label
-            color={
-              isOverdrawn
-                ? 'error'
-                : row.isUnlimited
-                  ? 'info'
-                  : row.remaining === 0
-                    ? 'warning'
-                    : 'success'
-            }
-            variant="soft"
-          >
-            {status}
+          <Label color={status.color} variant="soft">
+            {status.label}
           </Label>
         }
       />

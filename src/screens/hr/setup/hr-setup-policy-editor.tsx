@@ -11,13 +11,39 @@ import { AttendancePolicyDrawer } from 'src/screens/hr/policies/components/Atten
 
 import { useHrSetupEditorState, HrSetupNavigationContext } from './hr-setup-editor-context';
 
+function policyEditorState(task: string, ctx: ReturnType<typeof useHRPolicyWorkspace>) {
+  if (task === 'calendar')
+    return {
+      kind: 'calendar' as const,
+      rows: ctx.calendars,
+      form: ctx.calendarForm,
+      loading: ctx.calendarsLoading,
+      error: ctx.calendarsError,
+      save: ctx.saveCalendar,
+    };
+  if (task === 'payroll-policy')
+    return {
+      kind: 'payroll' as const,
+      rows: ctx.payroll,
+      form: ctx.payrollForm,
+      loading: ctx.payrollLoading,
+      error: ctx.payrollError,
+      save: ctx.savePayroll,
+    };
+  return {
+    kind: 'attendance' as const,
+    rows: ctx.attendance,
+    form: ctx.attendanceForm,
+    loading: ctx.attendanceLoading,
+    error: ctx.attendanceError,
+    save: ctx.saveAttendance,
+  };
+}
+
 export function HrSetupPolicyEditor({ task, onSaved }: { task: string; onSaved: () => void }) {
   const navigate = useContext(HrSetupNavigationContext);
   const ctx = useHRPolicyWorkspace({ tabs: [], embedded: true });
-  const kind =
-    task === 'calendar' ? 'calendar' : task === 'payroll-policy' ? 'payroll' : 'attendance';
-  const rows =
-    kind === 'calendar' ? ctx.calendars : kind === 'payroll' ? ctx.payroll : ctx.attendance;
+  const { kind, rows, form, loading, error, save } = policyEditorState(task, ctx);
   const [selected, setSelected] = useState(ctx.canCreatePolicy ? 'new' : '');
   const [generation, setGeneration] = useState(0);
   const opening = useRef('');
@@ -26,25 +52,7 @@ export function HrSetupPolicyEditor({ task, onSaved }: { task: string; onSaved: 
   const wasOpen = useRef(false);
   const savedRef = useRef(onSaved);
   savedRef.current = onSaved;
-  const snapshot = JSON.stringify(
-    kind === 'calendar'
-      ? ctx.calendarForm
-      : kind === 'payroll'
-        ? ctx.payrollForm
-        : ctx.attendanceForm
-  );
-  const loading =
-    kind === 'calendar'
-      ? ctx.calendarsLoading
-      : kind === 'payroll'
-        ? ctx.payrollLoading
-        : ctx.attendanceLoading;
-  const error =
-    kind === 'calendar'
-      ? ctx.calendarsError
-      : kind === 'payroll'
-        ? ctx.payrollError
-        : ctx.attendanceError;
+  const snapshot = JSON.stringify(form);
   useEffect(() => {
     if (loading || error || !selected || opening.current === `${task}:${selected}:${generation}`)
       return;
@@ -73,13 +81,7 @@ export function HrSetupPolicyEditor({ task, onSaved }: { task: string; onSaved: 
       ctx.drawer && baselineDrawer.current === ctx.drawer && snapshot !== baseline.current
     ),
     busy: ctx.isPolicyOperationActive,
-    save: ctx.drawer
-      ? kind === 'calendar'
-        ? ctx.saveCalendar
-        : kind === 'payroll'
-          ? ctx.savePayroll
-          : ctx.saveAttendance
-      : null,
+    save: ctx.drawer ? save : null,
     disabled: selected === 'new' ? !ctx.canCreatePolicy : !ctx.canEditPolicy,
   });
   if (error)

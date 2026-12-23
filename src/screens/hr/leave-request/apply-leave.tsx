@@ -2,7 +2,6 @@
 
 import type { RootState } from 'src/redux/store';
 
-import { LoadingButton } from '@mui/lab';
 import { createPortal } from 'react-dom';
 import { Add } from '@mui/icons-material';
 import { GlobalIcons } from 'src/utils/icons';
@@ -13,6 +12,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
 import React, { useMemo, useState, useEffect } from 'react';
+import { LoadingButton } from 'src/components/loading-button';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { Box, Card, Alert, Stack, Button } from '@mui/material';
 import CustomizableTable from 'src/components/customizabaleTable';
@@ -31,7 +31,6 @@ import {
   useLazyGetMyLeaveRequestsQuery,
   useCancelMyLeaveRequestMutation,
 } from 'src/redux/hr/leaveApi';
-import type { LeaveRequestItem, LeaveSelection } from './leave-request-row';
 
 import AddLeaveRequest from './leave-request-form';
 import { getLeaveStatusFilterValue } from './leave-status.utils';
@@ -42,6 +41,8 @@ import {
   selfLeaveAccessMessage,
   formatLeaveCalendarDateForDisplay,
 } from './leave-request.utils';
+
+import type { LeaveSelection, LeaveRequestItem } from './leave-request-row';
 
 const MY_LEAVE_PATH = '/dashboard/my-leave';
 const LEAVE_REQUESTS_LOAD_ERROR_MESSAGE = 'Unable to load leave requests. Please try again.';
@@ -305,24 +306,7 @@ const ApplyLeave = ({
         </>
       ) : (
         <>
-          {showBreadcrumbs && (
-            <CustomBreadcrumbs
-              heading={isSelfMode ? 'My Leave' : 'Apply Leave'}
-              links={
-                isSelfMode
-                  ? [{ name: 'Dashboard', href: '/dashboard/' }, { name: 'My Leave' }]
-                  : [
-                      { name: 'Leave Center', href: hrPaths.leaveManagement.leaveCenter },
-                      { name: 'Apply Leave' },
-                    ]
-              }
-              description={
-                isSelfMode
-                  ? 'Apply for leave, track your requests, and manage your submissions.'
-                  : 'Create new leave requests and manage existing ones.'
-              }
-            />
-          )}
+          {showBreadcrumbs && <LeaveRequestBreadcrumbs isSelfMode={isSelfMode} />}
           {selfLeaveAccessError ? (
             <Card sx={{ p: 2 }}>
               <Alert severity="warning">{selfLeaveAccessError}</Alert>
@@ -478,3 +462,24 @@ const ApplyLeave = ({
 };
 
 export default ApplyLeave;
+
+function LeaveRequestBreadcrumbs({ isSelfMode }: { isSelfMode: boolean }) {
+  return (
+    <CustomBreadcrumbs
+      heading={isSelfMode ? 'My Leave' : 'Apply Leave'}
+      links={
+        isSelfMode
+          ? [{ name: 'Dashboard', href: '/dashboard/' }, { name: 'My Leave' }]
+          : [
+              { name: 'Leave Center', href: hrPaths.leaveManagement.leaveCenter },
+              { name: 'Apply Leave' },
+            ]
+      }
+      description={
+        isSelfMode
+          ? 'Apply for leave, track your requests, and manage your submissions.'
+          : 'Create new leave requests and manage existing ones.'
+      }
+    />
+  );
+}

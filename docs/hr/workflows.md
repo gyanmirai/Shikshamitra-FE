@@ -3,7 +3,7 @@ module: hr
 domain: workflows
 content_type: Reference
 status: canonical
-updated_on: 2026-12-22
+updated_on: 2026-12-23
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -24,6 +24,9 @@ Use one spacing unit between the filter card and table, including any reserved r
 The [Staff Directory](../../src/screens/hr/employee/employee.tsx) offers Add staff to authorized users on first use.
 On phones and tablets, use the step selector above the staff form to return to a completed step.
 In a staff profile, Calendar shows the school events and holidays visible to the signed-in viewer under their own calendar permissions.
+The Communication and Library tabs explain that individual history is unavailable in the profile.
+Authorized users can open school announcements and the library member directory from these tabs.
+Those destinations follow the signed-in user's access and do not automatically select a staff record.
 Without an academic year, the calendar prompts the viewer to select one before loading events.
 Opening an event or holiday type filter loads its full list, including later pages.
 If a page fails, reopen that filter to retry.
@@ -1096,7 +1099,7 @@ The HR audit intentionally retains these exceptions:
 
 | Surface | Reason |
 | --- | --- |
-| `hrNotification/Components/*`, `employee/EmployeeLibrary.tsx`, `events-holidays/request.tsx` | Prominent disclosures that integrations are unavailable or records are demonstrations, rather than routine guidance |
+| `hrNotification/Components/*`, `events-holidays/request.tsx` | Prominent disclosures that integrations are unavailable or records are demonstrations, rather than routine guidance |
 | `employee/employee-dashboard.tsx` data notice; `hr-dashboard/components/OperationalDashboardSecondary.tsx`; report designer server warnings | Data completeness/unavailability or server warning disclosures retain their existing emphasis and alert announcements |
 | ESIC settings draft impact and staff-review summaries | Existing neutral outlined treatment already follows the feedback guide; preserve issue counts and review actions |
 | Dashboard alert categories, audit-event badges, attendance/leave states, metrics, charts, selected controls, and small help icons | Colors identify domain states or affordances; they are not equivalent informational/loading banners |

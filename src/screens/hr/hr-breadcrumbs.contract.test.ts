@@ -31,7 +31,11 @@ function trails(file: string, context: Record<string, unknown> = {}): Crumb[][] 
   );
   const expressions: ts.Expression[] = [];
   const declarations = new Map<string, ts.Expression>();
+  let staffTitle = '';
   const visit = (node: ts.Node) => {
+    if (ts.isFunctionDeclaration(node) && node.name?.text === 'staffEditorTitle') {
+      staffTitle = node.getText(source);
+    }
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
       declarations.set(node.name.text, node.initializer);
     }
@@ -57,7 +61,15 @@ function trails(file: string, context: Record<string, unknown> = {}): Crumb[][] 
   return expressions.map((expression) => {
     const resolved = ts.isIdentifier(expression) ? declarations.get(expression.text) : expression;
     if (!resolved) throw new Error(`Missing links in ${file}`);
-    const code = ts.transpile(`(${resolved.getText(source)})`, { target: ts.ScriptTarget.ES2022 });
+    const heading = declarations.get('staffFormHeading');
+    const prelude = heading
+      ? `${staffTitle}
+         const isEditForm = ${declarations.get('isEditForm')?.getText(source)};
+         const staffFormHeading = ${heading.getText(source)};`
+      : '';
+    const code = ts.transpile(`${prelude}\n(${resolved.getText(source)})`, {
+      target: ts.ScriptTarget.ES2022,
+    });
     return runInNewContext(code, {
       hrPaths,
       hrReportPaths,
@@ -316,7 +328,7 @@ describe('HR breadcrumb route contract', () => {
         design: 'Edit template',
         result: 'Generated report',
       }[view];
-      const links = trails(`${screenRoot}reports/index.tsx`, {
+      const links = trails(`${screenRoot}reports/workspace/ReportHeader.tsx`, {
         view,
         title,
         isDesign: view === 'design',

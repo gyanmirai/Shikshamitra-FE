@@ -5,46 +5,34 @@ import { markAttendanceReadTags, attendanceRegisterReadTags } from './attendance
 
 import type { ReportTableCriteria } from './hrReportingWorkspaceApi';
 
+const tableReadTags = {
+  'employee-onboarding-table': [employeeType.employeeApplication],
+  'hr-document-settings': [employeeType.employeeDocumentConfig],
+  'hr-employee-documents': [employeeType.employeeDocument, employeeType.employeeDocumentConfig],
+  'hr-icard-templates': [employeeType.employeeICardTemplate],
+  'hr-earning-components': [employeeType.earningComponents],
+  'hr-deduction-components': [employeeType.deductionComponents],
+  'hr-pf-rules': [employeeType.pf],
+  'hr-professional-tax': [employeeType.pf],
+  'hr-shifts': [workShiftType.workShift],
+  'hr-policy-leave': [employeeType.employeeLeavePolicy],
+  'esi-employee-impact': [payrollStructureType.statutoryScheme],
+  'hr-manual-attendance': markAttendanceReadTags,
+  'hr-attendance-register': attendanceRegisterReadTags,
+  'hr-salary-documents': [employeeType.salarySlip, employeeType.hrReports],
+  'payroll-monthly-workbench-table': [employeeType.runPayroll],
+  'hr-payroll-registration-readiness': [employeeType.runPayroll],
+};
+
 export function operationalTableTags(table: string) {
-  if (table.startsWith('hr-policy-') && table !== 'hr-policy-leave')
+  // An exact entry (especially the leave policy) overrides the broader family.
+  if (Object.prototype.hasOwnProperty.call(tableReadTags, table))
+    return tableReadTags[table as keyof typeof tableReadTags];
+  if (table.startsWith('hr-policy-'))
     return [employeeType.attendanceRule, employeeType.runPayroll, employeeType.salarySlip];
   if (table.startsWith('hr-performance-')) return [employeeType.professionalReview];
   if (table.startsWith('hr-attendance-import')) return [employeeType.attendanceImport];
-  switch (table) {
-    case 'employee-onboarding-table':
-      return [employeeType.employeeApplication];
-    case 'hr-document-settings':
-      return [employeeType.employeeDocumentConfig];
-    case 'hr-employee-documents':
-      return [employeeType.employeeDocument, employeeType.employeeDocumentConfig];
-    case 'hr-icard-templates':
-      return [employeeType.employeeICardTemplate];
-    case 'hr-earning-components':
-      return [employeeType.earningComponents];
-    case 'hr-deduction-components':
-      return [employeeType.deductionComponents];
-    case 'hr-pf-rules':
-      return [employeeType.pf];
-    case 'hr-professional-tax':
-      return [employeeType.pf];
-    case 'hr-shifts':
-      return [workShiftType.workShift];
-    case 'hr-policy-leave':
-      return [employeeType.employeeLeavePolicy];
-    case 'esi-employee-impact':
-      return [payrollStructureType.statutoryScheme];
-    case 'hr-manual-attendance':
-      return markAttendanceReadTags;
-    case 'hr-attendance-register':
-      return attendanceRegisterReadTags;
-    case 'hr-salary-documents':
-      return [employeeType.salarySlip, employeeType.hrReports];
-    case 'payroll-monthly-workbench-table':
-    case 'hr-payroll-registration-readiness':
-      return [employeeType.runPayroll];
-    default:
-      return [employeeType.employee];
-  }
+  return [employeeType.employee];
 }
 
 export const hrOperationalTableApi = api.injectEndpoints({

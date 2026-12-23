@@ -52,7 +52,7 @@ const slideUpItem = {
   show: { opacity: 1, y: 0, transition: { duration: 0.28, ease: enterCurve } },
 };
 
-const PayrollSummary = ({ employee }: any) => {
+const PayrollSummary = ({ employee }: { employee: { id: string; fullName?: string } }) => {
   const [monthYear, setMonthYear] = useState<null | Dayjs>(dayjs());
   const employeeId = employee?.id;
   const salarySlipMonth = toSalarySlipMonthYear(monthYear);
@@ -351,7 +351,16 @@ const PayrollLineTable = ({
   tableId,
   noDataText,
   data,
-}: any) => (
+}: {
+  title: string;
+  subheader: string;
+  icon: string;
+  iconColor: { bgcolor: string; color: string };
+  nameColumnLabel: string;
+  tableId: string;
+  noDataText: React.ReactNode;
+  data: { name: string; amount: number }[];
+}) => (
   <motion.div variants={slideUpItem} style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
     <Card sx={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
       <CardHeader

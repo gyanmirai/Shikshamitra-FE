@@ -3,7 +3,6 @@
 import type { RootState } from 'src/redux/store';
 
 import { useFormik } from 'formik';
-import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
@@ -379,7 +378,7 @@ export function LeavePolicyForm({
             >
               Cancel
             </Button>
-            <LoadingButton
+            <Button
               startIcon={<Iconify icon={GlobalIcons.submit} />}
               type="submit"
               variant="contained"
@@ -387,7 +386,7 @@ export function LeavePolicyForm({
               loading={busy}
             >
               Submit
-            </LoadingButton>
+            </Button>
           </Stack>
         </SetupEditorActions>
       </Box>

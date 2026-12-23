@@ -7,19 +7,18 @@ import { useDispatch, useSelector } from 'react-redux';
 import { shikshaMitraToast } from 'src/components/toast';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { Box, Alert, Button, Typography } from '@mui/material';
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import { CustomStepperWithFormik } from 'src/components/custom-stepper';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { HrSetupCoordinator } from 'src/screens/hr/setup/hr-setup-coordinator';
-import { normalizeHrFailure, staffCreationSetupMessage } from 'src/screens/hr/recovery/hr-failure';
 
+import { useStaffSteps } from './use-staff-steps';
 import { FormSlider } from './employee-form-slider';
 import { SyncReduxDirty } from './sync-employee-dirty';
-import { useStaffSteps } from './use-staff-steps';
 import { getEmployeeUserId } from './employee-form-steps';
 import { PayrollProfileWorkspace } from './payroll-profile-workspace';
 import { useEmployeeFormCommands } from './use-employee-form-commands';
+import { saveStaffSection, staffSaveFailure } from './save-staff-section';
 import {
   PayrollEditDetails,
   type PayrollEditState,
@@ -103,17 +102,13 @@ const EmployeeForm = ({
   const formikRef = React.useRef<FormikProps<EmployeeFormValues>>(null);
   const resetCurrentStepRef = React.useRef<(() => void) | null>(null);
 
-  const {
-    allBoardsForAcademicPermission,
-    academicPermissionBoardsFetching,
-    handleBasicInformation,
-    handleFamilyInformation,
-    handleAdditionalDetails,
-    handleWorkExperience,
-    handleUpdateEmployee,
-    handleReportingManager,
-    handleAcademicPermission,
-  } = useEmployeeFormCommands({ editData, activeStep, currentYear, setCreatedEmployeeId });
+  const commands = useEmployeeFormCommands({
+    editData,
+    activeStep,
+    currentYear,
+    setCreatedEmployeeId,
+  });
+  const { allBoardsForAcademicPermission, academicPermissionBoardsFetching } = commands;
   const initialValues = useMemo(
     () => employeeFormInitialValues(editData),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -173,88 +168,25 @@ const EmployeeForm = ({
       }
       setSaveError('');
       setShowSetupRecovery(false);
-      let saveSucceeded = false;
-      const revisions: { familyRevision?: string; experienceRevision?: string } = {};
-      let resolvedEmployeeId = values.employeeId;
-      let resolvedUserId = getEmployeeUserId(values, editData);
-
+      let resolvedEmployeeId: string;
       try {
         setIsLoading(true);
-        if (editData && activeStep === 0) {
-          await handleUpdateEmployee(values, formik, editData.id);
-          if (isSaveButton) {
-            shikshaMitraToast.success({ message: 'Staff details updated successfully' });
-          }
-          saveSucceeded = true;
-        } else if (activeStep === 0) {
-          if (values.employeeId) {
-            await handleUpdateEmployee(values, formik, values.employeeId);
-            if (isSaveButton) {
-              shikshaMitraToast.success({ message: 'Staff details updated successfully' });
-            }
-          } else {
-            const identity = await handleBasicInformation(values, formik);
-            resolvedEmployeeId = identity.employeeId;
-            resolvedUserId = identity.userId;
-            if (isSaveButton) {
-              shikshaMitraToast.success({ message: 'Staff added successfully' });
-            }
-          }
-          saveSucceeded = true;
-        } else if (activeStep === 1) {
-          revisions.familyRevision =
-            (await handleFamilyInformation(values))?.revision ?? values.familyRevision;
-          if (isSaveButton) {
-            shikshaMitraToast.success({ message: 'Family information updated successfully' });
-          }
-          saveSucceeded = true;
-        } else if (activeStep === 2) {
-          await handleAdditionalDetails(values);
-          shikshaMitraToast.success({ message: 'Additional details updated successfully' });
-          saveSucceeded = true;
-        } else if (activeStep === 3) {
-          saveSucceeded = true;
-        } else if (activeStep === 4) {
-          revisions.experienceRevision =
-            (await handleWorkExperience(values))?.revision ?? values.experienceRevision;
-          if (isSaveButton) {
-            shikshaMitraToast.success({ message: 'Work experience updated successfully' });
-          }
-          saveSucceeded = true;
-        } else if (activeStep === 5) {
-          saveSucceeded = true;
-        } else if (activeStep === 6) {
-          await handleReportingManager(values);
-          if (isSaveButton) {
-            shikshaMitraToast.success({ message: 'Reporting manager updated successfully' });
-          }
-          saveSucceeded = true;
-        } else if (activeStep === 7) {
-          await handleAcademicPermission(values, formik);
-          shikshaMitraToast.success(
-            isSaveButton
-              ? { message: 'Academic permissions updated successfully' }
-              : { message: `Staff ${editData ? 'updated' : 'added'}  successfully` }
+        const { baseline, message } = await saveStaffSection({
+          step: activeStep,
+          values,
+          formik,
+          editData,
+          commands,
+          saveInPlace: isSaveButton,
+        });
+        resolvedEmployeeId = baseline.employeeId;
+        if (message) shikshaMitraToast.success({ message });
+        if (!editData) {
+          setCompletedSteps((prev) =>
+            prev.includes(activeStep) ? prev : [...prev, activeStep].sort((a, b) => a - b)
           );
-          saveSucceeded = true;
         }
-
-        if (saveSucceeded) {
-          if (!editData) {
-            setCompletedSteps((prev) =>
-              prev.includes(activeStep) ? prev : [...prev, activeStep].sort((a, b) => a - b)
-            );
-          }
-          formik.resetForm({
-            values: {
-              ...formik.values,
-              ...revisions,
-              ...(activeStep === 0 && { photoFile: null }),
-              employeeId: resolvedEmployeeId,
-              userId: resolvedUserId || formik.values.userId,
-            },
-          });
-        }
+        formik.resetForm({ values: baseline });
 
         if (!isSaveButton && !isLastStep) {
           // Read a fresh snapshot on return. An in-place save keeps the acknowledged
@@ -264,31 +196,15 @@ const EmployeeForm = ({
         }
       } catch (error) {
         setIsLoading(false);
-        const status = (error as { status?: number } | null)?.status;
-        if (status === 412 || status === 428) {
-          setSaveError(
-            'Someone updated this record. Keep a copy of your changes and reload before saving.'
-          );
-          return;
-        }
-        const failure = normalizeHrFailure(error);
-        const creatingStaff = activeStep === 0 && !editData && !values.employeeId;
-        const setupMessage =
-          creatingStaff && failure.kind !== 'unconfirmed'
-            ? staffCreationSetupMessage(parseApiProblemDetail(error).errorCode)
-            : undefined;
-        setShowSetupRecovery(
-          creatingStaff && (Boolean(setupMessage) || failure.kind === 'unconfirmed')
+        const failure = staffSaveFailure(
+          error,
+          activeStep === 0 && !editData && !values.employeeId
         );
-        setSaveError(
-          setupMessage ??
-            (failure.kind === 'unconfirmed'
-              ? 'We could not confirm the save. Check the staff directory before retrying to avoid a duplicate.'
-              : failure.message)
-        );
+        setShowSetupRecovery(failure.showRecovery);
+        setSaveError(failure.message);
         return;
       }
-      if (isLastStep && saveSucceeded) {
+      if (isLastStep) {
         setIsSubmitted(true);
         if (!editData && resolvedEmployeeId && onCreated) {
           onCreated({
@@ -307,17 +223,11 @@ const EmployeeForm = ({
       profileReadPending,
       inlinePayroll,
       editData,
-      handleBasicInformation,
+      commands,
       onBusyChange,
       dispatch,
       handleClose,
       onCreated,
-      handleUpdateEmployee,
-      handleFamilyInformation,
-      handleAdditionalDetails,
-      handleWorkExperience,
-      handleReportingManager,
-      handleAcademicPermission,
       resetCurrentStepRef,
     ]
   );

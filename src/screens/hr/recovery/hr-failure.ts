@@ -52,11 +52,16 @@ export function attendanceSetupMessage(code?: string) {
 }
 
 const staffCreationSetupMessages: Record<string, string> = {
-  'HR:Employee:010014': 'The selected staff role is no longer available. Review the approved staff roles in HR setup.',
-  'HR:Employee:010035': 'The selected role cannot be assigned to staff. Review the staff role audience in HR setup.',
-  'HR:Employee:010036': 'The selected role is not available for this staff group. Review the staff roles in HR setup.',
-  'HR:Employee:010038': 'The selected role is not approved for staff onboarding. Review the staff roles in HR setup.',
-  'HR:WorkShift:030001': 'Select an active work shift for this school. Review the staff shifts in HR setup.',
+  'HR:Employee:010014':
+    'The selected staff role is no longer available. Review the approved staff roles in HR setup.',
+  'HR:Employee:010035':
+    'The selected role cannot be assigned to staff. Review the staff role audience in HR setup.',
+  'HR:Employee:010036':
+    'The selected role is not available for this staff group. Review the staff roles in HR setup.',
+  'HR:Employee:010038':
+    'The selected role is not approved for staff onboarding. Review the staff roles in HR setup.',
+  'HR:WorkShift:030001':
+    'Select an active work shift for this school. Review the staff shifts in HR setup.',
 };
 
 export function staffCreationSetupMessage(code?: string) {
@@ -188,7 +193,8 @@ const known: Record<string, { message: string; setup?: HrSetup }> = {
     message: 'Enter a reason for the payroll adjustment.',
   },
   'HR:Payroll:030025': {
-    message: 'This adjustment is no longer available. Refresh payroll to check the latest adjustments.',
+    message:
+      'This adjustment is no longer available. Refresh payroll to check the latest adjustments.',
   },
   'HR:Payroll:030027': {
     message: 'Adjustments require a reviewed, unlocked payroll row. Check the row status.',
@@ -216,22 +222,27 @@ const known: Record<string, { message: string; setup?: HrSetup }> = {
       'Payroll inputs changed after this preview. Refresh the preview and review it before continuing.',
   },
   PAYROLL_SUBMISSION_REVIEW_REQUIRED: {
-    message: 'Some selected staff need a fresh review. Reload payroll and check their amounts and issues before sending.',
+    message:
+      'Some selected staff need a fresh review. Reload payroll and check their amounts and issues before sending.',
   },
   PAYROLL_EMPLOYEE_ALREADY_SUBMITTED: {
-    message: 'A selected staff member is already in an approval batch. Open Approval batches to see its status.',
+    message:
+      'A selected staff member is already in an approval batch. Open Approval batches to see its status.',
   },
   PAYROLL_REVIEW_SHEET_EXPIRED: {
-    message: 'This review sheet expired when the payroll evidence or batch changed. Export a fresh review sheet from the current selection.',
+    message:
+      'This review sheet expired when the payroll evidence or batch changed. Export a fresh review sheet from the current selection.',
   },
   PAYROLL_SUBMISSION_VERSION_CONFLICT: {
-    message: 'This batch changed after it was opened. Reopen the batch to review its current status.',
+    message:
+      'This batch changed after it was opened. Reopen the batch to review its current status.',
   },
   PAYROLL_SETTINGS_VERSION_CONFLICT: {
     message: 'Approval settings changed. Reload the page before trying again.',
   },
   PAYROLL_APPROVER_UNAVAILABLE: {
-    message: 'The designated approver needs payroll lock permission and access to every selected staff member. Check the approver and staff selection.',
+    message:
+      'The designated approver needs payroll lock permission and access to every selected staff member. Check the approver and staff selection.',
   },
   PAYROLL_APPROVER_PERMISSION_REQUIRED: {
     message: 'Choose an active principal or admin with Run Payroll view and lock permissions.',
@@ -240,7 +251,8 @@ const known: Record<string, { message: string; setup?: HrSetup }> = {
     message: 'The school’s payroll approval workflow is paused or awaiting activation.',
   },
   PAYROLL_BATCH_ISSUANCE_FAILED: {
-    message: 'A payslip could not be issued. The entire batch is still pending. Retry finalization or return it to HR.',
+    message:
+      'A payslip could not be issued. The entire batch is still pending. Retry finalization or return it to HR.',
   },
   ESI_PREVIEW_STALE: {
     message:
@@ -256,8 +268,10 @@ const known: Record<string, { message: string; setup?: HrSetup }> = {
   },
 };
 
-const record = (value: unknown): Record<string, any> =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, any>) : {};
+const record = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 
 const fieldName = (value: unknown) =>
   typeof value === 'string' && /^(?:\$\.)?[\w.[\]]{1,100}$/.test(value)
@@ -269,13 +283,13 @@ const fieldName = (value: unknown) =>
 
 export function normalizeHrFailure(error: unknown): HrFailure {
   const outer = record(error);
-  const body = record(outer.response?.data ?? outer.data ?? error);
+  const response = record(outer.response);
+  const body = record(response.data ?? outer.data ?? error);
   const business = record(body.error);
   const code = body.errorCode ?? business.code ?? body.code;
-  const rawStatus = outer.status ?? outer.response?.status ?? body.status;
-  const status = typeof rawStatus === 'string' && /^\d{3}$/.test(rawStatus)
-    ? Number(rawStatus)
-    : rawStatus;
+  const rawStatus = outer.status ?? response.status ?? body.status;
+  const status =
+    typeof rawStatus === 'string' && /^\d{3}$/.test(rawStatus) ? Number(rawStatus) : rawStatus;
   const fields: HrFailure['fields'] = [];
   const add = (name: unknown, message: unknown) => {
     const text = safeHrText(message);
@@ -322,7 +336,9 @@ export function normalizeHrFailure(error: unknown): HrFailure {
         'Your entries are still in the form. Check the saved record or history before retrying to avoid a duplicate change.',
     };
   const mapped = typeof code === 'string' ? known[code] : undefined;
-  const preview = salaryPreviewError(code, body.data ?? business.data);
+  const businessData = record(business.data);
+  const bodyData = record(body.data);
+  const preview = salaryPreviewError(code, body.data == null ? businessData : bodyData);
   if (preview) {
     const labels: Record<string, string> = {
       'monthly Amount': 'Monthly amount',
@@ -338,14 +354,14 @@ export function normalizeHrFailure(error: unknown): HrFailure {
   const message =
     preview?.message ??
     fields[0]?.message ??
-    safeHrText(business.data?.errors) ??
-    safeHrText(body.data?.errors) ??
-    safeHrText(business.data?.Reason) ??
-    safeHrText(body.data?.Reason) ??
-    safeHrText(business.data?.Message) ??
-    safeHrText(body.data?.Message) ??
-    safeHrText(business.data?.message) ??
-    safeHrText(business.data?.detail) ??
+    safeHrText(businessData.errors) ??
+    safeHrText(bodyData.errors) ??
+    safeHrText(businessData.Reason) ??
+    safeHrText(bodyData.Reason) ??
+    safeHrText(businessData.Message) ??
+    safeHrText(bodyData.Message) ??
+    safeHrText(businessData.message) ??
+    safeHrText(businessData.detail) ??
     (typeof code === 'string' && code.startsWith('HR:Reports:') ? mapped?.message : undefined) ??
     safeHrText(body.detail) ??
     safeHrText(business.message) ??

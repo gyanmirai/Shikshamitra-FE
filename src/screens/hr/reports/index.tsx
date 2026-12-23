@@ -2,17 +2,17 @@
 
 import { Suspense } from 'react';
 import dynamic from 'next/dynamic';
-import { useRouter } from 'src/routes/hooks';
 import { useSearchParams } from 'next/navigation';
 import { RouterLink } from 'src/routes/components';
 import { hrReportPaths } from 'src/constants/hr-report-paths';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
-import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { Box, Alert, Stack, Button, LinearProgress } from '@mui/material';
 import {
   useGetReportingLibraryQuery,
   useGetReportingCatalogueQuery,
 } from 'src/redux/hr/hrReportingWorkspaceApi';
+import { ReportHeader } from './workspace/ReportHeader';
+import type { ReportView } from './workspace/ReportHeader';
 
 import { ReportLibrary } from './workspace/ReportLibrary';
 import { reportError } from './reporting-workspace-utils';
@@ -37,14 +37,24 @@ const ReportRunResult = dynamic(
 );
 
 type ReportsScreenProps = {
-  view?: 'history' | 'templates' | 'choose' | 'generate' | 'design' | 'result';
+  view?: ReportView;
   templateId?: string;
   runId?: string;
 };
 
+function reportSelection(isDesign: boolean, templateId: string | undefined, copyId: string | null) {
+  const copyFrom = isDesign && !templateId ? copyId : null;
+  if (!templateId) return { copyFrom, selectedId: copyFrom, hasTemplateSelection: !!copyFrom };
+  try {
+    return { copyFrom, selectedId: decodeURIComponent(templateId), hasTemplateSelection: true };
+  } catch {
+    // Invalid links must never open a blank template with create access.
+    return { copyFrom, selectedId: null, hasTemplateSelection: true };
+  }
+}
+
 function ReportingWorkspace({ view = 'history', templateId, runId }: ReportsScreenProps) {
   const query = useSearchParams();
-  const router = useRouter();
   const permissions = useHrReportPermissions();
   const canDesign = permissions.canBuild || permissions.canManageTemplates;
   const isDesign = view === 'design';
@@ -67,37 +77,22 @@ function ReportingWorkspace({ view = 'history', templateId, runId }: ReportsScre
     { edit: isDesign || view === 'templates' },
     { skip: !permissions.canView || !needsLibrary }
   );
-  const copyFrom = isDesign && !templateId ? query.get('copyFrom') : null;
-  let routeTemplateId: string | null = null;
-  if (templateId) {
-    try {
-      routeTemplateId = decodeURIComponent(templateId);
-    } catch {
-      routeTemplateId = null;
-    }
-  }
-  const selectedId = templateId ? routeTemplateId : copyFrom;
-  const hasTemplateSelection = !!(templateId || copyFrom);
+  const { copyFrom, selectedId, hasTemplateSelection } = reportSelection(
+    isDesign,
+    templateId,
+    query.get('copyFrom')
+  );
   const template = templates?.find((item) => item.id === selectedId);
   const error = (needsCatalogue && catalogueError) || (needsLibrary && libraryError);
   const loading =
     (needsCatalogue && fetchingCatalogue && !datasets) ||
     (needsLibrary && fetchingLibrary && !templates);
   const chooserHref = `${hrReportPaths.choose}${query.size ? `?${query}` : ''}`;
-  const templateArea = view === 'templates' || isDesign;
   const backHref = isDesign
     ? hrReportPaths.library
     : view === 'generate'
       ? chooserHref
       : hrReportPaths.history;
-  const title = {
-    history: 'Reports',
-    templates: 'Report templates',
-    choose: 'Choose report template',
-    generate: 'Report options',
-    design: templateId ? 'Edit template' : 'Create template',
-    result: 'Generated report',
-  }[view];
 
   if (
     isDesign &&
@@ -121,7 +116,11 @@ function ReportingWorkspace({ view = 'history', templateId, runId }: ReportsScre
 
   let content;
   if (!permissions.canView) {
-    content = <HrNotice role="alert" severity="info">Report access is required to open this workspace.</HrNotice>;
+    content = (
+      <HrNotice role="alert" severity="info">
+        Report access is required to open this workspace.
+      </HrNotice>
+    );
   } else if (error) {
     content = (
       <Alert
@@ -185,54 +184,13 @@ function ReportingWorkspace({ view = 'history', templateId, runId }: ReportsScre
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: 1, minHeight: 0 }}>
-      <CustomBreadcrumbs
-        heading={title}
-        description={
-          templateArea
-            ? 'Create and maintain reusable report templates.'
-            : view === 'choose'
-              ? 'Step 1 of 2: choose a template for this report.'
-              : view === 'generate'
-                ? 'Step 2 of 2: choose the period and staff, then generate your report.'
-                : 'Generate reports and reopen captured results.'
-        }
-        links={[
-          ...(view === 'history'
-            ? []
-            : [
-                {
-                  name: 'Reports',
-                  href: hrReportPaths.history,
-                },
-              ]),
-          ...(isDesign ? [{ name: 'Report templates', href: hrReportPaths.library }] : []),
-          ...(view === 'generate' ? [{ name: 'Choose template', href: chooserHref }] : []),
-          { name: title },
-        ]}
-        isBack={!['history', 'templates'].includes(view)}
-        onBack={() => router.push(backHref)}
-        action={
-          view === 'history' && permissions.canView ? (
-            <Button
-              component={RouterLink}
-              href={hrReportPaths.choose}
-              variant="contained"
-              size="small"
-            >
-              Generate report
-            </Button>
-          ) : view === 'templates' && permissions.canView && canDesign ? (
-            <Button
-              component={RouterLink}
-              href={hrReportPaths.design()}
-              variant="contained"
-              size="small"
-            >
-              Create template
-            </Button>
-          ) : null
-        }
-        sx={{ px: 1 }}
+      <ReportHeader
+        view={view}
+        editing={!!templateId}
+        canView={permissions.canView}
+        canDesign={canDesign}
+        chooserHref={chooserHref}
+        backHref={backHref}
       />
       <Stack spacing={1} sx={{ p: 1, flex: 1, minHeight: 0 }}>
         {content}

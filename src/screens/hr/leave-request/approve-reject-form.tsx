@@ -2,9 +2,9 @@
 
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
-import { LoadingButton } from '@mui/lab';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { LoadingButton } from 'src/components/loading-button';
 import { DialogScrollContent } from 'src/components/customDialog';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { EmployeeLeaveStatusType } from 'src/enums/employee-leave-status';
@@ -16,10 +16,11 @@ import {
   useApproveLeaveRequestMutation,
   useGetLeaveApprovalHalfDayPreviewQuery,
 } from 'src/redux/hr/leaveApi';
-import type { LeaveSelection } from './leave-request-row';
 
 import { leaveRemarksSchema } from './leave-decision-validation';
 import { parseApiProblemDetail, buildHalfDayConfirmation } from './leave-request.utils';
+
+import type { LeaveSelection } from './leave-request-row';
 
 export const ApproveRejectForm = ({
   handleClose,

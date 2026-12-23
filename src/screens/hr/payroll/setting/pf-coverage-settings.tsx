@@ -44,6 +44,73 @@ function coverageLabel(coverage: PfCoverageVersion) {
   return coverage.isCovered ? 'Covered under PF' : 'Not covered under PF';
 }
 
+function PfCoverageSummary({
+  query,
+  current,
+  loading,
+  embedded,
+  canEdit,
+  onConfigure,
+}: {
+  query: Pick<ReturnType<typeof useGetPfCoverageQuery>, 'isError' | 'refetch' | 'isFetching'>;
+  current?: PfCoverageVersion;
+  loading: boolean;
+  embedded: boolean;
+  canEdit?: boolean;
+  onConfigure: () => void;
+}) {
+  return query.isError ? (
+    <Alert
+      severity="error"
+      action={
+        <Button size="small" onClick={() => query.refetch()} disabled={query.isFetching}>
+          Retry
+        </Button>
+      }
+    >
+      PF coverage could not be loaded. Retry to check the school configuration.
+    </Alert>
+  ) : loading ? (
+    <HrLoadingNotice>Loading school PF coverage...</HrLoadingNotice>
+  ) : (
+    <>
+      {(!embedded || !canEdit) && (
+        <HrNotice
+          severity="info"
+          role={current ? 'status' : 'alert'}
+          action={
+            canEdit && !embedded ? (
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={query.isFetching}
+                onClick={onConfigure}
+              >
+                {current ? 'Configure coverage' : 'Set up PF coverage'}
+              </Button>
+            ) : undefined
+          }
+        >
+          <Stack spacing={0.5}>
+            <Typography variant="subtitle2">School PF Coverage</Typography>
+            <Typography variant="body2">
+              {current
+                ? `${coverageLabel(current)}. Effective ${current.effectiveMonth.slice(0, 7)}.`
+                : 'PF coverage is not configured for the current month. Complete coverage setup before saving new salary enrollment decisions.'}
+            </Typography>
+            {!current && !canEdit && (
+              <Typography variant="body2">
+                Ask an authorized school-wide HR administrator to complete PF coverage setup.
+              </Typography>
+            )}
+          </Stack>
+        </HrNotice>
+      )}
+      {query.isFetching && <HrLoadingNotice>Refreshing school PF coverage...</HrLoadingNotice>}
+    </>
+  );
+}
+
 export function PfCoverageSettings({ onSaved }: { onSaved?: () => void } = {}) {
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canView = hasGrantedPermission(permissions, 'HR.PayrollManagement.Settings.PfRule.View');
@@ -136,56 +203,14 @@ export function PfCoverageSettings({ onSaved }: { onSaved?: () => void } = {}) {
     Boolean((form.touched[field] || form.submitCount > 0) && form.errors[field]);
   return (
     <Stack spacing={1.5} sx={{ mb: 2, flexShrink: 0 }}>
-      {query.isError ? (
-        <Alert
-          severity="error"
-          action={
-            <Button size="small" onClick={() => query.refetch()} disabled={query.isFetching}>
-              Retry
-            </Button>
-          }
-        >
-          PF coverage could not be loaded. Retry to check the school configuration.
-        </Alert>
-      ) : loading ? (
-        <HrLoadingNotice>Loading school PF coverage...</HrLoadingNotice>
-      ) : (
-        <>
-          {(!embedded || !canEdit) && (
-            <HrNotice
-              severity="info"
-              role={current ? 'status' : 'alert'}
-              action={
-                canEdit && !embedded ? (
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    disabled={query.isFetching}
-                    onClick={() => setEditing(true)}
-                  >
-                    {current ? 'Configure coverage' : 'Set up PF coverage'}
-                  </Button>
-                ) : undefined
-              }
-            >
-              <Stack spacing={0.5}>
-                <Typography variant="subtitle2">School PF Coverage</Typography>
-                <Typography variant="body2">
-                  {current
-                    ? `${coverageLabel(current)}. Effective ${current.effectiveMonth.slice(0, 7)}.`
-                    : 'PF coverage is not configured for the current month. Complete coverage setup before saving new salary enrollment decisions.'}
-                </Typography>
-                {!current && !canEdit && (
-                  <Typography variant="body2">
-                    Ask an authorized school-wide HR administrator to complete PF coverage setup.
-                  </Typography>
-                )}
-              </Stack>
-            </HrNotice>
-          )}
-          {query.isFetching && <HrLoadingNotice>Refreshing school PF coverage...</HrLoadingNotice>}
-        </>
-      )}
+      <PfCoverageSummary
+        query={query}
+        current={current}
+        loading={loading}
+        embedded={embedded}
+        canEdit={canEdit}
+        onConfigure={() => setEditing(true)}
+      />
       {canEdit && (
         <SetupInlineCustomDialog
           open={embedded || editing}

@@ -32,6 +32,8 @@ import {
   AccordionSummary,
 } from '@mui/material';
 
+import { SetupReviewActions } from './SetupReviewActions';
+
 const sections = [
   { id: 'calendar', label: 'Work Calendars', navigation: hrPermissions.policies.calendars },
   { id: 'attendance', label: 'Attendance Policies', navigation: hrPermissions.policies.attendance },
@@ -255,51 +257,23 @@ function ReviewSection({
               Reviewed {fDateTime(data.reviewedAt)} by {data.reviewedByName || 'School account'}
             </Typography>
           )}
-          <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap">
-            {data.canReview && data.reviewState !== 'reviewed' ? (
-              <Button
-                size="small"
-                variant="soft"
-                color="primary"
-                aria-label={
-                  isSample
-                    ? 'Record check for staff policies'
-                    : `Record review for ${section.label}`
-                }
-                loading={saving}
-                disabled={saving || isFetching || dateChanged || dateError}
-                onClick={acknowledge}
-              >
-                {isSample ? 'Record check' : 'Record review'}
-              </Button>
-            ) : null}
-            {isSample && (!sampleEmployeeId || !minDate || !maxDate) ? (
-              <Button
-                size="small"
-                disabled={saving || isFetching}
-                onClick={() => {
-                  if (sampleRequest.newSample) refetch();
-                  else runSample({ newSample: true });
-                }}
-              >
-                Run sample again
-              </Button>
-            ) : null}
-            <Button
-              size="small"
-              disabled={isFetching || saving}
-              onClick={() => {
-                setSaved(false);
-                refetch();
-              }}
-            >
-              Refresh
-            </Button>
-          </Stack>
-          <Typography variant="caption" color="text.secondary">
-            Starter setup {data.tenantStarterEnabled ? 'on' : 'off'} ·{' '}
-            {data.starterInitialized ? 'Year setup recorded' : 'Year setup unrecorded'}
-          </Typography>
+          <SetupReviewActions
+            data={data}
+            section={section}
+            saving={saving}
+            busy={isFetching || saving}
+            sampleHasDates={Boolean(sampleEmployeeId && minDate && maxDate)}
+            dateInvalid={dateChanged || dateError}
+            acknowledge={acknowledge}
+            onRunSample={() => {
+              if (sampleRequest.newSample) refetch();
+              else runSample({ newSample: true });
+            }}
+            onRefresh={() => {
+              setSaved(false);
+              refetch();
+            }}
+          />
         </>
       )}
       {saveError ? (

@@ -1,3 +1,4 @@
+import type { ReportRun } from 'src/redux/hr/hrReportingWorkspaceApi';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 
 import { RouterLink } from 'src/routes/components';
@@ -43,7 +44,7 @@ export function ReportHistory() {
         render: (value, row) => (
           <Box
             component={RouterLink}
-            href={hrReportPaths.result(row.id)}
+            href={hrReportPaths.result((row as ReportRun).id)}
             sx={{
               color: 'inherit',
               textDecoration: 'none',
@@ -62,8 +63,12 @@ export function ReportHistory() {
         ),
         label: 'Status',
         minWidth: '120px',
-        render: (_: unknown, row: any) => (
-          <Chip size="small" variant="outlined" label={row.isExpired ? 'Expired' : row.status} />
+        render: (_: unknown, row) => (
+          <Chip
+            size="small"
+            variant="outlined"
+            label={(row as ReportRun).isExpired ? 'Expired' : (row as ReportRun).status}
+          />
         ),
       },
       { filterType: 'string', id: 'period', label: 'Reporting period', minWidth: '210px' },
@@ -73,7 +78,8 @@ export function ReportHistory() {
         valueType: 'datetime',
         label: 'Generated',
         minWidth: '180px',
-        render: (v: string, row: any) => displayReportValue(v, 'datetime', row.parameters.timeZone),
+        render: (v: string, row) =>
+          displayReportValue(v, 'datetime', (row as ReportRun).parameters.timeZone),
       },
       {
         id: 'rowCount',
@@ -93,14 +99,14 @@ export function ReportHistory() {
         stickyPosition: 'right' as const,
         stickyOnMobile: false,
         excludeFromExport: true,
-        render: (_: unknown, row: any) => (
+        render: (_: unknown, row) => (
           <Button
             size="small"
             sx={{ whiteSpace: 'nowrap' }}
             variant="outlined"
             component={RouterLink}
-            href={hrReportPaths.result(row.id)}
-            aria-label={`Open report ${row.name}`}
+            href={hrReportPaths.result((row as ReportRun).id)}
+            aria-label={`Open report ${(row as ReportRun).name}`}
           >
             Open report
           </Button>

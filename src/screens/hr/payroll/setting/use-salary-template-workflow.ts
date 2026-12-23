@@ -264,14 +264,16 @@ export function useSalaryTemplateWorkflow({
           : `Version ${result.activeVersion} is active for new salary setups. Existing staff are unchanged.`,
       });
       onSaved();
-    } catch (error: any) {
+    } catch (error) {
+      const status =
+        error && typeof error === 'object' && 'status' in error ? error.status : undefined;
       const parsed = parseApiProblemDetail(error);
       const duplicateName = parsed.errorCode === 'HR:Payroll:SalaryTemplateNameExists';
-      if (!duplicateName && (error?.status === 400 || error?.status === 409)) setPreview(null);
+      if (!duplicateName && (status === 400 || status === 409)) setPreview(null);
       const conflict =
         !isCreate &&
         (parsed.errorCode === 'HR:Payroll:SalaryTemplateSaveConflict' ||
-          (!parsed.errorCode && error?.status === 409));
+          (!parsed.errorCode && status === 409));
       setServerError(
         conflict
           ? 'Another administrator changed this template. Reload the latest version, review your edits, and save again.'

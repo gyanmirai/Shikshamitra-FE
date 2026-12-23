@@ -4,7 +4,6 @@ import type { RootState } from 'src/redux/store';
 import type { AdaptiveThreeDotsAction } from 'src/components/adaptive-three-dots-actions/types';
 
 import { useState } from 'react';
-import { LoadingButton } from '@mui/lab';
 import { Box, Button } from '@mui/material';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
@@ -181,7 +180,7 @@ const PF = () => {
           </>
         }
         action={
-          <LoadingButton
+          <Button
             variant="contained"
             loading={isPFDeleteLoading}
             color="error"
@@ -194,8 +193,8 @@ const PF = () => {
                     pfApi.util.updateQueryData(
                       'getPF',
                       { academicYearId: currentYear?.id },
-                      (draft: any) => {
-                        const index = draft.items?.findIndex((b: any) => b.id === editData?.id);
+                      (draft: { items: IPF[] }) => {
+                        const index = draft.items?.findIndex((rule) => rule.id === editData?.id);
                         setDeleteIndex(index);
                         if (index !== -1) {
                           draft.items.splice(index, 1);
@@ -211,7 +210,7 @@ const PF = () => {
             }}
           >
             Delete
-          </LoadingButton>
+          </Button>
         }
       />
 

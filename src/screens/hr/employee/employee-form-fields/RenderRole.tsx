@@ -1,3 +1,5 @@
+import type { FormikProps } from 'formik';
+
 import { useEffect } from 'react';
 import { Button, TextField, Autocomplete } from '@mui/material';
 import ShakingTextField from 'src/components/shaking-text-field';
@@ -9,7 +11,10 @@ import {
 } from '../employee-role-options';
 
 interface RenderRoleProps {
-  formik: any;
+  formik: Pick<
+    FormikProps<{ employeeGroup: string | number; role?: string | null }>,
+    'values' | 'setFieldValue' | 'touched' | 'errors'
+  >;
   disabled?: boolean;
 }
 
@@ -17,7 +22,8 @@ export const RenderRole = ({ formik, disabled }: RenderRoleProps) => {
   const { data, isLoading, isFetching, isError, error, refetch } =
     useGetEmployeeAssignableRolesQuery(undefined, { refetchOnMountOrArgChange: true });
 
-  const { employeeGroup, role: selectedRoleId } = formik.values;
+  const { employeeGroup: group, role: selectedRoleId } = formik.values;
+  const employeeGroup = group === 0 || group === 1 ? group : undefined;
   const { setFieldValue, touched, errors } = formik;
   const roleOptions = isError ? [] : getEmployeeAssignableRoles(data?.items ?? [], employeeGroup);
   const roleValue = data?.items.find((item) => item.id === selectedRoleId) ?? null;

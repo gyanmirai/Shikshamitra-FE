@@ -3,14 +3,16 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import { Box, Card, Stack, Avatar, CardHeader, Typography } from '@mui/material';
 
-const salaryLineTotal = (data: any[]) =>
+import type { PayrollLine } from './payroll-register-row';
+
+const salaryLineTotal = (data: PayrollLine[]) =>
   (data || []).reduce((sum, item) => sum + Number(item?.amount || 0), 0);
 interface SalaryDetailsTableCardProps {
   title: string;
   subheader?: string;
   icon?: string;
   iconColor?: { bg?: string; bgcolor?: string; color?: string };
-  data: any[];
+  data: PayrollLine[];
   tableId?: string;
   nameColumnLabel?: string;
   noDataText: string;

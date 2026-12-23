@@ -1,5 +1,7 @@
 'use client';
 
+import type { RootState } from 'src/redux/store';
+
 import { Box } from '@mui/material';
 import { useSelector } from 'react-redux';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
@@ -7,7 +9,7 @@ import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { EmployeeCard } from '../employee/employee-view';
 
 const HrProfile = () => {
-  const { employee } = useSelector((store: any) => store.auth);
+  const { employee } = useSelector((store: RootState) => store.auth);
   return (
     <Box>
       <CustomBreadcrumbs hideRedundantLink heading="Profile" links={[{ name: 'Profile' }]} />

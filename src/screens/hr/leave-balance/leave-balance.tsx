@@ -16,12 +16,12 @@ import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import { EmployeeLeaveStatusOptions } from 'src/enums/employee-leave-status';
 import { Box, Chip, Alert, Stack, Tooltip, Typography } from '@mui/material';
 import { useGetLeaveRequestsQuery, useGetMyLeaveRequestsQuery } from 'src/redux/hr/leaveApi';
+import type { LeaveRequestItem } from '../leave-request/leave-request-row';
 
 import { useLeaveOverview } from '../leave-request/use-leave-overview';
 import { selfLeaveAccessMessage } from '../leave-request/leave-request.utils';
 import { getLeaveStatusColor, getLeaveStatusLabel } from '../leave-request/leave-status.utils';
 import { formatLeaveDays, type LeaveBucketBreakdown } from '../leave-request/leave-overview.utils';
-
 
 const getUsagePct = (row: LeaveBucketBreakdown) =>
   !row.isUnlimited && row.total > 0 ? Math.min(100, Math.round((row.used / row.total) * 100)) : 0;
@@ -194,7 +194,8 @@ const LeaveBalance = ({
     isSelfMode ? selfHistory : hrHistory
   );
   const selfAccessError = isSelfMode
-    ? leaveOverviewState.selfAccessError ?? selfLeaveAccessMessage(selfHistory.error, historyResult.error)
+    ? (leaveOverviewState.selfAccessError ??
+      selfLeaveAccessMessage(selfHistory.error, historyResult.error))
     : null;
   const historyData = selfAccessError ? undefined : historyResult.currentData;
   const isLoadingHistory = historyResult.isFetching;
@@ -290,7 +291,7 @@ const LeaveBalance = ({
 
   const historyRows = useMemo(
     () =>
-      (historyData?.items ?? []).map((item: any) => ({
+      (historyData?.items ?? []).map((item: LeaveRequestItem) => ({
         id: item.id,
         appliedDate: item.appliedDate ? dayjs(item.appliedDate).format('DD-MM-YYYY') : '-',
         paidType: item.paidType ?? item.leaveType ?? '-',
@@ -330,9 +331,7 @@ const LeaveBalance = ({
             bgcolor: 'background.paper',
           }}
         >
-          <Alert severity="warning">
-            {selfAccessError}
-          </Alert>
+          <Alert severity="warning">{selfAccessError}</Alert>
         </Box>
       )}
 

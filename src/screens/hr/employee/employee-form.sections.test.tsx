@@ -106,7 +106,9 @@ it('keeps a compact editor on the current step until discard is confirmed', asyn
   expect(screen.getByRole('dialog')).toHaveTextContent(/unsaved changes/i);
   expect(step()).toHaveValue('1');
   expect(father).toHaveValue('Unsaved');
-  fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
+  });
   expect(step()).toHaveValue('2');
   expect(api.save).not.toHaveBeenCalled();
 });
@@ -116,10 +118,14 @@ it('requires a discard decision on Back with a family draft', async () => {
   const father = await screen.findByDisplayValue('Alex');
   fireEvent.change(father, { target: { value: 'Unsaved' } });
   await screen.findByRole('button', { name: 'Save' });
-  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  });
   expect(screen.getByRole('dialog')).toHaveTextContent(/unsaved changes/i);
   expect(father).toHaveValue('Unsaved');
-  fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Step 2: Family Information' }));
   await screen.findByDisplayValue('Alex');
   expect(api.save).not.toHaveBeenCalled();
@@ -205,9 +211,13 @@ it('requires a fresh read on return to a clean step after direct navigation', as
   api.read = { currentData: { secondLanguage: 'Hindi' } };
   openStep('Step 3: Additional Details');
   await screen.findByDisplayValue('Hindi');
-  fireEvent.click(screen.getByRole('button', { name: 'Step 4: Documents' }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Step 4: Documents' }));
+  });
   api.read = { isError: true };
-  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  });
   expect(screen.getByRole('button', { name: 'Save & Next' })).toBeDisabled();
   expect(screen.queryByDisplayValue('Hindi')).toBeNull();
 });
@@ -220,7 +230,9 @@ it('keeps edits made after an in-place save when a delayed read finishes', async
   api.save.mockReturnValue({ unwrap: async () => undefined });
   fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull());
-  fireEvent.change(input, { target: { value: 'Gujarati' } });
+  await act(async () => {
+    fireEvent.change(input, { target: { value: 'Gujarati' } });
+  });
   api.read = { currentData: { secondLanguage: 'English' } };
   refresh();
   expect(screen.getByLabelText('Second Language')).toHaveValue('Gujarati');

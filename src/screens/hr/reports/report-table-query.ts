@@ -14,6 +14,31 @@ export function reportTableCriteria(
   };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+const isBound = (value: unknown) => typeof value === 'number' || typeof value === 'string';
+
+function readFilter(input: unknown): IParams['filters'] {
+  if (!isRecord(input)) return [];
+  const { column, type, value, valueType, label, displayValue } = input;
+  if (typeof column !== 'string' || typeof type !== 'string' || typeof valueType !== 'string')
+    return [];
+  const range = type === 'between' && isRecord(value) && isBound(value.min) && isBound(value.max);
+  if (!range && !isBound(value) && typeof value !== 'boolean') return [];
+  return [
+    {
+      column,
+      type,
+      value,
+      valueType,
+      label: typeof label === 'string' ? label : column,
+      displayValue: typeof displayValue === 'string' ? displayValue : undefined,
+    },
+  ];
+}
+
 export function readReportTableState(query: Pick<URLSearchParams, 'get'>, prefix = '') {
   function readArray(key: string): unknown[] {
     try {
@@ -25,31 +50,13 @@ export function readReportTableState(query: Pick<URLSearchParams, 'get'>, prefix
       return [];
     }
   }
-  const filters = readArray('filters')
-    .filter(
-      (value: any) =>
-        value &&
-        typeof value.column === 'string' &&
-        typeof value.type === 'string' &&
-        typeof value.valueType === 'string' &&
-        (['string', 'number', 'boolean'].includes(typeof value.value) ||
-          (value.type === 'between' &&
-            value.value &&
-            ['string', 'number'].includes(typeof value.value.min) &&
-            ['string', 'number'].includes(typeof value.value.max)))
-    )
-    .map((filter: any) => ({
-      column: filter.column,
-      type: filter.type,
-      value: filter.value,
-      valueType: filter.valueType,
-      label: typeof filter.label === 'string' ? filter.label : filter.column,
-      displayValue: typeof filter.displayValue === 'string' ? filter.displayValue : undefined,
-    })) as IParams['filters'];
+  const filters = readArray('filters').flatMap(readFilter);
   const sorts = readArray('sorts').filter(
-    (value: any) =>
-      value && typeof value.column === 'string' && ['asc', 'desc'].includes(value.direction)
-  ) as IParams['sorts'];
+    (value): value is IParams['sorts'][number] =>
+      isRecord(value) &&
+      typeof value.column === 'string' &&
+      (value.direction === 'asc' || value.direction === 'desc')
+  );
   return { searchTerm: query.get(`${prefix}search`) || '', filters, sorts };
 }
 

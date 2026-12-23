@@ -20,6 +20,23 @@ const draft = {
 };
 
 describe('attendance register capture-aware corrections', () => {
+  it('reports time and reason errors together for a timed correction', () => {
+    expect(
+      validateAttendanceDraft(
+        {
+          ...draft,
+          inTime: '12:00',
+          outTime: '11:59',
+          reason: 'x'.repeat(501),
+        },
+        [timed]
+      )
+    ).toEqual({
+      reason: 'Keep the reason to 500 characters or fewer.',
+      outTime: 'Out time must be after in time.',
+    });
+  });
+
   it.each(['Present', 'HalfDayLeave', 'FullDayLeave'])(
     'accepts %s without invented punch times for status-only attendance',
     (status) => {
@@ -127,11 +144,16 @@ describe('bulk attendance outcome reconciliation', () => {
   };
 
   it('removes confirmed updates and retains only skipped targets with staff/date reasons', () => {
-    const result = reconcileBulkAttendanceAdjustment([{ targets: [recorded, unmarked], result: {
-      updatedCount: 1,
-      skippedCount: 1,
-      rows: [updated, skipped],
-    } }]);
+    const result = reconcileBulkAttendanceAdjustment([
+      {
+        targets: [recorded, unmarked],
+        result: {
+          updatedCount: 1,
+          skippedCount: 1,
+          rows: [updated, skipped],
+        },
+      },
+    ]);
     expect(result).toMatchObject({
       complete: false,
       updatedCount: 1,
@@ -143,20 +165,30 @@ describe('bulk attendance outcome reconciliation', () => {
 
   it('matches a newly created attendance row by employee/date without resubmitting it', () => {
     expect(
-      reconcileBulkAttendanceAdjustment([{ targets: [unmarked], result: {
-        updatedCount: 1,
-        skippedCount: 0,
-        rows: [{ ...unmarked, attendanceId: 'new-id', updated: true }],
-      } }])
+      reconcileBulkAttendanceAdjustment([
+        {
+          targets: [unmarked],
+          result: {
+            updatedCount: 1,
+            skippedCount: 0,
+            rows: [{ ...unmarked, attendanceId: 'new-id', updated: true }],
+          },
+        },
+      ])
     ).toMatchObject({ complete: true, pendingRows: [], retryBlocked: false, message: null });
   });
 
   it('retains an all-skipped selection and supplies a fallback for an absent reason', () => {
-    const result = reconcileBulkAttendanceAdjustment([{ targets: [recorded], result: {
-      updatedCount: 0,
-      skippedCount: 1,
-      rows: [{ ...recorded, updated: false }],
-    } }]);
+    const result = reconcileBulkAttendanceAdjustment([
+      {
+        targets: [recorded],
+        result: {
+          updatedCount: 0,
+          skippedCount: 1,
+          rows: [{ ...recorded, updated: false }],
+        },
+      },
+    ]);
     expect(result).toMatchObject({ complete: false, pendingRows: [recorded], retryBlocked: false });
     expect(result.message).toContain('Not adjusted. Check whether the day is still editable.');
   });
@@ -178,14 +210,19 @@ describe('bulk attendance outcome reconciliation', () => {
 
   it('does not confuse two unmarked dates for the same employee', () => {
     const otherDate = { ...unmarked, attendanceDate: '2026-10-03' };
-    const result = reconcileBulkAttendanceAdjustment([{ targets: [unmarked, otherDate], result: {
-      updatedCount: 1,
-      skippedCount: 1,
-      rows: [
-        { ...unmarked, attendanceId: 'new-id', updated: true },
-        { ...otherDate, updated: false, reason: 'Attendance day is locked.' },
-      ],
-    } }]);
+    const result = reconcileBulkAttendanceAdjustment([
+      {
+        targets: [unmarked, otherDate],
+        result: {
+          updatedCount: 1,
+          skippedCount: 1,
+          rows: [
+            { ...unmarked, attendanceId: 'new-id', updated: true },
+            { ...otherDate, updated: false, reason: 'Attendance day is locked.' },
+          ],
+        },
+      },
+    ]);
     expect(result.pendingRows).toEqual([otherDate]);
     expect(result.retryBlocked).toBe(false);
   });

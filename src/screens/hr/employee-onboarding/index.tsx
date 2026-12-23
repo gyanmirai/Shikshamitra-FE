@@ -3,7 +3,6 @@
 import type { RootState } from 'src/redux/store';
 import type { EmployeeApplication } from 'src/redux/hr/employeeOnboardingApi';
 
-import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { useRouter } from 'src/routes/hooks';
 import { Iconify } from 'src/components/iconify';
@@ -11,6 +10,7 @@ import { employeeApi } from 'src/redux/hr/employeeApi';
 import { hrPermissions } from 'src/constants/hr-menus';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
+import { LoadingButton } from 'src/components/loading-button';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { useCustomSearchParams } from 'src/hooks/use-search-param';

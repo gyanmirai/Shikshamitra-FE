@@ -18,6 +18,57 @@ import { useManualAttendanceDay } from './use-manual-attendance-day';
 import { HrSubstitutionDrawer } from './substitution/HrSubstitutionDrawer';
 import { rowProps, useManualAttendanceColumns } from './use-manual-attendance-columns';
 
+type AttendanceDay = ReturnType<typeof useManualAttendanceDay>;
+
+function lockHint({ dayReady, isFutureDate, isLocked, isHoliday, holidayReason }: AttendanceDay) {
+  if (!dayReady) return 'Wait for attendance to finish loading';
+  if (isFutureDate && !isLocked) return 'Future dates cannot be locked';
+  if (isHoliday) return holidayReason || 'Holiday dates cannot be locked';
+  return isLocked ? 'Attendance is locked. Click to unlock' : 'Click to lock attendance';
+}
+
+function AttendanceLockDialog({ day }: { day: AttendanceDay }) {
+  const {
+    canLock,
+    lockConfirmDialog,
+    isLocked,
+    isLocking,
+    isUnlocking,
+    lockDisabled,
+    handleLockToggle,
+  } = day;
+  return (
+    <ConfirmDialog
+      open={canLock && lockConfirmDialog.value}
+      onClose={() => lockConfirmDialog.onFalse()}
+      title={isLocked ? 'Unlock Attendance' : 'Lock Attendance'}
+      content={
+        <>
+          Are you sure you want to {isLocked ? 'unlock' : 'lock'} the attendance?
+          <br />
+          <strong>
+            {isLocked
+              ? 'Unlocking will allow further modifications.'
+              : 'Locking will prevent any further modifications.'}
+          </strong>
+        </>
+      }
+      action={
+        <Button
+          variant="contained"
+          color={isLocked ? 'error' : 'primary'}
+          size="small"
+          loading={isLocking || isUnlocking}
+          disabled={lockDisabled}
+          onClick={handleLockToggle}
+        >
+          Yes, {isLocked ? 'Unlock' : 'Lock'}
+        </Button>
+      }
+    />
+  );
+}
+
 const ManualAttendanceScreen = () => {
   const day = useManualAttendanceDay();
   const columns = useManualAttendanceColumns(day);
@@ -30,7 +81,6 @@ const ManualAttendanceScreen = () => {
     isFutureDate,
     isOutsideAcademicYear,
     canMutateCurrentDay,
-    dayReady,
     isDirty,
     isUpdating,
     substitution,
@@ -57,7 +107,6 @@ const ManualAttendanceScreen = () => {
     tableError,
     refetchDayAttendance,
     operationalTableProps,
-    handleLockToggle,
     resetDay,
     discardChanges,
     cancelDiscard,
@@ -228,21 +277,7 @@ const ManualAttendanceScreen = () => {
             )}
 
             {canLock && (
-              <CustomTooltip
-                title={
-                  !dayReady
-                    ? 'Wait for attendance to finish loading'
-                    : isFutureDate && !isLocked
-                      ? 'Future dates cannot be locked'
-                      : isHoliday
-                        ? holidayReason || 'Holiday dates cannot be locked'
-                        : isLocked
-                          ? 'Attendance is locked — click to unlock'
-                          : 'Click to lock attendance'
-                }
-                arrow
-                placement="top"
-              >
+              <CustomTooltip title={lockHint(day)} arrow placement="top">
                 <span>
                   <Button
                     size="small"
@@ -352,34 +387,7 @@ const ManualAttendanceScreen = () => {
         />
       )}
 
-      <ConfirmDialog
-        open={canLock && lockConfirmDialog.value}
-        onClose={() => lockConfirmDialog.onFalse()}
-        title={isLocked ? 'Unlock Attendance' : 'Lock Attendance'}
-        content={
-          <>
-            Are you sure you want to {isLocked ? 'unlock' : 'lock'} the attendance?
-            <br />
-            <strong>
-              {isLocked
-                ? 'Unlocking will allow further modifications.'
-                : 'Locking will prevent any further modifications.'}
-            </strong>
-          </>
-        }
-        action={
-          <Button
-            variant="contained"
-            color={isLocked ? 'error' : 'primary'}
-            size="small"
-            loading={isLocking || isUnlocking}
-            disabled={lockDisabled}
-            onClick={handleLockToggle}
-          >
-            Yes, {isLocked ? 'Unlock' : 'Lock'}
-          </Button>
-        }
-      />
+      <AttendanceLockDialog day={day} />
 
       <ConfirmDialog
         open={resetConfirmDialog.value}

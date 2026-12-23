@@ -1,10 +1,12 @@
+import type { WorkShift } from 'src/redux/hr/work-shifts-api';
+
 import dayjs from 'dayjs';
 import { useEffect } from 'react';
 import { DatePicker } from '@mui/x-date-pickers';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { useGetWorkShiftOptionsQuery } from 'src/redux/hr/work-shifts-api';
-import { Stack, Alert, Button , TextField, Autocomplete } from '@mui/material';
+import { Stack, Alert, Button, TextField, Autocomplete } from '@mui/material';
 
 import {
   STALE_SHIFT_ERROR,
@@ -12,7 +14,15 @@ import {
   resolveSelectedShiftOption,
 } from './employee-shift-utils';
 
-const RenderShift = ({ formik, disabled }: any) => {
+import type { StaffInformationForm } from './staff-information-inputs';
+
+const RenderShift = ({
+  formik,
+  disabled,
+}: {
+  formik: StaffInformationForm;
+  disabled?: boolean;
+}) => {
   const { data, isLoading, error, refetch } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetWorkShiftOptionsQuery,
@@ -27,7 +37,8 @@ const RenderShift = ({ formik, disabled }: any) => {
       false
     );
   }, [data?.today, formik]);
-  const shiftOptions = data?.items || [];
+  const shiftOptions: Pick<WorkShift, 'id' | 'shiftName' | 'startTime' | 'endTime'>[] =
+    data?.items || [];
   const shiftValue = resolveSelectedShiftOption(shiftOptions, formik.values.shift);
   const staleShift = isStaleSelectedShift(shiftOptions, formik.values.shift, isLoading);
 
@@ -50,7 +61,7 @@ const RenderShift = ({ formik, disabled }: any) => {
           disabled={isLoading || !!disabled}
           options={shiftOptions}
           value={shiftValue}
-          getOptionLabel={(option: any) => {
+          getOptionLabel={(option) => {
             const startTime = dayjs(option.startTime, 'HH:mm:ss').format('hh:mm A');
             const endTime = dayjs(option.endTime, 'HH:mm:ss').format('hh:mm A');
             return `${option.shiftName} (${startTime}-${endTime})`;
@@ -64,7 +75,7 @@ const RenderShift = ({ formik, disabled }: any) => {
               sx={{
                 width: '100%',
                 minWidth: '200px',
-                ...(formik?.errors?.shift?.length > 40
+                ...((formik.errors.shift?.length ?? 0) > 40
                   ? {
                       '& .MuiFormHelperText-root': {
                         bottom: '-30px',

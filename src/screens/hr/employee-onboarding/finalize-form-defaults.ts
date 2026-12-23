@@ -12,7 +12,9 @@ export const toDatePickerValue = (value?: string | null): Dayjs | null => {
   return parsed?.isValid() ? parsed : null;
 };
 
-const parseReligionToValue = (value: any): ReligionType | '' => {
+const parseReligionToValue = (
+  value: string | ReligionType | null | undefined
+): ReligionType | '' => {
   if (value === null || value === undefined || value === '') return '';
   if (typeof value === 'number') return value;
   if (!isNaN(Number(value))) return Number(value) as ReligionType;

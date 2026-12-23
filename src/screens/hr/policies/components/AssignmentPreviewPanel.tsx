@@ -35,6 +35,51 @@ type AssignmentPreviewContext = Pick<
   | 'canPreviewImpact'
 >;
 
+function ProposedPolicies({ ctx }: { ctx: AssignmentPreviewContext }) {
+  const { assignmentResolutionPreview, assignmentResolutionLoading, assignmentResolutionError } =
+    ctx;
+  const proposed =
+    !assignmentResolutionLoading &&
+    !assignmentResolutionError &&
+    assignmentResolutionPreview?.isComplete
+      ? assignmentResolutionPreview.proposed
+      : null;
+
+  return assignmentResolutionLoading ? (
+    <Typography role="status">Resolving proposed policies...</Typography>
+  ) : assignmentResolutionError ? (
+    <Alert severity="warning">
+      Proposed policies unavailable.{' '}
+      {getErrorMessage(assignmentResolutionError, 'Refresh and try again.')}
+    </Alert>
+  ) : proposed ? (
+    <Box>
+      <Typography>Payroll: {proposed.payrollPolicy?.name || 'Unknown'}</Typography>
+      <Typography>Attendance: {proposed.attendancePolicy?.name || 'Unknown'}</Typography>
+      <Typography>
+        Leave:{' '}
+        {proposed.leavePolicy ? getAssignmentLeavePolicyName(proposed.leavePolicy) : 'Unknown'}
+      </Typography>
+      <Typography>
+        Source: {toLabel(proposed.policySource)} —{' '}
+        {proposed.matchedTargetDisplayName ||
+          proposed.matchedTargetKey ||
+          'Default policy fallback'}
+        {proposed.matchedPriority != null ? ` — Priority ${proposed.matchedPriority}` : ''}
+      </Typography>
+      <Typography variant="caption">
+        {assignmentResolutionPreview?.scope === 'selected_group_only'
+          ? 'Selected group only; individual staff and other matching groups may override this result.'
+          : 'Selected staff, including matching groups and staff precedence.'}
+      </Typography>
+    </Box>
+  ) : (
+    <Typography>
+      {assignmentResolutionPreview?.unavailableReason || 'Proposed policies not resolved.'}
+    </Typography>
+  );
+}
+
 export function AssignmentPreviewPanel({ ctx }: { ctx: AssignmentPreviewContext }) {
   const {
     assignmentForm,
@@ -60,13 +105,6 @@ export function AssignmentPreviewPanel({ ctx }: { ctx: AssignmentPreviewContext 
     !resolvedCurrent && (assignmentResolutionLoading || (!usesSample && legacyPreviewLoading));
   const assignmentPreviewError =
     !resolvedCurrent && (assignmentResolutionError || (!usesSample && legacyPreviewError));
-  const proposed =
-    !assignmentResolutionLoading &&
-    !assignmentResolutionError &&
-    assignmentResolutionPreview?.isComplete
-      ? assignmentResolutionPreview.proposed
-      : null;
-
   return (
     <Paper
       variant="outlined"
@@ -110,41 +148,7 @@ export function AssignmentPreviewPanel({ ctx }: { ctx: AssignmentPreviewContext 
             onChange={(id) => setAssignmentSampleEmployeeId(id)}
           />
         ) : null}
-        {assignmentResolutionLoading ? (
-          <Typography role="status">Resolving proposed policies...</Typography>
-        ) : assignmentResolutionError ? (
-          <Alert severity="warning">
-            Proposed policies unavailable.{' '}
-            {getErrorMessage(assignmentResolutionError, 'Refresh and try again.')}
-          </Alert>
-        ) : proposed ? (
-          <Box>
-            <Typography>Payroll: {proposed.payrollPolicy?.name || 'Unknown'}</Typography>
-            <Typography>Attendance: {proposed.attendancePolicy?.name || 'Unknown'}</Typography>
-            <Typography>
-              Leave:{' '}
-              {proposed.leavePolicy
-                ? getAssignmentLeavePolicyName(proposed.leavePolicy)
-                : 'Unknown'}
-            </Typography>
-            <Typography>
-              Source: {toLabel(proposed.policySource)} —{' '}
-              {proposed.matchedTargetDisplayName ||
-                proposed.matchedTargetKey ||
-                'Default policy fallback'}
-              {proposed.matchedPriority != null ? ` — Priority ${proposed.matchedPriority}` : ''}
-            </Typography>
-            <Typography variant="caption">
-              {assignmentResolutionPreview?.scope === 'selected_group_only'
-                ? 'Selected group only; individual staff and other matching groups may override this result.'
-                : 'Selected staff, including matching groups and staff precedence.'}
-            </Typography>
-          </Box>
-        ) : (
-          <Typography>
-            {assignmentResolutionPreview?.unavailableReason || 'Proposed policies not resolved.'}
-          </Typography>
-        )}
+        <ProposedPolicies ctx={ctx} />
         <Typography variant="subtitle2">Selected assignment values</Typography>
         <Typography variant="body2" color="text.secondary">
           Selected {toLabel(assignmentForm.targetType)} assignment, priority{' '}

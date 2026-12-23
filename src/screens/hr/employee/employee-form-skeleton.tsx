@@ -3,7 +3,6 @@
 import { alpha } from '@mui/material/styles';
 import { Box, Grid, Paper, Divider, Skeleton } from '@mui/material';
 
-
 const FieldSkeleton = () => <Skeleton variant="rounded" height={40} width="100%" />;
 
 const SectionSkeleton = ({
@@ -36,7 +35,7 @@ const SectionSkeleton = ({
     <Grid container spacing={3}>
       {children ||
         Array.from({ length: fields ?? 3 }).map((_, i) => (
-          <Grid key={i} size={{ xs: 12, sm: 6, md: colSize as any }}>
+          <Grid key={i} size={{ xs: 12, sm: 6, md: colSize }}>
             <FieldSkeleton />
           </Grid>
         ))}

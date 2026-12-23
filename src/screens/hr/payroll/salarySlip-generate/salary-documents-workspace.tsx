@@ -11,6 +11,7 @@ import { hrPermissions } from 'src/constants/hr-menus';
 import { formatNumber } from 'src/utils/formate_number';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
+import { useGetPayslipSettingsQuery } from 'src/redux/hr/payslip-api';
 import { usePopover, CustomPopover } from 'src/components/custom-popover';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
@@ -24,11 +25,10 @@ import {
   IconButton,
   Typography,
 } from '@mui/material';
-import { useGetPayslipSettingsQuery } from 'src/redux/hr/payslip-api';
 
-import { usePayrollRegisterLayout } from './use-payroll-register-layout';
 import { PayrollRegisterColumns } from './payroll-register-columns';
 import { usePayrollMonth } from '../payroll-cycle/use-payroll-month';
+import { usePayrollRegisterLayout } from './use-payroll-register-layout';
 import { usePayslipEmployeeSearch } from './use-payslip-employee-search';
 import { useHrReportPermissions } from '../../reports/hooks/useHrReportPermissions';
 import { HrReportPreviewTable } from '../../reports/components/HrReportPreviewTable';
@@ -43,6 +43,31 @@ import {
 } from './salary-document-fields';
 
 const statementDefaultColumns = [...mandatorySalaryDocumentColumns, 'status'];
+function salaryDocumentSource(
+  statement: boolean,
+  employee: { id: string } | null,
+  from: string,
+  to: string
+): Pick<SalaryDocumentRequest, 'dataSource' | 'filters' | 'reportType'> {
+  if (statement) {
+    return {
+      reportType: 'Employee salary statement',
+      dataSource: 'payroll_statement',
+      filters: {
+        employeeIds: employee ? [employee.id] : undefined,
+        includeDrafts: false,
+        fromDate: `${from}-01`,
+        toDate: `${to}-01`,
+      },
+    };
+  }
+  return {
+    reportType: 'School payroll register',
+    dataSource: 'payroll_register',
+    filters: { includeDrafts: false, month: to },
+  };
+}
+
 export default function SalaryDocumentsWorkspace({
   kind,
   active = true,
@@ -84,23 +109,14 @@ export default function SalaryDocumentsWorkspace({
     onClose: closeNotes,
   } = usePopover();
   const fetchEmployees = usePayslipEmployeeSearch();
-  const title = statement ? 'Employee salary statement' : 'School payroll register';
   const ready = permissions.canView && !!to && (!statement || (!!employee && !!from && from <= to));
   const request: SalaryDocumentRequest = {
-    reportType: title,
-    dataSource: statement ? 'payroll_statement' : 'payroll_register',
+    ...salaryDocumentSource(statement, employee, from, to),
     columns: statement
       ? [...new Set([...mandatorySalaryDocumentColumns, ...columns])]
       : visibleRegisterColumns,
     page: page.number,
     pageSize: page.size,
-    filters: {
-      employeeIds: statement && employee ? [employee.id] : undefined,
-      includeDrafts: false,
-      month: statement ? undefined : to,
-      fromDate: statement ? `${from}-01` : undefined,
-      toDate: statement ? `${to}-01` : undefined,
-    },
   };
   const exportTable = useHrTableExport('hr-salary-documents', request);
   const { previewView, hasTableCriteria, error, clearHiddenColumnCriteria } =
@@ -457,7 +473,7 @@ export default function SalaryDocumentsWorkspace({
             </>
           ) : undefined
         }
-        reportName={title}
+        reportName={request.reportType}
         sourceLabel={
           statement && employee && ready
             ? `${employee.label} · ${dayjs(`${from}-01`).format('MMM YYYY')} to ${payrollMonth.format('MMM YYYY')}`

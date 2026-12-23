@@ -21,6 +21,23 @@ const captured = vi.hoisted(() => {
 vi.mock('src/redux/service', () => ({ api: captured.client }));
 vi.mock('src/redux/hr/employeeApi', () => ({ employeeApi: captured.client }));
 
+it.each([
+  ['hr-policy-leave', [employeeType.employeeLeavePolicy]],
+  [
+    'hr-policy-payroll',
+    [employeeType.attendanceRule, employeeType.runPayroll, employeeType.salarySlip],
+  ],
+  ['hr-attendance-import-preview', [employeeType.attendanceImport]],
+  ['hr-performance-review', [employeeType.professionalReview]],
+  ['hr-payroll-registration-readiness', [employeeType.runPayroll]],
+  ['unknown', [employeeType.employee]],
+  ['constructor', [employeeType.employee]],
+])('keeps the owning read tags for %s', (table, tags) => {
+  expect(
+    captured.endpoints.hrOperationalTable.providesTags(undefined, undefined, { table })
+  ).toEqual(tags);
+});
+
 it('refreshes active Register criteria after both owning adjustment mutations', () => {
   const criteriaTags = captured.endpoints.hrOperationalTable.providesTags(undefined, undefined, {
     table: 'hr-attendance-register',
