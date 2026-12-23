@@ -1,5 +1,9 @@
 'use client';
 
+import type { Theme } from '@mui/material/styles';
+import type { HrAuditEvent } from 'src/redux/hr/hr-policy-api';
+import type { IColumn } from 'src/components/customizabaleTable/types';
+
 import React from 'react';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
@@ -33,7 +37,6 @@ import { toLabel } from '../hr-policy-workspace-utils';
 
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
 
-
 function AuditTrailEventCard({
   event,
   index,
@@ -42,16 +45,16 @@ function AuditTrailEventCard({
   actionBgColor,
   actionTextColor,
 }: {
-  event: any;
+  event: HrAuditEvent;
   index: number;
   totalEvents: number;
   actionIcon: string;
-  actionBgColor: any;
-  actionTextColor: any;
+  actionBgColor: (theme: Theme) => string;
+  actionTextColor: (theme: Theme) => string;
 }) {
   const [expanded, setExpanded] = React.useState(false);
   const changedFields = (event.changedFields || []).filter(
-    (field: any) => String(field.oldValue ?? '').trim() !== String(field.newValue ?? '').trim()
+    (field) => String(field.oldValue ?? '').trim() !== String(field.newValue ?? '').trim()
   );
   const hasTable = changedFields.length > 0;
   const context = parseHrAuditContext(event.contextJson);
@@ -170,7 +173,7 @@ function AuditTrailEventCard({
                     isPagination={changedFields.length > 8}
                     defaultRowsPerPage={8}
                     rowsPerPageOptions={[8, 25, 50]}
-                    data={changedFields.map((field: any) => ({ ...field, id: field.field }))}
+                    data={changedFields.map((field) => ({ ...field, id: field.field }))}
                     columns={[
                       {
                         id: 'field',
@@ -181,21 +184,15 @@ function AuditTrailEventCard({
                         sortValue: (value) => toHrAuditLabel(String(value)),
                         exportValue: (value) => toHrAuditLabel(String(value)),
                       },
-                      ...['oldValue', 'newValue'].map((id) => ({
+                      ...['oldValue', 'newValue'].map<IColumn>((id) => ({
                         id,
                         label: id === 'oldValue' ? 'Before' : 'After',
                         minWidth: 180,
-                        filterValue: (value: unknown, row: any) =>
-                          getHrAuditValueText(value, row.field),
-                        searchValue: (value: unknown, row: any) =>
-                          getHrAuditValueText(value, row.field),
-                        sortValue: (value: unknown, row: any) =>
-                          getHrAuditValueText(value, row.field),
-                        exportValue: (value: unknown, row: any) =>
-                          getHrAuditValueText(value, row.field),
-                        render: (value: unknown, row: any) => (
-                          <AuditTableValue value={value} field={row.field} />
-                        ),
+                        filterValue: (value, row) => getHrAuditValueText(value, row.field),
+                        searchValue: (value, row) => getHrAuditValueText(value, row.field),
+                        sortValue: (value, row) => getHrAuditValueText(value, row.field),
+                        exportValue: (value, row) => getHrAuditValueText(value, row.field),
+                        render: (value, row) => <AuditTableValue value={value} field={row.field} />,
                       })),
                     ]}
                   />
@@ -239,7 +236,6 @@ function AuditTrailEventCard({
     </Stack>
   );
 }
-
 
 export function PolicyAuditDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
   const { auditTarget, auditSummary, auditEvents, auditLoading, setAuditTarget } = ctx;
@@ -364,35 +360,35 @@ export function PolicyAuditDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
             <Stack spacing={0}>
               {auditEvents!.items.map((event, index) => {
                 let actionIcon = 'fluent:info-24-regular';
-                let actionBgColor: any = (theme: any) =>
+                let actionBgColor = (theme: Theme): string =>
                   theme.palette.mode === 'dark' ? 'rgba(118, 53, 220, 0.16)' : 'primary.lighter';
-                let actionTextColor: any = (theme: any) =>
+                let actionTextColor = (theme: Theme): string =>
                   theme.palette.mode === 'dark' ? 'primary.light' : 'primary.dark';
 
                 const actionLower = (event.action || '').toLowerCase();
                 if (actionLower.includes('create')) {
                   actionIcon = 'fluent:add-circle-24-regular';
-                  actionBgColor = (theme: any) =>
+                  actionBgColor = (theme: Theme) =>
                     theme.palette.mode === 'dark' ? 'rgba(34, 197, 94, 0.16)' : 'success.lighter';
-                  actionTextColor = (theme: any) =>
+                  actionTextColor = (theme: Theme) =>
                     theme.palette.mode === 'dark' ? 'success.light' : 'success.dark';
                 } else if (actionLower.includes('edit') || actionLower.includes('update')) {
                   actionIcon = 'fluent:edit-24-regular';
-                  actionBgColor = (theme: any) =>
+                  actionBgColor = (theme: Theme) =>
                     theme.palette.mode === 'dark' ? 'rgba(0, 184, 217, 0.16)' : 'info.lighter';
-                  actionTextColor = (theme: any) =>
+                  actionTextColor = (theme: Theme) =>
                     theme.palette.mode === 'dark' ? 'info.light' : 'info.dark';
                 } else if (actionLower.includes('archive')) {
                   actionIcon = 'fluent:archive-24-regular';
-                  actionBgColor = (theme: any) =>
+                  actionBgColor = (theme: Theme) =>
                     theme.palette.mode === 'dark' ? 'rgba(255, 171, 0, 0.16)' : 'warning.lighter';
-                  actionTextColor = (theme: any) =>
+                  actionTextColor = (theme: Theme) =>
                     theme.palette.mode === 'dark' ? 'warning.light' : 'warning.dark';
                 } else if (actionLower.includes('delete') || actionLower.includes('remove')) {
                   actionIcon = 'fluent:delete-24-regular';
-                  actionBgColor = (theme: any) =>
+                  actionBgColor = (theme: Theme) =>
                     theme.palette.mode === 'dark' ? 'rgba(255, 72, 66, 0.16)' : 'error.lighter';
-                  actionTextColor = (theme: any) =>
+                  actionTextColor = (theme: Theme) =>
                     theme.palette.mode === 'dark' ? 'error.light' : 'error.dark';
                 }
 

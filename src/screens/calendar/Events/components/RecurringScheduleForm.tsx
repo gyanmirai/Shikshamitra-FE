@@ -49,17 +49,6 @@ const getValidationSchema = (currentYear: any) => {
 
     repeatFrequency: Yup.string().required('Repeat frequency is required'),
 
-    meetingDate: Yup.mixed().when('repeatFrequency', {
-      is: (val: string) => val === 'Monthly',
-      then: (schema) =>
-        schema
-          .required('Meeting date is required')
-          .test('is-valid-dayjs', 'Meeting date must be valid', (value) =>
-            value ? dayjs(value as any).isValid() : false
-          ),
-      otherwise: (schema) => schema.nullable(),
-    }),
-
     meetingTime: Yup.mixed().when(['repeatFrequency'], {
       is: (repeatFrequency: string) =>
         ['Daily', 'Weekly', 'Monthly', 'Custom'].includes(repeatFrequency),
@@ -76,11 +65,11 @@ const getValidationSchema = (currentYear: any) => {
           .test('is-after-start-time', 'End time must be after start time', function (value) {
             const { meetingTime } = this.parent;
             if (!value || !meetingTime) return true;
-            return dayjs(value as Dayjs).isAfter(dayjs(meetingTime), 'minute');
+            return dayjs(value as Dayjs).format('HH:mm') > dayjs(meetingTime).format('HH:mm');
           }),
       otherwise: (schema) => schema.nullable(),
     }),
-    startDate: Yup.mixed()
+    meetingDate: Yup.mixed()
       .required('Start Date is required')
       .test(
         'is-valid-dayjs',
@@ -112,9 +101,9 @@ const getValidationSchema = (currentYear: any) => {
       )
       // eslint-disable-next-line func-names
       .test('is-after-start-date', 'Last Date cannot be before Start Date', function (value) {
-        const { startDate } = this.parent;
-        if (!value || !startDate) return true;
-        return dayjs(value as Dayjs).isSameOrAfter(dayjs(startDate), 'day');
+        const { meetingDate } = this.parent;
+        if (!value || !meetingDate) return true;
+        return dayjs(value as Dayjs).isSameOrAfter(dayjs(meetingDate), 'day');
       })
       .test(
         'min-date',
@@ -232,9 +221,8 @@ const RecurringScheduleForm: React.FC<RecurringScheduleFormProps> = ({
     initialValues: {
       repeatFrequency: initialValues?.repeatFrequency || '',
       meetingDate: initialValues?.meetingDate || dayjs(),
-      meetingTime: initialValues?.meetingTime || null,
+      meetingTime: initialValues?.startTime || initialValues?.meetingTime || null,
       endTime: initialValues?.endTime || null,
-      startDate: initialValues?.startDate || null,
       repeatUntil: initialValues?.repeatUntil || null,
       customInterval: initialValues?.customInterval || '',
       customIntervalCount: initialValues?.customIntervalCount ?? 1,
@@ -248,10 +236,37 @@ const RecurringScheduleForm: React.FC<RecurringScheduleFormProps> = ({
       onTheDay: initialValues?.onTheDay || '',
     },
     validationSchema: getValidationSchema(currentYear),
-    onSubmit: (values) => onSubmit(values),
+    onSubmit: (values) => onSubmit({ ...values, startTime: values.meetingTime }),
   });
 
   // const recurrenceMessage = useMemo(() => getRecurrenceSummary(formik.values), [formik.values]);
+
+  const seriesStart = (
+    <ShakingTextField error={!!(formik.touched.meetingDate && formik.errors.meetingDate) || false}>
+      <DatePicker
+        label="Start Date *"
+        format="DD/MM/YYYY"
+        value={formik.values.meetingDate}
+        onChange={(newValue) => {
+          formik.setFieldValue('meetingDate', newValue);
+        }}
+        minDate={dayjs(currentYear?.startDate)}
+        maxDate={dayjs(currentYear?.endDate)}
+        sx={{ minWidth: 180, width: '100%' }}
+        slotProps={{
+          textField: {
+            fullWidth: true,
+            size: 'small',
+            error: !!(formik.touched.meetingDate && formik.errors.meetingDate) || false,
+            helperText:
+              formik.touched.meetingDate && formik.errors.meetingDate
+                ? String(formik.errors.meetingDate)
+                : undefined,
+          },
+        }}
+      />
+    </ShakingTextField>
+  );
 
   const renderRecurringFields = () => {
     switch (formik.values.repeatFrequency) {
@@ -299,34 +314,7 @@ const RecurringScheduleForm: React.FC<RecurringScheduleFormProps> = ({
                 />
               </ShakingTextField>
             </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
-              <ShakingTextField
-                error={!!(formik.touched.startDate && formik.errors.startDate) || false}
-              >
-                <DatePicker
-                  label="Start Date *"
-                  format="DD/MM/YYYY"
-                  value={dayjs(formik.values.startDate)}
-                  onChange={(newValue) => {
-                    formik.setFieldValue('startDate', newValue);
-                  }}
-                  minDate={dayjs(currentYear?.startDate)}
-                  maxDate={dayjs(currentYear?.endDate)}
-                  sx={{ minWidth: 180, width: '100%' }}
-                  slotProps={{
-                    textField: {
-                      fullWidth: true,
-                      size: 'small',
-                      error: !!(formik.touched.startDate && formik.errors.startDate) || false,
-                      helperText:
-                        formik.touched.startDate && formik.errors.startDate
-                          ? String(formik.errors.startDate)
-                          : undefined,
-                    },
-                  }}
-                />
-              </ShakingTextField>
-            </Grid>
+            <Grid size={{ xs: 12, md: 6 }}>{seriesStart}</Grid>
             <Grid size={{ xs: 12, md: 6 }}>
               <ShakingTextField error={!!(formik.touched.repeatUntil && formik.errors.repeatUntil)}>
                 <DatePicker
@@ -355,34 +343,7 @@ const RecurringScheduleForm: React.FC<RecurringScheduleFormProps> = ({
       case 'Weekly':
         return (
           <Grid container spacing={3}>
-            <Grid size={{ xs: 12 }}>
-              <ShakingTextField
-                error={!!(formik.touched.startDate && formik.errors.startDate) || false}
-              >
-                <DatePicker
-                  label="Start Date *"
-                  format="DD/MM/YYYY"
-                  value={dayjs(formik.values.startDate)}
-                  onChange={(newValue) => {
-                    formik.setFieldValue('startDate', newValue);
-                  }}
-                  minDate={dayjs(currentYear?.startDate)}
-                  maxDate={dayjs(currentYear?.endDate)}
-                  sx={{ minWidth: 180, width: '100%' }}
-                  slotProps={{
-                    textField: {
-                      fullWidth: true,
-                      size: 'small',
-                      error: !!(formik.touched.startDate && formik.errors.startDate) || false,
-                      helperText:
-                        formik.touched.startDate && formik.errors.startDate
-                          ? String(formik.errors.startDate)
-                          : undefined,
-                    },
-                  }}
-                />
-              </ShakingTextField>
-            </Grid>
+            <Grid size={{ xs: 12 }}>{seriesStart}</Grid>
             <Grid size={{ xs: 12 }}>
               <ShakingTextField error={!!(formik.touched.day && formik.errors.day)}>
                 <Box
@@ -517,34 +478,7 @@ const RecurringScheduleForm: React.FC<RecurringScheduleFormProps> = ({
       case 'Monthly':
         return (
           <Grid container spacing={3}>
-            <Grid size={{ xs: 12 }}>
-              <ShakingTextField
-                error={!!(formik.touched.startDate && formik.errors.startDate) || false}
-              >
-                <DatePicker
-                  label="Start Date *"
-                  format="DD/MM/YYYY"
-                  value={dayjs(formik.values.startDate)}
-                  onChange={(newValue) => {
-                    formik.setFieldValue('startDate', newValue);
-                  }}
-                  minDate={dayjs(currentYear?.startDate)}
-                  maxDate={dayjs(currentYear?.endDate)}
-                  sx={{ minWidth: 180, width: '100%' }}
-                  slotProps={{
-                    textField: {
-                      fullWidth: true,
-                      size: 'small',
-                      error: !!(formik.touched.startDate && formik.errors.startDate) || false,
-                      helperText:
-                        formik.touched.startDate && formik.errors.startDate
-                          ? String(formik.errors.startDate)
-                          : undefined,
-                    },
-                  }}
-                />
-              </ShakingTextField>
-            </Grid>
+            <Grid size={{ xs: 12 }}>{seriesStart}</Grid>
             {/* On Day Option */}
             <Grid size={{ xs: 12, md: 4 }}>
               <FormControlLabel
@@ -966,6 +900,8 @@ const RecurringScheduleForm: React.FC<RecurringScheduleFormProps> = ({
                   />
                 </ShakingTextField>
               </Grid>
+
+              <Grid size={{ xs: 12, md: 6 }}>{seriesStart}</Grid>
 
               {/* Repeat Until */}
               <Grid size={{ xs: 12, md: 6 }}>

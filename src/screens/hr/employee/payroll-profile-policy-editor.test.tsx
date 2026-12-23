@@ -3,7 +3,14 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import { PayrollProfilePolicyEditor } from './payroll-profile-policy-editor';
 
-const mocks = vi.hoisted(() => ({ preview: vi.fn(), upsert: vi.fn(), disable: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  preview: vi.fn(),
+  upsert: vi.fn(),
+  disable: vi.fn(),
+  payroll: vi.fn(),
+  attendance: vi.fn(),
+  leave: vi.fn(),
+}));
 vi.mock('react-redux', () => ({
   useSelector: (selector: any) => selector({ confirmPopup: { isChanges: false } }),
   useDispatch: () => vi.fn(),
@@ -21,23 +28,21 @@ vi.mock('../policies/components/HRPolicySharedUI', () => ({
   ),
 }));
 vi.mock('src/redux/hr/hr-policy-api', () => ({
-  useGetPayrollPoliciesQuery: () => ({
-    data: { items: [{ id: 'payroll', name: 'Payroll policy', status: 'active' }] },
-  }),
-  useGetAttendancePoliciesQuery: () => ({
-    data: { items: [{ id: 'attendance', name: 'Attendance policy', status: 'active' }] },
-  }),
+  useLazyGetPayrollPoliciesQuery: () => [mocks.payroll],
+  useLazyGetAttendancePoliciesQuery: () => [mocks.attendance],
+  useLazyGetWorkCalendarPoliciesQuery: () => [vi.fn()],
   usePreviewPolicyAssignmentImpactMutation: () => [mocks.preview, {}],
   useUpsertEmployeePolicyOverrideMutation: () => [mocks.upsert, {}],
   useDisableEmployeePolicyOverrideMutation: () => [mocks.disable, {}],
 }));
 vi.mock('src/redux/hr/leaveApi', () => ({
-  useGetLeavePoliciesQuery: () => ({
-    data: { items: [{ id: 'leave', policyTitle: 'Leave policy', isActive: true }] },
-  }),
+  useLazyGetLeavePoliciesQuery: () => [mocks.leave],
 }));
 const assigned = {
   policySource: 'employee',
+  payrollPolicy: { id: 'payroll', name: 'Previous payroll' },
+  attendancePolicy: { id: 'attendance', name: 'Previous attendance' },
+  leavePolicy: { id: 'leave', policyTitle: 'Previous leave' },
   date: '2028-06-01T00:00:00',
   assignment: {
     id: 'assignment',
@@ -62,16 +67,26 @@ const impact = {
 };
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.payroll.mockImplementation(({ search }) => ({
+    unwrap: async () => ({
+      items:
+        search === 'Remote' ? [{ id: 'remote', name: 'Remote payroll', status: 'active' }] : [],
+      totalCount: search === 'Remote' ? 1 : 0,
+    }),
+  }));
+  mocks.attendance.mockReturnValue({ unwrap: async () => ({ items: [], totalCount: 0 }) });
+  mocks.leave.mockReturnValue({ unwrap: async () => ({ items: [], totalCount: 0 }) });
   mocks.preview.mockReturnValue({ unwrap: async () => impact });
   mocks.upsert.mockReturnValue({ unwrap: async () => undefined });
   mocks.disable.mockReturnValue({ unwrap: async () => undefined });
 });
-const renderEditor = (close = vi.fn()) => {
+const renderEditor = (close = vi.fn(), canReadLeavePolicies = true) => {
   render(
     <PayrollProfilePolicyEditor
       employeeId="staff"
       academicYearId="year"
       preview={assigned}
+      canReadLeavePolicies={canReadLeavePolicies}
       onClose={close}
     />
   );
@@ -83,6 +98,85 @@ const review = async () => {
   await screen.findByText('Review assignment impact');
 };
 describe('staff policy assignment drawer', () => {
+  it('loads further leave pages on scroll and excludes non-active options', async () => {
+    mocks.leave.mockImplementation(({ page }) => ({
+      unwrap: async () => ({
+        totalCount: 26,
+        items:
+          page === 1
+            ? Array.from({ length: 25 }, (_, index) => ({
+                id: String(index),
+                policyTitle: `Policy ${index}`,
+                status: index === 0 ? 'Draft' : 'Active',
+              }))
+            : [{ id: 'later', policyTitle: 'Remote leave', status: 'Active' }],
+      }),
+    }));
+    renderEditor();
+    const field = screen.getByRole('combobox', { name: /Leave policy/ });
+    fireEvent.focus(field);
+    await screen.findByRole('option', { name: 'Policy 1' });
+    expect(screen.queryByRole('option', { name: 'Policy 0' })).not.toBeInTheDocument();
+    fireEvent.scroll(screen.getByRole('listbox'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Remote leave' }));
+    expect(mocks.leave).toHaveBeenCalledWith(
+      expect.objectContaining({ academicYearId: 'year', page: 2, pageSize: 25 })
+    );
+    await waitFor(() => expect(field).toHaveValue('Remote leave'));
+    fireEvent.click(screen.getByRole('radio', { name: 'Use organization policies' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Assign employee-specific policies' }));
+    expect(screen.getByRole('combobox', { name: /Leave policy/ })).toHaveValue('Remote leave');
+  });
+  it('keeps off-page selections and reviews a policy found through server search', async () => {
+    renderEditor();
+    const payroll = screen.getByRole('combobox', { name: /Payroll policy/ });
+    expect(payroll).toHaveValue('Previous payroll');
+    expect(screen.getByRole('combobox', { name: /Leave policy/ })).toHaveValue('Previous leave');
+    fireEvent.focus(payroll);
+    fireEvent.change(payroll, { target: { value: 'Remote' } });
+    fireEvent.click(await screen.findByRole('option', { name: 'Remote payroll' }));
+    expect(mocks.payroll).toHaveBeenCalledWith(
+      expect.objectContaining({
+        academicYearId: 'year',
+        search: 'Remote',
+        isActive: true,
+        skipCount: 0,
+        maxResultCount: 25,
+      })
+    );
+    await review();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm assignment' }));
+    await waitFor(() =>
+      expect(mocks.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payrollPolicyId: 'remote',
+          attendancePolicyId: 'attendance',
+          leavePolicyId: 'leave',
+        })
+      )
+    );
+  });
+  it('does not query restricted leave choices and keeps the assigned name', () => {
+    renderEditor(vi.fn(), false);
+    expect(mocks.leave).not.toHaveBeenCalled();
+    expect(screen.getByRole('combobox', { name: /Leave policy/ })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: /Leave policy/ })).toHaveValue('Previous leave');
+  });
+  it('retries a failed leave page without dropping the selection', async () => {
+    mocks.leave.mockReturnValueOnce({
+      unwrap: async () => {
+        throw new Error('Unavailable');
+      },
+    });
+    renderEditor();
+    const leave = screen.getByRole('combobox', { name: /Leave policy/ });
+    await screen.findByText('Failed to load results');
+    fireEvent.focus(leave);
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry results' }));
+    await waitFor(() => expect(mocks.leave).toHaveBeenCalledTimes(2));
+    fireEvent.keyDown(leave, { key: 'Escape' });
+    await waitFor(() => expect(leave).toHaveValue('Previous leave'));
+  });
   it('defaults the effective date to the profile policy check date', () => {
     renderEditor();
     expect(screen.getByLabelText(/Effective from/)).toHaveValue('2028-06-01');

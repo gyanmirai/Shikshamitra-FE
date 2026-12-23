@@ -8,9 +8,13 @@ import { useRouter } from 'src/routes/hooks';
 import { toDateOnly } from 'src/utils/date-only';
 import { shikshaMitraToast } from 'src/components/toast';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
-import { useGetLeavePoliciesQuery } from 'src/redux/hr/leaveApi';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
+import {
+  useUpsertEmployeePolicyOverrideMutation,
+  usePreviewPolicyAssignmentImpactMutation,
+  useDisableEmployeePolicyOverrideMutation,
+} from 'src/redux/hr/hr-policy-api';
 import {
   Box,
   Alert,
@@ -20,7 +24,6 @@ import {
   Drawer,
   Divider,
   Backdrop,
-  MenuItem,
   FormLabel,
   TextField,
   RadioGroup,
@@ -29,15 +32,10 @@ import {
   CircularProgress,
   FormControlLabel,
 } from '@mui/material';
-import {
-  useGetPayrollPoliciesQuery,
-  useGetAttendancePoliciesQuery,
-  useUpsertEmployeePolicyOverrideMutation,
-  usePreviewPolicyAssignmentImpactMutation,
-  useDisableEmployeePolicyOverrideMutation,
-} from 'src/redux/hr/hr-policy-api';
 
 import { DrawerHeader } from '../policies/components/HRPolicySharedUI';
+import { ActivePolicyPicker } from '../policies/components/ActivePolicyPicker';
+import { getAssignmentLeavePolicyName } from '../policies/leave-policy-workspace-utils';
 import {
   buildEmployeePolicyOverride,
   hydrateEmployeePolicyOverrideFromPreview,
@@ -48,11 +46,13 @@ export function PayrollProfilePolicyEditor({
   employeeId,
   academicYearId,
   preview,
+  canReadLeavePolicies,
   onClose,
 }: {
   employeeId: string;
   academicYearId: string;
   preview: EffectiveEmployeePolicies;
+  canReadLeavePolicies: boolean;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -61,9 +61,13 @@ export function PayrollProfilePolicyEditor({
   const [previewImpact, previewState] = usePreviewPolicyAssignmentImpactMutation();
   const [upsert, upsertState] = useUpsertEmployeePolicyOverrideMutation();
   const [disable, disableState] = useDisableEmployeePolicyOverrideMutation();
-  const payroll = useGetPayrollPoliciesQuery({ academicYearId, maxResultCount: 100 });
-  const attendance = useGetAttendancePoliciesQuery({ academicYearId, maxResultCount: 100 });
-  const leave = useGetLeavePoliciesQuery({ academicYearId, page: 1, pageSize: 100 });
+  const [policyNames, setPolicyNames] = useState({
+    payroll: preview.assignment?.payrollPolicyName || preview.payrollPolicy?.name,
+    attendance: preview.assignment?.attendancePolicyName || preview.attendancePolicy?.name,
+    leave:
+      preview.assignment?.leavePolicyName ||
+      (preview.leavePolicy ? getAssignmentLeavePolicyName(preview.leavePolicy) : undefined),
+  });
   const effectiveDate = toDateOnly(preview.date) || dayjs().format('YYYY-MM-DD');
   const formik = useFormik({
     initialValues: {
@@ -155,44 +159,29 @@ export function PayrollProfilePolicyEditor({
       setImpact(null);
     }
   };
-  const choicesUnavailable =
-    payroll.isFetching ||
-    attendance.isFetching ||
-    leave.isFetching ||
-    payroll.isError ||
-    attendance.isError ||
-    leave.isError;
   const select = (
-    field: string,
-    label: string,
-    items: Array<{
-      id: string;
-      name?: string;
-      policyTitle?: string;
-      status?: string;
-      isActive?: boolean;
-    }>
+    kind: keyof typeof policyNames,
+    field:
+      | 'policyOverridePayrollPolicyId'
+      | 'policyOverrideAttendancePolicyId'
+      | 'policyOverrideLeavePolicyId',
+    label: string
   ) => {
     const meta = formik.getFieldMeta(field);
     return (
-      <TextField
-        {...formik.getFieldProps(field)}
-        select
-        fullWidth
-        size="small"
+      <ActivePolicyPicker
+        kind={kind}
+        academicYearId={academicYearId}
         label={label}
-        disabled={busy || Boolean(impact) || choicesUnavailable}
-        error={meta.touched && Boolean(meta.error)}
-        helperText={meta.touched && meta.error}
-      >
-        {items
-          .filter((item) => item.status?.toLowerCase() === 'active' || item.isActive)
-          .map((item) => (
-            <MenuItem key={item.id} value={item.id}>
-              {item.name || item.policyTitle}
-            </MenuItem>
-          ))}
-      </TextField>
+        selectedId={meta.value}
+        selectedName={policyNames[kind]}
+        onChange={(choice) => {
+          setPolicyNames((current) => ({ ...current, [kind]: choice?.name }));
+          formik.setFieldValue(field, choice?.id || '');
+        }}
+        disabled={busy || Boolean(impact) || (kind === 'leave' && !canReadLeavePolicies)}
+        error={meta.touched ? meta.error : undefined}
+      />
     );
   };
   const blocked = Boolean(impact?.blockingWarnings?.length);
@@ -248,43 +237,26 @@ export function PayrollProfilePolicyEditor({
               />
               <FormControlLabel
                 value="employee"
+                disabled={
+                  !canReadLeavePolicies && !formik.values.policyOverrideLeavePolicyId
+                    ? true
+                    : undefined
+                }
                 control={<Radio />}
                 label="Assign employee-specific policies"
               />
             </RadioGroup>
           </FormControl>
+          {!canReadLeavePolicies && (
+            <HrNotice severity="info">
+              Leave policy access is required to choose a different leave policy.
+            </HrNotice>
+          )}
           {formik.values.policyOverrideEnabled ? (
             <>
-              {(payroll.isError || attendance.isError || leave.isError) && (
-                <Alert
-                  severity="error"
-                  action={
-                    <Button
-                      size="small"
-                      onClick={() => {
-                        payroll.refetch();
-                        attendance.refetch();
-                        leave.refetch();
-                      }}
-                    >
-                      Retry
-                    </Button>
-                  }
-                >
-                  Unable to load policy choices.
-                </Alert>
-              )}
-              {select(
-                'policyOverridePayrollPolicyId',
-                'Payroll policy *',
-                payroll.data?.items || []
-              )}
-              {select(
-                'policyOverrideAttendancePolicyId',
-                'Attendance policy *',
-                attendance.data?.items || []
-              )}
-              {select('policyOverrideLeavePolicyId', 'Leave policy *', leave.data?.items || [])}
+              {select('payroll', 'policyOverridePayrollPolicyId', 'Payroll policy *')}
+              {select('attendance', 'policyOverrideAttendancePolicyId', 'Attendance policy *')}
+              {select('leave', 'policyOverrideLeavePolicyId', 'Leave policy *')}
             </>
           ) : (
             <Typography variant="body2" color="text.secondary">
@@ -382,9 +354,7 @@ export function PayrollProfilePolicyEditor({
                 type="submit"
                 variant="contained"
                 color="inherit"
-                disabled={
-                  !formik.dirty || (formik.values.policyOverrideEnabled && choicesUnavailable)
-                }
+                disabled={!formik.dirty}
                 loading={busy}
               >
                 Review assignment

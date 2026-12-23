@@ -39,12 +39,14 @@ export const buildPolicyListParams = ({
   skipCount = 0,
   search,
   isArchived,
+  isActive,
 }: PolicyListArgs) => ({
   academicYearId,
   maxResultCount,
   skipCount,
   search,
   isArchived,
+  isActive,
 });
 
 export const policyInvalidationTags = [
@@ -53,6 +55,8 @@ export const policyInvalidationTags = [
   employeeType.salarySlip,
 ];
 const policyTags = policyInvalidationTags;
+const impactHeaders = (token?: string) =>
+  token ? { 'X-HR-Policy-Impact-Token': token } : undefined;
 
 const policyVersionPath = (policyType: HrPolicyVersionType, policyId: string) =>
   `/hr/${policyType}/policies/${policyId}/versions`;
@@ -89,6 +93,10 @@ export const buildPolicyAssignmentPreviewParams = ({
 
 export const hrPolicyApi = api.injectEndpoints({
   endpoints: (builder) => ({
+    getWorkCalendarPolicy: builder.query<WorkCalendarPolicy, string>({
+      query: (id) => ({ url: `/hr/work-calendar-policies/${id}`, method: 'GET' }),
+      providesTags: policyTags,
+    }),
     getWorkCalendarPolicies: builder.query<PagedResult<WorkCalendarPolicy>, PolicyListArgs>({
       query: (args) => ({
         url: '/hr/work-calendar-policies',
@@ -134,18 +142,11 @@ export const hrPolicyApi = api.injectEndpoints({
       }),
       invalidatesTags: policyTags,
     }),
-    deleteWorkCalendarPolicy: builder.mutation<void, string>({
-      query: (id) => ({
-        url: `/hr/work-calendar-policies/${id}`,
-        method: 'DELETE',
-      }),
-      invalidatesTags: policyTags,
-    }),
     deleteWorkCalendarPolicyWithToken: builder.mutation<void, { id: string; token?: string }>({
       query: ({ id, token }) => ({
         url: `/hr/work-calendar-policies/${id}`,
         method: 'DELETE',
-        headers: token ? { 'X-HR-Policy-Impact-Token': token } : undefined,
+        headers: impactHeaders(token),
       }),
       invalidatesTags: policyTags,
     }),
@@ -153,17 +154,6 @@ export const hrPolicyApi = api.injectEndpoints({
       query: (id) => ({
         url: `/hr/work-calendar-policies/${id}/unarchive`,
         method: 'POST',
-      }),
-      invalidatesTags: policyTags,
-    }),
-    updateWorkCalendarPolicy: builder.mutation<
-      WorkCalendarPolicy,
-      { id: string; body: CreateUpdateWorkCalendarPolicy }
-    >({
-      query: ({ id, body }) => ({
-        url: `/hr/work-calendar-policies/${id}`,
-        method: 'PUT',
-        body,
       }),
       invalidatesTags: policyTags,
     }),
@@ -175,7 +165,7 @@ export const hrPolicyApi = api.injectEndpoints({
         url: `/hr/work-calendar-policies/${id}`,
         method: 'PUT',
         body,
-        headers: token ? { 'X-HR-Policy-Impact-Token': token } : undefined,
+        headers: impactHeaders(token),
       }),
       invalidatesTags: policyTags,
     }),
@@ -203,7 +193,7 @@ export const hrPolicyApi = api.injectEndpoints({
         url: '/hr/payroll/policies',
         method: 'POST',
         body,
-        headers: token ? { 'X-HR-Policy-Impact-Token': token } : undefined,
+        headers: impactHeaders(token),
       }),
       invalidatesTags: policyTags,
     }),
@@ -218,18 +208,11 @@ export const hrPolicyApi = api.injectEndpoints({
       }),
       invalidatesTags: policyTags,
     }),
-    deletePayrollPolicy: builder.mutation<void, string>({
-      query: (id) => ({
-        url: `/hr/payroll/policies/${id}`,
-        method: 'DELETE',
-      }),
-      invalidatesTags: policyTags,
-    }),
     deletePayrollPolicyWithToken: builder.mutation<void, { id: string; token?: string }>({
       query: ({ id, token }) => ({
         url: `/hr/payroll/policies/${id}`,
         method: 'DELETE',
-        headers: token ? { 'X-HR-Policy-Impact-Token': token } : undefined,
+        headers: impactHeaders(token),
       }),
       invalidatesTags: policyTags,
     }),
@@ -237,17 +220,6 @@ export const hrPolicyApi = api.injectEndpoints({
       query: (id) => ({
         url: `/hr/payroll/policies/${id}/unarchive`,
         method: 'POST',
-      }),
-      invalidatesTags: policyTags,
-    }),
-    updatePayrollPolicy: builder.mutation<
-      PayrollPolicy,
-      { id: string; body: CreateUpdatePayrollPolicy }
-    >({
-      query: ({ id, body }) => ({
-        url: `/hr/payroll/policies/${id}`,
-        method: 'PUT',
-        body,
       }),
       invalidatesTags: policyTags,
     }),
@@ -259,14 +231,7 @@ export const hrPolicyApi = api.injectEndpoints({
         url: `/hr/payroll/policies/${id}`,
         method: 'PUT',
         body,
-        headers: token ? { 'X-HR-Policy-Impact-Token': token } : undefined,
-      }),
-      invalidatesTags: policyTags,
-    }),
-    setDefaultPayrollPolicy: builder.mutation<PayrollPolicy, string>({
-      query: (id) => ({
-        url: `/hr/payroll/policies/${id}/set-default`,
-        method: 'POST',
+        headers: impactHeaders(token),
       }),
       invalidatesTags: policyTags,
     }),
@@ -277,7 +242,7 @@ export const hrPolicyApi = api.injectEndpoints({
       query: ({ id, token }) => ({
         url: `/hr/payroll/policies/${id}/set-default`,
         method: 'POST',
-        headers: token ? { 'X-HR-Policy-Impact-Token': token } : undefined,
+        headers: impactHeaders(token),
       }),
       invalidatesTags: policyTags,
     }),
@@ -308,7 +273,7 @@ export const hrPolicyApi = api.injectEndpoints({
         url: '/hr/attendance/policies',
         method: 'POST',
         body,
-        headers: token ? { 'X-HR-Policy-Impact-Token': token } : undefined,
+        headers: impactHeaders(token),
       }),
       invalidatesTags: policyTags,
     }),
@@ -323,18 +288,11 @@ export const hrPolicyApi = api.injectEndpoints({
       }),
       invalidatesTags: policyTags,
     }),
-    deleteAttendancePolicy: builder.mutation<void, string>({
-      query: (id) => ({
-        url: `/hr/attendance/policies/${id}`,
-        method: 'DELETE',
-      }),
-      invalidatesTags: policyTags,
-    }),
     deleteAttendancePolicyWithToken: builder.mutation<void, { id: string; token?: string }>({
       query: ({ id, token }) => ({
         url: `/hr/attendance/policies/${id}`,
         method: 'DELETE',
-        headers: token ? { 'X-HR-Policy-Impact-Token': token } : undefined,
+        headers: impactHeaders(token),
       }),
       invalidatesTags: policyTags,
     }),
@@ -342,17 +300,6 @@ export const hrPolicyApi = api.injectEndpoints({
       query: (id) => ({
         url: `/hr/attendance/policies/${id}/unarchive`,
         method: 'POST',
-      }),
-      invalidatesTags: policyTags,
-    }),
-    updateAttendancePolicy: builder.mutation<
-      AttendancePolicy,
-      { id: string; body: CreateUpdateAttendancePolicy }
-    >({
-      query: ({ id, body }) => ({
-        url: `/hr/attendance/policies/${id}`,
-        method: 'PUT',
-        body,
       }),
       invalidatesTags: policyTags,
     }),
@@ -364,14 +311,7 @@ export const hrPolicyApi = api.injectEndpoints({
         url: `/hr/attendance/policies/${id}`,
         method: 'PUT',
         body,
-        headers: token ? { 'X-HR-Policy-Impact-Token': token } : undefined,
-      }),
-      invalidatesTags: policyTags,
-    }),
-    setDefaultAttendancePolicy: builder.mutation<AttendancePolicy, string>({
-      query: (id) => ({
-        url: `/hr/attendance/policies/${id}/set-default`,
-        method: 'POST',
+        headers: impactHeaders(token),
       }),
       invalidatesTags: policyTags,
     }),
@@ -382,7 +322,7 @@ export const hrPolicyApi = api.injectEndpoints({
       query: ({ id, token }) => ({
         url: `/hr/attendance/policies/${id}/set-default`,
         method: 'POST',
-        headers: token ? { 'X-HR-Policy-Impact-Token': token } : undefined,
+        headers: impactHeaders(token),
       }),
       invalidatesTags: policyTags,
     }),
@@ -401,14 +341,6 @@ export const hrPolicyApi = api.injectEndpoints({
       }),
       providesTags: policyTags,
     }),
-    createHrPolicyAssignment: builder.mutation<HrPolicyAssignment, CreateUpdateHrPolicyAssignment>({
-      query: (body) => ({
-        url: '/hr/policy-assignments',
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: policyTags,
-    }),
     createHrPolicyAssignmentWithToken: builder.mutation<
       HrPolicyAssignment,
       { body: CreateUpdateHrPolicyAssignment; token?: string }
@@ -417,14 +349,7 @@ export const hrPolicyApi = api.injectEndpoints({
         url: '/hr/policy-assignments',
         method: 'POST',
         body,
-        headers: token ? { 'X-HR-Policy-Impact-Token': token } : undefined,
-      }),
-      invalidatesTags: policyTags,
-    }),
-    deleteHrPolicyAssignment: builder.mutation<void, string>({
-      query: (id) => ({
-        url: `/hr/policy-assignments/${id}`,
-        method: 'DELETE',
+        headers: impactHeaders(token),
       }),
       invalidatesTags: policyTags,
     }),
@@ -432,7 +357,7 @@ export const hrPolicyApi = api.injectEndpoints({
       query: ({ id, token }) => ({
         url: `/hr/policy-assignments/${id}`,
         method: 'DELETE',
-        headers: token ? { 'X-HR-Policy-Impact-Token': token } : undefined,
+        headers: impactHeaders(token),
       }),
       invalidatesTags: policyTags,
     }),
@@ -455,17 +380,6 @@ export const hrPolicyApi = api.injectEndpoints({
       }),
       invalidatesTags: policyTags,
     }),
-    updateHrPolicyAssignment: builder.mutation<
-      HrPolicyAssignment,
-      { id: string; body: CreateUpdateHrPolicyAssignment }
-    >({
-      query: ({ id, body }) => ({
-        url: `/hr/policy-assignments/${id}`,
-        method: 'PUT',
-        body,
-      }),
-      invalidatesTags: policyTags,
-    }),
     updateHrPolicyAssignmentWithToken: builder.mutation<
       HrPolicyAssignment,
       { id: string; body: CreateUpdateHrPolicyAssignment; token?: string }
@@ -474,7 +388,7 @@ export const hrPolicyApi = api.injectEndpoints({
         url: `/hr/policy-assignments/${id}`,
         method: 'PUT',
         body,
-        headers: token ? { 'X-HR-Policy-Impact-Token': token } : undefined,
+        headers: impactHeaders(token),
       }),
       invalidatesTags: policyTags,
     }),
@@ -604,12 +518,22 @@ export const hrPolicyApi = api.injectEndpoints({
       PolicyAssignmentPreviewArgs
     >({
       query: (params) => ({
-        url: params.selfService ? '/leave-management/my/effective-policy' : '/hr/policy-assignment-preview',
+        url: params.selfService
+          ? '/leave-management/my/effective-policy'
+          : '/hr/policy-assignment-preview',
         method: 'GET',
-        params: params.selfService ? { academicYearId: params.academicYearId, date: params.date } : buildPolicyAssignmentPreviewParams(params),
+        params: params.selfService
+          ? { academicYearId: params.academicYearId, date: params.date }
+          : buildPolicyAssignmentPreviewParams(params),
       }),
-      transformResponse: (response: EffectiveEmployeePolicies | EffectiveEmployeePolicies['leavePolicy'], _meta, params) =>
-        params.selfService ? ({ leavePolicy: response } as EffectiveEmployeePolicies) : response as EffectiveEmployeePolicies,
+      transformResponse: (
+        response: EffectiveEmployeePolicies | EffectiveEmployeePolicies['leavePolicy'],
+        _meta,
+        params
+      ) =>
+        params.selfService
+          ? ({ leavePolicy: response } as EffectiveEmployeePolicies)
+          : (response as EffectiveEmployeePolicies),
       providesTags: policyTags,
     }),
     getPolicyAssignmentResolutionPreview: builder.query<
@@ -634,46 +558,40 @@ export const hrPolicyApi = api.injectEndpoints({
 });
 
 export const {
+  useGetWorkCalendarPolicyQuery,
   useGetWorkCalendarPoliciesQuery,
+  useLazyGetWorkCalendarPoliciesQuery,
   useCreateWorkCalendarPolicyMutation,
   useGetWorkCalendarHolidayImportPreviewQuery,
   useLazyGetWorkCalendarHolidayImportPreviewQuery,
   useGetWorkCalendarPolicyHolidaysQuery,
   useLazyGetWorkCalendarPolicyHolidaysQuery,
   useCloneWorkCalendarPolicyMutation,
-  useUpdateWorkCalendarPolicyMutation,
   useUpdateWorkCalendarPolicyWithTokenMutation,
-  useDeleteWorkCalendarPolicyMutation,
   useDeleteWorkCalendarPolicyWithTokenMutation,
   useUnarchiveWorkCalendarPolicyMutation,
   useGetPayrollPoliciesQuery,
+  useLazyGetPayrollPoliciesQuery,
   useCreatePayrollPolicyMutation,
   useCreatePayrollPolicyWithTokenMutation,
   useClonePayrollPolicyMutation,
-  useUpdatePayrollPolicyMutation,
   useUpdatePayrollPolicyWithTokenMutation,
-  useDeletePayrollPolicyMutation,
   useDeletePayrollPolicyWithTokenMutation,
   useUnarchivePayrollPolicyMutation,
-  useSetDefaultPayrollPolicyMutation,
   useSetDefaultPayrollPolicyWithTokenMutation,
   useGetAttendancePoliciesQuery,
+  useLazyGetAttendancePoliciesQuery,
   useCreateAttendancePolicyMutation,
   useCreateAttendancePolicyWithTokenMutation,
   useCloneAttendancePolicyMutation,
-  useUpdateAttendancePolicyMutation,
   useUpdateAttendancePolicyWithTokenMutation,
-  useDeleteAttendancePolicyMutation,
   useDeleteAttendancePolicyWithTokenMutation,
   useUnarchiveAttendancePolicyMutation,
-  useSetDefaultAttendancePolicyMutation,
   useSetDefaultAttendancePolicyWithTokenMutation,
   useGetHrPolicyAssignmentsQuery,
-  useCreateHrPolicyAssignmentMutation,
   useCreateHrPolicyAssignmentWithTokenMutation,
   useUpsertEmployeePolicyOverrideMutation,
   useDisableEmployeePolicyOverrideMutation,
-  useUpdateHrPolicyAssignmentMutation,
   useUpdateHrPolicyAssignmentWithTokenMutation,
   usePreviewPolicyAssignmentImpactMutation,
   usePreviewPolicyImpactMutation,
@@ -684,7 +602,6 @@ export const {
   useComparePolicyVersionsQuery,
   useGetPolicyRestorePreviewQuery,
   useRestorePolicyVersionDraftMutation,
-  useDeleteHrPolicyAssignmentMutation,
   useDeleteHrPolicyAssignmentWithTokenMutation,
   useGetPolicyAssignmentPreviewQuery,
   useGetPolicyAssignmentResolutionPreviewQuery,

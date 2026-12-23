@@ -15,6 +15,7 @@ import { toDateOnly, formatDateOnly } from 'src/utils/date-only';
 import { useGetBankDetailsQuery } from 'src/redux/hr/employeeApi';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { useGetSalaryTemplateQuery } from 'src/redux/hr/salary-template-api';
+import { hrLeavePolicyPermissions } from 'src/constants/hr-policy-permissions';
 import { useGetPolicyAssignmentPreviewQuery } from 'src/redux/hr/hr-policy-api';
 import { Box, Link, Alert, Stack, Button, Divider, Skeleton, Typography } from '@mui/material';
 import {
@@ -400,6 +401,8 @@ export function PayrollProfileWorkspace({
       )}
       {editor === 'policies' && canAssignPolicies && academicYearId && effective && (
         <PayrollProfilePolicyEditor
+          key={`${employeeId}-${academicYearId}`}
+          canReadLeavePolicies={can(hrLeavePolicyPermissions.view)}
           employeeId={employeeId}
           academicYearId={academicYearId}
           preview={effective}

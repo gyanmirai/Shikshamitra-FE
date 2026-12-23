@@ -55,9 +55,22 @@ Each work history row needs an organization, designation and start date.
 Dates cannot exceed today in India.
 An assignment can start and finish on the same day or remain open without an end date.
 Changing country clears the previous state and city.
+Older work history can show the original address alongside the fields inferred from it.
+Check the location before saving because historical commas may separate fields or form part of a name.
+Family and work history edits carry the version read when the editor opened.
+If another editor saved first, keep a copy of the draft and reload the current record before applying the changes.
 Cancel restores the loaded or last saved data.
 
 ## Core workflows
+
+Staff policy overrides and policy assignments search active payroll, attendance and leave policies in academic-year pages of 25.
+Opening or retrying a search retains the selected names and IDs, including choices outside the first page.
+Leave search requires the leave policy view grant.
+Staff targeting and group preview samples use the paged employee options API.
+Group targeting searches the current academic year and requests member counts without member details.
+Lookups support retries and ignore responses from a previous session.
+Large work-calendar catalogs support remote search while a linked calendar outside the first page is fetched by ID for the current year.
+Review the assignment impact before confirming an override.
 
 The employee status dialog shows advisory Library clearance when Left or Retired is selected. It uses the current employee's deactivation check and distinguishes a school-wide total from a limited or restricted view. HR saves the status through its existing workflow. Library records actual returns.
 
@@ -230,7 +243,12 @@ Salary preview uses the complete unsaved PF/ESIC draft before staff creation. Mi
 
 Staff Directory's Add Staff form opens Personal Information without fetching policy lists or requiring policy-management grants.
 Opening Add Staff requires the exact Staff Directory Add action.
+With Add alone, the wizard finishes after Personal Information and confirms the new inactive staff record.
+The remaining profile steps require Staff Directory Edit.
+Salary setup is offered only with payroll navigation and compensation access.
 The row's Edit and Change Status actions require Staff Directory Edit.
+Profile cards and keyboard submission use the same Edit grant.
+Users with only read access can still view their permitted sections.
 The Salary Structure shortcut follows the payroll editor's navigation and compensation access checks.
 Its profile photo is optional; a selected photo retains the 3MB form limit and is sent as the `ProfilePicture` multipart part.
 Saving a basic profile omits `policyOverride`; it uses backend effective-policy inheritance rather than creating an employee-specific assignment.

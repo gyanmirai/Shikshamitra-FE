@@ -68,6 +68,20 @@ describe('Staff I-Card builder utilities', () => {
     });
   });
 
+  it('keeps palette overrides and code visibility local to each generated preset', () => {
+    const first = createICardLayoutPreset('vertical-badge', {
+      themeColor: '#114466',
+      qrCodeEnabled: false,
+    });
+    const second = createICardLayoutPreset('vertical-badge');
+    const header = first.front.elements.find((item) => item.id === 'header');
+    expect(header?.paletteBindings?.backgroundColor).toBe('themeColor');
+    expect(header?.style?.backgroundColor).toBe('#114466');
+    expect(first.front.elements.find((item) => item.type === 'qr')?.visible).toBe(false);
+    expect(second.front.elements.find((item) => item.type === 'qr')?.visible).toBe(true);
+    expect(second.themeColor).not.toBe(first.themeColor);
+  });
+
   it('uses horizontal dimensions when moving from vertical to a horizontal preset', () => {
     const layout = createICardLayoutPreset('formal-staff', {
       orientation: 'Horizontal',

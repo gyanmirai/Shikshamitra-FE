@@ -104,6 +104,8 @@ const HrEmployee = () => {
   const requestedEditId = open ? searchParams.editEmployee || '' : '';
   const canOpenAdd = hasGrantedPermission(permissions, `${hrPermissions.employee.list}.Add`);
   const canOpenEdit = hasGrantedPermission(permissions, `${hrPermissions.employee.list}.Edit`);
+  const canOpenProfile =
+    canOpenEdit || hasGrantedPermission(permissions, `${hrPermissions.employee.list}.View`);
   const canOpenSalary =
     hasNavigationPermission(permissions, hrPermissions.payroll.root) &&
     hasGrantedPermission(permissions, [
@@ -326,6 +328,7 @@ const HrEmployee = () => {
             ) : (
               <EmployeeForm
                 key={formEmployee?.id || 'new'}
+                createOnly={!isEditForm && !canOpenEdit}
                 initialStep={requestedEditId && searchParams.step === 'payroll' ? 5 : 0}
                 onBusyChange={setStaffFormBusy}
                 editData={formEmployee}
@@ -580,38 +583,35 @@ const HrEmployee = () => {
             <Alert severity="warning">
               <Typography variant="subtitle2">Payroll setup required</Typography>
               <Typography variant="body2">
-                {createdEmployee?.name || 'The staff'} is inactive. Set up salary, then activate the
-                staff as a separate action.
+                {createdEmployee?.name || 'The staff member'} is inactive.
+                {!canOpenEdit && ' Ask a staff editor to complete the remaining profile details.'}{' '}
+                Salary setup and activation are separate steps.
               </Typography>
             </Alert>
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button
-            size="small"
-            href={
-              createdEmployee
-                ? `${hrPaths.employee.list}?employee=${createdEmployee.id}`
-                : undefined
-            }
-          >
-            View staff
+          <Button size="small" onClick={() => setCreatedEmployee(undefined)}>
+            Close
           </Button>
-          <Button
-            size="small"
-            component={RouterLink}
-            href={
-              createdEmployee
-                ? salaryEditorHref(
-                    createdEmployee.id,
-                    `${hrPaths.employee.list}?employee=${createdEmployee.id}`
-                  )
-                : hrPaths.employee.list
-            }
-            variant="contained"
-          >
-            Set up salary
-          </Button>
+          {createdEmployee && canOpenProfile && (
+            <Button size="small" href={`${hrPaths.employee.list}?employee=${createdEmployee.id}`}>
+              View staff
+            </Button>
+          )}
+          {createdEmployee && canOpenSalary && (
+            <Button
+              size="small"
+              component={RouterLink}
+              href={salaryEditorHref(
+                createdEmployee.id,
+                `${hrPaths.employee.list}?employee=${createdEmployee.id}`
+              )}
+              variant="contained"
+            >
+              Set up salary
+            </Button>
+          )}
         </DialogActions>
       </CustomDialog>
     </Box>

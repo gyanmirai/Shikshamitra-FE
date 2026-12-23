@@ -23,6 +23,7 @@ import {
 } from './employee-form-steps';
 import {
   buildFamilyInfoRequest,
+  personalInfoRequestBody,
   buildPersonalInfoCreatePayload,
   buildProfilePersonalInfoUpdatePayload,
 } from './personal-info-update-payload';
@@ -131,7 +132,7 @@ export function useEmployeeFormCommands({
         throw new Error('Staff must be saved before family information can be updated.');
       }
 
-      const res = await updateFamilyInfo(buildFamilyInfoRequest(values, employeeId)).unwrap();
+      const res = await updateFamilyInfo({ ...buildFamilyInfoRequest(values, employeeId), revision: values.familyRevision }).unwrap();
       return res;
     },
     [editData, updateFamilyInfo]
@@ -169,20 +170,25 @@ export function useEmployeeFormCommands({
       const res = await updateExperienceInfo({
         employeeId,
         body: values.experiences.map(buildWorkExperiencePayload),
+        revision: values.experienceRevision,
       }).unwrap();
       return res;
     },
     [editData, updateExperienceInfo]
   );
   const handleUpdateEmployee = useCallback(
-    async (values: any, formik: any, id: any) => {
+    async (
+      values: Record<string, unknown>,
+      formik: { initialValues: { photoFile?: File | null; panNo?: string; adharNo?: string } },
+      id: string
+    ) => {
       const body = buildProfilePersonalInfoUpdatePayload(values, {
         initialValues: formik.initialValues,
       });
 
       const res = await updateEmployee({
         id,
-        body,
+        body: personalInfoRequestBody(body, values.photoFile, formik.initialValues.photoFile),
       }).unwrap();
 
       return res;

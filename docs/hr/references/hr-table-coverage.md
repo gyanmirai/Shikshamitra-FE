@@ -116,7 +116,7 @@ See [HR testing](../testing.md) for runtime checks.
 
 | Surface | Reason and retained behavior |
 | --- | --- |
-| CalendarPolicyDrawer holiday grid | Editable inclusion/manual edit/removal draft, stable original indices and holiday-specific scope controls. |
+| CalendarHolidayReview holiday grid | Editable inclusion/manual edit/removal draft, stable original indices and holiday-specific scope controls. |
 | PayrollPolicyDrawer month grid | Chronological twelve-month basis calculation, manual-day editing and validation. |
 | Editable salary components / I-card staff selection | Shared per-column controls remain; existing configuration/selected-card export restrictions remain. |
 | Charts, calendars and official documents | Purpose-specific presentation remains; read-only chart data disclosures use typed shared tables. |

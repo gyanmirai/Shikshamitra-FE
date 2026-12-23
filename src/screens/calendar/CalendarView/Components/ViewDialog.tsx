@@ -12,6 +12,7 @@ import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import {
   Box,
   Grid,
+  Link,
   Stack,
   Dialog,
   Divider,
@@ -21,7 +22,12 @@ import {
   DialogContent,
 } from '@mui/material';
 
+import { readSchedule, isMeetingLink } from '../../Events/components/event-fields';
+import { getRecurrenceSummary } from '../../Events/components/getReccuringMessage';
+
 export type CalendarDialogItem = {
+  isRecurring?: boolean;
+  recurrenceJson?: string | null;
   title?: string;
   calendarItemType?: number | string;
   typeName?: string;
@@ -77,6 +83,7 @@ export default function CalendarViewDialog({ open, onClose, data }: ViewDialogPr
         ? 'All day'
         : '-';
   const modeLabel = isHoliday ? 'Holiday' : data?.mode || '-';
+  const isOnline = modeLabel.toLowerCase() === 'online';
   const audienceCount = data?.audienceCount;
   const audienceLabel =
     audienceCount === undefined
@@ -142,10 +149,37 @@ export default function CalendarViewDialog({ open, onClose, data }: ViewDialogPr
           <Grid size={{ xs: 12, md: 6 }}>
             <InfoItem
               icon={isHoliday ? <CategoryIcon /> : <LocationOnIcon />}
-              title={isHoliday ? 'Category' : 'Venue'}
-              value={isHoliday ? data?.typeName || '-' : data?.venue || '-'}
+              title={isHoliday ? 'Category' : isOnline ? 'Meeting Link' : 'Venue'}
+              value={
+                isHoliday ? (
+                  data?.typeName || '-'
+                ) : isOnline ? (
+                  isMeetingLink(data?.venue) ? (
+                    <Link href={data.venue} target="_blank" rel="noopener noreferrer">
+                      {data.venue}
+                    </Link>
+                  ) : (
+                    'Unavailable'
+                  )
+                ) : (
+                  data?.venue || '-'
+                )
+              }
             />
           </Grid>
+          {data?.isRecurring && (
+            <Grid size={{ xs: 12 }}>
+              <InfoItem
+                icon={<AccessTimeIcon />}
+                title="Recurrence"
+                value={
+                  getRecurrenceSummary(
+                    readSchedule({ isRecurring: true, recurrenceJson: data.recurrenceJson })
+                  ) || 'Recurring meeting'
+                }
+              />
+            </Grid>
+          )}
           <Grid size={{ xs: 12 }}>
             <Box
               sx={{

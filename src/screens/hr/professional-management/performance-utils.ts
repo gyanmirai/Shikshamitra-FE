@@ -6,7 +6,7 @@ import type {
   PerformanceReviewResponse,
   PerformanceTemplateSection,
   PerformanceTemplateCriterion,
-} from 'src/redux/hr/professional-management-api';
+} from 'src/redux/hr/professional-management-contracts';
 
 export const stageLabels: Record<number, string> = {
   0: 'Self Appraisal',

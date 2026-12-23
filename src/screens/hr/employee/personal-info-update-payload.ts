@@ -129,3 +129,15 @@ export function buildProfilePersonalInfoUpdatePayload(
 
   return body;
 }
+
+export function personalInfoRequestBody(
+  data: Record<string, unknown>,
+  file: unknown,
+  savedFile?: File | null
+) {
+  if (!(file instanceof File) || file === savedFile) return data;
+  const form = new FormData();
+  form.append('Data', JSON.stringify(data));
+  form.append('ProfilePicture', file);
+  return form;
+}

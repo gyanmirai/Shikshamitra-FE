@@ -43,6 +43,7 @@ export interface IPersonalInformationResponse {
   city: string;
   pinCode: string;
   profilePicture?: string | null;
+  hasProfilePicture?: boolean;
   thumbnailPicture?: string | null;
   adharNo?: string | null;
   panNo?: string | null;
@@ -83,6 +84,8 @@ export interface IAdditionalInformationResponse {
 }
 
 export interface IWorkExperienceResponse {
+  originalAddress?: string | null;
+  organizationName?: string;
   id: string;
   mediumStageName: string;
   designation: string;

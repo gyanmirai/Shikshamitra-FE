@@ -115,12 +115,20 @@ Use this table before searching `src/redux`:
 | Calendar clients                   | Event and holiday type APIs, event and holiday APIs, employee selection                       | HR calendar and Calendar module |
 
 The calendar grid, details and dashboard use the same dates from `calendarApi.ts`.
+The grid waits for FullCalendar to report its visible interval, including adjacent days in a month view.
+It sends `visibleStart` and exclusive `visibleEnd` with each local midnight's UTC offset and caches pages by interval, user, tenant, year and filters.
+The annual dashboard omits both boundaries.
 Ordinary events use both date-time picker values in the browser's time zone.
+The event editor requires a positive duration, stores an online meeting's HTTP or HTTPS link in `venue` and uploads new posters through the authenticated files API before saving.
+The editor restores repeat settings from `recurrenceJson` with a calendar-only end date and shows them in event details.
+The visible calendar uses the server's dated meeting occurrences and keys each one by item type, series ID and written day.
+Details keep the original meeting ID and the annual dashboard counts the series once.
 Meetings and older events with two midnight boundaries use their written dates and separate clocks.
 Holiday dates include the final day.
 
 The biometric attendance history screen owns batch paging, locking, and downloads.
 The batch detail workspace owns its row queries, edit draft, and discard confirmation, and mounts only when an operator opens a batch.
+The remarks input is a draft editor and is excluded from sorting, filtering and export.
 
 The staff profile Attendance tab requests the complete selected interval in one bounded employee-wise read.
 The server supports up to 91 inclusive days and returns one row per date.
@@ -361,9 +369,18 @@ See [backend contracts](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/d
 Only creation sends the initial shift assignment.
 The family editor treats an untouched India default as an empty contact and sends null to clear an empty relation.
 Personal and family cards use `profile-card-actions.ts` to save the selected fields together with the saved values of other cards on the same tab.
+`use-profile-forms.ts` keeps separate drafts, saved values and pending writes for each staff profile tab.
+Copying a staff address into a family card reads the saved address and excludes unsaved personal changes.
+Family and work history reads supply an ETag that stays with the draft until a successful save or explicit reload.
+Both staff editors send this version in `If-Match` and require a readable version before editing existing records.
+On 412 or 428 the profile keeps local edits until the user chooses to discard them and reload.
 Cancel restores only the selected card or work history section.
-Only the multipart creation request includes a profile photo.
-The personal information update accepts JSON, so the existing staff photo is read-only in the editor.
+Creation and photo replacements send multipart form data with `Data` and the selected `ProfilePicture`.
+Personal information updates without a new photo use JSON.
+Saved staff photos load through an authenticated `GET /employees/{id}/profile-picture` when a photo is available.
+`use-employee-photo.ts` owns the preview URL and cancels stale reads on employee or session changes.
+Photo bytes and local object URLs stay outside Redux.
+The directory and profile editors block saving while a photo loads and discard late reads after cancellation, a staff change or a newer selection.
 Failed saves leave edits open for correction.
 Profile and public onboarding share `staff-location-validation.ts` for optional state and country fields.
 Use `staff-record-integrity.test.ts` and `staff-record-editor.test.tsx` to verify incomplete rows, calendar dates and cancellation.

@@ -4,21 +4,17 @@ import type { EmployeeICardTemplate } from 'src/redux/hr/employee-icard-template
 import type { AcademicOrganizationSelectOption } from 'src/screens/hr/hooks/useAcademicOrganizationOptions';
 
 import { useRouter } from 'next/navigation';
-import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
-import ShakingTextField from 'src/components/shaking-text-field';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { FormSectionCard } from 'src/components/form-section-card';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { CustomStepperWithFormik } from 'src/components/custom-stepper';
 import { useCardPhotoEdits } from 'src/components/identity-card-designer/photo-editor/use-card-photo-edits';
 import {
-  IdentityCardDesigner,
   validateIdentityCardLayout,
   getIdentityCardSheetLayout,
 } from 'src/components/identity-card-designer';
@@ -30,19 +26,18 @@ import {
   Alert,
   Button,
   Checkbox,
-  MenuItem,
   TextField,
   Typography,
   FormControlLabel,
 } from '@mui/material';
 import {
-  useLazyGetEmployeeICardPhotoQuery,
   useUploadEmployeeICardAssetMutation,
   useDownloadEmployeeICardsPdfMutation,
   useCreateEmployeeICardTemplateMutation,
   useUpdateEmployeeICardTemplateMutation,
 } from 'src/redux/hr/employee-icard-template-api';
 
+import { employeeCardFields } from './employee-card-values';
 import { extractDominantColor } from './employee-card-logo-color';
 import { ReadinessBar } from './components/employee-card-readiness';
 import { useEmployeeCardLogo } from './hooks/use-employee-card-logo';
@@ -50,10 +45,9 @@ import { EmployeePrintSummary } from './components/employee-print-summary';
 import { useEmployeeCardSelection } from './hooks/use-employee-card-selection';
 import { EmployeePreviewWorkspace } from './components/employee-preview-workspace';
 import {
-  employeeCardFields,
-  getEmployeeCardPhotoUrl,
-  getEmployeeCardPreviewValues,
-} from './employee-card-values';
+  EmployeeCardTemplateStep,
+  EmployeeCardDesignerStep,
+} from './components/employee-design-steps';
 import {
   buildTemplateState,
   getEmployeeCardDesignPayload,
@@ -154,17 +148,7 @@ export const EmployeeICardBuilder = ({
   const [updateTemplate] = useUpdateEmployeeICardTemplateMutation();
   const [uploadAsset] = useUploadEmployeeICardAssetMutation();
   const [downloadPdf, { isLoading: isExporting }] = useDownloadEmployeeICardsPdfMutation();
-  const [loadRecordPhoto] = useLazyGetEmployeeICardPhotoQuery();
-  const photoRecords = scopeChanged
-    ? []
-    : selectedPreviewEmployees
-        .filter((employee) => employee.thumbnailPicture)
-        .map((employee) => ({
-          id: employee.id,
-          name: employee.fullName || 'Staff',
-          values: getEmployeeCardPreviewValues(state, employee, draftAcademicYearName),
-          load: () => loadRecordPhoto(employee.id).unwrap(),
-        }));
+  const editingDisabled = isSaving || isExporting || exportPending || uploadPending || scopeChanged;
 
   useEffect(
     () => () => {
@@ -468,156 +452,32 @@ export const EmployeeICardBuilder = ({
                   sx={{ height: currentStep === 1 ? 1 : undefined, minHeight: 0 }}
                 >
                   {currentStep === 0 && (
-                    <Stack spacing={2}>
-                      <FormSectionCard
-                        title="Staff Professional"
-                        icon={GlobalIcons.documentIcon}
-                        descriptionTooltip="Start from the approved staff card, then configure its front, back, and print settings in Designer."
-                      >
-                        <Typography variant="body2" color="text.secondary">
-                          Use the designer to adjust the saved design. Existing templates keep their
-                          current layout.
-                        </Typography>
-                      </FormSectionCard>
-                      <ShakingTextField error={attempted && !state.name.trim()}>
-                        <TextField
-                          fullWidth
-                          required
-                          error={attempted && !state.name.trim()}
-                          helperText={
-                            attempted && !state.name.trim()
-                              ? 'Template name is required'
-                              : undefined
-                          }
-                          label="Template name"
-                          value={state.name}
-                          onChange={(event) => patchState({ name: event.target.value })}
-                          size="small"
-                        />
-                      </ShakingTextField>
-                      <CustomSelect
-                        disabled={
-                          isSaving || isExporting || exportPending || uploadPending || scopeChanged
-                        }
-                        options={[{ name: 'All organizations', id: 'all' }, ...organizations]}
-                        label="Organization"
-                        value={state.organization}
-                        onChange={(val) => {
-                          patchState({
-                            organization: String(Array.isArray(val) ? val[0] : val),
-                            selectedEmployeeIds: [],
-                          });
-                          setSelectedEmployeesById({});
-                          setEmployeePage(1);
-                        }}
-                        labelKey="name"
-                        valueKey="id"
-                        formControlProps={{ fullWidth: true, sx: { maxWidth: 'unset' } }}
-                      />
-                    </Stack>
+                    <EmployeeCardTemplateStep
+                      state={state}
+                      patchState={patchState}
+                      disabled={editingDisabled}
+                      attempted={attempted}
+                      organizations={organizations}
+                      onOrganizationChange={(organization) => {
+                        patchState({ organization, selectedEmployeeIds: [] });
+                        setSelectedEmployeesById({});
+                        setEmployeePage(1);
+                      }}
+                    />
                   )}
 
                   {currentStep === 1 && (
-                    <IdentityCardDesigner
-                      photoRecords={photoRecords}
+                    <EmployeeCardDesignerStep
+                      state={state}
+                      patchState={patchState}
+                      disabled={editingDisabled}
+                      logo={logo}
+                      handleLogoUpload={handleLogoUpload}
+                      academicYearName={draftAcademicYearName}
+                      previewEmployee={previewEmployee}
+                      employees={scopeChanged ? [] : selectedPreviewEmployees}
                       photoEdits={photoEdits}
                       onPhotoEdit={onPhotoEdit}
-                      brandingContent={
-                        <FormSectionCard
-                          title="School Identity"
-                          icon={GlobalIcons.building}
-                          descriptionTooltip="Use the organization’s School Identity logo, a custom uploaded logo, or hide the logo. The saved choice applies to both sides."
-                        >
-                          {logo.isError && (
-                            <Alert
-                              severity="error"
-                              action={<Button onClick={() => logo.retry()}>Retry</Button>}
-                            >
-                              School logo could not be loaded.
-                            </Alert>
-                          )}
-                          <TextField
-                            select
-                            disabled={
-                              isSaving ||
-                              isExporting ||
-                              exportPending ||
-                              uploadPending ||
-                              scopeChanged
-                            }
-                            label="School logo setting"
-                            value={state.logoMode}
-                            size="small"
-                            onChange={(event) =>
-                              patchState({ logoMode: Number(event.target.value) as 0 | 1 | 2 })
-                            }
-                          >
-                            <MenuItem value={0}>Use School Identity</MenuItem>
-                            <MenuItem value={1}>Use custom asset</MenuItem>
-                            <MenuItem value={2}>Do not display</MenuItem>
-                          </TextField>
-                          <Button
-                            size="small"
-                            component="label"
-                            variant="outlined"
-                            disabled={state.logoMode !== 1}
-                            startIcon={<Iconify icon="solar:upload-linear" />}
-                          >
-                            Upload School Logo
-                            <input
-                              hidden
-                              type="file"
-                              accept="image/png,image/jpeg"
-                              onChange={handleLogoUpload}
-                            />
-                          </Button>
-                          <TextField
-                            label="School Name"
-                            value={state.schoolName}
-                            onChange={(event) => patchState({ schoolName: event.target.value })}
-                            size="small"
-                          />
-                          <TextField
-                            label="School Address"
-                            value={state.schoolAddress}
-                            onChange={(event) => patchState({ schoolAddress: event.target.value })}
-                            size="small"
-                            multiline
-                            minRows={2}
-                          />
-                        </FormSectionCard>
-                      }
-                      layout={state.layout}
-                      onLayoutChange={(layout) =>
-                        patchState({
-                          layout,
-                          width: layout.width,
-                          height: layout.height,
-                          orientation: layout.orientation,
-                          themeColor: layout.themeColor,
-                          backgroundColor: layout.backgroundColor,
-                        })
-                      }
-                      printSettings={state.printSettings}
-                      onPrintSettingsChange={(printSettings) => patchState({ printSettings })}
-                      fields={employeeCardFields}
-                      values={getEmployeeCardPreviewValues(
-                        state,
-                        previewEmployee,
-                        academicYearName
-                      )}
-                      logoUrl={logo.url}
-                      photoUrl={getEmployeeCardPhotoUrl(previewEmployee)}
-                      logoHidden={state.logoMode === 2}
-                      disabled={
-                        isSaving || isExporting || exportPending || uploadPending || scopeChanged
-                      }
-                      backSideEnabled={state.backSideEnabled}
-                      onBackSideEnabledChange={(backSideEnabled) => patchState({ backSideEnabled })}
-                      qrCodeEnabled={state.qrCodeEnabled}
-                      onQrCodeEnabledChange={(qrCodeEnabled) => patchState({ qrCodeEnabled })}
-                      barcodeEnabled={state.barcodeEnabled}
-                      onBarcodeEnabledChange={(barcodeEnabled) => patchState({ barcodeEnabled })}
                     />
                   )}
 

@@ -24,6 +24,7 @@ import {
 } from '@mui/material';
 
 import { PolicySetupAlert } from './PolicySetupAlert';
+import { ActivePolicyPicker } from './ActivePolicyPicker';
 import { formatRange } from '../hr-policy-workspace-utils';
 import { AssignmentPreviewPanel } from './AssignmentPreviewPanel';
 import { AssignmentTargetPicker } from './AssignmentTargetPicker';
@@ -43,7 +44,6 @@ export function AssignmentPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
     assignmentConflict,
     assignmentDateError,
     setAssignmentDateError,
-    setEmployeeLookupSearch,
     activePayroll = [],
     activeAttendance = [],
     activeLeavePolicies = [],
@@ -118,7 +118,7 @@ export function AssignmentPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
                   targetKey: '',
                   targetDisplayName: '',
                 }));
-                setEmployeeLookupSearch('');
+                ctx.setAssignmentSampleEmployeeId('');
               }}
             >
               <MenuItem value="employee">Staff</MenuItem>
@@ -133,57 +133,67 @@ export function AssignmentPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
                 onOpen={openLeavePolicies}
               />
             ) : null}
-            <DrawerSelectField
+            <ActivePolicyPicker
+              kind="payroll"
               label="Payroll Policy *"
-              value={assignmentForm.payrollPolicyId}
-              disabled={isViewMode}
-              onChange={(event) =>
+              academicYearId={ctx.academicYearId}
+              selectedId={assignmentForm.payrollPolicyId}
+              selectedName={
+                assignmentForm.payrollPolicyName ||
+                activePayroll.find((item) => item.id === assignmentForm.payrollPolicyId)?.name
+              }
+              disabled={isViewMode || !canAssignPolicy || isPolicyOperationActive}
+              onChange={(choice) =>
                 setAssignmentForm((current) => ({
                   ...current,
-                  payrollPolicyId: event.target.value,
+                  payrollPolicyId: choice?.id || '',
+                  payrollPolicyName: choice?.name,
                 }))
               }
-            >
-              {activePayroll.map((item) => (
-                <MenuItem key={item.id} value={item.id}>
-                  {item.name}
-                </MenuItem>
-              ))}
-            </DrawerSelectField>
-            <DrawerSelectField
+            />
+            <ActivePolicyPicker
+              kind="attendance"
               label="Attendance Policy *"
-              value={assignmentForm.attendancePolicyId}
-              disabled={isViewMode}
-              onChange={(event) =>
+              academicYearId={ctx.academicYearId}
+              selectedId={assignmentForm.attendancePolicyId}
+              selectedName={
+                assignmentForm.attendancePolicyName ||
+                activeAttendance.find((item) => item.id === assignmentForm.attendancePolicyId)?.name
+              }
+              disabled={isViewMode || !canAssignPolicy || isPolicyOperationActive}
+              onChange={(choice) =>
                 setAssignmentForm((current) => ({
                   ...current,
-                  attendancePolicyId: event.target.value,
+                  attendancePolicyId: choice?.id || '',
+                  attendancePolicyName: choice?.name,
                 }))
               }
-            >
-              {activeAttendance.map((item) => (
-                <MenuItem key={item.id} value={item.id}>
-                  {item.name}
-                </MenuItem>
-              ))}
-            </DrawerSelectField>
-            <DrawerSelectField
+            />
+            <ActivePolicyPicker
+              kind="leave"
               label="Leave Policy *"
-              value={assignmentForm.leavePolicyId}
-              disabled={isViewMode}
-              onChange={(event) =>
+              academicYearId={ctx.academicYearId}
+              selectedId={assignmentForm.leavePolicyId}
+              selectedName={
+                assignmentForm.leavePolicyName ||
+                getAssignmentLeavePolicyName(
+                  activeLeavePolicies.find((item) => item.id === assignmentForm.leavePolicyId)
+                )
+              }
+              disabled={
+                isViewMode ||
+                !canAssignPolicy ||
+                isPolicyOperationActive ||
+                !ctx.canReadLeavePolicies
+              }
+              onChange={(choice) =>
                 setAssignmentForm((current) => ({
                   ...current,
-                  leavePolicyId: event.target.value,
+                  leavePolicyId: choice?.id || '',
+                  leavePolicyName: choice?.name,
                 }))
               }
-            >
-              {activeLeavePolicies.map((item: any) => (
-                <MenuItem key={item.id} value={item.id}>
-                  {getAssignmentLeavePolicyName(item)}
-                </MenuItem>
-              ))}
-            </DrawerSelectField>
+            />
             <DrawerFormGrid>
               <DrawerField
                 label="Effective From *"

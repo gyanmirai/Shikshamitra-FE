@@ -340,6 +340,7 @@ export function useAttendanceImportColumns(
               id: 'remarks',
               label: 'Remarks',
               minWidth: 180,
+              excludeFromExport: true,
               isSort: false,
               isFilter: false,
               render: (

@@ -1,4 +1,4 @@
-import type { PerformanceSqaaAuditPack } from 'src/redux/hr/professional-management-api';
+import type { PerformanceSqaaAuditPack } from 'src/redux/hr/professional-management-contracts';
 
 import type { PerformanceWorkspaceTab } from './components/performance-workspace-config';
 

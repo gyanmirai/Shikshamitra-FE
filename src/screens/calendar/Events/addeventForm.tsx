@@ -20,6 +20,7 @@ import FileUploader from 'src/components/custom-upload';
 import { shikshaMitraToast } from 'src/components/toast';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
+import { getAuthSessionCacheRevision } from 'src/redux/session-cache';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
@@ -31,6 +32,7 @@ import {
   useGetEventByIdQuery,
   useCreateEventMutation,
   useUpdateEventMutation,
+  useUploadEventPosterMutation,
 } from 'src/redux/calendar/events/eventApi';
 import {
   Box,
@@ -51,12 +53,11 @@ import { getEventInitialValues } from './components/getEventInitialValues';
 import { eventAnnouncementValidationSchema } from './components/getValidationEventSchema';
 import { buildEventPayload, resolveMeetingEventType } from './components/buildEventPayload';
 
-import type { EventTypeOption } from './type';
-
-import type { IAddEventProps } from './type';
+import type { IAddEventProps, EventTypeOption } from './type';
 
 const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isEdit = false }) => {
   const theme = useTheme();
+  const [uploadPoster] = useUploadEventPosterMutation();
   const { currentYear } = useSelector((state: RootState) => state.globalState);
 
   const { data: groupData, isLoading: isGroupDataLoading } = useQueryAndMutation({
@@ -114,8 +115,8 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
   const typeOptions: EventTypeOption[] = eventTypeData?.items ?? [];
   const defaultType = isEdit
     ? undefined
-    : typeOptions.find((option) => option.isDefault && !option.isMeeting) ??
-      typeOptions.find((option) => option.isDefault);
+    : (typeOptions.find((option) => option.isDefault && !option.isMeeting) ??
+      typeOptions.find((option) => option.isDefault));
   const savedType = isEdit ? eventData?.eventType : undefined;
   const selectableTypes =
     savedType?.id && !typeOptions.some((option) => option.id === savedType.id)
@@ -139,9 +140,18 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
         return;
       }
 
-      const payload = buildEventPayload(values, currentYear.id);
-
       try {
+        const revision = getAuthSessionCacheRevision();
+        let { attachment } = values;
+        if (attachment instanceof File) {
+          const url = await uploadPoster(attachment).unwrap();
+          if (revision !== getAuthSessionCacheRevision()) return;
+          attachment = { name: attachment.name, url };
+          // Retry an event write using the successful upload, without posting its bytes twice.
+          await formik.setFieldValue('attachment', attachment, false);
+        }
+        if (revision !== getAuthSessionCacheRevision()) return;
+        const payload = buildEventPayload({ ...values, attachment }, currentYear.id);
         if (isEditMode) {
           await updateEvent({
             eventId: eventData?.id,
@@ -227,7 +237,7 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
                       value={formik.values.type}
                       onChange={(val) => {
                         const selectedType = selectableTypes.find((option) => option.id === val);
-                        void formik.setValues({
+                        return formik.setValues({
                           ...formik.values,
                           type: String(val),
                           typeName: selectedType?.name ?? '',
@@ -345,6 +355,13 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
                     onChange={(value) => formik.setFieldValue('attachment', value)}
                     primaryText="Click to upload event poster"
                     secondaryText="Maximum file size is 5MB"
+                    disabled={formik.isSubmitting}
+                    maxFileSizeMb={5}
+                    error={
+                      typeof formik.errors.attachment === 'string'
+                        ? formik.errors.attachment
+                        : undefined
+                    }
                   />
                 </Grid>
               </SectionCard>
@@ -485,8 +502,6 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
                           onChange={(val) => {
                             formik.setFieldValue('repeatFrequency', val);
                             formik.setFieldValue('day', '');
-                            formik.setFieldValue('meetingDate', dayjs());
-                            formik.setFieldValue('meetingTime', null);
                             formik.setFieldTouched('repeatFrequency', false);
                             openRecurringDialog.onTrue();
                           }}
@@ -704,6 +719,7 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
               variant="outlined"
               size="small"
               onClick={() => onClose(null, false)}
+              disabled={formik.isSubmitting}
               startIcon={<Iconify icon={GlobalIcons.cancel} />}
             >
               Cancel
@@ -713,7 +729,7 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
               variant="contained"
               size="small"
               type="submit"
-              loading={addEventTypeLoading || updateEventTypeLoading}
+              loading={formik.isSubmitting || addEventTypeLoading || updateEventTypeLoading}
               startIcon={
                 <Iconify
                   icon={initialValues ? GlobalIcons.edit : GlobalIcons.submit}

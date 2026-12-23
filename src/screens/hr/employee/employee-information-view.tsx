@@ -13,6 +13,7 @@ import {
   useGetReportingManagerByEmployeeIdQuery,
 } from 'src/redux/hr/employeeApi';
 
+import { staffAddressInitialValues } from './personal-info-initial-values';
 import {
   payrollInitialValues,
   workExperienceInitialValues,
@@ -32,6 +33,15 @@ import {
 } from './employee-form-skeleton';
 
 import type { FieldsType } from './employee-form-fields/types';
+
+const initialValuesByTab = [
+  personalInformationInitialValues,
+  familyInformationInitialValues,
+  additionalDetailsInitialValues,
+  workExperienceInitialValues,
+  payrollInitialValues,
+  assignReportingManagerInitialValues,
+];
 
 const TabSkeleton = ({ activeTabIndex }: { activeTabIndex: number }) => {
   switch (activeTabIndex) {
@@ -70,9 +80,14 @@ export const ViewInformationScreen = ({
     currentQueryAndMutation: useGetBasicInformationQuery,
     params: editData?.id,
     options: {
-      skip: !(editData?.id && activeTabIndex === 0),
+      skip: !(editData?.id && (activeTabIndex === 0 || activeTabIndex === 1)),
     },
   });
+
+  const staffAddress =
+    activeTabIndex === 1 && basicDetailsQuery.currentData && !basicDetailsQuery.isError
+      ? staffAddressInitialValues(basicDetailsQuery.currentData)
+      : undefined;
 
   const familyDetailsQuery = useQueryAndMutation({
     type: 'query',
@@ -107,15 +122,14 @@ export const ViewInformationScreen = ({
     },
   });
 
-  const reportingManagerDetailsQuery =
-    useQueryAndMutation({
-      type: 'query',
-      currentQueryAndMutation: useGetReportingManagerByEmployeeIdQuery,
-      params: editData?.id,
-      options: {
-        skip: !(editData?.id && activeTabIndex === 5),
-      },
-    });
+  const reportingManagerDetailsQuery = useQueryAndMutation({
+    type: 'query',
+    currentQueryAndMutation: useGetReportingManagerByEmployeeIdQuery,
+    params: editData?.id,
+    options: {
+      skip: !(editData?.id && activeTabIndex === 5),
+    },
+  });
 
   const request = [
     basicDetailsQuery,
@@ -126,28 +140,54 @@ export const ViewInformationScreen = ({
     reportingManagerDetailsQuery,
   ][activeTabIndex];
   const { currentData, isError, isFetching, isLoading } = request;
-  const waitingForRead = isLoading || (isFetching && !initializedStepsRef.current[activeTabIndex]);
+  const initialized = initializedStepsRef.current[activeTabIndex];
+  const waitingForRead = !initialized && (isLoading || isFetching);
+  const needsRevision = activeTabIndex === 1 || activeTabIndex === 3;
+  const missingRevision =
+    needsRevision && !initialized && !waitingForRead && !currentData?.revision;
 
   useEffect(() => {
-    if (initializedStepsRef.current[activeTabIndex] || waitingForRead || isError || currentData == null) return;
-    const values = [
-      personalInformationInitialValues,
-      familyInformationInitialValues,
-      additionalDetailsInitialValues,
-      workExperienceInitialValues,
-      payrollInitialValues,
-      assignReportingManagerInitialValues,
-    ][activeTabIndex](currentData);
-
+    if (
+      initializedStepsRef.current[activeTabIndex] ||
+      waitingForRead ||
+      isError ||
+      missingRevision ||
+      currentData == null
+    )
+      return;
     // Establish the cancel baseline only once, before the first edit. Background
     // invalidations must not overwrite a draft while its owner is editing.
     initializedStepsRef.current[activeTabIndex] = true;
-    formik.resetForm({ values: { ...formik.initialValues, ...values } });
-  }, [activeTabIndex, currentData, isError, waitingForRead, formik]);
+    formik.resetForm({ values: initialValuesByTab[activeTabIndex](currentData) });
+  }, [activeTabIndex, currentData, isError, missingRevision, waitingForRead, formik]);
 
-  if (isError) {
+  const reloadTab = async () => {
+    formik.setSubmitting(true);
+    try {
+      const current = await request.refetch().unwrap();
+      if (!current || (needsRevision && !current.revision)) {
+        formik.setStatus('reloadFailed');
+        return;
+      }
+      formik.resetForm({ values: initialValuesByTab[activeTabIndex](current) });
+    } catch {
+      formik.setStatus('reloadFailed');
+    } finally {
+      formik.setSubmitting(false);
+    }
+  };
+
+  const conflict = formik.status === 'conflict' || formik.status === 'reloadFailed';
+  if ((isError || missingRevision) && !conflict) {
     return (
-      <Alert severity="error" action={<Button color="inherit" onClick={() => request.refetch()}>Retry</Button>}>
+      <Alert
+        severity="error"
+        action={
+          <Button color="inherit" onClick={() => request.refetch()}>
+            Retry
+          </Button>
+        }
+      >
         Could not load staff details. Try again.
       </Alert>
     );
@@ -164,6 +204,21 @@ export const ViewInformationScreen = ({
         style={{ height: '100%' }}
       >
         <Box sx={{ height: '100%' }}>
+          {conflict && (
+            <Alert
+              severity="warning"
+              sx={{ mb: 2 }}
+              action={
+                <Button color="inherit" onClick={reloadTab} disabled={formik.isSubmitting}>
+                  Discard draft and reload
+                </Button>
+              }
+            >
+              {formik.status === 'reloadFailed'
+                ? 'Could not reload this section. Your draft is still here.'
+                : 'This section changed since you opened it. Your draft is still here. Copy your changes before reloading.'}
+            </Alert>
+          )}
           {waitingForRead ? (
             <TabSkeleton activeTabIndex={activeTabIndex} />
           ) : (
@@ -183,6 +238,7 @@ export const ViewInformationScreen = ({
                     field.renderComp({
                       formik,
                       saveProfileCard,
+                      staffAddress,
                       field,
                       editData,
                     })

@@ -9,6 +9,7 @@ import { useSearchParams } from 'next/navigation';
 import { hrPermissions } from 'src/constants/hr-menus';
 import { useMemo, useState, useCallback } from 'react';
 import { hasGrantedPermission } from 'src/utils/permissions';
+import { useGetWorkCalendarPolicyQuery } from 'src/redux/hr/hr-policy-api';
 
 import { usePolicyAudit } from './use-policy-audit';
 import { usePolicyImpact } from './use-policy-impact';
@@ -127,13 +128,7 @@ export function useHRPolicyWorkspace({
     assignmentSearch,
     permissions,
   });
-  const {
-    activeCalendars,
-    defaultAttendancePolicy,
-    defaultPayroll,
-    defaultLeavePolicy,
-    setEmployeeLookupSearch,
-  } = catalog;
+  const { activeCalendars, defaultAttendancePolicy, defaultPayroll, defaultLeavePolicy } = catalog;
   const drafts = usePolicyDrafts({
     currentYear,
     activeCalendars,
@@ -143,6 +138,24 @@ export function useHRPolicyWorkspace({
     calendarForm,
   });
   const { openPayrollDrawer, openAttendanceDrawer } = drafts.fields;
+  const draftCalendarId =
+    drawer?.kind === 'payroll'
+      ? drafts.fields.payrollForm.workCalendarPolicyId
+      : drawer?.kind === 'attendance'
+        ? drafts.fields.attendanceCalendarId
+        : '';
+  const offPage =
+    catalog.hasMoreCalendars &&
+    Boolean(draftCalendarId) &&
+    !catalog.calendars.some((calendar) => calendar.id === draftCalendarId);
+  const calendarDetail = useGetWorkCalendarPolicyQuery(draftCalendarId, { skip: !offPage });
+  const linkedCalendar =
+    offPage &&
+    calendarDetail.currentData?.academicYearId === academicYearId &&
+    calendarDetail.currentData?.status === 'active'
+      ? calendarDetail.currentData
+      : undefined;
+
   const drawerTransitionDuration = useMemo(
     () => ({
       enter: muiTheme.transitions.duration.enteringScreen + 100,
@@ -192,13 +205,15 @@ export function useHRPolicyWorkspace({
       setFormError('');
       setAssignmentDateError('');
       setAssignmentConflict(null);
-      setEmployeeLookupSearch(item?.targetType === 'employee' ? item.targetDisplayName || '' : '');
       setAssignmentForm(
         item
           ? {
               targetType: item.targetType as PolicyAssignmentTargetType,
               targetKey: item.targetKey,
               targetDisplayName: item.targetDisplayName || '',
+              payrollPolicyName: item.payrollPolicyName,
+              attendancePolicyName: item.attendancePolicyName,
+              leavePolicyName: item.leavePolicyName,
               payrollPolicyId: item.payrollPolicyId,
               attendancePolicyId: item.attendancePolicyId,
               leavePolicyId: item.leavePolicyId || '',
@@ -222,7 +237,6 @@ export function useHRPolicyWorkspace({
       defaultAttendancePolicy?.id,
       defaultLeavePolicy?.id,
       defaultPayroll?.id,
-      setEmployeeLookupSearch,
       setAssignmentConflict,
       setAssignmentDateError,
       setAssignmentForm,
@@ -300,6 +314,10 @@ export function useHRPolicyWorkspace({
     isPolicyOperationActive,
 
     ...catalog,
+    calendars: linkedCalendar ? [...catalog.calendars, linkedCalendar] : catalog.calendars,
+    activeCalendars: linkedCalendar ? [...activeCalendars, linkedCalendar] : activeCalendars,
+    calendarDetailError: offPage && !calendarDetail.isFetching && !linkedCalendar,
+    refetchCalendarDetail: calendarDetail.refetch,
     ...drafts.fields,
     ...saveCommands,
     canCreatePolicy,

@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   Box,
   Chip,
@@ -8,14 +7,13 @@ import {
   Divider,
   TableRow,
   TableCell,
-  TextField,
   Typography,
-  Autocomplete,
 } from '@mui/material';
 
-import { DrawerField, SectionTable } from './HRPolicySharedUI';
+import { SectionTable } from './HRPolicySharedUI';
+import { AssignmentLookup } from './AssignmentTargetPicker';
 import { getAssignmentLeavePolicyName } from '../leave-policy-workspace-utils';
-import { toLabel, formatRange, optionLabel, getErrorMessage } from '../hr-policy-workspace-utils';
+import { toLabel, formatRange, getErrorMessage } from '../hr-policy-workspace-utils';
 
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
 
@@ -30,7 +28,7 @@ type AssignmentPreviewContext = Pick<
   | 'assignmentResolutionError'
   | 'assignmentSampleEmployeeId'
   | 'setAssignmentSampleEmployeeId'
-  | 'employeeOptions'
+  | 'academicYearId'
   | 'payroll'
   | 'attendance'
   | 'leavePolicies'
@@ -48,12 +46,10 @@ export function AssignmentPreviewPanel({ ctx }: { ctx: AssignmentPreviewContext 
     assignmentResolutionError,
     assignmentSampleEmployeeId,
     setAssignmentSampleEmployeeId,
-    employeeOptions = [],
     payroll = [],
     attendance = [],
     leavePolicies = [],
   } = ctx;
-  const sampleId = React.useId();
   const usesSample = assignmentForm.targetType === 'group' && Boolean(assignmentSampleEmployeeId);
   const resolvedCurrent =
     !assignmentResolutionLoading && !assignmentResolutionError
@@ -107,32 +103,12 @@ export function AssignmentPreviewPanel({ ctx }: { ctx: AssignmentPreviewContext 
         </Box>
         <Typography variant="subtitle2">After this assignment (proposal)</Typography>
         {assignmentForm.targetType === 'group' && ctx.canPreviewImpact ? (
-          <DrawerField
-            label="Sample staff"
-            inputId={sampleId}
-            helperText="Select staff to include their other groups and staff override. Without a sample, this preview covers only the selected group."
-          >
-            <Autocomplete
-              id={sampleId}
-              options={employeeOptions}
-              value={employeeOptions.find((item) => item.id === assignmentSampleEmployeeId) || null}
-              getOptionLabel={optionLabel}
-              isOptionEqualToValue={(option, value) => option.id === value.id}
-              onChange={(_, value) => setAssignmentSampleEmployeeId(value?.id || '')}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  size="small"
-                  placeholder="Select sample staff"
-                  inputProps={{
-                    ...params.inputProps,
-                    'aria-labelledby': `${sampleId}-label`,
-                    'aria-describedby': `${sampleId}-description`,
-                  }}
-                />
-              )}
-            />
-          </DrawerField>
+          <AssignmentLookup
+            kind="sample"
+            academicYearId={ctx.academicYearId}
+            selectedId={assignmentSampleEmployeeId}
+            onChange={(id) => setAssignmentSampleEmployeeId(id)}
+          />
         ) : null}
         {assignmentResolutionLoading ? (
           <Typography role="status">Resolving proposed policies...</Typography>
@@ -178,7 +154,9 @@ export function AssignmentPreviewPanel({ ctx }: { ctx: AssignmentPreviewContext 
           <Chip
             size="small"
             label={`Payroll: ${
-              payroll.find((item) => item.id === assignmentForm.payrollPolicyId)?.name || '-'
+              assignmentForm.payrollPolicyName ||
+              payroll.find((item) => item.id === assignmentForm.payrollPolicyId)?.name ||
+              '-'
             }`}
             color="primary"
             variant="outlined"
@@ -186,7 +164,9 @@ export function AssignmentPreviewPanel({ ctx }: { ctx: AssignmentPreviewContext 
           <Chip
             size="small"
             label={`Attendance: ${
-              attendance.find((item) => item.id === assignmentForm.attendancePolicyId)?.name || '-'
+              assignmentForm.attendancePolicyName ||
+              attendance.find((item) => item.id === assignmentForm.attendancePolicyId)?.name ||
+              '-'
             }`}
             color="success"
             variant="outlined"
@@ -194,9 +174,11 @@ export function AssignmentPreviewPanel({ ctx }: { ctx: AssignmentPreviewContext 
           <Chip
             size="small"
             label={`Leave: ${
+              assignmentForm.leavePolicyName ||
               getAssignmentLeavePolicyName(
-                leavePolicies.find((item: any) => item.id === assignmentForm.leavePolicyId)
-              ) || '-'
+                leavePolicies.find((item) => item.id === assignmentForm.leavePolicyId)
+              ) ||
+              '-'
             }`}
             color="info"
             variant="outlined"

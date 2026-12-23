@@ -39,6 +39,19 @@ test('every discovered column definition/call site has a capability entry or an 
   }
 });
 
+test('only the attendance draft remarks editor is excluded from row queries and export', () => {
+  const table = matrix.find((entry) => entry.table === 'import-detail-preview-table');
+  const editors = table.columns.filter((column) => column.exception);
+  assert.deepEqual(
+    editors.map((column) => column.id),
+    ['remarks']
+  );
+  assert.equal(editors[0].export, false);
+  assert.equal(editors[0].sort, false);
+  assert.equal(editors[0].filter, false);
+  assert.ok(table.columns.some((column) => column.id === 'attendanceStatus' && column.filter));
+});
+
 test('directory, Register and I-card data columns use complete-result capabilities, with action exceptions', () => {
   const expected = {
     'employee-table': [

@@ -16,6 +16,8 @@ Verify `src/constants/hr-menus.ts` before treating a page as active navigation.
 ## Route map
 
 School CPD opens at `/hr/professional-management/school-cpd` for the exact CPD setup, record, review or worksheet actions, subject to the server's current workspace capabilities.
+Current requests use `school-cpd-api.ts`, `teacher-performance-pilot-api.ts`, `appraisals-api.ts` and `appraisal-insights-api.ts`.
+The retired appraisal workspace retains formatting types in `professional-management-contracts.ts` without registering legacy endpoints.
 The account menu exposes `/dashboard/my-attendance`, `/dashboard/my-payslips` and `/dashboard/my-training` using their personal capability responses.
 My Leave continues through `/dashboard/my-leave`.
 

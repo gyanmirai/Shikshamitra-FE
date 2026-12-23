@@ -1,5 +1,5 @@
 import { it, expect, describe } from 'vitest';
-import { PerformanceSqaaDomain } from 'src/redux/hr/professional-management-api';
+import { PerformanceSqaaDomain } from 'src/redux/hr/professional-management-contracts';
 
 import {
   summarizeSqaaAuditPack,

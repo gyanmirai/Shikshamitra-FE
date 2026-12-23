@@ -3,67 +3,42 @@
 import type { Dayjs } from 'dayjs';
 import type { RootState } from 'src/redux/store';
 import type { LabelColor } from 'src/components/label';
-import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { AttendanceUploadPreview } from 'src/redux/hr/attendanceApi';
 
 import dayjs from 'dayjs';
 import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
-import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
 import { DatePicker } from '@mui/x-date-pickers';
-import { useBoolean } from 'src/hooks/use-boolean';
 import { shikshaMitraToast } from 'src/components/toast';
-import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
-import ThreeDotsActions from 'src/components/three-dots-actions';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
+import { Box, Card, Grid, Stack, Button, Typography } from '@mui/material';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import { useDownloadAttendanceTemplateMutation } from 'src/redux/hr/attendanceApi';
-import {
-  Box,
-  Card,
-  Grid,
-  Stack,
-  Button,
-  Checkbox,
-  MenuItem,
-  MenuList,
-  IconButton,
-  Typography,
-} from '@mui/material';
-import {
-  AttendanceImportBatchStatus,
-  AttendanceImportBatchStatusColors,
-  AttendanceImportBatchStatusOptions,
-} from 'src/enums/attendance-import-batch-statusType';
 import {
   type AttendanceImportItem,
   useGetAttendanceImportsQuery,
   useLockAttendanceImportBatchMutation,
   useUnlockAttendanceImportBatchMutation,
-  useDownloadAttendanceImportFileMutation,
-  useDownloadAttendanceImportErrorReportMutation,
 } from 'src/redux/hr/attendanceImportApi';
 
+import { downloadBlob } from './attendance-import-download-utils';
 import { AttendanceImportUpload } from './attendance-import-upload';
 import { AttendanceImportDetail } from './attendance-import-detail';
+import { useAttendanceHistoryColumns } from './use-attendance-history-columns';
 import {
   toAttendanceImportPayrollMonth,
   getDefaultAttendanceImportMonth,
 } from './attendance-import-month-filter';
-import {
-  downloadAttendanceImportBlob,
-  buildAttendanceImportDownloadFileName,
-  buildAttendanceImportErrorReportFileName,
-} from './attendance-import-download-utils';
 
 const DEVICE_INTEGRATION_MODES = [
   {
@@ -97,7 +72,6 @@ const DEVICE_INTEGRATION_MODES = [
 ];
 
 const AttendanceImportHistoryScreen = () => {
-  const theme = useTheme();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canAdd = hasGrantedPermission(
     permissions,
@@ -119,10 +93,12 @@ const AttendanceImportHistoryScreen = () => {
   const [lockAttendanceImportBatch, { isLoading: isLockingBatch }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useLockAttendanceImportBatchMutation,
+    popupConfig: { error: false },
   });
   const [unlockAttendanceImportBatch, { isLoading: isUnlockingBatch }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useUnlockAttendanceImportBatchMutation,
+    popupConfig: { error: false },
   });
 
   const handleConfirmToggleLock = useCallback(async () => {
@@ -139,12 +115,8 @@ const AttendanceImportHistoryScreen = () => {
           : 'Automated marking locked successfully.',
       });
       setLockConfirmRow(null);
-    } catch (error: any) {
-      console.error('Failed to toggle automated marking lock:', error);
-      shikshaMitraToast.error({
-        message:
-          error?.data?.error?.message || error?.data?.message || 'Failed to update lock state.',
-      });
+    } catch (error) {
+      shikshaMitraToast.error({ message: normalizeHrFailure(error).message });
     }
   }, [canAdd, lockAttendanceImportBatch, lockConfirmRow, unlockAttendanceImportBatch]);
 
@@ -153,24 +125,14 @@ const AttendanceImportHistoryScreen = () => {
   );
 
   const [viewImportData, setViewImportData] = useState<AttendanceImportItem | null>(null);
-  const viewImportDialog = useBoolean();
   const detailCloseHandler = React.useRef<(() => void) | null>(null);
   const { currentYear } = useSelector((state: RootState) => state.globalState);
 
-  const isDownLoadingTemplate = useBoolean();
-  const [downloadAttendanceTemplate] = useQueryAndMutation({
+  const [downloadAttendanceTemplate, { isLoading: isDownloadingTemplate }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useDownloadAttendanceTemplateMutation,
+    popupConfig: { error: false },
   });
-  const [downloadAttendanceImportFile] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useDownloadAttendanceImportFileMutation,
-  });
-  const [downloadAttendanceImportErrorReport] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useDownloadAttendanceImportErrorReportMutation,
-  });
-  const [downloadingRows, setDownloadingRows] = useState<Record<string, 'file' | 'error'>>({});
   const payrollMonthParam = toAttendanceImportPayrollMonth(selectedMonth);
   const [importPage, setImportPage] = useState({ number: 1, size: 20, search: '' });
   useEffect(() => {
@@ -208,129 +170,13 @@ const AttendanceImportHistoryScreen = () => {
     })
   );
 
-
-  const handleDownloadImportFile = useCallback(
-    async (row: AttendanceImportItem) => {
-      if (!row.canDownloadFile || downloadingRows[row.id]) return;
-
-      setDownloadingRows((current) => ({ ...current, [row.id]: 'file' }));
-      try {
-        await downloadAttendanceImportBlob({
-          row,
-          download: async (downloadRow) =>
-            downloadAttendanceImportFile({ importId: downloadRow.id }).unwrap(),
-          getFileName: buildAttendanceImportDownloadFileName,
-          onError: () =>
-            shikshaMitraToast.error({
-              message: 'Failed to download attendance import file. Please try again.',
-            }),
-        });
-      } finally {
-        setDownloadingRows((current) => {
-          const next = { ...current };
-          delete next[row.id];
-          return next;
-        });
-      }
-    },
-    [downloadAttendanceImportFile, downloadingRows]
-  );
-
-  const handleDownloadErrorReport = useCallback(
-    async (row: AttendanceImportItem) => {
-      if (!row.hasFullBatchScope || downloadingRows[row.id]) return;
-
-      setDownloadingRows((current) => ({ ...current, [row.id]: 'error' }));
-      try {
-        await downloadAttendanceImportBlob({
-          row,
-          download: async (downloadRow) =>
-            downloadAttendanceImportErrorReport({ importId: downloadRow.id }).unwrap(),
-          getFileName: buildAttendanceImportErrorReportFileName,
-          onError: () =>
-            shikshaMitraToast.error({
-              message: 'Failed to download attendance error report. Please try again.',
-            }),
-        });
-      } finally {
-        setDownloadingRows((current) => {
-          const next = { ...current };
-          delete next[row.id];
-          return next;
-        });
-      }
-    },
-    [downloadAttendanceImportErrorReport, downloadingRows]
-  );
-
-  const actions = useCallback(
-    ({ popover: pop, row }: any) => (
-      <>
-        {' '}
-        <MenuList>
-          <MenuItem
-            onClick={() => {
-              viewImportDialog.onTrue();
-              setViewImportData(row as AttendanceImportItem);
-              pop.onClose();
-            }}
-          >
-            <Iconify icon="mdi:eye-outline" sx={{ height: '16px', width: '16px' }} />
-            View Details
-          </MenuItem>
-
-          {row.canDownloadFile === true && (
-            <MenuItem
-              onClick={() => {
-                pop.onClose();
-                handleDownloadImportFile(row);
-              }}
-              disabled={!!downloadingRows[row.id]}
-            >
-              <Iconify icon="mdi:download-outline" sx={{ height: '16px', width: '16px' }} />
-              Download File
-            </MenuItem>
-          )}
-
-          {row.hasFullBatchScope === true && row.invalidRows > 0 && (
-            <MenuItem
-              onClick={() => {
-                pop.onClose();
-                handleDownloadErrorReport(row as AttendanceImportItem);
-              }}
-              disabled={!!downloadingRows[(row as AttendanceImportItem).id]}
-              sx={{ color: 'error.main' }}
-            >
-              <Iconify icon="mdi:file-alert-outline" sx={{ height: '16px', width: '16px' }} />
-              Download Error Report
-            </MenuItem>
-          )}
-        </MenuList>
-      </>
-    ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [downloadingRows, handleDownloadErrorReport, handleDownloadImportFile]
-  );
-
   const handleDownloadTemplate = async () => {
+    if (!canDownloadTemplate || isDownloadingTemplate) return;
     try {
-      isDownLoadingTemplate.onTrue();
-      const blob: any = await downloadAttendanceTemplate({}).unwrap();
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'Employee_import_attendance.xlsx';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
-    } catch (error: any) {
-      console.error('Failed to download attendance template:', error);
-      shikshaMitraToast.error({
-        message: 'Failed to download template. Please try again.',
-      });
-    } finally {
-      isDownLoadingTemplate.onFalse();
+      const blob: Blob = await downloadAttendanceTemplate({}).unwrap();
+      downloadBlob(blob, 'Employee_import_attendance.xlsx');
+    } catch {
+      shikshaMitraToast.error({ message: 'Failed to download template. Please try again.' });
     }
   };
 
@@ -344,195 +190,18 @@ const AttendanceImportHistoryScreen = () => {
 
   const tableData = useMemo(() => listData?.items || [], [listData?.items]);
 
-  const columns: IColumn[] = useMemo(
-    () => [
-      {
-        id: 'checkBox',
-        label: '',
-        align: 'center',
-        minWidth: '60px',
-        isSort: false,
-        isFilter: false,
-        sticky: true,
-        renderColumn() {
-          return (
-            <Checkbox
-              checked={tableData.length > 0 && selectedRows.length === tableData.length}
-              indeterminate={selectedRows.length > 0 && selectedRows.length < tableData.length}
-              onChange={(e) => {
-                if (e.target.checked) {
-                  setSelectedRows(tableData);
-                } else {
-                  setSelectedRows([]);
-                }
-              }}
-            />
-          );
-        },
-        render(_value: any, row: any) {
-          const isChecked = selectedRows.some((r) => r.id === row.id);
-          return (
-            <Checkbox
-              checked={isChecked}
-              onChange={(e) => {
-                e.stopPropagation();
-                if (e.target.checked) {
-                  setSelectedRows((prev) => [...prev, row as AttendanceImportItem]);
-                } else {
-                  setSelectedRows((prev) => prev.filter((r) => r.id !== row.id));
-                }
-              }}
-            />
-          );
-        },
-      },
-      {
-        id: 'fileName',
-        label: 'File Name',
-        minWidth: '18vw',
-        align: 'left',
-        sticky: true,
-      },
-      {
-        id: 'importedAt',
-        label: 'Imported At',
-        minWidth: '10vw',
-        align: 'left',
-        filterType: 'date',
-        render: (value: string) => (
-          <Typography variant="body2">{dayjs(value).format('DD-MM-YYYY hh:mm A')}</Typography>
-        ),
-      },
-      {
-        id: 'importedByName',
-        label: 'Imported By',
-        minWidth: '10vw',
-        align: 'left',
-      },
-      {
-        id: 'totalRows',
-        label: 'Total',
-        minWidth: '5vw',
-        filterType: 'number',
-        render: (value: number) => (
-          <Typography variant="body2" fontWeight={600}>
-            {value}
-          </Typography>
-        ),
-      },
-      {
-        id: 'validRows',
-        label: 'Valid',
-        minWidth: '5vw',
-        filterType: 'number',
-        render: (value: number) => (
-          <Typography variant="body2" color="success.main" fontWeight={600}>
-            {value}
-          </Typography>
-        ),
-      },
-      {
-        id: 'invalidRows',
-        label: 'Invalid',
-        minWidth: '5vw',
-        filterType: 'number',
-        render: (value: number) => (
-          <Typography
-            variant="body2"
-            color={value > 0 ? 'error.main' : 'text.disabled'}
-            fontWeight={600}
-          >
-            {value}
-          </Typography>
-        ),
-      },
-      {
-        id: 'status',
-        label: 'Status',
-        minWidth: '8vw',
-        align: 'center',
-        isFilter: true,
-        filterType: 'enum',
-        sticky: true,
-        stickyPosition: 'right' as const,
-        enumOptions: AttendanceImportBatchStatusOptions,
-        render: (value: number) => (
-          <Label color={AttendanceImportBatchStatusColors[value] as LabelColor}>
-            {AttendanceImportBatchStatus[value]}
-          </Label>
-        ),
-      },
-      {
-        id: 'isBatchLocked',
-        filterType: 'enum',
-        enumOptions: [
-          { label: 'Locked', value: true },
-          { label: 'Unlocked', value: false },
-        ],
-        excludeFromExport: true,
-        label: 'Lock',
-        minWidth: '60px',
-        isFilter: false,
-        isSort: false,
-        sticky: true,
-        render: (_value: any, row: any) => {
-          const isLocked = row.isBatchLocked;
-          if (!canAdd || row.hasFullBatchScope !== true) {
-            return <Typography variant="body2">{isLocked ? 'Locked' : 'Unlocked'}</Typography>;
-          }
-          const color = isLocked ? theme.palette.grey[500] : theme.vars.palette.success.main;
-          return (
-            <CustomTooltip title={isLocked ? 'Unlock' : 'Lock'} arrow placement="left">
-              <IconButton
-                aria-label={`${isLocked ? 'Unlock' : 'Lock'} attendance import`}
-                onClick={() => handleToggleLock(row as AttendanceImportItem)}
-                sx={{
-                  p: 0.6,
-                  borderRadius: '50%',
-                  backgroundColor: color,
-                  transition: 'transform 0.2s ease-in-out, background-color 0.2s',
-                  cursor: 'pointer',
-                  '&:hover': { transform: 'scale(1.1)', backgroundColor: color },
-                }}
-              >
-                <Iconify
-                  icon={isLocked ? 'mdi:lock-outline' : 'mdi:lock-open-outline'}
-                  sx={{ width: 20, height: 20, color: 'common.white' }}
-                />
-              </IconButton>
-            </CustomTooltip>
-          );
-        },
-      },
-      {
-        excludeFromExport: true,
-        id: 'actions',
-        label: 'Actions',
-        isSort: false,
-        isFilter: false,
-        minWidth: '80px',
-        align: 'center',
-        sticky: true,
-        stickyPosition: 'right' as const,
-        render: (_value: string, row: any) => (
-          <ThreeDotsActions
-            viewLabel={`View ${String(row.fileName || row.id)}`}
-            editLabel={`Edit ${String(row.fileName || row.id)}`}
-            deleteLabel={`Delete ${String(row.fileName || row.id)}`}
-            moreLabel={`More actions for ${String(row.fileName || row.id)}`}
-            actions={(props) => actions({ ...props, row })}
-            placement="right-top"
-          />
-        ),
-      },
-    ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [actions, canAdd, handleToggleLock, selectedRows, tableData, theme]
-  );
+  const columns = useAttendanceHistoryColumns({
+    tableData,
+    selectedRows,
+    setSelectedRows,
+    canAdd,
+    handleToggleLock,
+    onView: setViewImportData,
+  });
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {viewImportDialog.value ? (
+      {viewImportData ? (
         <CustomBreadcrumbs
           heading="Attendance Import Details"
           description="Review the imported attendance records and check individual entries."
@@ -555,7 +224,7 @@ const AttendanceImportHistoryScreen = () => {
         />
       )}
 
-      {!viewImportDialog.value ? (
+      {!viewImportData ? (
         <>
           <Grid container spacing={1.5} sx={{ mb: 1 }}>
             {DEVICE_INTEGRATION_MODES.map((mode) => (
@@ -619,7 +288,7 @@ const AttendanceImportHistoryScreen = () => {
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               {canDownloadTemplate && (
                 <LoadingButton
-                  loading={isDownLoadingTemplate.value}
+                  loading={isDownloadingTemplate}
                   variant="outlined"
                   size="small"
                   startIcon={<Iconify icon="eva:download-fill" />}
@@ -631,7 +300,7 @@ const AttendanceImportHistoryScreen = () => {
 
               {canAdd && (
                 <AttendanceImportUpload
-                  disabled={isDownLoadingTemplate.value}
+                  disabled={isDownloadingTemplate}
                   onImported={handleImported}
                 />
               )}
@@ -677,7 +346,6 @@ const AttendanceImportHistoryScreen = () => {
               detailCloseHandler.current = handler;
             }}
             onClose={() => {
-              viewImportDialog.onFalse();
               setViewImportData(null);
             }}
           />
