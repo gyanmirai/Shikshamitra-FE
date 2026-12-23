@@ -28,6 +28,8 @@ import { getEmployeeOptionLabel } from './use-attendance-register';
 import { useAttendanceAdjustments } from './use-attendance-adjustments';
 import { PAYROLL_STATES, getDefaultFilters, EXCEPTION_FILTERS } from './register-filters';
 
+import type { RegisterEmployeeOption } from './use-attendance-register';
+
 const REGISTER_TABLE_MIN_WIDTH = 1080;
 const AttendanceTrackingScreen = () => {
   const { register, queryLocked, openBulk, columns, renderAdjustmentDialog } =
@@ -234,7 +236,7 @@ const AttendanceTrackingScreen = () => {
               renderValue={(value) => (value.length ? `${value.length} selected` : 'All divisions')}
               helperText="All divisions, or any selected academic organization assignment."
             />
-            <PaginatedSearchSelect
+            <PaginatedSearchSelect<RegisterEmployeeOption>
               size="small"
               fullWidth
               label="Staff"
@@ -242,10 +244,10 @@ const AttendanceTrackingScreen = () => {
               value={selectedEmployeeOption}
               fetchOptions={fetchStaffOptions}
               getOptionLabel={getEmployeeOptionLabel}
-              getOptionKey={(option: any) => option.id}
-              isOptionEqualToValue={(option: any, value: any) => option.id === value.id}
+              getOptionKey={(option) => option.id}
+              isOptionEqualToValue={(option, value) => option.id === value.id}
               filterOptions={(options) => options}
-              onChange={(_event, value: any) => {
+              onChange={(_event, value) => {
                 setSelectedEmployeeOption(value);
                 setFilter('employeeId', value?.id || '');
               }}

@@ -1,22 +1,23 @@
 import { api } from 'src/redux/service';
-import { employeeType } from 'src/redux/tagTypes';
+
+import { policyHistoryEndpoints } from './hr-policy-history-endpoints';
+import {
+  impactHeaders,
+  buildPolicyListParams,
+  buildPolicyAssignmentPreviewParams,
+  policyInvalidationTags as policyTags,
+  buildPolicyHolidayImpactPreviewParams,
+} from './hr-policy-requests';
 
 import type {
   PagedResult,
-  HrAuditEvent,
-  HrPolicyType,
   PayrollPolicy,
   PolicyListArgs,
-  HrPolicyVersion,
   AttendancePolicy,
   WorkCalendarPolicy,
   HrPolicyAssignment,
   WorkCalendarHoliday,
-  HrPolicyVersionType,
-  HrPolicyAuditSummary,
-  HrAuditEventListArgs,
   HrPolicyImpactPreview,
-  HrPolicyVersionCompare,
   CreateUpdatePayrollPolicy,
   EffectiveEmployeePolicies,
   PolicyHolidayImpactPreview,
@@ -32,64 +33,12 @@ import type {
 } from './hr-policy-contracts';
 
 export type * from './hr-policy-contracts';
-
-export const buildPolicyListParams = ({
-  academicYearId,
-  maxResultCount = 50,
-  skipCount = 0,
-  search,
-  isArchived,
-  isActive,
-}: PolicyListArgs) => ({
-  academicYearId,
-  maxResultCount,
-  skipCount,
-  search,
-  isArchived,
-  isActive,
-});
-
-export const policyInvalidationTags = [
-  employeeType.attendanceRule,
-  employeeType.runPayroll,
-  employeeType.salarySlip,
-];
-const policyTags = policyInvalidationTags;
-const impactHeaders = (token?: string) =>
-  token ? { 'X-HR-Policy-Impact-Token': token } : undefined;
-
-const policyVersionPath = (policyType: HrPolicyVersionType, policyId: string) =>
-  `/hr/${policyType}/policies/${policyId}/versions`;
-
-export const buildPolicyHolidayImpactPreviewParams = ({
-  academicYearId,
-  workCalendarPolicyId,
-  payrollPolicyId,
-  attendancePolicyId,
-  fromDate,
-  toDate,
-  month,
-}: PolicyHolidayImpactPreviewArgs) => ({
-  academicYearId,
-  workCalendarPolicyId,
-  payrollPolicyId,
-  attendancePolicyId,
-  fromDate: month ? undefined : fromDate,
-  toDate: month ? undefined : toDate,
-  month,
-});
-
-export const buildPolicyAssignmentPreviewParams = ({
-  academicYearId,
-  date,
-  employeeId,
-  groupId,
-}: PolicyAssignmentPreviewArgs) => ({
-  academicYearId,
-  date,
-  employeeId: employeeId || undefined,
-  groupId: groupId || undefined,
-});
+export {
+  buildPolicyListParams,
+  buildPolicyAssignmentPreviewParams,
+  policyTags as policyInvalidationTags,
+  buildPolicyHolidayImpactPreviewParams,
+};
 
 export const hrPolicyApi = api.injectEndpoints({
   endpoints: (builder) => ({
@@ -421,98 +370,7 @@ export const hrPolicyApi = api.injectEndpoints({
         body,
       }),
     }),
-    getPolicyAuditSummary: builder.query<
-      HrPolicyAuditSummary,
-      { policyType: HrPolicyType; id: string }
-    >({
-      query: ({ policyType, id }) => ({
-        url: `/hr/policies/${policyType}/${id}/audit-summary`,
-        method: 'GET',
-      }),
-      providesTags: policyTags,
-    }),
-    getHrAuditEvents: builder.query<PagedResult<HrAuditEvent>, HrAuditEventListArgs>({
-      query: (params) => ({
-        url: '/hr/audit-events',
-        method: 'GET',
-        params,
-      }),
-      providesTags: (_result, _error, args) =>
-        args.payrollMonth ? [employeeType.runPayroll] : policyTags,
-    }),
-    getHrEntityAuditEvents: builder.query<
-      PagedResult<HrAuditEvent>,
-      { entityType: string; entityId: string; maxResultCount?: number; skipCount?: number }
-    >({
-      query: ({ entityType, entityId, maxResultCount = 50, skipCount = 0 }) => ({
-        url: `/hr/${entityType}/${entityId}/audit-events`,
-        method: 'GET',
-        params: { maxResultCount, skipCount },
-      }),
-      providesTags: policyTags,
-    }),
-    getPolicyVersions: builder.query<
-      PagedResult<HrPolicyVersion>,
-      {
-        policyType: HrPolicyVersionType;
-        policyId: string;
-        maxResultCount?: number;
-        skipCount?: number;
-        search?: string;
-        action?: string;
-      }
-    >({
-      query: ({ policyType, policyId, maxResultCount = 20, skipCount = 0, search, action }) => ({
-        url: policyVersionPath(policyType, policyId),
-        method: 'GET',
-        params: { maxResultCount, skipCount, search, action },
-      }),
-      providesTags: policyTags,
-    }),
-    comparePolicyVersions: builder.query<
-      HrPolicyVersionCompare,
-      {
-        policyType: HrPolicyVersionType;
-        policyId: string;
-        fromVersionId: string;
-        toVersionId: string;
-      }
-    >({
-      query: ({ policyType, policyId, fromVersionId, toVersionId }) => ({
-        url: `${policyVersionPath(policyType, policyId)}/compare`,
-        method: 'GET',
-        params: { fromVersionId, toVersionId },
-      }),
-      providesTags: policyTags,
-    }),
-    getPolicyRestorePreview: builder.query<
-      HrPolicyImpactPreview,
-      { policyType: HrPolicyVersionType; policyId: string; versionId: string }
-    >({
-      query: ({ policyType, policyId, versionId }) => ({
-        url: `${policyVersionPath(policyType, policyId)}/${versionId}/restore-preview`,
-        method: 'GET',
-      }),
-      providesTags: policyTags,
-    }),
-    restorePolicyVersionDraft: builder.mutation<
-      WorkCalendarPolicy | PayrollPolicy | AttendancePolicy,
-      {
-        policyType: HrPolicyVersionType;
-        policyId: string;
-        versionId: string;
-        name?: string;
-        effectiveFrom?: string;
-        changeReason?: string;
-      }
-    >({
-      query: ({ policyType, policyId, versionId, ...body }) => ({
-        url: `${policyVersionPath(policyType, policyId)}/${versionId}/restore-draft`,
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: policyTags,
-    }),
+    ...policyHistoryEndpoints(builder),
     getPolicyAssignmentPreview: builder.query<
       EffectiveEmployeePolicies,
       PolicyAssignmentPreviewArgs

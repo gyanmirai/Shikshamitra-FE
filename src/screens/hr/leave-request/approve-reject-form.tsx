@@ -16,6 +16,7 @@ import {
   useApproveLeaveRequestMutation,
   useGetLeaveApprovalHalfDayPreviewQuery,
 } from 'src/redux/hr/leaveApi';
+import type { LeaveSelection } from './leave-request-row';
 
 import { leaveRemarksSchema } from './leave-decision-validation';
 import { parseApiProblemDetail, buildHalfDayConfirmation } from './leave-request.utils';
@@ -24,8 +25,8 @@ export const ApproveRejectForm = ({
   handleClose,
   editData,
 }: {
-  handleClose: (e: any, isSubmit?: boolean) => void;
-  editData: any;
+  handleClose: (e: unknown, isSubmit?: boolean) => void;
+  editData: LeaveSelection;
 }) => {
   const [approveLeaveRequest, { isLoading: isApproveLeaveRequestLoading }] = useQueryAndMutation({
     type: 'mutation',
@@ -155,7 +156,7 @@ export const ApproveRejectForm = ({
           variant="contained"
           loading={isApproveLeaveRequestLoading || isRejectLeaveRequestLoading}
           disabled={authorizationBlocked || approvalBlocked}
-          onClick={(e: any) => handleSubmit(e)}
+          onClick={() => handleSubmit()}
           size="small"
           startIcon={
             <Iconify

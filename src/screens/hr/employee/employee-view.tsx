@@ -18,6 +18,8 @@ import { getEmployeeStatusDisplayValue } from './employee-status-display';
 import { useEmployeePhoto, EmployeePhotoContext } from './use-employee-photo';
 import { EmployeeStatusTypeColor } from '../../../enums/employee-status-type';
 
+import type { EmployeeDirectoryRecord } from './types';
+
 function ProfilePanelSkeleton() {
   return (
     <Box role="status" aria-label="Loading profile section" sx={{ p: 2 }}>
@@ -64,36 +66,33 @@ const fadeSlideUp = {
   show: { opacity: 1, y: 0, transition: { duration: 0.28, ease: enterCurve } },
 };
 
+type ProfileTabProps = { tabs: UseTabsReturn; employee: EmployeeDirectoryRecord };
+type SetProfileTab = (key: 'tab', value: string) => void;
+
 export const TABS = [
   {
     value: 'dashboard',
     label: 'Dashboard',
     icon: <Icon icon="lucide:layout-dashboard" width={18} height={18} />,
-    component: (props: { tabs: UseTabsReturn; employee: any }) => (
-      <EmployeeProfileDashboard editData={props.employee} />
-    ),
+    component: (props: ProfileTabProps) => <EmployeeProfileDashboard editData={props.employee} />,
   },
   {
     value: 'personalInformation',
     label: 'Information',
     icon: <Icon icon="solar:user-id-outline" width={18} height={18} />,
-    component: (props: { tabs: UseTabsReturn; employee: any }) => (
-      <EmployeeInformation editData={props.employee} />
-    ),
+    component: (props: ProfileTabProps) => <EmployeeInformation editData={props.employee} />,
   },
   {
     value: 'workSchedule',
     label: 'Work Schedule',
     icon: <Icon icon="solar:clock-circle-outline" width={18} height={18} />,
-    component: (props: { tabs: UseTabsReturn; employee: any }) => (
-      <EmployeeWorkSchedule employeeId={props.employee?.id} />
-    ),
+    component: (props: ProfileTabProps) => <EmployeeWorkSchedule employeeId={props.employee?.id} />,
   },
   {
     value: 'qualificationsCertifications',
     label: 'Documents',
     icon: <Icon icon="solar:document-broken" width={18} height={18} />,
-    component: (props: { tabs: UseTabsReturn; employee: any }) => (
+    component: (props: ProfileTabProps) => (
       <QualificationAndCertification employee={props.employee} />
     ),
   },
@@ -101,23 +100,19 @@ export const TABS = [
     value: 'payrollSummary',
     label: 'Payroll Summary',
     icon: <Icon icon="lucide:landmark" width={18} height={18} />,
-    component: (props: { tabs: UseTabsReturn; employee: any }) => (
-      <PayrollSummary employee={props.employee} />
-    ),
+    component: (props: ProfileTabProps) => <PayrollSummary employee={props.employee} />,
   },
   {
     value: 'academic',
     label: 'Academic',
     icon: <Icon icon="solar:square-academic-cap-2-broken" width={18} height={18} />,
-    component: (props: { tabs: UseTabsReturn; employee: any }) => (
-      <EmployeeAcademic employee={props.employee} />
-    ),
+    component: (props: ProfileTabProps) => <EmployeeAcademic employee={props.employee} />,
   },
   {
     value: 'serviceBook',
     label: 'Service Book',
     icon: <Icon icon="lucide:book-open" width={18} height={18} />,
-    component: (props: { tabs: UseTabsReturn; employee: any }) => (
+    component: (props: ProfileTabProps) => (
       <StaffServiceBook key={props.employee?.id} employeeId={props.employee?.id} />
     ),
   },
@@ -125,31 +120,25 @@ export const TABS = [
     value: 'communications',
     label: 'Communication',
     icon: <Icon icon="fluent-mdl2:office-chat" width={18} height={18} />,
-    component: (props: { tabs: UseTabsReturn; employee: any }) => (
-      <EmployeeCommunication employee={props.employee} />
-    ),
+    component: (props: ProfileTabProps) => <EmployeeCommunication employee={props.employee} />,
   },
   {
     value: 'library',
     label: 'Library',
     icon: <Icon icon="ph:books-light" width={18} height={18} />,
-    component: (props: { employee: any; tabs: UseTabsReturn }) => (
-      <EmployeeLibrary employee={props.employee} />
-    ),
+    component: (props: ProfileTabProps) => <EmployeeLibrary employee={props.employee} />,
   },
   {
     value: 'calendar',
     label: 'Calendar',
     icon: <Icon icon="radix-icons:calendar" width={18} height={18} />,
-    component: (props: { tabs: UseTabsReturn; employee: any }) => (
-      <EmployeeCalendar employee={props.employee} />
-    ),
+    component: () => <EmployeeCalendar />,
   },
   {
     value: 'leaveBalance',
     label: 'Leave Center',
     icon: <Icon icon="solar:calendar-mark-linear" width={18} height={18} />,
-    component: (props: { tabs: UseTabsReturn; employee: any }) => (
+    component: (props: ProfileTabProps) => (
       <LeaveBalance employeeId={props.employee?.id} showBreadcrumbs={false} />
     ),
   },
@@ -157,18 +146,18 @@ export const TABS = [
     value: 'attendance',
     label: 'Attendance',
     icon: <Icon icon="mdi:calendar-clock-outline" width={18} height={18} />,
-    component: (props: { tabs: UseTabsReturn; employee: any }) => (
+    component: (props: ProfileTabProps) => (
       <EmployeeAttendanceHistory employeeId={props.employee?.id} />
     ),
   },
 ];
 
 interface EmployeeViewProps {
-  employee: any;
+  employee: EmployeeDirectoryRecord;
   isLoading: boolean;
   isError: boolean;
-  setSearchParams: any;
-  searchParams: any;
+  setSearchParams: SetProfileTab;
+  searchParams: { tab?: string };
 }
 
 export function EmployeeCard({
@@ -176,13 +165,13 @@ export function EmployeeCard({
   initialTab,
   setSearchParams,
 }: {
-  employee: any;
+  employee: EmployeeDirectoryRecord;
   initialTab?: string;
-  setSearchParams?: any;
+  setSearchParams?: SetProfileTab;
 }) {
   const reduceMotion = useReducedMotion();
   const hasPhoto = employee?.hasProfilePicture ?? Boolean(employee?.thumbnailPicture);
-  const photo = useEmployeePhoto(employee?.id, hasPhoto, employee?.thumbnailPicture);
+  const photo = useEmployeePhoto(employee?.id, hasPhoto, employee?.thumbnailPicture ?? undefined);
   const selectedTab = TABS.find((tab) => tab.value === initialTab)?.value ?? 'dashboard';
   const tabs = useTabs(selectedTab);
   const activeTab = setSearchParams ? selectedTab : tabs.value;
@@ -344,38 +333,38 @@ export function EmployeeCard({
         }}
       >
         <EmployeePhotoContext.Provider value={hasPhoto ? photo : undefined}>
-        {activeTab === 'dashboard' || reduceMotion ? (
-          <Box
-            role="tabpanel"
-            id={`${profileId}-panel-${activeTab}`}
-            aria-labelledby={`${profileId}-tab-${activeTab}`}
-            tabIndex={0}
-            sx={{ height: activeTab === 'dashboard' ? 'auto' : '100%', minWidth: 0 }}
-          >
-            {currentActiveComponent?.component && (
-              <currentActiveComponent.component tabs={tabs} employee={employee} />
-            )}
-          </Box>
-        ) : (
-          <FormSlider
-            steps={TABS}
-            isBackClick={isBackClick}
-            step={currentIndex}
-            containerProps={{ sx: { p: 0, minHeight: 0, flex: 1 } }}
-          >
+          {activeTab === 'dashboard' || reduceMotion ? (
             <Box
               role="tabpanel"
               id={`${profileId}-panel-${activeTab}`}
               aria-labelledby={`${profileId}-tab-${activeTab}`}
               tabIndex={0}
-              sx={{ height: '100%' }}
+              sx={{ height: activeTab === 'dashboard' ? 'auto' : '100%', minWidth: 0 }}
             >
               {currentActiveComponent?.component && (
                 <currentActiveComponent.component tabs={tabs} employee={employee} />
               )}
             </Box>
-          </FormSlider>
-        )}
+          ) : (
+            <FormSlider
+              steps={TABS}
+              isBackClick={isBackClick}
+              step={currentIndex}
+              containerProps={{ sx: { p: 0, minHeight: 0, flex: 1 } }}
+            >
+              <Box
+                role="tabpanel"
+                id={`${profileId}-panel-${activeTab}`}
+                aria-labelledby={`${profileId}-tab-${activeTab}`}
+                tabIndex={0}
+                sx={{ height: '100%' }}
+              >
+                {currentActiveComponent?.component && (
+                  <currentActiveComponent.component tabs={tabs} employee={employee} />
+                )}
+              </Box>
+            </FormSlider>
+          )}
         </EmployeePhotoContext.Provider>
       </motion.div>
     </Box>

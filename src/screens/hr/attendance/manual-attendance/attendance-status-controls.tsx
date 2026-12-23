@@ -16,7 +16,7 @@ export type AttendanceStatusRow = ManualAttendanceSaveRow & {
   id: string;
   employeeCode?: string;
   fullName?: string;
-  approvedLeaveLabel?: string;
+  approvedLeaveLabel?: string | null;
   approvedExpectedWorkStart?: string | null;
   approvedExpectedWorkEnd?: string | null;
 };
@@ -250,7 +250,10 @@ type RowProps = {
 };
 
 export function AttendanceStatusButtons({ row, value, onMark }: RowProps) {
-  if (!canEditManualAttendanceRow(row) || (value === STATUS.OnLeave && !row.hasApprovedShiftRelativeHalfDay)) {
+  if (
+    !canEditManualAttendanceRow(row) ||
+    (value === STATUS.OnLeave && !row.hasApprovedShiftRelativeHalfDay)
+  ) {
     return (
       <CustomTooltip title={APPROVED_LEAVE_EDIT_REASON} arrow>
         <Box>
@@ -267,20 +270,20 @@ export function AttendanceStatusButtons({ row, value, onMark }: RowProps) {
         </Typography>
       )}
       <Box sx={controls}>
-      {options.map((option) => {
-        const reason = getManualAttendanceStatusDisabledReason(row, option.status);
-        return (
-          <StatusButton
-            key={option.status}
-            row={row}
-            option={option}
-            active={value === option.status}
-            disabled={Boolean(reason)}
-            reason={reason}
-            onMark={() => onMark(row.id, option.status)}
-          />
-        );
-      })}
+        {options.map((option) => {
+          const reason = getManualAttendanceStatusDisabledReason(row, option.status);
+          return (
+            <StatusButton
+              key={option.status}
+              row={row}
+              option={option}
+              active={value === option.status}
+              disabled={Boolean(reason)}
+              reason={reason}
+              onMark={() => onMark(row.id, option.status)}
+            />
+          );
+        })}
       </Box>
     </Stack>
   );

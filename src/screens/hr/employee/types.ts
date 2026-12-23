@@ -1,4 +1,5 @@
 import type { SalaryBasis } from 'src/redux/hr/salary-template-api';
+import type { EmployeeStatusType } from 'src/enums/employee-status-type';
 
 export interface IPersonalInformationResponse {
   id: string;
@@ -168,3 +169,15 @@ export interface IReportingInformationResponse {
   employeeId: string;
   reportingManager: IReportingManager;
 }
+
+export type EmployeeEditRecord = Partial<IPersonalInformationResponse> & {
+  id: string;
+  fullName?: string;
+};
+
+export type EmployeeDirectoryRecord = EmployeeEditRecord & {
+  employeeIdentifier?: string;
+  status: EmployeeStatusType;
+  roleName?: string;
+  shift?: { name: string; startTime?: string; endTime?: string } | null;
+};

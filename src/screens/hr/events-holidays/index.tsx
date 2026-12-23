@@ -2,7 +2,6 @@
 
 import type { Dayjs } from 'dayjs';
 import type { RootState } from 'src/redux/store';
-import type { EventClickArg } from '@fullcalendar/core';
 
 import dayjs from 'dayjs';
 import { useFormik } from 'formik';
@@ -10,15 +9,13 @@ import { LoadingButton } from '@mui/lab';
 import { Add } from '@mui/icons-material';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
-import { useTheme } from '@mui/material/styles';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
-import CommonCalender from 'src/components/calender';
+import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
-import React, { useMemo, useState, useEffect } from 'react';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import ShakingTextField from 'src/components/shaking-text-field';
@@ -66,15 +63,12 @@ export interface IEventHoliday {
 }
 const HrEventsAndHolidaysScreen = () => {
   const dialog = useBoolean();
-  const [currentDateClick, setCurrentDateClick] = useState<EventClickArg | null>(null);
 
   const confirm = useBoolean(false);
-  const [view] = React.useState('list');
   const [date, setDate] = React.useState<Dayjs | null>(dayjs);
   const [editData, setEditData] = useState<null | IEventHoliday>(null);
   const dispatch = useDispatch();
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
-  const theme = useTheme();
 
   const [fetchEvent, { data: eventHolidayData, isLoading }] = useQueryAndMutation({
     type: 'mutation',
@@ -92,7 +86,7 @@ const HrEventsAndHolidaysScreen = () => {
     }
   }, [date, fetchEvent]);
 
-  const handleClose = (_e: any, isSubmit?: boolean): void => {
+  const handleClose = (_e: unknown, isSubmit?: boolean): void => {
     if (isSubmit || (isChanges && window.confirm('Are you sure you want to leave this page?'))) {
       dispatch(setIsChanges(false));
       dialog.onFalse();
@@ -103,27 +97,6 @@ const HrEventsAndHolidaysScreen = () => {
     }
   };
 
-  const calendarData = useMemo(
-    () =>
-      eventHolidayData?.items.map((i: any) => ({
-        ...i,
-        start: i.startDate,
-        color: i.isHoliday ? theme.palette.error.main : theme.vars.palette.success.main,
-        end: i.endDate,
-        allDay: false,
-        textColor: i.isHoliday ? theme.palette.error.main : theme.vars.palette.success.main,
-        title: i.isHoliday ? 'Holiday' : 'Event',
-        description: i.reason,
-      })) || [],
-    [eventHolidayData?.items, theme.palette.error.main, theme.vars.palette.success.main]
-  );
-
-  const selectCalenderData = useMemo(() => {
-    if (currentDateClick) {
-      return calendarData.find((i: any) => i.id === currentDateClick.event.id);
-    }
-    return null;
-  }, [calendarData, currentDateClick]);
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: 1, minHeight: 0 }}>
       <CustomBreadcrumbs
@@ -132,7 +105,16 @@ const HrEventsAndHolidaysScreen = () => {
         links={[{ name: 'Events & Holidays' }]}
         description="Review and add events and holidays for the selected month."
       />
-      <Card sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1, gap: 1, mb: 1 }}>
+      <Card
+        sx={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          p: 1,
+          gap: 1,
+          mb: 1,
+        }}
+      >
         <DatePicker
           format="MMM-YYYY"
           views={['year', 'month']}
@@ -147,125 +129,113 @@ const HrEventsAndHolidaysScreen = () => {
           Add event or holiday
         </Button>
       </Card>
-      {view === 'list' ? (
-        <CustomizableTable
-          noDataText="No events or holidays for this month."
-          emptyAction={
-            <Button size="small" variant="outlined" onClick={dialog.onTrue}>
-              Add event or holiday
-            </Button>
-          }
-          wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
-          tableContainerProps={{ sx: { height: 1 } }}
-          tableId="events-holidays-table"
-          tableTitle="Events and holidays"
-          isLoading={isLoading}
-          columns={[
-            { id: 'name', label: 'Title', minWidth: '10vw', align: 'left' },
-            {
-              id: 'sDate',
-              label: 'Start Date',
-              filterType: 'date',
-              align: 'left',
-              minWidth: '9vw',
-            },
-            { id: 'eDate', label: 'End Date', filterType: 'date', align: 'left', minWidth: '9vw' },
-            {
-              id: 'totalDays',
-              filterType: 'number',
-              label: 'Total Days',
-              align: 'left',
-              minWidth: '8vw',
-            },
-            {
-              id: 'reason',
-              label: 'Description',
-              minWidth: '15vw',
-              align: 'left',
-              render(value, row) {
-                return (
-                  <CustomTooltip title={value} arrow>
-                    <Typography
-                      component="span"
-                      noWrap
-                      sx={{
-                        textOverflow: 'ellipsis',
-                        overflow: 'hidden',
-                        width: '100%',
-                        fontSize: 'unset',
-                      }}
-                    >
-                      {value}
-                    </Typography>
-                  </CustomTooltip>
-                );
-              },
-            },
-            {
-              id: 'title',
-              label: 'Type',
-              filterType: 'enum',
-              sticky: true,
-              align: 'left',
-              minWidth: '6vw',
-              enumOptions: [
-                { value: 'Event', label: 'Event' },
-                { value: 'Holiday', label: 'Holiday' },
-              ],
-              render: (value) => (
-                <Label variant="soft" color={value === 'Holiday' ? 'error' : 'success'}>
-                  {value}
-                </Label>
-              ),
-            },
-            {
-              id: 'actions',
-              label: 'Actions',
-              isFilter: false,
-              align: 'left',
-              minWidth: 60,
-              sticky: true,
-              isSort: false,
-              render(value, row) {
-                return (
-                  <ThreeDotsActions
-                    showEditIcon
-                    showDeleteIcon
-                    showThreeDots={false}
-                    handleDeleteClick={() => {
-                      confirm.onTrue();
-                      setEditData(row as IEventHoliday);
+      <CustomizableTable
+        noDataText="No events or holidays for this month."
+        emptyAction={
+          <Button size="small" variant="outlined" onClick={dialog.onTrue}>
+            Add event or holiday
+          </Button>
+        }
+        wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
+        tableContainerProps={{ sx: { height: 1 } }}
+        tableId="events-holidays-table"
+        tableTitle="Events and holidays"
+        isLoading={isLoading}
+        columns={[
+          { id: 'name', label: 'Title', minWidth: '10vw', align: 'left' },
+          {
+            id: 'sDate',
+            label: 'Start Date',
+            filterType: 'date',
+            align: 'left',
+            minWidth: '9vw',
+          },
+          { id: 'eDate', label: 'End Date', filterType: 'date', align: 'left', minWidth: '9vw' },
+          {
+            id: 'totalDays',
+            filterType: 'number',
+            label: 'Total Days',
+            align: 'left',
+            minWidth: '8vw',
+          },
+          {
+            id: 'reason',
+            label: 'Description',
+            minWidth: '15vw',
+            align: 'left',
+            render(value, row) {
+              return (
+                <CustomTooltip title={value} arrow>
+                  <Typography
+                    component="span"
+                    noWrap
+                    sx={{
+                      textOverflow: 'ellipsis',
+                      overflow: 'hidden',
+                      width: '100%',
+                      fontSize: 'unset',
                     }}
-                    handleEditClick={() => {
-                      dialog.onTrue();
-                      setEditData(row as IEventHoliday);
-                    }}
-                  />
-                );
-              },
+                  >
+                    {value}
+                  </Typography>
+                </CustomTooltip>
+              );
             },
-          ]}
-          data={
-            eventHolidayData?.items?.map((item: IEventHoliday) => ({
-              ...item,
-              sDate: dayjs(item.startDate).format('DD-MM-YYYY'),
-              eDate: dayjs(item.endDate).format('DD-MM-YYYY'),
-              title: item.isHoliday ? 'Holiday' : 'Event',
-              totalDays: dayjs(item.endDate).diff(dayjs(item.startDate), 'day') + 1,
-            })) || []
-          }
-        />
-      ) : (
-        <Box sx={{ p: 2 }}>
-          <CommonCalender
-            data={calendarData}
-            showCalendarToolbar={false}
-            onDateClick={(e) => {
-              setCurrentDateClick(e);
-            }}
-          />
-        </Box>
-      )}
+          },
+          {
+            id: 'title',
+            label: 'Type',
+            filterType: 'enum',
+            sticky: true,
+            align: 'left',
+            minWidth: '6vw',
+            enumOptions: [
+              { value: 'Event', label: 'Event' },
+              { value: 'Holiday', label: 'Holiday' },
+            ],
+            render: (value) => (
+              <Label variant="soft" color={value === 'Holiday' ? 'error' : 'success'}>
+                {value}
+              </Label>
+            ),
+          },
+          {
+            id: 'actions',
+            label: 'Actions',
+            isFilter: false,
+            align: 'left',
+            minWidth: 60,
+            sticky: true,
+            isSort: false,
+            render(value, row) {
+              return (
+                <ThreeDotsActions
+                  showEditIcon
+                  showDeleteIcon
+                  showThreeDots={false}
+                  handleDeleteClick={() => {
+                    confirm.onTrue();
+                    setEditData(row as IEventHoliday);
+                  }}
+                  handleEditClick={() => {
+                    dialog.onTrue();
+                    setEditData(row as IEventHoliday);
+                  }}
+                />
+              );
+            },
+          },
+        ]}
+        data={
+          eventHolidayData?.items?.map((item: IEventHoliday) => ({
+            ...item,
+            sDate: dayjs(item.startDate).format('DD-MM-YYYY'),
+            eDate: dayjs(item.endDate).format('DD-MM-YYYY'),
+            title: item.isHoliday ? 'Holiday' : 'Event',
+            totalDays: dayjs(item.endDate).diff(dayjs(item.startDate), 'day') + 1,
+          })) || []
+        }
+      />
       <ConfirmDialog
         open={confirm.value}
         onClose={() => {
@@ -295,20 +265,6 @@ const HrEventsAndHolidaysScreen = () => {
         }
       />
       <CustomDialog
-        open={!!selectCalenderData}
-        handleClose={() => {
-          setCurrentDateClick(null);
-          setEditData(null);
-        }}
-        title="Preview"
-      >
-        <HrEventsAndHolidaysForm
-          handleClose={handleClose}
-          editData={selectCalenderData}
-          isCalenderPreview
-        />
-      </CustomDialog>
-      <CustomDialog
         open={dialog.value}
         handleClose={(e) => handleClose(e)}
         title={
@@ -337,11 +293,9 @@ export default HrEventsAndHolidaysScreen;
 export const HrEventsAndHolidaysForm = ({
   handleClose,
   editData,
-  isCalenderPreview = false,
 }: {
-  handleClose: (e: any, isSubmit?: boolean) => void;
+  handleClose: (e: unknown, isSubmit?: boolean) => void;
   editData: IEventHoliday | null;
-  isCalenderPreview?: boolean;
 }) => {
   const [addHoliday, { isLoading }] = useQueryAndMutation({
     type: 'mutation',
@@ -358,37 +312,21 @@ export const HrEventsAndHolidaysForm = ({
     validationSchema: eventAndHolidayValidationSchema,
     onSubmit: async (value) => {
       try {
+        const body = {
+          startDate: dateConvertor(dayjs(value.startDate, 'DD-MM-YYYY').format(dateFormat)) || '',
+          endDate: dateConvertor(dayjs(value.endDate, 'DD-MM-YYYY').format(dateFormat)) || '',
+          reason: value.reason.trim(),
+          isHoliday: value.isHoliday,
+          name: value.name.trim(),
+        };
         if (editData) {
-          await updateHoliday({
-            id: editData.id,
-            body: {
-              startDate:
-                dateConvertor(dayjs(value.startDate, 'DD-MM-YYYY').format(dateFormat)) || '',
-              endDate: dateConvertor(dayjs(value.endDate, 'DD-MM-YYYY').format(dateFormat)) || '',
-              reason: value.reason.trim(),
-              isHoliday: value.isHoliday,
-              name: value.name.trim(),
-            },
-          }).unwrap();
-          if (value.isHoliday) {
-            shikshaMitraToast.success({ message: 'Holiday updated successfully' });
-          } else {
-            shikshaMitraToast.success({ message: 'Event updated successfully' });
-          }
+          await updateHoliday({ id: editData.id, body }).unwrap();
         } else {
-          await addHoliday({
-            startDate: dateConvertor(dayjs(value.startDate, 'DD-MM-YYYY').format(dateFormat)) || '',
-            endDate: dateConvertor(dayjs(value.endDate, 'DD-MM-YYYY').format(dateFormat)) || '',
-            reason: value.reason.trim(),
-            isHoliday: value.isHoliday,
-            name: value.name.trim(),
-          }).unwrap();
-          if (value.isHoliday) {
-            shikshaMitraToast.success({ message: 'Holiday created successfully' });
-          } else {
-            shikshaMitraToast.success({ message: 'Event created successfully' });
-          }
+          await addHoliday(body).unwrap();
         }
+        shikshaMitraToast.success({
+          message: `${value.isHoliday ? 'Holiday' : 'Event'} ${editData ? 'updated' : 'created'} successfully`,
+        });
         handleClose(null, true);
       } catch (error) {
         console.error(error);
@@ -423,7 +361,6 @@ export const HrEventsAndHolidaysForm = ({
                   label="Start Date *"
                   value={formik.values.startDate}
                   onChange={(value) => formik.setFieldValue('startDate', value)}
-                  disabled={isCalenderPreview}
                   slotProps={{
                     textField: {
                       fullWidth: true,
@@ -442,7 +379,6 @@ export const HrEventsAndHolidaysForm = ({
                   label="End Date *"
                   value={formik.values.endDate}
                   onChange={(value) => formik.setFieldValue('endDate', value)}
-                  disabled={isCalenderPreview}
                   slotProps={{
                     textField: {
                       fullWidth: true,
@@ -464,7 +400,6 @@ export const HrEventsAndHolidaysForm = ({
                   fullWidth
                   rows={3}
                   multiline
-                  disabled={isCalenderPreview}
                   onChange={formik.handleChange}
                   helperText={formik.touched.reason && formik.errors.reason}
                   error={formik.touched.reason && Boolean(formik.errors.reason)}
@@ -473,10 +408,8 @@ export const HrEventsAndHolidaysForm = ({
             </Grid>
             <Grid size={12}>
               <FormControlLabel
-                disabled={isCalenderPreview}
                 control={
                   <Switch
-                    disabled={isCalenderPreview}
                     checked={formik.values.isHoliday}
                     onChange={(e) => formik.setFieldValue('isHoliday', e.target.checked)}
                     name="isHoliday"
@@ -500,11 +433,10 @@ export const HrEventsAndHolidaysForm = ({
 
         <LoadingButton
           size="small"
-          disabled={isCalenderPreview}
           loading={isUpdatePFLoading || isLoading}
           variant="contained"
           startIcon={<Iconify icon={GlobalIcons.submit} />}
-          onClick={(e: any) => formik.handleSubmit(e)}
+          onClick={() => formik.handleSubmit()}
         >
           Submit
         </LoadingButton>

@@ -3,21 +3,16 @@
 import type { EmployeeICardTemplate } from 'src/redux/hr/employee-icard-template-api';
 import type { AcademicOrganizationSelectOption } from 'src/screens/hr/hooks/useAcademicOrganizationOptions';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Iconify } from 'src/components/iconify';
-import { useRef, useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomizableTable from 'src/components/customizabaleTable';
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { CustomStepperWithFormik } from 'src/components/custom-stepper';
 import { useCardPhotoEdits } from 'src/components/identity-card-designer/photo-editor/use-card-photo-edits';
-import {
-  validateIdentityCardLayout,
-  getIdentityCardSheetLayout,
-} from 'src/components/identity-card-designer';
 import {
   Box,
   Grid,
@@ -30,36 +25,22 @@ import {
   Typography,
   FormControlLabel,
 } from '@mui/material';
-import {
-  useUploadEmployeeICardAssetMutation,
-  useDownloadEmployeeICardsPdfMutation,
-  useCreateEmployeeICardTemplateMutation,
-  useUpdateEmployeeICardTemplateMutation,
-} from 'src/redux/hr/employee-icard-template-api';
 
-import { employeeCardFields } from './employee-card-values';
-import { extractDominantColor } from './employee-card-logo-color';
+import { buildTemplateState } from './employee-builder-state';
 import { ReadinessBar } from './components/employee-card-readiness';
 import { useEmployeeCardLogo } from './hooks/use-employee-card-logo';
+import { useEmployeeCardActions } from './hooks/use-employee-card-actions';
 import { EmployeePrintSummary } from './components/employee-print-summary';
 import { useEmployeeCardSelection } from './hooks/use-employee-card-selection';
 import { EmployeePreviewWorkspace } from './components/employee-preview-workspace';
 import {
+  canNavigateEmployeeICardStep,
+  markEmployeeICardStepCompleted,
+} from './i-card-builder-utils';
+import {
   EmployeeCardTemplateStep,
   EmployeeCardDesignerStep,
 } from './components/employee-design-steps';
-import {
-  buildTemplateState,
-  getEmployeeCardDesignPayload,
-  getEmployeeCardDraftSignature,
-} from './employee-builder-state';
-import {
-  isPdfBlob,
-  canNavigateEmployeeICardStep,
-  updateICardBuilderPaletteColor,
-  markEmployeeICardStepCompleted,
-  hasPersistedEmployeeICardTemplate,
-} from './i-card-builder-utils';
 
 import type { BuilderState } from './employee-builder-state';
 import type { EmployeeICardRow } from './i-card-staff-columns';
@@ -86,17 +67,9 @@ export const EmployeeICardBuilder = ({
   const [state, setState] = useState<BuilderState>(() =>
     buildTemplateState(template, academicYearName)
   );
-  const [savedTemplateId, setSavedTemplateId] = useState<string | null>(template?.id ?? null);
-  const isUpdateMode = hasPersistedEmployeeICardTemplate(template?.id, savedTemplateId);
   const [completedSteps, setCompletedSteps] = useState<number[]>(() =>
     template?.id ? steps.map((_, index) => index) : []
   );
-  const [isSaving, setIsSaving] = useState(false);
-  const [attempted, setAttempted] = useState(false);
-  const [exportPending, setExportPending] = useState(false);
-  const [uploadPending, setUploadPending] = useState(false);
-  const [baseline, setBaseline] = useState(() => getEmployeeCardDraftSignature(state));
-  const savingRef = useRef(false);
   const { photoEdits, onPhotoEdit } = useCardPhotoEdits(
     JSON.stringify({
       draftAcademicYearId,
@@ -107,22 +80,32 @@ export const EmployeeICardBuilder = ({
     state.selectedEmployeeIds,
     (message) => shikshaMitraToast.error({ message })
   );
+  const {
+    isUpdateMode,
+    attempted,
+    setAttempted,
+    designErrors,
+    dirty,
+    blockNavigation,
+    editingDisabled,
+    handleLogoUpload,
+    handleSave,
+    handleExport,
+  } = useEmployeeCardActions({
+    state,
+    setState,
+    templateId: template?.id,
+    academicYearId,
+    scopeChanged,
+    photoEdits,
+    handleClose,
+  });
   const router = useRouter();
-  const navigation = useUnsavedNavigation(
-    photoEdits.length > 0 || getEmployeeCardDraftSignature(state) !== baseline,
-    {
-      push: router.push,
-      blockNavigation: isSaving || exportPending || uploadPending,
-    }
-  );
+  const navigation = useUnsavedNavigation(dirty, {
+    push: router.push,
+    blockNavigation,
+  });
   const logo = useEmployeeCardLogo(state);
-  const designErrors = [
-    ...validateIdentityCardLayout(state.layout, employeeCardFields),
-    ...getIdentityCardSheetLayout(state.layout, state.printSettings).errors,
-    ...(!state.backSideEnabled && state.printSettings.sideMode === 'back'
-      ? ['Enable the back side or choose front output before saving.']
-      : []),
-  ];
   const {
     employeePage,
     setEmployeePage,
@@ -144,21 +127,6 @@ export const EmployeeICardBuilder = ({
     filteredEmployees,
     employeeColumns,
   } = useEmployeeCardSelection(state, setState, logo.url);
-  const [createTemplate] = useCreateEmployeeICardTemplateMutation();
-  const [updateTemplate] = useUpdateEmployeeICardTemplateMutation();
-  const [uploadAsset] = useUploadEmployeeICardAssetMutation();
-  const [downloadPdf, { isLoading: isExporting }] = useDownloadEmployeeICardsPdfMutation();
-  const editingDisabled = isSaving || isExporting || exportPending || uploadPending || scopeChanged;
-
-  useEffect(
-    () => () => {
-      if (state.logoPreview.startsWith('blob:')) {
-        URL.revokeObjectURL(state.logoPreview);
-      }
-    },
-    [state.logoPreview]
-  );
-
   const patchState = (patch: Partial<BuilderState>) => setState((prev) => ({ ...prev, ...patch }));
 
   const markCurrentStepCompleted = () =>
@@ -166,163 +134,6 @@ export const EmployeeICardBuilder = ({
 
   const canNavigateToStep = (step: number) =>
     !scopeChanged && canNavigateEmployeeICardStep(step, activeStep, completedSteps, isUpdateMode);
-
-  const handleLogoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const input = event.target;
-    const file = input.files?.[0];
-    if (!file) return;
-
-    const preview = URL.createObjectURL(file);
-    setUploadPending(true);
-    try {
-      const [result, dominantColor] = await Promise.all([
-        uploadAsset(file).unwrap(),
-        extractDominantColor(file),
-      ]);
-      setState((previous) => {
-        const updated = dominantColor
-          ? updateICardBuilderPaletteColor(previous, 'themeColor', dominantColor)
-          : previous;
-
-        return {
-          ...updated,
-          logoBlobName: result.blobName,
-          logoMode: 1,
-          logoPreview: preview,
-        };
-      });
-      shikshaMitraToast.success({ message: 'School logo uploaded' });
-    } catch {
-      URL.revokeObjectURL(preview);
-      shikshaMitraToast.error({ message: 'Could not upload logo' });
-    } finally {
-      input.value = '';
-      setUploadPending(false);
-    }
-  };
-
-  const handleSave = async () => {
-    if (scopeChanged) {
-      shikshaMitraToast.error({
-        message: 'Restore the original academic year before saving this draft.',
-      });
-      return null;
-    }
-    if (savingRef.current) return null;
-    savingRef.current = true;
-    setAttempted(true);
-    try {
-      setIsSaving(true);
-      if (!academicYearId) {
-        shikshaMitraToast.error({ message: 'Academic year is required' });
-        return null;
-      }
-      if (!state.name.trim()) {
-        shikshaMitraToast.error({ message: 'Template name is required' });
-        return null;
-      }
-
-      if (designErrors.length) {
-        shikshaMitraToast.error({ message: designErrors[0] });
-        return null;
-      }
-      const body = {
-        academicYearId,
-        mediumStageId: state.organization === 'all' ? null : state.organization,
-        name: state.name.trim(),
-        backgroundImageBlobName: null,
-        logoBlobName: state.logoBlobName,
-        logoMode: state.logoMode,
-        schoolName: state.schoolName.trim(),
-        schoolAddress: state.schoolAddress.trim(),
-        qrCodeEnabled: state.qrCodeEnabled,
-        barcodeEnabled: state.barcodeEnabled,
-        backSideEnabled: state.backSideEnabled,
-        ...getEmployeeCardDesignPayload(state),
-        isActive: state.isActive,
-      };
-
-      if (savedTemplateId) {
-        await updateTemplate({ id: savedTemplateId, body }).unwrap();
-        setBaseline(getEmployeeCardDraftSignature(state));
-        shikshaMitraToast.success({ message: 'Staff I-card template updated' });
-        return savedTemplateId;
-      }
-
-      const created = await createTemplate(body).unwrap();
-      setBaseline(getEmployeeCardDraftSignature(state));
-      setSavedTemplateId(created.id);
-      shikshaMitraToast.success({ message: 'Staff I-card template created' });
-      return created.id;
-    } catch (error: unknown) {
-      const problem = parseApiProblemDetail(error);
-      shikshaMitraToast.error({
-        message:
-          problem.errorCode === 'ShikshaMitra:IdentityCard:InvalidConfiguration'
-            ? problem.detail
-            : 'Could not save Staff I-card template',
-      });
-      return null;
-    } finally {
-      savingRef.current = false;
-      setIsSaving(false);
-    }
-  };
-
-  const handleExport = async () => {
-    if (exportPending || isSaving) return;
-    if (state.selectedEmployeeIds.length === 0) {
-      shikshaMitraToast.error({ message: 'Select at least one staff' });
-      return;
-    }
-
-    setExportPending(true);
-    try {
-      const templateId = await handleSave();
-      if (!templateId) return;
-
-      const blob: Blob = await downloadPdf({
-        templateId,
-        body: {
-          employeeIds: state.selectedEmployeeIds,
-          ...(photoEdits.length ? { photoEdits } : {}),
-          cardsPerPage: getIdentityCardSheetLayout(state.layout, state.printSettings)
-            .effectiveCardsPerPage,
-          excludeIncompleteEmployees: state.excludeIncompleteEmployees,
-        },
-      }).unwrap();
-      if (!(await isPdfBlob(blob))) {
-        shikshaMitraToast.error({ message: 'Could not export Staff I-card PDF' });
-        return;
-      }
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `Employee-I-Cards-${new Date().toISOString().slice(0, 10)}.pdf`;
-      link.click();
-      window.URL.revokeObjectURL(url);
-      shikshaMitraToast.success({ message: 'Staff I-card PDF downloaded' });
-      handleClose();
-    } catch (error: unknown) {
-      const problem = parseApiProblemDetail(error);
-      const { detail } = problem;
-      if (problem.errorCode === 'ShikshaMitra:IdentityCard:InvalidConfiguration') {
-        shikshaMitraToast.error({ message: detail });
-      } else if (
-        detail.toLowerCase().includes('required') &&
-        detail.toLowerCase().includes('employee')
-      ) {
-        shikshaMitraToast.error({
-          message:
-            'No eligible staff after filtering. Uncheck "Exclude" or choose staff with complete data.',
-        });
-      } else {
-        shikshaMitraToast.error({ message: 'Could not export Staff I-card PDF' });
-      }
-    } finally {
-      setExportPending(false);
-    }
-  };
 
   return (
     <Box sx={{ height: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
@@ -372,7 +183,7 @@ export const EmployeeICardBuilder = ({
           completedSteps={completedSteps}
           isStepClickable={canNavigateToStep}
           onStepClick={(step) => {
-            if (isSaving || isExporting || exportPending || uploadPending || scopeChanged) return;
+            if (editingDisabled) return;
             if (step !== activeStep && canNavigateToStep(step)) {
               setActiveStep(step);
             }
@@ -416,22 +227,22 @@ export const EmployeeICardBuilder = ({
             }
           }}
           showSaveButton
-          disableSubmit={isSaving || isExporting || exportPending || uploadPending || scopeChanged}
+          disableSubmit={editingDisabled}
           nextButtonLabel="Next"
           finalButtonLabel="Save & Close"
           saveButtonProps={{
-            disabled: isSaving || isExporting || exportPending || uploadPending || scopeChanged,
+            disabled: editingDisabled,
           }}
           backButtonProps={{
-            disabled: isSaving || isExporting || exportPending || uploadPending || scopeChanged,
+            disabled: editingDisabled,
           }}
           saveAndNextButtonProps={{
-            disabled: isSaving || isExporting || exportPending || uploadPending || scopeChanged,
+            disabled: editingDisabled,
           }}
           renderItem={({ activeStep: currentStep }) => (
             <Box
               component="fieldset"
-              disabled={isSaving || isExporting || exportPending || uploadPending || scopeChanged}
+              disabled={editingDisabled}
               sx={{
                 p: 2,
                 m: 0,
@@ -618,13 +429,7 @@ export const EmployeeICardBuilder = ({
                       <Button
                         size="small"
                         variant="contained"
-                        disabled={
-                          isSaving ||
-                          isExporting ||
-                          exportPending ||
-                          uploadPending ||
-                          state.selectedEmployeeIds.length === 0
-                        }
+                        disabled={editingDisabled || state.selectedEmployeeIds.length === 0}
                         onClick={handleExport}
                         startIcon={<Iconify icon="solar:file-download-bold" />}
                         sx={{ alignSelf: 'flex-start' }}

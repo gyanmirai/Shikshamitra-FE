@@ -1,57 +1,51 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
-import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { IData, IColumn } from 'src/components/customizabaleTable/types';
 
-import * as Yup from 'yup';
-import { useFormik } from 'formik';
-import { LoadingButton } from '@mui/lab';
 import { useSelector } from 'react-redux';
 import { useMemo, useState } from 'react';
-import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
-import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import ThreeDotsActions from 'src/components/three-dots-actions';
-import ShakingTextField from 'src/components/shaking-text-field';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { useConfirmWithUndo } from 'src/hooks/useConfirmWithUndo';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
-import { Add, CheckBox, CheckBoxOutlineBlank } from '@mui/icons-material';
-import { DocumentType, DocumentTypeArray } from 'src/enums/documnet-type';
+import { Add } from '@mui/icons-material';
+import { DocumentType } from 'src/enums/documnet-type';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
-import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
-import {
-  Box,
-  Chip,
-  Stack,
-  Button,
-  Checkbox,
-  TextField,
-  Typography,
-  Autocomplete,
-  DialogActions,
-} from '@mui/material';
+import CustomDialog from 'src/components/customDialog';
+import { Box, Button, Typography } from '@mui/material';
 import {
   employeeApi,
   useGetDocumentConfigurationsQuery,
   useDeleteDocumentConfigurationMutation,
-  useCreateDocumentConfigurationMutation,
-  useUpdateDocumentConfigurationMutation,
 } from 'src/redux/hr/employeeApi';
+
+import { DocumentForm, type StaffDocumentSetting } from './document-form';
+
+function isStaffDocumentSetting(row: IData): row is StaffDocumentSetting {
+  return (
+    typeof row.id === 'string' &&
+    typeof row.title === 'string' &&
+    typeof row.documentSize === 'number' &&
+    Array.isArray(row.documentTypes) &&
+    row.documentTypes.every(Number.isInteger)
+  );
+}
 
 const HrSetting = () => {
   const { currentYear } = useSelector((state: RootState) => state.globalState);
 
-  const [editor, setEditor] = useState<{ record?: any } | null>(null);
+  const [editor, setEditor] = useState<{ record?: StaffDocumentSetting } | null>(null);
   const editData = editor?.record;
   const closeEditor = () => setEditor((current) => (current === editor ? null : current));
   const confirm = useBoolean();
-  const [deleteInformation, setDeleteInformation] = useState<any>(null);
+  const [deleteInformation, setDeleteInformation] = useState<StaffDocumentSetting | null>(null);
   const { confirmWithUndo } = useConfirmWithUndo();
   const [query, setQuery] = useState({
     sorting: '',
@@ -94,12 +88,12 @@ const HrSetting = () => {
     currentQueryAndMutation: useDeleteDocumentConfigurationMutation,
   });
 
-  const tableData = useMemo(
+  const tableData = useMemo<StaffDocumentSetting[] | undefined>(
     () =>
-      documents?.items?.map((item: any) => ({
+      documents?.items?.map((item: StaffDocumentSetting) => ({
         ...item,
         documentTypesString: (item?.documentTypes ?? [])
-          .map((ite: any) => DocumentType[ite])
+          .map((format) => DocumentType[format])
           .join(', '),
       })),
     [documents?.items]
@@ -130,24 +124,27 @@ const HrSetting = () => {
         sticky: true,
         stickyPosition: 'right' as const,
         minWidth: 50,
-        render: (value, data) => (
-          <ThreeDotsActions
-            viewLabel={`View ${String(data.title || data.id)}`}
-            editLabel={`Edit ${String(data.title || data.id)}`}
-            deleteLabel={`Delete ${String(data.title || data.id)}`}
-            moreLabel={`More actions for ${String(data.title || data.id)}`}
-            showEditIcon
-            showDeleteIcon
-            showThreeDots={false}
-            handleDeleteClick={() => {
-              setDeleteInformation(data);
-              confirm.onTrue();
-            }}
-            handleEditClick={() => {
-              setEditor({ record: data });
-            }}
-          />
-        ),
+        render: (value, data) => {
+          if (!isStaffDocumentSetting(data)) return null;
+          return (
+            <ThreeDotsActions
+              viewLabel={`View ${String(data.title || data.id)}`}
+              editLabel={`Edit ${String(data.title || data.id)}`}
+              deleteLabel={`Delete ${String(data.title || data.id)}`}
+              moreLabel={`More actions for ${String(data.title || data.id)}`}
+              showEditIcon
+              showDeleteIcon
+              showThreeDots={false}
+              handleDeleteClick={() => {
+                setDeleteInformation(data);
+                confirm.onTrue();
+              }}
+              handleEditClick={() => {
+                setEditor({ record: data });
+              }}
+            />
+          );
+        },
       },
     ],
     [confirm]
@@ -166,12 +163,13 @@ const HrSetting = () => {
           </>
         }
         action={
-          <LoadingButton
+          <Button
             loading={isDeleteLoading}
             variant="contained"
             size="small"
             color="error"
             onClick={async () => {
+              if (!deleteInformation) return;
               confirmWithUndo({
                 item: deleteInformation,
                 onOptimisticRemove: (dispatchFn, setDeleteIndex) =>
@@ -179,9 +177,9 @@ const HrSetting = () => {
                     employeeApi.util.updateQueryData(
                       'getDocumentConfigurations',
                       queryParams,
-                      (draft: any) => {
+                      (draft) => {
                         const index = draft.items?.findIndex(
-                          (b: any) => b.id === deleteInformation?.id
+                          (b: StaffDocumentSetting) => b.id === deleteInformation?.id
                         );
                         setDeleteIndex(index);
                         if (index !== -1) {
@@ -195,19 +193,19 @@ const HrSetting = () => {
                     employeeApi.util.updateQueryData(
                       'getDocumentConfigurations',
                       queryParams,
-                      (draft: any) => {
+                      (draft) => {
                         if (!draft.items) return;
                         draft.items.splice(index, 0, deleteInformation);
                       }
                     )
                   ),
-                onCommit: () => deleteDocumentConfiguration(deleteInformation?.id || ''),
+                onCommit: () => deleteDocumentConfiguration(deleteInformation.id),
               });
               confirm.onFalse();
             }}
           >
             Yes
-          </LoadingButton>
+          </Button>
         }
       />
       <CustomBreadcrumbs
@@ -265,7 +263,7 @@ const HrSetting = () => {
         }
         wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
         tableContainerProps={{ sx: { height: 1 } }}
-        isLoading={isLoading || isFetching || isFetching}
+        isLoading={isLoading || isFetching}
         columns={columns}
         data={tableData || []}
         {...operationalTableProps}
@@ -298,223 +296,3 @@ const HrSetting = () => {
 };
 
 export default HrSetting;
-
-const documentSizeMessage = 'Enter a whole number from 1 to 20 MB';
-
-const DocumentForm = ({
-  handleClose,
-  editData,
-}: {
-  handleClose?: () => void;
-  editData?: any;
-}) => {
-  const { currentYear } = useSelector((state: RootState) => state.globalState);
-  const [createDocumentConfiguration, { isLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useCreateDocumentConfigurationMutation,
-  });
-  const [updateDocumentConfiguration, { isLoading: isUpdateLoading }] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useUpdateDocumentConfigurationMutation,
-  });
-
-  const { values, setFieldValue, handleSubmit, errors, touched, handleChange, handleBlur } = useFormik<{
-    title: string;
-    documentType: { label: string; value: number }[];
-    documentSize: number;
-  }>({
-    initialValues: {
-      title: editData?.title || '',
-      documentType:
-        editData?.documentTypes?.map((item: any) => ({ label: DocumentType[item], value: item })) ||
-        [],
-      documentSize: editData?.documentSize || 5,
-    },
-    validateOnChange: true,
-    validateOnBlur: true,
-    validationSchema: Yup.object().shape({
-      title: Yup.string()
-        .trim()
-        .required('Document name is required')
-        .matches(/^[A-Za-z ]+$/, 'Use only letters A to Z and spaces'),
-      documentType: Yup.array()
-        .min(1, 'Select at least one accepted format')
-        .required('Select at least one accepted format'),
-      documentSize: Yup.number()
-        .typeError(documentSizeMessage)
-        .required('Document size is required')
-        .min(1, documentSizeMessage)
-        .max(20, documentSizeMessage)
-        .integer(documentSizeMessage),
-    }),
-    onSubmit: async (formikValues) => {
-      const body = {
-        title: formikValues.title.trim(),
-        documentTypes: formikValues.documentType.map((item) => item.value),
-        documentSize: formikValues.documentSize,
-      };
-      try {
-        if (editData) {
-          await updateDocumentConfiguration({ id: editData.id, body }).unwrap();
-        } else {
-          await createDocumentConfiguration({ academicYearId: currentYear?.id, body }).unwrap();
-        }
-      } catch {
-        return;
-      }
-      shikshaMitraToast.success({
-        message: editData ? 'Document updated successfully' : 'Document added successfully',
-      });
-      handleClose?.();
-    },
-  });
-
-  return (
-    <>
-      <DialogScrollContent>
-        <Stack spacing={3}>
-          <ShakingTextField error={touched.title && Boolean(errors.title)}>
-            <TextField
-              fullWidth
-              size="small"
-              label="Document Name *"
-              name="title"
-              value={values.title}
-              onChange={handleChange}
-              onBlur={handleBlur}
-              error={touched.title && Boolean(errors.title)}
-              helperText={touched.title && errors.title}
-            />
-          </ShakingTextField>
-
-          <ShakingTextField error={touched.documentSize && Boolean(errors.documentSize)}>
-            <TextField
-              label="Document Size (MB) *"
-              value={values.documentSize}
-              size="small"
-              type="number"
-              name="documentSize"
-              fullWidth
-              inputProps={{ min: 1, max: 20 }}
-              onChange={handleChange}
-              onBlur={handleBlur}
-              helperText={touched.documentSize && errors.documentSize}
-              error={touched.documentSize && Boolean(errors.documentSize)}
-            />
-          </ShakingTextField>
-
-          <ShakingTextField error={touched.documentType && Boolean(errors.documentType)}>
-            <Autocomplete
-              multiple
-              options={DocumentTypeArray}
-              disableCloseOnSelect
-              getOptionLabel={(option) => option.label}
-              value={values.documentType}
-              onChange={(event, newValue) => setFieldValue('documentType', newValue || [])}
-              isOptionEqualToValue={(option, value) => option.value === value.value}
-              renderOption={(props, option, { selected }) => (
-                <li {...props}>
-                  <Checkbox
-                    icon={<CheckBoxOutlineBlank />}
-                    checkedIcon={<CheckBox />}
-                    style={{ marginRight: 8 }}
-                    checked={selected}
-                  />
-                  {option.label}
-                </li>
-              )}
-              renderTags={(value, getTagProps) =>
-                value.map((option, index) => (
-                  <Chip
-                    label={option.label}
-                    {...getTagProps({ index })}
-                    key={index}
-                    variant="soft"
-                    size="small"
-                  />
-                ))
-              }
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  label="Accepted Format *"
-                  value={`${values.documentType?.length || 0} Document Selected`}
-                  size="small"
-                  error={touched.documentType && Boolean(errors.documentType)}
-                  helperText={(touched.documentType && errors.documentType) as string}
-                />
-              )}
-            />
-            {/* <CustomSelect
-              options={DocumentTypeArray}
-              value={values.documentType}
-              multiple
-              label="Select Document Format *"
-              onChange={(value) => setFieldValue('documentType', value)}
-              formControlProps={{ fullWidth: true, sx: { maxWidth: 'unset' } }}
-              error={touched.documentType && Boolean(errors.documentType)}
-              // @ts-ignore
-              helperText={(touched.documentType && errors.documentType) || ''}
-            /> */}
-          </ShakingTextField>
-        </Stack>
-      </DialogScrollContent>
-
-      <DialogActions sx={{ p: 2 }}>
-        <Button
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          variant="outlined"
-          onClick={handleClose}
-          size="small"
-        >
-          Cancel
-        </Button>
-        <LoadingButton
-          startIcon={
-            <Iconify
-              icon={editData ? GlobalIcons.edit : GlobalIcons.submit}
-              width={editData ? 16 : 20}
-              height={editData ? 16 : 20}
-            />
-          }
-          loading={isLoading || isUpdateLoading}
-          variant="contained"
-          onClick={(e: any) => handleSubmit(e)}
-          size="small"
-        >
-          {editData ? 'Update' : 'Submit'}
-        </LoadingButton>
-      </DialogActions>
-    </>
-  );
-};
-export const MultiDropdownListPopover = ({ data, count }: { data: any[]; count: number }) => (
-  <CustomTooltip
-    title={
-      <Box
-        sx={{
-          p: 1,
-          maxWidth: 180,
-          borderRadius: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 1,
-        }}
-      >
-        {data.map((teacher) => (
-          <Chip
-            key={teacher.value}
-            variant="soft"
-            label={teacher.label}
-            sx={{ mb: 1 }}
-            size="small"
-          />
-        ))}
-      </Box>
-    }
-    placement="bottom-start"
-    arrow
-  >
-    <Chip label={`+${count}`} sx={{ ml: 0.5, cursor: 'pointer' }} size="small" variant="soft" />
-  </CustomTooltip>
-);

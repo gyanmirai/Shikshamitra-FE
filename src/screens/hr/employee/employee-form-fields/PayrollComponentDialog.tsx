@@ -1,3 +1,6 @@
+import type { ConfigType } from 'dayjs';
+import type { PayrollComponentOption } from 'src/redux/hr/payroll-component-options';
+
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
 import { GlobalIcons } from 'src/utils/icons';
@@ -22,13 +25,29 @@ import {
   CircularProgress,
 } from '@mui/material';
 
+export type StaffSalaryComponent = Partial<PayrollComponentOption> & {
+  _id?: string;
+  componentId?: string;
+  name?: string;
+  amount?: number | string | null;
+  percentage?: number | null;
+  applicableMonth?: ConfigType;
+  isTemp?: boolean;
+  usesMasterValue?: boolean;
+  semanticType?: string;
+};
+
+type ComponentChoice = StaffSalaryComponent & { __selectAll?: boolean };
+
+const getId = (item: StaffSalaryComponent) => item._id ?? item.componentId ?? item.id;
+
 type Props = {
   open: boolean;
   onClose: () => void;
-  onAdd: (selected: any) => void;
+  onAdd: (selected: StaffSalaryComponent[]) => void;
   type: 'earning' | 'deduction';
   employeeId?: string;
-  values?: any[];
+  values?: StaffSalaryComponent[];
 };
 
 export default function PayrollComponentDialog({
@@ -46,20 +65,16 @@ export default function PayrollComponentDialog({
     params: {},
   });
 
-  const options: any[] = components?.items || [];
-
-  const autocompleteOptions =
-    isLoading || options.length === 0 ? [] : [{ __selectAll: true } as any, ...options];
-
-  const getId = (item: any): string | undefined => item?._id ?? item?.componentId ?? item?.id;
-
-  const resolvedInitialValues = (componentValues || [])
-    .map((cv: any) => options.find((opt: any) => getId(opt) === getId(cv)) ?? null)
-    .filter(Boolean);
+  const options: StaffSalaryComponent[] = components?.items ?? [];
+  const autocompleteOptions: ComponentChoice[] =
+    isLoading || !options.length ? [] : [{ __selectAll: true }, ...options];
+  const optionsById = new Map(options.map((item) => [getId(item), item]));
+  const selectedOptions = (items: StaffSalaryComponent[]) =>
+    items.map((item) => optionsById.get(getId(item))).filter((item) => item !== undefined);
 
   const formik = useFormik({
     initialValues: {
-      selectedComponents: resolvedInitialValues,
+      selectedComponents: selectedOptions(componentValues ?? []),
     },
     enableReinitialize: true,
     validationSchema: Yup.object({
@@ -72,9 +87,7 @@ export default function PayrollComponentDialog({
     },
   });
 
-  const syncedValue = formik.values.selectedComponents
-    .map((cv: any) => options.find((opt: any) => getId(opt) === getId(cv)) ?? null)
-    .filter(Boolean);
+  const syncedValue = selectedOptions(formik.values.selectedComponents);
 
   const handleClose = () => {
     formik.resetForm();
@@ -134,13 +147,13 @@ export default function PayrollComponentDialog({
           }
           size="small"
           options={autocompleteOptions}
-          getOptionLabel={(option: any) =>
-            (option as any).__selectAll
+          getOptionLabel={(option) =>
+            option.__selectAll
               ? 'Select all components'
               : option?.earningComponentName || option?.deductionComponentName || ''
           }
-          isOptionEqualToValue={(option: any, value: any) =>
-            !(option as any).__selectAll && getId(option) === getId(value)
+          isOptionEqualToValue={(option, value) =>
+            !option.__selectAll && getId(option) === getId(value)
           }
           disableCloseOnSelect
           slotProps={{
@@ -150,7 +163,7 @@ export default function PayrollComponentDialog({
             },
           }}
           renderOption={(props, option, { selected }) => {
-            if ((option as any).__selectAll) {
+            if (option.__selectAll) {
               const allSelected = syncedValue.length === options.length;
               const { key, ...optionProps } = props;
               return (
@@ -168,7 +181,7 @@ export default function PayrollComponentDialog({
                 </li>
               );
             }
-            const { key, ...restProps } = props as any;
+            const { key, ...restProps } = props;
             return (
               <li key={key} {...restProps}>
                 <Checkbox

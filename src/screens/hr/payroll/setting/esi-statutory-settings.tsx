@@ -9,7 +9,6 @@ import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import SubmitButton from 'src/components/submit-button';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
@@ -19,7 +18,6 @@ import { useGetEsiConfigurationQuery } from 'src/redux/hr/esi-configuration-api'
 import {
   Box,
   Grid,
-  Chip,
   Stack,
   Alert,
   Radio,
@@ -30,6 +28,7 @@ import {
   Typography,
 } from '@mui/material';
 
+import { EsiSettingsFooter } from './esi-settings-footer';
 import EsiOverrideDialog from './esi-override-dialog';
 import { esiRequestError } from './esi-request-error';
 import { EsiEnrollmentDrawer } from './esi-enrollment-drawer';
@@ -73,21 +72,6 @@ const settingsStatusSx = {
   alignItems: 'center',
   '& .MuiAlert-icon': { color: 'text.secondary' },
   '& .MuiAlert-action': { alignSelf: 'center', pt: 0, color: 'text.primary' },
-};
-
-const settingsFooterSx = {
-  flexShrink: 0,
-  display: 'flex',
-  justifyContent: 'flex-end',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  gap: 1,
-  borderTop: 1,
-  borderColor: 'divider',
-  bgcolor: 'background.paper',
-  px: { xs: 1.5, sm: 2 },
-  pt: 1,
-  pb: 'max(8px, env(safe-area-inset-bottom, 0px))',
 };
 
 export default function EsiStatutorySettings() {
@@ -140,21 +124,7 @@ export default function EsiStatutorySettings() {
           <Skeleton key={key} height={44} />
         ))}
       </Stack>
-      <Box component="footer" sx={settingsFooterSx}>
-        <Button
-          size="small"
-          variant="outlined"
-          startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
-          disabled
-        >
-          Cancel
-        </Button>
-        <SubmitButton
-          buttonText="Save"
-          disabled
-          startIcon={<Iconify icon={GlobalIcons.submit} width={18} />}
-        />
-      </Box>
+      <EsiSettingsFooter busy={false} dirty={false} />
     </Box>
   );
 }
@@ -498,36 +468,7 @@ function ConfigurationForm({ settings }: { settings: EsiConfigurationSettings })
             </Stack>
           </FormBusyRegion>
         </Stack>
-        {canEdit && (
-          <Box component="footer" role="group" aria-label="ESIC form actions" sx={settingsFooterSx}>
-            {form.dirty && (
-              <Chip
-                size="small"
-                color="warning"
-                variant="soft"
-                role="status"
-                label="Unsaved changes"
-                sx={{ mr: 'auto' }}
-              />
-            )}
-            <Button
-              type="button"
-              size="small"
-              variant="outlined"
-              startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
-              disabled={busy}
-              onClick={resetSettings}
-            >
-              Cancel
-            </Button>
-            <SubmitButton
-              buttonText="Save"
-              loading={busy}
-              disabled={busy || !form.dirty}
-              startIcon={<Iconify icon={GlobalIcons.submit} width={18} />}
-            />
-          </Box>
-        )}
+        {canEdit && <EsiSettingsFooter busy={busy} dirty={form.dirty} onReset={resetSettings} />}
       </Box>
       <EsiEnrollmentDrawer
         employee={employee}

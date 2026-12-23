@@ -1,4 +1,6 @@
-import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { ReactNode } from 'react';
+import type { Theme } from '@mui/material/styles';
+import type { IData, IColumn } from 'src/components/customizabaleTable/types';
 
 import { useMemo } from 'react';
 import { varAlpha } from 'src/theme/styles';
@@ -13,13 +15,23 @@ import {
 
 import { AttendanceTimeCell } from './attendance-time-cell';
 import { HrSubstitutionAction } from './substitution/HrSubstitutionAction';
-import {
-  AttendanceStatusHeader,
-  AttendanceStatusButtons,
-  type AttendanceStatusRow,
-} from './attendance-status-controls';
+import { AttendanceStatusHeader, AttendanceStatusButtons } from './attendance-status-controls';
 
 import type { ManualAttendanceDay } from './use-manual-attendance-day';
+
+type DayRow = ManualAttendanceDay['employeeData'][number];
+
+function attendanceCell<T>(render: (value: T, row: DayRow) => ReactNode) {
+  return (value: T, row: IData) => (isDayRow(row) ? render(value, row) : null);
+}
+
+function isDayRow(row: IData): row is DayRow {
+  return (
+    typeof row.id === 'string' &&
+    typeof row.status === 'string' &&
+    typeof row.employeeId === 'string'
+  );
+}
 
 export function useManualAttendanceColumns({
   employeeData,
@@ -56,13 +68,11 @@ export function useManualAttendanceColumns({
         minWidth: '12vw',
         align: 'left',
         sticky: true,
-        render(value: any, row: any) {
-          return (
+        render: attendanceCell((value: string, row) => (
             <Box display="flex" alignItems="center" gap={1}>
               {value} ({row.employeeCode})
             </Box>
-          );
-        },
+          )),
       },
       {
         id: 'attendanceDate',
@@ -80,7 +90,7 @@ export function useManualAttendanceColumns({
             minWidth: '140px',
             isSort: false,
             isFilter: false,
-            render: (value: string, row: AttendanceStatusRow) => (
+            render: attendanceCell((value: string, row) => (
               <AttendanceTimeCell
                 value={value}
                 row={row}
@@ -91,7 +101,7 @@ export function useManualAttendanceColumns({
                 statusReadOnly={statusReadOnly}
                 updateRow={updateRow}
               />
-            ),
+            )),
           }))
         : []),
 
@@ -106,7 +116,7 @@ export function useManualAttendanceColumns({
             textAlign: 'left',
           },
         },
-        render: (val: any, row: any) =>
+        render: attendanceCell((val: string, row) =>
           row.status === STATUS.Absent || row.hasSavedAttendance ? (
             <TextField
               size="small"
@@ -138,14 +148,15 @@ export function useManualAttendanceColumns({
                   ? row.approvedLeaveLabel || 'On Leave'
                   : 'Mark attendance first'}
             </Box>
-          ),
+          )
+        ),
       },
       {
         id: 'errors',
         label: 'Errors',
         align: 'left',
         minWidth: '3vw',
-        render(value: string[] | undefined, row: { id: string }) {
+        render: attendanceCell((value: string[] | undefined, row) => {
           const timeIssue = timeIssuesByStaff.get(row.id);
           const savedErrors = value?.length ? (
             <CustomTooltip title={value.join(', ')}>
@@ -168,14 +179,14 @@ export function useManualAttendanceColumns({
               {savedErrors}
             </Stack>
           );
-        },
+        }),
       },
       {
         id: 'warnings',
         label: 'Warnings',
         align: 'left',
         minWidth: '3vw',
-        render(value: any) {
+        render(value: string[]) {
           return value?.length > 0 ? (
             <CustomTooltip title={value.join(', ')}>
               <Iconify icon="material-symbols:warning-outline" color="warning.main" />
@@ -195,7 +206,7 @@ export function useManualAttendanceColumns({
               align: 'left' as const,
               isSort: false,
               isFilter: false,
-              render: (value: string, row: any) => {
+              render: attendanceCell((value: string, row) => {
                 if (row.isHoliday) {
                   return (
                     <CustomTooltip title={row.holidayReason || holidayReason || 'Holiday'} arrow>
@@ -215,8 +226,8 @@ export function useManualAttendanceColumns({
                   HalfDay: 'info',
                 };
                 return <Label color={colorMap[value] ?? 'default'}>{value || '—'}</Label>;
-              },
-            } as any,
+              }),
+            },
           ]
         : [
             {
@@ -230,14 +241,14 @@ export function useManualAttendanceColumns({
                   isDisabled={isBulkStatusDisabled}
                 />
               ),
-              align: 'left',
+              align: 'left' as const,
               minWidth: '230px',
-              headerAlign: 'left',
+              headerAlign: 'left' as const,
               isSort: false,
               isFilter: false,
-              render: (value: string, row: AttendanceStatusRow) => (
+              render: attendanceCell((value: string, row) => (
                 <AttendanceStatusButtons row={row} value={value} onMark={setRowStatus} />
-              ),
+              )),
             },
           ]),
       ...(allowSubstitution
@@ -250,7 +261,7 @@ export function useManualAttendanceColumns({
               isSort: false,
               isFilter: false,
               excludeFromExport: true,
-              render: (_: unknown, row: Parameters<typeof openSubstitution>[0]) => (
+              render: attendanceCell((_: unknown, row) => (
                 <HrSubstitutionAction
                   employee={row}
                   dirty={isDirty}
@@ -265,7 +276,7 @@ export function useManualAttendanceColumns({
                   }
                   onArrange={openSubstitution}
                 />
-              ),
+              )),
             },
           ]
         : []),
@@ -299,9 +310,9 @@ export function useManualAttendanceColumns({
   );
   return columns;
 }
-export const rowProps = (row: any) => ({
+export const rowProps = (row: DayRow) => ({
   sx: {
-    background: (theme: any) =>
+    background: (theme: Theme) =>
       row.isHoliday
         ? theme.vars.palette.action.hover
         : row.status === STATUS.Present

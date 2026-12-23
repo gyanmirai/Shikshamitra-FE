@@ -12,6 +12,7 @@ import { act, render, screen, waitFor, fireEvent } from '@testing-library/react'
 import EmployeeForm from './employee-form';
 
 const api = vi.hoisted(() => ({
+  compact: false,
   read: {} as Record<string, unknown>,
   basicFailed: false,
   boards: { items: [{ id: 'board', academicYearId: 'year' }] },
@@ -19,6 +20,10 @@ const api = vi.hoisted(() => ({
   save: vi.fn(),
 }));
 
+vi.mock('src/hooks/use-responsive', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('src/hooks/use-responsive')>()),
+  useResponsive: (query: string) => (query === 'down' ? api.compact : !api.compact),
+}));
 vi.mock('src/redux/customQueryAndMutation', () => ({
   default: ({ type, currentQueryAndMutation, options }: any) => {
     if (type === 'mutation') return [api.save];
@@ -61,7 +66,7 @@ vi.mock('src/components/confirm-dialog', () => ({
     ) : null,
 }));
 
-function openStep(name: string, userId: string | null = 'user') {
+function renderEditor(userId: string | null = 'user') {
   const store = configureStore({
     reducer: { globalState: () => ({ currentYear: { id: 'year' } }), confirmPopup },
   });
@@ -73,14 +78,37 @@ function openStep(name: string, userId: string | null = 'user') {
     </Provider>
   );
   const { rerender } = render(editor());
-  fireEvent.click(screen.getByRole('button', { name }));
   return () => rerender(editor());
+}
+
+function openStep(name: string, userId: string | null = 'user') {
+  const refresh = renderEditor(userId);
+  fireEvent.click(screen.getByRole('button', { name }));
+  return refresh;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  api.compact = false;
   api.basicFailed = false;
   api.read = { currentData: { revision: '"read"', fatherDetails: { name: 'Alex' } } };
+});
+
+it('keeps a compact editor on the current step until discard is confirmed', async () => {
+  api.compact = true;
+  renderEditor();
+  const step = () => screen.getByRole('combobox', { name: /Step \d of 8/ });
+  fireEvent.change(step(), { target: { value: '1' } });
+  const father = await screen.findByDisplayValue('Alex');
+  fireEvent.change(father, { target: { value: 'Unsaved' } });
+  await screen.findByRole('button', { name: 'Save' });
+  fireEvent.change(step(), { target: { value: '2' } });
+  expect(screen.getByRole('dialog')).toHaveTextContent(/unsaved changes/i);
+  expect(step()).toHaveValue('1');
+  expect(father).toHaveValue('Unsaved');
+  fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
+  expect(step()).toHaveValue('2');
+  expect(api.save).not.toHaveBeenCalled();
 });
 
 it('requires a discard decision on Back with a family draft', async () => {

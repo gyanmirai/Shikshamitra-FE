@@ -15,12 +15,17 @@ import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 type Props = {
   open: boolean;
   onClose: () => void;
-  onAdd: (values: any) => void;
+  onAdd: (values: {
+    name: string;
+    amount: string | number;
+    applicableMonth: dayjs.Dayjs | null;
+    isTemp: true;
+  }) => void;
   type: 'earning' | 'deduction';
   initialValues?: {
     name: string;
     amount: string;
-    applicableMonth: any;
+    applicableMonth: dayjs.Dayjs | null;
   };
 };
 
@@ -102,7 +107,7 @@ export default function PayrollTempComponentDialog({
             fullWidth
             size="small"
             value={formik.values.amount}
-            onChange={(e: any) => {
+            onChange={(e) => {
               let val = e.target.value;
               val = val.replace(/[₹,\s]/g, '');
               formik.setFieldValue('amount', val !== '' ? Number(val) : '');

@@ -1,41 +1,24 @@
 'use client';
 
-import type { RootState } from 'src/redux/store';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { AttendanceUploadPreview } from 'src/redux/hr/attendanceApi';
 
-import dayjs from 'dayjs';
-import * as Yup from 'yup';
-import { useFormik } from 'formik';
-import { LoadingButton } from '@mui/lab';
 import { useMemo, useState } from 'react';
 import { Label } from 'src/components/label';
-import { GlobalIcons } from 'src/utils/icons';
 import { hrPaths } from 'src/constants/hr-menus';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
-import { useDispatch, useSelector } from 'react-redux';
-import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
-import ShakingTextField from 'src/components/shaking-text-field';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { TimePicker, renderTimeViewClock } from '@mui/x-date-pickers';
-import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
-import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
-import { Box, Card, Stack, Button, TextField, Typography, DialogActions } from '@mui/material';
+import { Box, Card, Button, Typography } from '@mui/material';
 import { AttendanceImportUpload } from 'src/screens/hr/biometricAttendance/attendance-import-upload';
-import {
-  useUpdateAttendanceMutation,
-  useDownloadAttendanceTemplateMutation,
-} from 'src/redux/hr/attendanceApi';
+import { useDownloadAttendanceTemplateMutation } from 'src/redux/hr/attendanceApi';
 
 const BiometricIntegrationScreen = () => {
   const isDownLoadingTemplate = useBoolean();
-  const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
-  const dispatch = useDispatch();
   const [importResults, setImportResults] = useState<AttendanceUploadPreview>();
 
   const [downloadAttendanceTemplate] = useQueryAndMutation({
@@ -43,13 +26,10 @@ const BiometricIntegrationScreen = () => {
     currentQueryAndMutation: useDownloadAttendanceTemplateMutation,
   });
 
-  const open = useBoolean();
-  const [editData, setEditData] = useState<any>(null);
-
   const handleDownloadTemplate = async () => {
     try {
       isDownLoadingTemplate.onTrue();
-      const blob: any = await downloadAttendanceTemplate({}).unwrap();
+      const blob: Blob = await downloadAttendanceTemplate({}).unwrap();
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -58,24 +38,13 @@ const BiometricIntegrationScreen = () => {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
-    } catch (error: any) {
+    } catch (error) {
       console.error('Failed to download attendance template:', error);
       shikshaMitraToast.error({
         message: 'Failed to download template. Please try again.',
       });
     } finally {
       isDownLoadingTemplate.onFalse();
-    }
-  };
-
-  const handleClose = (_e: any, isSubmit?: boolean) => {
-    if (isSubmit || (isChanges && window.confirm('Are you sure you want to leave this page?'))) {
-      open.onFalse();
-      setEditData(null);
-      dispatch(setIsChanges(false));
-    } else if (!isChanges) {
-      open.onFalse();
-      setEditData(null);
     }
   };
 
@@ -164,7 +133,7 @@ const BiometricIntegrationScreen = () => {
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-          <LoadingButton
+          <Button
             loading={isDownLoadingTemplate.value}
             variant="outlined"
             size="small"
@@ -172,7 +141,7 @@ const BiometricIntegrationScreen = () => {
             onClick={handleDownloadTemplate}
           >
             Download sample file
-          </LoadingButton>
+          </Button>
 
           <AttendanceImportUpload
             disabled={isDownLoadingTemplate.value}
@@ -211,7 +180,11 @@ const BiometricIntegrationScreen = () => {
       )}
 
       <CustomizableTable
-        noDataText={importResults ? 'No attendance rows found.' : 'Upload an attendance file to preview records.'}
+        noDataText={
+          importResults
+            ? 'No attendance rows found.'
+            : 'Upload an attendance file to preview records.'
+        }
         wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
         tableContainerProps={{ sx: { height: 1 } }}
         tableId="biometric-integration-table"
@@ -219,174 +192,8 @@ const BiometricIntegrationScreen = () => {
         columns={columns}
         data={importResults?.rows || []}
       />
-
-      <CustomDialog
-        title={
-          <Box display="flex" flexDirection="row" gap={1} alignItems="center">
-            <Typography variant="h5">Update Attendance</Typography>
-            <CustomTooltip
-              arrow
-              placement="right"
-              title="Edit and update a staff member’s in-time and out-time for the selected date."
-            >
-              <Iconify icon="lucide:info" sx={{ cursor: 'pointer' }} color="info.main" />
-            </CustomTooltip>
-          </Box>
-        }
-        open={open.value}
-        handleClose={(e) => handleClose(e, false)}
-      >
-        <BiometricForm handleClose={handleClose} editData={editData} />
-      </CustomDialog>
     </Box>
   );
 };
 
 export default BiometricIntegrationScreen;
-
-const BiometricForm = ({
-  handleClose,
-  editData,
-}: {
-  handleClose: (e: any, isSubmit: boolean) => void;
-  editData: any;
-}) => {
-  const [updateAttendanceEmployee] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useUpdateAttendanceMutation,
-  });
-
-  const formik = useFormik({
-    initialValues: {
-      name: editData ? editData.employeeName : '',
-      inTime: editData ? dayjs(editData.timeIn, 'hh:mm A') : null,
-      outTime: editData ? dayjs(editData.timeOut, 'hh:mm A') : null,
-    },
-    validationSchema: Yup.object({
-      name: Yup.string().required('Name is required'),
-      inTime: Yup.mixed().required('In time is required'),
-      outTime: Yup.mixed().required('Out time is required'),
-    }),
-    onSubmit: async (values) => {
-      try {
-        const payload = {
-          employeeId: editData?.employeeId,
-          date: editData?.date,
-          inTime: values.inTime?.format('hh:mm A'),
-          outTime: values.outTime?.format('hh:mm A'),
-        };
-
-        await updateAttendanceEmployee(payload).unwrap();
-
-        shikshaMitraToast.success({
-          message: `Attendance for ${editData?.employeeName} has been updated successfully`,
-        });
-
-        handleClose(null, true);
-      } catch (error: any) {
-        console.error('Attendance submit failed:', error);
-        shikshaMitraToast.error({
-          message: `Failed to update attendance: ${error?.data?.error?.message || 'Unknown error'}`,
-        });
-      }
-    },
-  });
-
-  return (
-    <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
-      <Box sx={{ p: 2 }}>
-        <Stack spacing={3}>
-          <ShakingTextField error={formik.touched.name && Boolean(formik.errors.name)}>
-            <TextField
-              fullWidth
-              name="name"
-              label="Name"
-              value={formik.values.name}
-              onChange={formik.handleChange}
-              error={formik.touched.name && Boolean(formik.errors.name)}
-              helperText={(formik.touched.name && formik.errors.name) as string}
-              size="small"
-              disabled
-            />
-          </ShakingTextField>
-          <ShakingTextField error={formik.touched.inTime && Boolean(formik.errors.inTime)}>
-            <TimePicker
-              label="In Time *"
-              value={formik.values.inTime}
-              format="hh:mm"
-              viewRenderers={{
-                hours: renderTimeViewClock,
-                minutes: renderTimeViewClock,
-                seconds: renderTimeViewClock,
-              }}
-              onChange={(date) => formik.setFieldValue('inTime', date)}
-              slotProps={{
-                textField: {
-                  size: 'small',
-                  fullWidth: true,
-                  name: 'inTime',
-                  helperText:
-                    formik.touched.inTime && formik.errors.inTime
-                      ? String(formik.errors.inTime)
-                      : undefined,
-                  error: !!formik.errors.inTime && formik.touched.inTime,
-                },
-              }}
-            />
-          </ShakingTextField>
-
-          <ShakingTextField error={formik.touched.outTime && Boolean(formik.errors.outTime)}>
-            <TimePicker
-              label="Out Time *"
-              value={formik.values.outTime}
-              format="hh:mm"
-              viewRenderers={{
-                hours: renderTimeViewClock,
-                minutes: renderTimeViewClock,
-                seconds: renderTimeViewClock,
-              }}
-              onChange={(date) => formik.setFieldValue('outTime', date)}
-              slotProps={{
-                textField: {
-                  size: 'small',
-                  fullWidth: true,
-                  name: 'outTime',
-                  helperText:
-                    formik.touched.outTime && formik.errors.outTime
-                      ? String(formik.errors.outTime)
-                      : undefined,
-                  error: !!formik.errors.outTime && formik.touched.outTime,
-                },
-              }}
-            />
-          </ShakingTextField>
-        </Stack>
-      </Box>
-      <DialogActions>
-        <Button
-          onClick={() => handleClose(null, false)}
-          variant="outlined"
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          size="small"
-        >
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          variant="contained"
-          onClick={(e: any) => formik.handleSubmit(e)}
-          startIcon={
-            <Iconify
-              icon={editData ? GlobalIcons.edit : GlobalIcons.submit}
-              width={editData ? 16 : 20}
-              height={editData ? 16 : 20}
-            />
-          }
-          size="small"
-        >
-          {editData ? 'Update' : 'Submit'}
-        </Button>
-      </DialogActions>
-    </BackPopUpChecked>
-  );
-};

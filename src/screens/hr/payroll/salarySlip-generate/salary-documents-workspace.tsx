@@ -24,12 +24,9 @@ import {
   IconButton,
   Typography,
 } from '@mui/material';
-import {
-  useGetPayslipSettingsQuery,
-  useGetPayrollRegisterLayoutsQuery,
-  useSavePayrollRegisterLayoutMutation,
-} from 'src/redux/hr/payslip-api';
+import { useGetPayslipSettingsQuery } from 'src/redux/hr/payslip-api';
 
+import { usePayrollRegisterLayout } from './use-payroll-register-layout';
 import { PayrollRegisterColumns } from './payroll-register-columns';
 import { usePayrollMonth } from '../payroll-cycle/use-payroll-month';
 import { usePayslipEmployeeSearch } from './use-payslip-employee-search';
@@ -46,17 +43,6 @@ import {
 } from './salary-document-fields';
 
 const statementDefaultColumns = [...mandatorySalaryDocumentColumns, 'status'];
-type RegisterLayout = 'school' | 'personal';
-const registerColumns = (ids?: string[]) => {
-  const supported = new Set<string>(salaryDocumentFields.map(([id]) => id));
-  return [
-    ...new Set([
-      ...mandatorySalaryDocumentColumns,
-      ...(ids?.length ? ids : standardSalaryDocumentColumns).filter((id) => supported.has(id)),
-    ]),
-  ];
-};
-
 export default function SalaryDocumentsWorkspace({
   kind,
   active = true,
@@ -72,15 +58,15 @@ export default function SalaryDocumentsWorkspace({
     `${hrPermissions.payroll.generateSalarySlip}.View`
   );
   const settings = useGetPayslipSettingsQuery(undefined, { skip: !statement || !canReadSettings });
-  const layouts = useGetPayrollRegisterLayoutsQuery(undefined, {
-    skip: statement || !permissions.canView || !canReadSettings || !active,
-  });
-  const [saveLayout] = useSavePayrollRegisterLayoutMutation();
-  const [layoutSource, setLayoutSource] = useState<RegisterLayout>();
-  const [editedColumns, setEditedColumns] = useState<string[]>();
-  const activeLayout = layoutSource ?? (layouts.currentData?.personal ? 'personal' : 'school');
-  const visibleRegisterColumns =
-    editedColumns ?? registerColumns(layouts.currentData?.[activeLayout]?.columns);
+  const {
+    layouts,
+    activeLayout,
+    visibleRegisterColumns,
+    modified,
+    editRegisterColumns,
+    applyRegisterLayout,
+    saveRegisterLayout,
+  } = usePayrollRegisterLayout(statement || !permissions.canView || !canReadSettings || !active);
   const [employee, setEmployee] = useState<{ id: string; label: string } | null>(null);
   const [payrollMonth, setPayrollMonth] = usePayrollMonth();
   const [from, setFrom] = useState(payrollMonth.subtract(5, 'month').format('YYYY-MM'));
@@ -125,31 +111,6 @@ export default function SalaryDocumentsWorkspace({
       closeNotes,
       resetPage: () => setPage((current) => ({ ...current, number: 1 })),
     });
-  const editRegisterColumns = (selectedIds: string[]) => {
-    clearHiddenColumnCriteria(selectedIds);
-    setEditedColumns(selectedIds);
-  };
-  const applyRegisterLayout = (source: RegisterLayout) => {
-    clearHiddenColumnCriteria(registerColumns(layouts.currentData?.[source]?.columns));
-    setLayoutSource(source);
-    setEditedColumns(undefined);
-  };
-  const saveRegisterLayout = async (target: RegisterLayout) => {
-    try {
-      await saveLayout({
-        target,
-        layout: {
-          columns: visibleRegisterColumns,
-          concurrencyStamp: layouts.currentData?.[target]?.concurrencyStamp,
-        },
-      }).unwrap();
-    } catch (saveError) {
-      await layouts.refetch();
-      throw saveError;
-    }
-    setLayoutSource(target);
-    setEditedColumns(undefined);
-  };
   const result = previewView.data;
   const preview =
     !statement && result
@@ -385,11 +346,14 @@ export default function SalaryDocumentsWorkspace({
             <PayrollRegisterColumns
               columns={visibleRegisterColumns}
               source={activeLayout}
-              modified={Boolean(editedColumns)}
+              modified={modified}
               layouts={layouts.currentData}
               loadFailed={layouts.isError}
-              onChange={editRegisterColumns}
-              onApply={applyRegisterLayout}
+              onChange={(ids) => {
+                clearHiddenColumnCriteria(ids);
+                editRegisterColumns(ids);
+              }}
+              onApply={(source) => clearHiddenColumnCriteria(applyRegisterLayout(source))}
               onSave={saveRegisterLayout}
               onRetry={() => layouts.refetch()}
             />

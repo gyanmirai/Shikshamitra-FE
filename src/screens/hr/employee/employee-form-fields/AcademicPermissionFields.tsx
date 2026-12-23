@@ -1,3 +1,7 @@
+import type { ComponentProps } from 'react';
+import type { FormikProps } from 'formik';
+import type { AccessSelection } from 'src/utils/academicHierarchyUtils';
+
 import { useRef, useState, useEffect } from 'react';
 import { BoardScreenStep } from 'src/screens/security/accessControl';
 
@@ -11,7 +15,12 @@ const emptySelection = {
   divisions: [] as string[],
 };
 
-function RenderAcademicPermissionFields(props: any) {
+type AcademicProps = {
+  allBoards?: ComponentProps<typeof BoardScreenStep>['boards'];
+  formik: Pick<FormikProps<{ academicPermission: AccessSelection }>, 'values' | 'setFieldValue'>;
+};
+
+function RenderAcademicPermissionFields(props: AcademicProps) {
   const { allBoards, formik } = props;
 
   const [checkedItem, setCheckedItemLocal] = useState(
@@ -31,13 +40,13 @@ function RenderAcademicPermissionFields(props: any) {
     }
   }, [formik?.values?.academicPermission]);
 
-  const setCheckedItem = (value: any) => {
+  const setCheckedItem = (value: AccessSelection) => {
     userEditedRef.current = true;
     setCheckedItemLocal(value);
     formik.setFieldValue('academicPermission', value);
   };
 
-  const setSelectedData = (value: any) => {
+  const setSelectedData = (value: AccessSelection) => {
     formik.setFieldValue('academicPermissionSelectedData', value);
   };
 
@@ -57,7 +66,7 @@ export const AcademicPermissionFields: FieldsType[] = [
     label: 'Academic Permission',
     name: 'academicPermission',
     gridProps: { size: { xs: 12, md: 12 }, sx: { height: '100%', width: '100%' } },
-    renderComp(props: any) {
+    renderComp(props: AcademicProps) {
       return <RenderAcademicPermissionFields {...props} />;
     },
   },

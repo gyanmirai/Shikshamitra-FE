@@ -42,6 +42,10 @@ import {
   createChangeStatusValidationSchema,
 } from './change-status-utils';
 
+function errorFields(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null ? { ...value } : {};
+}
+
 const MANAGER_DEACTIVATION_WARNING =
   'This staff member is currently assigned as a Reporting Manager for active staff members. Please assign a new manager to their team before making this staff member inactive.';
 
@@ -68,9 +72,12 @@ const ChangeStatusForm = ({
   onStatusUpdated?: () => void;
 }) => {
   const options = getEmployeeStatusOptions(status);
-  const defaultEffectiveDate = lastWorkingDay && dayjs(lastWorkingDay).isValid() && !dayjs(lastWorkingDay).isAfter(dayjs(), 'day')
-    ? dayjs(lastWorkingDay)
-    : dayjs().startOf('day');
+  const defaultEffectiveDate =
+    lastWorkingDay &&
+    dayjs(lastWorkingDay).isValid() &&
+    !dayjs(lastWorkingDay).isAfter(dayjs(), 'day')
+      ? dayjs(lastWorkingDay)
+      : dayjs().startOf('day');
   const [warningOpen, setWarningOpen] = useState(false);
   const [activationError, setActivationError] = useState('');
   const [rejectedBlockers, setRejectedBlockers] = useState<string[]>([]);
@@ -114,10 +121,13 @@ const ChangeStatusForm = ({
           compact: true,
         });
       } catch (error) {
+        const response = errorFields(error);
+        const data = errorFields(response.data);
+        const failure = errorFields(data.error);
         const knownReportingManagerBlock =
-          (error as any)?.data?.code === REPORTING_MANAGER_ACTIVE_REPORTS_ERROR_CODE ||
-          (error as any)?.data?.error?.code === REPORTING_MANAGER_ACTIVE_REPORTS_ERROR_CODE ||
-          String((error as any)?.data?.message || (error as any)?.error || '').includes(
+          data.code === REPORTING_MANAGER_ACTIVE_REPORTS_ERROR_CODE ||
+          failure.code === REPORTING_MANAGER_ACTIVE_REPORTS_ERROR_CODE ||
+          String(data.message || response.error || '').includes(
             REPORTING_MANAGER_ACTIVE_REPORTS_ERROR_CODE
           );
 
@@ -131,8 +141,7 @@ const ChangeStatusForm = ({
           values.status.value === EmployeeStatusType.Active &&
           status !== EmployeeStatusType.Active
         ) {
-          const failure = (error as any)?.data?.error;
-          const details = failure?.data;
+          const details = errorFields(failure.data);
           setRequiresActivationRecheck(true);
           setRejectedBlockers(
             failure?.code === 'HR:Employee:010201' &&
@@ -284,7 +293,7 @@ const ChangeStatusForm = ({
                 label="Select Status"
                 fullWidth
                 error={formik.touched.status && Boolean(formik.errors.status)}
-                helperText={formik.touched.status && (formik.errors.status as any)?.value}
+                helperText={formik.touched.status && formik.errors.status?.value}
               />
             )}
           />
@@ -416,7 +425,11 @@ const ChangeStatusForm = ({
           variant="contained"
           type="submit"
           size="small"
-          onClick={(e: any) => formik.handleSubmit(e)}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            formik.handleSubmit();
+          }}
         >
           Update
         </LoadingButton>

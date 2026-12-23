@@ -1,6 +1,6 @@
 'use client';
 
-import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { IData, IColumn } from 'src/components/customizabaleTable/types';
 
 import { Label } from 'src/components/label';
 import { useMemo, useCallback } from 'react';
@@ -9,6 +9,7 @@ import { Iconify } from 'src/components/iconify';
 import { Box, MenuItem, MenuList } from '@mui/material';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import { EmployeeLeaveStatusOptions } from 'src/enums/employee-leave-status';
+import type { LeaveSelection, LeaveActionMenu } from './leave-request-row';
 
 import { APPLY_LEAVE_ROW_ACTION_LABELS } from './leave-request.utils';
 import { getLeaveStatusColor, getLeaveStatusLabel } from './leave-status.utils';
@@ -21,12 +22,12 @@ export function useLeaveRequestColumns({
   openCancellation,
 }: {
   isSelfMode: boolean;
-  setEditData: (row: any) => void;
+  setEditData: (row: LeaveSelection) => void;
   openRequest: () => void;
   openCancellation: () => void;
 }) {
   const actions = useCallback(
-    ({ popover }: any, row: any) => (
+    ({ popover }: LeaveActionMenu, row: LeaveSelection) => (
       <MenuList>
         <MenuItem
           onClick={() => {
@@ -87,7 +88,7 @@ export function useLeaveRequestColumns({
               defaultHidden: true,
               align: 'left' as const,
               minWidth: '12vw',
-              render(value: any) {
+              render(value: string) {
                 return value || '-';
               },
             },
@@ -175,8 +176,12 @@ export function useLeaveRequestColumns({
         sticky: true,
         stickyOnMobile: false,
         stickyPosition: 'right' as const,
-        render(_value, row) {
-          return <ThreeDotsActions placement="right-top" actions={(prop) => actions(prop, row)} />;
+        render(_value: unknown, row: IData) {
+          if (typeof row.id !== 'string') return null;
+          const selected: LeaveSelection = { ...row, id: row.id };
+          return (
+            <ThreeDotsActions placement="right-top" actions={(prop) => actions(prop, selected)} />
+          );
         },
       },
     ],

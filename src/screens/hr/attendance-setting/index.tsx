@@ -19,7 +19,7 @@ const TABS = [
     value: 'shiftManagement',
     label: 'Shifts',
     icon: <Iconify icon="mdi:clock" width={20} />,
-    component: (props: any) => <ShiftManagement {...props} />,
+    component: ShiftManagement,
   },
   {
     value: 'attendancePolicy',
@@ -151,12 +151,7 @@ const HrAttendanceSettingScreen = () => {
         }}
       >
         <Box sx={{ height: '100%' }}>
-          {currentActiveComponent?.component && (
-            <currentActiveComponent.component
-              attendanceRuleDialog={attendanceRuleDialog}
-              shiftManagementDialog={shiftManagementDialog}
-            />
-          )}{' '}
+          {currentActiveComponent?.component && <currentActiveComponent.component />}{' '}
         </Box>
       </FormSlider>
     </Box>

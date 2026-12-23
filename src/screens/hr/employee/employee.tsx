@@ -2,70 +2,47 @@
 
 import type { RootState } from 'src/redux/store';
 
-import dayjs from 'dayjs';
 import dynamic from 'next/dynamic';
 import Add from '@mui/icons-material/Add';
 import { useRouter } from 'src/routes/hooks';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
-import { formatDateOnly } from 'src/utils/date-only';
 import { useDispatch, useSelector } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
-import CustomSelect from 'src/components/custom-select';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { LoadingScreen } from 'src/components/loading-screen';
-import { RouterLink } from 'src/routes/components/router-link';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import { useMemo, useState, useEffect, useCallback } from 'react';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { useCustomSearchParams } from 'src/hooks/use-search-param';
-import { EmployeeGroupTypeFilter } from 'src/enums/employee-group';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
-import { EmployeeStatusTypeOptions } from 'src/enums/employee-status-type';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
+import { Box, Card, Alert, Button, Typography, LinearProgress } from '@mui/material';
 import { hasGrantedPermission, hasNavigationPermission } from 'src/utils/permissions';
 import { useGetEmployeeQuery, useGetEmployeeByIdQuery } from 'src/redux/hr/employeeApi';
 import { useAcademicOrganizationOptions } from 'src/screens/hr/hooks/useAcademicOrganizationOptions';
-import {
-  Box,
-  Card,
-  Alert,
-  Stack,
-  Button,
-  Select,
-  MenuItem,
-  InputLabel,
-  Typography,
-  FormControl,
-  DialogActions,
-  DialogContent,
-  LinearProgress,
-} from '@mui/material';
 
 import EmployeeProfile from './employee-profile';
 import ChangeStatusForm from './chnage-status-form';
 import StaffProbationDialog from './staff-probation-dialog';
+import { StaffCreatedDialog } from './staff-created-dialog';
+import { toStaffDirectoryRow } from './staff-directory-row';
 import { useDirectoryColumns } from './use-directory-columns';
-import { getEmployeeStatusDisplayValue } from './employee-status-display';
-import { salaryEditorHref } from '../payroll/structure/salary-editor-navigation';
+import { StaffDirectoryFilters } from './staff-directory-filters';
 import {
   staffDirectoryQuery,
   initialStaffDirectoryFilters,
   staffDirectoryCacheFreshnessSeconds,
 } from './staff-directory-query';
 
+import type { EmployeeDirectoryRecord } from './types';
+
 const EmployeeForm = dynamic(() => import('./employee-form'), {
   loading: () => <LoadingScreen />,
 });
-
-const directoryFilterSx = {
-  width: { xs: '100%', sm: 280 },
-  flex: { md: '1 1 180px' },
-  maxWidth: { xs: '100%', md: 280 },
-};
 
 const HrEmployee = () => {
   const router = useRouter();
@@ -99,7 +76,7 @@ const HrEmployee = () => {
     },
     [router]
   );
-  const [editData, setEditData] = useState<any>(null);
+  const [editData, setEditData] = useState<EmployeeDirectoryRecord | null>(null);
   const [recentlyUpdatedStaff, setRecentlyUpdatedStaff] = useState<string>();
   const requestedEditId = open ? searchParams.editEmployee || '' : '';
   const canOpenAdd = hasGrantedPermission(permissions, `${hrPermissions.employee.list}.Add`);
@@ -201,7 +178,7 @@ const HrEmployee = () => {
     return () => clearTimeout(timeout);
   }, [recentlyUpdatedStaff, isFetching]);
   const handleClose = useCallback(
-    (_e?: any, isSubmit?: boolean) => {
+    (_e?: unknown, isSubmit?: boolean) => {
       if (staffFormBusy) return;
       if (isSubmit || (isChanges && window.confirm('Are you sure you want to leave this page?'))) {
         dispatch(setIsChanges(false));
@@ -226,30 +203,8 @@ const HrEmployee = () => {
     refetch();
   };
 
-  const tableData = useMemo(
-    () =>
-      employee?.items?.map((item: any) => {
-        const shiftTime =
-          item?.shift?.startTime && item?.shift?.endTime
-            ? ` (${dayjs(item.shift.startTime, 'HH:mm:ss').format('hh:mm A')} - ${dayjs(item.shift.endTime, 'HH:mm:ss').format('hh:mm A')})`
-            : '';
+  const tableData = useMemo(() => employee?.items?.map(toStaffDirectoryRow), [employee?.items]);
 
-        return {
-          ...item,
-          dob: formatDateOnly(item?.dob),
-          genderValue: item?.gender,
-          doi: formatDateOnly(item?.doj),
-          roleValue: item?.roleName || 'Not Assigned',
-          statusValue: getEmployeeStatusDisplayValue(item?.status, item?.doj),
-          shiftName: item?.shift?.name ? `${item.shift.name}${shiftTime}` : 'Not Assigned',
-          organization:
-            item?.organizationNames?.join(', ') ||
-            item?.organizations?.map((org: any) => org.name).join(', ') ||
-            '',
-        };
-      }),
-    [employee?.items]
-  );
   const sendInstantNotificationDialogValue = useBoolean();
 
   const handlerSendNotification = () => {
@@ -260,14 +215,14 @@ const HrEmployee = () => {
 
   const onView = useCallback((id: string) => setSearchParams('employee', id), [setSearchParams]);
   const onEdit = useCallback(
-    (row: any) => {
+    (row: EmployeeDirectoryRecord) => {
       setEditData(row);
       setOpen(true);
     },
     [setOpen]
   );
   const onChangeStatus = useCallback(
-    (row: any) => {
+    (row: EmployeeDirectoryRecord) => {
       openStatusDialog();
       setEditData(row);
     },
@@ -379,89 +334,17 @@ const HrEmployee = () => {
               }}
             />
           )}
-          <Card
-            data-testid="hr-employee-list-filters"
-            sx={{
-              p: 1,
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              gap: 1,
-            }}
-          >
-            <Box sx={directoryFilterSx}>
-              <CustomSelect
-                fullWidth
-                label="Organization"
-                options={[{ id: 'All', name: 'All Organizations' }, ...organizationOptions]}
-                value={employeeParams.mediumStageId || 'All'}
-                valueKey="id"
-                labelKey="name"
-                isLoading={organizationOptionsLoading}
-                onChange={(value) => {
-                  const nextValue = Array.isArray(value) ? value[0] : value;
-                  setEmployeeParams((pre) => ({
-                    ...pre,
-                    page: 1,
-                    mediumStageId: nextValue == null ? 'All' : String(nextValue),
-                  }));
-                }}
-              />
-            </Box>
-            <FormControl size="small" fullWidth sx={directoryFilterSx}>
-              <InputLabel>Group</InputLabel>
-              <Select
-                label="Group"
-                value={employeeParams.isTeaching || 'All'}
-                onChange={(event) => {
-                  setEmployeeParams((pre) => ({
-                    ...pre,
-                    page: 1,
-                    isTeaching:
-                      event.target.value === 'All' ? 'All' : (event.target.value as string),
-                  }));
-                }}
-              >
-                <MenuItem value="All">All Groups</MenuItem>
-                {EmployeeGroupTypeFilter.map((option) => (
-                  <MenuItem key={option.label} value={String(option.value)}>
-                    {option.label}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-            <FormControl size="small" fullWidth sx={directoryFilterSx}>
-              <InputLabel>Status</InputLabel>
-              <Select
-                label="Status"
-                value={employeeParams.status || 'All'}
-                onChange={(event) => {
-                  setEmployeeParams((pre) => ({
-                    ...pre,
-                    page: 1,
-                    status: event.target.value === 'All' ? 'All' : (event.target.value as string),
-                  }));
-                }}
-              >
-                <MenuItem value="All">All Statuses</MenuItem>
-                {EmployeeStatusTypeOptions.map((option) => (
-                  <MenuItem key={option.label} value={option.label}>
-                    {option.label}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-            {hasGrantedPermission(permissions, `${hrPermissions.employee.list}.View`) && (
-              <Button
-                size="small"
-                variant="outlined"
-                onClick={probationDialog.onTrue}
-                sx={{ ml: 'auto' }}
-              >
-                Probation decisions
-              </Button>
-            )}
-          </Card>
+          <StaffDirectoryFilters
+            employeeParams={employeeParams}
+            setEmployeeParams={setEmployeeParams}
+            organizationOptions={organizationOptions}
+            organizationOptionsLoading={organizationOptionsLoading}
+            onProbation={
+              hasGrantedPermission(permissions, `${hrPermissions.employee.list}.View`)
+                ? probationDialog.onTrue
+                : undefined
+            }
+          />
           <Box
             sx={{
               height: (theme) => theme.spacing(1),
@@ -554,14 +437,16 @@ const HrEmployee = () => {
               </Box>
             }
           >
-            <ChangeStatusForm
-              handleClose={handleCloseStatus}
-              employeeId={editData?.id}
-              employeeName={editData?.fullName}
-              status={editData?.status}
-              joiningDate={editData?.doj}
-              onStatusUpdated={() => setRecentlyUpdatedStaff(editData?.id)}
-            />
+            {editData && (
+              <ChangeStatusForm
+                handleClose={handleCloseStatus}
+                employeeId={editData?.id}
+                employeeName={editData.fullName ?? ''}
+                status={editData?.status}
+                joiningDate={editData?.doj}
+                onStatusUpdated={() => setRecentlyUpdatedStaff(editData.id)}
+              />
+            )}
           </CustomDialog>
         </>
       ) : (
@@ -571,49 +456,13 @@ const HrEmployee = () => {
           setSearchParams={setSearchParams}
         />
       )}
-      <CustomDialog
-        open={Boolean(createdEmployee)}
-        handleClose={() => setCreatedEmployee(undefined)}
-        title="Staff created"
-        maxWidth="sm"
-        hasForm={false}
-      >
-        <DialogContent>
-          <Stack spacing={2}>
-            <Alert severity="warning">
-              <Typography variant="subtitle2">Payroll setup required</Typography>
-              <Typography variant="body2">
-                {createdEmployee?.name || 'The staff member'} is inactive.
-                {!canOpenEdit && ' Ask a staff editor to complete the remaining profile details.'}{' '}
-                Salary setup and activation are separate steps.
-              </Typography>
-            </Alert>
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button size="small" onClick={() => setCreatedEmployee(undefined)}>
-            Close
-          </Button>
-          {createdEmployee && canOpenProfile && (
-            <Button size="small" href={`${hrPaths.employee.list}?employee=${createdEmployee.id}`}>
-              View staff
-            </Button>
-          )}
-          {createdEmployee && canOpenSalary && (
-            <Button
-              size="small"
-              component={RouterLink}
-              href={salaryEditorHref(
-                createdEmployee.id,
-                `${hrPaths.employee.list}?employee=${createdEmployee.id}`
-              )}
-              variant="contained"
-            >
-              Set up salary
-            </Button>
-          )}
-        </DialogActions>
-      </CustomDialog>
+      <StaffCreatedDialog
+        createdEmployee={createdEmployee}
+        canOpenProfile={canOpenProfile}
+        canOpenSalary={canOpenSalary}
+        canOpenEdit={canOpenEdit}
+        onClose={() => setCreatedEmployee(undefined)}
+      />
     </Box>
   );
 };

@@ -1,7 +1,7 @@
 import { toDateOnly } from 'src/utils/date-only';
 import { ReligionType } from 'src/enums/religion';
 
-import { hasFamilyDetails } from './family-member';
+import { hasFamilyDetails, type FamilyMember } from './family-member';
 import { normalizeLocationOption } from './staff-location';
 import { getPersonalInfoSupplementaryFields } from './personal-info-supplementary-fields';
 
@@ -10,6 +10,7 @@ const toRawMobile = (value: string | null | undefined) => {
   return value.replace(/\s/g, '').replace(/^\+91/, '');
 };
 
+const religionValues: Record<string, string | number> = ReligionType;
 const normalizeText = (value: unknown) => String(value ?? '').trim();
 const normalizePan = (value: unknown) => normalizeText(value).toUpperCase();
 const normalizeEnumLabel = <TEnum extends Record<string, string | number>>(
@@ -28,12 +29,30 @@ const shouldIncludeIdentity = (
   return current !== normalize(originalValue);
 };
 
+type LocationValue = Parameters<typeof normalizeLocationOption>[0];
+type PersonalValues = Record<string, unknown> & {
+  dob?: Parameters<typeof toDateOnly>[0];
+  dateOfJoining?: Parameters<typeof toDateOnly>[0];
+  mobileNo?: string | null;
+  secondaryMobileNo?: string | null;
+  country?: LocationValue;
+  state?: LocationValue;
+  city?: LocationValue;
+  panNo?: string | null;
+  designation?: string | null;
+  qualification?: string | null;
+  identificationMark1?: string | null;
+};
+type FamilyValues = Record<string, unknown> &
+  Partial<Record<`${FamilyMember}${'Country' | 'State' | 'City'}`, LocationValue>> &
+  Partial<Record<`${FamilyMember}${'Name' | 'ContactNo'}`, string | null>>;
+
 type PersonalInfoUpdatePayloadOptions = {
-  initialValues?: Record<string, any>;
+  initialValues?: Record<string, unknown>;
 };
 
-function personalInfo(values: Record<string, any>, religion: unknown) {
-  const body: Record<string, any> = {
+function personalInfo(values: PersonalValues, religion: unknown) {
+  const body: Record<string, unknown> = {
     lastName: values.lastName,
     firstName: values.firstName,
     middleName: values.middleName || '',
@@ -68,9 +87,11 @@ function personalInfo(values: Record<string, any>, religion: unknown) {
   return body;
 }
 
-export function buildPersonalInfoCreatePayload(values: Record<string, any>) {
+export function buildPersonalInfoCreatePayload(
+  values: PersonalValues & { religion: number | string }
+) {
   return {
-    ...personalInfo(values, ReligionType[values.religion]),
+    ...personalInfo(values, religionValues[values.religion]),
     initialWorkShiftAssignment: {
       workShiftId: values.shift,
       effectiveFrom: values.shiftEffectiveFrom,
@@ -80,7 +101,7 @@ export function buildPersonalInfoCreatePayload(values: Record<string, any>) {
   };
 }
 
-export function buildFamilyInfoRequest(values: Record<string, any>, employeeId: string) {
+export function buildFamilyInfoRequest(values: FamilyValues, employeeId: string) {
   function member(key: 'father' | 'mother' | 'spouse') {
     const name = values[`${key}Name`]?.trim();
     if (!name && !hasFamilyDetails(values, key)) return null;
@@ -109,10 +130,10 @@ export function buildFamilyInfoRequest(values: Record<string, any>, employeeId: 
 }
 
 export function buildProfilePersonalInfoUpdatePayload(
-  values: any,
+  values: PersonalValues,
   options: PersonalInfoUpdatePayloadOptions = {}
-): Record<string, any> {
-  const body: Record<string, any> = {
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {
     ...personalInfo(values, normalizeEnumLabel(ReligionType, values.religion)),
     ...getPersonalInfoSupplementaryFields(values),
   };

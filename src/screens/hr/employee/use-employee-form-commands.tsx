@@ -1,3 +1,5 @@
+import type { FormikProps } from 'formik';
+
 import { useMemo, useCallback } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
 import { useGetBoardsQuery } from 'src/redux/board/boardApi';
@@ -28,13 +30,16 @@ import {
   buildProfilePersonalInfoUpdatePayload,
 } from './personal-info-update-payload';
 
+import type { EmployeeEditRecord } from './types';
+import type { EmployeeFormValues } from './employee-form-initial-values';
+
 export function useEmployeeFormCommands({
   editData,
   activeStep,
   currentYear,
   setCreatedEmployeeId,
 }: {
-  editData: any;
+  editData?: EmployeeEditRecord | null;
   activeStep: number;
   currentYear?: { id?: string } | null;
   setCreatedEmployeeId: (id: string) => void;
@@ -97,13 +102,13 @@ export function useEmployeeFormCommands({
   const allBoardsForAcademicPermission = useMemo(
     () =>
       activeAcademicPermissionBoardsData?.items?.filter(
-        (board: any) => board.academicYearId === currentYear?.id
+        (board: { academicYearId?: string }) => board.academicYearId === currentYear?.id
       ),
     [activeAcademicPermissionBoardsData?.items, currentYear?.id]
   );
 
   const handleBasicInformation = useCallback(
-    async (values: any, formik: any) => {
+    async (values: EmployeeFormValues, formik: FormikProps<EmployeeFormValues>) => {
       if (!values.employeeId) {
         const body = buildPersonalInfoCreatePayload(values);
         const formData = new FormData();
@@ -126,20 +131,23 @@ export function useEmployeeFormCommands({
   );
 
   const handleFamilyInformation = useCallback(
-    async (values: any, formik: any) => {
+    async (values: EmployeeFormValues) => {
       const employeeId = getSavedEmployeeId(values, editData);
       if (!employeeId) {
         throw new Error('Staff must be saved before family information can be updated.');
       }
 
-      const res = await updateFamilyInfo({ ...buildFamilyInfoRequest(values, employeeId), revision: values.familyRevision }).unwrap();
+      const res = await updateFamilyInfo({
+        ...buildFamilyInfoRequest(values, employeeId),
+        revision: values.familyRevision,
+      }).unwrap();
       return res;
     },
     [editData, updateFamilyInfo]
   );
 
   const handleAdditionalDetails = useCallback(
-    async (values: any, formik: any) => {
+    async (values: EmployeeFormValues) => {
       const employeeId = getSavedEmployeeId(values, editData);
       if (!employeeId) {
         throw new Error('Staff must be saved before additional details can be updated.');
@@ -161,7 +169,7 @@ export function useEmployeeFormCommands({
   );
 
   const handleWorkExperience = useCallback(
-    async (values: any, formik: any) => {
+    async (values: EmployeeFormValues) => {
       const employeeId = getSavedEmployeeId(values, editData);
       if (!employeeId) {
         throw new Error('Staff must be saved before work experience can be updated.');
@@ -197,7 +205,7 @@ export function useEmployeeFormCommands({
   );
 
   const handleReportingManager = useCallback(
-    async (values: any, formik: any, id: any) => {
+    async (values: EmployeeFormValues) => {
       const employeeId = getSavedEmployeeId(values, editData);
       if (!employeeId) {
         throw new Error('Staff must be saved before reporting manager can be updated.');
@@ -216,7 +224,7 @@ export function useEmployeeFormCommands({
   );
 
   const handleAcademicPermission = useCallback(
-    async (values: any, formik: any, id: any) => {
+    async (values: EmployeeFormValues, formik: FormikProps<EmployeeFormValues>) => {
       const userId = getEmployeeUserId(values, editData);
       const employeeId = getSavedEmployeeId(values, editData);
       if (!employeeId) {

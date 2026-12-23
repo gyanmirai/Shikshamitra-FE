@@ -1,3 +1,5 @@
+import type { LeaveSelection } from './leave-request-row';
+
 type OrganizationOptionLike = {
   id: string;
   name?: string;
@@ -21,15 +23,19 @@ export const resolveLeaveRequestDetailLabels = ({
   organizationName,
   currentYearName,
 }: {
-  detail: any;
-  editData: any;
+  detail?: {
+    academicYearName?: string;
+    academicYear?: string | { name?: string };
+    mediumStageName?: string;
+    organizationName?: string;
+  } | null;
+  editData?: Partial<LeaveSelection> | null;
   organizationName?: string;
   currentYearName?: string;
 }) => ({
   academicYearLabel:
     detail?.academicYearName ||
-    detail?.academicYear?.name ||
-    detail?.academicYear ||
+    (typeof detail?.academicYear === 'string' ? detail.academicYear : detail?.academicYear?.name) ||
     editData?.academicYearName ||
     editData?.academicYear?.name ||
     currentYearName ||

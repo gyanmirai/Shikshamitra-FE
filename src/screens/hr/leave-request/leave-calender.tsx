@@ -21,6 +21,7 @@ import {
   shouldMarkCalendarCapReached,
   buildCalendarVisibleRangePayload,
 } from 'src/screens/hr/leave-request/leave-calendar.utils';
+import type { LeaveRequestItem } from './leave-request-row';
 
 import { LeaveRequestForm } from './leave-calendar-details';
 
@@ -35,7 +36,7 @@ function calendarRange(startDate: string, endDate: string) {
 const LeaveCalender = () => {
   const [currentDateClick, setCurrentDateClick] = useState<EventClickArg | null>(null);
   const popover = usePopover();
-  const { employee } = useSelector((state: any) => state.auth);
+  const { employee } = useSelector((state: RootState) => state.auth);
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const { options: organizationOptions, isLoading: organizationOptionsLoading } =
     useAcademicOrganizationOptions(currentYear?.id);
@@ -44,7 +45,7 @@ const LeaveCalender = () => {
     rangeStart: string;
     rangeEnd: string;
   } | null>(null);
-  const [calendarItems, setCalendarItems] = useState<any[]>([]);
+  const [calendarItems, setCalendarItems] = useState<LeaveRequestItem[]>([]);
   const [calendarTotalCount, setCalendarTotalCount] = useState(0);
   const [isCalendarLoading, setIsCalendarLoading] = useState(false);
   const [calendarCapReached, setCalendarCapReached] = useState(false);
@@ -79,7 +80,7 @@ const LeaveCalender = () => {
       setCalendarCapReached(false);
 
       try {
-        const allItems: any[] = [];
+        const allItems: LeaveRequestItem[] = [];
 
         const loadPageRecursively = async (
           page: number,
@@ -166,10 +167,10 @@ const LeaveCalender = () => {
   const calendarData = useMemo(
     () =>
       calendarItems
-        .filter((i: any) =>
+        .filter((i) =>
           selectedMediumStageId ? String(i?.mediumStageId ?? '') === selectedMediumStageId : true
         )
-        .map((i: any) => {
+        .map((i) => {
           const paidType = i.paidType ?? i.leaveTypeName ?? i.leaveType ?? '';
           const color = paidType === 'Unpaid' ? '#ED6C02' : '#2E7D32';
           const desc = String(i.description ?? '');
@@ -195,7 +196,7 @@ const LeaveCalender = () => {
   );
   const editData = useMemo(() => {
     if (currentDateClick) {
-      return calendarData.find((i: any) => i.id === currentDateClick.event.id);
+      return calendarData.find((i) => i.id === currentDateClick.event.id);
     }
     return null;
   }, [calendarData, currentDateClick]);

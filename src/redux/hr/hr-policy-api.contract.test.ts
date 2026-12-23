@@ -2,6 +2,7 @@ import { it, expect, describe } from 'vitest';
 import { employeeType } from 'src/redux/tagTypes';
 
 import {
+  hrPolicyApi,
   buildPolicyListParams,
   policyInvalidationTags,
   buildPolicyAssignmentPreviewParams,
@@ -9,6 +10,22 @@ import {
 } from './hr-policy-api';
 
 describe('hrPolicyApi contracts', () => {
+  it('registers audit, history and restore on the same API as policy edits', () => {
+    const { endpoints } = hrPolicyApi;
+    [
+      endpoints.getPolicyAuditSummary,
+      endpoints.getHrAuditEvents,
+      endpoints.getHrEntityAuditEvents,
+      endpoints.getPolicyVersions,
+      endpoints.comparePolicyVersions,
+      endpoints.getPolicyRestorePreview,
+      endpoints.restorePolicyVersionDraft,
+      endpoints.updatePayrollPolicyWithToken,
+    ].forEach((endpoint) => {
+      expect(endpoint.initiate).toBeTypeOf('function');
+    });
+  });
+
   it('sends the archive filter with server-side policy paging and search', () => {
     expect(
       buildPolicyListParams({
