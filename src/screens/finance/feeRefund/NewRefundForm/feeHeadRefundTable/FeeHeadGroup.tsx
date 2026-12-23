@@ -225,6 +225,16 @@ const FeeHeadGroup: React.FC<FeeHeadGroupProps> = ({
       width: 110,
       isSort: false,
       isFilter: false,
+      ...(isAdj && {
+        cellSx: {
+          '.Mui-selected &': {
+            backgroundImage: (theme) => `linear-gradient(${theme.vars.palette.action.selected}, ${theme.vars.palette.action.selected})`,
+          },
+          '.Mui-selected:hover &': {
+            backgroundImage: (theme) => `linear-gradient(${theme.vars.palette.action.hover}, ${theme.vars.palette.action.hover})`,
+          },
+        },
+      }),
       render: (value?: FeeCollectionStatusType) => (
         <Label
           color={value === undefined ? 'default' : FeeCollectionStatusTypeColors[value]}
@@ -316,28 +326,6 @@ const FeeHeadGroup: React.FC<FeeHeadGroupProps> = ({
                 onClick: () => onToggleMonth(row.month, row.dueFeeId),
               })}
             />
-            {isAdj && selectedMonths.length > 0 && (
-              <Stack
-                direction="row"
-                spacing={2}
-                useFlexGap
-                flexWrap="wrap"
-                justifyContent="flex-end"
-                sx={{ p: 2 }}
-              >
-                <Typography variant="body2" color="text.secondary">
-                  Selected: {selectedMonths.length} month{selectedMonths.length !== 1 ? 's' : ''}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Max adjustable: {formatNumber(totalRefundable, 'INR', { fractionDigits: 2 })}
-                </Typography>
-                {totalRefundInput > 0 && (
-                  <Typography variant="body2">
-                    Adjustment: {formatNumber(totalRefundInput, 'INR', { fractionDigits: 2 })}
-                  </Typography>
-                )}
-              </Stack>
-            )}
           </Box>
         }
       />

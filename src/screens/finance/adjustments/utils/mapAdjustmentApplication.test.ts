@@ -6,6 +6,11 @@ import { formatAdjustmentStatusLabel } from '../constants/adjustmentOptions';
 import type { FeeAdjustmentApplicationItemDto } from '../types/adjustmentApi.types';
 
 describe('adjustment server status identities', () => {
+  it.each(['GR-001', '00042', '10260', ''])('preserves the server GR number %s', (grNumber) => {
+    const row = mapAdjustmentApplicationItem({ grNumber } as FeeAdjustmentApplicationItemDto);
+    expect(row.studentGrNo).toBe(grNumber);
+  });
+
   it.each([
     [0, 'Pending'],
     [1, 'Rejected'],

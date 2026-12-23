@@ -1,8 +1,7 @@
 import { it, expect, describe } from 'vitest';
-import transportModule, { transportPaths, transportAttendancePermissions } from 'src/constants/transport-menu';
+import { transportPaths, transportSecurityModule, transportAttendancePermissions } from 'src/constants/transport-menu';
 
 import { actionMatrixRows } from './permission-matrix-model';
-
 import {
   canManageGrant,
   hasDirectGrant,
@@ -55,7 +54,7 @@ const navigation = [
 
 describe('server-driven permissions in the existing panels', () => {
   it('edits attendance office scope independently of recording and excludes it from visibility', () => {
-    const node = Object.values(transportModule)[0][0].items.find((item) => item.path === transportPaths.attendance)!;
+    const node = Object.values(transportSecurityModule)[0][0].items.find((item) => item.path === transportPaths.attendance)!;
     const actions = transportAttendancePermissions;
     const model = {
       catalogue: { groups: [{ name: 'Transport', displayName: 'Transport',

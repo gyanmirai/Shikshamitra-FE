@@ -202,7 +202,7 @@ export default function WorkspaceSeatPanel({
           selectedSeat?.row === row && selectedSeat.position === position,
         selectable: canSelect,
         tooltip,
-        seatSize: expanded ? 56 : 48,
+        seatSize: expanded ? 42 : 36,
       }}
       onSeatClick={writable ? (row, position) => onSeatClick(active, { row, position }) : undefined}
     />

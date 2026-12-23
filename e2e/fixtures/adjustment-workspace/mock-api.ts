@@ -174,7 +174,19 @@ function record(
       : {}),
   };
 }
-const records = [record('001', 0, 250), record('002', 2, 500, 200), record('003', 1, 100)];
+const records = [
+  record('001', 0, 250),
+  {
+    ...record('002', 2, 500, 200),
+    studentId: 'student-kiran',
+    studentName: 'Kiran',
+    studentGrNo: null,
+    studentGrNumber: 'GR-TEST-04',
+  },
+  record('003', 1, 100),
+];
+const displayGr = (item: FeeAdjustmentDetailDto) =>
+  item.studentGrNumber?.trim() || String(item.studentGrNo ?? '');
 const response = <T>(data: T | undefined, skip = false, error = false) => ({
   data: skip ? undefined : data,
   currentData: skip ? undefined : data,
@@ -230,7 +242,7 @@ export function useGetAdjustmentApplicationsQuery(
   );
   const asRow = (item: FeeAdjustmentDetailDto) => ({
     ...item,
-    grNumber: String(item.studentGrNo),
+    grNumber: displayGr(item),
     rollNo: item.rollNo || '',
     standardName: item.className || '',
     requestedByName: item.requestedByName || '',
@@ -238,7 +250,7 @@ export function useGetAdjustmentApplicationsQuery(
   });
   if (args?.filter)
     rows = rows.filter((item) =>
-      `${item.studentName} ${item.studentGrNo} ${item.voucherNumber} ${item.reason}`
+      `${item.studentName} ${displayGr(item)} ${item.voucherNumber} ${item.reason}`
         .toLowerCase()
         .includes(args.filter!.toLowerCase())
     );
@@ -251,7 +263,7 @@ export function useGetAdjustmentApplicationsQuery(
     filters.every((filter) => {
       const value = (
         {
-          studentName: `${item.studentName} (${item.studentGrNo})`,
+          studentName: `${item.studentName} (${displayGr(item)})`,
           className: `${item.className} / ${item.divisionName}`,
           rollNumber: item.rollNo,
           requestedBy: item.requestedByName,

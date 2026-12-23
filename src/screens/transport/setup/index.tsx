@@ -11,11 +11,11 @@ import { Label } from 'src/components/label';
 import { RouterLink } from 'src/routes/components';
 import { SetupFlowShell } from 'src/components/setup-flow';
 import { SplashScreen } from 'src/components/loading-screen';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useGetPricingModelQuery } from 'src/redux/transport/pricing-model-api';
 import GlobalAcademicSearch from 'src/layouts/components/global-academic-search';
 import { useGetSchoolLocationQuery } from 'src/redux/transport/school-location-api';
-import { hasGrantedPermission, hasNavigationPermission } from 'src/utils/permissions';
 import { Box, Card, Alert, Stack, Button, Divider, Skeleton, Typography } from '@mui/material';
 import { transportPaths, transportPermissions, transportSetupViewPermissions } from 'src/constants/transport-menu';
 import { useTransportNotificationRulesQuery, useTransportNotificationCatalogueQuery } from 'src/redux/transport/notifications-api';
@@ -108,8 +108,7 @@ function TransportSetupWorkspace({ tenantId, userId, identity, yearId, boardId, 
     }
   }
 
-  const exitPath = hasNavigationPermission(permissions, transportPermissions.dashboard)
-    ? transportPaths.dashboard : tasks[0].path;
+  const exitPath = transportPaths.dashboard;
 
   return (
     <SetupFlowShell steps={stages} activeStep={active} furthestStep={stages.length - 1} stepStates={stepStates}

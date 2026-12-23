@@ -2,7 +2,12 @@ import type { SeatLayoutDefinition } from 'src/redux/transport/seat-layout-api';
 
 import { it, expect, describe } from 'vitest';
 
-import { seatLayoutRows, seatLayoutCapacity, validateSeatLayout } from './seat-layout-model';
+import {
+  seatLayoutRows,
+  seatLayoutCapacity,
+  validateSeatLayout,
+  initialSeatLayoutForCapacity,
+} from './seat-layout-model';
 
 const definition: SeatLayoutDefinition = {
   rows: 6,
@@ -16,6 +21,15 @@ const definition: SeatLayoutDefinition = {
 };
 
 describe('transport seat layout geometry', () => {
+  it.each([1, 3, 30, 33, 36, 40, 45, 50, 100])(
+    'suggests an editable layout with exactly %s physical seats',
+    (capacity) => {
+      const suggested = initialSeatLayoutForCapacity(capacity);
+      expect(seatLayoutCapacity(suggested).physical).toBe(capacity);
+      expect(validateSeatLayout(suggested)).toBe('');
+      expect(seatLayoutRows(suggested).flat()).toHaveLength(capacity);
+    }
+  );
   it('creates five regular rows and a continuous five-seat final row', () => {
     const rows = seatLayoutRows(definition);
     expect(rows).toHaveLength(6);

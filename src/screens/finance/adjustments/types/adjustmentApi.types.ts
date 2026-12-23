@@ -126,7 +126,8 @@ export interface FeeAdjustmentDetailDto {
   voucherNumber: string;
   studentId: string;
   studentName: string;
-  studentGrNo?: number;
+  studentGrNo?: number | null;
+  studentGrNumber?: string | null;
   rollNo?: string;
   className?: string;
   divisionName?: string;

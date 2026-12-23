@@ -54,7 +54,7 @@ export const buildAdjustmentValidationSchema = (hideStudentInfoForm = false) =>
   Yup.object({
     boardId: hideStudentInfoForm ? Yup.string() : Yup.string().required('Board is required'),
     mediumId: hideStudentInfoForm ? Yup.string() : Yup.string().required('Medium is required'),
-    standardId: hideStudentInfoForm ? Yup.string() : Yup.string().required('Standard is required'),
+    standardId: hideStudentInfoForm ? Yup.string() : Yup.string().required('Class is required'),
     divisionId: hideStudentInfoForm ? Yup.string() : Yup.string().required('Division is required'),
     studentId: Yup.string().required('Student is required'),
     // adjustmentType: Yup.number().required('Adjustment type is required'),

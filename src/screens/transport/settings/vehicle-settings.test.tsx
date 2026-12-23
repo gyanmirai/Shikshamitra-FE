@@ -186,7 +186,7 @@ describe('Transport Vehicle Settings', () => {
     expect(within(drawer).getByText('25 physical seats')).toBeInTheDocument();
     fireEvent.mouseDown(within(drawer).getByRole('combobox', { name: 'Seat type' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Unavailable' }));
-    fireEvent.click(within(drawer).getByRole('button', { name: 'Seat 6E, Passenger seat' }));
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Seat 6E, Student seat' }));
     expect(within(drawer).getByText('24 usable')).toBeInTheDocument();
     fireEvent.click(within(drawer).getByRole('button', { name: 'Submit' }));
     await waitFor(() =>

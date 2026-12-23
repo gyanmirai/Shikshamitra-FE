@@ -100,11 +100,8 @@ export const useChargeDetails = (chargeId?: string) => {
         grNumber: s.grNumber,
         divisionName: s.divisionName,
       })),
-      selectionMode:
-        chargeDetail.audience?.selection?.mode === 'AllInScope' ||
-        chargeDetail.audience?.selection?.mode === 0
-          ? 'all'
-          : 'selected',
+      // Edit the saved audience snapshot through the same explicit selection controls.
+      selectionMode: 'selected',
     };
   }, [chargeDetail, currentYear]);
 

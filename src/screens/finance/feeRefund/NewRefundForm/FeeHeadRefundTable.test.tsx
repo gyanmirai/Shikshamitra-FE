@@ -371,7 +371,7 @@ it('does not restart eligibility on window focus when adjustment sources are alr
   });
 
   expect(mocks.adjustment.refetch).not.toHaveBeenCalled();
-  expect(screen.getByRole('textbox', { name: 'Total adjustment amount' })).toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Amount to distribute' })).toBeInTheDocument();
 });
 
 it('auto-distributes a total across checked and unchecked eligible fee heads', () => {
@@ -402,9 +402,9 @@ it('auto-distributes a total across checked and unchecked eligible fee heads', (
     { month: 'December 2026', dueFeeId: 'project-due', amount: '' },
   ] }];
   render(<FeeHeadRefundTable formik={values} mode="adjustment" compact />);
-  fireEvent.change(screen.getByRole('textbox', { name: 'Total adjustment amount' }),
+  fireEvent.change(screen.getByRole('textbox', { name: 'Amount to distribute' }),
     { target: { value: '10000' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Auto-distribute equal' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Distribute total' }));
   expect(mocks.setFieldValue).toHaveBeenLastCalledWith('feeHeadRefunds', [
     { feeHeadId: 'project', months: [expect.objectContaining({ dueFeeId: 'project-due', amount: '250' })] },
     { feeHeadId: 'school', months: [expect.objectContaining({ dueFeeId: 'school-due', amount: '9550' })] },
@@ -432,7 +432,7 @@ it('applies an amount to every eligible unpaid installment when none are checked
   values.values.refundType = undefined;
   values.values.feeHeadRefunds = [];
   render(<FeeHeadRefundTable formik={values} mode="adjustment" compact />);
-  const apply = screen.getByRole('button', { name: 'Apply to all installments' });
+  const apply = screen.getByRole('button', { name: 'Apply amount' });
   expect(apply).toBeDisabled();
   fireEvent.change(screen.getByRole('textbox', { name: 'Amount per installment' }),
     { target: { value: '100' } });
@@ -463,13 +463,13 @@ it('clears every adjustment selection and both bulk amount drafts', () => {
   render(<FeeHeadRefundTable formik={values} mode="adjustment" compact />);
   fireEvent.change(screen.getByRole('textbox', { name: 'Amount per installment' }),
     { target: { value: '100' } });
-  fireEvent.change(screen.getByRole('textbox', { name: 'Total adjustment amount' }),
+  fireEvent.change(screen.getByRole('textbox', { name: 'Amount to distribute' }),
     { target: { value: '100' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Clear All' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
   expect(mocks.setFieldValue).toHaveBeenLastCalledWith('feeHeadRefunds', [], false);
   expect(values.setFieldTouched).toHaveBeenCalledWith('feeHeadRefunds', false, false);
   expect(screen.getByRole('textbox', { name: 'Amount per installment' })).toHaveValue('');
-  expect(screen.getByRole('textbox', { name: 'Total adjustment amount' })).toHaveValue('');
+  expect(screen.getByRole('textbox', { name: 'Amount to distribute' })).toHaveValue('');
 });
 
 it('applies per-installment and overall amounts in the existing adjustment fee selector', () => {
@@ -493,7 +493,7 @@ it('applies per-installment and overall amounts in the existing adjustment fee s
 
   fireEvent.change(screen.getByRole('textbox', { name: 'Amount per installment' }),
     { target: { value: '40' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Apply to all installments' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Apply amount' }));
   expect(mocks.setFieldValue).toHaveBeenLastCalledWith('feeHeadRefunds', [
     { feeHeadId: 'transport', months: [
       expect.objectContaining({ dueFeeId: 'due-1', amount: '40' }),
@@ -501,9 +501,9 @@ it('applies per-installment and overall amounts in the existing adjustment fee s
     ] },
   ]);
 
-  fireEvent.change(screen.getByRole('textbox', { name: 'Total adjustment amount' }),
+  fireEvent.change(screen.getByRole('textbox', { name: 'Amount to distribute' }),
     { target: { value: '100' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Auto-distribute equal' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Distribute total' }));
   expect(mocks.setFieldValue).toHaveBeenLastCalledWith('feeHeadRefunds', [
     { feeHeadId: 'transport', months: [
       expect.objectContaining({ dueFeeId: 'due-1', amount: '50' }),

@@ -589,7 +589,17 @@ const ConcessionRequestForm: React.FC<IConcessionFormProps> = ({
       try {
         const typeId = values.concessionTypeId;
         const { feeHeadConcessions, dueFeeConcessions } = previewRequest;
-        const latestPreview = await previewConcessionRequest(previewRequest).unwrap();
+        // Opening review is read-only. Reuse the currently displayed server preview;
+        // confirmation (including cash refresh) and direct submission still revalidate.
+        const reviewPreview =
+          !adminConfirmation &&
+          !confirmedAdminSnapshotRef.current &&
+          authoritativePreview &&
+          (authoritativePreview.willAutoApprove ?? isAdminCreator)
+            ? authoritativePreview
+            : null;
+        const latestPreview =
+          reviewPreview ?? (await previewConcessionRequest(previewRequest).unwrap());
 
         if (latestPreview.previewFingerprint !== authoritativePreview?.previewFingerprint) {
           setPreviewSnapshot({ input: previewRequest, result: latestPreview });

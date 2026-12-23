@@ -923,6 +923,47 @@ describe('concession request update concurrency', () => {
     expect(state.close).toHaveBeenCalledWith(null, true);
   });
 
+  it('reuses the displayed preview to open administrator review and revalidates on confirmation', async () => {
+    state.role = 'admin';
+    state.preview = { ...state.preview, willAutoApprove: true };
+    state.submit.mockReturnValue({ unwrap: async () => ({ data: { status: 1 } }) });
+    renderForm();
+    const submit = await screen.findByRole('button', { name: 'Submit and approve' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    expect(state.previewRequest).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(submit);
+    const dialog = await screen.findByRole('dialog', { name: 'Submit and Approve Concession?' });
+    expect(state.previewRequest).toHaveBeenCalledTimes(1);
+    expect(state.update).not.toHaveBeenCalled();
+    expect(state.submit).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Submit and approve' }));
+    await waitFor(() => expect(state.submit).toHaveBeenCalledTimes(1));
+    expect(state.previewRequest).toHaveBeenCalledTimes(2);
+    expect(state.update).toHaveBeenCalledTimes(1);
+    expect(state.submit).toHaveBeenCalledWith(
+      expect.objectContaining({ concurrencyStamp: 'saved-stamp', previewFingerprint: 'preview' })
+    );
+  });
+
+  it('blocks administrator confirmation when the final preview fingerprint changes', async () => {
+    state.role = 'admin';
+    state.preview = { ...state.preview, willAutoApprove: true };
+    renderForm();
+    const submit = await screen.findByRole('button', { name: 'Submit and approve' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
+    const dialog = await screen.findByRole('dialog', { name: 'Submit and Approve Concession?' });
+
+    state.preview = { ...state.preview, previewFingerprint: 'changed-preview' };
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Submit and approve' }));
+    expect(await screen.findByText(/Eligible fees changed/)).toBeVisible();
+    expect(state.update).not.toHaveBeenCalled();
+    expect(state.submit).not.toHaveBeenCalled();
+    expect(state.previewRequest).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps approval confirmation busy through the draft update and submission', async () => {
     state.role = 'admin';
     let finishUpdate!: () => void;

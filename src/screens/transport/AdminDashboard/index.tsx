@@ -7,6 +7,7 @@ import { useSelector } from 'react-redux';
 import { fTime } from 'src/utils/format-time';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { RouterLink } from 'src/routes/components';
 import { Scrollbar } from 'src/components/scrollbar';
 import { TransportStatus } from 'src/enums/trasnport-status';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
@@ -16,6 +17,7 @@ import { useGetTransportDashboardOverviewQuery } from 'src/redux/transport/vehic
 import {
   transportPaths,
   transportPermissions,
+  transportSetupViewPermissions,
   transportAttendancePermissions,
   transportPricingModelPermissions,
 } from 'src/constants/transport-menu';
@@ -47,10 +49,12 @@ const TransportAdminDashboard = () => {
   const permissions = useSelector((state: RootState) => state.auth?.permissions);
   const academicYearId = currentYear?.id;
   const hasScope = Boolean(academicYearId);
+  const canViewDashboard = hasNavigationPermission(permissions, transportPermissions.dashboard);
+  const canViewSetup = hasGrantedPermission(permissions, transportSetupViewPermissions);
   const query = useGetTransportDashboardOverviewQuery(
     { academicYearId },
     {
-      skip: !hasScope,
+      skip: !hasScope || !canViewDashboard,
       pollingInterval: 60000,
       skipPollingIfUnfocused: true,
       refetchOnFocus: true,
@@ -61,7 +65,7 @@ const TransportAdminDashboard = () => {
   const accessDenied =
     query.error && 'status' in query.error && [401, 403].includes(Number(query.error.status));
   // currentData is scoped to the selected academic year, even during a scope change.
-  const overview = hasScope && !accessDenied ? query.currentData : undefined;
+  const overview = canViewDashboard && hasScope && !accessDenied ? query.currentData : undefined;
   const canNavigate = (permission: string) => hasNavigationPermission(permissions, permission);
   const canViewAttendance =
     overview?.attendanceAvailable &&
@@ -147,6 +151,20 @@ const TransportAdminDashboard = () => {
     routes: canViewRoutes ? transportPaths.routeManagement : undefined,
   };
 
+  const setupGuideAction = canViewSetup && (
+    <Button
+      component={RouterLink}
+      href={transportPaths.setup}
+      size="small"
+      variant="outlined"
+      color="inherit"
+      startIcon={<Iconify icon="mdi:clipboard-list-outline" />}
+      sx={{ flexShrink: 0 }}
+    >
+      Setup guide
+    </Button>
+  );
+
   return (
     <Box
       role="region"
@@ -164,36 +182,60 @@ const TransportAdminDashboard = () => {
       <Stack component="header" sx={{ flexShrink: 0 }}>
         <CustomBreadcrumbs
           heading="Transport Dashboard"
-          description="Review today's transport operations, important actions, capacity and attendance trends."
+          description={
+            canViewDashboard
+              ? "Review today's transport operations, important actions, capacity and attendance trends."
+              : 'Review and configure available transport settings.'
+          }
           links={[{ name: 'Transport', href: transportPaths.dashboard }, { name: 'Dashboard' }]}
           sx={{ backdropFilter: 'none' }}
           action={
-            <Stack direction="row" gap={1} alignItems="center">
-              {overview?.asOf && (
-                <Typography variant="caption" color="text.secondary" role="status">
-                  {query.isFetching
-                    ? 'Refreshing dashboard…'
-                    : `Last updated ${fTime(overview.asOf)}`}
-                </Typography>
-              )}
-              <Button
-                size="small"
-                variant="outlined"
-                color="inherit"
-                startIcon={<Iconify icon={GlobalIcons.refresh} />}
-                disabled={!hasScope || query.isFetching || Boolean(accessDenied)}
-                onClick={() => query.refetch()}
-                sx={{ flexShrink: 0 }}
-              >
-                Refresh
-              </Button>
-            </Stack>
+            canViewDashboard && (
+              <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
+                {overview?.asOf && (
+                  <Typography variant="caption" color="text.secondary" role="status">
+                    {query.isFetching
+                      ? 'Refreshing dashboard…'
+                      : `Last updated ${fTime(overview.asOf)}`}
+                  </Typography>
+                )}
+                {setupGuideAction}
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="inherit"
+                  startIcon={<Iconify icon={GlobalIcons.refresh} />}
+                  disabled={!hasScope || query.isFetching || Boolean(accessDenied)}
+                  onClick={() => query.refetch()}
+                  sx={{ flexShrink: 0 }}
+                >
+                  Refresh
+                </Button>
+              </Stack>
+            )
           }
         />
       </Stack>
       <Scrollbar ariaLabel="Transport dashboard content" sx={{ flex: '1 1 0', minHeight: 0 }}>
         <Stack spacing={1.5} sx={{ pb: 2 }}>
-          {!hasScope ? (
+          {!canViewDashboard ? (
+            <Card sx={{ p: 2 }}>
+              <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                gap={1.5}
+                alignItems={{ sm: 'center' }}
+                justifyContent="space-between"
+              >
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="subtitle1">Transport Setup</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Review and configure the transport settings available to you.
+                  </Typography>
+                </Box>
+                {setupGuideAction}
+              </Stack>
+            </Card>
+          ) : !hasScope ? (
             <Card role="status" sx={{ p: 3 }}>
               <Typography variant="body2" color="text.secondary">
                 Select an academic year to view transport dashboard data.

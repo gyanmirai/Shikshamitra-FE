@@ -21,6 +21,7 @@ import { Box, Alert, Stack, Drawer, Button, Skeleton, DialogActions } from '@mui
 import { AdjustmentStatusEnum } from '../enums/adjustment.enum';
 import { useFinancePermissions } from '../../hooks/useFinancePermissions';
 import AdjustmentSourceFeeLines from './AdjustmentSourceFeeLines';
+import { getAdjustmentGrNumber } from '../utils/mapAdjustmentDetail';
 import FinancePolicyDrawerHeader from '../../policies/components/FinancePolicyDrawerHeader';
 import {
   ADJUSTMENT_STATUS_COLORS,
@@ -89,7 +90,7 @@ export default function AdjustmentView({
   const studentFields = detail
     ? [
         { label: 'Student name', value: detail.studentName },
-        { label: 'GR no.', value: detail.studentGrNo },
+        { label: 'GR no.', value: getAdjustmentGrNumber(detail) },
         { label: 'Roll no.', value: detail.rollNo },
         {
           label: 'Class / Division',

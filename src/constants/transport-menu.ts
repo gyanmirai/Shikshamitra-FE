@@ -1,3 +1,5 @@
+import type { NavItemBaseProps } from 'src/components/nav-section';
+
 import { transportPath } from 'src/routes/paths';
 
 import menuIconView from './icon-view';
@@ -166,7 +168,57 @@ export const transportSetupViewPermissions = [
   transportNotificationPermissions.view,
 ];
 
-const transportModule = {
+export const transportDashboardAccessPermissions = [
+  transportPermissions.dashboard,
+  ...transportSetupViewPermissions,
+];
+
+const vehicleManagementItem = {
+  title: 'Vehicle Management',
+  path: transportPaths.vehicleManagement,
+  _action: 'vehicle-management',
+  shortcutKey: 'Alt+T+3',
+  shortcutKeyName: 'Alt+T+3',
+  permissionName: transportPermissions.vehicleManagement,
+  icon: menuIconView('mdi:bus'),
+};
+
+const transportStaffItem = {
+  title: 'Transport Staff',
+  path: transportPaths.driverManagement,
+  _action: 'driver-management',
+  shortcutKey: 'Alt+T+3',
+  shortcutKeyName: 'Alt+T+3',
+  permissionName: transportPermissions.driverManagement,
+  icon: menuIconView('mdi:card-account-details-outline'),
+};
+
+const transportRequestsItem = {
+  title: 'Transport Requests',
+  path: transportPaths.applicationManagement,
+  _action: 'application-management',
+  shortcutKey: 'Alt+T+5',
+  shortcutKeyName: 'Alt+T+5',
+  permissionName: transportPermissions.applicationManagement,
+  icon: menuIconView('mdi:file-document-edit-outline'),
+};
+
+const seatingArrangementItem = {
+  title: 'Seating Arrangement',
+  path: transportPaths.seatingArrangement,
+  _action: 'seating-arrangement',
+  permissionName: transportSeatingPermissions.view,
+  icon: menuIconView('mdi:seat-passenger'),
+};
+
+type TransportNavItem = Omit<NavItemBaseProps, 'children'> & {
+  children?: TransportNavItem[];
+  shortcutKey?: string;
+};
+
+const createTransportModule = (
+  forSecurity: boolean
+): Record<typeof transportPath, { subheader: string; items: TransportNavItem[] }[]> => ({
   [transportPath]: [
     {
       subheader: '',
@@ -177,16 +229,22 @@ const transportModule = {
           _action: 'transport-dashboard',
           shortcutKey: 'Alt+T+1',
           shortcutKeyName: 'Alt+T+1',
-          permissionName: transportPermissions.dashboard,
+          permissionName: forSecurity
+            ? transportPermissions.dashboard
+            : transportDashboardAccessPermissions,
           icon: menuIconView('mdi:view-dashboard-outline'),
         },
-        {
-          title: 'Setup guide',
-          path: transportPaths.setup,
-          _action: 'transport-setup',
-          permissionName: transportSetupViewPermissions,
-          icon: menuIconView('mdi:clipboard-list-outline'),
-        },
+        ...(forSecurity
+          ? [
+              {
+                title: 'Setup guide',
+                path: transportPaths.setup,
+                _action: 'transport-setup',
+                permissionName: transportSetupViewPermissions,
+                icon: menuIconView('mdi:clipboard-list-outline'),
+              },
+            ]
+          : []),
         {
           title: 'Routes & Stops',
           _action: 'routes-and-stops',
@@ -216,49 +274,40 @@ const transportModule = {
             },
           ],
         },
+        ...(forSecurity
+          ? [
+              vehicleManagementItem,
+              transportStaffItem,
+              transportRequestsItem,
+              seatingArrangementItem,
+            ]
+          : [
+              {
+                title: 'Vehicles & Staff',
+                _action: 'vehicles-and-staff',
+                permissionName: [
+                  vehicleManagementItem.permissionName,
+                  transportStaffItem.permissionName,
+                ],
+                icon: menuIconView('mdi:bus'),
+                children: [{ ...vehicleManagementItem, title: 'Vehicles' }, transportStaffItem],
+              },
+              {
+                title: 'Member Management',
+                _action: 'member-management',
+                permissionName: [
+                  transportRequestsItem.permissionName,
+                  seatingArrangementItem.permissionName,
+                ],
+                icon: menuIconView('mdi:account-group-outline'),
+                children: [
+                  transportRequestsItem,
+                  { ...seatingArrangementItem, title: 'Seat Allocation' },
+                ],
+              },
+            ]),
         {
-          title: 'Vehicle Management',
-          path: transportPaths.vehicleManagement,
-          _action: 'vehicle-management',
-          shortcutKey: 'Alt+T+3',
-          shortcutKeyName: 'Alt+T+3',
-          permissionName: transportPermissions.vehicleManagement,
-          icon: menuIconView('mdi:bus'),
-        },
-        {
-          title: 'Transport Staff',
-          path: transportPaths.driverManagement,
-          _action: 'driver-management',
-          shortcutKey: 'Alt+T+3',
-          shortcutKeyName: 'Alt+T+3',
-          permissionName: transportPermissions.driverManagement,
-          icon: menuIconView('mdi:card-account-details-outline'),
-        },
-        // {
-        //   title: 'Route Allocation',
-        //   path: '/transport/member-transport',
-        //   _action: 'member-transport',
-        //   shortcutKey: 'Alt+T+4',
-        //   shortcutKeyName: 'Alt+T+4',
-        // },
-        {
-          title: 'Transport Requests',
-          path: transportPaths.applicationManagement,
-          _action: 'application-management',
-          shortcutKey: 'Alt+T+5',
-          shortcutKeyName: 'Alt+T+5',
-          permissionName: transportPermissions.applicationManagement,
-          icon: menuIconView('mdi:file-document-edit-outline'),
-        },
-        {
-          title: 'Seating Arrangement',
-          path: transportPaths.seatingArrangement,
-          _action: 'seating-arrangement',
-          permissionName: transportSeatingPermissions.view,
-          icon: menuIconView('mdi:seat-passenger'),
-        },
-        {
-          title: 'Transport Attendance',
+          title: forSecurity ? 'Transport Attendance' : 'Attendance',
           path: transportPaths.attendance,
           _action: 'transport-attendance',
           permissionName: transportPermissions.attendance,
@@ -315,12 +364,18 @@ const transportModule = {
               permissionName: transportVehicleSettingTasks.map((task) => task.viewPermission),
               icon: menuIconView('mdi:car-cog'),
             },
-            ...transportOtherSettingsTasks,
+            ...transportOtherSettingsTasks.map((task) =>
+              !forSecurity && task.path === transportPaths.settings.zoneAreaConfiguration
+                ? { ...task, title: 'Zone/Area' }
+                : task
+            ),
           ],
         },
       ],
     },
   ],
-};
+});
 
-export default transportModule;
+export const transportSecurityModule = createTransportModule(true);
+
+export default createTransportModule(false);

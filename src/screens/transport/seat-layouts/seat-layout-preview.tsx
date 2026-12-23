@@ -1,13 +1,16 @@
 import type { ReactNode } from 'react';
+import type { Theme } from '@mui/material/styles';
 import type { SeatPositionType, SeatLayoutDefinition } from 'src/redux/transport/seat-layout-api';
 
+import { varAlpha } from 'src/theme/styles';
+import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { Scrollbar } from 'src/components/scrollbar';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { Box, Stack, ButtonBase, Typography } from '@mui/material';
 import { FormSectionCard } from 'src/components/form-section-card';
 
+import SeatLayoutVehicleFrame from './seat-layout-vehicle-frame';
 import { seatLayoutRows, seatLayoutCapacity } from './seat-layout-model';
 
 type Props = {
@@ -22,10 +25,17 @@ type Props = {
     seatSize?: number;
   };
   embedded?: boolean;
+  registeredCapacity?: number;
 };
 
 const palette = {
-  Passenger: { bgcolor: 'background.paper', borderColor: 'divider', color: 'text.primary' },
+  Passenger: {
+    bgcolor: 'background.paper',
+    borderColor: 'grey.500',
+    color: 'text.primary',
+    backgroundImage: (theme: Theme) =>
+      `linear-gradient(${varAlpha(theme.vars.palette.info.mainChannel, 0.08)}, ${varAlpha(theme.vars.palette.info.mainChannel, 0.2)})`,
+  },
   Staff: { bgcolor: 'success.lighter', borderColor: 'success.main', color: 'success.darker' },
   Unavailable: {
     bgcolor: 'action.disabledBackground',
@@ -35,7 +45,7 @@ const palette = {
 };
 
 const seatTypeLabel: Record<SeatPositionType, string> = {
-  Passenger: 'Passenger seat',
+  Passenger: 'Student seat',
   Staff: 'Staff seat',
   Unavailable: 'Unavailable',
 };
@@ -47,10 +57,27 @@ const currentStyle = {
 };
 const selectedStyle = { bgcolor: 'info.darker', borderColor: 'info.main', color: 'info.lighter' };
 
-export default function SeatLayoutPreview({ definition, onSeatClick, seating, embedded }: Props) {
+export default function SeatLayoutPreview({
+  definition,
+  onSeatClick,
+  seating,
+  embedded,
+  registeredCapacity,
+}: Props) {
   const rows = seatLayoutRows(definition);
   const capacity = seatLayoutCapacity(definition);
-  const seatSize = seating?.seatSize ?? 44;
+  const seatSize = seating?.seatSize ?? 32;
+  const cushionHeight = seating ? Math.max(36, seatSize - 9) : seatSize - 9;
+  const rowWidth = (count: number) => count * (seatSize + 3) - 3;
+  const standardRowWidth =
+    rows.length > 1 || definition.lastRowSeats === null
+      ? rowWidth(definition.leftSeats + definition.rightSeats) + 29
+      : 0;
+  const vehicleWidth = Math.max(
+    170,
+    standardRowWidth + 20,
+    rowWidth(definition.lastRowSeats ?? 0) + 20
+  );
   const renderSeats = (seats: (typeof rows)[number]) =>
     seats.map((seat) => {
       const occupied = seating?.occupied(seat.row, seat.position);
@@ -87,33 +114,85 @@ export default function SeatLayoutPreview({ definition, onSeatClick, seating, em
           onClick={onSeatClick ? () => onSeatClick(seat.row, seat.position) : undefined}
           disabled={!onSeatClick || !selectable}
           sx={{
-            flex: 1,
-            minWidth: seating ? seatSize : 40,
-            minHeight: seating ? seatSize : 42,
-            border: selected || current ? 2 : 1,
-            borderRadius: 1,
-            fontSize: 'caption.fontSize',
-            fontWeight: 'fontWeightMedium',
-            flexDirection: seating ? 'column' : 'row',
-            ...appearance,
-            ...(seating && seat.type === 'Unavailable' && { borderStyle: 'dashed' }),
+            flexShrink: 0,
+            minWidth: seatSize,
+            width: seatSize,
+            minHeight: Math.max(seatSize - 4, cushionHeight),
+            borderRadius: '4px',
+            '&:not(.Mui-disabled):hover': { outline: '1px solid', outlineColor: 'primary.main' },
             '&.Mui-focusVisible': {
               outline: '2px solid',
               outlineColor: 'primary.main',
-              outlineOffset: 2,
+              outlineOffset: 1,
             },
           }}
         >
-          {seat.label}
-          {seating && (selected || current || occupied || seat.type === 'Staff') && (
-            <Iconify icon={selected ? GlobalIcons.tick : 'mdi:account-outline'} width={15} />
-          )}
-          {seat.type === 'Unavailable' && <Iconify icon={GlobalIcons.cancel} width={12} />}
+          <Box
+            component="span"
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              position: 'relative',
+              isolation: 'isolate',
+              width: 1,
+              minHeight: cushionHeight,
+              px: 0.25,
+              pt: 0.25,
+              pb: 0.625,
+              border: selected || current ? 2 : 1,
+              borderRadius: '6px 6px 4px 4px',
+              fontSize: seat.label.length > 3 ? 10 : 12,
+              lineHeight: 1,
+              fontWeight: 'fontWeightSemiBold',
+              flexDirection: seating ? 'column' : 'row',
+              gap: 0.125,
+              ...appearance,
+              boxShadow: (theme) =>
+                `inset 0 1px 0 ${varAlpha(theme.vars.palette.common.whiteChannel, 0.28)}, 0 1px 2px ${varAlpha(theme.vars.palette.grey['900Channel'], 0.28)}`,
+              '&::before': {
+                content: '""',
+                position: 'absolute',
+                bottom: 0,
+                left: 1,
+                right: 1,
+                height: 4,
+                borderRadius: '2px 2px 3px 3px',
+                bgcolor: 'grey.600',
+                opacity: 0.7,
+                pointerEvents: 'none',
+              },
+              '&::after': {
+                content: '""',
+                position: 'absolute',
+                inset: '6px 0 4px',
+                borderLeft: '2px solid',
+                borderRight: '2px solid',
+                borderColor: 'grey.600',
+                borderRadius: '2px',
+                opacity: 0.65,
+                pointerEvents: 'none',
+              },
+              ...(seating && seat.type === 'Unavailable' && { borderStyle: 'dashed' }),
+            }}
+          >
+            {seat.label}
+            {seating && (selected || current || occupied || seat.type === 'Staff') && (
+              <Iconify
+                icon={selected ? GlobalIcons.tick : 'mdi:account-outline'}
+                width={11}
+                aria-hidden
+              />
+            )}
+            {seat.type === 'Unavailable' && (
+              <Iconify icon={GlobalIcons.cancel} width={10} aria-hidden />
+            )}
+          </Box>
         </ButtonBase>
       );
       return tooltip ? (
         <CustomTooltip key={seat.position} title={tooltip} arrow describeChild>
-          <Box component="span" sx={{ display: 'flex', flex: 1, minWidth: seatSize }}>
+          <Box component="span" sx={{ display: 'flex', flexShrink: 0, width: seatSize }}>
             {button}
           </Box>
         </CustomTooltip>
@@ -124,85 +203,60 @@ export default function SeatLayoutPreview({ definition, onSeatClick, seating, em
 
   const content = (
     <>
+      {registeredCapacity !== undefined && (
+        <Stack
+          direction="row"
+          spacing={1.5}
+          useFlexGap
+          flexWrap="wrap"
+          alignItems="center"
+          sx={{ mb: 2, pb: 1.5, borderBottom: 1, borderColor: 'divider' }}
+        >
+          <Typography variant="body2">
+            Registered capacity: <strong>{registeredCapacity}</strong>
+          </Typography>
+          <Typography variant="body2">
+            Layout capacity: <strong>{capacity.physical}</strong>
+          </Typography>
+          <Label color={registeredCapacity === capacity.physical ? 'success' : 'warning'}>
+            {registeredCapacity === capacity.physical ? 'Capacity matched' : 'Capacity mismatch'}
+          </Label>
+        </Stack>
+      )}
       {!rows.length ? (
         <Typography variant="body2" color="text.secondary" sx={{ py: 5, textAlign: 'center' }}>
           Enter valid seating dimensions to preview the layout.
         </Typography>
       ) : (
-        <Scrollbar sx={{ maxWidth: 1 }}>
-          <Stack
-            spacing={1}
-            sx={{
-              mx: 'auto',
-              width: 'fit-content',
-              minWidth: Math.max(
-                230,
-                Math.max(...rows.map((row) => row.length)) * ((seating ? seatSize : 44) + 4) + 44
-              ),
-              maxWidth: '100%',
-              p: 1.5,
-              border: 1,
-              borderColor: 'divider',
-              borderRadius: 3,
-              bgcolor: 'background.neutral',
-            }}
-          >
-            <Box
-              sx={{
-                textAlign: 'center',
-                px: 1,
-                py: 0.5,
-                border: 1,
-                borderColor: 'divider',
-                borderRadius: '16px 16px 4px 4px',
-                bgcolor: 'background.paper',
-              }}
-            >
-              <Typography variant="caption" color="text.secondary">
-                Front of vehicle
-              </Typography>
-            </Box>
-            <Stack direction="row" spacing={1}>
-              {(['Left', 'Right'] as const).map((side) => (
-                <Stack
-                  key={side}
-                  spacing={0.5}
-                  alignItems={side === 'Left' ? 'flex-start' : 'flex-end'}
-                  sx={{ flex: 1, minHeight: 48 }}
-                >
-                  {definition.doorPosition === side && (
-                    <Typography variant="caption">Door</Typography>
-                  )}
-                  {definition.driverPosition === side && (
-                    <Typography
-                      variant="caption"
-                      sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}
-                    >
-                      <Iconify icon="mdi:steering" width={18} /> Driver
-                    </Typography>
-                  )}
-                </Stack>
-              ))}
-            </Stack>
-            {rows.map((row, index) => (
-              <Stack key={index} direction="row" spacing={0.5}>
-                {index === rows.length - 1 && definition.lastRowSeats !== null ? (
-                  renderSeats(row)
-                ) : (
-                  <>
-                    <Stack direction="row" spacing={0.5} sx={{ flex: definition.leftSeats || 0 }}>
+        <SeatLayoutVehicleFrame definition={definition} width={vehicleWidth}>
+          {rows.map((row, index) => (
+            <Stack key={index} direction="row" gap="3px" justifyContent="center">
+              {index === rows.length - 1 && definition.lastRowSeats !== null ? (
+                renderSeats(row)
+              ) : (
+                <>
+                  {definition.leftSeats > 0 && (
+                    <Stack direction="row" gap="3px" sx={{ flexShrink: 0 }}>
                       {renderSeats(row.slice(0, definition.leftSeats))}
                     </Stack>
-                    <Box aria-label="Aisle" sx={{ width: 20, flexShrink: 0 }} />
-                    <Stack direction="row" spacing={0.5} sx={{ flex: definition.rightSeats || 0 }}>
+                  )}
+                  <Box
+                    aria-label="Aisle"
+                    sx={{
+                      minWidth: 26,
+                      flex: 1,
+                    }}
+                  />
+                  {definition.rightSeats > 0 && (
+                    <Stack direction="row" gap="3px" sx={{ flexShrink: 0 }}>
                       {renderSeats(row.slice(definition.leftSeats))}
                     </Stack>
-                  </>
-                )}
-              </Stack>
-            ))}
-          </Stack>
-        </Scrollbar>
+                  )}
+                </>
+              )}
+            </Stack>
+          ))}
+        </SeatLayoutVehicleFrame>
       )}
       <Stack direction="row" spacing={1.5} useFlexGap flexWrap="wrap" sx={{ mt: 2 }}>
         {seating
@@ -267,9 +321,9 @@ export default function SeatLayoutPreview({ definition, onSeatClick, seating, em
     content
   ) : (
     <FormSectionCard
-      title="Layout Preview"
+      title={registeredCapacity === undefined ? 'Layout Preview' : 'Seat Layout Preview'}
       icon="mdi:bus"
-      descriptionTooltip="Preview the actual passenger positions. Select a seat to apply its configured type."
+      descriptionTooltip="Preview the actual seat positions. Select a seat to apply its configured type."
     >
       {content}
     </FormSectionCard>

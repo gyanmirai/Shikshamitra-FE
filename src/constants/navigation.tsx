@@ -8,12 +8,12 @@ import libraryModule from 'src/constants/library-menus';
 import academicModule from 'src/constants/academic-menu';
 import securityModule from 'src/constants/security-menu';
 import calendarModule from 'src/constants/calendar-menu';
-import transportModule from 'src/constants/transport-menu';
 import resourceManagement from 'src/constants/resource-menu';
-import communicationModule, { communicationSecurityModule } from 'src/constants/comminication-menu';
 import securityGuardModule from 'src/constants/security-gaurd-menu';
+import transportModule, { transportSecurityModule } from 'src/constants/transport-menu';
 import studentModule, { defaultModulePermissionName } from 'src/constants/student-menu';
 import instituteSetupModule, { instituteSetupPaths } from 'src/constants/institute-setup';
+import communicationModule, { communicationSecurityModule } from 'src/constants/comminication-menu';
 import {
   hrPath,
   hostelPath,
@@ -197,7 +197,9 @@ export const navData = (visibility: boolean[], forSecurity = false) => [
         shortcutKey: 'Alt+T',
         shortcutKeyName: 'Alt+T',
         visibility: visibility[9],
-        submodule: transportModule[transportPath].flatMap((list) => list.items),
+        submodule: (forSecurity ? transportSecurityModule : transportModule)[transportPath].flatMap(
+          (list) => list.items
+        ),
         permissionName: `${defaultModulePermissionName}Transport`,
       },
       {

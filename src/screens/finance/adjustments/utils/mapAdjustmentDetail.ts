@@ -3,6 +3,9 @@ import { AdjustmentStatusEnum } from '../enums/adjustment.enum';
 import type { AdjustmentRequest } from '../types/adjustment.types';
 import type { FeeAdjustmentDetailDto } from '../types/adjustmentApi.types';
 
+export const getAdjustmentGrNumber = (detail: FeeAdjustmentDetailDto) =>
+  detail.studentGrNumber?.trim() || detail.studentGrNo?.toString();
+
 export const mapDetailToAdjustmentRequest = (
   detail: FeeAdjustmentDetailDto
 ): AdjustmentRequest => ({
@@ -11,7 +14,7 @@ export const mapDetailToAdjustmentRequest = (
   unavailableReason: detail.unavailableReason,
   studentId: detail.studentId,
   studentName: detail.studentName,
-  studentGrNo: detail.studentGrNo?.toString(),
+  studentGrNo: getAdjustmentGrNumber(detail),
   className: detail.className,
   divisionName: detail.divisionName,
   rollNumber: detail.rollNo,

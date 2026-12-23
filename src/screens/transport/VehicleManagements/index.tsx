@@ -15,6 +15,7 @@ import { useGetVehicleDetailsQuery } from 'src/redux/transport/vehicle-managemen
 import {
   transportPaths,
   transportPermissions,
+  transportVehicleSettings,
   registerVehiclePermission,
 } from 'src/constants/transport-menu';
 
@@ -38,6 +39,14 @@ function VehicleWorkspace({ yearId, showBreadCumb }: VehicleWorkspaceProps) {
   );
   const canUpdateVehicle = useSelector((state: RootState) =>
     hasGrantedPermission(state.auth.permissions, transportPermissions.vehicleManagement)
+  );
+  const canCreateSeatLayout = useSelector(
+    (state: RootState) =>
+      hasGrantedPermission(
+        state.auth.permissions,
+        transportVehicleSettings.layouts.viewPermission
+      ) &&
+      hasGrantedPermission(state.auth.permissions, transportVehicleSettings.layouts.writePermission)
   );
   const tenantId = useSelector((state: RootState) => state.auth.sessionContext?.tenantId);
   const [drawer, setDrawer] = useState<{ vehicleId?: string }>();
@@ -141,6 +150,7 @@ function VehicleWorkspace({ yearId, showBreadCumb }: VehicleWorkspaceProps) {
           <RegisterVehicleDrawer
             key={editingId ?? 'new-vehicle'}
             academicYearId={yearId}
+            canCreateSeatLayout={canRegister && canCreateSeatLayout}
             schoolName={tenant?.extraProperties?.InstituteName || tenant?.name}
             editVehicle={editingId ? vehicleDetails.currentData : undefined}
             onClose={closeDrawer}
