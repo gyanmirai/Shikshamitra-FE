@@ -15,7 +15,6 @@ import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
 import { DatePicker, TimePicker } from '@mui/x-date-pickers';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { DialogScrollContent } from 'src/components/customDialog';
-import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import {
   Box,
   Grid,
@@ -65,7 +64,8 @@ const getValidationSchema = (currentYear: any) => {
           .test('is-after-start-time', 'End time must be after start time', function (value) {
             const { meetingTime } = this.parent;
             if (!value || !meetingTime) return true;
-            return dayjs(value as Dayjs).format('HH:mm') > dayjs(meetingTime).format('HH:mm');
+            return dayjs(value as Dayjs).isValid() && dayjs(meetingTime).isValid() &&
+              dayjs(value as Dayjs).format('HH:mm') > dayjs(meetingTime).format('HH:mm');
           }),
       otherwise: (schema) => schema.nullable(),
     }),
@@ -161,6 +161,7 @@ const getValidationSchema = (currentYear: any) => {
         schema
           .typeError('Interval must be a number')
           .required('Interval count is required')
+          .integer()
           .min(1, 'Interval must be at least 1'),
       otherwise: (schema) => schema.nullable(),
     }),
@@ -182,14 +183,15 @@ const getValidationSchema = (currentYear: any) => {
         then: (schema) =>
           schema
             .required('Day of month is required')
+            .integer()
             .min(1, 'Day must be at least 1')
             .max(31, 'Day cannot exceed 31'),
         otherwise: (schema) => schema.nullable(),
       }),
 
-    onTheWeek: Yup.string().when(['repeatFrequency', 'monthlyOption'], {
+    onTheWeek: Yup.string().when(['repeatFrequency', 'customInterval', 'monthlyOption'], {
       is: (repeatFrequency: string, customInterval: string, monthlyOption: string) =>
-        repeatFrequency === 'Custom' && customInterval === 'months' && monthlyOption === 'onThe',
+        (repeatFrequency === 'Monthly' || (repeatFrequency === 'Custom' && customInterval === 'months')) && monthlyOption === 'onThe',
       then: (schema) =>
         schema
           .oneOf(['First', 'Second', 'Third', 'Fourth', 'Last'])
@@ -199,7 +201,7 @@ const getValidationSchema = (currentYear: any) => {
 
     onTheDay: Yup.string().when(['repeatFrequency', 'customInterval', 'monthlyOption'], {
       is: (repeatFrequency: string, customInterval: string, monthlyOption: string) =>
-        repeatFrequency === 'Custom' && customInterval === 'months' && monthlyOption === 'onThe',
+        (repeatFrequency === 'Monthly' || (repeatFrequency === 'Custom' && customInterval === 'months')) && monthlyOption === 'onThe',
       then: (schema) =>
         schema
           .oneOf(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
@@ -935,7 +937,7 @@ const RecurringScheduleForm: React.FC<RecurringScheduleFormProps> = ({
   };
 
   return (
-    <BackPopUpChecked initialValues={formik.initialValues} currentValues={formik.values}>
+    <>
       <DialogScrollContent sx={{ p: 2 }}>
         {renderRecurringFields()}
 
@@ -956,7 +958,9 @@ const RecurringScheduleForm: React.FC<RecurringScheduleFormProps> = ({
       <DialogActions sx={{ p: 2, boxShadow: 'var(--shadows-10)' }}>
         <Button
           startIcon={<Iconify icon={GlobalIcons.cancel} />}
-          onClick={() => onClose(null, false)}
+          onClick={() => {
+            if (!formik.dirty || window.confirm('Discard your schedule changes?')) onClose(null, false);
+          }}
           variant="outlined"
           size="small"
         >
@@ -964,7 +968,7 @@ const RecurringScheduleForm: React.FC<RecurringScheduleFormProps> = ({
         </Button>
         <Button
           startIcon={<Iconify icon={GlobalIcons.submit} width={20} height={20} />}
-          type="submit"
+          type="button"
           variant="contained"
           size="small"
           onClick={(e: any) => formik.handleSubmit(e)}
@@ -972,7 +976,7 @@ const RecurringScheduleForm: React.FC<RecurringScheduleFormProps> = ({
           Submit
         </Button>
       </DialogActions>
-    </BackPopUpChecked>
+    </>
   );
 };
 

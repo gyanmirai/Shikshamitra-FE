@@ -24,6 +24,7 @@ const meeting = {
   startDate: midnight,
   endDate: midnight,
   status: 0,
+  mode: 0,
   eventType: { name: 'Briefing', isMeeting: true },
 } as IEventAnnouncement;
 
@@ -56,8 +57,19 @@ it('uses the written meeting day for both event table dates', () => {
   );
   const [briefing, workshop] = screen.getAllByTestId('calendar-event-row');
   expect(within(briefing).getAllByText('23-12-2026')).toHaveLength(2);
+  expect(within(briefing).getByText('Online')).toBeVisible();
   expect(within(workshop).getByText('24-12-2026')).toBeVisible();
   expect(within(workshop).getByText('25-12-2026')).toBeVisible();
+});
+
+it('shows both dates and clocks from ordinary event instants in the viewer time zone', () => {
+  const event = { ...range, startTime: '19:00', endTime: '18:15' };
+  renderWithProviders(
+    <ThemeProvider theme={theme}>
+      <EventDetails open onClose={vi.fn()} event={event as unknown as IEventAnnouncement} />
+    </ThemeProvider>
+  );
+  expect(within(screen.getByRole('dialog')).getByText('00:30 - 23:45')).toBeVisible();
 });
 
 it('uses the written meeting day in direct details', () => {

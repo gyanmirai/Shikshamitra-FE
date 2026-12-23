@@ -4,15 +4,14 @@ import type { RootState } from 'src/redux/store';
 
 import dayjs from 'dayjs';
 import { useFormik } from 'formik';
-import React, { useMemo } from 'react';
-import { LoadingButton } from '@mui/lab';
+import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
 import { Editor } from 'src/components/editor';
 import { useTheme } from '@mui/material/styles';
+import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { Scrollbar } from 'src/components/scrollbar';
-import { useDispatch, useSelector } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
 import CheckBoxIcon from '@mui/icons-material/CheckBox';
 import CustomSelect from 'src/components/custom-select';
@@ -21,7 +20,6 @@ import { shikshaMitraToast } from 'src/components/toast';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { getAuthSessionCacheRevision } from 'src/redux/session-cache';
-import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { DatePicker, DateTimePicker, MobileTimePicker } from '@mui/x-date-pickers';
@@ -38,8 +36,10 @@ import {
   Box,
   Grid,
   Chip,
+  Alert,
   Button,
   Switch,
+  Skeleton,
   Checkbox,
   TextField,
   Autocomplete,
@@ -49,6 +49,7 @@ import {
 } from '@mui/material';
 
 import RecurringScheduleForm from './components/RecurringScheduleForm';
+import { getRecurrenceSummary } from './components/getReccuringMessage';
 import { getEventInitialValues } from './components/getEventInitialValues';
 import { eventAnnouncementValidationSchema } from './components/getValidationEventSchema';
 import { buildEventPayload, resolveMeetingEventType } from './components/buildEventPayload';
@@ -66,7 +67,7 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
     params: { academicYearId: currentYear?.id, includeDetails: true },
     options: { skip: !currentYear?.id },
   });
-  const { data: eventData } = useQueryAndMutation({
+  const { data: eventData, isFetching: loadingEvent, refetch: retryEvent } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetEventByIdQuery,
     params: { id: initialValues?.id || '' },
@@ -93,25 +94,7 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
   });
 
   const openRecurringDialog = useBoolean();
-  // State to store list of all organizations/branches
-  const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
-
-  const dispatch = useDispatch();
-
-  const handleCloseDialog = (_e: any, isSubmit?: boolean) => {
-    const resetState = () => {
-      setTimeout(() => {
-        openRecurringDialog.onFalse();
-        dispatch(setIsChanges(false));
-      }, 200); // Delay for dialog transition
-    };
-
-    if (isSubmit || (isChanges && window.confirm('Are you sure you want to leave this page?'))) {
-      resetState();
-    } else if (!isChanges) {
-      resetState();
-    }
-  };
+  const [pendingFrequency, setPendingFrequency] = useState('');
   const typeOptions: EventTypeOption[] = eventTypeData?.items ?? [];
   const defaultType = isEdit
     ? undefined
@@ -131,8 +114,6 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
     validationSchema: eventAnnouncementValidationSchema(currentYear),
     enableReinitialize: true,
     onSubmit: async (values) => {
-      const isEditMode = !!eventData;
-
       if (!currentYear?.id) {
         shikshaMitraToast.error({
           message: 'Please select an academic year before saving event',
@@ -152,9 +133,9 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
         }
         if (revision !== getAuthSessionCacheRevision()) return;
         const payload = buildEventPayload({ ...values, attachment }, currentYear.id);
-        if (isEditMode) {
+        if (isEdit) {
           await updateEvent({
-            eventId: eventData?.id,
+            eventId: initialValues?.id,
             body: payload,
           }).unwrap();
 
@@ -177,11 +158,35 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
         onClose(null, true);
       } catch (error: any) {
         shikshaMitraToast.error({
-          message: error?.data?.message || `Failed to ${isEditMode ? 'update' : 'create'} event`,
+          message: error?.data?.message || `Failed to ${isEdit ? 'update' : 'create'} event`,
         });
       }
     },
   });
+
+  if (isEdit && (!initialValues?.id || eventData?.id !== initialValues.id)) {
+    return loadingEvent ? (
+      <Box role="status" aria-label="Loading event" sx={{ p: 2 }}>
+        <Skeleton height={56} />
+        <Skeleton variant="rounded" height={160} />
+      </Box>
+    ) : (
+      <Alert
+        severity="error"
+        action={
+          <Button
+            color="inherit"
+            size="small"
+            onClick={() => (initialValues?.id ? retryEvent() : onClose(null, false))}
+          >
+            {initialValues?.id ? 'Retry' : 'Cancel'}
+          </Button>
+        }
+      >
+        Could not load this event for editing.
+      </Alert>
+    );
+  }
 
   const isMeetingType = formik.values.isMeeting;
 
@@ -354,7 +359,7 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
                     showVisibleDocumentCount={1}
                     onChange={(value) => formik.setFieldValue('attachment', value)}
                     primaryText="Click to upload event poster"
-                    secondaryText="Maximum file size is 5MB"
+                    secondaryText="PNG, JPEG or PDF up to 5 MB. Images up to 16 megapixels."
                     disabled={formik.isSubmitting}
                     maxFileSizeMb={5}
                     error={
@@ -484,7 +489,7 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
                   </>
                 )}
 
-                {formik.values.isRecurring && (
+                {isMeetingType && formik.values.isRecurring && (
                   <>
                     <Grid size={{ xs: 12, md: 4 }}>
                       <ShakingTextField
@@ -500,9 +505,7 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
                           ]}
                           value={formik.values.repeatFrequency}
                           onChange={(val) => {
-                            formik.setFieldValue('repeatFrequency', val);
-                            formik.setFieldValue('day', '');
-                            formik.setFieldTouched('repeatFrequency', false);
+                            setPendingFrequency(String(val));
                             openRecurringDialog.onTrue();
                           }}
                           formControlProps={{ fullWidth: true, sx: { minWidth: '200px' } }}
@@ -519,6 +522,20 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
                       </ShakingTextField>
                     </Grid>
 
+                    {formik.values.repeatFrequency && (
+                      <Grid size={{ xs: 12, md: 4 }}>
+                        <Button
+                          type="button"
+                          size="small"
+                          onClick={() => {
+                            setPendingFrequency(formik.values.repeatFrequency);
+                            openRecurringDialog.onTrue();
+                          }}
+                        >
+                          Edit schedule
+                        </Button>
+                      </Grid>
+                    )}
                     <CustomDialog
                       title="Recurring Schedule"
                       open={openRecurringDialog.value}
@@ -526,8 +543,9 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
                       maxWidth="sm"
                     >
                       <RecurringScheduleForm
-                        initialValues={formik.values}
-                        onClose={handleCloseDialog}
+                        key={pendingFrequency}
+                        initialValues={{ ...formik.values, repeatFrequency: pendingFrequency }}
+                        onClose={openRecurringDialog.onFalse}
                         onSubmit={(values) => {
                           formik.setValues({
                             ...formik.values,
@@ -623,7 +641,7 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
                   </>
                 )}
 
-                {formik.values.recurrenceSummary && (
+                {isMeetingType && formik.values.isRecurring && formik.values.repeatFrequency && (
                   <Grid size={{ xs: 12 }}>
                     <Box
                       sx={{
@@ -633,7 +651,7 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
                         fontWeight: 500,
                       }}
                     >
-                      {formik.values.recurrenceSummary}
+                      {getRecurrenceSummary(formik.values)}
                     </Box>
                   </Grid>
                 )}
@@ -695,18 +713,7 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
                         value={formik.values.venue}
                         error={formik.touched.venue && Boolean(formik.errors.venue)}
                         helperText={formik.touched.venue && formik.errors.venue}
-                        onChange={(e) => {
-                          const value = e.target.value
-                            // Remove everything except letters and spaces
-                            .replace(/[^a-zA-Z0-9\s]/g, '')
-                            // Capitalize each word
-                            .split(' ')
-                            .map((word) =>
-                              word ? word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() : ''
-                            )
-                            .join(' ');
-                          formik.setFieldValue('venue', value);
-                        }}
+                        onChange={formik.handleChange}
                       />
                     </ShakingTextField>
                   </Grid>
@@ -724,7 +731,7 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
             >
               Cancel
             </Button>
-            <LoadingButton
+            <Button
               data-testid="calendar-event-submit-button"
               variant="contained"
               size="small"
@@ -739,7 +746,7 @@ const AddEvent: React.FC<IAddEventProps> = ({ initialValues = null, onClose, isE
               }
             >
               {initialValues ? 'Update' : 'Submit'}
-            </LoadingButton>
+            </Button>
           </DialogActions>
         </Box>
       </form>

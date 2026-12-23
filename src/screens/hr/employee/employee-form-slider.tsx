@@ -68,7 +68,7 @@ export const FormSlider = ({
     initializedStepsRef.current[7] = false;
   }, [currentYear?.id]);
 
-  const { currentData: basicDetails, isLoading: basicDetailsLoading } = useQueryAndMutation({
+  const basicQuery = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetBasicInformationQuery,
     params: editData?.id,
@@ -76,6 +76,7 @@ export const FormSlider = ({
       skip: !(editData?.id && (step === 0 || (step === 7 && !initialAccessControlUserId))),
     },
   });
+  const basicDetails = basicQuery.currentData;
   const accessControlUserId = initialAccessControlUserId || basicDetails?.userId || null;
 
   const familyQuery = useQueryAndMutation({
@@ -86,7 +87,7 @@ export const FormSlider = ({
       skip: !(editData?.id && step === 1),
     },
   });
-  const { currentData: additionalDetails, isLoading: additionalDetailsLoading } = useQueryAndMutation({
+  const additionalQuery = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetAdditionalInformationQuery,
     params: editData?.id,
@@ -102,15 +103,6 @@ export const FormSlider = ({
       skip: !(editData?.id && step === 4),
     },
   });
-  const familyDetails = familyQuery.currentData;
-  const workExperience = experienceQuery.currentData;
-  const versionedRead = step === 1 ? familyQuery : step === 4 ? experienceQuery : undefined;
-  const needsSnapshot = editData?.id && versionedRead && !initializedStepsRef.current[step];
-  const profileLoading = needsSnapshot && (versionedRead.isLoading || versionedRead.isFetching);
-  const profileFailed = needsSnapshot && !profileLoading &&
-    (versionedRead.isError || !versionedRead.currentData?.revision);
-  const readyStep = versionedRead && !profileLoading && !profileFailed ? step : null;
-
   const { currentData: bankDetails, isLoading: bankDetailsLoading } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetBankDetailsQuery,
@@ -120,22 +112,38 @@ export const FormSlider = ({
     },
   });
 
-  const { currentData: reportingManagerDetails, isLoading: reportingManagerDetailsLoading } =
-    useQueryAndMutation({
-      type: 'query',
-      currentQueryAndMutation: useGetReportingManagerByEmployeeIdQuery,
-      params: editData?.id,
-      options: {
-        skip: !(editData?.id && step === 6),
-      },
-    });
+  const managerQuery = useQueryAndMutation({
+    type: 'query',
+    currentQueryAndMutation: useGetReportingManagerByEmployeeIdQuery,
+    params: editData?.id,
+    options: { skip: !(editData?.id && step === 6) },
+  });
+  const familyDetails = familyQuery.currentData;
+  const additionalDetails = additionalQuery.currentData;
+  const workExperience = experienceQuery.currentData;
+  const reportingManagerDetails = managerQuery.currentData;
+  const profileRead = [
+    basicQuery,
+    familyQuery,
+    additionalQuery,
+    null,
+    experienceQuery,
+    null,
+    managerQuery,
+    initialAccessControlUserId ? null : basicQuery,
+  ][step];
+  const needsSnapshot = editData?.id && profileRead && !initializedStepsRef.current[step];
+  const profileLoading = needsSnapshot && (profileRead.isLoading || profileRead.isFetching);
+  const profileFailed =
+    needsSnapshot &&
+    !profileLoading &&
+    (profileRead.isError ||
+      !profileRead.currentData ||
+      ((step === 1 || step === 4) && !profileRead.currentData.revision));
+  const readyStep = profileLoading || profileFailed ? null : step;
 
-  const {
-    data: accessControl,
-    currentData: currentAccessControl,
-    isLoading: accessControlLoading,
-    isFetching: accessControlFetching,
-  } = useQueryAndMutation({
+  const readAccess = Boolean(accessControlUserId && currentYear?.id && step === 7);
+  const accessQuery = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetAccessControlQuery,
     params: {
@@ -143,41 +151,38 @@ export const FormSlider = ({
       academicYearId: currentYear?.id,
       employeeId: getSavedEmployeeId(formik.values, editData),
     },
-    options: { skip: !(accessControlUserId && currentYear?.id && step === 7) },
+    options: { skip: !readAccess },
   });
-  const activeAccessControl =
-    currentAccessControl ?? (!accessControlFetching ? accessControl : undefined);
-
-  const {
-    data: boardsData,
-    currentData: currentBoardsData,
-    isLoading: boardsLoading,
-    isFetching: boardsFetching,
-  } = useQueryAndMutation({
+  const boardsQuery = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetBoardsQuery,
     options: { skip: step !== 7 },
   });
-  const activeBoardsData = currentBoardsData ?? (!boardsFetching ? boardsData : undefined);
+  const { currentData: activeAccessControl, isFetching: accessControlFetching } = accessQuery;
+  const { currentData: activeBoardsData, isFetching: boardsFetching } = boardsQuery;
   const allBoardsForYear = useMemo(
     () => activeBoardsData?.items?.filter((b: any) => b.academicYearId === currentYear?.id),
     [activeBoardsData?.items, currentYear?.id]
   );
-  const isAcademicPermissionInitialLoading =
+  const academicLoading =
     step === 7 &&
-    ((Boolean(accessControlUserId && currentYear?.id) &&
-      !activeAccessControl &&
-      (accessControlLoading || accessControlFetching)) ||
-      (!activeBoardsData && (boardsLoading || boardsFetching)));
+    (boardsQuery.isLoading ||
+      boardsFetching ||
+      (readAccess && (accessQuery.isLoading || accessControlFetching)));
+  const isAcademicPermissionInitialLoading = academicLoading && !initializedStepsRef.current[7];
+  // An empty selection clears existing assignments. Only an actual hierarchy
+  // response, including an empty array, can establish that starting point.
+  const boardsFailed = boardsQuery.isError || !Array.isArray(activeBoardsData?.items);
+  const accessFailed =
+    readAccess && (accessQuery.isError || !Array.isArray(activeAccessControl?.accessibleHierarchy));
+  const academicReadFailed = step === 7 && !academicLoading && (boardsFailed || accessFailed);
   const isAcademicPermissionSubmitReady =
-    step === 7 &&
-    Boolean(
-      accessControlUserId &&
-      currentYear?.id &&
-      Array.isArray(allBoardsForYear) &&
-      allBoardsForYear.length > 0 &&
-      !isAcademicPermissionInitialLoading
-    );
+    readAccess &&
+    !profileLoading &&
+    !profileFailed &&
+    !academicLoading &&
+    !academicReadFailed &&
+    Boolean(allBoardsForYear?.length);
   useEffect(() => {
     onAcademicPermissionReadyChange?.(isAcademicPermissionSubmitReady);
     return () => {
@@ -189,9 +194,7 @@ export const FormSlider = ({
   useEffect(() => {
     if (initializedStepsRef.current[step]) return;
     if (!editData?.id || profileLoading || profileFailed) return;
-    if (basicDetails?.userId && step === 7 && !formikRef.current.values.userId) {
-      formikRef.current.setFieldValue('userId', basicDetails.userId, false);
-    }
+    if (step === 7 && !isAcademicPermissionSubmitReady) return;
 
     if (basicDetails && step === 0) {
       const updatedFields = personalInformationInitialValues(basicDetails);
@@ -247,27 +250,26 @@ export const FormSlider = ({
         },
       });
       initializedStepsRef.current[step] = true;
-    } else if (activeAccessControl && step === 7 && allBoardsForYear) {
-      if (activeAccessControl?.accessibleHierarchy) {
-        const data = expandAccessibleHierarchy(activeAccessControl, allBoardsForYear);
-        const updatedFields = academicPermissionInitialValues(
-          compressExplicitAcademicSelection(data, allBoardsForYear)
-        );
-
-        formikRef.current.resetForm({
-          values: {
-            ...formikRef.current.values,
-            ...updatedFields,
-            academicPermission: data,
-          },
-        });
-        initializedStepsRef.current[step] = true;
-      }
+    } else if (step === 7) {
+      const data = expandAccessibleHierarchy(activeAccessControl, allBoardsForYear);
+      const updatedFields = academicPermissionInitialValues(
+        compressExplicitAcademicSelection(data, allBoardsForYear)
+      );
+      formikRef.current.resetForm({
+        values: {
+          ...formikRef.current.values,
+          ...updatedFields,
+          userId: accessControlUserId,
+          academicPermission: data,
+        },
+      });
+      initializedStepsRef.current[step] = true;
     }
   }, [
     editData?.id,
     profileLoading,
     profileFailed,
+    isAcademicPermissionSubmitReady,
     basicDetails,
     familyDetails,
     additionalDetails,
@@ -275,6 +277,7 @@ export const FormSlider = ({
     bankDetails,
     reportingManagerDetails,
     activeAccessControl,
+    accessControlUserId,
     allBoardsForYear,
     currentYear?.id,
     step,
@@ -284,9 +287,17 @@ export const FormSlider = ({
     return () => onProfileReadyChange?.(null);
   }, [onProfileReadyChange, readyStep]);
 
-  if (profileFailed) {
+  if (profileFailed || academicReadFailed) {
+    const failedRead = profileFailed ? profileRead : boardsFailed ? boardsQuery : accessQuery;
     return (
-      <Alert severity="error" action={<Button color="inherit" onClick={() => versionedRead.refetch()}>Retry</Button>}>
+      <Alert
+        severity="error"
+        action={
+          <Button size="small" color="inherit" onClick={() => failedRead.refetch()}>
+            Retry
+          </Button>
+        }
+      >
         Could not load staff details. Try again.
       </Alert>
     );
@@ -313,11 +324,9 @@ export const FormSlider = ({
                     width="100%"
                     height="100%"
                   >
-                    {basicDetailsLoading ||
+                    {(step === 7 && basicQuery.isLoading) ||
                     profileLoading ||
-                    additionalDetailsLoading ||
                     bankDetailsLoading ||
-                    reportingManagerDetailsLoading ||
                     isAcademicPermissionInitialLoading ? (
                       <StepSkeleton step={step} />
                     ) : (

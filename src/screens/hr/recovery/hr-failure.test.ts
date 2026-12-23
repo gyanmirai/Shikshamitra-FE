@@ -96,6 +96,19 @@ describe('HR failure contract', () => {
     });
   });
 
+  it.each([
+    ['HR:Leave:020014', 'overlap an existing leave request'],
+    ['HR:Leave:020032', 'at least one working day'],
+    ['HR:Leave:020047', 'within the staff member’s employment period'],
+  ])('explains leave date rejection %s without sending staff to policy setup', (code, reason) => {
+    const detail = 'One or more business rules were violated.';
+    [{ errorCode: code, detail }, { error: { code, message: detail } }].forEach((data) => {
+      const failure = normalizeHrFailure({ status: 400, data });
+      expect(failure.message).toContain(reason);
+      expect(failure.setup).toBeUndefined();
+    });
+  });
+
   it.each([401, 403])('does not suggest a permission bypass for %s', (status) => {
     expect(
       normalizeHrFailure({ status, data: { detail: 'secret', errorCode: 'HR:Employee:010201' } })

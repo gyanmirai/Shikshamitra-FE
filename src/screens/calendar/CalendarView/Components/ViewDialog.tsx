@@ -174,7 +174,11 @@ export default function CalendarViewDialog({ open, onClose, data }: ViewDialogPr
                 title="Recurrence"
                 value={
                   getRecurrenceSummary(
-                    readSchedule({ isRecurring: true, recurrenceJson: data.recurrenceJson })
+                    readSchedule({
+                      isRecurring: true,
+                      recurrenceJson: data.recurrenceJson,
+                      meetingDate: startDate,
+                    })
                   ) || 'Recurring meeting'
                 }
               />

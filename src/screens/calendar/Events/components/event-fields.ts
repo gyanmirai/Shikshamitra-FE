@@ -16,10 +16,30 @@ export function isMeetingLink(value?: string | null): value is string {
 export function posterPath(value: string) {
   const prefix = '/api/files/';
   const name = value.startsWith(prefix) ? decodeURIComponent(value.slice(prefix.length)) : value;
-  if (!name.trim() || /[/\\]/.test(name) || name === '.' || name === '..') {
+  if (!name.trim() || /[/\\:]/.test(name) || name === '.' || name === '..') {
     throw new Error('Invalid poster reference.');
   }
   return `${prefix}${encodeURIComponent(name)}`;
+}
+
+export function isStoredPoster(value: unknown): value is string {
+  if (typeof value !== 'string' || !/\.(png|jpe?g|pdf)$/i.test(value)) return false;
+  try {
+    posterPath(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function readRepeatUntil(value?: string) {
+  if (!value || /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  // Older Dayjs pickers serialized local midnight as UTC. Match the calendar's school date.
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return undefined;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? undefined
+    : new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(date);
 }
 
 type Schedule = Pick<
@@ -74,7 +94,7 @@ export function readSchedule(
       onDay: simpleMonthly ? simpleMonthly.date() : number('onDay'),
       onTheWeek: text('onTheWeek'),
       onTheDay: text('onTheDay'),
-      repeatUntil: text('repeatUntil'),
+      repeatUntil: readRepeatUntil(text('repeatUntil')),
     };
   } catch {
     // Do not silently save a broken series as a one-off. The editor requires a new schedule.

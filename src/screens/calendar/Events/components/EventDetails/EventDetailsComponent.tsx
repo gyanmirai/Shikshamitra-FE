@@ -5,8 +5,8 @@ import { Scrollbar } from 'src/components/scrollbar';
 import { sanitizeHtml } from 'src/utils/sanitize-html';
 import { shikshaMitraToast } from 'src/components/toast';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { eventDisplayDates } from 'src/redux/calendar/event-schedule';
 import { useGetEventByIdQuery } from 'src/redux/calendar/events/eventApi';
+import { eventDisplayDates, usesSeparateClocks } from 'src/redux/calendar/event-schedule';
 import { fetchProtectedPreview } from 'src/components/preview-document/fetch-protected-preview';
 import {
   Close,
@@ -31,7 +31,7 @@ import {
 } from '@mui/material';
 
 import { getRecurrenceSummary } from '../getReccuringMessage';
-import { posterPath, readSchedule, isMeetingLink } from '../event-fields';
+import { posterPath, readSchedule, isMeetingLink, isStoredPoster } from '../event-fields';
 
 import type { IEventAnnouncement } from '../../type';
 
@@ -151,7 +151,7 @@ const EventDetailsComponent = ({
                 <InfoCard
                   icon={<AccessTime color="primary" />}
                   title="Time"
-                  value={formatTimeRange(eventData.startTime, eventData.endTime)}
+                  value={formatTimeRange(eventData)}
                 />
               </Grid>
 
@@ -320,15 +320,15 @@ const resolveAttachment = (eventData: EventDetails) => {
     };
   }
 
-  if (attachment && typeof attachment === 'object') {
+  if (attachment && typeof attachment === 'object' && isStoredPoster(attachment.url)) {
     return {
-      name: attachment.name || attachment.url || attachment.base64 || 'Poster',
-      url: attachment.url || attachment.base64 || '',
+      name: attachment.name || 'Poster',
+      url: attachment.url,
       objectUrl: undefined,
     };
   }
 
-  if (typeof eventData.poster === 'string' && eventData.poster) {
+  if (isStoredPoster(eventData.poster)) {
     const posterName = eventData.poster.split('/').pop();
     return {
       name: posterName || eventData.poster,
@@ -395,7 +395,11 @@ const formatDate = (value?: string | null) => {
   });
 };
 
-const formatTimeRange = (start?: unknown, end?: unknown) => {
+const formatTimeRange = (event: EventDetails) => {
+  const { meetingDate, startDate, endDate, startTime: start, endTime: end } = event;
+  if (!meetingDate && startDate && endDate && !usesSeparateClocks(startDate, endDate)) {
+    return `${dayjs(startDate).format('HH:mm')} - ${dayjs(endDate).format('HH:mm')}`;
+  }
   const startText = typeof start === 'string' ? start : '';
   const endText = typeof end === 'string' ? end : '';
 

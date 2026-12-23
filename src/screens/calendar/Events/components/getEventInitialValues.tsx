@@ -2,7 +2,7 @@ import dayjs from 'dayjs';
 import { parseDateOnly } from 'src/utils/date-only';
 import { eventPickerDate, usesSeparateClocks } from 'src/redux/calendar/event-schedule';
 
-import { readSchedule } from './event-fields';
+import { readSchedule, isStoredPoster } from './event-fields';
 import { resolveMeetingEventType } from './buildEventPayload';
 
 import type { EventTypeOption, IEventAnnouncement } from '../type';
@@ -44,7 +44,8 @@ function eventRange(event: IEventAnnouncement | null, yearStart?: string) {
 const toFileData = (value?: any) => {
   if (!value) return null;
   if (value instanceof File) return value;
-  if (typeof value === 'object') return value;
+  if (typeof value === 'object') return isStoredPoster(value.url) ? value : null;
+  if (!isStoredPoster(value)) return null;
 
   return {
     name: value.split('/').pop() || value,
