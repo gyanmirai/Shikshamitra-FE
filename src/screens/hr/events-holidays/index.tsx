@@ -5,7 +5,6 @@ import type { RootState } from 'src/redux/store';
 
 import dayjs from 'dayjs';
 import { useFormik } from 'formik';
-import { LoadingButton } from '@mui/lab';
 import { Add } from '@mui/icons-material';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
@@ -16,6 +15,7 @@ import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { LoadingButton } from 'src/components/loading-button';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import ThreeDotsActions from 'src/components/three-dots-actions';
 import ShakingTextField from 'src/components/shaking-text-field';

@@ -1,4 +1,3 @@
-import { LoadingButton } from '@mui/lab';
 import { Iconify } from 'src/components/iconify';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
@@ -9,6 +8,7 @@ import {
   Chip,
   Grid,
   Stack,
+  Button,
   Tooltip,
   MenuItem,
   TextField,
@@ -265,7 +265,7 @@ export function PayrollAdjustmentsCard({
             </Grid>
             <Grid size={12}>
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-                <LoadingButton
+                <Button
                   size="small"
                   variant="contained"
                   loading={createAdjustmentLoading || updateAdjustmentLoading}
@@ -279,16 +279,16 @@ export function PayrollAdjustmentsCard({
                   sx={{ width: { xs: '100%', sm: 'auto' } }}
                 >
                   {editingAdjustmentId ? 'Save adjustment' : 'Add adjustment'}
-                </LoadingButton>
+                </Button>
                 {editingAdjustmentId ? (
-                  <LoadingButton
+                  <Button
                     size="small"
                     variant="outlined"
                     onClick={cancelEditingAdjustment}
                     sx={{ width: { xs: '100%', sm: 'auto' } }}
                   >
                     Cancel
-                  </LoadingButton>
+                  </Button>
                 ) : null}
               </Stack>
             </Grid>

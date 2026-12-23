@@ -1,3 +1,5 @@
+import type { PayrollRegisterRow } from 'src/redux/runPayroll/payroll-preview-run-api';
+
 import { PAYROLL_ISSUE_LABELS as ISSUE_LABELS } from 'src/constants/payroll-issues';
 
 import type { PayrollRow, PayrollStatutoryTrace } from './payroll-register-row';
@@ -24,7 +26,18 @@ const resolveIssueSeverity = (codes: string[]): PayrollRow['issueSeverity'] => {
 const nullableNumber = (value: unknown) => (value == null ? null : Number(value));
 const numberOrZero = (value: unknown) => Number(value || 0);
 
-export function toPayrollRow(item: Record<string, any>): PayrollRow {
+// Both endpoints send the register identity. Detail fields may be absent on issued rows.
+type PayrollPreviewItem = PayrollRegisterRow &
+  Partial<Omit<PayrollRow, 'payableDays' | 'id' | 'status' | 'employeeGroup' | 'netSalary'>> & {
+    reviewStatus?: PayrollRow['status'];
+    isSubmitted?: boolean;
+    isTeaching?: boolean;
+    isIssuedWithoutRegisterDetails?: boolean;
+    esiCalculationDetailsJson?: string | null;
+  };
+
+export function toPayrollRow(source: Record<string, unknown>): PayrollRow {
+  const item = source as PayrollPreviewItem;
   const totalWorkingDays = numberOrZero(item.totalWorkingDays);
   const payableDays = numberOrZero(item.payableDays);
   const reviewStatus = item.isLocked

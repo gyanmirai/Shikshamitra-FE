@@ -2,7 +2,6 @@ import type { Dayjs } from 'dayjs';
 
 import dayjs from 'dayjs';
 import { useFormik } from 'formik';
-import { LoadingButton } from '@mui/lab';
 import { GlobalIcons } from 'src/utils/icons';
 import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
@@ -10,6 +9,7 @@ import React, { useState, useEffect } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
+import { LoadingButton } from 'src/components/loading-button';
 import { DialogScrollContent } from 'src/components/customDialog';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { EmployeeStatusType } from 'src/enums/employee-status-type';
@@ -37,8 +37,8 @@ import { normalizeHrFailure } from '../recovery/hr-failure';
 import { StaffLibraryClearanceNotice } from './StaffLibraryClearanceNotice';
 import {
   getEmployeeStatusOptions,
-  isNonActiveEmployeeStatus,
   activationBlockerMessage,
+  isNonActiveEmployeeStatus,
   createChangeStatusValidationSchema,
 } from './change-status-utils';
 

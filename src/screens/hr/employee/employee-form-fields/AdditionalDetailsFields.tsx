@@ -1,3 +1,5 @@
+import type { FormikProps } from 'formik';
+
 import { setNestedObjectValues } from 'formik';
 import { useBoolean } from 'src/hooks/use-boolean';
 import ShakingTextField from 'src/components/shaking-text-field';
@@ -18,8 +20,15 @@ import {
 import { SectionCard, CardActions } from './InformationFields';
 
 import type { FieldsType } from './types';
+import type { EmployeeFormValues } from '../employee-form-initial-values';
 
-const AdditionalDetailsAllFields = ({ formik, isMainForm }: any) => {
+const AdditionalDetailsAllFields = ({
+  formik,
+  isMainForm,
+}: {
+  formik: FormikProps<EmployeeFormValues>;
+  isMainForm?: boolean;
+}) => {
   const isEditable = useBoolean(!!isMainForm);
 
   const handleSave = async (): Promise<void | false | undefined> => {
@@ -29,7 +38,8 @@ const AdditionalDetailsAllFields = ({ formik, isMainForm }: any) => {
       formik.setTouched(setNestedObjectValues(validation, true));
       return false;
     }
-    if ((await formik.submitForm()) === false) return false;
+    const submitted: unknown = await formik.submitForm();
+    if (submitted === false) return false;
     formik.resetForm({ values: formik.values });
     return undefined;
   };

@@ -1,5 +1,5 @@
 import { it, vi, expect, describe, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import { PayrollProfilePolicyEditor } from './payroll-profile-policy-editor';
 
@@ -80,16 +80,18 @@ beforeEach(() => {
   mocks.upsert.mockReturnValue({ unwrap: async () => undefined });
   mocks.disable.mockReturnValue({ unwrap: async () => undefined });
 });
-const renderEditor = (close = vi.fn(), canReadLeavePolicies = true) => {
-  render(
-    <PayrollProfilePolicyEditor
-      employeeId="staff"
-      academicYearId="year"
-      preview={assigned}
-      canReadLeavePolicies={canReadLeavePolicies}
-      onClose={close}
-    />
-  );
+const renderEditor = async (close = vi.fn(), canReadLeavePolicies = true) => {
+  await act(async () => {
+    render(
+      <PayrollProfilePolicyEditor
+        employeeId="staff"
+        academicYearId="year"
+        preview={assigned}
+        canReadLeavePolicies={canReadLeavePolicies}
+        onClose={close}
+      />
+    );
+  });
   return close;
 };
 const review = async () => {
@@ -112,7 +114,7 @@ describe('staff policy assignment drawer', () => {
             : [{ id: 'later', policyTitle: 'Remote leave', status: 'Active' }],
       }),
     }));
-    renderEditor();
+    await renderEditor();
     const field = screen.getByRole('combobox', { name: /Leave policy/ });
     fireEvent.focus(field);
     await screen.findByRole('option', { name: 'Policy 1' });
@@ -124,11 +126,13 @@ describe('staff policy assignment drawer', () => {
     );
     await waitFor(() => expect(field).toHaveValue('Remote leave'));
     fireEvent.click(screen.getByRole('radio', { name: 'Use organization policies' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Assign employee-specific policies' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: 'Assign employee-specific policies' }));
+    });
     expect(screen.getByRole('combobox', { name: /Leave policy/ })).toHaveValue('Remote leave');
   });
   it('keeps off-page selections and reviews a policy found through server search', async () => {
-    renderEditor();
+    await renderEditor();
     const payroll = screen.getByRole('combobox', { name: /Payroll policy/ });
     expect(payroll).toHaveValue('Previous payroll');
     expect(screen.getByRole('combobox', { name: /Leave policy/ })).toHaveValue('Previous leave');
@@ -156,8 +160,8 @@ describe('staff policy assignment drawer', () => {
       )
     );
   });
-  it('does not query restricted leave choices and keeps the assigned name', () => {
-    renderEditor(vi.fn(), false);
+  it('does not query restricted leave choices and keeps the assigned name', async () => {
+    await renderEditor(vi.fn(), false);
     expect(mocks.leave).not.toHaveBeenCalled();
     expect(screen.getByRole('combobox', { name: /Leave policy/ })).toBeDisabled();
     expect(screen.getByRole('combobox', { name: /Leave policy/ })).toHaveValue('Previous leave');
@@ -168,7 +172,7 @@ describe('staff policy assignment drawer', () => {
         throw new Error('Unavailable');
       },
     });
-    renderEditor();
+    await renderEditor();
     const leave = screen.getByRole('combobox', { name: /Leave policy/ });
     await screen.findByText('Failed to load results');
     fireEvent.focus(leave);
@@ -177,13 +181,13 @@ describe('staff policy assignment drawer', () => {
     fireEvent.keyDown(leave, { key: 'Escape' });
     await waitFor(() => expect(leave).toHaveValue('Previous leave'));
   });
-  it('defaults the effective date to the profile policy check date', () => {
-    renderEditor();
+  it('defaults the effective date to the profile policy check date', async () => {
+    await renderEditor();
     expect(screen.getByLabelText(/Effective from/)).toHaveValue('2028-06-01');
   });
 
   it('requires impact review before an employee-specific save and forwards confirmation', async () => {
-    const close = renderEditor();
+    const close = await renderEditor();
     await review();
     expect(screen.getByText('Existing payroll review will be invalidated.')).toBeVisible();
     expect(mocks.upsert).not.toHaveBeenCalled();
@@ -199,7 +203,7 @@ describe('staff policy assignment drawer', () => {
     );
   });
   it('hides selectors for organization policies and uses the disable API after review', async () => {
-    renderEditor();
+    await renderEditor();
     fireEvent.click(screen.getByRole('radio', { name: 'Use organization policies' }));
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     await review();
@@ -228,7 +232,7 @@ describe('staff policy assignment drawer', () => {
         ],
       }),
     });
-    renderEditor();
+    await renderEditor();
     await review();
     expect(screen.getByRole('button', { name: 'Confirm assignment' })).toBeDisabled();
     expect(screen.getByText('Payroll is finalized.')).toBeVisible();
@@ -241,7 +245,7 @@ describe('staff policy assignment drawer', () => {
         });
       },
     });
-    const close = renderEditor();
+    const close = await renderEditor();
     await review();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm assignment' }));
     await screen.findByRole('button', { name: 'Review assignment' });
@@ -249,7 +253,7 @@ describe('staff policy assignment drawer', () => {
     expect(close).not.toHaveBeenCalled();
   });
   it('requires a reason and protects dirty dismissal', async () => {
-    const close = renderEditor();
+    const close = await renderEditor();
     fireEvent.change(screen.getByLabelText('Effective from *'), {
       target: { value: '2026-11-01' },
     });

@@ -27,7 +27,7 @@ import {
   getEligibleEarningDependencyOptions,
 } from './earning-component-dependency-options';
 
-import type { ComponentKind } from './payroll-component-fields';
+import type { ComponentKind, PayrollComponentRecord } from './payroll-component-fields';
 
 export const calculationTypes = [
   { value: 'Amount', label: 'Amount Based' },
@@ -82,8 +82,8 @@ const componentSchema = (label: string) =>
   });
 
 export type ComponentFormProps = {
-  editData: any;
-  handleClose: (e: any, isSubmit: boolean) => void;
+  editData: PayrollComponentRecord | null;
+  handleClose: (e: React.MouseEvent<HTMLButtonElement> | null, isSubmit: boolean) => void;
   onBusyChange?: (busy: boolean) => void;
 };
 
@@ -274,7 +274,7 @@ export const usePayrollComponent = ({
     if (
       selectedId &&
       saved?.componentName &&
-      (!earning || (!earnings.currentData && selectedId !== editData.id)) &&
+      (!earning || (!earnings.currentData && selectedId !== editData?.id)) &&
       !options.some((item) => item.id === selectedId)
     ) {
       options.push({

@@ -256,7 +256,9 @@ export function getItems<T extends LookupOption>(data: unknown): T[] {
   return [];
 }
 
-export function optionLabel(item: any): string {
+type NamedOption = LookupOption & { title?: string; groupName?: string; label?: string };
+
+export function optionLabel(item: NamedOption | string | null | undefined): string {
   if (!item) return '';
   if (typeof item === 'string') return item;
   const label =

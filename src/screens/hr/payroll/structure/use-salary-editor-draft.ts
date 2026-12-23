@@ -25,7 +25,15 @@ import { type OnboardingSalaryIssue } from './salary-editor-readiness';
 import { getLocalMonthKey, selectSalaryRevisions } from './salary-structure-builder-utils';
 
 export type SalaryStructureProps = {
-  formik: FormikProps<any>;
+  formik: {
+    values: {
+      firstName?: string | null;
+      lastName?: string | null;
+      fullName?: string | null;
+      employeeIdentifier?: string | null;
+      quotedMonthlyAmount?: number | string | null;
+    };
+  };
   onboarding?: {
     statutoryForm: FormikProps<StaffStatutoryProfile>;
     onSalaryChange: (salary: SaveEmployeeCompensation | null) => void;

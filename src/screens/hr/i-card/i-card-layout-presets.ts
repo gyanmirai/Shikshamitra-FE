@@ -111,8 +111,12 @@ export const createICardLayoutPreset = (
 ): ICardLayout => {
   const orientation =
     options.orientation ?? (presetKey === 'vertical-badge' ? 'Vertical' : 'Horizontal');
-  const width = options.width ?? (orientation === 'Vertical' ? 280 : 420);
-  const height = options.height ?? (orientation === 'Vertical' ? 420 : 260);
+  const dimensions =
+    orientation === 'Vertical'
+      ? { width: 280, height: 420, widthMm: 53.98, heightMm: 85.6 }
+      : { width: 420, height: 260, widthMm: 85.6, heightMm: 53.98 };
+  const width = options.width ?? dimensions.width;
+  const height = options.height ?? dimensions.height;
   const themeColor = options.themeColor ?? '#1D4ED8';
   const backgroundColor = options.backgroundColor ?? '#F8FAFC';
   const qrCodeEnabled = options.qrCodeEnabled ?? true;
@@ -124,8 +128,8 @@ export const createICardLayoutPreset = (
     height,
     backgroundColor,
     themeColor,
-    widthMm: orientation === 'Vertical' ? 53.98 : 85.6,
-    heightMm: orientation === 'Vertical' ? 85.6 : 53.98,
+    widthMm: dimensions.widthMm,
+    heightMm: dimensions.heightMm,
   };
 
   if (orientation === 'Vertical') {
@@ -228,13 +232,14 @@ export const createICardLayoutPreset = (
   }
 
   const photoFirst = presetKey === 'photo-first';
+  const textLeft = photoFirst ? 148 : 116;
   const minimal = presetKey === 'minimal';
   return bindLayoutPaletteStyles({
     ...base,
     front: {
       elements: [
         element('accent', 'shape', undefined, 0, 0, photoFirst ? 134 : width, height, 0, {
-          backgroundColor: photoFirst ? `${themeColor}` : backgroundColor,
+          backgroundColor: photoFirst ? themeColor : backgroundColor,
           borderColor: '#CBD5E1',
           borderWidth: 1,
         }),
@@ -251,26 +256,16 @@ export const createICardLayoutPreset = (
           color: '#64748B',
           fontSize: 8,
         }),
-        element(
-          'photo',
-          'photo',
-          'photo',
-          photoFirst ? 22 : 22,
-          86,
-          photoFirst ? 90 : 78,
-          photoFirst ? 106 : 92,
-          4,
-          {
-            borderColor: themeColor,
-            borderWidth: minimal ? 0 : 1,
-            photoShape: presetKey === 'modern-staff' ? 'circle' : 'rounded',
-          }
-        ),
-        element('name', 'text', 'name', photoFirst ? 148 : 116, 88, photoFirst ? 180 : 200, 28, 5, {
+        element('photo', 'photo', 'photo', 22, 86, photoFirst ? 90 : 78, photoFirst ? 106 : 92, 4, {
+          borderColor: themeColor,
+          borderWidth: minimal ? 0 : 1,
+          photoShape: presetKey === 'modern-staff' ? 'circle' : 'rounded',
+        }),
+        element('name', 'text', 'name', textLeft, 88, photoFirst ? 180 : 200, 28, 5, {
           fontSize: 18,
           fontWeight: 800,
         }),
-        element('designation', 'text', 'designation', photoFirst ? 148 : 116, 118, 180, 20, 5, {
+        element('designation', 'text', 'designation', textLeft, 118, 180, 20, 5, {
           color: '#475569',
           fontSize: 11,
         }),
@@ -278,7 +273,7 @@ export const createICardLayoutPreset = (
           'code',
           'text',
           'employeeCode',
-          photoFirst ? 148 : 116,
+          textLeft,
           146,
           150,
           20,
@@ -290,7 +285,7 @@ export const createICardLayoutPreset = (
           'department',
           'text',
           'department',
-          photoFirst ? 148 : 116,
+          textLeft,
           170,
           150,
           18,
@@ -302,7 +297,7 @@ export const createICardLayoutPreset = (
           'phone',
           'text',
           'contactNo',
-          photoFirst ? 148 : 116,
+          textLeft,
           194,
           150,
           18,

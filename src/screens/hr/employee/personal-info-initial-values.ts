@@ -40,31 +40,26 @@ export const staffAddressInitialValues = (editData?: Partial<IPersonalInformatio
   pincode: editData?.pinCode ?? '',
 });
 
+function staffNameFields(staff?: Partial<IPersonalInformationResponse>) {
+  if (!staff) return { firstName: '', middleName: '', lastName: '', shortName: '' };
+  const { firstName, middleName, lastName, shortName } = staff;
+  return { firstName, middleName, lastName, shortName };
+}
+
 export const personalInformationInitialValues = (
   editData?: Partial<IPersonalInformationResponse>
 ) => ({
   photoFile: null as File | null,
   photo: '',
   hasProfilePicture: editData?.hasProfilePicture ?? Boolean(editData?.thumbnailPicture),
-  lastName: editData ? editData.lastName : '',
-  firstName: editData ? editData.firstName : '',
-  middleName: editData ? editData.middleName : '',
-  shortName: editData ? editData.shortName : '',
+  ...staffNameFields(editData),
   dob: parseDateOnly(editData?.dob),
   familyCast: editData ? editData.familyCaste : '',
   castType: editData ? editData.casteType : '',
   gender: editData?.gender ?? '',
-  religion: editData ? toReligionValue(editData.religion) : '',
-  maritalStatus: editData
-    ? typeof editData.maritalStatus === 'number'
-      ? editData.maritalStatus
-      : ''
-    : '',
-  bloodGroup: editData
-    ? typeof editData.bloodGroup === 'number'
-      ? editData.bloodGroup
-      : null
-    : null,
+  religion: toReligionValue(editData?.religion),
+  maritalStatus: typeof editData?.maritalStatus === 'number' ? editData.maritalStatus : '',
+  bloodGroup: typeof editData?.bloodGroup === 'number' ? editData.bloodGroup : null,
   mobileNo: editData ? editData.mobileNo : '',
   secondaryMobileNo: editData ? editData?.secondaryMobileNo : null,
   email: editData ? editData.email : '',

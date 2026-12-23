@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
@@ -138,7 +137,16 @@ export const RenderDocuments = ({ employeeId }: RenderDocumentsProps) => {
   const tableData = checklist?.items || [];
   const exportDocuments = useHrTableExport('hr-employee-documents', { employeeId, ...tableQuery });
 
-  const handleUpload = async (file: File, row: any) => {
+  const handleUpload = async (
+    file: File,
+    row: {
+      id: string;
+      documentTypes: number[];
+      docType: string;
+      uploadedDoc?: { documentId: string } | null;
+      title: string;
+    }
+  ) => {
     const acceptableFileFormats: string[] = [];
     row.documentTypes.forEach((item: number) => {
       acceptableFileFormats.push(
@@ -276,7 +284,8 @@ export const RenderDocuments = ({ employeeId }: RenderDocumentsProps) => {
                       const file = e.currentTarget.files?.[0];
                       e.currentTarget.value = '';
                       if (!file) return;
-                      await handleUpload(file, row);
+                      const { id, documentTypes, docType, uploadedDoc, title } = row;
+                      await handleUpload(file, { id, documentTypes, docType, uploadedDoc, title });
                     }}
                     fileInputProps={{ accept: convertFileAcceptType(row.documentTypes) }}
                   >

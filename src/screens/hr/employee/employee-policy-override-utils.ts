@@ -1,3 +1,17 @@
+import type {
+  HrPolicyAssignment,
+  EffectiveEmployeePolicies,
+} from 'src/redux/hr/hr-policy-contracts';
+
+type OverridePreview = Partial<
+  Pick<EffectiveEmployeePolicies, 'policySource' | 'matchedTargetType' | 'matchedAssignmentId'>
+> & {
+  assignment?: Partial<HrPolicyAssignment> | null;
+  payrollPolicy?: { id?: string } | null;
+  attendancePolicy?: { id?: string } | null;
+  leavePolicy?: { id?: string } | null;
+};
+
 export type EmployeePolicyOverrideValues = {
   policyOverrideEnabled?: boolean;
   policyOverrideWasEnabled?: boolean;
@@ -74,7 +88,7 @@ export function resolveEmployeePolicyPreviewDate(
 }
 
 export function hydrateEmployeePolicyOverrideFromPreview(
-  preview: any,
+  preview: OverridePreview | null | undefined,
   fallbackEffectiveFrom: string
 ) {
   const assignment = preview?.assignment;
@@ -107,7 +121,9 @@ export function hydrateEmployeePolicyOverrideFromPreview(
   };
 }
 
-export function getEmployeePolicyOverrideAssignmentIdFromPreview(preview: any) {
+export function getEmployeePolicyOverrideAssignmentIdFromPreview(
+  preview: OverridePreview | null | undefined
+) {
   const assignment = preview?.assignment;
   const isEmployeeOverride =
     preview?.policySource === 'employee' || preview?.matchedTargetType === 'employee';

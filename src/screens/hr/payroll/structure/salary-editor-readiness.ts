@@ -130,30 +130,15 @@ type TemplateStatus = {
   operationError: string;
 };
 
-export function getOnboardingSalaryIssues(
-  state: SalaryEditorState,
+type AddIssue = (key: string, message: string, selector?: string) => void;
+
+function collectSalaryDetailIssues(
+  { hasVersion, templateChangeRequired }: SalaryEditorState,
   readiness: SalaryReadiness,
-  { templatesLoading, templatesUnavailable, templatesEmpty, operationError }: TemplateStatus
+  { templatesLoading, templatesUnavailable, templatesEmpty }: TemplateStatus,
+  issue: AddIssue
 ) {
-  const {
-    hasVersion,
-    templateChangeRequired,
-    pfChoiceUndeclared,
-    pfManagementPending,
-    pfConfigurationInvalid,
-    pfRulesFailed,
-    esiInvalid,
-    esiMode,
-    calculation,
-    reasonInvalid,
-    calculationCurrent,
-    pfChoiceMissing,
-    hasPreview,
-  } = state;
-  const { amountInvalid, amountTooHigh, monthValid, statutoryBlocked, targetBlocked } = readiness;
-  const onboardingIssues: OnboardingSalaryIssue[] = [];
-  const issue = (key: string, message: string, selector = '[data-salary-details]') =>
-    onboardingIssues.push({ key, message, selector });
+  const { amountInvalid, amountTooHigh, monthValid } = readiness;
   if (templatesLoading) issue('templates-loading', 'Wait for salary templates to finish loading.');
   else if (templatesUnavailable)
     issue('templates-error', 'Salary templates could not be loaded. Retry salary setup.');
@@ -182,6 +167,22 @@ export function getOnboardingSalaryIssues(
       '[name="monthlyAmount"]'
     );
   if (!monthValid) issue('salary-month', 'Choose a valid salary effective month.');
+}
+
+function collectStatutoryIssues(
+  state: SalaryEditorState,
+  { statutoryBlocked }: SalaryReadiness,
+  issue: AddIssue
+) {
+  const {
+    pfChoiceUndeclared,
+    pfManagementPending,
+    pfConfigurationInvalid,
+    pfRulesFailed,
+    esiInvalid,
+    esiMode,
+    calculation,
+  } = state;
   if (pfChoiceUndeclared)
     issue('pf-choice', 'Choose whether to opt in or opt out of PF.', '[data-salary-statutory]');
   if (pfManagementPending)
@@ -214,6 +215,21 @@ export function getOnboardingSalaryIssues(
       'The salary preview has unresolved ESIC requirements. Review the statutory calculation messages.',
       '[data-salary-statutory]'
     );
+}
+
+export function getOnboardingSalaryIssues(
+  state: SalaryEditorState,
+  readiness: SalaryReadiness,
+  status: TemplateStatus
+) {
+  const { reasonInvalid, calculationCurrent, pfChoiceMissing, hasPreview } = state;
+  const { targetBlocked } = readiness;
+  const { operationError } = status;
+  const onboardingIssues: OnboardingSalaryIssue[] = [];
+  const issue = (key: string, message: string, selector = '[data-salary-details]') =>
+    onboardingIssues.push({ key, message, selector });
+  collectSalaryDetailIssues(state, readiness, status, issue);
+  collectStatutoryIssues(state, readiness, issue);
   if (targetBlocked)
     issue(
       'salary-target',
@@ -247,24 +263,26 @@ type OperationStatus = {
   esiPoliciesFetching: boolean;
 };
 
-export function getSalaryFooterStatus(
+function salaryDetailStatus(
+  { historyBlocked, hasVersion, templateChangeRequired }: SalaryEditorState,
+  readiness: SalaryReadiness
+) {
+  const { amountInvalid, amountTooHigh, monthValid } = readiness;
+  if (historyBlocked) return 'Review salary history before saving';
+  if (!hasVersion) return 'Choose a salary template';
+  if (templateChangeRequired) return 'Review the template version change';
+  if (amountInvalid) return readiness.amountPrecisionError || 'Enter an amount greater than zero';
+  if (amountTooHigh) return 'Monthly amount must not exceed 100,000,000';
+  if (!monthValid) return 'Choose an effective month';
+  return null;
+}
+
+function statutoryStatus(
   state: SalaryEditorState,
-  readiness: SalaryReadiness,
-  {
-    operation,
-    savedMessage,
-    activating,
-    pfManagementError,
-    esiPoliciesError,
-    esiPoliciesFetching,
-  }: OperationStatus
+  { statutoryBlocked }: SalaryReadiness,
+  { pfManagementError, esiPoliciesError, esiPoliciesFetching }: OperationStatus
 ) {
   const {
-    busy,
-    canManage,
-    historyBlocked,
-    hasVersion,
-    templateChangeRequired,
     pfManagementPending,
     pfRulesFailed,
     pfChoiceMissing,
@@ -273,24 +291,7 @@ export function getSalaryFooterStatus(
     esiMode,
     esiInvalid,
     calculation,
-    saved,
-    calculationCurrent,
-    reasonInvalid,
-    hasPreview,
   } = state;
-  const { amountInvalid, amountTooHigh, monthValid, statutoryBlocked, targetBlocked } = readiness;
-  if (busy) {
-    if (activating) return 'Activating staff…';
-    if (operation === 'save') return 'Saving salary…';
-    return operation === 'calculate' ? 'Preparing preview…' : 'Refreshing salary…';
-  }
-  if (!canManage) return 'View-only salary';
-  if (historyBlocked) return 'Review salary history before saving';
-  if (!hasVersion) return 'Choose a salary template';
-  if (templateChangeRequired) return 'Review the template version change';
-  if (amountInvalid) return readiness.amountPrecisionError || 'Enter an amount greater than zero';
-  if (amountTooHigh) return 'Monthly amount must not exceed 100,000,000';
-  if (!monthValid) return 'Choose an effective month';
   if (pfManagementError) return 'School PF settings could not be loaded';
   if (pfManagementPending) return 'Waiting for school PF settings';
   if (pfRulesFailed) return 'PF rules could not be loaded';
@@ -309,7 +310,25 @@ export function getSalaryFooterStatus(
     return calculation?.pfEligibility?.canSave === false
       ? 'Resolve PF enrollment before saving'
       : 'Resolve ESIC details before saving';
-  if (targetBlocked) return 'Resolve the salary amount difference before saving';
+  return null;
+}
+
+export function getSalaryFooterStatus(
+  state: SalaryEditorState,
+  readiness: SalaryReadiness,
+  status: OperationStatus
+) {
+  const { busy, canManage, saved, calculationCurrent, reasonInvalid, hasPreview } = state;
+  const { operation, savedMessage, activating } = status;
+  if (busy) {
+    if (activating) return 'Activating staff…';
+    if (operation === 'save') return 'Saving salary…';
+    return operation === 'calculate' ? 'Preparing preview…' : 'Refreshing salary…';
+  }
+  if (!canManage) return 'View-only salary';
+  const issue = salaryDetailStatus(state, readiness) ?? statutoryStatus(state, readiness, status);
+  if (issue) return issue;
+  if (readiness.targetBlocked) return 'Resolve the salary amount difference before saving';
   if (saved && calculationCurrent) return savedMessage ?? 'Saved';
   if (calculationCurrent)
     return reasonInvalid ? 'Add a customization reason before saving' : 'Preview ready';

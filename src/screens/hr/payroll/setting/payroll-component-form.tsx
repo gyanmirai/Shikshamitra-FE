@@ -146,7 +146,7 @@ export function PayrollComponentForm(props: ComponentFormProps & { kind: Compone
               size="small"
               variant="outlined"
               disabled={busy}
-              onClick={(e: any) => handleClose(e, false)}
+              onClick={(e) => handleClose(e, false)}
             >
               Cancel
             </Button>
@@ -155,7 +155,11 @@ export function PayrollComponentForm(props: ComponentFormProps & { kind: Compone
               variant="contained"
               type="submit"
               startIcon={<Iconify icon={GlobalIcons.submit} />}
-              onClick={(e: any) => formik.handleSubmit(e)}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                formik.handleSubmit();
+              }}
               loading={busy}
             >
               Submit

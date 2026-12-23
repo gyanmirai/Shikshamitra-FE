@@ -31,7 +31,7 @@ const administratorMessage = 'An administrator must complete this step.';
 export function HrSetupEditor(props: Props) {
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const granted = (name: string) => hasGrantedPermission(permissions, name);
-  const { task, onSaved } = props;
+  const { task, onSaved, readiness, revision } = props;
   const denied = <Alert severity="warning">{administratorMessage}</Alert>;
   if (task.endsWith('-role'))
     return (
@@ -63,6 +63,27 @@ export function HrSetupEditor(props: Props) {
     ) : (
       denied
     );
+  if (task === 'leave-policy')
+    return granted(hrLeavePolicyPermissions.view) &&
+      (granted(hrLeavePolicyPermissions.create) || granted(hrLeavePolicyPermissions.edit)) ? (
+      <LeaveEditor readiness={readiness} onSaved={onSaved} />
+    ) : (
+      denied
+    );
+  if (['calendar', 'payroll-policy', 'attendance-policy'].includes(task))
+    return granted(hrPermissions.policyActions.view) ? (
+      <HrSetupPolicyEditor task={task} onSaved={onSaved} />
+    ) : (
+      denied
+    );
+  return <PayrollSetupEditor task={task} onSaved={onSaved} revision={revision} granted={granted} />;
+}
+
+function PayrollSetupEditor(
+  props: Omit<Props, 'readiness'> & { granted: (permission: string) => boolean }
+) {
+  const { task, onSaved, granted, revision } = props;
+  const denied = <Alert severity="warning">{administratorMessage}</Alert>;
   if (task === 'earnings')
     return granted(`${hrPermissions.payroll.settings.earningComponents}.Add`) &&
       granted(`${hrPermissions.payroll.settings.earningComponents}.View`) ? (
@@ -72,7 +93,7 @@ export function HrSetupEditor(props: Props) {
     );
   if (task === 'salary-template')
     return granted(hrPermissions.payroll.settings.salaryTemplateActions.view) ? (
-      <TemplateEditor {...props} />
+      <TemplateEditor revision={revision} onSaved={onSaved} />
     ) : (
       denied
     );
@@ -116,26 +137,14 @@ export function HrSetupEditor(props: Props) {
   if (task === 'esi')
     return [
       hrPermissions.payroll.settings.statutorySchemes,
-      ...['edit', 'activate', 'configureCalculation'].map(
-        (action) =>
-          hrPermissions.payroll.settings.statutorySchemeActions[
-            action as 'edit' | 'activate' | 'configureCalculation'
-          ]
-      ),
+      hrPermissions.payroll.settings.statutorySchemeActions.edit,
+      hrPermissions.payroll.settings.statutorySchemeActions.activate,
+      hrPermissions.payroll.settings.statutorySchemeActions.configureCalculation,
     ].every(granted) ? (
       <EsiPolicyEditor onClose={onSaved} />
     ) : (
       denied
     );
-  if (task === 'leave-policy')
-    return granted(hrLeavePolicyPermissions.view) &&
-      (granted(hrLeavePolicyPermissions.create) || granted(hrLeavePolicyPermissions.edit)) ? (
-      <LeaveEditor {...props} />
-    ) : (
-      denied
-    );
-  if (['calendar', 'payroll-policy', 'attendance-policy'].includes(task))
-    return granted(hrPermissions.policyActions.view) ? <HrSetupPolicyEditor {...props} /> : denied;
   return <Alert severity="info">Choose a setup task from the checklist.</Alert>;
 }
 

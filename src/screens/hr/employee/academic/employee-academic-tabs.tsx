@@ -14,7 +14,7 @@ const TABS = [
 ];
 
 interface EmployeeAcademicTabsProps {
-  employee?: any;
+  employee?: { id?: string; _id?: string };
 }
 
 const EmployeeAcademicTabs = ({ employee }: EmployeeAcademicTabsProps) => {

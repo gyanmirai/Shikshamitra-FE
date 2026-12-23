@@ -145,10 +145,6 @@ export default function HrSetupWizard({ readiness, error, refreshing, refresh, o
   const step = hrSetupSteps[activeStep];
   const checks = readiness?.checks.filter((check) => check.step === step.id) || [];
   const completedChecks = checks.filter((check) => check.state === 'ready').length;
-  const stepStates = hrSetupSteps.map((_, index) => {
-    if (readiness && setupStepComplete(readiness, index)) return 'completed';
-    return index === activeStep ? 'active' : 'pending';
-  });
   const editorTitle = setupCheckLabels[auxiliary || task || ''] || 'Required Configuration';
   return (
     <>
@@ -172,34 +168,20 @@ export default function HrSetupWizard({ readiness, error, refreshing, refresh, o
           },
         }}
       >
-        <Box sx={{ px: 2, py: 1, flexShrink: 0, borderBottom: 1, borderColor: 'divider' }}>
-          {mobile ? (
-            <Typography variant="subtitle2" role="status">
-              Step {activeStep + 1} of {hrSetupSteps.length}: {step.label}
-            </Typography>
-          ) : (
-            <CustomStepper
-              steps={hrSetupSteps.map((item) => item.label)}
-              activeStep={activeStep}
-              ariaLabel="HR setup steps"
-              disabled={busy || !readiness}
-              stepStates={stepStates}
-              stepCaptions={stepStates.map((state) => {
-                if (state === 'completed') return <Label color="success">Completed</Label>;
-                if (state === 'active' && readiness && !error)
-                  return <Label color="info">In progress</Label>;
-                return undefined;
-              })}
-              onStepClick={(index) =>
-                navigate(() => {
-                  setTask(null);
-                  setAuxiliary(null);
-                  setActiveStep(index);
-                })
-              }
-            />
-          )}
-        </Box>
+        <SetupStepNavigation
+          activeStep={activeStep}
+          busy={busy}
+          mobile={mobile}
+          readiness={readiness}
+          error={error}
+          onSelect={(index) =>
+            navigate(() => {
+              setTask(null);
+              setAuxiliary(null);
+              setActiveStep(index);
+            })
+          }
+        />
         <DialogScrollContent>
           <Stack spacing={2}>
             <Stack
@@ -295,11 +277,7 @@ export default function HrSetupWizard({ readiness, error, refreshing, refresh, o
                 )}
               </HrSetupNavigationContext.Provider>
             ) : step.id === 'completion' ? (
-              <Alert severity={readiness?.isReady ? 'success' : 'warning'}>
-                {readiness?.isReady
-                  ? 'Your school’s HR setup is ready. Set up salary for each staff member before activation.'
-                  : 'Some setup still needs attention. Complete the unresolved steps, then check again.'}
-              </Alert>
+              <SetupCompletion ready={Boolean(readiness?.isReady)} />
             ) : (
               readiness && (
                 <HrSetupChecks
@@ -461,5 +439,61 @@ export default function HrSetupWizard({ readiness, error, refreshing, refresh, o
         }
       />
     </>
+  );
+}
+
+function SetupStepNavigation({
+  activeStep,
+  busy,
+  mobile,
+  readiness,
+  error,
+  onSelect,
+}: Pick<Props, 'readiness' | 'error'> & {
+  activeStep: number;
+  busy: boolean;
+  mobile: boolean;
+  onSelect: (index: number) => void;
+}) {
+  const stepStates = hrSetupSteps.map((_, index) => {
+    if (readiness && setupStepComplete(readiness, index)) return 'completed';
+    return index === activeStep ? 'active' : 'pending';
+  });
+
+  return (
+    <Box sx={{ px: 2, py: 1, flexShrink: 0, borderBottom: 1, borderColor: 'divider' }}>
+      {mobile ? (
+        <Typography variant="subtitle2" role="status">
+          Step {activeStep + 1} of {hrSetupSteps.length}: {hrSetupSteps[activeStep].label}
+        </Typography>
+      ) : (
+        <CustomStepper
+          steps={hrSetupSteps.map((item) => item.label)}
+          activeStep={activeStep}
+          ariaLabel="HR setup steps"
+          disabled={busy || !readiness}
+          stepStates={stepStates}
+          stepCaptions={stepStates.map((state) => {
+            if (state === 'completed') return <Label color="success">Completed</Label>;
+            if (state === 'active' && readiness && !error)
+              return <Label color="info">In progress</Label>;
+            return undefined;
+          })}
+          onStepClick={onSelect}
+        />
+      )}
+    </Box>
+  );
+}
+
+function SetupCompletion({ ready }: { ready: boolean }) {
+  return ready ? (
+    <Alert severity="success">
+      Your school’s HR setup is ready. Set up salary for each staff member before activation.
+    </Alert>
+  ) : (
+    <Alert severity="warning">
+      Some setup still needs attention. Complete the unresolved steps, then check again.
+    </Alert>
   );
 }

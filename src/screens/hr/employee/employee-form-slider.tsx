@@ -161,7 +161,10 @@ export const FormSlider = ({
   const { currentData: activeAccessControl, isFetching: accessControlFetching } = accessQuery;
   const { currentData: activeBoardsData, isFetching: boardsFetching } = boardsQuery;
   const allBoardsForYear = useMemo(
-    () => activeBoardsData?.items?.filter((b: any) => b.academicYearId === currentYear?.id),
+    () =>
+      activeBoardsData?.items?.filter(
+        (b: { academicYearId?: string }) => b.academicYearId === currentYear?.id
+      ),
     [activeBoardsData?.items, currentYear?.id]
   );
   const academicLoading =
@@ -368,9 +371,7 @@ export const FormSlider = ({
                                   onChange={(newValue) =>
                                     formik.setFieldValue(field.name, newValue)
                                   }
-                                  sx={{
-                                    ...((field?.sx as any) || {}),
-                                  }}
+                                  sx={field.sx}
                                   slotProps={{
                                     textField: {
                                       placeholder: field.placeholder,

@@ -95,6 +95,7 @@ const HrEmployee = () => {
   });
   const formEmployee = requestedEditId ? requestedEdit.currentData : editData;
   const isEditForm = Boolean(requestedEditId || formEmployee?.id);
+  const staffFormHeading = staffEditorTitle(isEditForm, formEmployee?.fullName);
   const canOpenForm = isEditForm ? canOpenEdit : canOpenAdd;
   const [createdEmployee, setCreatedEmployee] = useState<{ id: string; name: string }>();
 
@@ -250,11 +251,11 @@ const HrEmployee = () => {
       {open ? (
         <Box data-testid="hr-employee-form" display="flex" flexDirection="column" height="100%">
           <CustomBreadcrumbs
-            heading={`${requestedEditId || formEmployee?.id ? 'Update' : 'Add'} Staff ${formEmployee?.fullName ? `(${formEmployee?.fullName})` : ''}`.trim()}
+            heading={staffFormHeading}
             links={[
               { name: 'Staff Directory', onClick: () => handleClose() },
               {
-                name: `${requestedEditId || formEmployee?.id ? 'Update' : 'Add'} Staff ${formEmployee?.fullName ? `(${formEmployee?.fullName})` : ''}`.trim(),
+                name: staffFormHeading,
               },
             ]}
             description="Fill out the form below with personal, contact, and employment details. Required fields are marked with an asterisk (*)."
@@ -467,3 +468,8 @@ const HrEmployee = () => {
   );
 };
 export default HrEmployee;
+
+function staffEditorTitle(editing: boolean, name?: string | null) {
+  const title = editing ? 'Update Staff' : 'Add Staff';
+  return name ? `${title} (${name})` : title;
+}

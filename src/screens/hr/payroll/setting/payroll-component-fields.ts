@@ -1,6 +1,21 @@
+import type { PayrollComponentOption } from 'src/redux/hr/payroll-component-options';
+
 import { hrPermissions } from 'src/constants/hr-menus';
 
 export type ComponentKind = 'earning' | 'deduction';
+
+export type PayrollComponentRecord = PayrollComponentOption & {
+  description?: string | null;
+  earningType?: string;
+  deductionType?: string;
+  calculationType?: string;
+  calculationBase?: string;
+  selectedDeductionComponentId?: string | null;
+  customComponent?: { componentName?: string; componentOf?: string } | null;
+  amount?: number | null;
+  percentage?: number | null;
+  visibleInPayslip?: boolean;
+};
 
 export const componentFields = {
   earning: {

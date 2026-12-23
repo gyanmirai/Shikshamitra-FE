@@ -3,8 +3,8 @@ import type React from 'react';
 import dayjs from 'dayjs';
 import userEvent from '@testing-library/user-event';
 import { hrPermissions } from 'src/constants/hr-menus';
-import { screen, waitFor } from '@testing-library/react';
 import { renderWithProviders } from 'src/test/test-utils';
+import { act, screen, waitFor } from '@testing-library/react';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { EmployeeStatusType } from 'src/enums/employee-status-type';
 
@@ -79,8 +79,13 @@ const changeStatusForm = (status = EmployeeStatusType.Active) => (
   />
 );
 
-const renderForm = (status = EmployeeStatusType.Active) =>
-  renderWithProviders(changeStatusForm(status));
+const renderForm = async (status = EmployeeStatusType.Active) => {
+  let view!: ReturnType<typeof renderWithProviders>;
+  await act(async () => {
+    view = renderWithProviders(changeStatusForm(status));
+  });
+  return view;
+};
 
 describe('ChangeStatusForm manager deactivation warning', () => {
   beforeEach(() => {
@@ -111,7 +116,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
       isFetching: false,
       isError: false,
     });
-    renderForm(EmployeeStatusType.Inactive);
+    await renderForm(EmployeeStatusType.Inactive);
     expect(screen.getByLabelText('Effective Date')).toHaveValue(dayjs().format('DD-MM-YYYY'));
 
     await user.click(screen.getByRole('combobox', { name: 'Select Status' }));
@@ -119,12 +124,19 @@ describe('ChangeStatusForm manager deactivation warning', () => {
     expect(screen.queryByLabelText('Effective Date')).not.toBeInTheDocument();
     await user.click(screen.getByTestId('hr-employee-status-update-button'));
 
-    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'Status updated to Active for Manager One.' })
-    ));
-    expect(mocks.updateStatus).toHaveBeenCalledWith(expect.objectContaining({
-      body: expect.objectContaining({ employeeStatusType: EmployeeStatusType.Active, effectiveDate: null })
-    }));
+    await waitFor(() =>
+      expect(mocks.toastSuccess).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'Status updated to Active for Manager One.' })
+      )
+    );
+    expect(mocks.updateStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          employeeStatusType: EmployeeStatusType.Active,
+          effectiveDate: null,
+        }),
+      })
+    );
   });
 
   it('lists every server blocker and prevents activation until a successful recheck', async () => {
@@ -140,7 +152,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
       canActivate: false,
       blockerCodes: ['PAYROLL_SETUP_REQUIRED', 'ESI_POLICY_REQUIRED'],
     };
-    const { rerender } = renderForm(EmployeeStatusType.Inactive);
+    const { rerender } = await renderForm(EmployeeStatusType.Inactive);
     await user.click(screen.getByRole('combobox', { name: 'Select Status' }));
     await user.click(screen.getByRole('option', { name: /^Active/ }));
     expect(screen.getByText(/Salary structure is not configured/)).toBeVisible();
@@ -191,7 +203,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
       if (refreshFailure === 'rejection')
         mocks.readiness.refetch.mockRejectedValueOnce(new Error('network unavailable'));
       else mocks.readiness.refetch.mockResolvedValueOnce({ error: { status: 'FETCH_ERROR' } });
-      renderForm(EmployeeStatusType.Inactive);
+      await renderForm(EmployeeStatusType.Inactive);
       await user.click(screen.getByRole('combobox', { name: 'Select Status' }));
       await user.click(screen.getByRole('option', { name: /^Active/ }));
       await user.type(screen.getByRole('textbox', { name: 'Remarks' }), 'Keep this draft');
@@ -227,7 +239,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
         isError: state === 'failed',
         refetch: vi.fn(),
       };
-      renderForm(EmployeeStatusType.Inactive);
+      await renderForm(EmployeeStatusType.Inactive);
       await user.click(screen.getByRole('combobox', { name: 'Select Status' }));
       await user.click(screen.getByRole('option', { name: /^Active/ }));
       expect(screen.getByTestId('hr-employee-status-update-button')).toBeDisabled();
@@ -237,7 +249,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
 
   it.each([EmployeeStatusType.Inactive, EmployeeStatusType.Left, EmployeeStatusType.Retired])(
     'checks manager deactivation eligibility for non-active status %s',
-    (selectedStatus) => {
+    async (selectedStatus) => {
       mocks.getEmployeeStatusDeactivationCheck.mockReturnValue({
         data: { canDeactivate: true, activeDirectReportCount: 0 },
         isLoading: false,
@@ -245,7 +257,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
         isError: false,
       });
 
-      renderForm(selectedStatus);
+      await renderForm(selectedStatus);
 
       expect(mocks.getEmployeeStatusDeactivationCheck).toHaveBeenCalledWith('manager-1', {
         skip: false,
@@ -262,7 +274,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
       isError: false,
     });
 
-    renderForm(EmployeeStatusType.Inactive);
+    await renderForm(EmployeeStatusType.Inactive);
 
     expect(
       await screen.findByTestId('hr-employee-manager-deactivation-warning-dialog')
@@ -288,7 +300,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
       isError: false,
     });
 
-    renderForm(EmployeeStatusType.Inactive);
+    await renderForm(EmployeeStatusType.Inactive);
 
     expect(
       await screen.findByTestId('hr-employee-manager-deactivation-warning-dialog')
@@ -296,8 +308,8 @@ describe('ChangeStatusForm manager deactivation warning', () => {
     expect(screen.getByTestId('hr-employee-status-update-button')).toBeDisabled();
   });
 
-  it('does not show the warning when the selected status is Active', () => {
-    renderForm(EmployeeStatusType.Active);
+  it('does not show the warning when the selected status is Active', async () => {
+    await renderForm(EmployeeStatusType.Active);
 
     expect(
       screen.queryByTestId('hr-employee-manager-deactivation-warning-dialog')
@@ -309,7 +321,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
     });
   });
 
-  it('shows outstanding Library copies as advisory evidence for a staff departure', () => {
+  it('shows outstanding Library copies as advisory evidence for a staff departure', async () => {
     const statusCheck = {
       canDeactivate: true,
       activeDirectReportCount: 0,
@@ -323,12 +335,15 @@ describe('ChangeStatusForm manager deactivation warning', () => {
       isFetching: false,
       isError: false,
     });
-    renderForm(EmployeeStatusType.Left);
+    await renderForm(EmployeeStatusType.Left);
     expect(screen.getByText('2 outstanding Library loans are recorded.')).toBeVisible();
+    expect(screen.getByTestId('hr-employee-status-update-button')).toBeDisabled();
+    const user = userEvent.setup();
+    await user.type(screen.getByRole('textbox', { name: 'Remarks' }), 'Departure recorded');
     expect(screen.getByTestId('hr-employee-status-update-button')).toBeEnabled();
   });
 
-  it('does not show the warning when a non-active manager has no active staff', () => {
+  it('does not show the warning when a non-active manager has no active staff', async () => {
     mocks.getEmployeeStatusDeactivationCheck.mockReturnValue({
       data: { canDeactivate: true, activeDirectReportCount: 0 },
       isLoading: false,
@@ -336,7 +351,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
       isError: false,
     });
 
-    renderForm(EmployeeStatusType.Inactive);
+    await renderForm(EmployeeStatusType.Inactive);
 
     expect(
       screen.queryByTestId('hr-employee-manager-deactivation-warning-dialog')
@@ -344,7 +359,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
     expect(screen.getByTestId('hr-employee-status-update-button')).toBeEnabled();
   });
 
-  it('disables Update while the deactivation check is loading', () => {
+  it('disables Update while the deactivation check is loading', async () => {
     mocks.getEmployeeStatusDeactivationCheck.mockReturnValue({
       data: undefined,
       isLoading: true,
@@ -352,7 +367,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
       isError: false,
     });
 
-    renderForm(EmployeeStatusType.Inactive);
+    await renderForm(EmployeeStatusType.Inactive);
 
     expect(screen.getByTestId('hr-employee-status-update-button')).toBeDisabled();
     expect(
@@ -360,7 +375,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('does not show the manager warning for stale blocked data during refetch', () => {
+  it('does not show the manager warning for stale blocked data during refetch', async () => {
     mocks.getEmployeeStatusDeactivationCheck.mockReturnValue({
       data: { canDeactivate: false, activeDirectReportCount: 1 },
       isLoading: false,
@@ -368,7 +383,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
       isError: false,
     });
 
-    renderForm(EmployeeStatusType.Inactive);
+    await renderForm(EmployeeStatusType.Inactive);
 
     expect(screen.getByTestId('hr-employee-status-update-button')).toBeDisabled();
     expect(
@@ -376,7 +391,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('fails closed when the deactivation check cannot verify reporting-manager assignments', () => {
+  it('fails closed when the deactivation check cannot verify reporting-manager assignments', async () => {
     mocks.getEmployeeStatusDeactivationCheck.mockReturnValue({
       data: undefined,
       isLoading: false,
@@ -384,7 +399,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
       isError: true,
     });
 
-    renderForm(EmployeeStatusType.Inactive);
+    await renderForm(EmployeeStatusType.Inactive);
 
     expect(screen.getByTestId('hr-employee-status-update-button')).toBeDisabled();
     expect(
@@ -405,7 +420,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
     };
     mocks.getEmployeeStatusDeactivationCheck.mockImplementation(() => deactivationCheckState);
 
-    const { rerender } = renderForm(EmployeeStatusType.Inactive);
+    const { rerender } = await renderForm(EmployeeStatusType.Inactive);
 
     expect(
       await screen.findByTestId('hr-employee-manager-deactivation-warning-dialog')
@@ -443,7 +458,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
       isError: false,
     });
 
-    renderForm(EmployeeStatusType.Inactive);
+    await renderForm(EmployeeStatusType.Inactive);
 
     await user.click(screen.getByTestId('hr-employee-status-update-button'));
 

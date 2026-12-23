@@ -24,6 +24,38 @@ import {
 } from './payroll-preview-state';
 
 type PreviewRequest = { context: { key: string }; id: string; awaitingUrl: boolean };
+type ReadState = { isError?: boolean; error?: unknown };
+
+function resolvePreviewRead({
+  useRegister,
+  succeeded,
+  currentPage,
+  previousPage,
+  lookupFailed,
+  lookupQuery,
+  statusQuery,
+  pageQuery,
+}: {
+  useRegister: boolean;
+  succeeded: boolean;
+  currentPage?: PayrollPreviewPage;
+  previousPage?: PayrollPreviewPage;
+  lookupFailed: boolean;
+  lookupQuery: ReadState;
+  statusQuery: ReadState;
+  pageQuery: ReadState;
+}) {
+  const data = (useRegister ? pageQuery.isError : lookupFailed)
+    ? undefined
+    : currentPage || previousPage;
+  const queryError =
+    (lookupFailed ? lookupQuery.error : undefined) ||
+    (statusQuery.isError ? statusQuery.error : undefined) ||
+    ((useRegister || succeeded) && pageQuery.isError ? pageQuery.error : undefined);
+
+  return { data, queryError };
+}
+
 export function usePayrollPreviewRun(month: string, academicYearId: string, useRegister = false) {
   const {
     urlRunId,
@@ -156,13 +188,16 @@ export function usePayrollPreviewRun(month: string, academicYearId: string, useR
     refetchRegister: registerQuery.refetch,
     updateQuery,
   });
-  const data = (useRegister ? pageQuery.isError : lookupFailed)
-    ? undefined
-    : currentPage || previousPage;
-  const queryError =
-    (lookupFailed ? lookupQuery.error : undefined) ||
-    (statusQuery.isError ? statusQuery.error : undefined) ||
-    ((useRegister || succeeded) && pageQuery.isError ? pageQuery.error : undefined);
+  const { data, queryError } = resolvePreviewRead({
+    useRegister,
+    succeeded,
+    currentPage,
+    previousPage,
+    lookupFailed,
+    lookupQuery,
+    statusQuery,
+    pageQuery,
+  });
   const { isStarting, isStale, error, isPreparing, isCalculating, isCurrent } =
     getPayrollPreviewState({
       status: matchingStatus,

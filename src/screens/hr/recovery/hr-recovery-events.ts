@@ -22,11 +22,18 @@ export type HrRecoveryEvent = {
   failure?: HrFailure;
 };
 
-export function hrRecoveryScope(auth: any): string {
+type RecoveryIdentity = { sub?: string; tenantid?: string };
+type RecoverySession = {
+  user?: (RecoveryIdentity & { profile?: RecoveryIdentity }) | null;
+  sessionContext?: { tenantId?: string | null } | null;
+  initializationVersion?: number;
+};
+
+export function hrRecoveryScope(auth: RecoverySession | null | undefined): string {
   const profile = auth?.user?.profile ?? auth?.user;
   const user = profile?.sub;
   const tenant = profile?.tenantid ?? auth?.sessionContext?.tenantId;
-  return user && tenant ? JSON.stringify([tenant, user, auth.initializationVersion ?? 0]) : '';
+  return user && tenant ? JSON.stringify([tenant, user, auth?.initializationVersion ?? 0]) : '';
 }
 
 export function emitHrRecovery(event: HrRecoveryEvent) {

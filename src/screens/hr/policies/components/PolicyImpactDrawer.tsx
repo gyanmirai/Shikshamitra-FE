@@ -3,9 +3,7 @@
 import type { HrPolicyAssignmentConflict } from 'src/redux/hr/hr-policy-api';
 
 import React from 'react';
-import dayjs from 'dayjs';
 import { GlobalIcons } from 'src/utils/icons';
-import { hrPaths } from 'src/constants/hr-menus';
 import { Iconify } from 'src/components/iconify';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { HrNotice, HrLoadingNotice } from 'src/screens/hr/components/hr-notice';
@@ -25,10 +23,12 @@ import {
   AccordionDetails,
 } from '@mui/material';
 
+import { PolicyImpactPeriods } from './PolicyImpactPeriods';
+import { PolicyImpactWarnings } from './PolicyImpactWarnings';
 import { cleanVersionDisplayValue } from '../hr-policy-ui-utils';
+import { toLabel, formatNumber } from '../hr-policy-workspace-utils';
 import { EmptyRows, DrawerHeader, SectionTable } from './HRPolicySharedUI';
 import { ConflictingAssignmentDrawer } from './ConflictingAssignmentDrawer';
-import { toLabel, formatDate, formatNumber } from '../hr-policy-workspace-utils';
 
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
 
@@ -50,35 +50,13 @@ export function PolicyImpactDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
   const [selectedConflict, setSelectedConflict] = React.useState<HrPolicyAssignmentConflict | null>(
     null
   );
-  const openConflictingAssignment = (conflict: HrPolicyAssignmentConflict) =>
-    setSelectedConflict(conflict);
   React.useEffect(() => {
     if (!impactDrawerOpen) setSelectedConflict(null);
   }, [impactDrawerOpen]);
 
-  const displayedWarnings = [
-    ...(impactPreview?.warnings ?? []),
-    ...(impactPreview?.blockingWarnings ?? []).filter(
-      (blockingWarning) =>
-        !(impactPreview?.warnings ?? []).some(
-          (warning) =>
-            warning.code === blockingWarning.code && warning.message === blockingWarning.message
-        )
-    ),
-  ];
-  const warningCount = displayedWarnings.length + (impactPreview?.requiresConfirmation ? 1 : 0);
   const conflictCount = impactPreview?.effectiveAssignmentConflicts?.length ?? 0;
-  const hasBlockingWarnings = Boolean(impactPreview?.blockingWarnings?.length);
   const isPreviewLoading =
     previewPolicyImpactState.isLoading || previewPolicyAssignmentImpactState.isLoading;
-  const summarySeverity = hasBlockingWarnings
-    ? 'error'
-    : impactPreview?.requiresConfirmation
-      ? 'warning'
-      : impactPreview?.warnings?.length
-        ? 'info'
-        : 'success';
-
   return (
     <SetupInlineDrawer
       anchor="right"
@@ -148,93 +126,10 @@ export function PolicyImpactDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
                   />
                 </Stack>
 
-                {warningCount > 0 ? (
-                  <Accordion
-                    key={`warnings-${impactPreview.confirmationToken || impactPreview.action}-${hasBlockingWarnings}`}
-                    defaultExpanded={hasBlockingWarnings}
-                    disableGutters
-                    elevation={0}
-                    sx={{
-                      backgroundColor: (theme) =>
-                        `${(theme.vars || theme).palette.background.neutral} !important`,
-                      border: '1px solid',
-                      borderColor: hasBlockingWarnings ? 'error.light' : 'warning.light',
-                      borderRadius: '8px !important',
-                      overflow: 'hidden',
-                      '&:before': { display: 'none' },
-                      '& .MuiAccordionSummary-root': {
-                        backgroundColor: (theme) =>
-                          `${(theme.vars || theme).palette.background.neutral} !important`,
-                      },
-                      '& .MuiAccordionDetails-root': {
-                        backgroundColor: (theme) =>
-                          `${(theme.vars || theme).palette.background.neutral} !important`,
-                      },
-                    }}
-                  >
-                    <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 44, py: 0 }}>
-                      <Typography variant="subtitle2" color="text.primary">
-                        {hasBlockingWarnings ? 'Errors' : 'Warnings'}&nbsp;
-                        <Typography component="span" variant="caption" color="text.secondary">
-                          ({warningCount})
-                        </Typography>
-                      </Typography>
-                    </AccordionSummary>
-                    <AccordionDetails sx={{ pt: 0, pb: 1.5, px: 2 }}>
-                      <Stack spacing={1}>
-                        {displayedWarnings.map((warning) => (
-                          <HrNotice
-                            key={`${warning.code}-${warning.message}`}
-                            severity={warning.severity === 'blocking' ? 'error' : warning.severity}
-                            sx={{ py: 0.75 }}
-                            action={
-                              warning.conflict ? (
-                                <Button
-                                  color="inherit"
-                                  size="small"
-                                  onClick={() => openConflictingAssignment(warning.conflict!)}
-                                >
-                                  View conflict
-                                </Button>
-                              ) : undefined
-                            }
-                          >
-                            <Stack spacing={0.5}>
-                              <Typography variant="body2">{warning.message}</Typography>
-                              {warning.conflict ? (
-                                <Typography
-                                  variant="caption"
-                                  sx={{ mt: 1, display: 'block', opacity: 0.8 }}
-                                >
-                                  Reference ID:{' '}
-                                  {warning.conflict.assignmentId.substring(0, 8).toUpperCase()}
-                                </Typography>
-                              ) : null}
-                            </Stack>
-                          </HrNotice>
-                        ))}
-                        {impactPreview.requiresConfirmation ? (
-                          <Alert
-                            severity={hasBlockingWarnings ? 'error' : 'warning'}
-                            sx={{ py: 0.75 }}
-                          >
-                            {hasBlockingWarnings
-                              ? 'This action is blocked until the listed risks are resolved.'
-                              : `Confirmation required${impactPreview.expiresAt ? ` before ${formatDate(impactPreview.expiresAt)}` : ''}.`}
-                          </Alert>
-                        ) : null}
-                      </Stack>
-                    </AccordionDetails>
-                  </Accordion>
-                ) : null}
-                {impactPreview.riskSummary || impactPreview.recommendedAction ? (
-                  <HrNotice severity={summarySeverity} sx={{ py: 0.75 }}>
-                    {impactPreview.riskSummary || ''}
-                    {impactPreview.riskSummary && impactPreview.recommendedAction ? ' ' : ''}
-                    {impactPreview.recommendedAction || ''}
-                  </HrNotice>
-                ) : null}
-
+                <PolicyImpactWarnings
+                  impactPreview={impactPreview}
+                  openConflictingAssignment={setSelectedConflict}
+                />
                 {conflictCount > 0 ? (
                   <Accordion
                     key={`conflicts-${impactPreview.confirmationToken || impactPreview.action}`}
@@ -350,69 +245,25 @@ export function PolicyImpactDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
                 )}
               </Box>
               <Stack spacing={1.5} sx={{ mb: 2 }}>
-                {[
-                  [
-                    'Affected Payroll Periods',
-                    impactPreview.affectedPayrollMonths,
-                    'Review and recompute required where indicated',
-                  ],
-                  [
-                    'Locked Payroll Periods',
-                    impactPreview.lockedPayrollMonths,
-                    'Blocked: locked payroll must remain unchanged',
-                  ],
-                  [
-                    'Attendance Evaluation Periods',
-                    impactPreview.affectedAttendanceEvaluationMonths,
-                    'Attendance evaluation may need recomputation',
-                  ],
-                ].map(([title, periods, description]) => (
-                  <Box key={String(title)}>
-                    <Typography variant="subtitle2">{String(title)}</Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {String(description)}
-                    </Typography>
-                    {Array.isArray(periods) && periods.length ? (
-                      periods.map((period) => {
-                        const month = `${period.year}-${String(period.month).padStart(2, '0')}`;
-                        const attendancePeriod = title === 'Attendance Evaluation Periods';
-                        const canOpen = attendancePeriod
-                          ? ctx.canOpenAttendanceRegister
-                          : ctx.canOpenPayrollWorkbench;
-                        const href = attendancePeriod
-                          ? `${hrPaths.attendance.attendanceTracking}?startDate=${month}-01&endDate=${dayjs(`${month}-01`).endOf('month').format('YYYY-MM-DD')}`
-                          : `${hrPaths.payroll.runPayroll}?month=${month}`;
-                        return (
-                          <Stack
-                            key={`${period.year}-${period.month}-${period.status}`}
-                            spacing={0.5}
-                          >
-                            <Typography variant="body2">
-                              {period.label ||
-                                `${period.year}-${String(period.month).padStart(2, '0')}`}{' '}
-                              — {period.status || 'Status unavailable'} ({period.count} records)
-                            </Typography>
-                            {canOpen ? (
-                              <Button
-                                component="a"
-                                href={href}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                size="small"
-                                sx={{ alignSelf: 'flex-start' }}
-                              >
-                                Open {attendancePeriod ? 'attendance register' : 'payroll'} for{' '}
-                                {period.label || month} (new tab)
-                              </Button>
-                            ) : null}
-                          </Stack>
-                        );
-                      })
-                    ) : (
-                      <Typography variant="body2">None reported by this preview.</Typography>
-                    )}
-                  </Box>
-                ))}
+                <PolicyImpactPeriods
+                  title="Affected Payroll Periods"
+                  description="Review and recompute required where indicated"
+                  periods={impactPreview.affectedPayrollMonths}
+                  canOpen={ctx.canOpenPayrollWorkbench}
+                />
+                <PolicyImpactPeriods
+                  title="Locked Payroll Periods"
+                  description="Blocked: locked payroll must remain unchanged"
+                  periods={impactPreview.lockedPayrollMonths}
+                  canOpen={ctx.canOpenPayrollWorkbench}
+                />
+                <PolicyImpactPeriods
+                  title="Attendance Evaluation Periods"
+                  description="Attendance evaluation may need recomputation"
+                  periods={impactPreview.affectedAttendanceEvaluationMonths}
+                  canOpen={ctx.canOpenAttendanceRegister}
+                  attendancePeriod
+                />
               </Stack>
               <Typography variant="subtitle2" sx={{ mb: 1 }}>
                 Affected Staff&nbsp;

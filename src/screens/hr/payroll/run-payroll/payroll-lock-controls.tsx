@@ -1,4 +1,3 @@
-import { LoadingButton } from '@mui/lab';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { Box, Stack, Button, TextField, Typography } from '@mui/material';
@@ -105,7 +104,7 @@ export function PayrollLockDialog({ lock, monthLabel }: Props & { monthLabel: st
         </Stack>
       }
       action={
-        <LoadingButton
+        <Button
           size="small"
           variant="contained"
           color="error"
@@ -114,7 +113,7 @@ export function PayrollLockDialog({ lock, monthLabel }: Props & { monthLabel: st
           onClick={lockPayroll}
         >
           {sectionReview ? 'Lock reviewed payroll' : 'Yes, lock reviewed'}
-        </LoadingButton>
+        </Button>
       }
     />
   );

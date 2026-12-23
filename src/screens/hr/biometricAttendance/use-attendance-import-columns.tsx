@@ -1,4 +1,4 @@
-import type { IColumn } from 'src/components/customizabaleTable/types';
+import type { IData, IColumn } from 'src/components/customizabaleTable/types';
 
 import dayjs from 'dayjs';
 import { varAlpha } from 'src/theme/styles';
@@ -13,6 +13,7 @@ import {
   importPunchClock,
   IMPORT_ROW_STATUS,
   type ImportRowStatusType,
+  EditableAttendanceImportRow,
 } from './attendance-import-row-save-utils';
 
 import type { useAttendanceImportRowDraft } from './use-attendance-import-row-draft';
@@ -142,7 +143,8 @@ export function useAttendanceImportColumns(
       align: 'left' as const,
       isSort: false,
       isFilter: false,
-      render: (value: ImportRowStatusType, row: any) => {
+      render: (value: ImportRowStatusType, data: IData) => {
+        const row = data as EditableAttendanceImportRow;
         const isRowEditable =
           !isReadOnly && !draft.isSaving && !!row.employeeId && row.canEditAttendance !== false;
         return (
@@ -151,7 +153,7 @@ export function useAttendanceImportColumns(
               display: 'flex',
               width: '172px',
               height: '30px',
-              bgcolor: (t: any) => t.vars.palette.background.neutral,
+              bgcolor: (t) => t.vars.palette.background.neutral,
               borderRadius: '6px',
               p: 0.25,
               gap: 0.25,
@@ -208,7 +210,8 @@ export function useAttendanceImportColumns(
       align: 'left' as const,
       isSort: false,
       isFilter: false,
-      render: (value: string, row: any) => {
+      render: (value: string, data: IData) => {
+        const row = data as EditableAttendanceImportRow;
         const isEditing =
           !row.isStatusOnly && editingCell?.rowId === row.id && editingCell?.field === field;
         const isRowEditable =

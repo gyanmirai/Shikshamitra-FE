@@ -6,16 +6,21 @@ import dayjs from 'dayjs';
 import React from 'react';
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
-import { LoadingButton } from '@mui/lab';
 import { GlobalIcons } from 'src/utils/icons';
 import { TimePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { shikshaMitraToast } from 'src/components/toast';
+import { LoadingButton } from 'src/components/loading-button';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useAddWorkShiftMutation, useUpdateWorkShiftMutation } from 'src/redux/hr/work-shifts-api';
+import {
+  SetupEditorBody,
+  SetupEditorActions,
+  useHrSetupEditorState,
+} from 'src/screens/hr/setup/hr-setup-editor-context';
 import {
   Box,
   Grid,
@@ -26,11 +31,6 @@ import {
   DialogActions,
   FormControlLabel,
 } from '@mui/material';
-import {
-  SetupEditorBody,
-  SetupEditorActions,
-  useHrSetupEditorState,
-} from 'src/screens/hr/setup/hr-setup-editor-context';
 
 import { isValidShiftTimeRange } from './shift-management-utils';
 

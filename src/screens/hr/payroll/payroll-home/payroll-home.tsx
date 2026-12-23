@@ -26,6 +26,52 @@ import {
 import { usePayrollMonth } from '../payroll-cycle/use-payroll-month';
 import { usePayrollPreviewRun } from '../run-payroll/use-payroll-preview-run';
 
+function payrollActions({
+  forMonth,
+  canViewReadiness,
+  canViewPayslips,
+  canViewTemplates,
+  fullyLocked,
+}: {
+  forMonth: (path: string) => string;
+  canViewReadiness: boolean;
+  canViewPayslips: boolean;
+  canViewTemplates: boolean;
+  fullyLocked: boolean;
+}) {
+  const workbenchAction = {
+    href: forMonth(hrPaths.payroll.runPayroll),
+    label: 'Open payroll',
+    icon: 'solar:play-circle-bold',
+  };
+  const payslipsAction = {
+    href: forMonth(hrPaths.payroll.payslipGeneration),
+    label: 'Open payslips',
+    icon: 'solar:file-send-linear',
+  };
+  const nextAction =
+    canViewPayslips && (fullyLocked || !canViewReadiness)
+      ? payslipsAction
+      : canViewReadiness
+        ? workbenchAction
+        : undefined;
+  const quickActions = [
+    ...(canViewReadiness ? [workbenchAction] : []),
+    ...(canViewPayslips ? [payslipsAction] : []),
+    ...(canViewTemplates
+      ? [
+          {
+            href: hrPaths.payroll.settings.salaryTemplates,
+            label: 'Review salary templates',
+            icon: 'solar:wallet-money-linear',
+          },
+        ]
+      : []),
+  ].filter((action) => action !== nextAction);
+
+  return { nextAction, quickActions };
+}
+
 const PayrollHome = () => {
   const [month, setMonth] = usePayrollMonth();
   const monthKey = month?.isValid() ? month.format('YYYY-MM') : '';
@@ -86,37 +132,15 @@ const PayrollHome = () => {
     },
   ].filter((issue) => issue.count > 0);
   const hasBlockers = issues.length > 0 || Boolean(data?.blockingIssues.length);
-  const workbenchAction = {
-    href: forMonth(hrPaths.payroll.runPayroll),
-    label: 'Open payroll',
-    icon: 'solar:play-circle-bold',
-  };
-  const payslipsAction = {
-    href: forMonth(hrPaths.payroll.payslipGeneration),
-    label: 'Open payslips',
-    icon: 'solar:file-send-linear',
-  };
   const fullyLocked =
     hasCurrentReadiness && data?.employeeCount && data.lockedCount === data.employeeCount;
-  const nextAction =
-    canViewPayslips && (fullyLocked || !canViewReadiness)
-      ? payslipsAction
-      : canViewReadiness
-        ? workbenchAction
-        : undefined;
-  const quickActions = [
-    ...(canViewReadiness ? [workbenchAction] : []),
-    ...(canViewPayslips ? [payslipsAction] : []),
-    ...(canViewTemplates
-      ? [
-          {
-            href: hrPaths.payroll.settings.salaryTemplates,
-            label: 'Review salary templates',
-            icon: 'solar:wallet-money-linear',
-          },
-        ]
-      : []),
-  ].filter((action) => action !== nextAction);
+  const { nextAction, quickActions } = payrollActions({
+    forMonth,
+    canViewReadiness,
+    canViewPayslips,
+    canViewTemplates,
+    fullyLocked: Boolean(fullyLocked),
+  });
   const blockerMessages = [
     ...new Set(
       (data?.blockingIssues ?? []).map((code) => {

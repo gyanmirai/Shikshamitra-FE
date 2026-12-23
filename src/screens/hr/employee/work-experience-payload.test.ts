@@ -46,6 +46,9 @@ describe('work experience payload mapping', () => {
     const saved = workExperienceInitialValues([
       {
         ...payload,
+        id: 'old',
+        designation: 'Teacher',
+        department: 'Science',
         startDate: '2008-06-01T00:00:00+05:30',
         endDate: '2015-04-30T23:30:00-07:00',
       },

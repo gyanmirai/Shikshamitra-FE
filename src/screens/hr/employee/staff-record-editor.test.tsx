@@ -310,13 +310,18 @@ describe('staff profile edits', () => {
     { tab: 'familyInformation', field: 'Alex', grants: ['View'] },
     { tab: 'additionalFields', field: 'Old', grants: ['View', 'Add'] },
     { tab: 'workExperience', field: 'Teacher', grants: ['View'] },
-  ])('keeps $tab readable without an Edit grant and blocks implicit submit', async ({ tab, field, grants }) => {
-    renderWithProviders(visitTab(tab), grants);
-    const input = await screen.findByDisplayValue(field);
-    expect(screen.queryByLabelText('Edit staff information')).not.toBeInTheDocument();
-    await act(async () => { fireEvent.submit(input.closest('form')!); });
-    expect(profile.submit).not.toHaveBeenCalled();
-  });
+  ])(
+    'keeps $tab readable without an Edit grant and blocks implicit submit',
+    async ({ tab, field, grants }) => {
+      renderWithProviders(visitTab(tab), grants);
+      const input = await screen.findByDisplayValue(field);
+      expect(screen.queryByLabelText('Edit staff information')).not.toBeInTheDocument();
+      await act(async () => {
+        fireEvent.submit(input.closest('form')!);
+      });
+      expect(profile.submit).not.toHaveBeenCalled();
+    }
+  );
 
   it.each([
     { tab: 'additionalFields', field: 'Old' },
@@ -367,7 +372,9 @@ describe('staff profile edits', () => {
     fireEvent.change(address, { target: { value: 'Private address' } });
     view.rerender(visitTab('familyInformation'));
     await draftFather();
-    fireEvent.click(screen.getAllByLabelText('Same as Staff Address')[0]);
+    await act(async () => {
+      fireEvent.click(screen.getAllByLabelText('Same as Staff Address')[0]);
+    });
     expect(screen.getByDisplayValue('Building One')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('Private address')).not.toBeInTheDocument();
   });

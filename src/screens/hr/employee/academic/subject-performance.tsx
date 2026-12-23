@@ -29,7 +29,7 @@ const CourseProgress = ({ employeeId }: SubjectPerformanceProps) => {
     },
   });
 
-  const allClasses: any[] =
+  const allClasses: { id: string; classId?: string; name: string; className?: string }[] =
     classesData?.data?.items ??
     classesData?.items ??
     classesData?.records ??
@@ -57,7 +57,7 @@ const CourseProgress = ({ employeeId }: SubjectPerformanceProps) => {
     },
   });
 
-  const allDivisions: any[] =
+  const allDivisions: { id: string; divisionId?: string; name: string; divisionName?: string }[] =
     divisionsData?.data?.items ??
     divisionsData?.items ??
     divisionsData?.records ??

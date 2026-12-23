@@ -1,7 +1,7 @@
 import { it, vi, expect } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor } from '@testing-library/react';
 import { renderWithProviders } from 'src/test/test-utils';
+import { act, screen, waitFor } from '@testing-library/react';
 
 import PayrollComponentDialog from './PayrollComponentDialog';
 
@@ -24,7 +24,7 @@ it('selects and deselects all through the listbox keyboard contract, then submit
   const close = vi.fn();
   renderWithProviders(<PayrollComponentDialog open type="earning" onAdd={add} onClose={close} />);
   const input = screen.getByRole('combobox', { name: 'Components *' });
-  input.focus();
+  act(() => input.focus());
   await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
   await waitFor(() => expect(screen.getByText('2 selected')).toBeInTheDocument());
   expect(add).not.toHaveBeenCalled();
@@ -34,7 +34,7 @@ it('selects and deselects all through the listbox keyboard contract, then submit
   await waitFor(() => expect(screen.getByText('2 selected')).toBeInTheDocument());
   expect(close).not.toHaveBeenCalled();
   const submit = screen.getByRole('button', { name: 'Submit' });
-  submit.focus();
+  act(() => submit.focus());
   await user.keyboard(' ');
   await waitFor(() => expect(add).toHaveBeenCalledOnce());
   expect(add.mock.calls[0][0]).toHaveLength(2);

@@ -20,7 +20,7 @@ type Props = CardProps & {
   selectSeries?: string;
   height?: number;
   isShowChartLegendValue?: boolean;
-  sendToParent?: (data: any) => void;
+  sendToParent?: (data: string) => void;
 };
 
 export function AppAreaInstalled({

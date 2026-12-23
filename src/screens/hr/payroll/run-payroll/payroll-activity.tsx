@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import { LoadingButton } from '@mui/lab';
 import { Iconify } from 'src/components/iconify';
 import { useGetHrAuditEventsQuery } from 'src/redux/hr/hr-policy-api';
 import { HrAuditValueView } from 'src/screens/hr/components/HrAuditValueView';
@@ -57,7 +56,7 @@ export function PayrollActivity({
   return (
     <>
       {canViewPayrollAudit ? (
-        <LoadingButton
+        <Button
           size="small"
           variant="outlined"
           disabled={!canInspectPayroll}
@@ -71,7 +70,7 @@ export function PayrollActivity({
           }}
         >
           Payroll activity
-        </LoadingButton>
+        </Button>
       ) : null}
       <Drawer
         anchor="right"

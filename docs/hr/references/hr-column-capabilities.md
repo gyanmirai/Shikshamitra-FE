@@ -3,7 +3,7 @@ module: hr
 domain: reference
 content_type: Reference
 status: active
-updated_on: 2026-12-22
+updated_on: 2026-12-23
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -17,7 +17,7 @@ This is the per-column follow-up to [route and table ownership](hr-table-coverag
 
 Run `node scripts/hr/check-column-capabilities.mjs --json` for the route/table/column matrix, declared choices, authorized source mapping and computed accessors. Run `node --test scripts/hr/column-capabilities.test.mjs` for coverage regressions. The AST reader never executes screen code. It includes all imported route branches and permission-conditional column unions; import closure does not assert every table renders on every route.
 
-The current inventory contains 79 definitions/call sites, 441 explicit column occurrences, eight schema-parametric entries and two editable grids.
+The current inventory contains 75 definitions/call sites, 419 explicit column occurrences, eight schema-parametric entries and two editable grids.
 Counts include wrapper definitions and their consumers.
 Dynamic fields follow the schema rules listed below.
 Runtime evidence is separate from static coverage.
@@ -44,10 +44,6 @@ All listed data columns sort ascending/descending and have the shown filter. Glo
 | [{name}-components-table / RenderComponents](../../../src/screens/hr/employee/employee-form-fields/PayrollFields.tsx) | `name`: text, `amount`: number, `actions`: control | Complete returned local collection |
 | [SectionTable (adapter) / SectionTable](../../../src/screens/hr/policies/components/HRPolicySharedUI.tsx) | Every configured field; see schema rule | Every consumer heading maps to columnIds[index] or columnN; consumer columnDefinitions retain numeric/enum/date accessors; Actions is excluded. Consumers are separately enumerated. |
 | [hr-employee-documents / RenderDocuments](../../../src/screens/hr/employee/employee-form-fields/RenderDocuments.tsx) | `title`: text, `docType`: text, `statusVal`: choice, `upload`: control, `view`: control, `download`: control | hr-employee-documents; global criteria before pagination |
-| [employee-borrowed-books-table / renderTabContent](../../../src/screens/hr/employee/EmployeeLibrary.tsx) | `bookTitle`: text, `bookId`: text, `accessionNo`: text, `issueDate`: date, `dueDate`: date | Complete returned local collection |
-| [employee-reserved-books-table / renderTabContent](../../../src/screens/hr/employee/EmployeeLibrary.tsx) | `bookTitle`: text, `bookCategory`: text, `reservationDate`: date, `author`: text | Complete returned local collection |
-| [employee-fines-charges-table / renderTabContent](../../../src/screens/hr/employee/EmployeeLibrary.tsx) | `bookTitle`: text, `bookCategory`: text, `accessionNo`: text, `amount`: number, `dateIssued`: date, `chargeType`: text, `reason`: text, `status`: choice | Complete returned local collection |
-| [employee-issued-books-table / renderTabContent](../../../src/screens/hr/employee/EmployeeLibrary.tsx) | `bookTitle`: text, `bookId`: text, `accessionNo`: text, `issueDate`: date, `dueDate`: date | Complete returned local collection |
 | [hr-leave-bucket-ledger / LeaveBalanceLedger](../../../src/screens/hr/leave-balance/leave-balance.tsx) | `bucketName`: text, `remaining`: number, `total`: number, `used`: number, `pendingDays`: number, `usage`: number | Complete returned local collection |
 | [leave-balance-history / LeaveBalance](../../../src/screens/hr/leave-balance/leave-balance.tsx) | `paidType`: choice, `appliedDate`: date, `startDate`: date, `endDate`: date, `totalDays`: number, `reason`: text, `status`: choice | hr-leave-requests; global criteria before pagination |
 | [employee-attendance-history / EmployeeAttendanceHistory](../../../src/screens/hr/employee/employee-attendance-history.tsx) | `date`: date, `day`: text, `inTime`: text, `outTime`: text, `hoursWorked`: number, `status`: choice, `description`: text | Complete returned local collection |

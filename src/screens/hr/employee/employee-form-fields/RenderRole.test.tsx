@@ -104,6 +104,8 @@ it('does not erase the selected role after a failed refetch with stale cached op
   denied = true;
   await act(async () => { store.dispatch(api.util.invalidateTags([roleType.role])); });
   expect(await screen.findByText(/Staff role access is unavailable/)).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Change to non-teaching' }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Change to non-teaching' }));
+  });
   expect(screen.getByLabelText('Selected role')).toHaveTextContent('teacher');
 });

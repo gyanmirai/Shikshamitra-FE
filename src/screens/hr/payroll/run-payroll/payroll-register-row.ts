@@ -12,6 +12,8 @@ export type PayrollStatutoryTrace = {
   EmployeePercentage?: number;
   EmployerPercentage?: number;
 };
+export type PayrollLine = { name: string; amount: number };
+
 export type PayrollRow = {
   statutoryTrace: PayrollStatutoryTrace | null;
   id: string;
@@ -38,9 +40,9 @@ export type PayrollRow = {
   issueCodes: string[];
   issueSeverity: 'CLEAN' | 'INFO' | 'WARNING' | 'CRITICAL';
   issueFilter: 'CLEAN' | 'HAS_ISSUES' | 'CRITICAL';
-  earningComponents: any[];
-  deductionComponents: any[];
-  employerContributions: any[];
+  earningComponents: PayrollLine[];
+  deductionComponents: PayrollLine[];
+  employerContributions: PayrollLine[];
   employerContributionTotal: number;
   employerCost: number;
   compensationRevisionId?: string | null;

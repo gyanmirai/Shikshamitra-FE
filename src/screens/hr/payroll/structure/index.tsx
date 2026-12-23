@@ -114,7 +114,11 @@ export default function EmployeeSalaryStructureScreen() {
       if (value) next.set(key, value);
       else next.delete(key);
     });
-    window.history.replaceState(null, '', hrPaths.payroll.structure + (next.size ? `?${next}` : ''));
+    window.history.replaceState(
+      null,
+      '',
+      hrPaths.payroll.structure + (next.size ? `?${next}` : '')
+    );
   };
   const returnParams = new URLSearchParams(params.toString());
   returnParams.delete('setup');
@@ -182,7 +186,7 @@ export default function EmployeeSalaryStructureScreen() {
               filterOptions={(options) => options}
               value={selected}
               isOptionEqualToValue={(option, value) => option.id === value.id}
-              getOptionLabel={(option: any) => option?.label || ''}
+              getOptionLabel={(option: EmployeeOption) => option?.label || ''}
               minChars={0}
               debounceMs={400}
               size="small"

@@ -8,8 +8,8 @@ import { useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
-import { parseWallClockTime } from 'src/utils/time-of-day';
 import { DatePicker } from '@mui/x-date-pickers';
+import { parseWallClockTime } from 'src/utils/time-of-day';
 import { Box, Card, Stack, Typography } from '@mui/material';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { durationHours } from 'src/screens/hr/utils/table-values';
@@ -95,7 +95,15 @@ const EmployeeAttendanceHistory = ({ employeeId }: EmployeeAttendanceHistoryProp
     }
   );
 
-  const attendanceItems = data?.items || [];
+  const attendanceItems: {
+    day?: string;
+    date: string;
+    inTime?: string | null;
+    outTime?: string | null;
+    hoursWorked?: number | null;
+    status?: number;
+    description?: string | null;
+  }[] = data?.items || [];
   const hasIncompleteHistory = Boolean(data && attendanceItems.length !== data.totalCount);
   const summary = data?.attendanceSummary || {};
 
@@ -110,12 +118,14 @@ const EmployeeAttendanceHistory = ({ employeeId }: EmployeeAttendanceHistoryProp
         },
       },
       { id: 'day', label: 'Day' },
-      ...[{ id: 'inTime', label: 'In-Time' }, { id: 'outTime', label: 'Out-Time' }].map(
-        (column): IColumn => ({
-          ...column,
-          sortValue: (value) => parseWallClockTime(typeof value === 'string' ? value : null)?.format('HH:mm:ss') ?? null,
-        })
-      ),
+      ...[
+        { id: 'inTime', label: 'In-Time' },
+        { id: 'outTime', label: 'Out-Time' },
+      ].map((column): IColumn => ({
+        ...column,
+        sortValue: (value) =>
+          parseWallClockTime(typeof value === 'string' ? value : null)?.format('HH:mm:ss') ?? null,
+      })),
       {
         id: 'hoursWorked',
         label: 'Hours Worked',
@@ -213,7 +223,7 @@ const EmployeeAttendanceHistory = ({ employeeId }: EmployeeAttendanceHistoryProp
         error={error}
         onRetry={refetch}
         columns={columns}
-        data={attendanceItems.map((row: any) => ({
+        data={attendanceItems.map((row) => ({
           ...mapEmployeeWiseAttendanceRow(row),
           day: row?.day,
         }))}

@@ -1,13 +1,17 @@
 import * as Yup from 'yup';
 import { useEffect } from 'react';
 import { useFormik } from 'formik';
-import { LoadingButton } from '@mui/lab';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
+import {
+  SetupEditorBody,
+  SetupEditorActions,
+  useHrSetupEditorState,
+} from 'src/screens/hr/setup/hr-setup-editor-context';
 import {
   Box,
   Grid,
@@ -18,11 +22,6 @@ import {
   DialogActions,
   FormControlLabel,
 } from '@mui/material';
-import {
-  SetupEditorBody,
-  SetupEditorActions,
-  useHrSetupEditorState,
-} from 'src/screens/hr/setup/hr-setup-editor-context';
 import {
   useAddProfessionalTaxMutation,
   useUpdateProfessionalTaxMutation,
@@ -290,7 +289,7 @@ export const ProfessionalTaxForm = ({
           >
             Cancel
           </Button>
-          <LoadingButton
+          <Button
             size="small"
             startIcon={<Iconify icon={GlobalIcons.submit} />}
             loading={isLoading || isUpdatePFLoading}
@@ -298,7 +297,7 @@ export const ProfessionalTaxForm = ({
             type="submit"
           >
             Submit
-          </LoadingButton>
+          </Button>
         </DialogActions>
       </SetupEditorActions>
     </Box>

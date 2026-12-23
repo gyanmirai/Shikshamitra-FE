@@ -46,7 +46,7 @@ import { componentFields } from './payroll-component-fields';
 import { PayrollComponentForm } from './payroll-component-form';
 import { EarningEsiTreatmentDialog } from './earning-esi-treatment-dialog';
 
-import type { ComponentKind } from './payroll-component-fields';
+import type { ComponentKind, PayrollComponentRecord } from './payroll-component-fields';
 
 export function PayrollComponentScreen({ kind }: { kind: ComponentKind }) {
   const { label, table, permission, name, type } = componentFields[kind];
@@ -69,7 +69,7 @@ export function PayrollComponentScreen({ kind }: { kind: ComponentKind }) {
 
   const confirm = useBoolean();
 
-  const [editData, setEditData] = useState<any>(null);
+  const [editData, setEditData] = useState<PayrollComponentRecord | null>(null);
   const [editorSession, setEditorSession] = useState(0);
   const [editorBusy, setEditorBusy] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -131,7 +131,7 @@ export function PayrollComponentScreen({ kind }: { kind: ComponentKind }) {
     dispatch(setIsChanges(false));
     setEditorBusy(false);
   };
-  const handleClose = (_e: any, isSubmit?: boolean) => {
+  const handleClose = (_e: unknown, isSubmit?: boolean) => {
     if (!isSubmit && editorBusy) return;
     if (isSubmit || !isChanges || window.confirm('Are you sure you want to leave this page?'))
       closeEditor();
@@ -371,7 +371,7 @@ export function PayrollComponentScreen({ kind }: { kind: ComponentKind }) {
             label: 'Calculation base',
             align: 'left',
             minWidth: '10vw',
-            render(value: string, row: any) {
+            render(value: string, row) {
               return row?.calculationBase === 'GROSS' ? 'Gross Salary' : value || '-';
             },
           },
@@ -400,6 +400,7 @@ export function PayrollComponentScreen({ kind }: { kind: ComponentKind }) {
             isSort: false,
             isFilter: false,
             render(value, row) {
+              if (typeof row.id !== 'string' || !row.id) return null;
               return (
                 <ThreeDotsActions
                   showThreeDots={canViewEsi}
@@ -423,7 +424,7 @@ export function PayrollComponentScreen({ kind }: { kind: ComponentKind }) {
                   showDeleteIcon={canDelete}
                   handleEditClick={() => {
                     if (!canManage || editorBusy || deleteComponentLoading) return;
-                    setEditData(row);
+                    setEditData({ ...row, id: row.id });
                     setEditorSession((session) => session + 1);
                     editor.onTrue();
                   }}

@@ -7,6 +7,8 @@ import { alpha, useTheme } from '@mui/material/styles';
 import { Box, Avatar, Skeleton, Typography } from '@mui/material';
 import { EmployeeStatusType, EmployeeStatusTypeColor } from 'src/enums/employee-status-type';
 
+import type { IReportingManager } from '../types';
+
 export const getInitials = (name?: string) => {
   if (!name) return '?';
   const parts = name.trim().split(/\s+/);
@@ -97,7 +99,16 @@ const getStatusLabel = (status?: number): string => {
   return EmployeeStatusType[status as EmployeeStatusType] ?? 'Unknown';
 };
 
-export const RightManagerProfile = ({ employee }: { employee: any }) => {
+export const RightManagerProfile = ({
+  employee,
+}: {
+  employee: Partial<Omit<IReportingManager, 'kind' | 'status'>> & {
+    status?: number | null;
+    mobileNo?: string;
+    department?: string;
+    roleName?: string;
+  };
+}) => {
   const theme = useTheme();
 
   const detailRows = [
@@ -152,8 +163,8 @@ export const RightManagerProfile = ({ employee }: { employee: any }) => {
             {[employee?.roleName, employee?.employeeIdentifier].filter(Boolean).join(' · ')}
           </Typography>
         </Box>
-        <Label color={getStatusColor(employee?.status)} variant="soft">
-          {getStatusLabel(employee?.status)}
+        <Label color={getStatusColor(employee?.status ?? undefined)} variant="soft">
+          {getStatusLabel(employee?.status ?? undefined)}
         </Label>
       </Box>
 

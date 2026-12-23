@@ -269,10 +269,10 @@ export function buildPayrollRegisterColumns(
       sticky: true,
       stickyPosition: 'right' as const,
       enumOptions: payrollStatusOptions,
-      render(value, row) {
+      render(value: PayrollRow['status'], row) {
         if (row.hasPendingSectionReview) return <Label color="info">Awaiting section review</Label>;
         return (
-          <Label variant="soft" color={statusColor[value as keyof typeof statusColor] as any}>
+          <Label variant="soft" color={statusColor[value]}>
             {payrollStatusOptions.find((option) => option.value === value)?.label ?? value}
           </Label>
         );

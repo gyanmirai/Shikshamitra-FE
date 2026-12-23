@@ -2,7 +2,7 @@ import { Box } from '@mui/material';
 
 import { RenderDocuments } from './employee-form-fields/RenderDocuments';
 
-const QualificationAndCertification = ({ employee }: any) => (
+const QualificationAndCertification = ({ employee }: { employee: { id: string } }) => (
   <Box
     sx={{
       display: 'flex',
