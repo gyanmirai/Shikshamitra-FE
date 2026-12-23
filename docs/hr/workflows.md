@@ -24,6 +24,12 @@ Use one spacing unit between the filter card and table, including any reserved r
 The [Staff Directory](../../src/screens/hr/employee/employee.tsx) offers Add staff to authorized users on first use.
 On phones and tablets, use the step selector above the staff form to return to a completed step.
 In a staff profile, Calendar shows the school events and holidays visible to the signed-in viewer under their own calendar permissions.
+Without an academic year, the calendar prompts the viewer to select one before loading events.
+Opening an event or holiday type filter loads its full list, including later pages.
+If a page fails, reopen that filter to retry.
+Event and holiday forms offer all active types and retain a previously saved retired type when editing.
+The forms load audience group names across all pages for the selected school and year.
+If a saved group is unavailable or the school context changes, the editor stops so saving cannot silently remove an audience.
 Selecting a staff member does not grant access to that person's private agenda.
 Clearing search and filters returns to the first page and preserves the page size.
 The [desktop checks](../../e2e/hr/hr-ui-polish.guest.spec.ts) cover the directory at 1280 and 1440 pixels.

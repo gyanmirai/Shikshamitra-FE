@@ -47,7 +47,7 @@ export function EsiPolicyFields({ mode, policyId, reason, month, disabled, onCha
               size="small"
               fullWidth
               label="ESIC policy"
-              value={policyId}
+              value={policy?.id ?? ''}
               disabled={disabled || isLoading || isError}
               error={Boolean(policyId && !version && !isLoading && !isError)}
               helperText={
@@ -55,11 +55,13 @@ export function EsiPolicyFields({ mode, policyId, reason, month, disabled, onCha
                   ? 'Loading policies...'
                   : isError
                     ? undefined
-                    : policyId && !version
-                      ? 'No effective version for this month.'
-                      : !data.length
-                        ? 'Create an ESIC policy in Statutory Schemes first.'
-                        : undefined
+                    : policyId && !policy
+                      ? 'Selected ESIC policy is unavailable. Refresh setup or choose another policy.'
+                      : policy && !version
+                        ? 'No effective version for this month.'
+                        : !data.length
+                          ? 'Create an ESIC policy in Statutory Schemes first.'
+                          : undefined
               }
               onChange={(event) => onChange({ mode, policyId: event.target.value, reason: '' })}
             >

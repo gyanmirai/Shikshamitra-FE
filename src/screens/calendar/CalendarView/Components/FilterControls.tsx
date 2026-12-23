@@ -2,6 +2,8 @@ import type { AutocompleteChangeReason, AutocompleteChangeDetails } from '@mui/m
 
 import { Box, Checkbox, TextField, Typography, Autocomplete } from '@mui/material';
 
+import type { useCalendarTypes } from '../../use-calendar-view';
+
 export const statusOptions: string[] = ['ALL', 'Active', 'Upcoming', 'Completed'];
 
 export interface Filters {
@@ -13,18 +15,24 @@ export interface Filters {
 interface FilterControlsProps {
   filters: Filters;
   onChange: (filters: Filters) => void;
-  eventTypeOptions: string[];
-  holidayTypeOptions: string[];
+  eventTypes: ReturnType<typeof useCalendarTypes>;
+  holidayTypes: ReturnType<typeof useCalendarTypes>;
   getOptionLabel?: (value: string) => string;
 }
 
 const FilterControls = ({
   filters,
   onChange,
-  eventTypeOptions,
-  holidayTypeOptions,
+  eventTypes,
+  holidayTypes,
   getOptionLabel = (value) => value,
 }: FilterControlsProps) => {
+  const eventTypeOptions = eventTypes.items
+    ? ['ALL', ...eventTypes.items.map((item) => item.id)]
+    : [];
+  const holidayTypeOptions = holidayTypes.items
+    ? ['ALL', ...holidayTypes.items.map((item) => item.id)]
+    : [];
   const normalize = (
     selected: string[],
     options: string[],
@@ -44,7 +52,11 @@ const FilterControls = ({
     }
 
     const concreteOptions = options.filter((value) => value !== 'ALL');
-    if (concreteOptions.length > 0 && concreteSelected.length === concreteOptions.length) {
+    if (
+      concreteOptions.length > 0 &&
+      concreteSelected.length === concreteOptions.length &&
+      concreteOptions.every((option) => concreteSelected.includes(option))
+    ) {
       return ['ALL'];
     }
 
@@ -77,6 +89,9 @@ const FilterControls = ({
         size="small"
         disableCloseOnSelect
         options={eventTypeOptions}
+        onOpen={eventTypes.onOpen}
+        loading={eventTypes.loading}
+        noOptionsText={eventTypes.noOptionsText}
         value={filters.eventType}
         getOptionLabel={getOptionLabel}
         onChange={(_, value, reason, details) =>
@@ -105,6 +120,9 @@ const FilterControls = ({
         size="small"
         disableCloseOnSelect
         options={holidayTypeOptions}
+        onOpen={holidayTypes.onOpen}
+        loading={holidayTypes.loading}
+        noOptionsText={holidayTypes.noOptionsText}
         value={filters.holidayType}
         getOptionLabel={getOptionLabel}
         onChange={(_, value, reason, details) =>

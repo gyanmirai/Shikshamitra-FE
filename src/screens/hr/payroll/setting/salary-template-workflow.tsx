@@ -12,53 +12,32 @@ import { type WorkflowProps, useSalaryTemplateWorkflow } from './use-salary-temp
 
 export function SalaryTemplateWorkflow(props: WorkflowProps) {
   const { isCreate, readOnly, catalogData, onClose, onReload, onRefreshCatalog } = props;
+  const workflow = useSalaryTemplateWorkflow(props);
   const {
     embedded,
     openTask,
     template,
     formik,
-    templateId,
     esiPolicies,
-    esiPoliciesError,
-    refetchEsiPolicies,
-    versionData,
-    expanded,
     setExpanded,
     setPendingFocus,
-    contentRef,
-    showIssues,
     calculationState,
     addKind,
-    setAddKind,
     serverError,
-    sampleAmount,
-    setSampleAmount,
     effectiveMonth,
-    setEffectiveMonth,
     preview,
     setPreview,
     previewError,
     previewRecovery,
-    reviewingEsiTreatment,
     setReviewingEsiTreatment,
     canReviewEsiTreatment,
-    previewFields,
     hasPreviewed,
-    reviewAfterEsiChange,
     previewCurrent,
-    componentNames,
-    availableComponents,
-    canCreateComponent,
-    allComponentsAdded,
     closeComponentPicker,
-    refreshPickerCatalog,
-    issues,
-    validateConfiguration,
     runSample,
     busy,
     valid,
-    previewStatus,
-  } = useSalaryTemplateWorkflow(props);
+  } = workflow;
   return (
     <Box
       component="form"
@@ -67,7 +46,7 @@ export function SalaryTemplateWorkflow(props: WorkflowProps) {
       sx={{ height: 1, minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}
     >
       <Box
-        ref={contentRef}
+        ref={workflow.contentRef}
         role="region"
         aria-label="Salary template configuration"
         sx={{
@@ -114,7 +93,7 @@ export function SalaryTemplateWorkflow(props: WorkflowProps) {
             )}
           {!readOnly &&
             formik.values.defaultEsiManagementMode === 'IN_PLATFORM' &&
-            !esiPoliciesError &&
+            !workflow.esiPoliciesError &&
             esiPolicies &&
             !esiPolicies.some((item) => !item.isArchived) && (
               <Alert severity="warning">
@@ -128,7 +107,7 @@ export function SalaryTemplateWorkflow(props: WorkflowProps) {
                 <HrSetupRefresh
                   refresh={async () => {
                     setPreview(null);
-                    const result = await refetchEsiPolicies();
+                    const result = await workflow.refetchEsiPolicies();
                     if (result.error) throw new Error('ESIC policies could not be refreshed.');
                   }}
                   disabled={busy || calculationState.isLoading}
@@ -139,8 +118,8 @@ export function SalaryTemplateWorkflow(props: WorkflowProps) {
             previewMonth={effectiveMonth}
             formik={formik}
             readOnly={readOnly}
-            componentNames={componentNames}
-            expanded={expanded}
+            componentNames={workflow.componentNames}
+            expanded={workflow.expanded}
             onToggle={(id) =>
               setExpanded((current) => {
                 const next = new Set(current);
@@ -150,8 +129,8 @@ export function SalaryTemplateWorkflow(props: WorkflowProps) {
               })
             }
             onReveal={(id) => setPendingFocus(`salary-rule-${id}`)}
-            onAdd={setAddKind}
-            issues={showIssues ? issues : []}
+            onAdd={workflow.setAddKind}
+            issues={workflow.showIssues ? workflow.issues : []}
           />
           <SalaryTemplateReview
             salaryBasis={formik.values.defaultSalaryBasis}
@@ -159,10 +138,10 @@ export function SalaryTemplateWorkflow(props: WorkflowProps) {
             previewCurrent={Boolean(previewCurrent)}
             hasPreviewed={hasPreviewed}
             busy={busy}
-            sampleAmount={sampleAmount}
-            setSampleAmount={setSampleAmount}
+            sampleAmount={workflow.sampleAmount}
+            setSampleAmount={workflow.setSampleAmount}
             effectiveMonth={effectiveMonth}
-            setEffectiveMonth={setEffectiveMonth}
+            setEffectiveMonth={workflow.setEffectiveMonth}
             runSample={runSample}
             calculating={calculationState.isLoading}
             archived={template?.status === 'ARCHIVED'}
@@ -174,7 +153,7 @@ export function SalaryTemplateWorkflow(props: WorkflowProps) {
             onReviewEsiTreatment={
               canReviewEsiTreatment ? () => setReviewingEsiTreatment(true) : undefined
             }
-            previewFields={previewFields}
+            previewFields={workflow.previewFields}
             onCorrect={(field) => {
               const firstRule = formik.values.rules.find(
                 (rule) => rule.lineKind === (field === 'deductions' ? 'DEDUCTION' : 'EARNING')
@@ -197,7 +176,7 @@ export function SalaryTemplateWorkflow(props: WorkflowProps) {
               );
             }}
             calculation={previewCurrent ? preview?.result.calculation : undefined}
-            versions={versionData?.items || []}
+            versions={workflow.versionData?.items || []}
           />
         </Box>
       </Box>
@@ -217,7 +196,7 @@ export function SalaryTemplateWorkflow(props: WorkflowProps) {
           <Alert
             severity="error"
             action={
-              templateId ? (
+              workflow.templateId ? (
                 <Button size="small" variant="outlined" onClick={onReload} disabled={busy}>
                   Reload
                 </Button>
@@ -240,7 +219,7 @@ export function SalaryTemplateWorkflow(props: WorkflowProps) {
             color="text.secondary"
             sx={{ flex: '1 1 220px', order: { xs: -1, sm: 0 }, width: { xs: '100%', sm: 'auto' } }}
           >
-            {previewStatus}
+            {workflow.previewStatus}
           </Typography>
           <Box
             sx={{
@@ -257,7 +236,7 @@ export function SalaryTemplateWorkflow(props: WorkflowProps) {
                 type="button"
                 variant="outlined"
                 disabled={busy || calculationState.isLoading}
-                onClick={validateConfiguration}
+                onClick={workflow.validateConfiguration}
               >
                 Review configuration
               </Button>
@@ -294,7 +273,7 @@ export function SalaryTemplateWorkflow(props: WorkflowProps) {
           </Box>
         </Box>
       </Box>
-      {reviewingEsiTreatment && canReviewEsiTreatment && (
+      {workflow.reviewingEsiTreatment && canReviewEsiTreatment && (
         <EarningEsiTreatmentDialog
           initialMonth={effectiveMonth}
           initialComponentId={
@@ -305,15 +284,15 @@ export function SalaryTemplateWorkflow(props: WorkflowProps) {
             )?.componentId
           }
           onClose={() => setReviewingEsiTreatment(false)}
-          onSaved={reviewAfterEsiChange}
+          onSaved={workflow.reviewAfterEsiChange}
         />
       )}
       {addKind && (
         <SalaryTemplateComponentPicker
           kind={addKind}
-          options={availableComponents}
-          allComponentsAdded={allComponentsAdded}
-          canCreate={canCreateComponent}
+          options={workflow.availableComponents}
+          allComponentsAdded={workflow.allComponentsAdded}
+          canCreate={workflow.canCreateComponent}
           createHref={
             addKind === 'EARNING'
               ? hrPaths.payroll.settings.earningComponents
@@ -329,7 +308,7 @@ export function SalaryTemplateWorkflow(props: WorkflowProps) {
               : undefined
           }
           blocked={busy || calculationState.isLoading}
-          refresh={refreshPickerCatalog}
+          refresh={workflow.refreshPickerCatalog}
           onClose={closeComponentPicker}
           onSubmit={(component) => {
             formik.setFieldValue(

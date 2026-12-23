@@ -74,6 +74,23 @@ describe('ESIC policy selection', () => {
     ).toBeVisible();
     expect(screen.queryByRole('combobox', { name: /ESIC policy/ })).toBeNull();
   });
+  it('continues to identify a saved archived policy', () => {
+    render(
+      <ThemeProvider theme={theme}>
+        <EsiPolicyFields
+          mode="IN_PLATFORM"
+          policyId="archived"
+          reason=""
+          month="2026-10"
+          onChange={vi.fn()}
+        />
+      </ThemeProvider>
+    );
+    expect(screen.getByRole('combobox', { name: /ESIC policy/ })).toHaveTextContent(
+      'Archived policy (archived)'
+    );
+    expect(screen.getByText('No effective version for this month.')).toBeVisible();
+  });
   it('shows missing effective versions and allows a failed catalogue to be retried', async () => {
     const view = render(<Editor month="2025-12" />);
     expect(screen.getByText('No effective version for this month.')).toBeVisible();
