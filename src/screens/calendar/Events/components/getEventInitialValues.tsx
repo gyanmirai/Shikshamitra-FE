@@ -2,6 +2,7 @@ import dayjs from 'dayjs';
 import { parseDateOnly } from 'src/utils/date-only';
 import { eventPickerDate, usesSeparateClocks } from 'src/redux/calendar/event-schedule';
 
+import { readSchedule } from './event-fields';
 import { resolveMeetingEventType } from './buildEventPayload';
 
 import type { EventTypeOption, IEventAnnouncement } from '../type';
@@ -19,7 +20,11 @@ const getEventMode = (initialValues: IEventAnnouncement | null) => {
     return initialValues.eventMode;
   }
 
-  if (initialValues?.mode === 0 || initialValues?.mode === '0') {
+  if (
+    initialValues?.mode === 0 ||
+    initialValues?.mode === '0' ||
+    String(initialValues?.mode).toLowerCase() === 'online'
+  ) {
     return 'online';
   }
 
@@ -51,49 +56,54 @@ export const getEventInitialValues = (
   initialValues: IEventAnnouncement | null,
   currentYear: any,
   defaultType?: EventTypeOption
-) => ({
-  id: initialValues?.id || '',
-  title: initialValues?.title || '',
-  description: initialValues?.description || '',
-  audience: initialValues?.audienceIds || [],
-  duration: initialValues?.duration ?? 0,
-  ...eventRange(initialValues, currentYear?.startDate),
-  createdBy: initialValues?.createdBy || '',
-  createdOn: initialValues?.createdOn ? dayjs(initialValues?.createdOn) : null,
-  status: initialValues?.status || 0,
-  type: initialValues?.eventTypeId || defaultType?.id || '',
-  typeName: initialValues?.eventType?.name || initialValues?.typeName || defaultType?.name || '',
-  isMeeting: resolveMeetingEventType(
-    initialValues?.eventType?.name || initialValues?.typeName || defaultType?.name,
-    initialValues?.eventType?.isMeeting ?? defaultType?.isMeeting
-  ),
-  attachment: toFileData(initialValues?.attachment || initialValues?.poster),
-  link: initialValues?.link || '',
-  active: initialValues?.active ?? 1,
-  eventMode: getEventMode(initialValues),
-  onlineLink: initialValues?.onlineLink || '',
-  venue: initialValues?.venue || '',
-  recurrenceSummary: initialValues?.recurrenceSummary || '',
+) => {
+  const schedule = readSchedule(initialValues);
+  const mode = getEventMode(initialValues);
+  return {
+    id: initialValues?.id || '',
+    title: initialValues?.title || '',
+    description: initialValues?.description || '',
+    audience: initialValues?.audienceIds || [],
+    duration: initialValues?.duration ?? 0,
+    ...eventRange(initialValues, currentYear?.startDate),
+    createdBy: initialValues?.createdBy || '',
+    createdOn: initialValues?.createdOn ? dayjs(initialValues?.createdOn) : null,
+    status: initialValues?.status || 0,
+    type: initialValues?.eventTypeId || defaultType?.id || '',
+    typeName: initialValues?.eventType?.name || initialValues?.typeName || defaultType?.name || '',
+    isMeeting: resolveMeetingEventType(
+      initialValues?.eventType?.name || initialValues?.typeName || defaultType?.name,
+      initialValues?.eventType?.isMeeting ?? defaultType?.isMeeting
+    ),
+    attachment: toFileData(initialValues?.attachment || initialValues?.poster),
+    link: initialValues?.link || '',
+    active: initialValues?.active ?? 1,
+    eventMode: mode,
+    onlineLink:
+      mode === 'online'
+        ? initialValues?.onlineLink || initialValues?.venue || initialValues?.link || ''
+        : '',
+    venue: mode === 'offline' ? initialValues?.venue || '' : '',
+    recurrenceSummary: initialValues?.recurrenceSummary || '',
 
-  // Recurring
-  isRecurring: initialValues?.isRecurring || false,
-  repeatFrequency: initialValues?.repeatFrequency || '',
-  meetingDate: parseDateOnly(initialValues?.meetingDate) ?? dayjs(),
-  startTime: parseClockTime(initialValues?.startTime),
-  endTime: parseClockTime(initialValues?.endTime),
-  repeatUntil: initialValues?.repeatUntil ? dayjs(initialValues.repeatUntil) : null,
-  day: initialValues?.day || '',
+    // Recurring
+    isRecurring: initialValues?.isRecurring || false,
+    repeatFrequency: schedule.repeatFrequency || '',
+    meetingDate: parseDateOnly(initialValues?.meetingDate) ?? dayjs(),
+    startTime: parseClockTime(initialValues?.startTime),
+    endTime: parseClockTime(initialValues?.endTime),
+    repeatUntil: schedule.repeatUntil ? dayjs(schedule.repeatUntil) : null,
+    day: schedule.day || '',
 
-  // Custom recurrence
-  customInterval: initialValues?.customInterval || '', // 'days' | 'weeks' | 'months'
-  customIntervalCount: initialValues?.customIntervalCount ?? 1,
-  customDays: initialValues?.customDays || [],
+    // Custom recurrence
+    customInterval: schedule.customInterval || '', // 'days' | 'weeks' | 'months'
+    customIntervalCount: schedule.customIntervalCount ?? 1,
+    customDays: schedule.customDays || [],
 
-  // Monthly-specific (Teams-like) options
-  monthlyOption: initialValues?.monthlyOption || 'onDay', // 'onDay' | 'onThe'
-  onDay:
-    initialValues?.onDay ??
-    (initialValues?.meetingDate ? dayjs(initialValues.meetingDate).date() : dayjs().date()),
-  onTheWeek: initialValues?.onTheWeek || 'First', // First/Second/Third/Fourth/Last
-  onTheDay: initialValues?.onTheDay || 'Monday',
-});
+    // Monthly-specific (Teams-like) options
+    monthlyOption: schedule.monthlyOption || 'onDay', // 'onDay' | 'onThe'
+    onDay: schedule.onDay ?? parseDateOnly(initialValues?.meetingDate)?.date() ?? dayjs().date(),
+    onTheWeek: schedule.onTheWeek || 'First', // First/Second/Third/Fourth/Last
+    onTheDay: schedule.onTheDay || 'Monday',
+  };
+};

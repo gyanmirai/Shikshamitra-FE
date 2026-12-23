@@ -26,6 +26,23 @@ export const EMPTY_LEAVE_OVERVIEW: LeaveOverviewData = {
   bucketBreakdown: [],
 };
 
+type LeaveType = { paidType?: string | null; leaveType?: string | null };
+type Days = number | string | null;
+type LeaveBalance = LeaveType & {
+  leaveTypeName?: string | null;
+  entitledDays?: Days;
+  accruedDays?: Days;
+  usedDays?: Days;
+  pendingDays?: Days;
+  remainingDays?: Days;
+  isUnlimited?: boolean;
+  unlimited?: boolean;
+  entitlementMode?: string | number;
+  allowNegativeBalance?: boolean;
+};
+type LeaveHistory = LeaveType & { status?: string | number; totalDays?: Days };
+type LeavePage<T> = { items?: readonly T[] | null };
+
 const UNLIMITED_REMAINING_DAYS_THRESHOLD = 1_000_000;
 
 function toFiniteNumber(value: unknown): number {
@@ -33,7 +50,7 @@ function toFiniteNumber(value: unknown): number {
   return Number.isFinite(numberValue) ? numberValue : 0;
 }
 
-function isUnlimitedLeaveBalance(item: any): boolean {
+function isUnlimitedLeaveBalance(item: LeaveBalance): boolean {
   const remainingDays = toFiniteNumber(item?.remainingDays);
 
   return Boolean(
@@ -61,7 +78,7 @@ function normalizeLeaveTypeName(value: unknown): string {
     .toLowerCase();
 }
 
-function getPaidType(item: any): string {
+function getPaidType(item: LeaveType): string {
   return String(item?.paidType ?? item?.leaveType ?? '')
     .trim()
     .toLowerCase() === 'unpaid'
@@ -69,19 +86,19 @@ function getPaidType(item: any): string {
     : 'Paid';
 }
 
-function getLeaveUnits(item: any): number {
+function getLeaveUnits(item: LeaveHistory): number {
   return toFiniteNumber(item?.totalDays);
 }
 
-function hasAuthoritativePendingDays(items: any[]): boolean {
+function hasAuthoritativePendingDays(items: readonly LeaveBalance[]): boolean {
   return items.some((item) => item?.pendingDays != null);
 }
 
-function getPendingUnits(item: any): number {
+function getPendingUnits(item: LeaveBalance): number {
   return toFiniteNumber(item?.pendingDays);
 }
 
-function getAccruedOrEntitledDays(item: any): number {
+function getAccruedOrEntitledDays(item: LeaveBalance): number {
   return item?.accruedDays == null
     ? toFiniteNumber(item?.entitledDays)
     : toFiniteNumber(item?.accruedDays);
@@ -93,7 +110,7 @@ function resolvePendingDaysForBalanceItem({
   pendingDaysByPaidType,
   pendingDaysByLeaveTypeName,
 }: {
-  item: any;
+  item: LeaveBalance;
   bucketName: string;
   pendingDaysByPaidType: Map<string, number>;
   pendingDaysByLeaveTypeName: Map<string, number>;
@@ -124,7 +141,10 @@ export function shouldFetchHrEmployeeLeaveOverview({
   return Boolean(enabled && !isSelfMode && academicYearId && employeeId);
 }
 
-export function buildLeaveOverview(balanceData?: any, historyData?: any): LeaveOverviewData {
+export function buildLeaveOverview(
+  balanceData?: LeavePage<LeaveBalance> | null,
+  historyData?: LeavePage<LeaveHistory> | null
+): LeaveOverviewData {
   const balanceItems = balanceData?.items ?? [];
   const historyItems = historyData?.items ?? [];
 
@@ -132,48 +152,46 @@ export function buildLeaveOverview(balanceData?: any, historyData?: any): LeaveO
     return EMPTY_LEAVE_OVERVIEW;
   }
 
-  const finiteBalanceItems = balanceItems.filter((item: any) => !isUnlimitedLeaveBalance(item));
+  const finiteBalanceItems = balanceItems.filter((item) => !isUnlimitedLeaveBalance(item));
 
   const totalLeaves = finiteBalanceItems.reduce(
-    (sum: number, item: any) => sum + getAccruedOrEntitledDays(item),
+    (sum: number, item) => sum + getAccruedOrEntitledDays(item),
     0
   );
   const usedLeaves = balanceItems.reduce(
-    (sum: number, item: any) => sum + toFiniteNumber(item.usedDays),
+    (sum: number, item) => sum + toFiniteNumber(item.usedDays),
     0
   );
   const remainingLeaves = finiteBalanceItems.reduce(
-    (sum: number, item: any) => sum + toFiniteNumber(item.remainingDays),
+    (sum: number, item) => sum + toFiniteNumber(item.remainingDays),
     0
   );
   const useBalancePendingDays = hasAuthoritativePendingDays(balanceItems);
   const pendingItems = historyItems.filter(
-    (item: any) => normalizeLeaveStatus(item?.status) === 'PENDING'
+    (item) => normalizeLeaveStatus(item?.status) === 'PENDING'
   );
   const pendingLeaveDays = useBalancePendingDays
-    ? balanceItems.reduce((sum: number, item: any) => sum + getPendingUnits(item), 0)
-    : pendingItems.reduce((sum: number, item: any) => sum + getLeaveUnits(item), 0);
-  const pendingDaysByPaidType = pendingItems.reduce((map: Map<string, number>, item: any) => {
-    const paidType = getPaidType(item);
-    map.set(paidType, (map.get(paidType) ?? 0) + getLeaveUnits(item));
-    return map;
-  }, new Map<string, number>());
-  const pendingDaysByLeaveTypeName = pendingItems.reduce((map: Map<string, number>, item: any) => {
-    const leaveTypeName = normalizeLeaveTypeName(item?.leaveType);
-    if (!leaveTypeName) {
-      return map;
-    }
-
-    map.set(leaveTypeName, (map.get(leaveTypeName) ?? 0) + getLeaveUnits(item));
-    return map;
-  }, new Map<string, number>());
+    ? balanceItems.reduce((sum: number, item) => sum + getPendingUnits(item), 0)
+    : pendingItems.reduce((sum: number, item) => sum + getLeaveUnits(item), 0);
+  const pendingDaysByPaidType = new Map<string, number>();
+  const pendingDaysByLeaveTypeName = new Map<string, number>();
+  if (balanceItems.some((item) => item.pendingDays == null)) {
+    pendingItems.forEach((item) => {
+      const paidType = getPaidType(item);
+      const units = getLeaveUnits(item);
+      pendingDaysByPaidType.set(paidType, (pendingDaysByPaidType.get(paidType) ?? 0) + units);
+      const name = normalizeLeaveTypeName(item.leaveType);
+      if (name)
+        pendingDaysByLeaveTypeName.set(name, (pendingDaysByLeaveTypeName.get(name) ?? 0) + units);
+    });
+  }
 
   return {
     totalLeaves,
     usedLeaves,
     remainingLeaves,
     pendingLeaveDays,
-    bucketBreakdown: balanceItems.map((item: any) => {
+    bucketBreakdown: balanceItems.map((item) => {
       const paidType = getPaidType(item);
       const bucketName = item.paidType ?? item.leaveTypeName ?? paidType;
       const bucketId = paidType;

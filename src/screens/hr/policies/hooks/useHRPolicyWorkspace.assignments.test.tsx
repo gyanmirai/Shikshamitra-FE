@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => {
     operational: vi.fn(),
     mutations: vi.fn(),
     resolution: vi.fn(),
+    calendarPage: vi.fn(),
+    detail: vi.fn(),
   };
 });
 
@@ -40,6 +42,10 @@ vi.mock('src/redux/hr/hr-policy-api', async (importOriginal) => {
       return [
         name,
         (args: unknown, options: unknown) => {
+          if (name === 'useGetWorkCalendarPoliciesQuery')
+            return mocks.calendarPage() || mocks.result;
+          if (name === 'useGetWorkCalendarPolicyQuery')
+            return mocks.detail(args, options) || mocks.result;
           if (name === 'useGetHrPolicyAssignmentsQuery') mocks.assignments(args, options);
           if (name === 'useGetPolicyAssignmentResolutionPreviewQuery')
             mocks.resolution(args, options);
@@ -96,9 +102,34 @@ function setup(year: string | undefined = 'year-1', previewGrant = false) {
   return { ...hook, store };
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.calendarPage.mockReset();
+  mocks.detail.mockReset();
+});
 
 describe('Policy Assignment query after advanced filter removal', () => {
+  it('hydrates linked calendars outside the first page and rejects another academic year', () => {
+    const first = { id: 'first', status: 'active', academicYearId: 'year-1' };
+    const linked = { ...first, id: 'linked' };
+    mocks.calendarPage.mockReturnValue({
+      ...mocks.result,
+      currentData: { items: [first], totalCount: 201 },
+    });
+    mocks.detail.mockReturnValue({ ...mocks.result, currentData: linked });
+    const { result, rerender } = setup();
+    act(() => result.current.openAttendanceDrawer());
+    act(() => result.current.setAttendanceForm(defaultAttendanceForm('linked')));
+    expect(mocks.detail).toHaveBeenLastCalledWith('linked', { skip: false });
+    expect(result.current.activeCalendars).toEqual([first, linked]);
+    mocks.detail.mockReturnValue({
+      ...mocks.result,
+      currentData: { ...linked, academicYearId: 'year-2' },
+    });
+    rerender();
+    expect(result.current.activeCalendars).toEqual([first]);
+    expect(result.current.calendarDetailError).toBe(true);
+  });
   it('requires the exact preview grant and sends the scoped draft separately from persisted state', () => {
     const { result } = setup('year-1', true);
     expect(mocks.resolution.mock.lastCall?.[1]).toEqual({ skip: true });

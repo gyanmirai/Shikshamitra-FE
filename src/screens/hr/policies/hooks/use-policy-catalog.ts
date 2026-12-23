@@ -19,12 +19,11 @@ import { getAssignmentLeavePolicyName } from '../leave-policy-workspace-utils';
 import {
   getItems,
   formatRange,
-  optionLabel,
-  getLookupOrganizationNames,
   getDefaultPolicySetupState,
   selectSingleActiveDefaultPolicy,
 } from '../hr-policy-workspace-utils';
 
+import type { ILeavePolicy } from '../leave-policy-types';
 import type {
   DrawerKind,
   DrawerState,
@@ -33,7 +32,7 @@ import type {
   AssignmentTableRow,
 } from '../types/hr-policy-workspace.types';
 
-function isActiveLeavePolicy(item: any): boolean {
+function isActiveLeavePolicy(item: ILeavePolicy): boolean {
   return String(item?.status || '').toLowerCase() === 'active' || item?.isActive === true;
 }
 
@@ -80,25 +79,27 @@ export function usePolicyCatalog({
     assignmentPage,
     setAssignmentPage,
     assignmentListArgs,
-    employeeOptions,
-    employeeLookupSearch,
-    setEmployeeLookupSearch,
-    employeeSearchLoading,
-    groupOptions,
-    lookupsLoading,
   } = usePolicyAssignmentData({
     academicYearId,
     showAssignments,
     assignmentSearch,
-    editing: drawer?.kind === 'assignment',
   });
-  const listArgs = { academicYearId, maxResultCount: 200, isArchived: false };
+  const canReadLeavePolicies = hasGrantedPermission(permissions, hrLeavePolicyPermissions.view);
+  const listArgs = {
+    academicYearId,
+    maxResultCount: showAssignments ? 25 : 200,
+    isArchived: false,
+    isActive: showAssignments || undefined,
+  };
   const {
     currentData: workCalendarPolicies,
     isFetching: calendarsLoading,
     error: calendarsError,
     refetch: refetchCalendars,
-  } = useGetWorkCalendarPoliciesQuery(listArgs, { skip: !academicYearId || !needsCalendarOptions });
+  } = useGetWorkCalendarPoliciesQuery(
+    { ...listArgs, isActive: embedded ? undefined : true },
+    { skip: !academicYearId || !needsCalendarOptions }
+  );
   const {
     currentData: payrollPolicies,
     isFetching: payrollLoading,
@@ -118,12 +119,9 @@ export function usePolicyCatalog({
     isFetching: leavePoliciesLoading,
     error: leavePoliciesError,
   } = useGetLeavePoliciesQuery(
-    { academicYearId, page: 1, pageSize: 500 },
+    { academicYearId, page: 1, pageSize: 25 },
     {
-      skip:
-        !academicYearId ||
-        (!showAssignments && tab !== 'leave') ||
-        !hasGrantedPermission(permissions, hrLeavePolicyPermissions.view),
+      skip: !academicYearId || (!showAssignments && tab !== 'leave') || !canReadLeavePolicies,
     }
   );
 
@@ -152,7 +150,10 @@ export function usePolicyCatalog({
   const payroll = useMemo(() => payrollPolicies?.items || [], [payrollPolicies?.items]);
 
   const attendance = useMemo(() => attendancePolicies?.items || [], [attendancePolicies?.items]);
-  const leavePolicies = useMemo(() => getItems<any>(leavePolicyData), [leavePolicyData]);
+  const leavePolicies = useMemo(
+    () => getItems<ILeavePolicy & { id: string }>(leavePolicyData),
+    [leavePolicyData]
+  );
 
   const visibleCalendars = filterPoliciesByArchiveView(calendars, policyArchiveView.calendar);
   const visiblePayroll = filterPoliciesByArchiveView(payroll, policyArchiveView.payroll);
@@ -168,8 +169,12 @@ export function usePolicyCatalog({
   const defaultPayroll = selectSingleActiveDefaultPolicy(activePayroll);
   const defaultAttendancePolicy = selectSingleActiveDefaultPolicy(activeAttendance);
   const defaultLeavePolicy = selectSingleActiveDefaultPolicy(activeLeavePolicies);
-  const getSetupState = (data: any, loading: boolean, error: unknown, items: any[]) =>
-    getDefaultPolicySetupState({ data, loading, error, items });
+  const getSetupState = (
+    data: Parameters<typeof getDefaultPolicySetupState>[0]['data'],
+    loading: boolean,
+    error: unknown,
+    items: { isDefault?: boolean }[]
+  ) => getDefaultPolicySetupState({ data, loading, error, items });
   const leaveSetupState = getSetupState(
     leavePolicyData,
     leavePoliciesLoading,
@@ -207,20 +212,15 @@ export function usePolicyCatalog({
     const leaveNameById = new Map(
       leavePolicies.map((item) => [item.id, getAssignmentLeavePolicyName(item)])
     );
-    const employeeById = new Map(employeeOptions.map((item) => [item.id, item]));
 
     return (assignments?.items || []).map((item) => {
-      const employeeOption =
-        item.targetType === 'employee' ? employeeById.get(item.targetKey) : undefined;
       const target =
         item.targetType === 'employee'
-          ? item.targetDisplayName || optionLabel(employeeOption) || 'Unknown staff'
+          ? item.targetDisplayName || 'Unknown staff'
           : item.targetDisplayName || item.targetKey;
       const organization =
         item.targetType === 'employee'
-          ? item.targetOrganizationNames?.filter(Boolean).join(', ') ||
-            getLookupOrganizationNames(employeeOption).join(', ') ||
-            '-'
+          ? item.targetOrganizationNames?.filter(Boolean).join(', ') || '-'
           : '-';
 
       return {
@@ -251,9 +251,10 @@ export function usePolicyCatalog({
         reason: item.assignmentReason || '-',
       };
     });
-  }, [assignments?.items, attendance, defaultLeavePolicy, employeeOptions, leavePolicies, payroll]);
+  }, [assignments?.items, attendance, defaultLeavePolicy, leavePolicies, payroll]);
 
   return {
+    hasMoreCalendars: (workCalendarPolicies?.totalCount || 0) > calendars.length,
     calendars,
     payroll,
     attendance,
@@ -275,11 +276,6 @@ export function usePolicyCatalog({
     assignmentPage,
     setAssignmentPage,
     assignmentTotal: assignments?.totalCount || 0,
-    employeeOptions,
-    employeeLookupSearch,
-    setEmployeeLookupSearch,
-    employeeSearchLoading,
-    groupOptions,
 
     defaultPayroll,
     defaultAttendancePolicy,
@@ -287,6 +283,7 @@ export function usePolicyCatalog({
     leaveSetupState,
     payrollSetupState,
     attendanceSetupState,
+    canReadLeavePolicies,
     canOpenLeavePolicies,
     canOpenPayrollPolicies,
     canOpenAttendancePolicies,
@@ -296,8 +293,7 @@ export function usePolicyCatalog({
       payrollLoading ||
       attendanceLoading ||
       leavePoliciesLoading ||
-      assignmentsLoading ||
-      lookupsLoading,
+      assignmentsLoading,
     calendarsLoading,
     payrollLoading,
     attendanceLoading,

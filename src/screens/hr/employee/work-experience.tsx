@@ -7,9 +7,9 @@ import { Add, RemoveCircle } from '@mui/icons-material';
 import { EmptyContent } from 'src/components/empty-content';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import ShakingTextField from 'src/components/shaking-text-field';
-import { Box, Paper, Button, TextField, IconButton } from '@mui/material';
 import CityComponent from 'src/components/stardard-address/city-component';
 import StateComponent from 'src/components/stardard-address/state-component';
+import { Box, Alert, Paper, Button, TextField, IconButton } from '@mui/material';
 import CountryComponent from 'src/components/stardard-address/country-component';
 import { focusFirstFormikError } from 'src/components/custom-stepper/formik-validation';
 
@@ -43,7 +43,6 @@ const WorkExperiences = (props: any) => {
       return false;
     }
     if ((await formik.submitForm()) === false) return false;
-    formik.resetForm({ values: formik.values });
     return undefined;
   };
   const handleCancel = () => {
@@ -134,6 +133,11 @@ const WorkExperiences = (props: any) => {
                 },
               }}
             >
+              {experience.originalAddress && (
+                <Alert severity="info" sx={{ gridColumn: '1 / -1', overflowWrap: 'anywhere' }}>
+                  Check the city, state and country before saving. The original address was {experience.originalAddress}
+                </Alert>
+              )}
               <Box sx={{ width: '100%' }}>
                 <ShakingTextField
                   error={

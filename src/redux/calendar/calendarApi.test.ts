@@ -68,6 +68,30 @@ it('loads every authorized page and never sends owner or redundant status filter
   });
 });
 
+it('keeps each visible range distinct from other weeks and the annual summary', async () => {
+  const week = {
+    ...args,
+    visibleStart: '2026-03-08T00:00:00-05:00',
+    visibleEnd: '2026-03-15T00:00:00-04:00',
+  };
+  const next = { ...args, visibleStart: week.visibleEnd, visibleEnd: '2026-03-22T00:00:00-04:00' };
+  transport.request.mockResolvedValue(page(0));
+  await store.dispatch(query.initiate(week)).unwrap();
+  await store.dispatch(query.initiate(next)).unwrap();
+  await store.dispatch(query.initiate(args)).unwrap();
+  await store.dispatch(query.initiate(week)).unwrap();
+  expect(transport.request).toHaveBeenCalledTimes(3);
+  const ranges = transport.request.mock.calls.map(([{ params }]) => [
+    params.get('visibleStart'),
+    params.get('visibleEnd'),
+  ]);
+  expect(ranges).toEqual([
+    [week.visibleStart, week.visibleEnd],
+    [next.visibleStart, next.visibleEnd],
+    [null, null],
+  ]);
+});
+
 it('preserves school dates for holidays and separately timed meetings while retaining instants', async () => {
   const dates = { startDate: '2026-12-23T00:00:00+00:00', endDate: '2026-12-24T00:00:00+00:00' };
   const expected = { startDate: '2026-12-23', endDate: '2026-12-24' };
@@ -80,6 +104,32 @@ it('preserves school dates for holidays and separately timed meetings while reta
   transport.request.mockResolvedValueOnce({ data: { totalCount: items.length, items } });
   const data = await store.dispatch(query.initiate(args)).unwrap();
   expect(data.items).toMatchObject([expected, expected, expected, dates]);
+});
+
+it('keeps each dated meeting across pages with one stable series id for details', async () => {
+  const occurrence = (day: string) => ({
+    ...event('series'),
+    isMeeting: true,
+    isRecurring: true,
+    startDate: `${day}T00:00:00Z`,
+    endDate: `${day}T00:00:00Z`,
+    startTime: '09:00',
+    endTime: '10:00',
+  });
+  transport.request
+    .mockResolvedValueOnce({ data: { totalCount: 2, items: [occurrence('2027-01-06')] } })
+    .mockResolvedValueOnce({ data: { totalCount: 2, items: [occurrence('2027-01-13')] } });
+  const data = await store
+    .dispatch(
+      query.initiate({
+        ...args,
+        visibleStart: '2027-01-01T00:00:00+05:30',
+        visibleEnd: '2027-02-01T00:00:00+05:30',
+      })
+    )
+    .unwrap();
+  expect(data.items.map(calendarRowId)).toEqual(['0:series:2027-01-06', '0:series:2027-01-13']);
+  expect(data.items.map((item) => item.id)).toEqual(['series', 'series']);
 });
 
 it('keeps ordinary date-time ranges crossing UTC midnight separate from clock-only schedules', async () => {

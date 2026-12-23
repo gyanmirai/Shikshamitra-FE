@@ -1,6 +1,6 @@
 import { vi, it, expect, describe } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
 import { hrPermissions } from 'src/constants/hr-menus';
+import { act, render, screen } from '@testing-library/react';
 
 import HrEmployee from './employee';
 
@@ -18,6 +18,11 @@ vi.mock('react-redux', () => ({
   useDispatch: () => vi.fn(),
 }));
 vi.mock('src/routes/hooks', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('./employee-form', () => ({
+  default: ({ createOnly }: { createOnly: boolean }) => (
+    <span>{createOnly ? 'Personal details only' : 'All profile steps'}</span>
+  ),
+}));
 vi.mock('src/hooks/use-search-param', () => ({
   useCustomSearchParams: () => ({
     getAllParams: () => state.params,
@@ -64,6 +69,21 @@ vi.mock('src/components/customizabaleTable', () => ({
 }));
 
 describe('staff directory loading', () => {
+  it.each([false, true])('limits the wizard to permitted steps with Edit granted: %s', async (edit) => {
+    state.params = { employee: '', mode: 'form' };
+    state.permissions = [
+      { name: `${hrPermissions.employee.list}.Add`, isGranted: true },
+      { name: `${hrPermissions.employee.list}.Edit`, isGranted: edit },
+    ];
+    try {
+      render(<HrEmployee />);
+      expect(await screen.findByText(edit ? 'All profile steps' : 'Personal details only')).toBeVisible();
+    } finally {
+      state.permissions = [];
+      state.params = { employee: '' };
+    }
+  });
+
   it('clears directory criteria without losing the selected page size', () => {
     state.query = { currentData: { items: [], totalCount: 0 }, data: undefined, isFetching: false };
     state.params = { employee: '', reportingManagerStatus: 'missing' };

@@ -14,8 +14,8 @@ import { Tab, Box, Tabs, Paper, Avatar, Skeleton, Typography } from '@mui/materi
 import EmployeeWorkSchedule from './work-schedule';
 import EmployeeViewSkeleton from './employee-view-skeleton';
 import EmployeeProfileDashboard from './employee-dashboard';
-import { convertBase64Format } from '../../../utils/base64Formate';
 import { getEmployeeStatusDisplayValue } from './employee-status-display';
+import { useEmployeePhoto, EmployeePhotoContext } from './use-employee-photo';
 import { EmployeeStatusTypeColor } from '../../../enums/employee-status-type';
 
 function ProfilePanelSkeleton() {
@@ -181,6 +181,8 @@ export function EmployeeCard({
   setSearchParams?: any;
 }) {
   const reduceMotion = useReducedMotion();
+  const hasPhoto = employee?.hasProfilePicture ?? Boolean(employee?.thumbnailPicture);
+  const photo = useEmployeePhoto(employee?.id, hasPhoto, employee?.thumbnailPicture);
   const selectedTab = TABS.find((tab) => tab.value === initialTab)?.value ?? 'dashboard';
   const tabs = useTabs(selectedTab);
   const activeTab = setSearchParams ? selectedTab : tabs.value;
@@ -218,11 +220,7 @@ export function EmployeeCard({
           <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, minWidth: 0 }}>
             <Avatar
               alt={employee?.fullName || 'Staff member'}
-              src={
-                employee?.profilePicture
-                  ? convertBase64Format(employee.profilePicture)
-                  : undefined
-              }
+              src={photo.url}
               sx={{ width: 64, height: 64, flexShrink: 0 }}
             />
             <Box sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
@@ -345,6 +343,7 @@ export function EmployeeCard({
           flexDirection: 'column',
         }}
       >
+        <EmployeePhotoContext.Provider value={hasPhoto ? photo : undefined}>
         {activeTab === 'dashboard' || reduceMotion ? (
           <Box
             role="tabpanel"
@@ -377,6 +376,7 @@ export function EmployeeCard({
             </Box>
           </FormSlider>
         )}
+        </EmployeePhotoContext.Provider>
       </motion.div>
     </Box>
   );

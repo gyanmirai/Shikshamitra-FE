@@ -53,7 +53,14 @@ export {
   academicPermissionInitialValues,
   assignReportingManagerInitialValues,
 };
-const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBusyChange }: any) => {
+const EmployeeForm = ({
+  editData,
+  handleClose,
+  onCreated,
+  initialStep = 0,
+  onBusyChange,
+  createOnly = false,
+}: any) => {
   const dispatch = useDispatch();
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
@@ -125,6 +132,10 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
     [editData?.id, initialValues.employeeId]
   );
 
+  const [readyProfileStep, setReadyProfileStep] = useState<number | null>(null);
+  const profileReadPending = Boolean(
+    editData?.id && (activeStep === 1 || activeStep === 4) && activeStep !== readyProfileStep
+  );
   const handleSave = useCallback(
     async (
       isLastStep: boolean,
@@ -133,6 +144,10 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
       setIsLoading: (val: boolean) => void,
       isSaveButton: boolean = false
     ) => {
+      if (profileReadPending) {
+        setIsLoading(false);
+        return;
+      }
       if (inlinePayroll) {
         setPayrollSubmitting(true);
         setIsLoading(true);
@@ -156,6 +171,7 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
       setSaveError('');
       setShowSetupRecovery(false);
       let saveSucceeded = false;
+      const revisions: { familyRevision?: string; experienceRevision?: string } = {};
       let resolvedEmployeeId = values.employeeId;
       let resolvedUserId = getEmployeeUserId(values, editData);
 
@@ -183,7 +199,7 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
           }
           saveSucceeded = true;
         } else if (activeStep === 1) {
-          await handleFamilyInformation(values, formik);
+          revisions.familyRevision = (await handleFamilyInformation(values, formik))?.revision ?? values.familyRevision;
           if (isSaveButton) {
             shikshaMitraToast.success({ message: 'Family information updated successfully' });
           }
@@ -195,7 +211,7 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
         } else if (activeStep === 3) {
           saveSucceeded = true;
         } else if (activeStep === 4) {
-          await handleWorkExperience(values, formik);
+          revisions.experienceRevision = (await handleWorkExperience(values, formik))?.revision ?? values.experienceRevision;
           if (isSaveButton) {
             shikshaMitraToast.success({ message: 'Work experience updated successfully' });
           }
@@ -227,14 +243,16 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
           formik.resetForm({
             values: {
               ...formik.values,
+              ...revisions,
+              ...(activeStep === 0 && { photoFile: null }),
               employeeId: resolvedEmployeeId,
               userId: resolvedUserId || formik.values.userId,
             },
           });
-          // Do not reset the initialized flag on the last step; the form is about to close
-          // the form and clearing it would cause the useEffect to re-fire with cached
-          // API data, producing a double-render / double-save appearance.
-          if (!isLastStep || isSaveButton) {
+          // Keep the acknowledged revision on in-place saves. A pending read can
+          // still contain the version from before the update.
+          const keepRevision = isSaveButton && (activeStep === 1 || activeStep === 4);
+          if (!keepRevision && (!isLastStep || isSaveButton)) {
             resetCurrentStepRef.current?.();
           }
         }
@@ -243,6 +261,12 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
           setActiveStep(activeStep + 1);
         }
       } catch (error) {
+        setIsLoading(false);
+        const status = (error as { status?: number } | null)?.status;
+        if (status === 412 || status === 428) {
+          setSaveError('Someone updated this record. Keep a copy of your changes and reload before saving.');
+          return;
+        }
         const failure = normalizeHrFailure(error);
         const creatingStaff = activeStep === 0 && !editData && !values.employeeId;
         const setupMessage =
@@ -258,7 +282,6 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
               ? 'We could not confirm the save. Check the staff directory before retrying to avoid a duplicate.'
               : failure.message)
         );
-        setIsLoading(false);
         return;
       }
       if (isLastStep && saveSucceeded) {
@@ -277,6 +300,7 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
     },
     [
       activeStep,
+      profileReadPending,
       inlinePayroll,
       editData,
       handleBasicInformation,
@@ -319,21 +343,24 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
   const disableStepperSubmit =
     activeStep === 7
       ? !(academicPermissionSubmitReady && academicPermissionHierarchyReady)
-      : !isChanges;
+      : profileReadPending || !isChanges;
 
   return (
     <>
       <CustomStepperWithFormik
-        showSaveButton={inlinePayroll ? payrollDirty : isChanges}
+        showSaveButton={!createOnly && (inlinePayroll ? payrollDirty : isChanges)}
+        finalButtonLabel={createOnly ? 'Add Staff' : undefined}
         saveAndNextButtonProps={
-          inlinePayroll
-            ? { disabled: !payrollState.ready, loading: payrollBusy || payrollSubmitting }
-            : undefined
+          profileReadPending
+            ? { disabled: true }
+            : inlinePayroll
+              ? { disabled: !payrollState.ready, loading: payrollBusy || payrollSubmitting }
+              : undefined
         }
         disableSubmit={disableStepperSubmit}
         key={editData?.id || 'new'}
         initialValues={initialValues}
-        steps={steps}
+        steps={createOnly ? steps.slice(0, 1) : steps}
         viewMode="vertical"
         activeStep={activeStep}
         completedSteps={!editData ? completedSteps : undefined}
@@ -408,6 +435,7 @@ const EmployeeForm = ({ editData, handleClose, onCreated, initialStep = 0, onBus
                     resetCurrentStepRef={resetCurrentStepRef}
                     isSubmitted={isSubmitted}
                     onAcademicPermissionReadyChange={setAcademicPermissionSubmitReady}
+                    onProfileReadyChange={setReadyProfileStep}
                   />
                 )
               )}

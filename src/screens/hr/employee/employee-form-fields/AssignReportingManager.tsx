@@ -32,7 +32,7 @@ import {
 
 import type { FieldsType } from './types';
 
-export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
+export const RenderAssignReportingManager = ({ formik, isMainForm, editData }: any) => {
   const theme = useTheme();
   const { setFieldValue } = formik;
 
@@ -161,7 +161,7 @@ export const RenderAssignReportingManager = ({ formik, isMainForm }: any) => {
 
   const handleCancel = () => formik.resetForm();
 
-  const currentEmployeeId = formik.values.employeeId;
+  const currentEmployeeId = editData?.id || formik.values.employeeId;
   const filteredOptions = (employees?.items || []).filter(
     (emp: any) => emp?.id !== currentEmployeeId
   );

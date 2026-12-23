@@ -93,7 +93,7 @@ const matrix = columnInventory.map((item) => {
     ];
     schema =
       'All chart series are numeric, have row-keyed values and controls; full selected monthly chart population is local.';
-  } else if (item.owner === 'CalendarPolicyDrawer' && item.tag === 'Table') {
+  } else if (item.owner === 'CalendarHolidayReview' && item.tag === 'Table') {
     columns = ['Date / Range', 'Days', 'Holiday', 'Source', 'Notes', 'Status', 'Actions'].map(
       (label) => ({ id: label, label })
     );
@@ -180,6 +180,23 @@ const matrix = columnInventory.map((item) => {
       return { id: '?', unresolved: true };
     }
     const action = actionIds.has(column.id) || column.label === 'Actions';
+    if (
+      id === 'import-detail-preview-table' &&
+      column.id === 'remarks' &&
+      !fields[source].includes(column.id) &&
+      column.isSort === false &&
+      column.isFilter === false &&
+      column.excludeFromExport === true
+    ) {
+      return {
+        id: column.id,
+        label: column.label,
+        sort: false,
+        filter: false,
+        export: false,
+        exception: 'Draft remarks editor for individual attendance rows.',
+      };
+    }
     if (exception || action)
       return {
         id: column.id,

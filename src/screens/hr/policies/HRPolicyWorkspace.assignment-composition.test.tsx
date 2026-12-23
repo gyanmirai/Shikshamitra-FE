@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   discard: vi.fn(),
   busy: false,
+  lookup: () => [() => ({ unwrap: async () => ({ items: [], totalCount: 0, hasMore: false }) })],
 }));
 vi.mock('src/routes/hooks', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
@@ -23,6 +24,16 @@ vi.mock('src/components/custom-breadcrumbs', () => ({ CustomBreadcrumbs: () => n
 vi.mock('src/redux/customQueryAndMutation', () => ({
   default: () => [() => ({ unwrap: async () => ({ items: [] }) })],
 }));
+vi.mock('src/redux/hr/employeeApi', () => ({ useLazyGetEmployeeOptionsQuery: mocks.lookup }));
+vi.mock('src/redux/calendar/GroupManagement/groupManagementApi', () => ({
+  groupManagementApi: { endpoints: { getGroups: { useLazyQuery: mocks.lookup } } },
+}));
+vi.mock('src/redux/hr/hr-policy-api', () => ({
+  useLazyGetPayrollPoliciesQuery: mocks.lookup,
+  useLazyGetAttendancePoliciesQuery: mocks.lookup,
+  useLazyGetWorkCalendarPoliciesQuery: mocks.lookup,
+}));
+vi.mock('src/redux/hr/leaveApi', () => ({ useLazyGetLeavePoliciesQuery: mocks.lookup }));
 vi.mock('./hooks/useHRPolicyWorkspace', () => ({
   useHRPolicyWorkspace: () => useFixtureWorkspace(),
 }));
@@ -84,11 +95,9 @@ function useFixtureWorkspace() {
     currentYear: { name: '2026' },
     drawerTransitionDuration: 0,
     isPolicyOperationActive: mocks.busy,
-    setEmployeeLookupSearch: vi.fn(),
+    setAssignmentSampleEmployeeId: vi.fn(),
     setAssignmentDateError: vi.fn(),
     assignmentDateError: 'End date must be on or after start date.',
-    employeeOptions: [{ id: 'staff-1', label: 'Synthetic staff' }],
-    groupOptions: [{ id: 'group-1', name: 'Synthetic group' }],
     activePayroll: [{ id: 'payroll-1', name: 'Payroll' }],
     activeAttendance: [{ id: 'attendance-1', name: 'Attendance' }],
     activeLeavePolicies: [{ id: 'leave-1', name: 'Leave' }],

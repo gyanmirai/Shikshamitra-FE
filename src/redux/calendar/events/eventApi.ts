@@ -9,6 +9,20 @@ import { calendarModuleApi } from '../calendarApi';
 
 export const eventApi = calendarModuleApi.injectEndpoints({
   endpoints: (builder) => ({
+    uploadEventPoster: builder.mutation<string, File>({
+      query: (file) => {
+        const body = new FormData();
+        body.append('file', file);
+        return { url: '/files', method: 'POST', body };
+      },
+      transformResponse: (response: string | { data?: string }) => {
+        const name = typeof response === 'string' ? response : response.data;
+        if (!name?.trim() || /[/\\]/.test(name) || name === '.' || name === '..') {
+          throw new Error('The poster upload did not return a valid reference.');
+        }
+        return `/api/files/${encodeURIComponent(name)}`;
+      },
+    }),
     getEvents: builder.query({
       query: (params) => ({
         url: `/calendar/events`,
@@ -77,6 +91,7 @@ export const eventApi = calendarModuleApi.injectEndpoints({
 });
 
 export const {
+  useUploadEventPosterMutation,
   useGetEventsQuery,
   useCreateEventMutation,
   useGetEventByIdQuery,

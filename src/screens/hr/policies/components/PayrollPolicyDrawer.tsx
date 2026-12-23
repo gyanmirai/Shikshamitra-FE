@@ -1,5 +1,6 @@
 'use client';
 
+
 import type { EditablePolicyStatus } from 'src/redux/hr/hr-policy-api';
 
 import { varAlpha } from 'src/theme/styles';
@@ -27,6 +28,7 @@ import {
   TableContainer,
 } from '@mui/material';
 
+import { PolicyCalendarPicker } from './PolicyCalendarPicker';
 import {
   PAYROLL_DAY_CALCULATION_OPTIONS,
   PAYROLL_SATURDAY_POLICY_OPTIONS,
@@ -55,7 +57,6 @@ import {
 
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
 
-
 export function PayrollPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
   const {
     drawer,
@@ -66,7 +67,6 @@ export function PayrollPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) 
     createPayrollState,
     updatePayrollState,
     activePolicyOperation,
-    activeCalendars,
     calendars,
     currentYear,
     canEditPolicy,
@@ -85,11 +85,13 @@ export function PayrollPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) 
   const selectedPayrollCalendar = calendars.find(
     (item) => item.id === payrollForm.workCalendarPolicyId
   );
-  const { data: selectedPayrollCalendarHolidays = [], isFetching: payrollCalendarHolidaysLoading } =
-    useGetWorkCalendarPolicyHolidaysQuery(
-      { id: payrollForm.workCalendarPolicyId },
-      { skip: drawer?.kind !== 'payroll' || !payrollForm.workCalendarPolicyId }
-    );
+  const {
+    currentData: selectedPayrollCalendarHolidays = [],
+    isFetching: payrollCalendarHolidaysLoading,
+  } = useGetWorkCalendarPolicyHolidaysQuery(
+    { id: payrollForm.workCalendarPolicyId },
+    { skip: drawer?.kind !== 'payroll' || !payrollForm.workCalendarPolicyId }
+  );
   const selectedPayrollCalendarForPreview = selectedPayrollCalendar
     ? {
         ...selectedPayrollCalendar,
@@ -172,9 +174,10 @@ export function PayrollPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) 
       onClose={closeDrawer}
       onSave={savePayroll}
       disabled={
-        drawer.mode === 'edit'
+        (ctx.hasMoreCalendars && !selectedPayrollCalendar) ||
+        (drawer.mode === 'edit'
           ? !canEditPolicy || Boolean(currentPayrollUnchanged)
-          : !canCreatePolicy
+          : !canCreatePolicy)
       }
       disabledReason={currentPayrollUnchanged ? 'No changes to save' : undefined}
       loading={createPayrollState.isLoading || updatePayrollState.isLoading}
@@ -208,22 +211,13 @@ export function PayrollPolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext }) 
             </MenuItem>
             <MenuItem value="active">Active</MenuItem>
           </DrawerSelectField>
-          <DrawerSelectField
-            label="Work Calendar *"
+          <PolicyCalendarPicker
+            ctx={ctx}
             value={payrollForm.workCalendarPolicyId}
-            onChange={(event) =>
-              setPayrollForm((current) => ({
-                ...current,
-                workCalendarPolicyId: event.target.value,
-              }))
+            onChange={(workCalendarPolicyId) =>
+              setPayrollForm((current) => ({ ...current, workCalendarPolicyId }))
             }
-          >
-            {activeCalendars.map((item) => (
-              <MenuItem key={item.id} value={item.id}>
-                {item.name}
-              </MenuItem>
-            ))}
-          </DrawerSelectField>
+          />
           <DrawerSwitchField
             label="Default policy"
             checked={payrollForm.isDefault}

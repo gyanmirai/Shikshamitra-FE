@@ -27,6 +27,21 @@ describe('hrPolicyApi contracts', () => {
     });
   });
 
+  it('sends active-only filtering before paging assignment choices', () => {
+    expect(
+      buildPolicyListParams({
+        academicYearId: 'year',
+        isActive: true,
+        maxResultCount: 25,
+        skipCount: 25,
+      })
+    ).toEqual({
+      academicYearId: 'year',
+      isActive: true,
+      maxResultCount: 25,
+      skipCount: 25,
+    });
+  });
   it('builds holiday impact params with work calendar and month filters', () => {
     expect(
       buildPolicyHolidayImpactPreviewParams({

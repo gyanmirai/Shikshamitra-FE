@@ -7,7 +7,7 @@ import { Scrollbar } from 'src/components/scrollbar';
 import { useGetBoardsQuery } from 'src/redux/board/boardApi';
 import ShakingTextField from 'src/components/shaking-text-field';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { Box, Grid, Slide, TextField, Typography } from '@mui/material';
+import { Box, Grid, Alert, Slide, Button, TextField, Typography } from '@mui/material';
 import {
   expandAccessibleHierarchy,
   compressExplicitAcademicSelection,
@@ -41,6 +41,7 @@ export const FormSlider = ({
   editData,
   resetCurrentStepRef,
   isSubmitted,
+  onProfileReadyChange,
   onAcademicPermissionReadyChange,
 }: any) => {
   const containerRef = React.useRef<HTMLElement>(null);
@@ -67,7 +68,7 @@ export const FormSlider = ({
     initializedStepsRef.current[7] = false;
   }, [currentYear?.id]);
 
-  const { data: basicDetails, isLoading: basicDetailsLoading } = useQueryAndMutation({
+  const { currentData: basicDetails, isLoading: basicDetailsLoading } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetBasicInformationQuery,
     params: editData?.id,
@@ -77,7 +78,7 @@ export const FormSlider = ({
   });
   const accessControlUserId = initialAccessControlUserId || basicDetails?.userId || null;
 
-  const { data: familyDetails, isLoading: familyDetailsLoading } = useQueryAndMutation({
+  const familyQuery = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetFamilyInformationQuery,
     params: editData?.id,
@@ -85,7 +86,7 @@ export const FormSlider = ({
       skip: !(editData?.id && step === 1),
     },
   });
-  const { data: additionalDetails, isLoading: additionalDetailsLoading } = useQueryAndMutation({
+  const { currentData: additionalDetails, isLoading: additionalDetailsLoading } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetAdditionalInformationQuery,
     params: editData?.id,
@@ -93,7 +94,7 @@ export const FormSlider = ({
       skip: !(editData?.id && step === 2),
     },
   });
-  const { data: workExperience, isLoading: workExperienceLoading } = useQueryAndMutation({
+  const experienceQuery = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetWorkExperienceQuery,
     params: { id: editData?.id, page: 1, pageSize: 100 },
@@ -101,7 +102,16 @@ export const FormSlider = ({
       skip: !(editData?.id && step === 4),
     },
   });
-  const { data: bankDetails, isLoading: bankDetailsLoading } = useQueryAndMutation({
+  const familyDetails = familyQuery.currentData;
+  const workExperience = experienceQuery.currentData;
+  const versionedRead = step === 1 ? familyQuery : step === 4 ? experienceQuery : undefined;
+  const needsSnapshot = editData?.id && versionedRead && !initializedStepsRef.current[step];
+  const profileLoading = needsSnapshot && (versionedRead.isLoading || versionedRead.isFetching);
+  const profileFailed = needsSnapshot && !profileLoading &&
+    (versionedRead.isError || !versionedRead.currentData?.revision);
+  const readyStep = versionedRead && !profileLoading && !profileFailed ? step : null;
+
+  const { currentData: bankDetails, isLoading: bankDetailsLoading } = useQueryAndMutation({
     type: 'query',
     currentQueryAndMutation: useGetBankDetailsQuery,
     params: editData?.id,
@@ -110,7 +120,7 @@ export const FormSlider = ({
     },
   });
 
-  const { data: reportingManagerDetails, isLoading: reportingManagerDetailsLoading } =
+  const { currentData: reportingManagerDetails, isLoading: reportingManagerDetailsLoading } =
     useQueryAndMutation({
       type: 'query',
       currentQueryAndMutation: useGetReportingManagerByEmployeeIdQuery,
@@ -178,7 +188,7 @@ export const FormSlider = ({
   }, [isAcademicPermissionSubmitReady, onAcademicPermissionReadyChange, step]);
   useEffect(() => {
     if (initializedStepsRef.current[step]) return;
-    if (!editData?.id) return;
+    if (!editData?.id || profileLoading || profileFailed) return;
     if (basicDetails?.userId && step === 7 && !formikRef.current.values.userId) {
       formikRef.current.setFieldValue('userId', basicDetails.userId, false);
     }
@@ -256,6 +266,8 @@ export const FormSlider = ({
     }
   }, [
     editData?.id,
+    profileLoading,
+    profileFailed,
     basicDetails,
     familyDetails,
     additionalDetails,
@@ -267,6 +279,19 @@ export const FormSlider = ({
     currentYear?.id,
     step,
   ]);
+  useEffect(() => {
+    onProfileReadyChange?.(readyStep);
+    return () => onProfileReadyChange?.(null);
+  }, [onProfileReadyChange, readyStep]);
+
+  if (profileFailed) {
+    return (
+      <Alert severity="error" action={<Button color="inherit" onClick={() => versionedRead.refetch()}>Retry</Button>}>
+        Could not load staff details. Try again.
+      </Alert>
+    );
+  }
+
   return (
     <Box ref={containerRef} sx={{ overflowX: 'hidden', height: '100%' }}>
       {steps.map(
@@ -289,9 +314,8 @@ export const FormSlider = ({
                     height="100%"
                   >
                     {basicDetailsLoading ||
-                    familyDetailsLoading ||
+                    profileLoading ||
                     additionalDetailsLoading ||
-                    workExperienceLoading ||
                     bankDetailsLoading ||
                     reportingManagerDetailsLoading ||
                     isAcademicPermissionInitialLoading ? (

@@ -1,5 +1,7 @@
 import dayjs from 'dayjs';
 
+import { writeSchedule } from './event-fields';
+
 export const isMeetingEventTypeName = (typeName?: string | null) => {
   const normalized = typeName?.trim().toLowerCase();
   return normalized === 'meeting' || normalized === 'meeting event';
@@ -11,10 +13,8 @@ export const resolveMeetingEventType = (typeName?: string | null, isMeeting?: bo
 export const serializeFileValue = (value: any): string => {
   if (!value) return '';
   if (typeof value === 'string') return value;
-  if (typeof File !== 'undefined' && value instanceof File) return value.name;
+  if (typeof File !== 'undefined' && value instanceof File) return '';
   if (value.url) return value.url;
-  if (value.base64) return value.base64;
-  if (value.name) return value.name;
   return '';
 };
 
@@ -36,26 +36,14 @@ export const buildEventPayload = (values: any, academicYearId: string) => {
     description: values.description,
     poster: serializeFileValue(values.attachment),
     mode: values.eventMode === 'online' ? 0 : 1,
-    venue: values.eventMode === 'offline' ? values.venue : null,
-    isRecurring: values.isRecurring,
+    venue: (values.eventMode === 'online' ? values.onlineLink : values.venue)?.trim(),
+    isRecurring: isMeetingEvent && values.isRecurring,
     startTime: toTimeString(isMeetingEvent ? values.startTime : values.startDate),
     endTime: toTimeString(isMeetingEvent ? values.endTime : values.endDate),
     audienceIds: values.audience,
   };
 
-  if (values.isRecurring) {
-    payload.recurrenceJson = JSON.stringify({
-      repeatFrequency: values.repeatFrequency,
-      customInterval: values.customInterval,
-      customIntervalCount: values.customIntervalCount,
-      customDays: values.customDays,
-      monthlyOption: values.monthlyOption,
-      onDay: values.onDay,
-      onTheWeek: values.onTheWeek,
-      onTheDay: values.onTheDay,
-      repeatUntil: values.repeatUntil,
-    });
-  }
+  if (payload.isRecurring) payload.recurrenceJson = writeSchedule(values);
 
   if (isMeetingEvent) {
     payload.meetingDate = toDateStringOrUndefined(values.meetingDate);

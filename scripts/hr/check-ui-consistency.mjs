@@ -161,7 +161,7 @@ const reachable = [
   ).values(),
 ];
 const exceptions = {
-  'src/screens/hr/policies/components/CalendarPolicyDrawer.tsx':
+  'src/screens/hr/policies/components/CalendarHolidayReview.tsx':
     'Editable holiday configuration with inclusion, manual edit and removal controls.',
   'src/screens/hr/policies/components/PayrollPolicyDrawer.tsx':
     'Editable monthly payroll basis configuration; preserves manual-day calculation and validation.',

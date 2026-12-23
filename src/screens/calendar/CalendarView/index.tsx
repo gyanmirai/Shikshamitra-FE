@@ -1,5 +1,8 @@
 'use client';
 
+import type { CalendarRange } from 'src/redux/calendar/calendarApi';
+
+import dayjs from 'dayjs';
 import { useTheme } from '@mui/material/styles';
 import React, { useMemo, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
@@ -46,6 +49,7 @@ const CalendarView = () => {
     status: ['ALL'],
   });
   const [selection, setSelection] = useState<{ id: string; requestId?: string } | null>(null);
+  const [range, setRange] = useState<CalendarRange | null>(null);
   const selectedStatuses = filters.status.filter((item) => item !== 'ALL');
   const selectedEventTypeIds = filters.eventType.filter((item) => item !== 'ALL');
   const selectedHolidayTypeIds = filters.holidayType.filter((item) => item !== 'ALL');
@@ -54,7 +58,8 @@ const CalendarView = () => {
     .map((status) => statusMap[status])
     .filter((status): status is number => status !== undefined);
   const { currentData, requestId, isFetching, isUninitialized, isError, refetch } = useCalendarView(
-    {
+    range && {
+      ...range,
       eventTypeIds: selectedEventTypeIds.length ? selectedEventTypeIds : undefined,
       holidayTypeIds: selectedHolidayTypeIds.length ? selectedHolidayTypeIds : undefined,
       status: selectedStatusValues.length === 1 ? selectedStatusValues[0] : undefined,
@@ -196,7 +201,7 @@ const CalendarView = () => {
         <Typography role="status" color="text.secondary" sx={{ mb: 2 }}>
           {hasActiveFilters
             ? 'No events or holidays match these filters.'
-            : 'No events or holidays are scheduled for this academic year.'}
+            : 'No events or holidays are scheduled for these dates.'}
         </Typography>
       )}
       <CommonCalender
@@ -208,6 +213,16 @@ const CalendarView = () => {
         loadingVariant="skeleton"
         showCalendarToolbar
         initialView="timeGridWeek"
+        datesSet={({ start, end }) => {
+          // Retain each local offset separately for weeks that cross a daylight saving change.
+          const visibleStart = dayjs(start).format('YYYY-MM-DDTHH:mm:ssZ');
+          const visibleEnd = dayjs(end).format('YYYY-MM-DDTHH:mm:ssZ');
+          setRange((prior) =>
+            prior?.visibleStart === visibleStart && prior.visibleEnd === visibleEnd
+              ? prior
+              : { visibleStart, visibleEnd }
+          );
+        }}
         onDateClick={(e) => {
           setSelection({ id: e.event.id, requestId });
         }}

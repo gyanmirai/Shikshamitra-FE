@@ -2,11 +2,14 @@ import type { GridProps, PaperProps } from '@mui/material';
 import type { UseBooleanReturn } from 'src/hooks/use-boolean';
 
 import React, { useState } from 'react';
+import { useSelector } from 'react-redux';
 import { Iconify } from 'src/components/iconify';
 import { alpha, useTheme } from '@mui/material/styles';
 import { motion, AnimatePresence } from 'framer-motion';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { Box, Grid, Paper, Typography, IconButton, LinearProgress } from '@mui/material';
+
+import { canEditStaffInformation } from './profile-card-actions';
 
 export const SectionCard = ({
   title,
@@ -92,6 +95,8 @@ export const CardActions = ({
   isLoading?: boolean;
 }) => {
   const [saving, setSaving] = useState(false);
+  const canEdit = useSelector(canEditStaffInformation);
+  if (!canEdit) return null;
   const busy = saving || isLoading;
   const save = async () => {
     if (busy) return;

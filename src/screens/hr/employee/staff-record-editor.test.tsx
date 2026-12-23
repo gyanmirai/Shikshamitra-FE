@@ -1,14 +1,19 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, ReactElement } from 'react';
 
-import { renderWithProviders } from 'src/test/test-utils';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
+import { createTestStore } from 'src/test/test-utils';
 import { LocalizationProvider } from '@mui/x-date-pickers';
 import { vi, it, expect, describe, beforeEach } from 'vitest';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import { screen, waitFor, fireEvent } from '@testing-library/react';
+import { useGetBasicInformationQuery } from 'src/redux/hr/employeeApi';
+import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import EmployeeInformation from './information';
 
 const profile = vi.hoisted(() => ({
+  readPhoto: vi.fn(),
+  revision: 'source',
   tab: 'familyInformation',
   save: vi.fn(),
   submit: vi.fn(),
@@ -50,7 +55,15 @@ vi.mock('src/hooks/use-search-param', () => ({
   }),
 }));
 vi.mock('src/redux/customQueryAndMutation', () => ({
-  default: ({ type, options }: { type: string; options?: { skip?: boolean } }) => {
+  default: ({
+    type,
+    options,
+    currentQueryAndMutation,
+  }: {
+    type: string;
+    options?: { skip?: boolean };
+    currentQueryAndMutation: unknown;
+  }) => {
     if (type === 'mutation')
       return [
         (request: unknown) => {
@@ -60,15 +73,18 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
       ];
     if (options?.skip) return {};
     if (profile.failed) return { isError: true, refetch: profile.retry };
+    if (currentQueryAndMutation === useGetBasicInformationQuery) {
+      return { data: profile.personal, currentData: profile.personal };
+    }
     const data =
       profile.tab === 'familyInformation'
-        ? profile.family
+        ? { ...profile.family, revision: profile.revision }
         : profile.tab === 'workExperience'
-          ? profile.work
+          ? { items: profile.work, revision: profile.revision }
           : profile.tab === 'personalInformation'
             ? profile.personal
             : profile.additional;
-    return { data, currentData: data };
+    return { data, currentData: data, refetch: () => ({ unwrap: async () => data }) };
   },
 }));
 vi.mock('src/components/toast', () => ({
@@ -82,9 +98,29 @@ vi.mock('./employee-form', async () => ({
   ...(await import('./employee-form-initial-values')),
   ...(await import('./personal-info-initial-values')),
 }));
+vi.mock('src/utils/file-to-base64', () => ({ fileToBase64: profile.readPhoto }));
 vi.mock('src/components/upload', () => ({
-  UploadAvatar: ({ disabled }: { disabled: boolean }) => (
-    <input type="file" aria-label="Staff photo" disabled={disabled} />
+  UploadAvatar: ({
+    disabled,
+    onDrop,
+    value,
+    helperText,
+  }: {
+    disabled: boolean;
+    onDrop: (files: File[]) => Promise<void>;
+    value: string;
+    helperText?: string;
+  }) => (
+    <>
+      <input
+        type="file"
+        aria-label="Staff photo"
+        disabled={disabled}
+        data-preview={value}
+        onChange={(event) => onDrop(Array.from(event.target.files ?? []))}
+      />
+      {helperText}
+    </>
   ),
 }));
 vi.mock('./employee-form-fields/RenderRole', () => ({ RenderRole: () => null }));
@@ -102,11 +138,26 @@ vi.mock('framer-motion', async (importOriginal) => ({
   AnimatePresence: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
+function renderWithProviders(ui: ReactElement, grants = ['Edit']) {
+  const state = {
+    ...createTestStore().getState(),
+    auth: {
+      permissions: grants.map((action) => ({
+        name: `HR.Employee.EmployeeList.${action}`,
+        isGranted: true,
+      })),
+    },
+  };
+  const store = configureStore({ reducer: () => state });
+  return render(ui, { wrapper: ({ children }) => <Provider store={store}>{children}</Provider> });
+}
+
 describe('staff profile edits', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     profile.family = { fatherDetails: { name: 'Alex' }, motherDetails: { name: 'Blair' } };
     profile.failed = false;
+    profile.revision = 'source';
     profile.tab = 'familyInformation';
   });
 
@@ -119,15 +170,76 @@ describe('staff profile edits', () => {
     );
   }
 
+  async function editPhoto() {
+    openPersonalDetails();
+    await screen.findByDisplayValue('Alex');
+    fireEvent.click(screen.getAllByLabelText('Edit staff information')[0]);
+    return screen.getByLabelText('Staff photo');
+  }
+
+  it('discards a photo that finishes loading after cancel', async () => {
+    const input = await editPhoto();
+    let finish!: (data: string) => void;
+    profile.readPhoto.mockReturnValueOnce(
+      new Promise<string>((resolve) => {
+        finish = resolve;
+      })
+    );
+    fireEvent.change(input, { target: { files: [new File(['old'], 'old.png')] } });
+    fireEvent.click(screen.getByLabelText('Cancel staff information changes'));
+    await act(async () => finish('data:image/png;base64,b2xk'));
+    expect(input).toHaveAttribute('data-preview', '');
+  });
+
+  it('blocks saving while reading a photo and allows another selection after a read failure', async () => {
+    const input = await editPhoto();
+    let fail!: () => void;
+    profile.readPhoto.mockReturnValueOnce(
+      new Promise<string>((_, reject) => {
+        fail = reject;
+      })
+    );
+    fireEvent.change(input, { target: { files: [new File(['unreadable'], 'broken.png')] } });
+    fireEvent.click(screen.getByLabelText('Save staff information'));
+    expect(await screen.findByText('Wait for the photo to finish loading.')).toBeVisible();
+    expect(profile.submit).not.toHaveBeenCalled();
+    await act(async () => fail());
+    expect(await screen.findByText('Could not read the photo. Choose another file.')).toBeVisible();
+    expect(input).toBeEnabled();
+  });
+
+  it('keeps only the last selected photo and saves the matching file', async () => {
+    const input = await editPhoto();
+    let finish!: (data: string) => void;
+    profile.readPhoto.mockReturnValueOnce(
+      new Promise<string>((resolve) => {
+        finish = resolve;
+      })
+    );
+    profile.readPhoto.mockResolvedValueOnce('data:image/png;base64,bmV3');
+    fireEvent.change(input, { target: { files: [new File(['old'], 'old.png')] } });
+    fireEvent.change(input, { target: { files: [new File(['new'], 'new.png')] } });
+    await act(async () => finish('data:image/png;base64,b2xk'));
+    expect(input).toHaveAttribute('data-preview', 'data:image/png;base64,bmV3');
+    fireEvent.click(screen.getByLabelText('Save staff information'));
+    await waitFor(() => expect(profile.submit).toHaveBeenCalledOnce());
+    const body = profile.submit.mock.calls[0][0].body as FormData;
+    expect((body.get('ProfilePicture') as File).name).toBe('new.png');
+    expect(body.get('Data')).not.toContain('base64');
+  });
+
   it('does not persist cancelled personal details with an address change', async () => {
     openPersonalDetails();
     const firstName = await screen.findByDisplayValue('Alex');
-    fireEvent.click(screen.getAllByLabelText('Edit staff information')[0]);
     expect(screen.getByLabelText('Staff photo')).toBeDisabled();
+    fireEvent.click(screen.getAllByLabelText('Edit staff information')[0]);
+    expect(screen.getByLabelText('Staff photo')).toBeEnabled();
     fireEvent.change(firstName, { target: { value: 'Discarded' } });
     fireEvent.click(screen.getByLabelText('Cancel staff information changes'));
     fireEvent.click(screen.getAllByLabelText('Edit staff information')[4]);
-    fireEvent.change(screen.getByDisplayValue('Building One'), { target: { value: 'Building Two' } });
+    fireEvent.change(screen.getByDisplayValue('Building One'), {
+      target: { value: 'Building Two' },
+    });
     fireEvent.click(screen.getByLabelText('Save staff information'));
     await waitFor(() => expect(profile.save).toHaveBeenCalledOnce());
     expect(profile.submit.mock.calls[0][0].body).toMatchObject({
@@ -173,6 +285,158 @@ describe('staff profile edits', () => {
     expect(department).toHaveValue('Art');
     fireEvent.click(screen.getByLabelText('Cancel staff information changes'));
     expect(department).toHaveValue('Science');
+  });
+
+  function visitTab(tab: string) {
+    profile.tab = tab;
+    return (
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+        <EmployeeInformation editData={{ id: 'staff' }} />
+      </LocalizationProvider>
+    );
+  }
+
+  it.each([
+    { tab: 'personalInformation', field: 'Building One', grants: [] },
+    { tab: 'familyInformation', field: 'Alex', grants: ['View'] },
+    { tab: 'additionalFields', field: 'Old', grants: ['View', 'Add'] },
+    { tab: 'workExperience', field: 'Teacher', grants: ['View'] },
+  ])('keeps $tab readable without an Edit grant and blocks implicit submit', async ({ tab, field, grants }) => {
+    renderWithProviders(visitTab(tab), grants);
+    const input = await screen.findByDisplayValue(field);
+    expect(screen.queryByLabelText('Edit staff information')).not.toBeInTheDocument();
+    await act(async () => { fireEvent.submit(input.closest('form')!); });
+    expect(profile.submit).not.toHaveBeenCalled();
+  });
+
+  async function draftFather() {
+    const father = await screen.findByDisplayValue('Alex');
+    fireEvent.click(screen.getAllByLabelText('Edit staff information')[0]);
+    fireEvent.change(father, { target: { value: 'Private draft' } });
+  }
+
+  it.each(['familyInformation', 'workExperience'])(
+    'requires a visible revision to edit %s',
+    async (tab) => {
+      profile.revision = '';
+      renderWithProviders(visitTab(tab));
+      expect(await screen.findByRole('button', { name: 'Retry' })).toBeVisible();
+      expect(screen.queryByDisplayValue('Alex')).not.toBeInTheDocument();
+      expect(screen.queryByDisplayValue('Teacher')).not.toBeInTheDocument();
+      expect(profile.submit).not.toHaveBeenCalled();
+    }
+  );
+
+  it('copies the saved staff address instead of a private personal draft', async () => {
+    const view = renderWithProviders(visitTab('personalInformation'));
+    const address = await screen.findByDisplayValue('Building One');
+    fireEvent.click(screen.getAllByLabelText('Edit staff information')[4]);
+    fireEvent.change(address, { target: { value: 'Private address' } });
+    view.rerender(visitTab('familyInformation'));
+    await draftFather();
+    fireEvent.click(screen.getAllByLabelText('Same as Staff Address')[0]);
+    expect(screen.getByDisplayValue('Building One')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('Private address')).not.toBeInTheDocument();
+  });
+
+  it('retains a private draft across a first visit to another tab', async () => {
+    const view = renderWithProviders(visitTab('familyInformation'));
+    await draftFather();
+    view.rerender(visitTab('additionalFields'));
+    await screen.findByDisplayValue('Old');
+    view.rerender(visitTab('familyInformation'));
+    expect(await screen.findByDisplayValue('Private draft')).toBeInTheDocument();
+  });
+
+  it('never promotes a different tab draft into a later family request', async () => {
+    const view = renderWithProviders(visitTab('additionalFields'));
+    await screen.findByDisplayValue('Old');
+    view.rerender(visitTab('familyInformation'));
+    await draftFather();
+    view.rerender(visitTab('additionalFields'));
+    fireEvent.click(screen.getByLabelText('Edit staff information'));
+    fireEvent.change(screen.getByLabelText('Second Language'), { target: { value: 'Hindi' } });
+    fireEvent.click(screen.getByLabelText('Save staff information'));
+    await waitFor(() => expect(profile.submit).toHaveBeenCalledOnce());
+    profile.revision = 'background';
+    view.rerender(visitTab('familyInformation'));
+    const mother = await screen.findByDisplayValue('Blair');
+    fireEvent.click(screen.getAllByLabelText('Edit staff information')[1]);
+    fireEvent.change(mother, { target: { value: 'Saved' } });
+    fireEvent.click(screen.getByLabelText('Save staff information'));
+    await waitFor(() => expect(profile.submit).toHaveBeenCalledTimes(2));
+    expect(profile.submit.mock.calls[1][0].body.fatherDetails.name).toBe('Alex');
+    expect(profile.submit.mock.calls[1][0].revision).toBe('source');
+    expect(screen.getByDisplayValue('Private draft')).toBeInTheDocument();
+  });
+
+  it('keeps a late family acknowledgement separate from a newer additional details draft', async () => {
+    const view = renderWithProviders(visitTab('familyInformation'));
+    let finish!: () => void;
+    profile.save.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ revision: 'accepted' });
+        })
+    );
+    await draftFather();
+    fireEvent.click(screen.getByLabelText('Save staff information'));
+    await waitFor(() => expect(profile.submit).toHaveBeenCalledOnce());
+    view.rerender(visitTab('additionalFields'));
+    const card = await screen.findByDisplayValue('Old');
+    fireEvent.click(screen.getByLabelText('Edit staff information'));
+    fireEvent.change(card, { target: { value: 'Separate draft' } });
+    await act(async () => finish());
+    expect(card).toHaveValue('Separate draft');
+    view.rerender(visitTab('familyInformation'));
+    const mother = await screen.findByDisplayValue('Blair');
+    fireEvent.click(screen.getAllByLabelText('Edit staff information')[1]);
+    fireEvent.change(mother, { target: { value: 'Saved' } });
+    fireEvent.click(screen.getByLabelText('Save staff information'));
+    await waitFor(() => expect(profile.submit).toHaveBeenCalledTimes(2));
+    expect(profile.submit.mock.calls[1][0].revision).toBe('accepted');
+    expect(profile.submit.mock.calls[1][0].body.fatherDetails.name).toBe('Private draft');
+  });
+
+  it.each([412, 428])(
+    'preserves a family conflict until explicit reload after %s',
+    async (status) => {
+      const view = renderWithProviders(visitTab('familyInformation'));
+      profile.save.mockRejectedValueOnce({ status });
+      await draftFather();
+      fireEvent.click(screen.getByLabelText('Save staff information'));
+      await screen.findByText(/copy your changes before reloading/i);
+      profile.revision = 'latest';
+      profile.family = { ...profile.family, fatherDetails: { name: 'Updated' } };
+      view.rerender(visitTab('familyInformation'));
+      expect(screen.getByDisplayValue('Private draft')).toBeEnabled();
+      fireEvent.click(screen.getByText('Discard draft and reload'));
+      expect(await screen.findByDisplayValue('Updated')).toBeInTheDocument();
+      expect(screen.queryByText(/copy your changes before reloading/i)).not.toBeInTheDocument();
+      expect(profile.submit).toHaveBeenCalledOnce();
+    }
+  );
+
+  it('uses the acknowledged work revision on the next save while protecting unsaved family fields', async () => {
+    const view = renderWithProviders(visitTab('familyInformation'));
+    await draftFather();
+    profile.save.mockResolvedValueOnce({ revision: 'work-accepted' });
+    view.rerender(visitTab('workExperience'));
+    const organization = await screen.findByDisplayValue('School');
+    fireEvent.click(screen.getByLabelText('Edit staff information'));
+    fireEvent.change(organization, { target: { value: 'First School' } });
+    fireEvent.click(screen.getByLabelText('Save staff information'));
+    await waitFor(() => expect(profile.submit).toHaveBeenCalledOnce());
+    expect(profile.submit.mock.calls[0][0].revision).toBe('source');
+    profile.save.mockRejectedValueOnce({ status: 412 });
+    fireEvent.click(await screen.findByLabelText('Edit staff information'));
+    fireEvent.change(organization, { target: { value: 'Second School' } });
+    fireEvent.click(screen.getByLabelText('Save staff information'));
+    await screen.findByText(/copy your changes before reloading/i);
+    expect(profile.submit.mock.calls[1][0].revision).toBe('work-accepted');
+    expect(organization).toHaveValue('Second School');
+    view.rerender(visitTab('familyInformation'));
+    expect(await screen.findByDisplayValue('Private draft')).toBeInTheDocument();
   });
 
   it('saves only the selected family member and keeps the other draft cancellable', async () => {

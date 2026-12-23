@@ -9,7 +9,10 @@ import type {
   IAdditionalInformationResponse,
 } from './types';
 
-export const familyInformationInitialValues = (editData?: IFamilyInformationResponse) => ({
+export const familyInformationInitialValues = (
+  editData?: IFamilyInformationResponse & { revision?: string }
+) => ({
+  familyRevision: editData?.revision ?? '"empty"',
   sameAsFatherAddressForMother: false,
   sameAsFatherAddressForSpouse: false,
   sameAsEmployeeAddressForFather: false,
@@ -26,7 +29,9 @@ export const familyInformationInitialValues = (editData?: IFamilyInformationResp
         name: editData?.fatherDetails?.country.name,
         isoCode: editData?.fatherDetails?.country.isoCode,
       }
-    : editData?.fatherDetails ? { name: '', isoCode: '' } : { name: 'India', isoCode: 'IN' },
+    : editData?.fatherDetails
+      ? { name: '', isoCode: '' }
+      : { name: 'India', isoCode: 'IN' },
 
   fatherState: editData?.fatherDetails?.state
     ? {
@@ -52,7 +57,9 @@ export const familyInformationInitialValues = (editData?: IFamilyInformationResp
         name: editData?.motherDetails?.country.name,
         isoCode: editData?.motherDetails?.country.isoCode,
       }
-    : editData?.motherDetails ? { name: '', isoCode: '' } : { name: 'India', isoCode: 'IN' },
+    : editData?.motherDetails
+      ? { name: '', isoCode: '' }
+      : { name: 'India', isoCode: 'IN' },
 
   motherState: editData?.motherDetails?.state
     ? {
@@ -78,7 +85,9 @@ export const familyInformationInitialValues = (editData?: IFamilyInformationResp
         name: editData?.spouseDetails?.country.name,
         isoCode: editData?.spouseDetails?.country.isoCode,
       }
-    : editData?.spouseDetails ? { name: '', isoCode: '' } : { name: 'India', isoCode: 'IN' },
+    : editData?.spouseDetails
+      ? { name: '', isoCode: '' }
+      : { name: 'India', isoCode: 'IN' },
 
   spouseState: editData?.spouseDetails?.state
     ? {
@@ -106,16 +115,19 @@ export const additionalDetailsInitialValues = (editData?: IAdditionalInformation
 
 export const documentsInitialValues = () => ({ documents: new FormData() });
 
-export const workExperienceInitialValues = (editData?: IWorkExperienceResponse[]) => ({
-  experiences: editData
-    ? editData?.map((i: any) => ({
-        ...i,
-        mediumStageName: i.mediumStageName || i.organizationName || '',
-        startDate: parseDateOnly(i?.startDate),
-        endDate: parseDateOnly(i?.endDate),
-        city: i?.city ? { name: i.city } : { name: '' },
-      }))
-    : [],
+type WorkHistoryRead = { items: IWorkExperienceResponse[]; revision: string };
+
+export const workExperienceInitialValues = (
+  editData?: IWorkExperienceResponse[] | WorkHistoryRead
+) => ({
+  experienceRevision: Array.isArray(editData) ? '"empty"' : (editData?.revision ?? '"empty"'),
+  experiences: (Array.isArray(editData) ? editData : (editData?.items ?? [])).map((i) => ({
+    ...i,
+    mediumStageName: i.mediumStageName || i.organizationName || '',
+    startDate: parseDateOnly(i?.startDate),
+    endDate: parseDateOnly(i?.endDate),
+    city: i?.city ? { name: i.city } : { name: '' },
+  })),
 });
 
 export const payrollInitialValues = (editData?: IPayrollInformation) => ({

@@ -225,9 +225,12 @@ describe('employee builder shared-designer integration', () => {
 
   it('retains the draft and blocks saving it into a changed global academic year', async () => {
     mocks.update.mockReturnValue({ unwrap: () => Promise.resolve({}) });
+    mocks.photo.mockClear();
     const view = mount();
+    act(() => mocks.selectStaff());
     fireEvent.click(screen.getByRole('button', { name: 'Next test step' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Edit back design' }));
+    expect(screen.getByRole('button', { name: 'Apply staff test photo' })).toBeInTheDocument();
     view.rerender(
       <EmployeeICardBuilder
         template={null}
@@ -238,6 +241,8 @@ describe('employee builder shared-designer integration', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save test template' }));
     expect(screen.getByText(/academic year changed/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Apply staff test photo' })).not.toBeInTheDocument();
+    expect(mocks.photo).not.toHaveBeenCalled();
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.dirty).toBe(true);
   });

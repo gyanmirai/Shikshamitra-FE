@@ -28,20 +28,22 @@ vi.mock('./payroll-edit-details', () => ({ PayrollEditDetails: () => null }));
 vi.mock('src/components/custom-stepper', async () => {
   const { useFormik } = await import('formik');
   return {
-    CustomStepperWithFormik: ({ initialValues, validationSchema, handleNext, activeStep, renderItem }: any) => {
+    CustomStepperWithFormik: ({ initialValues, validationSchema, handleNext, activeStep, renderItem, steps, finalButtonLabel }: any) => {
+      const last = activeStep === steps.length - 1;
       const formik = useFormik({
         initialValues: { ...initialValues, ...mocks.values },
         validationSchema,
         onSubmit: (values): void => {
-          handleNext(false, values, formik, vi.fn());
+          handleNext(last, values, formik, vi.fn());
         },
       });
       return (
         <form onSubmit={formik.handleSubmit}>
           <output data-testid="step">{activeStep}</output>
+          <output data-testid="photo-pending">{String(!!formik.values.photoFile)}</output>
           <output data-testid="errors">{JSON.stringify(formik.errors)}</output>
           {renderItem({ activeStep, formik })}
-          <button type="submit">Save & Next</button>
+          <button type="submit">{last ? finalButtonLabel : 'Save & Next'}</button>
         </form>
       );
     },
@@ -100,6 +102,16 @@ beforeEach(() => {
   };
 });
 
+it('finishes Add-only creation after personal information without an Edit-only family write', async () => {
+  const onCreated = vi.fn();
+  render(<EmployeeForm createOnly onCreated={onCreated} handleClose={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: /Save & Next|Add Staff/ }));
+  await waitFor(() => expect(onCreated).toHaveBeenCalledWith({ id: 'staff', name: 'Synthetic Staff' }));
+  expect(screen.getByTestId('step')).toHaveTextContent('0');
+  expect(screen.getByRole('button', { name: 'Add Staff' })).toBeVisible();
+  expect(mocks.create).toHaveBeenCalledTimes(1);
+});
+
 it.each([false, true])('creates directory staff with photo selected: %s', async (withPhoto) => {
   const photo = new File(['synthetic image'], 'profile.png', { type: 'image/png' });
   if (withPhoto) {
@@ -110,6 +122,7 @@ it.each([false, true])('creates directory staff with photo selected: %s', async 
   fireEvent.click(screen.getByRole('button', { name: 'Save & Next' }));
   await waitFor(() => expect(screen.getByTestId('step')).toHaveTextContent('1'));
   expect(mocks.create).toHaveBeenCalledTimes(1);
+  expect(screen.getByTestId('photo-pending')).toHaveTextContent('false');
   const body = mocks.create.mock.calls[0][0].body as FormData;
   expect(body.has('ProfilePicture')).toBe(withPhoto);
   if (withPhoto) {

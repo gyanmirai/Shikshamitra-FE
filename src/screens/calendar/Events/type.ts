@@ -68,6 +68,7 @@ export interface IEventAnnouncement {
 
   // recurrence
   isRecurring: boolean;
+  recurrenceJson?: string | null;
   repeatFrequency?: string; // Daily, Weekly, Monthly, Custom
   meetingDate: string | null;
   startTime: Dayjs | null;

@@ -10,6 +10,7 @@ import { CardActions, SectionCard } from './InformationFields';
 import { profileCardActions, type SaveProfileCard } from './profile-card-actions';
 
 import type { FieldsType } from './types';
+import type { staffAddressInitialValues } from '../personal-info-initial-values';
 
 const pincodeInputProps = {
   maxLength: 6,
@@ -25,6 +26,8 @@ const setPincodeFieldValue = (formik: any, fieldName: string, rawValue: string) 
   }
 };
 
+type StaffAddress = ReturnType<typeof staffAddressInitialValues>;
+
 type FamilyMember = 'father' | 'mother' | 'spouse';
 
 const copyFields = {
@@ -37,8 +40,10 @@ function FamilyAddress({
   type,
   formik,
   disabled,
+  staffAddress,
 }: {
   type: FamilyMember;
+  staffAddress?: StaffAddress;
   formik: any;
   disabled: boolean;
 }) {
@@ -51,18 +56,19 @@ function FamilyAddress({
   const city = `${type}City`;
   const pinCode = `${type}PinCode`;
   const isSameAsEmployeeAddress =
-    formik?.values?.addressLine1 === formik?.values?.[address1] &&
-    formik?.values?.addressLine2 === formik?.values?.[address2] &&
-    formik?.values?.addressLine3 === formik?.values?.[address3] &&
-    formik?.values?.country?.name === formik?.values?.[country]?.name &&
-    formik?.values?.state?.name === formik?.values?.[state]?.name &&
-    formik?.values?.city?.name === formik?.values?.[city]?.name &&
-    formik?.values?.pincode === formik?.values?.[pinCode];
+    Boolean(staffAddress) &&
+    staffAddress?.addressLine1 === formik?.values?.[address1] &&
+    staffAddress?.addressLine2 === formik?.values?.[address2] &&
+    staffAddress?.addressLine3 === formik?.values?.[address3] &&
+    staffAddress?.country?.name === formik?.values?.[country]?.name &&
+    staffAddress?.state?.name === formik?.values?.[state]?.name &&
+    staffAddress?.city?.name === formik?.values?.[city]?.name &&
+    staffAddress?.pincode === formik?.values?.[pinCode];
   return (
     <Grid container spacing={3}>
       <Grid size={{ xs: 12 }}>
         <FormControlLabel
-          disabled={disabled}
+          disabled={disabled || !staffAddress}
           control={
             <Checkbox
               checked={isSameAsEmployeeAddress}
@@ -70,14 +76,14 @@ function FamilyAddress({
                 const isChecked = e.target.checked;
                 formik.setFieldValue(copyField, isChecked);
 
-                if (isChecked) {
-                  formik.setFieldValue(address1, formik.values.addressLine1);
-                  formik.setFieldValue(address2, formik.values.addressLine2);
-                  formik.setFieldValue(address3, formik.values.addressLine3);
-                  formik.setFieldValue(country, formik.values.country);
-                  formik.setFieldValue(state, formik.values.state);
-                  formik.setFieldValue(city, formik.values.city);
-                  formik.setFieldValue(pinCode, formik.values.pincode);
+                if (isChecked && staffAddress) {
+                  formik.setFieldValue(address1, staffAddress.addressLine1);
+                  formik.setFieldValue(address2, staffAddress.addressLine2);
+                  formik.setFieldValue(address3, staffAddress.addressLine3);
+                  formik.setFieldValue(country, staffAddress.country);
+                  formik.setFieldValue(state, staffAddress.state);
+                  formik.setFieldValue(city, staffAddress.city);
+                  formik.setFieldValue(pinCode, staffAddress.pincode);
                 } else {
                   formik.setFieldValue(address1, '');
                   formik.setFieldValue(address2, '');
@@ -217,11 +223,13 @@ function FamilyAddress({
 const FamilyMemberSection = ({
   type,
   title,
+  staffAddress,
   formik,
   isMainForm,
   saveProfileCard,
 }: {
   type: FamilyMember;
+  staffAddress?: StaffAddress;
   title: string;
   formik: any;
   isMainForm: boolean;
@@ -299,14 +307,19 @@ const FamilyMemberSection = ({
       </Grid>
 
       <Grid size={{ xs: 12 }}>
-        <FamilyAddress type={type} formik={formik} disabled={formik.isSubmitting || !isEditable.value} />
+        <FamilyAddress
+          type={type}
+          formik={formik}
+          staffAddress={isMainForm ? formik.values : staffAddress}
+          disabled={formik.isSubmitting || !isEditable.value}
+        />
       </Grid>
     </SectionCard>
   );
 };
 
 function RenderFamilyInformation(props: any) {
-  const { formik, isMainForm, saveProfileCard } = props;
+  const { formik, isMainForm, saveProfileCard, staffAddress } = props;
   return (
     <Box sx={{ width: '100%' }}>
       <FamilyMemberSection
@@ -315,6 +328,7 @@ function RenderFamilyInformation(props: any) {
         formik={formik}
         isMainForm={isMainForm}
         saveProfileCard={saveProfileCard}
+        staffAddress={staffAddress}
       />
       <FamilyMemberSection
         type="mother"
@@ -322,6 +336,7 @@ function RenderFamilyInformation(props: any) {
         formik={formik}
         isMainForm={isMainForm}
         saveProfileCard={saveProfileCard}
+        staffAddress={staffAddress}
       />
       <FamilyMemberSection
         type="spouse"
@@ -329,6 +344,7 @@ function RenderFamilyInformation(props: any) {
         formik={formik}
         isMainForm={isMainForm}
         saveProfileCard={saveProfileCard}
+        staffAddress={staffAddress}
       />
     </Box>
   );

@@ -5,6 +5,8 @@ import * as Yup from 'yup';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
 import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
 
+import { isMeetingLink } from './event-fields';
+
 dayjs.extend(isSameOrAfter);
 dayjs.extend(isSameOrBefore);
 
@@ -79,12 +81,12 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
           )
           .test(
             'is-after-start-date',
-            'End Date-Time cannot be before Start Date-Time',
+            'End Date-Time must be after Start Date-Time',
             // eslint-disable-next-line func-names
             function (value) {
               const { startDate } = this.parent;
               if (!value || !startDate) return true;
-              return dayjs(value as Dayjs).isSameOrAfter(dayjs(startDate), 'day');
+              return dayjs(value as Dayjs).isAfter(dayjs(startDate));
             }
           ),
       otherwise: (schema) => schema.nullable(),
@@ -92,11 +94,11 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
 
     link: Yup.string().url('Must be a valid URL').nullable(),
 
-    attachment: Yup.mixed<File>()
+    attachment: Yup.mixed<File | { url?: string }>()
       .nullable()
-      .test('fileSize', 'File size is too large (max 10MB)', (file) => {
-        if (!file) return true;
-        return file.size <= 10 * 1024 * 1024;
+      .test('fileSize', 'File size is too large (max 5MB)', (file) => {
+        if (!file || !(file instanceof File)) return true;
+        return file.size <= 5 * 1024 * 1024;
       }),
 
     eventMode: Yup.string()
@@ -106,13 +108,20 @@ export const eventAnnouncementValidationSchema = (currentYear: any) => {
     onlineLink: Yup.string().when('eventMode', {
       is: 'online',
       then: (schema) =>
-        schema.required('Online link is required for online events').url('Must be a valid URL'),
+        schema
+          .trim()
+          .required('Online link is required for online events')
+          .test(
+            'meeting-link',
+            'Enter an HTTP or HTTPS meeting link without embedded credentials',
+            isMeetingLink
+          ),
       otherwise: (schema) => schema.nullable(),
     }),
 
     venue: Yup.string().when('eventMode', {
       is: 'offline',
-      then: (schema) => schema.required('Venue is required for offline events'),
+      then: (schema) => schema.trim().required('Venue is required for offline events'),
       otherwise: (schema) => schema.nullable(),
     }),
 

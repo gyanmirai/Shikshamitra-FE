@@ -73,3 +73,25 @@ it('uses the written meeting day in direct details', () => {
   });
   expect(within(screen.getByRole('dialog')).getByText(expected)).toBeVisible();
 });
+
+it('shows the saved online meeting URL and the stored repeat pattern in direct details', () => {
+  const online = {
+    ...meeting,
+    mode: 0,
+    venue: 'https://school.example/room',
+    isRecurring: true,
+    recurrenceJson: JSON.stringify({
+      repeatFrequency: 'Weekly',
+      customDays: ['Monday'],
+      repeatUntil: '2027-01-25',
+    }),
+  };
+  renderWithProviders(
+    <ThemeProvider theme={theme}>
+      <EventDetails open onClose={vi.fn()} event={online} />
+    </ThemeProvider>
+  );
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByRole('link', { name: online.venue })).toHaveAttribute('href', online.venue);
+  expect(dialog.getByText('Occurs every Monday until 25 Jan 2027')).toBeVisible();
+});

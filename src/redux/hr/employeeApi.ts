@@ -16,6 +16,10 @@ import {
 
 export type { BulkUserScopeAssignmentScope, BulkUserScopeAssignmentPayload };
 
+const profileRevision = (_: unknown, meta?: { response?: Response }) => ({
+  revision: meta?.response?.headers.get('ETag') ?? '',
+});
+
 export const EMPLOYEE_LIST_MAX_PAGE_SIZE = 500;
 
 export interface EmployeeSearchOption {
@@ -236,7 +240,7 @@ export const employeeApi = api.injectEndpoints({
 
     updateEmployee: builder.mutation({
       query: ({ id, body }) => ({
-        url: buildEmployeeSubresourceUrl({ id }, 'personal-info'),
+        url: buildEmployeeSubresourceUrl({ id }, body instanceof FormData ? 'personal-info/with-picture' : 'personal-info'),
         method: 'PUT',
         body,
       }),
@@ -262,15 +266,21 @@ export const employeeApi = api.injectEndpoints({
         url: buildEmployeeSubresourceUrl(id, 'family-info'),
         method: 'GET',
       }),
+      transformResponse: (data: Record<string, unknown>, meta) => ({
+        ...data,
+        ...profileRevision(undefined, meta),
+      }),
       providesTags: [employeeType.employee],
     }),
     updateFamilyInformation: builder.mutation({
-      query: ({ employeeId, body }) => ({
+      query: ({ employeeId, body, revision }) => ({
         url: buildEmployeeSubresourceUrl({ employeeId }, 'family-info'),
         method: 'PUT',
+        headers: { 'If-Match': revision ?? '' },
         body,
       }),
-      invalidatesTags: [employeeType.employee],
+      transformResponse: profileRevision,
+      invalidatesTags: (_, error) => (error ? [] : [employeeType.employee]),
     }),
     getAdditionalInformation: builder.query({
       query: (id) => ({
@@ -292,15 +302,21 @@ export const employeeApi = api.injectEndpoints({
         url: buildWorkExperienceUrl(input),
         method: 'GET',
       }),
+      transformResponse: (items: unknown[], meta) => ({
+        items,
+        ...profileRevision(undefined, meta),
+      }),
       providesTags: [employeeType.employee],
     }),
     updateExperienceInformation: builder.mutation({
-      query: ({ employeeId, body }) => ({
+      query: ({ employeeId, body, revision }) => ({
         url: buildEmployeeSubresourceUrl({ employeeId }, 'work-experience'),
         method: 'PUT',
+        headers: { 'If-Match': revision ?? '' },
         body,
       }),
-      invalidatesTags: [employeeType.employee],
+      transformResponse: profileRevision,
+      invalidatesTags: (_, error) => (error ? [] : [employeeType.employee]),
     }),
     getBankDetails: builder.query({
       query: (id) => ({

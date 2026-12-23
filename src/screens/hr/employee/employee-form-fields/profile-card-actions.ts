@@ -1,9 +1,17 @@
 import type { FormikProps } from 'formik';
+import type { RootState } from 'src/redux/store';
 
 import { setNestedObjectValues } from 'formik';
+import { hrPermissions } from 'src/constants/hr-menus';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import { focusFirstFormikError } from 'src/components/custom-stepper/formik-validation';
 
-export type SaveProfileCard = (values: Record<string, unknown>) => Promise<boolean>;
+export const canEditStaffInformation = (state: RootState) =>
+  hasGrantedPermission(state.auth?.permissions, `${hrPermissions.employee.list}.Edit`);
+
+export type SaveProfileCard = (
+  values: Record<string, unknown>
+) => Promise<boolean | { familyRevision: string }>;
 
 // Profile endpoints replace a whole tab. Send saved values for every other card
 // and keep any unrelated edits in the local draft.
@@ -27,9 +35,11 @@ export function profileCardActions<T extends Record<string, unknown>>(
           focusFirstFormikError(errors);
           return false;
         }
-        if (!(await save(next))) return false;
-        formik.resetForm({ values: next });
-        formik.setValues(formik.values, false);
+        const saved = await save(next);
+        if (!saved) return false;
+        const revision = saved === true ? {} : saved;
+        formik.resetForm({ values: { ...next, ...revision } });
+        formik.setValues({ ...formik.values, ...revision }, false);
         return true;
       } finally {
         formik.setSubmitting(false);

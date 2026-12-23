@@ -414,7 +414,7 @@ export const PayrollFields: FieldsType[] = [
           employeeName={
             [formik.values.firstName, formik.values.middleName, formik.values.lastName]
               .filter(Boolean)
-              .join(' ') || 'Staff'
+              .join(' ') || editData?.fullName || 'Staff'
           }
         />
       );

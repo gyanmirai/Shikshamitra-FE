@@ -3,9 +3,11 @@ import { Label } from 'src/components/label';
 import React, { useMemo, useEffect } from 'react';
 import { Scrollbar } from 'src/components/scrollbar';
 import { sanitizeHtml } from 'src/utils/sanitize-html';
+import { shikshaMitraToast } from 'src/components/toast';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { eventDisplayDates } from 'src/redux/calendar/event-schedule';
 import { useGetEventByIdQuery } from 'src/redux/calendar/events/eventApi';
+import { fetchProtectedPreview } from 'src/components/preview-document/fetch-protected-preview';
 import {
   Close,
   Group,
@@ -27,6 +29,9 @@ import {
   DialogTitle,
   DialogContent,
 } from '@mui/material';
+
+import { getRecurrenceSummary } from '../getReccuringMessage';
+import { posterPath, readSchedule, isMeetingLink } from '../event-fields';
 
 import type { IEventAnnouncement } from '../../type';
 
@@ -65,7 +70,9 @@ const EventDetailsComponent = ({
   const isOnline = mode === 'Online';
   const { startDate, endDate } = eventDisplayDates(eventData);
   const audienceCount = eventData.audienceIds?.length ?? eventData.audience?.length ?? 0;
-  const meetingTarget = isOnline ? eventData.onlineLink || eventData.link : eventData.venue;
+  const meetingTarget = isOnline
+    ? eventData.onlineLink || eventData.venue || eventData.link
+    : eventData.venue;
   const attachment = useMemo(() => resolveAttachment(eventData), [eventData]);
 
   useEffect(() => {
@@ -76,6 +83,22 @@ const EventDetailsComponent = ({
     return () => URL.revokeObjectURL(attachment.objectUrl!);
   }, [attachment.objectUrl]);
 
+  const downloadPoster = async () => {
+    try {
+      const url =
+        attachment.objectUrl ||
+        URL.createObjectURL(
+          await fetchProtectedPreview(posterPath(attachment.url), new AbortController().signal)
+        );
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = attachment.name;
+      link.click();
+      if (!attachment.objectUrl) setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      shikshaMitraToast.error({ message: 'Unable to download the poster. Please try again.' });
+    }
+  };
   return (
     <Dialog
       open={open}
@@ -145,10 +168,17 @@ const EventDetailsComponent = ({
                   icon={isOnline ? <LinkIcon color="primary" /> : <LocationOn color="primary" />}
                   title={isOnline ? 'Meeting Link' : 'Venue'}
                   value={
-                    isOnline && meetingTarget ? (
-                      <Link href={meetingTarget} target="_blank" rel="noopener" underline="hover">
+                    isOnline && isMeetingLink(meetingTarget) ? (
+                      <Link
+                        href={meetingTarget}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        underline="hover"
+                      >
                         {meetingTarget}
                       </Link>
+                    ) : isOnline ? (
+                      'Unavailable'
                     ) : (
                       meetingTarget || '-'
                     )
@@ -162,7 +192,9 @@ const EventDetailsComponent = ({
                     icon={<AccessTime color="primary" />}
                     title="Recurrence"
                     value={
-                      eventData.recurrenceSummary || eventData.recurrenceJson || 'Recurring event'
+                      eventData.recurrenceSummary ||
+                      getRecurrenceSummary(readSchedule(eventData)) ||
+                      'Recurring event'
                     }
                   />
                 </Grid>
@@ -193,7 +225,12 @@ const EventDetailsComponent = ({
                     icon={<LinkIcon color="primary" />}
                     title="Poster"
                     value={
-                      <Link href={attachment.url} download={attachment.name} underline="hover">
+                      <Link
+                        component="button"
+                        type="button"
+                        onClick={downloadPoster}
+                        underline="hover"
+                      >
                         {attachment.name}
                       </Link>
                     }

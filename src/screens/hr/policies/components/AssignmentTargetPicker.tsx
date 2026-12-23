@@ -1,14 +1,121 @@
 import React from 'react';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
-import { useLazyGetEmployeeQuery } from 'src/redux/hr/employeeApi';
-import { EmployeeStatusType } from 'src/enums/employee-status-type';
+import { Box, Stack, Typography } from '@mui/material';
+import { getAuthSessionCacheRevision } from 'src/redux/session-cache';
+import { useLazyGetEmployeeOptionsQuery } from 'src/redux/hr/employeeApi';
 import { PaginatedSearchSelect } from 'src/components/paginated-search-select';
-import { Box, Stack, TextField, Typography, Autocomplete } from '@mui/material';
+import { groupManagementApi } from 'src/redux/calendar/GroupManagement/groupManagementApi';
 
 import { DrawerField } from './HRPolicySharedUI';
 import { optionLabel, formatNumber } from '../hr-policy-workspace-utils';
 
+import type { LookupOption } from '../types/hr-policy-workspace.types';
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
+
+const pageSize = 25;
+export function AssignmentLookup({
+  kind,
+  academicYearId,
+  selectedId,
+  selectedName,
+  onChange,
+  disabled = false,
+}: {
+  kind: 'employee' | 'group' | 'sample';
+  academicYearId?: string;
+  selectedId?: string;
+  selectedName?: string;
+  onChange: (id: string, name: string) => void;
+  disabled?: boolean;
+}) {
+  const inputId = React.useId();
+  const [employees] = useLazyGetEmployeeOptionsQuery();
+  const [groups] = groupManagementApi.endpoints.getGroups.useLazyQuery();
+  const [choice, setChoice] = React.useState<LookupOption | null>(null);
+  const revision = getAuthSessionCacheRevision();
+  const selected = React.useMemo(() => {
+    if (!selectedId) return null;
+    return choice?.id === selectedId
+      ? choice
+      : { id: selectedId, name: selectedName || selectedId };
+  }, [choice, selectedId, selectedName]);
+  const group = kind === 'group';
+  const sample = kind === 'sample';
+  const load = async (query: string, page: number) => {
+    const empty = { data: [], hasMore: false };
+    if (!academicYearId || disabled || revision !== getAuthSessionCacheRevision()) return empty;
+    if (group) {
+      const result: { items: LookupOption[]; totalCount: number } = await groups({
+        academicYearId,
+        filter: query.trim() || undefined,
+        skipCount: (page - 1) * pageSize,
+        maxResultCount: pageSize,
+        includeDetails: false,
+      }).unwrap();
+      return revision === getAuthSessionCacheRevision()
+        ? { data: result.items, hasMore: page * pageSize < result.totalCount }
+        : empty;
+    }
+    const result = await employees({
+      page,
+      pageSize,
+      search: query.trim(),
+      status: sample ? undefined : 'Active',
+    }).unwrap();
+    return revision === getAuthSessionCacheRevision()
+      ? { data: result.items, hasMore: result.hasMore }
+      : empty;
+  };
+  return (
+    <DrawerField
+      label={group ? 'Group *' : sample ? 'Sample staff' : 'Staff *'}
+      inputId={inputId}
+      helperText={
+        sample
+          ? 'Select staff to include their other groups and staff override. Without a sample, this preview covers only the selected group.'
+          : undefined
+      }
+    >
+      <PaginatedSearchSelect<LookupOption>
+        id={inputId}
+        key={`${academicYearId}-${revision}-${kind}`}
+        inputAriaLabelledBy={`${inputId}-label`}
+        inputAriaDescribedBy={sample ? `${inputId}-description` : undefined}
+        label=""
+        placeholder={group ? 'Select group...' : sample ? 'Select sample staff' : 'Search staff...'}
+        fetchOptions={load}
+        value={selected}
+        isOptionEqualToValue={(option, value) => option.id === value.id}
+        getOptionLabel={optionLabel}
+        filterOptions={(items) => items}
+        searchOnValueReset={false}
+        minChars={0}
+        onChange={(_, value) => {
+          setChoice(value);
+          onChange(value?.id || '', optionLabel(value));
+        }}
+        disabled={disabled}
+        size="small"
+        renderOption={
+          group
+            ? (props, option) => {
+                const { key, ...optionProps } = props;
+                return (
+                  <Box component="li" key={key || option.id} {...optionProps}>
+                    <Stack spacing={0} sx={{ minWidth: 0 }}>
+                      <Typography variant="body2">{optionLabel(option)}</Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {formatNumber(option.employeeCount ?? option.memberCount ?? 0)} members
+                      </Typography>
+                    </Stack>
+                  </Box>
+                );
+              }
+            : undefined
+        }
+      />
+    </DrawerField>
+  );
+}
 
 export function AssignmentTargetPicker({
   ctx,
@@ -17,123 +124,18 @@ export function AssignmentTargetPicker({
   ctx: HRPolicyWorkspaceContext;
   disabled?: boolean;
 }) {
-  const { assignmentForm, setAssignmentForm, employeeOptions, groupOptions } = ctx;
-  const targetId = React.useId();
-
-  const [getEmployees] = useQueryAndMutation({
-    type: 'mutation',
-    currentQueryAndMutation: useLazyGetEmployeeQuery,
-  });
-
-  const setTarget = (key: string, displayName?: string) => {
-    setAssignmentForm((current) => ({
-      ...current,
-      targetKey: key,
-      targetDisplayName: displayName || '',
-    }));
-  };
-
-  const selectedEmployee = React.useMemo(() => {
-    if (!assignmentForm.targetKey) return null;
-    const found = employeeOptions.find((item) => item.id === assignmentForm.targetKey);
-    if (found) return found;
-    return {
-      id: assignmentForm.targetKey,
-      name: assignmentForm.targetDisplayName || assignmentForm.targetKey,
-      label: assignmentForm.targetDisplayName || assignmentForm.targetKey,
-    };
-  }, [employeeOptions, assignmentForm.targetKey, assignmentForm.targetDisplayName]);
-
-  if (assignmentForm.targetType === 'employee') {
-    return (
-      <DrawerField label="Staff *" inputId={targetId}>
-        <PaginatedSearchSelect
-          id={targetId}
-          inputAriaLabelledBy={`${targetId}-label`}
-          label=""
-          placeholder="Search staff..."
-          fetchOptions={async (query, page) => {
-            if (page > 1) return { data: [], hasMore: false };
-            try {
-              const res = await getEmployees({
-                page: 1,
-                pageSize: 500,
-                search: query,
-                status: EmployeeStatusType.Active,
-              }).unwrap();
-              const items = (Array.isArray(res) ? res : res?.items || []).map((item: any) => ({
-                id: item.id,
-                name: item.fullName || item.name || '',
-                label: item.fullName || item.name || '',
-              }));
-              if (items.length > 0) {
-                return { data: items, hasMore: false };
-              }
-            } catch {
-              // Fall back to the loaded staff options.
-            }
-            const q = query.trim().toLowerCase();
-            const fallback = employeeOptions.filter(
-              (item) => !q || optionLabel(item).toLowerCase().includes(q)
-            );
-            return { data: fallback, hasMore: false };
-          }}
-          value={selectedEmployee}
-          isOptionEqualToValue={(option: any, value: any) => option.id === value.id}
-          getOptionLabel={(option: any) => optionLabel(option)}
-          renderOption={(props: any, option: any) => {
-            const { key, ...optionProps } = props;
-            return (
-              <li key={key || option.id} {...optionProps}>
-                {optionLabel(option)}
-              </li>
-            );
-          }}
-          minChars={0}
-          onChange={(_, value: any) => {
-            setTarget(value?.id || '', optionLabel(value));
-          }}
-          debounceMs={400}
-          disabled={disabled}
-          size="small"
-        />
-      </DrawerField>
-    );
-  }
-
+  const { assignmentForm, setAssignmentForm, academicYearId } = ctx;
   return (
-    <DrawerField label="Group *" inputId={targetId}>
-      <Autocomplete
-        id={targetId}
-        key="group-target-autocomplete"
-        options={groupOptions}
-        getOptionLabel={optionLabel}
-        isOptionEqualToValue={(option, value) => option.id === value.id}
-        value={groupOptions.find((item) => item.id === assignmentForm.targetKey) || null}
-        onChange={(_, value) => setTarget(value?.id || '', optionLabel(value))}
-        disabled={disabled}
-        renderOption={(props, option) => {
-          const { key, ...optionProps } = props;
-          return (
-            <Box component="li" key={key || option.id} {...optionProps}>
-              <Stack spacing={0} sx={{ minWidth: 0 }}>
-                <Typography variant="body2">{optionLabel(option)}</Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {formatNumber(option.employeeCount ?? option.memberCount ?? 0)} members
-                </Typography>
-              </Stack>
-            </Box>
-          );
-        }}
-        renderInput={(params) => (
-          <TextField
-            {...params}
-            size="small"
-            placeholder="Select group..."
-            inputProps={{ ...params.inputProps, 'aria-labelledby': `${targetId}-label` }}
-          />
-        )}
-      />
-    </DrawerField>
+    <AssignmentLookup
+      kind={assignmentForm.targetType}
+      key={assignmentForm.targetType}
+      academicYearId={academicYearId}
+      disabled={disabled}
+      selectedId={assignmentForm.targetKey}
+      selectedName={assignmentForm.targetDisplayName}
+      onChange={(targetKey, targetDisplayName) =>
+        setAssignmentForm((current) => ({ ...current, targetKey, targetDisplayName }))
+      }
+    />
   );
 }

@@ -11,6 +11,8 @@ export interface CalendarViewItem {
   title: string;
   calendarItemType: number | string;
   isMeeting?: boolean;
+  isRecurring?: boolean;
+  recurrenceJson?: string | null;
   color?: string;
   typeName?: string;
   description?: string;
@@ -26,7 +28,10 @@ export interface CalendarViewItem {
 
 type CalendarPage = { items: CalendarViewItem[]; totalCount: number };
 
-export const calendarRowId = (item: CalendarViewItem) => `${item.calendarItemType}:${item.id}`;
+export const calendarRowId = (item: CalendarViewItem) => {
+  const key = `${item.calendarItemType}:${item.id}`;
+  return item.isMeeting && item.isRecurring ? `${key}:${toDateOnly(item.startDate)}` : key;
+};
 
 function normalizeCalendarDates(item: CalendarViewItem): CalendarViewItem {
   const holiday = item.calendarItemType === 1 || item.calendarItemType === 'Holiday';
@@ -51,7 +56,9 @@ function normalizeCalendarDates(item: CalendarViewItem): CalendarViewItem {
   };
 }
 
-export type CalendarFilters = {
+export type CalendarRange = { visibleStart: string; visibleEnd: string };
+
+export type CalendarFilters = Partial<CalendarRange> & {
   eventTypeIds?: string[];
   holidayTypeIds?: string[];
   status?: number;

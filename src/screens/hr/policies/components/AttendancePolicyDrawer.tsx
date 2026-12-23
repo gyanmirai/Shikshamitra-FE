@@ -1,5 +1,6 @@
 'use client';
 
+
 import type { EditablePolicyStatus } from 'src/redux/hr/hr-policy-api';
 
 import { useState } from 'react';
@@ -7,6 +8,7 @@ import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { Box, Chip, Alert, Stack, Button, MenuItem, TextField, Typography } from '@mui/material';
 
+import { PolicyCalendarPicker } from './PolicyCalendarPicker';
 import { AttendanceAdvancedRules } from './AttendanceAdvancedRules';
 import { defaultAttendanceForm, ATTENDANCE_ADVANCED_KEYS } from '../hr-policy-workspace.constants';
 import {
@@ -143,24 +145,13 @@ export function AttendancePolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
             <MenuItem value="active">Active</MenuItem>
           </DrawerSelectField>
           <Box sx={{ gridColumn: { sm: 'span 2' } }}>
-            <DrawerSelectField
-              label="Work Calendar *"
-              value={hasActiveCalendar ? attendanceCalendarId : ''}
-              disabled={calendarsLoading || Boolean(calendarsError) || activeCalendars.length === 0}
-              onChange={(event) =>
-                setAttendanceForm((current) => ({
-                  ...current,
-                  workCalendarPolicyId: event.target.value,
-                }))
+            <PolicyCalendarPicker
+              ctx={ctx}
+              value={attendanceCalendarId}
+              onChange={(workCalendarPolicyId) =>
+                setAttendanceForm((current) => ({ ...current, workCalendarPolicyId }))
               }
-            >
-              {calendarsLoading && <MenuItem disabled>Loading work calendars</MenuItem>}
-              {activeCalendars.map((item) => (
-                <MenuItem key={item.id} value={item.id}>
-                  {item.name}
-                </MenuItem>
-              ))}
-            </DrawerSelectField>
+            />
           </Box>
           <DrawerSwitchField
             compact

@@ -3,6 +3,7 @@
 import type { UseBooleanReturn } from 'src/hooks/use-boolean';
 
 import dayjs from 'dayjs';
+import { useRef, useLayoutEffect } from 'react';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
@@ -28,6 +29,7 @@ import {
 
 import RenderShift from './RenderShift';
 import { RenderRole } from './RenderRole';
+import { useEmployeePhoto } from '../use-employee-photo';
 import { IdentityNumberField } from './identity-number-field';
 import { SectionCard, CardActions } from './staff-information-card';
 import { profileCardActions, type SaveProfileCard } from './profile-card-actions';
@@ -65,8 +67,42 @@ const InformationAllFields = ({
   saveProfileCard,
   editData = null,
 }: StaffInformationProps) => {
-  const canUploadPhoto = !!isMainForm && !editData?.id && !formik.values.employeeId;
   const isBasicDetailsEditable = useBoolean(!!isMainForm);
+  const canUploadPhoto = isBasicDetailsEditable.value && !formik.isSubmitting;
+  const pendingPhoto = useRef<symbol | null>(null);
+  const { registerField, unregisterField } = formik;
+  const employeeId = editData?.id || formik.values.employeeId;
+  const savedPhoto = useEmployeePhoto(employeeId, formik.values.hasProfilePicture);
+  useLayoutEffect(() => {
+    registerField('photo', {
+      validate: () => (pendingPhoto.current ? 'Wait for the photo to finish loading.' : undefined),
+    });
+    return () => {
+      // Discard late file reads on cancel, staff change or leaving the form.
+      pendingPhoto.current = null;
+      unregisterField('photo');
+    };
+  }, [employeeId, isBasicDetailsEditable.value, registerField, unregisterField]);
+
+  const selectPhoto = async ([file]: File[]) => {
+    if (!file || !canUploadPhoto) return;
+    const read = Symbol('staff photo read');
+    pendingPhoto.current = read;
+    formik.setFieldTouched('photo', true, false);
+    let photo: string;
+    try {
+      photo = await fileToBase64(file);
+    } catch {
+      if (pendingPhoto.current === read) {
+        pendingPhoto.current = null;
+        formik.setFieldError('photo', 'Could not read the photo. Choose another file.');
+      }
+      return;
+    }
+    if (pendingPhoto.current !== read) return;
+    pendingPhoto.current = null;
+    await formik.setValues((current) => ({ ...current, photoFile: file, photo }), true);
+  };
   const isContactDetailsEditable = useBoolean(!!isMainForm);
   const isIdentificationEditable = useBoolean(!!isMainForm);
   const isProfessionalDetailsEditable = useBoolean(!!isMainForm);
@@ -85,6 +121,8 @@ const InformationAllFields = ({
       <SectionCard
         title="Basic Details"
         headerContent={actions(isBasicDetailsEditable, [
+          'photo',
+          'photoFile',
           'firstName',
           'middleName',
           'lastName',
@@ -100,18 +138,12 @@ const InformationAllFields = ({
       >
         <Grid size={{ xs: 12, md: 3, lg: 2.4 }} sx={{ display: 'flex', justifyContent: 'center' }}>
           <UploadAvatar
-            onDrop={async (acceptedFiles: File[]) => {
-              const file = acceptedFiles?.[0];
-              if (!file) return;
-              const base64 = await fileToBase64(file);
-              formik.setFieldValue('photoFile', file);
-              formik.setFieldTouched('photo', true, false);
-              await formik.setFieldValue('photo', base64, true);
-            }}
-            value={formik.values.photo}
+            onDrop={selectPhoto}
+            value={formik.values.photo || savedPhoto.url || ''}
             error={!!formik.errors.photo && (!!formik.touched.photo || formik.submitCount > 0)}
             helperText={
-              formik.touched.photo || formik.submitCount > 0 ? formik.errors.photo : undefined
+              ((formik.touched.photo || formik.submitCount > 0) && formik.errors.photo) ||
+              (!formik.values.photo && savedPhoto.failed ? 'Saved photo unavailable.' : undefined)
             }
             disabled={!canUploadPhoto}
             title={canUploadPhoto ? undefined : 'Profile photo'}

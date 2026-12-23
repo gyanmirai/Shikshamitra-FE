@@ -3,16 +3,58 @@ import type React from 'react';
 import { useState } from 'react';
 import { vi, it, expect, describe } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor } from '@testing-library/react';
 import { renderWithProviders } from 'src/test/test-utils';
+import { clearCachedAuthSession } from 'src/redux/session-cache';
+import { screen, waitFor, fireEvent } from '@testing-library/react';
 
+import { AssignmentLookup } from './AssignmentTargetPicker';
 import { AssignmentPolicyDrawer } from './AssignmentPolicyDrawer';
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('src/routes/hooks', () => ({ useRouter: () => ({ push }) }));
 
-vi.mock('src/redux/customQueryAndMutation', () => ({
-  default: () => [() => ({ unwrap: async () => ({ items: [] }) })],
+const lookups = vi.hoisted(() => ({
+  staff: vi.fn(({ page }: { page: number }) => ({
+    unwrap: async () => ({
+      items: [
+        {
+          id: page === 1 ? 'employee-2' : 'employee-3',
+          fullName: page === 1 ? 'Bina Teacher' : 'Celia Teacher',
+        },
+      ],
+      hasMore: page === 1,
+    }),
+  })),
+  groups: vi.fn(({ skipCount }: { skipCount: number }) => ({
+    unwrap: async () => ({
+      items: [
+        {
+          id: `group-${skipCount}`,
+          name: skipCount === 0 ? 'Teaching Staff' : 'Staff from page two',
+          employeeCount: 2,
+        },
+      ],
+      totalCount: 26,
+    }),
+  })),
+}));
+vi.mock('src/redux/hr/employeeApi', () => ({
+  useLazyGetEmployeeOptionsQuery: () => [lookups.staff],
+}));
+vi.mock('src/redux/calendar/GroupManagement/groupManagementApi', () => ({
+  groupManagementApi: { endpoints: { getGroups: { useLazyQuery: () => [lookups.groups] } } },
+}));
+vi.mock('src/redux/hr/hr-policy-api', () => ({
+  useLazyGetPayrollPoliciesQuery: () => [
+    () => ({ unwrap: async () => ({ items: [], totalCount: 0 }) }),
+  ],
+  useLazyGetAttendancePoliciesQuery: () => [
+    () => ({ unwrap: async () => ({ items: [], totalCount: 0 }) }),
+  ],
+  useLazyGetWorkCalendarPoliciesQuery: () => [vi.fn()],
+}));
+vi.mock('src/redux/hr/leaveApi', () => ({
+  useLazyGetLeavePoliciesQuery: () => [vi.fn()],
 }));
 
 vi.mock('@mui/material', async () => {
@@ -103,6 +145,33 @@ const assignmentContext = () => ({
 });
 
 describe('AssignmentPolicyDrawer precedence copy', () => {
+  it('pages sample staff, preserves the selected ID and leaves target-only filters off', async () => {
+    const onChange = vi.fn();
+    renderWithProviders(
+      <AssignmentLookup kind="sample" academicYearId="ay-2026" onChange={onChange} />
+    );
+    fireEvent.focus(screen.getByPlaceholderText('Select sample staff'));
+    fireEvent.scroll(await screen.findByRole('listbox'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Celia Teacher' }));
+    expect(lookups.staff).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 2, pageSize: 25, status: undefined })
+    );
+    expect(onChange).toHaveBeenCalledWith('employee-3', 'Celia Teacher');
+  });
+  it('discards results arriving after the session changes', async () => {
+    lookups.staff.mockReturnValueOnce({
+      unwrap: async () => {
+        clearCachedAuthSession();
+        return { items: [{ id: 'old', fullName: 'Previous school staff' }], hasMore: false };
+      },
+    });
+    renderWithProviders(
+      <AssignmentLookup kind="sample" academicYearId="year" onChange={vi.fn()} />
+    );
+    fireEvent.focus(screen.getByPlaceholderText('Select sample staff'));
+    await waitFor(() => expect(screen.queryByRole('progressbar')).not.toBeInTheDocument());
+    expect(screen.queryByText('Previous school staff')).not.toBeInTheDocument();
+  });
   it('shows the resolver precedence used by backend assignment resolution', () => {
     renderWithProviders(
       <AssignmentPolicyDrawer
@@ -122,18 +191,13 @@ describe('AssignmentPolicyDrawer precedence copy', () => {
               assignmentReason: '',
               isActive: true,
             },
-            employeeOptions: [{ id: 'employee-1', label: 'Asha Teacher' }],
-            employeeLookupSearch: 'Asha Teacher',
-            setEmployeeLookupSearch: vi.fn(),
-            employeeSearchLoading: false,
-            groupOptions: [],
           } as any
         }
       />
     );
 
     expect(screen.getByText('Precedence: Staff > Group > Default')).toBeInTheDocument();
-    expect(screen.getByRole('combobox')).toHaveValue('Asha Teacher');
+    expect(screen.getByPlaceholderText('Search staff...')).toHaveValue('Asha Teacher');
     expect(screen.queryByText(/Shift > Role > Department/)).not.toBeInTheDocument();
   });
 
@@ -156,8 +220,6 @@ describe('AssignmentPolicyDrawer precedence copy', () => {
               assignmentReason: 'Seeded assignment',
               isActive: true,
             },
-            employeeOptions: [],
-            groupOptions: [{ id: 'group-1', label: 'Teaching Staff' }],
           } as any
         }
       />
@@ -189,15 +251,6 @@ describe('AssignmentPolicyDrawer precedence copy', () => {
               assignmentReason: '',
               isActive: true,
             },
-            employeeOptions: [],
-            groupOptions: [
-              {
-                id: 'group-1',
-                name: 'Teaching Staff',
-                memberCount: 2,
-                employeeCount: 2,
-              },
-            ],
           } as any
         }
       />
@@ -208,6 +261,16 @@ describe('AssignmentPolicyDrawer precedence copy', () => {
     expect(await screen.findByText('Teaching Staff')).toBeInTheDocument();
     expect(screen.getByText('2 members')).toBeInTheDocument();
     expect(screen.queryByText('0 members')).not.toBeInTheDocument();
+    fireEvent.scroll(screen.getByRole('listbox'));
+    expect(await screen.findByText('Staff from page two')).toBeVisible();
+    expect(lookups.groups).toHaveBeenCalledWith(
+      expect.objectContaining({
+        academicYearId: 'ay-2026',
+        skipCount: 25,
+        maxResultCount: 25,
+        includeDetails: false,
+      })
+    );
   });
 
   it('clears a selected staff member and protects changed assignments during setup recovery', async () => {
@@ -228,7 +291,6 @@ describe('AssignmentPolicyDrawer precedence copy', () => {
         assignmentReason: '',
         isActive: true,
       });
-      const [employeeLookupSearch, setEmployeeLookupSearch] = useState('Asha Teacher');
 
       return (
         <>
@@ -254,14 +316,7 @@ describe('AssignmentPolicyDrawer precedence copy', () => {
                 defaultLeavePolicy: { id: 'leave-1', name: 'Default Leave' },
                 leaveSetupState: 'missing',
                 canOpenLeavePolicies: true,
-                employeeOptions: [
-                  { id: 'employee-1', name: 'Asha Teacher' },
-                  { id: 'employee-2', name: 'Bina Teacher' },
-                ],
-                employeeLookupSearch,
-                setEmployeeLookupSearch,
-                employeeSearchLoading: false,
-                groupOptions: [],
+
                 academicYearId: 'ay-2026',
                 activePolicyOperation: null,
                 isPolicyOperationActive: false,
@@ -284,7 +339,7 @@ describe('AssignmentPolicyDrawer precedence copy', () => {
 
     renderWithProviders(<Harness />);
 
-    const employeePicker = screen.getByRole('combobox');
+    const employeePicker = screen.getByPlaceholderText('Search staff...');
     await user.clear(employeePicker);
     await user.type(employeePicker, 'Bina');
 
