@@ -208,7 +208,6 @@ export default function DriverConductorTable({
         wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
         tableContainerProps={{ sx: { height: 1 } }}
         exportScope="loaded"
-        exportLabel="Export page"
       />
       {(linkedStaffId || profile) && (
         <CustomDialog

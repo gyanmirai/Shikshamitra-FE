@@ -156,7 +156,6 @@ export default function StopManagementTable({ onEdit }: StopManagementTableProps
         totalCount={stopPage?.totalCount ?? 0}
         maxServerRowsPerPage={100}
         exportScope="loaded"
-        exportLabel="Export page"
         columns={[
           {
             id: 'stopName',

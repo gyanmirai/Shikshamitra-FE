@@ -6,11 +6,12 @@ const source = fs.readFileSync(path.join(__dirname, 'ExaminationAiReportButton.t
 const screenSource = fs.readFileSync(path.join(__dirname, 'ExaminationReportList.tsx'), 'utf8');
 
 describe('ExaminationAiReportButton', () => {
-  it('mounts the shared workspace in Examination mode', () => {
+  it('retains the shared Examination workspace while its entry point is hidden', () => {
     expect(source).toContain('module="Examination"');
     expect(source).toContain('open={workspace.value}');
     expect(source).toContain('onClick={workspace.onTrue}');
-    expect(screenSource).toContain('<ExaminationAiReportButton />');
+    expect(screenSource).not.toMatch(/^[ \t]*<ExaminationAiReportButton\s*\/>/m);
+    expect(screenSource).toContain('{/* <ExaminationAiReportButton /> */}');
     expect(screenSource).toContain("job.module === 'Examination'");
   });
 });

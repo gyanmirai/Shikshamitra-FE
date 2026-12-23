@@ -15,12 +15,12 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { DetailField } from 'src/components/detail-view';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { FormSectionCard } from 'src/components/form-section-card';
+import { FormSectionCard, FormSectionHeader } from 'src/components/form-section-card';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useFormikErrorFocus } from 'src/hooks/use-formik-error-focus';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
-import { Box, Alert, Stack, Button, Divider, Skeleton, Typography } from '@mui/material';
+import { Box, Card, Alert, Stack, Button, Divider, Skeleton, Typography } from '@mui/material';
 import { transportPaths, transportPricingModelPermissions } from 'src/constants/transport-menu';
 import {
   useGetPricingModelQuery,
@@ -30,6 +30,7 @@ import {
 } from 'src/redux/transport/pricing-model-api';
 
 import { FarePreview, ScheduledPrices, SavedModelDetails } from './pricing-model-summary';
+import { useTransportSettingsBack } from '../use-transport-settings-back';
 import {
   PriceField,
   pricingIcons,
@@ -161,7 +162,87 @@ function PricingWorkspace({ yearId, yearName, config, canManage, reload }: Works
 
   return (
     <Stack component="form" spacing={1.5} onSubmit={form.handleSubmit} noValidate aria-busy={busy}>
-      {(editingSetup || locked || config.isLocked) && (
+      {editingSetup && (
+        <Card
+          component="section"
+          aria-label="Pricing Setup"
+          variant="outlined"
+          sx={{ minWidth: 0, borderRadius: 2, containerType: 'inline-size' }}
+        >
+          <Stack
+            component="section"
+            aria-label="Pricing model selection"
+            spacing={2}
+            sx={{ p: { xs: 1.5, sm: 2 } }}
+          >
+            <FormSectionHeader
+              title="Choose a Pricing Model"
+              icon={pricingIcons.details}
+              descriptionTooltip="The model determines how transport fares are calculated."
+              action={config.editId ? <Label color="warning">Unlocked</Label> : undefined}
+            />
+            <PricingModelChoices form={form} disabled={busy} />
+          </Stack>
+          <Divider />
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0, 1fr)',
+              gap: 2,
+              p: { xs: 1.5, sm: 2 },
+              '@container (min-width: 640px)': {
+                gridTemplateColumns: 'minmax(0, 1.6fr) minmax(0, 1fr)',
+              },
+            }}
+          >
+            <Stack component="section" aria-label="Model Details" spacing={2} sx={{ minWidth: 0 }}>
+              <FormSectionHeader
+                title="Model Details"
+                icon={pricingIcons.details}
+                descriptionTooltip="Review the fee period and the date this pricing takes effect."
+              />
+              <Box
+                sx={{
+                  display: 'grid',
+                  gap: 1.5,
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))',
+                }}
+              >
+                <FeePeriodField form={form} disabled={busy} />
+                <EffectiveDateField form={form} disabled={busy} {...dates} />
+              </Box>
+              {form.values.model !== 'StopBased' && <PriceField form={form} disabled={busy} />}
+            </Stack>
+            <Box
+              component="section"
+              aria-label="Fare Preview"
+              sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                minWidth: 0,
+                p: { xs: 1.5, sm: 2 },
+                border: 1,
+                borderColor: 'divider',
+                borderRadius: 1.5,
+                bgcolor: 'background.neutral',
+              }}
+            >
+              <FarePreview values={form.values} />
+            </Box>
+          </Box>
+          <Divider />
+          <Stack direction="row" justifyContent="flex-end" sx={{ p: { xs: 1.5, sm: 2 } }}>
+            <SubmitButton
+              size="small"
+              buttonText={lockLabel}
+              startIcon={<Iconify icon={pricingIcons.lock} />}
+              loading={busy}
+            />
+          </Stack>
+        </Card>
+      )}
+      {!editingSetup && (locked || config.isLocked) && (
         <>
           <FormSectionCard
             aria-label="Pricing Setup"
@@ -170,71 +251,55 @@ function PricingWorkspace({ yearId, yearName, config, canManage, reload }: Works
             descriptionTooltip="The pricing model and fee period apply to the selected academic year."
             sx={{ px: 1, py: 1 }}
             action={
-              editingSetup ? (
-                <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
-                  {config.editId && <Label color="warning">Unlocked</Label>}
-                  <SubmitButton
+              <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
+                <Label color={config.isLocked ? 'success' : 'warning'}>
+                  {config.isLocked ? 'Locked' : 'Unlocked'}
+                </Label>
+                {canSchedule && !scheduling && (
+                  <Button
+                    type="button"
                     size="small"
-                    buttonText={lockLabel}
-                    startIcon={<Iconify icon={pricingIcons.lock} />}
-                    loading={busy}
-                  />
-                </Stack>
-              ) : (
-                <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
-                  <Label color={config.isLocked ? 'success' : 'warning'}>
-                    {config.isLocked ? 'Locked' : 'Unlocked'}
-                  </Label>
-                  {canSchedule && !scheduling && (
-                    <Button
-                      type="button"
-                      size="small"
-                      variant="outlined"
-                      onClick={() => setScheduling(true)}
-                      startIcon={<Iconify icon={pricingIcons.schedule} />}
-                    >
-                      Schedule Price Change
-                    </Button>
-                  )}
-                  {config.canUnlock && latest?.id && !scheduling && (
-                    <Button
-                      type="button"
-                      size="small"
-                      variant="outlined"
-                      disabled={busy}
-                      onClick={async () => {
-                        if (!latest.id) return;
-                        if (config.unlockRequiresWarning) setUnlockVersionId(latest.id);
-                        else await requestUnlock(latest.id, false);
-                      }}
-                      startIcon={<Iconify icon={pricingIcons.unlock} />}
-                    >
-                      Unlock
-                    </Button>
-                  )}
-                </Stack>
-              )
+                    variant="outlined"
+                    onClick={() => setScheduling(true)}
+                    startIcon={<Iconify icon={pricingIcons.schedule} />}
+                  >
+                    Schedule Price Change
+                  </Button>
+                )}
+                {config.canUnlock && latest?.id && !scheduling && (
+                  <Button
+                    type="button"
+                    size="small"
+                    variant="outlined"
+                    disabled={busy}
+                    onClick={async () => {
+                      if (!latest.id) return;
+                      if (config.unlockRequiresWarning) setUnlockVersionId(latest.id);
+                      else await requestUnlock(latest.id, false);
+                    }}
+                    startIcon={<Iconify icon={pricingIcons.unlock} />}
+                  >
+                    Unlock
+                  </Button>
+                )}
+              </Stack>
             }
           />
-          {editingSetup || locked ? (
+          {locked ? (
             <Box sx={workspaceGrid}>
               <FormSectionCard
-                title={editingSetup ? 'Choose a Pricing Model' : 'Selected Pricing Model'}
-                aria-label={editingSetup ? 'Pricing model selection' : 'Selected Pricing Model'}
+                title="Selected Pricing Model"
+                aria-label="Selected Pricing Model"
                 descriptionTooltip="The model determines how transport fares are calculated."
                 icon={pricingIcons.details}
                 contentSpacing={1.5}
                 sx={{ p: 1.5 }}
               >
-                {!editingSetup && locked ? (
-                  <DetailField
-                    label="Model"
-                    value={modelLabel(locked.model)}
-                    labelAppearance="standard"
-                  />
-                ) : (
-                  <PricingModelChoices form={form} disabled={busy} />
-                )}
+                <DetailField
+                  label="Model"
+                  value={modelLabel(locked.model)}
+                  labelAppearance="standard"
+                />
               </FormSectionCard>
               <FormSectionCard
                 title="Model Details"
@@ -244,37 +309,21 @@ function PricingWorkspace({ yearId, yearName, config, canManage, reload }: Works
                 contentSpacing={1.5}
                 sx={{ p: 1.5 }}
               >
-                {!editingSetup && locked ? (
-                  <>
-                    <Box sx={fieldGrid}>
-                      <SavedModelDetails version={locked} />
-                    </Box>
-                    <Stack direction="row" spacing={1} alignItems="center">
-                      {config.current ? (
-                        <Label color="success">In Effect</Label>
-                      ) : (
-                        <>
-                          <Label color="info">Scheduled</Label>
-                          <Typography variant="body2" color="text.secondary">
-                            No price is in effect yet.
-                          </Typography>
-                        </>
-                      )}
-                    </Stack>
-                  </>
-                ) : (
-                  <>
-                    <Box sx={fieldGrid}>
-                      <FeePeriodField form={form} disabled={busy} />
-                      <EffectiveDateField form={form} disabled={busy} {...dates} />
-                    </Box>
-                    {form.values.model !== 'StopBased' && (
-                      <PriceField form={form} disabled={busy} />
-                    )}
-                    <Divider />
-                    <FarePreview values={form.values} />
-                  </>
-                )}
+                <Box sx={fieldGrid}>
+                  <SavedModelDetails version={locked} />
+                </Box>
+                <Stack direction="row" spacing={1} alignItems="center">
+                  {config.current ? (
+                    <Label color="success">In Effect</Label>
+                  ) : (
+                    <>
+                      <Label color="info">Scheduled</Label>
+                      <Typography variant="body2" color="text.secondary">
+                        No price is in effect yet.
+                      </Typography>
+                    </>
+                  )}
+                </Stack>
               </FormSectionCard>
             </Box>
           ) : (
@@ -310,9 +359,7 @@ function PricingWorkspace({ yearId, yearName, config, canManage, reload }: Works
               </Stack>
             </FormSectionCard>
           )}
-          {!editingSetup && scheduledPrices.length > 0 && (
-            <ScheduledPrices versions={scheduledPrices} />
-          )}
+          {scheduledPrices.length > 0 && <ScheduledPrices versions={scheduledPrices} />}
         </>
       )}
       {!config.isLocked && !locked && !canManage && (
@@ -377,6 +424,7 @@ function PricingWorkspace({ yearId, yearName, config, canManage, reload }: Works
 }
 
 export default function PricingModelScreen() {
+  const goBack = useTransportSettingsBack();
   const year = useSelector((state: RootState) => state.globalState.currentYear);
   const yearId = year?.id ?? '';
   const permissions = useSelector((state: RootState) => state.auth.permissions);
@@ -387,6 +435,8 @@ export default function PricingModelScreen() {
       <CustomBreadcrumbs
         heading={heading}
         layout="inline"
+        isBack
+        onBack={goBack}
         description="Set the transport fare model and fee period for the selected academic year."
         links={[
           { name: 'Transport', href: transportPaths.dashboard },

@@ -6,6 +6,7 @@ export const getVehicleDocumentInitialValues = (editData?: IVehicleDocument | nu
   documentName: editData?.name || editData?.documentName || '',
   documentSize: String(editData?.maxSizeMb ?? editData?.documentSize ?? 5),
   acceptedFormat: editData?.acceptedFormats ?? editData?.acceptedFormat ?? [],
+  isRequired: editData?.isRequired ?? editData?.required ?? false,
 });
 
 export type VehicleDocumentDraft = ReturnType<typeof getVehicleDocumentInitialValues>;
@@ -17,6 +18,6 @@ export const buildDocumentSettingsBody = (
   name: values.documentName.trim(),
   maxSizeMb: Number(values.documentSize),
   acceptedFormats: values.acceptedFormat,
-  isRequired: false,
+  isRequired: values.isRequired,
   isActive: record?.isActive ?? true,
 });

@@ -63,10 +63,10 @@ function openEditor(onSave = vi.fn().mockResolvedValue(undefined)) {
 }
 
 describe('vehicle document editor', () => {
-  it('saves a previously required document as optional and preserves its other settings', async () => {
+  it('loads and preserves the saved document requirement and other settings', async () => {
     const save = openEditor();
 
-    expect(screen.queryByRole('switch', { name: 'Required document' })).not.toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Required document' })).toBeChecked();
     expect(screen.queryByRole('switch', { name: 'Track expiry' })).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Missing document' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Update' }));
@@ -76,9 +76,18 @@ describe('vehicle document editor', () => {
         name: 'Insurance certificate',
         maxSizeMb: 5,
         acceptedFormats: [4],
-        isRequired: false,
+        isRequired: true,
         isActive: false,
       })
+    );
+  });
+
+  it('allows a required document to be changed to optional', async () => {
+    const save = openEditor();
+    fireEvent.click(screen.getByRole('switch', { name: 'Required document' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith(expect.objectContaining({ isRequired: false }))
     );
   });
 

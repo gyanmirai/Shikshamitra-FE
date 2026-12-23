@@ -61,6 +61,21 @@ beforeEach(() => {
 });
 
 describe('Zone/Area Configuration', () => {
+  it('keeps the sole Add Zone/Area action in the header when the table is empty', () => {
+    api.query.mockReturnValue({ currentData: [], refetch: api.refetch });
+    setup();
+    expect(screen.getByText('No zones or areas yet.')).toBeVisible();
+    const addButton = screen.getByRole('button', { name: 'Add Zone/Area' });
+    fireEvent.click(addButton);
+    expect(screen.getByRole('dialog', { name: 'Add Zone/Area' })).toBeVisible();
+  });
+
+  it('returns to transport settings with view-only permissions', () => {
+    setup([view]);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(router.push).toHaveBeenCalledExactlyOnceWith('/transport/settings');
+  });
+
   it('shows status and keeps write actions out of a view-only table', () => {
     setup([view]);
     expect(screen.getByText('Inactive')).toBeVisible();
@@ -83,6 +98,36 @@ describe('Zone/Area Configuration', () => {
         body: { name: 'North Zone', description: 'North of campus', isActive: false },
       })
     );
+  });
+
+  it('preserves punctuation, capitalization and non-English zone names', async () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit North Zone' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Zone/Area' });
+    const name = within(dialog).getByRole('textbox', { name: /zone\/area name/i });
+    const value = '北 Zone (West) & North-East';
+    fireEvent.change(name, { target: { value } });
+    expect(name).toHaveValue(value);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Update' }));
+    await waitFor(() =>
+      expect(api.update).toHaveBeenCalledWith(
+        expect.objectContaining({ body: expect.objectContaining({ name: value }) })
+      )
+    );
+  });
+
+  it('rejects a case or hyphen variant of an existing zone name', async () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: /add zone\/area/i }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add Zone/Area' });
+    const name = within(dialog).getByRole('textbox', { name: /zone\/area name/i });
+    fireEvent.change(name, { target: { value: 'NORTH-ZONE' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Submit' }));
+    expect(
+      await within(dialog).findByText('A zone or area with this name already exists.')
+    ).toBeVisible();
+    expect(name).toHaveValue('NORTH-ZONE');
+    expect(api.add).not.toHaveBeenCalled();
   });
 
   it('offers Retry for a failed load', () => {

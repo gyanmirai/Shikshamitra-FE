@@ -16,6 +16,12 @@ const api = vi.hoisted(() => ({
   schedule: vi.fn(),
 }));
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  useRouter: () => router,
+}));
 
 vi.mock('src/redux/transport/pricing-model-api', () => ({
   useGetPricingModelQuery: api.query,
@@ -71,6 +77,61 @@ describe('Pricing Model', () => {
       ratePerKm: null,
     },
   } satisfies PricingModelRead;
+
+  it('returns to transport settings when the pricing form is unchanged', () => {
+    renderPricing();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(router.push).toHaveBeenCalledExactlyOnceWith('/transport/settings');
+  });
+
+  it('asks before leaving an unsaved pricing change', async () => {
+    renderPricing();
+    const amount = screen.getByRole('textbox', { name: /fixed amount/i });
+    fireEvent.change(amount, { target: { value: '800' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(router.push).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(amount).toHaveValue('800');
+    expect(router.push).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    expect(router.push).toHaveBeenCalledExactlyOnceWith('/transport/settings');
+    expect(api.lock).not.toHaveBeenCalled();
+  });
+
+  it('groups model choices, details, fare preview and the final action into one setup form', () => {
+    renderPricing();
+    const setup = within(screen.getByRole('region', { name: 'Pricing Setup' }));
+    const choices = within(setup.getByRole('region', { name: 'Pricing model selection' }));
+    const details = within(setup.getByRole('region', { name: 'Model Details' }));
+    const preview = within(setup.getByRole('region', { name: 'Fare Preview' }));
+    expect(choices.getAllByRole('radio')).toHaveLength(3);
+    fireEvent.mouseDown(details.getByRole('combobox', { name: /fee period/i }));
+    fireEvent.click(screen.getByRole('option', { name: 'Monthly' }));
+    fireEvent.change(details.getByRole('textbox', { name: /fixed amount/i }), {
+      target: { value: '800' },
+    });
+    expect(preview.getByText('₹800')).toBeVisible();
+
+    fireEvent.click(choices.getByRole('radio', { name: 'Distance-Based' }));
+    fireEvent.change(details.getByRole('textbox', { name: /rate per km/i }), {
+      target: { value: '40' },
+    });
+    expect(preview.getByText('₹200')).toBeVisible();
+
+    fireEvent.click(choices.getByRole('radio', { name: 'Stop-Based' }));
+    expect(details.queryByRole('textbox', { name: /fixed amount|rate per km/i })).toBeNull();
+    expect(preview.getByText('Per stop')).toBeVisible();
+    fireEvent.click(choices.getByRole('radio', { name: 'School Fixed' }));
+    expect(details.getByRole('textbox', { name: /fixed amount/i })).toHaveValue('800');
+    const previewRegion = setup.getByRole('region', { name: 'Fare Preview' });
+    const submit = setup.getByRole('button', { name: 'Confirm & Lock' });
+    expect(
+      previewRegion.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(api.lock).not.toHaveBeenCalled();
+  });
 
   it('uses the server admin capability and confirms an in-use model before unlocking', async () => {
     api.query.mockReturnValue({
@@ -201,6 +262,39 @@ describe('Pricing Model', () => {
     );
     expect(toast.success).toHaveBeenCalledWith({ message: 'Pricing model locked.' });
   });
+
+  it.each([
+    ['School Fixed', /fixed amount/i, 'Enter an amount greater than zero.'],
+    ['Distance-Based', /rate per km/i, 'Enter a rate greater than zero.'],
+  ] as const)(
+    'preserves invalid %s input and blocks the lock until corrected',
+    async (model, label, zeroError) => {
+      renderPricing();
+      fireEvent.click(screen.getByRole('radio', { name: model }));
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: /fee period/i }));
+      fireEvent.click(screen.getByRole('option', { name: 'Monthly' }));
+      const field = screen.getByRole('textbox', { name: label });
+      for (const [value, message] of [
+        ['-1', /Enter a valid amount/],
+        ['1e2', /Enter a valid amount/],
+        ['₹500', /Enter a valid amount/],
+        ['0', zeroError],
+        ['10000000', /or less\./],
+      ] as const) {
+        fireEvent.change(field, { target: { value } });
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm & Lock' }));
+        expect(await screen.findByText(message)).toBeInTheDocument();
+        expect(field).toHaveValue(value);
+        expect(
+          screen.queryByRole('dialog', { name: 'Lock Pricing Model' })
+        ).not.toBeInTheDocument();
+      }
+      fireEvent.change(field, { target: { value: '0.01' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm & Lock' }));
+      expect(await screen.findByRole('dialog', { name: 'Lock Pricing Model' })).toBeVisible();
+      expect(api.lock).not.toHaveBeenCalled();
+    }
+  );
 
   it('preserves the model and period when the first price is scheduled, and revises only the amount', async () => {
     const scheduled = {

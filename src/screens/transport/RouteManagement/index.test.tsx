@@ -63,9 +63,19 @@ vi.mock('./route-setup-screen', () => ({
 
 beforeEach(() => {
   navigation.query = '';
+  navigation.push.mockClear();
   navigation.replace.mockClear();
   permission.names = ['ShikshaMitra.Module.Transport.RouteManagement'];
   getRouteById.mockReset().mockReturnValue({});
+});
+
+it('opens route setup from the header Create route button', () => {
+  permission.names.push('Transport.RouteManagement.Add');
+  render(<RouteManagement />);
+  fireEvent.click(screen.getByRole('button', { name: 'Create route' }));
+  expect(navigation.push).toHaveBeenCalledWith('/transport/routeManagement?setup=new', {
+    scroll: false,
+  });
 });
 
 it('keeps the table in place during setup and returns to its criteria after publication', () => {

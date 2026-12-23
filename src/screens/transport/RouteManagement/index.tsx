@@ -147,7 +147,6 @@ function RoutesScreen() {
           academicYearId={academicYearId}
           canEdit={canEdit}
           canEditLegacy={canEditLegacy}
-          onCreate={() => router.push(routeSetupHref('new', query), { scroll: false })}
         />
       ) : (
         <Card role="status" sx={{ mt: 1, p: { xs: 2, sm: 3 } }}>

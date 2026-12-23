@@ -14,8 +14,16 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
 }));
 
 vi.mock('src/components/customizabaleTable', () => ({
-  default: ({ data, isLoading, onServerFilter, filters }: ICustomizableTableProps) => (
-    <div data-testid="stop-table" data-loading={String(isLoading)}>
+  default: ({
+    data,
+    isLoading,
+    onServerFilter,
+    filters,
+    exportLabel = 'Export',
+    exportScope,
+  }: ICustomizableTableProps) => (
+    <div data-testid="stop-table" data-loading={String(isLoading)} data-export-scope={exportScope}>
+      <button type="button">{exportLabel}</button>
       {(data ?? []).map((row) => (
         <div key={row.id} data-testid="stop-row">
           {row.stopName}
@@ -85,6 +93,8 @@ describe('StopManagementTable', () => {
     renderWithTransportYear(<StopManagementTable onEdit={vi.fn()} />);
 
     expect(screen.getByTestId('stop-table')).toHaveAttribute('data-loading', 'false');
+    expect(screen.getByTestId('stop-table')).toHaveAttribute('data-export-scope', 'loaded');
+    expect(screen.getByRole('button', { name: 'Export' })).toBeVisible();
     expect(screen.getByText('Central Stop')).toBeInTheDocument();
     expect(screen.getAllByTestId('stop-row')).toHaveLength(1);
   });

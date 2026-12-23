@@ -41,13 +41,25 @@ vi.mock('src/components/customizabaleTable', () => ({
     isLoading,
     isRefreshing,
     errorContent,
+    emptyAction,
+    noDataText,
+    exportLabel = 'Export',
+    exportScope,
   }: ICustomizableTableProps) => (
     <div
       data-testid="routes-state"
       data-loading={String(Boolean(isLoading))}
       data-refreshing={String(Boolean(isRefreshing))}
       data-count={data.length}
+      data-export-scope={exportScope}
     >
+      <button type="button">{exportLabel}</button>
+      {!data.length && !isLoading && !errorContent && (
+        <div>
+          {noDataText}
+          {emptyAction}
+        </div>
+      )}
       <button
         type="button"
         onClick={() =>
@@ -76,11 +88,20 @@ vi.mock('src/components/customizabaleTable', () => ({
   ),
 }));
 
+it('uses the standard Export label and leaves the empty routes message without a second create action', () => {
+  listQuery.value = '';
+  getRouteList.mockReturnValue({ currentData: { data: [], totalCount: 0 } });
+  renderWithTransportYear(<RouteTable academicYearId="year-1" canEdit canEditLegacy />);
+
+  expect(screen.getByText('No routes have been created.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Export' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Create route' })).not.toBeInTheDocument();
+  expect(screen.getByTestId('routes-state')).toHaveAttribute('data-export-scope', 'loaded');
+});
+
 it('maps Active to legacy active records and resets the page on a new status filter', () => {
   listQuery.value = 'search=school&page=2&status=Active';
-  renderWithTransportYear(
-    <RouteTable academicYearId="year-1" canEdit canEditLegacy onCreate={vi.fn()} />
-  );
+  renderWithTransportYear(<RouteTable academicYearId="year-1" canEdit canEditLegacy />);
 
   expect(getRouteList).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -101,7 +122,7 @@ it('keeps the loading, refresh, and retry states distinct', () => {
   listQuery.value = '';
   getRouteList.mockReturnValue({ isFetching: true });
   const screenView = renderWithTransportYear(
-    <RouteTable academicYearId="year-1" canEdit canEditLegacy onCreate={vi.fn()} />
+    <RouteTable academicYearId="year-1" canEdit canEditLegacy />
   );
   const state = screen.getByTestId('routes-state');
   expect(state).toHaveAttribute('data-loading', 'true');
@@ -111,17 +132,13 @@ it('keeps the loading, refresh, and retry states distinct', () => {
     currentData: { data: [{ id: 'route-1' }], totalCount: 1 },
     isFetching: true,
   });
-  screenView.rerender(
-    <RouteTable academicYearId="year-1" canEdit canEditLegacy onCreate={vi.fn()} />
-  );
+  screenView.rerender(<RouteTable academicYearId="year-1" canEdit canEditLegacy />);
   expect(state).toHaveAttribute('data-loading', 'false');
   expect(state).toHaveAttribute('data-refreshing', 'true');
   expect(state).toHaveAttribute('data-count', '1');
 
   getRouteList.mockReturnValue({ error: { status: 500 }, refetch });
-  screenView.rerender(
-    <RouteTable academicYearId="year-1" canEdit canEditLegacy onCreate={vi.fn()} />
-  );
+  screenView.rerender(<RouteTable academicYearId="year-1" canEdit canEditLegacy />);
   fireEvent.click(screen.getByRole('button', { name: 'Retry loading routes' }));
   expect(refetch).toHaveBeenCalledOnce();
 });
@@ -139,7 +156,7 @@ it('opens the summary from the row and sends each permitted edit to the setup dr
     },
   });
   const routeTable = renderWithTransportYear(
-    <RouteTable academicYearId="year-1" canEdit canEditLegacy onCreate={vi.fn()} />
+    <RouteTable academicYearId="year-1" canEdit canEditLegacy />
   );
 
   fireEvent.click(screen.getByRole('button', { name: 'View North' }));
@@ -157,9 +174,7 @@ it('opens the summary from the row and sends each permitted edit to the setup dr
     '/transport/routeManagement?search=school&page=2&size=25&setup=draft-1'
   );
 
-  routeTable.rerender(
-    <RouteTable academicYearId="year-1" canEdit={false} canEditLegacy onCreate={vi.fn()} />
-  );
+  routeTable.rerender(<RouteTable academicYearId="year-1" canEdit={false} canEditLegacy />);
   expect(screen.queryByRole('link', { name: 'Edit North' })).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Edit West' })).toHaveAttribute(
     'href',

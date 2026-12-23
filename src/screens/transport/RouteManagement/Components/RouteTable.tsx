@@ -33,12 +33,10 @@ export default function RouteTable({
   academicYearId,
   canEdit,
   canEditLegacy,
-  onCreate,
 }: {
   academicYearId: string;
   canEdit: boolean;
   canEditLegacy: boolean;
-  onCreate: () => void;
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -235,17 +233,9 @@ export default function RouteTable({
         onClearCriteria={() => updateQuery({ status: '', search: '', page: '' })}
         searchFieldProps={{ placeholder: 'Search routes' }}
         noDataText="No routes have been created."
-        emptyAction={
-          canEdit && (
-            <Button size="small" onClick={onCreate}>
-              Create route
-            </Button>
-          )
-        }
         wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
         tableContainerProps={{ sx: { height: 1 } }}
         exportScope="loaded"
-        exportLabel="Export page"
       />
       {statusRoute && (
         <CustomDialog

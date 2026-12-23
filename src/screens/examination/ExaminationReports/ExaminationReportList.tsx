@@ -24,7 +24,7 @@ import {
 import { useAcademicReportDownload } from 'src/screens/academic/components/reports/useAcademicReportDownload';
 
 import ExaminationReports from '.';
-import { ExaminationAiReportButton } from './ExaminationAiReportButton';
+// import { ExaminationAiReportButton } from './ExaminationAiReportButton';
 import ExaminationReportPreviewDrawer from './ExaminationReportPreviewDrawer';
 
 const STATUS_COLOR: Record<string, 'default' | 'primary' | 'success' | 'error' | 'warning'> = {
@@ -101,7 +101,8 @@ const ExaminationReportsList = () => {
           action={
             canAdd ? (
               <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }}>
-                <ExaminationAiReportButton />
+                {/* Temporarily hidden until AI report generation is needed again. */}
+                {/* <ExaminationAiReportButton /> */}
                 <Button
                   size="small"
                   variant="contained"

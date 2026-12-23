@@ -16,8 +16,18 @@ vi.mock('src/components/label', () => ({
 }));
 
 vi.mock('src/components/customizabaleTable', () => ({
-  default: ({ columns, data, getRowAction, onServerPagination }: ICustomizableTableProps) => (
-    <table>
+  default: ({
+    columns,
+    data,
+    getRowAction,
+    onServerPagination,
+    exportLabel = 'Export',
+    exportScope,
+  }: ICustomizableTableProps) => (
+    <table data-export-scope={exportScope}>
+      <caption>
+        <button type="button">{exportLabel}</button>
+      </caption>
       <tbody>
         {data.map((row, index) => {
           const action = getRowAction?.(row, index);
@@ -112,6 +122,8 @@ describe('Transport Staff table', () => {
     const handlers = props();
     render(<DriverConductorTable {...handlers} />);
     expect(screen.getByText('STF-001')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export' })).toBeVisible();
+    expect(screen.getByRole('table')).toHaveAttribute('data-export-scope', 'loaded');
     expect(screen.queryByRole('button', { name: 'View Ravi Driver' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Ravi Driver' }));
