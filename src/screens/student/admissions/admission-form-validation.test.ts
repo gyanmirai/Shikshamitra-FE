@@ -1,6 +1,7 @@
 import type { AdmissionForm } from 'src/redux/student/admissions/admission-forms-api';
 
 import { it, expect, describe } from 'vitest';
+import dayjs from 'dayjs';
 
 import {
   buildDynamicAdmissionYupSchema,
@@ -69,6 +70,43 @@ it('does not require an inaccessible identity answer on a hidden form step', () 
   expect(
     getAdmissionSubmissionValidationErrors(definition, { DOB: '', SHOW_DETAILS: 'yes' })
   ).toHaveProperty('DOB');
+});
+
+it('rejects future student birth dates while allowing today and other future dates', () => {
+  const definition = {
+    sections: [
+      {
+        fields: [
+          {
+            code: 'DOB',
+            label: 'Student date of birth',
+            fieldType: 5,
+            bindingKey: 'Applicant.DateOfBirth',
+            required: false,
+          },
+          { code: 'VISIT_DATE', label: 'Visit date', fieldType: 5, required: false },
+          {
+            code: 'PAST_DATE',
+            label: 'Past date',
+            fieldType: 5,
+            required: false,
+            validationJson: '{"disableFuture":true}',
+          },
+        ],
+      },
+    ],
+  };
+  const today = dayjs().format('YYYY-MM-DD');
+  const tomorrow = dayjs().add(1, 'day').format('YYYY-MM-DD');
+  expect(getDynamicAdmissionValidationErrors(definition, { DOB: tomorrow, VISIT_DATE: tomorrow }))
+    .toEqual({ DOB: 'Student date of birth cannot be in the future.' });
+  expect(getDynamicAdmissionValidationErrors(definition, { DOB: today, VISIT_DATE: tomorrow }))
+    .toEqual({});
+  expect(getDynamicAdmissionValidationErrors(definition, { DOB: '', VISIT_DATE: tomorrow }))
+    .toEqual({});
+  expect(getDynamicAdmissionValidationErrors(definition, { PAST_DATE: tomorrow }))
+    .toEqual({ PAST_DATE: 'Past date cannot be in the future.' });
+  expect(getDynamicAdmissionValidationErrors(definition, { PAST_DATE: today })).toEqual({});
 });
 
 it.each([false, true])(

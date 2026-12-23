@@ -255,7 +255,7 @@ function AssignmentStudentFields({
           const singleServiceMonth =
             head.isOneTime || (quotedHead?.usesSingleServiceMonth ?? head.usesSingleServiceMonth);
           const amountIssue =
-            showErrors || touched.includes(feeHeadId) ? amountError(amount) : undefined;
+            showErrors || touched.includes(feeHeadId) ? amountError(amount, canEditAmount) : undefined;
           const variable = variableFor(feeHeadId);
           const monthly = isMonthlyRate(head);
           const fixedAmountSuffix = monthly ? ' / month' : head.isOneTime ? ' once' : ' / year';

@@ -2420,6 +2420,8 @@
           "steps": [
             "Select Form. In Form details, choose Inquiry or Registration in Form Type and enter the form details and applicant languages.",
             "In Build form, organize questions into sections and steps. Select a section before adding questions from the field library. Use the section menu to move eligible sections between steps.",
+            "Use Undo beside Section to reverse the latest form builder edit, or Redo to restore it. Only one edit is available at a time, and a new edit clears Redo.",
+            "To remove all eligible questions from a Student fields category in an Inquiry or Registration draft, select the trash icon next to the category and confirm Remove all. Protected core fields and inherited questions stay in the form. Refill or delete any empty sections before publishing.",
             "Set labels, required questions, choices, translations and visibility for editable questions. Check the school’s configured layout and review the protected student and parent questions.",
             "Open Review & save for an Inquiry or Review for a Registration. Switch Form language to verify translated labels and use the publishing checks to find questions that need attention.",
             "Choose Draft to keep the form editable. For Registration, also review Print layout before publishing."
@@ -3226,7 +3228,7 @@
           "steps": [
             "Open the inquiry link and choose the Board, Medium and Class. Select the offering if prompted.",
             "Fill in the school’s questions and agree to be contacted.",
-            "Choose Send inquiry and wait for confirmation."
+            "Choose Submit and wait for confirmation."
           ],
           "result": "The school receives the inquiry for staff follow-up.",
           "help": "If the address has expired or the class is unavailable, contact the school for the current intake options.",
@@ -3260,7 +3262,7 @@
                 "label": "I agree that the school may contact me about this admission inquiry.",
                 "purpose": "Gives the school consent to follow up.",
                 "requirement": "Required to send",
-                "details": "Select the checkbox before choosing Send inquiry."
+                "details": "Select the checkbox before choosing Submit."
               }
             ]
           }

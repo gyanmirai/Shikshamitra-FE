@@ -1115,7 +1115,11 @@ export function ApplicationRuntimeFormCore({
               sx={scrollFormBody ? { flex: '1 1 auto', minHeight: 0 } : { display: 'contents' }}
             >
               {supportedLanguages.length > 1 && (
-                <Stack direction="row" justifyContent="flex-end" sx={{ mb: 2 }}>
+                <Stack
+                  direction="row"
+                  justifyContent="flex-end"
+                  sx={{ pt: scrollFormBody ? 1.5 : 0, mb: 2 }}
+                >
                   <CustomSelect
                     size="small"
                     label="Form Language"

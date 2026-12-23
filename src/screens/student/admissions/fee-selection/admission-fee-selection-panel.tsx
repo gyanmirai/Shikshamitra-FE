@@ -28,6 +28,7 @@ import {
 } from 'src/redux/student/admissions/admission-fee-selection-api';
 
 import { AdmissionDialogTitle } from '../admission-dialog-title';
+import { restoreAdmissionAssignmentDraft } from './admission-assignment-editor';
 import { useAdmissionPaymentDraft } from './admission-payment-drafts';
 import { AdmissionFeeHeads } from './admission-fee-selection-summary';
 import { ADMISSION_DATE_TIME_FORMAT } from '../admission-date-formats';
@@ -260,7 +261,7 @@ export default function AdmissionFeeSelectionPanel({
       ? confirmedDraft
       : confirmedAssignment && confirmedAssignment.savedAt === selection?.savedAt
         ? { ...confirmedAssignment, applicationId, date: {} }
-        : undefined;
+        : restoreAdmissionAssignmentDraft(applicationId, selection);
   const showVariableAmounts = () => {
     setExpandedStructure(structureKey);
     if (scrollElement.current) scrollElement.current.scrollTop = 0;

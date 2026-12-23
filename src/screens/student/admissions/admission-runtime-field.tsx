@@ -23,6 +23,7 @@ import { ADMISSION_DATE_FORMAT } from './admission-date-formats';
 import { isAdmissionEmailField } from './admission-email-values';
 import { isOptionalStudentNamePart } from './admission-student-name';
 import { AdmissionBoardClassField } from './admission-board-class-field';
+import { canonicalInquiryBinding } from './admission-inquiry-field-bindings';
 import { parseFieldConfiguration } from './form-dialog/form-field-presets';
 import { AdmissionProfilePhotoField } from './admission-profile-photo-field';
 import { hasLegacyAdmissionBuilderHint } from './form-dialog/builder-field-hints';
@@ -249,6 +250,10 @@ function renderDate({ field, value, disabled, error, onChange, onBlur }: Rendere
         format={ADMISSION_DATE_FORMAT}
         value={parsedDate?.isValid() ? parsedDate : null}
         disabled={disabled}
+        disableFuture={
+          canonicalInquiryBinding(field) === 'Applicant.DateOfBirth' ||
+          parseFieldConfiguration(field.validationJson).disableFuture === true
+        }
         onChange={(nextValue) => onChange(datePickerToDateTimeOffset(nextValue) ?? '')}
         slotProps={{
           textField: {

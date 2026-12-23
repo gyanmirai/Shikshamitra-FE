@@ -1,9 +1,12 @@
 import { useState } from 'react';
+import dayjs from 'dayjs';
 import { it, vi, expect } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { defaultSettings } from 'src/components/settings/config-settings';
 
 import AdmissionRuntimeField from './admission-runtime-field';
@@ -12,6 +15,34 @@ const siblingQuery = vi.hoisted(() => vi.fn());
 vi.mock('src/redux/student/admissions/admission-forms-api', () => ({
   useLazyGetAdmissionFormOptionsQuery: () => [siblingQuery],
 }));
+
+it.each([
+  { bindingKey: 'Applicant.DateOfBirth' },
+  { validationJson: '{"disableFuture":true}' },
+])('disables future years for a restricted date field (%j)', async (configuration) => {
+  const year = dayjs().year();
+  render(
+    <LocalizationProvider dateAdapter={AdapterDayjs}>
+      <AdmissionRuntimeField
+        field={{
+          code: 'DOB',
+          label: 'Student date of birth',
+          ...configuration,
+          fieldType: 5,
+          required: false,
+          readOnly: false,
+        }}
+        value=""
+        disabled={false}
+        onChange={vi.fn()}
+      />
+    </LocalizationProvider>
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Choose date' }));
+  await userEvent.click(screen.getByRole('button', { name: /switch to year view/ }));
+  expect(screen.getByRole('radio', { name: String(year - 1) })).toBeEnabled();
+  expect(screen.getByRole('radio', { name: String(year + 1) })).toBeDisabled();
+});
 
 it('uses configured translated Other gender choices and emits the canonical answer', async () => {
   const onChange = vi.fn();

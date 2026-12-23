@@ -324,10 +324,17 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     mountAdmin();
     await ready();
 
+    expect(screen.getByRole('combobox', { name: 'Medium' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('combobox', { name: 'Class' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAttribute('aria-disabled', 'true');
     await select('Board', 'CBSE');
     expect(screen.getByRole('combobox', { name: 'Board' })).toHaveTextContent('CBSE');
+    expect(screen.getByRole('combobox', { name: 'Medium' })).not.toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('combobox', { name: 'Class' })).toHaveAttribute('aria-disabled', 'true');
     await select('Medium', 'English');
     expect(screen.getByRole('combobox', { name: 'Medium' })).toHaveTextContent('English');
+    expect(screen.getByRole('combobox', { name: 'Class' })).not.toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAttribute('aria-disabled', 'true');
     await select('Class', 'Class 5');
     expect(screen.getByRole('combobox', { name: 'Class' })).toHaveTextContent('Class 5');
     await select('Division', 'A');
@@ -385,6 +392,8 @@ describe('Admin Student dashboard with real shared components and scoped RTK rea
     await select('Medium', 'All mediums');
     expect(new URLSearchParams(adminNavigation.query).has('class')).toBe(false);
     expect(new URLSearchParams(adminNavigation.query).has('division')).toBe(false);
+    expect(screen.getByRole('combobox', { name: 'Class' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('combobox', { name: 'Division' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('clears scope through Reset filters and preserves unrelated URL context', async () => {

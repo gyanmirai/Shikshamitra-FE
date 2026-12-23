@@ -176,8 +176,12 @@ export default function CertificateStudentRoster({
     {
       id: 'name',
       label: 'Student',
+      align: 'left',
       minWidth: 180,
+      width: 180,
       rowHeader: true,
+      sticky: true,
+      stickyPosition: 'left',
       filterType: 'string',
       isFilter: true,
       isSort: true,
@@ -194,6 +198,7 @@ export default function CertificateStudentRoster({
     {
       id: 'grNumber',
       label: 'GR number',
+      align: 'left',
       minWidth: 115,
       filterType: 'string',
       isFilter: true,
@@ -204,6 +209,7 @@ export default function CertificateStudentRoster({
     {
       id: 'classDivision',
       label: 'Class / Division',
+      align: 'left',
       minWidth: 150,
       filterType: 'string',
       isFilter: true,
@@ -213,6 +219,7 @@ export default function CertificateStudentRoster({
     {
       id: 'rollNo',
       label: 'Roll number',
+      align: 'left',
       filterType: 'number',
       isFilter: true,
       isSort: false,
@@ -226,6 +233,7 @@ export default function CertificateStudentRoster({
       isFilter: false,
       sticky: true,
       stickyPosition: 'right',
+      stickyOnMobile: false,
       width: 112,
       minWidth: 112,
       cellSx: { px: { xs: 1, sm: 2 } },
@@ -241,7 +249,7 @@ export default function CertificateStudentRoster({
             collapseOnOverflow={false}
             placement="right-top"
             sx={{
-              justifyContent: 'flex-start',
+              justifyContent: 'flex-end',
               gap: { xs: 0.5, sm: 1 },
               '& .MuiIconButton-root': {
                 width: { xs: 44, sm: 30 },
@@ -369,11 +377,13 @@ export default function CertificateStudentRoster({
                     ? 'certificate-roster-options-failed'
                     : 'certificate-roster-read-failed'
                 }
-                presentation="toast"
+                presentation="persistent"
                 severity="error"
-                toastAction={
+                role="alert"
+                action={
                   <Button
                     size="small"
+                    variant="outlined"
                     color="inherit"
                     onClick={() => (options.isError ? options.refetch() : query.refetch())}
                   >

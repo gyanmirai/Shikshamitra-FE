@@ -54,6 +54,39 @@ function savedForm(): CreateUpdateAdmissionForm {
   return JSON.parse(screen.getByTestId('form-json').textContent ?? '{}');
 }
 
+it.each([0, 1] as const)('supports single-step undo and redo for form purpose %s', async (purpose) => {
+  const user = userEvent.setup({ delay: null });
+  renderBuilder(getBlankAdmissionFormInitialValues(purpose));
+  const undo = screen.getByRole('button', { name: 'Undo' });
+  const redo = screen.getByRole('button', { name: 'Redo' });
+  const addSection = screen.getByRole('button', { name: 'Add Section' });
+  const original = savedForm();
+
+  expect(undo).toBeDisabled();
+  expect(redo).toBeDisabled();
+  await user.click(addSection);
+  const firstEdit = savedForm();
+  expect(firstEdit.sections).toHaveLength(original.sections.length + 1);
+  await user.click(addSection);
+  const secondEdit = savedForm();
+  expect(secondEdit.sections).toHaveLength(original.sections.length + 2);
+
+  await user.click(undo);
+  expect(savedForm()).toEqual(firstEdit);
+  expect(undo).toBeDisabled();
+  expect(redo).toBeEnabled();
+  await user.click(redo);
+  expect(savedForm()).toEqual(secondEdit);
+  expect(redo).toBeDisabled();
+
+  await user.click(undo);
+  await user.click(addSection);
+  expect(redo).toBeDisabled();
+  expect(undo).toBeEnabled();
+  await user.click(undo);
+  expect(savedForm()).toEqual(firstEdit);
+}, 30000);
+
 it('moves an entire section into another step and keeps it selected', async () => {
   const user = userEvent.setup({ delay: null });
   const form = { ...getBlankAdmissionFormInitialValues(1), layoutType: 1 as const };

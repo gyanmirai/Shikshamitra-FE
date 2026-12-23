@@ -58,24 +58,23 @@ export function useTenantForm(tenant: HostTenant | undefined, onClose: () => voi
         if (!latest && problem.errorCode?.startsWith('Volo.Abp.Identity:Password')) {
           await formik.setFieldTouched('adminPassword', true, false);
           formik.setFieldError('adminPassword', problem.detail);
-        } else setError(tenantError(failure));
+        } else if ((failure as { status?: number })?.status === 409) {
+          setError(tenantError(failure));
+        } else {
+          shikshaMitraToast.error({ message: tenantError(failure) });
+        }
       }
     },
   });
   const reloadLatest = async () => {
     if (!tenant) return;
-    if (
-      formik.dirty &&
-      !window.confirm('Discard your changes and reload the latest tenant details?')
-    )
-      return;
     try {
       const result = await reload(tenant.id).unwrap();
       setLatest(result);
       formik.resetForm({ values: tenantFormValues(result) });
       setError('');
     } catch (failure) {
-      setError(tenantError(failure));
+      shikshaMitraToast.error({ message: tenantError(failure) });
     }
   };
   return {

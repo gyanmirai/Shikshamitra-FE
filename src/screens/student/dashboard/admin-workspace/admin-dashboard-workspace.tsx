@@ -180,6 +180,7 @@ export default function AdminDashboardWorkspace({
               }
               isLoading={false}
               disabled={!options || filterQuery.isError}
+              requireParentSelection
               requireClassForDivision
               divisionHelpInTooltip
               onChange={update}

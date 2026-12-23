@@ -11,9 +11,9 @@ import { FormSectionCard } from 'src/components/form-section-card';
 import { useGetAdmissionFormSystemFieldsQuery } from 'src/redux/student/admissions/admission-forms-api';
 
 import { parseFieldConfiguration } from './form-field-presets';
-import { isLockedInquiryField } from './inquiry-default-fields';
+import { isLockedInquiryField, synchronizeAdmissionFieldLabel } from './inquiry-default-fields';
 import { FieldChoiceSettings } from './components/field-choice-settings';
-import { FIELD_TYPES, getConfigurableFieldTypes } from './form-dialog-model';
+import { FIELD_TYPES, getFieldTypeLabel, getConfigurableFieldTypes } from './form-dialog-model';
 import { FieldTranslationSettings } from './components/field-translation-settings';
 import { academicOptionsJson, isInstituteAcademicSource } from '../admission-academic-options';
 import {
@@ -69,7 +69,15 @@ export function FormFieldCoreFields({
       return;
     }
     onLabelDraftChange?.();
-    setText('label', label);
+    formik.setFieldValue(
+      path,
+      synchronizeAdmissionFieldLabel(
+        field,
+        label,
+        formik.values.supportedLanguages,
+        hasEnglish
+      )
+    );
   };
   const setText = (key: 'label' | 'placeholder' | 'helpText', text: string) => {
     const value = key === 'helpText' ? text || undefined : text;
@@ -83,7 +91,7 @@ export function FormFieldCoreFields({
     return formik.setFieldValue(`${path}.${key}`, value);
   };
   return (
-    <Stack spacing={1.5}>
+    <Stack spacing={2}>
       <FormSectionCard
         title="Basic Settings"
         icon={GlobalIcons.academicFieldSettings}
@@ -100,7 +108,7 @@ export function FormFieldCoreFields({
               fullWidth
               required
               size="small"
-              label="Field Label"
+              label="Field label"
               value={labelValue}
               name={`${path}.label`}
               onBlur={formik.handleBlur}
@@ -111,10 +119,10 @@ export function FormFieldCoreFields({
           </ShakingTextField>
           <CustomSelect
             size="small"
-            label="Field Type"
+            label="Field type"
             value={field.fieldType}
             options={getConfigurableFieldTypes(field.fieldType).map(([label, value]) => ({
-              label,
+              label: value === 0 && value === field.fieldType ? getFieldTypeLabel(field) : label,
               value,
             }))}
             disabled={
@@ -212,7 +220,7 @@ export function FormFieldCoreFields({
               label={
                 <Stack>
                   <Typography variant="body2" fontWeight={600}>
-                    Required Field
+                    Required field
                   </Typography>
                 </Stack>
               }
@@ -230,7 +238,7 @@ export function FormFieldCoreFields({
           <TextField
             fullWidth
             size="small"
-            label="Help Text"
+            label="Help text"
             value={textValue('helpText')}
             multiline
             minRows={2}
@@ -240,7 +248,7 @@ export function FormFieldCoreFields({
             <TextField
               fullWidth
               size="small"
-              label="Required / Validation Message"
+              label="Required / validation message"
               value={english?.validationMessage ?? ''}
               onChange={(event) =>
                 formik.setFieldValue(`${path}.translations`, {

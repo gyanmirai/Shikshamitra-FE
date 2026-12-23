@@ -593,6 +593,9 @@ export default function HouseManagement({
               />
             ),
             width: 60,
+            sticky: true,
+            stickyPosition: 'left',
+            stickyOnMobile: false,
             excludeFromExport: true,
             render: (_: unknown, row: HouseStudent) => (
               <Checkbox
@@ -612,11 +615,13 @@ export default function HouseManagement({
     {
       id: 'studentName',
       label: 'Student',
+      sticky: true,
+      stickyPosition: 'left',
       isSort: true,
       isFilter: true,
       filterType: 'string',
       minWidth: 220,
-      width: '34%',
+      width: 220,
       render: (_, data) => {
         const row = data as HouseStudent;
         return (
@@ -725,6 +730,7 @@ export default function HouseManagement({
     width: 100,
     sticky: true,
     stickyPosition: 'right',
+    stickyOnMobile: false,
     isSort: false,
     isFilter: false,
     excludeFromExport: true,

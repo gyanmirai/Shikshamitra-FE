@@ -1221,6 +1221,24 @@ it('shows the outstanding Finance balance in the sticky footer for prepared fees
   expect(within(footer).queryByText('Estimated fee balance')).toBeNull();
 });
 
+it('retains the Finance annual total and confirmed payments while the date preview is unavailable', () => {
+  editableDate();
+  mocks.previewDate.mockReturnValue({ isFetching: false, isError: false });
+  mocks.summary.mockReturnValue({
+    currentData: { ...summary, fullYearTotal: 18000 },
+    isFetching: false,
+    isError: false,
+  });
+  renderPanel({ stretch: true });
+
+  const totals = screen.getByRole('region', { name: 'Fee Breakdown' });
+  expect(within(totals).getByText('Full-year fees').nextElementSibling).toHaveTextContent('18,000');
+  expect(within(totals).getByText('Confirmed payments').nextElementSibling).toHaveTextContent('4,000');
+  expect(within(totals).getByText('Estimated fee balance').nextElementSibling).toHaveTextContent(
+    'Not calculated'
+  );
+});
+
 it('shows the Finance breakdown when fee-head totals are available', () => {
   mocks.summary.mockReturnValue({
     currentData: {

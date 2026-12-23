@@ -156,7 +156,7 @@ export default function StudentICardAssignment() {
         <Button
           size="small"
           variant="outlined"
-          color="inherit"
+          color="error"
           startIcon={<Iconify icon={GlobalIcons.delete} />}
           disabled={busy || rule.isFetching}
           onClick={() => setRuleEditor({ scope: rosterScope, remove: true })}

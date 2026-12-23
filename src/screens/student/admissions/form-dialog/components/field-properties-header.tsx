@@ -5,7 +5,7 @@ import Stack from '@mui/material/Stack';
 import { Iconify } from 'src/components/iconify';
 import Typography from '@mui/material/Typography';
 
-import { FIELD_TYPES, fieldTypeIcon } from '../form-dialog-model';
+import { fieldTypeIcon, getFieldTypeLabel } from '../form-dialog-model';
 
 export function FieldPropertiesHeader({
   field,
@@ -14,7 +14,7 @@ export function FieldPropertiesHeader({
   field: AdmissionFormField;
   sectionName?: string;
 }) {
-  const fieldType = FIELD_TYPES.find(([, value]) => value === field.fieldType)?.[0] ?? 'Field';
+  const fieldType = getFieldTypeLabel(field);
   return (
     <Box sx={{ p: 2, flexShrink: 0 }}>
       <Stack direction="row" alignItems="center" spacing={1.25}>

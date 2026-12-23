@@ -46,7 +46,7 @@ export function variableAssignmentError(
     )
     .map((head) => {
       const input = request.variableFeeHeads?.find((h) => h.feeHeadId === head.feeHeadId);
-      const problem = amountError(input?.amount);
+      const problem = amountError(input?.amount, true);
       if (problem) return `${head.feeHeadName}: ${problem}`;
       if (input?.amount === 0 && !input.zeroAmountReason?.trim())
         return `${head.feeHeadName}: Enter a reason for the zero amount.`;

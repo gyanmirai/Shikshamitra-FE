@@ -21,15 +21,13 @@ describe('useAdmissionCycleFilters', () => {
     mocks.query = '';
   });
 
-  it('restores shareable cycle filters and paging from the URL', () => {
+  it('restores supported cycle filters and ignores retired filters in the URL', () => {
     mocks.query = 'year=year-1&status=1&window=0&search=fresh&page=3&size=50';
 
     const { result } = renderHook(() => useAdmissionCycleFilters());
 
     expect(result.current.filters).toEqual({
-      academicYearId: 'year-1',
       status: 1,
-      windowStatus: 0,
       search: 'fresh',
       columnFilters: '',
       page: 2,
@@ -41,10 +39,10 @@ describe('useAdmissionCycleFilters', () => {
     mocks.query = 'page=4&size=25';
     const { result } = renderHook(() => useAdmissionCycleFilters());
 
-    act(() => result.current.update({ academicYearId: 'year-2' }));
+    act(() => result.current.update({ status: 2 }));
 
     expect(mocks.replace).toHaveBeenCalledWith(
-      '/student/admissions/settings/cycles?year=year-2&size=25',
+      '/student/admissions/settings/cycles?status=2&size=25',
       { scroll: false }
     );
   });
@@ -60,13 +58,12 @@ describe('useAdmissionCycleFilters', () => {
     });
   });
 
-  it('ignores invalid status, window, page, and page size values', () => {
+  it('ignores invalid status, page, and page size values', () => {
     mocks.query = 'status=&window=-1&page=zero&size=500';
 
     const { result } = renderHook(() => useAdmissionCycleFilters());
 
     expect(result.current.filters.status).toBe('');
-    expect(result.current.filters.windowStatus).toBe('');
     expect(result.current.filters.page).toBe(0);
     expect(result.current.filters.rowsPerPage).toBe(10);
   });

@@ -1,3 +1,14 @@
+import type {
+  AdmissionAssignmentConfiguration,
+  AdmissionVariableFeeHead,
+} from './admission-fee-collection-types';
+
+export type AdmissionSavedAssignmentDraft = Partial<AdmissionAssignmentConfiguration> & {
+  joiningDate: string;
+  variableFeeHeads: AdmissionVariableFeeHead[];
+  prorationPolicyVersionId?: string | null;
+};
+
 export type AdmissionFeeHead = {
   feeHeadId: string;
   feeHeadName: string;
@@ -20,6 +31,7 @@ export type AdmissionFeeStructureCandidate = {
 };
 
 export type AdmissionSavedFeeSelection = AdmissionFeeStructureCandidate & {
+  assignmentDraft?: AdmissionSavedAssignmentDraft | null;
   currency: string | null;
   savedAt: string;
   savedBy: string;

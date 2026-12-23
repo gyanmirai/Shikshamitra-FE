@@ -36,7 +36,11 @@ import { useAdmissionJoiningDate } from './use-admission-joining-date';
 import { AdmissionProrationFields } from './admission-proration-fields';
 import { AdmissionPaymentActionRow } from './admission-payment-action-row';
 import { useAdmissionUnsavedChanges } from '../use-admission-unsaved-changes';
-import { useAssignmentDraft, AdmissionAssignmentEditor } from './admission-assignment-editor';
+import {
+  useAssignmentDraft,
+  AdmissionAssignmentEditor,
+  restoreAdmissionAssignmentDraft,
+} from './admission-assignment-editor';
 import {
   AdmissionFeeHeads,
   AdmissionFeeSelectionSummary,
@@ -120,14 +124,41 @@ export function AdmissionFeeSelectionEditor({
         return;
       }
       try {
-        const saved = await save({ applicationId: state.applicationId, ...values }).unwrap();
+        const hasAssignmentInputs = canEditFinance && assignment && joiningDate.state?.canPreview;
+        if (
+          hasAssignmentInputs &&
+          (assignment.dirty || joiningDate.hasUnsavedDateEdit) &&
+          (!assignment.canQuote || !joiningDate.date)
+        ) {
+          setSaveError('Review the actual joining date, fee dates and policies before confirming.');
+          return;
+        }
+        const saved = await save({
+          applicationId: state.applicationId,
+          ...values,
+          ...(hasAssignmentInputs && joiningDate.date && assignment.canQuote && {
+            assignmentDraft: {
+              ...assignment.configuration,
+              joiningDate: joiningDate.date,
+              variableFeeHeads: assignment.variableFeeHeads,
+              ...(joiningDate.state?.canSelectProrationPolicy && joiningDate.prorationPolicyEligible && {
+                prorationPolicyVersionId: joiningDate.selectedPolicyVersionId,
+              }),
+            },
+          }),
+        }).unwrap();
         const draft = submittedDraft.current;
         if (saved?.selection && draft) {
           onDraftConfirmed?.({
             ...draft,
             applicationId: state.applicationId,
             savedAt: saved.selection.savedAt,
-            date: { ...draft.date, concurrencyStamp: saved.concurrencyStamp },
+            date: saved.selection.assignmentDraft
+              ? {
+                  prorationPolicyVersionId:
+                    saved.selection.assignmentDraft.prorationPolicyVersionId ?? undefined,
+                }
+              : { ...draft.date, concurrencyStamp: saved.concurrencyStamp },
           });
         }
         shikshaMitraToast.success({ message: 'Fee structure confirmed with the application.' });
@@ -177,6 +208,7 @@ export function AdmissionFeeSelectionEditor({
     { skip: !draftStructureId }
   );
   const draftState = draftStructureId ? draftQuery.currentData : undefined;
+  const savedDraft = restoreAdmissionAssignmentDraft(state.applicationId, state.selection);
   const loadingAssignment = Boolean(
     draftStructureId &&
     !draftState &&
@@ -190,7 +222,11 @@ export function AdmissionFeeSelectionEditor({
       endDate: draftState.academicYearEndDate,
     },
     state.applicationId,
-    { expectedStructureId: draftStructureId, optionalHeadIds: formik.values.optionalHeadIds }
+    {
+      expectedStructureId: draftStructureId,
+      optionalHeadIds: formik.values.optionalHeadIds,
+      initialRequest: savedDraft?.request,
+    }
   );
   const joiningDate = useAdmissionJoiningDate(state.applicationId, {
     enabled: Boolean(draftStructureId),
@@ -199,6 +235,7 @@ export function AdmissionFeeSelectionEditor({
     assignmentConfiguration: assignment?.configuration,
     assignmentInputsReady: Boolean(assignment?.canQuote),
     variableFeeHeads: assignment?.variableFeeHeads,
+    initialDraft: draftStructureId === state.selection?.structureId ? savedDraft?.date : undefined,
   });
   const draftDirty =
     formik.dirty ||

@@ -39,18 +39,18 @@ it('shows exactly four progress choices using server counts and resets paging wh
   expect(screen.getByLabelText('Academic filter row')).toContainElement(
     screen.getByRole('combobox', { name: 'Slot' })
   );
-  const group = screen.getByRole('group', { name: 'Assessment Status Filter' });
+  const group = screen.getByRole('tablist', { name: 'Assessment Status Filter' });
   expect([...group.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
     'All30',
     'Pending20',
     'Ongoing4',
     'Complete6',
   ]);
-  expect(screen.getByRole('button', { name: 'Pending 20' })).toHaveAttribute(
-    'aria-pressed',
+  expect(screen.getByRole('tab', { name: 'Pending 20' })).toHaveAttribute(
+    'aria-selected',
     'true'
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Complete 6' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Complete 6' }));
   expect(update).toHaveBeenCalledWith({
     assessmentStatus: 'complete',
     assessmentQueue: undefined,
@@ -67,7 +67,7 @@ it('reserves each count badge before the first response without displaying zero'
       data={{ state: { status: 'all' }, updateWorkbench: vi.fn() } as any}
     />
   );
-  const group = screen.getByRole('group', { name: 'Assessment Status Filter' });
+  const group = screen.getByRole('tablist', { name: 'Assessment Status Filter' });
   expect([...group.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
     'All—',
     'Pending—',

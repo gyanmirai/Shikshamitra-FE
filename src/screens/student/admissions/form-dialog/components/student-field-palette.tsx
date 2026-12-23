@@ -5,6 +5,7 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Collapse from '@mui/material/Collapse';
 import Skeleton from '@mui/material/Skeleton';
+import Tooltip from '@mui/material/Tooltip';
 import TextField from '@mui/material/TextField';
 import { Iconify } from 'src/components/iconify';
 import ButtonBase from '@mui/material/ButtonBase';
@@ -28,6 +29,8 @@ type Props = {
   error?: boolean;
   onAdd: (field: AdmissionFormSystemFieldMetadata) => void;
   onAddSection?: (name: string, fields: AdmissionFormSystemFieldMetadata[]) => void;
+  canRemoveSection?: (fields: AdmissionFormSystemFieldMetadata[]) => boolean;
+  onRemoveSection?: (name: string, fields: AdmissionFormSystemFieldMetadata[]) => void;
   onAddClassSelector?: () => void;
 };
 
@@ -41,6 +44,8 @@ export function StudentFieldPalette({
   error = false,
   onAdd,
   onAddSection,
+  canRemoveSection,
+  onRemoveSection,
   onAddClassSelector,
 }: Props) {
   const paletteId = useId();
@@ -121,6 +126,7 @@ export function StudentFieldPalette({
               const availableFields = group.allFields.filter(
                 (field) => !used.has(field.key.toLowerCase()) && !usesAdmissionContext(field)
               );
+              const sectionFields = group.allFields.filter((field) => !usesAdmissionContext(field));
               const showsAddressFields = group.fields.some((field) =>
                 getAddressGroupChoice(field.key)
               );
@@ -167,21 +173,39 @@ export function StudentFieldPalette({
                       />
                     </ButtonBase>
                     {onAddSection && (
-                      <IconButton
-                        aria-label={`Add ${group.name} Section`}
-                        disabled={!availableFields.length}
-                        onClick={() => {
-                          onAddSection(
-                            group.name,
-                            group.allFields.filter((field) => !usesAdmissionContext(field))
-                          );
-                          setExpandedGroup(null);
-                          setSearch('');
-                        }}
-                        sx={{ width: 44, height: 44, flexShrink: 0 }}
-                      >
-                        <Iconify icon="mdi:plus" width={20} />
-                      </IconButton>
+                      <Tooltip title={`Add ${group.name} Section`}>
+                        <span>
+                          <IconButton
+                            size="small"
+                            aria-label={`Add ${group.name} Section`}
+                            disabled={!availableFields.length}
+                            onClick={() => {
+                              onAddSection(group.name, sectionFields);
+                              setExpandedGroup(null);
+                              setSearch('');
+                            }}
+                            sx={{ width: 28, height: 28, flexShrink: 0 }}
+                          >
+                            <Iconify icon="mdi:plus" width={16} />
+                          </IconButton>
+                        </span>
+                      </Tooltip>
+                    )}
+                    {onRemoveSection && (
+                      <Tooltip title={`Remove All ${group.name} Fields`}>
+                        <span>
+                          <IconButton
+                            size="small"
+                            aria-label={`Remove All ${group.name} Fields`}
+                            color="error"
+                            disabled={!canRemoveSection?.(sectionFields)}
+                            onClick={() => onRemoveSection(group.name, sectionFields)}
+                            sx={{ width: 28, height: 28, flexShrink: 0 }}
+                          >
+                            <Iconify icon="mdi:minus" width={16} />
+                          </IconButton>
+                        </span>
+                      </Tooltip>
                     )}
                   </Stack>
                   <Collapse in={expanded} unmountOnExit>

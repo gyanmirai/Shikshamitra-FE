@@ -48,6 +48,9 @@ export const rosterColumns: IColumn[] = [
     label: 'Student',
     rowHeader: true,
     minWidth: 210,
+    width: 210,
+    sticky: true,
+    stickyPosition: 'left',
     isSort: false,
     isFilter: true,
     filterType: 'string',
@@ -61,7 +64,7 @@ export const rosterColumns: IColumn[] = [
             studentName={studentName}
             hasPhoto={hasPhoto}
           />
-          <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+          <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
             {studentName}
           </Typography>
         </Stack>
@@ -107,7 +110,12 @@ export const rosterColumns: IColumn[] = [
   {
     id: 'hasValidIssuedCard',
     label: 'Card status',
+    align: 'left',
     minWidth: 132,
+    width: 132,
+    sticky: true,
+    stickyPosition: 'right',
+    stickyOnMobile: false,
     isSort: false,
     isFilter: true,
     filterType: 'enum',
@@ -353,6 +361,9 @@ export default function StudentICardAssignmentRoster({
               </Box>
             ),
             width: 64,
+            sticky: true,
+            stickyPosition: 'left' as const,
+            stickyOnMobile: false,
             isSort: false,
             isFilter: false,
             excludeFromExport: true,

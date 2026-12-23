@@ -112,7 +112,7 @@ function InquirySavedDetails({
         collapsible
         defaultExpanded
       >
-        <DetailGrid desktopColumns={2} desktopMinWidth={680}>
+        <DetailGrid desktopColumns={3} desktopMinWidth={680}>
           <DetailField
             label="Admission period"
             value={inquiry.admissionCycleName}
@@ -138,44 +138,106 @@ function InquirySavedDetails({
           defaultExpanded
         >
           <Stack spacing={2}>
-            {section.entries.map((entry) => (
-              <Stack key={entry.key} spacing={1}>
-                {entry.label && <Typography variant="subtitle2">{entry.label}</Typography>}
-                <DetailGrid desktopColumns={2} desktopMinWidth={680}>
-                  {entry.fields
-                    .toSorted(
-                      (left, right) =>
-                        Number(isStudentProfilePhoto(right)) - Number(isStudentProfilePhoto(left))
-                    )
-                    .map((field) => (
-                      <DetailField
-                        key={field.key}
-                        label={field.label}
-                        labelAppearance="standard"
-                        fullWidth={
-                          isStudentProfilePhoto(field) ||
-                          field.kind === 'multiline' ||
-                          field.kind === 'static'
-                        }
-                        value={
-                          field.imageUrl ? (
+            {section.entries.map((entry) => {
+              const profilePhotos = entry.fields.filter(isStudentProfilePhoto);
+              const fields = entry.fields.filter((field) => !isStudentProfilePhoto(field));
+              return (
+                <Stack key={entry.key} spacing={1}>
+                  {entry.label && <Typography variant="subtitle2">{entry.label}</Typography>}
+                  <Box
+                    sx={{
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0, 1fr)',
+                      gap: 2,
+                      minWidth: 0,
+                      ...(profilePhotos.length > 0 && fields.length > 0
+                        ? {
+                            '@container (min-width: 680px)': {
+                              gridTemplateColumns: '112px minmax(0, 1fr)',
+                              alignItems: 'center',
+                            },
+                          }
+                        : {}),
+                    }}
+                  >
+                    {profilePhotos.length > 0 && (
+                      <Stack spacing={1.5} alignItems="center">
+                        {profilePhotos.map((field) => (
+                          <Stack key={field.key} spacing={1} alignItems="center">
                             <Box
                               component="img"
                               src={field.imageUrl}
                               alt={field.label}
-                              sx={{ width: 96, height: 96, borderRadius: 1, objectFit: 'cover' }}
+                              sx={{
+                                width: 88,
+                                height: 88,
+                                borderRadius: '50%',
+                                objectFit: 'cover',
+                                border: 1,
+                                borderColor: 'divider',
+                              }}
                             />
-                          ) : field.kind === 'static' ? (
-                            field.helpText
-                          ) : (
-                            field.value
-                          )
-                        }
-                      />
-                    ))}
-                </DetailGrid>
-              </Stack>
-            ))}
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                              textAlign="center"
+                              sx={{ overflowWrap: 'anywhere' }}
+                            >
+                              {field.label}
+                            </Typography>
+                          </Stack>
+                        ))}
+                      </Stack>
+                    )}
+                    {fields.length > 0 && (
+                      <Box
+                        sx={{
+                          minWidth: 0,
+                          ...(profilePhotos.length > 0 && {
+                            '@container (min-width: 680px)': {
+                              borderLeft: 1,
+                              borderColor: 'divider',
+                              pl: 2,
+                            },
+                          }),
+                        }}
+                      >
+                        <DetailGrid desktopColumns={3} desktopMinWidth={680}>
+                          {fields.map((field) => (
+                            <DetailField
+                              key={field.key}
+                              label={field.label}
+                              labelAppearance="standard"
+                              fullWidth={field.kind === 'multiline' || field.kind === 'static'}
+                              value={
+                                field.imageUrl ? (
+                                  <Box
+                                    component="img"
+                                    src={field.imageUrl}
+                                    alt={field.label}
+                                    sx={{
+                                      width: 96,
+                                      height: 96,
+                                      maxWidth: '100%',
+                                      borderRadius: 1,
+                                      objectFit: 'cover',
+                                    }}
+                                  />
+                                ) : field.kind === 'static' ? (
+                                  field.helpText
+                                ) : (
+                                  field.value
+                                )
+                              }
+                            />
+                          ))}
+                        </DetailGrid>
+                      </Box>
+                    )}
+                  </Box>
+                </Stack>
+              );
+            })}
           </Stack>
         </DetailSection>
       ))}
@@ -187,7 +249,7 @@ function InquirySavedDetails({
           collapsible
           defaultExpanded
         >
-          <DetailGrid desktopColumns={2} desktopMinWidth={680}>
+          <DetailGrid desktopColumns={3} desktopMinWidth={680}>
             <DetailField
               label="Student name"
               value={inquiry.applicantName}

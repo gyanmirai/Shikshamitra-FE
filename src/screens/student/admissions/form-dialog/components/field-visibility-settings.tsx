@@ -63,7 +63,7 @@ export function FieldVisibilitySettings({ formik, sectionIndex, fieldIndex }: Fi
           size="small"
           multiline
           minRows={2}
-          label="Compatibility Rule"
+          label="Compatibility rule"
           value={field.visibilityRuleJson ?? ''}
           onChange={(event) =>
             formik.setFieldValue(`${path}.visibilityRuleJson`, event.target.value || undefined)
@@ -108,10 +108,10 @@ export function FieldVisibilitySettings({ formik, sectionIndex, fieldIndex }: Fi
     <Stack spacing={1.5}>
       <CustomSelect
         size="small"
-        label="Show Field When"
+        label="Show field when"
         value={rule?.field ?? ALWAYS_VISIBLE}
         options={[
-          { value: ALWAYS_VISIBLE, label: 'Always Visible' },
+          { value: ALWAYS_VISIBLE, label: 'Always visible' },
           ...(currentFieldIsMissing
             ? [{ value: rule?.field ?? '', label: `${rule?.field} (Field Not Found)` }]
             : []),
@@ -132,7 +132,7 @@ export function FieldVisibilitySettings({ formik, sectionIndex, fieldIndex }: Fi
             <TextField
               fullWidth
               size="small"
-              label="Answer to Match"
+              label="Answer to match"
               value={String(rule.value ?? '')}
               onChange={(event) => updateRule({ value: event.target.value })}
             />

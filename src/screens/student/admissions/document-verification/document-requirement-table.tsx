@@ -65,6 +65,8 @@ export function DocumentRequirementTable({
   disabled = false,
   readOnly = false,
   isLoading = false,
+  isRefreshing = false,
+  refreshingUploadCode = null,
 }: DocumentStageKey & {
   policy?: ApplicationDocumentVerification['policy'];
   requirements?: AdmissionDocumentRequirement[];
@@ -75,6 +77,8 @@ export function DocumentRequirementTable({
   disabled?: boolean;
   readOnly?: boolean;
   isLoading?: boolean;
+  isRefreshing?: boolean;
+  refreshingUploadCode?: string | null;
 }) {
   const compact = useResponsive('down', 'sm');
   const data = useMemo(
@@ -186,6 +190,7 @@ export function DocumentRequirementTable({
             requirement={row.requirement}
             permissions={permissions}
             disabled={disabled}
+            uploadRefreshing={row.requirement.code === refreshingUploadCode}
             readOnly={readOnly}
             allowWaivers={policy?.allowWaivers === true}
             onView={onView ? () => onView(row.requirement) : undefined}
@@ -200,7 +205,7 @@ export function DocumentRequirementTable({
     return compact ? all.filter((column) => column.id !== 'physicalCopy') : all;
   }, [
     permissions, onView, onAction, onRecordPhysicalReceipt, disabled, readOnly,
-    policy?.allowWaivers, compact,
+    policy?.allowWaivers, compact, refreshingUploadCode,
   ]);
   return (
     <CustomizableTable
@@ -212,6 +217,8 @@ export function DocumentRequirementTable({
       columns={columns}
       data={data}
       isLoading={isLoading}
+      isRefreshing={isRefreshing}
+      refreshIndicator="none"
       isPagination
       defaultRowsPerPage={25}
       rowsPerPageOptions={ADMISSION_PAGE_SIZES}

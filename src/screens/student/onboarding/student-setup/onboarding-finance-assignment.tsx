@@ -2,7 +2,7 @@ import type { RootState } from 'src/redux/store';
 import type { AssignmentContext } from 'src/redux/finance/studentFeeAssignment';
 import type { StudentOnboardingCase } from 'src/redux/student/onboarding/student-onboarding-types';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
@@ -21,10 +21,12 @@ export default function OnboardingFinanceAssignment({
   student,
   disabled,
   variant = 'action',
+  onAssignmentChange,
 }: {
   student: StudentOnboardingCase;
   disabled: boolean;
   variant?: 'action' | 'section';
+  onAssignmentChange?: (assignment: AssignmentContext | undefined) => void;
 }) {
   const [opened, setOpened] = useState<AssignmentContext>();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
@@ -37,6 +39,9 @@ export default function OnboardingFinanceAssignment({
     { skip: !canView || !studentId || !academicYearId, refetchOnMountOrArgChange: true }
   );
   const assignment = query.currentData?.find((item) => item.studentId === studentId);
+  useEffect(() => {
+    onAssignmentChange?.(canView && !query.isError ? assignment : undefined);
+  }, [assignment, canView, query.isError, onAssignmentChange]);
   const status = assignment?.status;
   const assigned = status === 'Assigned';
   const active = student.currentEnrollment !== null;
