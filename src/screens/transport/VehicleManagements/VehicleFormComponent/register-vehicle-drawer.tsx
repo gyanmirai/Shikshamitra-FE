@@ -41,8 +41,11 @@ import {
   getVehicleRegistrationError,
 } from './register-vehicle-form';
 
-import type { VehicleRegistrationValues } from './register-vehicle-form';
 import type { IVehicleData, IVehiclePayload, VehicleCompliance } from '../Components/type';
+import type {
+  VehicleRegistrationValues,
+  VehicleSeatLayoutCreationState,
+} from './register-vehicle-form';
 
 const steps = ['Vehicle Details', 'Documents', 'Compliance'];
 
@@ -96,6 +99,7 @@ type Props = {
   academicYearId: string;
   schoolName?: string;
   editVehicle?: IVehicleData;
+  canCreateSeatLayout?: boolean;
   onClose: () => void;
   onFinish?: () => void;
 };
@@ -104,6 +108,7 @@ export function RegisterVehicleDrawer({
   academicYearId,
   schoolName,
   editVehicle,
+  canCreateSeatLayout = false,
   onClose,
   onFinish = onClose,
 }: Props) {
@@ -112,6 +117,7 @@ export function RegisterVehicleDrawer({
   const [vehicle, setVehicle] = useState(editVehicle);
   const [completed, setCompleted] = useState<number[]>(editVehicle ? [0] : []);
   const [busy, setBusy] = useState(false);
+  const [layoutCreation, setLayoutCreation] = useState<VehicleSeatLayoutCreationState>('closed');
   const [creationUnconfirmed, setCreationUnconfirmed] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [detailsErrors, setDetailsErrors] = useState<FormikErrors<VehicleRegistrationValues>>({});
@@ -149,9 +155,11 @@ export function RegisterVehicleDrawer({
     (savedDetails.current ?? JSON.stringify(buildVehicleRegistration(initialValues)));
   const changedCompliance =
     JSON.stringify(buildVehicleCompliance(form.values)) !== savedCompliance.current;
-  const dirty = changedDetails || changedCompliance;
+  const creatingLayout = layoutCreation !== 'closed';
+  const savingLayout = layoutCreation === 'saving';
+  const dirty = changedDetails || changedCompliance || creatingLayout;
   const { requestNavigation, confirmation } = useUnsavedNavigation(dirty, {
-    blockNavigation: busy,
+    blockNavigation: busy || savingLayout,
     guardContextChanges: true,
     onNavigationApproved: onClose,
     push: router.push,
@@ -172,7 +180,7 @@ export function RegisterVehicleDrawer({
   }
 
   function closeDrawer() {
-    if (!saving.current) requestNavigation(() => {});
+    if (!saving.current && !savingLayout) requestNavigation(() => {});
   }
 
   function markComplete(index: number) {
@@ -260,7 +268,7 @@ export function RegisterVehicleDrawer({
   }
 
   async function saveStep(next = step + 1) {
-    if (saving.current || activeStep.current !== step) return;
+    if (saving.current || activeStep.current !== step || creatingLayout) return;
     saving.current = true;
     setBusy(true);
     setSubmitError('');
@@ -308,7 +316,7 @@ export function RegisterVehicleDrawer({
         wide
         title={title}
         description="Enter vehicle details, attach documents, and record compliance."
-        busy={busy}
+        busy={busy || savingLayout}
         onClose={() => closeDrawer()}
       >
         <CustomStepperWithFormik
@@ -319,14 +327,15 @@ export function RegisterVehicleDrawer({
           validationSchema={schema}
           completedSteps={completed}
           isStepClickable={(index) =>
-            index < step ||
-            (Boolean(editVehicle) &&
-              index > step &&
-              (step !== 0 || !changedDetails || Boolean(readyForDetails)))
+            !creatingLayout &&
+            (index < step ||
+              (Boolean(editVehicle) &&
+                index > step &&
+                (step !== 0 || !changedDetails || Boolean(readyForDetails))))
           }
           validateForwardStepClick={step === 0 && changedDetails}
           onStepClick={async (index) => {
-            if (saving.current) return;
+            if (saving.current || creatingLayout) return;
             if (index > step && step === 0 && changedDetails) {
               await saveStep(index);
               return;
@@ -342,8 +351,9 @@ export function RegisterVehicleDrawer({
           handleNext={() => saveStep()}
           saveAndNextButtonProps={{
             loading: busy,
-            disabled: step === 0 && (creationUnconfirmed || !readyForDetails),
+            disabled: step === 0 && (creationUnconfirmed || !readyForDetails || creatingLayout),
           }}
+          backButtonProps={{ disabled: savingLayout }}
           renderItem={() => (
             <Box sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
               {submitError && (
@@ -359,6 +369,9 @@ export function RegisterVehicleDrawer({
                   form={form}
                   vehicleTypes={vehicleTypes}
                   fuelTypes={fuelTypes}
+                  canCreateSeatLayout={canCreateSeatLayout}
+                  layoutCreation={layoutCreation}
+                  onLayoutCreationChange={setLayoutCreation}
                   serverErrors={detailsErrors}
                   clearServerError={(field) =>
                     setDetailsErrors((previous) => {

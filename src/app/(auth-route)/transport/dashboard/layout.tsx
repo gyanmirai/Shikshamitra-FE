@@ -1,10 +1,10 @@
 'use client';
 
-import { transportPermissions } from 'src/constants/transport-menu';
 import StudentPermissionGuard from 'src/components/student-permission-guard';
+import { transportDashboardAccessPermissions } from 'src/constants/transport-menu';
 
 const TransportDashboardLayout = ({ children }: { children: React.ReactNode }) => (
-  <StudentPermissionGuard permissionKey={transportPermissions.dashboard}>
+  <StudentPermissionGuard permissionKey={transportDashboardAccessPermissions}>
     {children}
   </StudentPermissionGuard>
 );

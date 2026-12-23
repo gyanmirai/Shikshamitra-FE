@@ -11,8 +11,8 @@ import { motion } from 'framer-motion';
 import { LoadingButton } from '@mui/lab';
 import { useSession } from 'next-auth/react';
 import { GlobalIcons } from 'src/utils/icons';
-import HelpTooltip from 'src/components/help-tooltip';
 import { useTheme } from '@mui/material/styles';
+import CustomTooltip from 'src/components/custom-tooltip';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
 import { useSelector, useDispatch } from 'react-redux';
@@ -41,20 +41,17 @@ import {
 } from 'src/redux/finance/ChargeManagement/chargeApi';
 import {
   Box,
-  Chip,
   Grid,
   Stack,
   Alert,
-  Radio,
   Button,
   Tooltip,
   Collapse,
   TextField,
+  IconButton,
   Typography,
-  RadioGroup,
   DialogActions,
   InputAdornment,
-  FormControlLabel,
 } from '@mui/material';
 
 import { useStudentsInScope } from './useStudentsInScope';
@@ -105,12 +102,6 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
   const confirmedAdminSnapshotRef = useRef<string | null>(null);
   const [studentFilters, setStudentFilters] = useState(emptyStudentFilters);
   const [, setSelectionNotice] = useState('');
-  const [allScopeConfirmation, setAllScopeConfirmation] = useState<{
-    count: number;
-    snapshot: string;
-    updated: boolean;
-  } | null>(null);
-  const approvedAllScopeRef = useRef<string | null>(null);
   const dispatch = useDispatch();
   const { currentYear } = useSelector((state: RootState) => state.globalState);
   const [openingScope] = useState(() => ({
@@ -252,37 +243,11 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
         const categoryName = category?.name ?? (values.chargeCategoryName || values.chargeName);
         const needsAdminConfirmation = isAdminCreator;
 
-        if (values.selectionMode === 'all' && candidateStudentIdsRef.current.length === 0) {
-          shikshaMitraToast.error({
-            message: 'No students are available in the selected scope.',
-          });
-          return;
-        }
-
         const audienceSnapshot = JSON.stringify({
           values,
           studentIds: [...candidateStudentIdsRef.current].sort(),
         });
-        if (values.selectionMode === 'all' && approvedAllScopeRef.current !== audienceSnapshot) {
-          setAllScopeConfirmation({
-            count: candidateStudentIdsRef.current.length,
-            snapshot: audienceSnapshot,
-            updated: false,
-          });
-          return;
-        }
-        // The current lookup does not return a server audience preview/fingerprint.
-        // Pin "all" to the confirmed IDs so an unseen student is never added at commit.
-        const audience = buildAudiencePayload(
-          values.selectionMode === 'all'
-            ? {
-                ...values,
-                selectionMode: 'selected',
-                studentIds: candidateStudentIdsRef.current,
-              }
-            : values,
-          candidateStudentIdsRef.current
-        );
+        const audience = buildAudiencePayload(values, candidateStudentIdsRef.current);
         const payload = {
           chargeName: values.chargeName,
           chargeCategoryId: values.chargeCategoryId,
@@ -299,10 +264,7 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
         ) {
           setAdminConfirmation({
             snapshot: audienceSnapshot,
-            count:
-              values.selectionMode === 'all'
-                ? candidateStudentIdsRef.current.length
-                : values.studentIds.length,
+            count: values.studentIds.length,
             amount: payload.amount,
             name: payload.chargeName,
             category: categoryName,
@@ -310,7 +272,6 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
           });
           return;
         }
-        approvedAllScopeRef.current = null;
 
         if (isEditMode && chargeId) {
           await updateCharge({
@@ -325,9 +286,12 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
             academicYearId: currentYear.id,
             body: payload,
           }).unwrap();
-          onCreated?.(created.data.workflowStatus ?? (
-            created.data.status === 1 ? ChargeWorkflowStatus.InProcess : ChargeWorkflowStatus.Pending
-          ));
+          onCreated?.(
+            created.data.workflowStatus ??
+              (created.data.status === 1
+                ? ChargeWorkflowStatus.InProcess
+                : ChargeWorkflowStatus.Pending)
+          );
           shikshaMitraToast.success({
             message:
               created.data.status === 1
@@ -465,28 +429,6 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
 
   const scopeStudents = unfilteredScopeStudents;
   candidateStudentIdsRef.current = candidateStudentIds;
-  const audienceSnapshot = JSON.stringify({ values, studentIds: [...candidateStudentIds].sort() });
-  useEffect(() => {
-    if (
-      allScopeConfirmation &&
-      !studentsLoading &&
-      !studentsError &&
-      allScopeConfirmation.snapshot !== audienceSnapshot
-    ) {
-      setAllScopeConfirmation({
-        count: candidateStudentIds.length,
-        snapshot: audienceSnapshot,
-        updated: true,
-      });
-    }
-  }, [
-    allScopeConfirmation,
-    audienceSnapshot,
-    candidateStudentIds.length,
-    studentsLoading,
-    studentsError,
-  ]);
-
   const activeStudentFilterCount = Object.values(studentFilters).filter(Boolean).length;
   useEffect(
     () => setStudentPage(0),
@@ -654,19 +596,14 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
               ? 'Wait for the student list to finish loading.'
               : studentsError
                 ? 'Reload the student list before saving.'
-                : values.selectionMode === 'all' && candidateStudentIds.length > MAX_CHARGE_STUDENTS
-                  ? `A charge can include at most ${MAX_CHARGE_STUDENTS} students. Narrow the academic scope or select specific students.`
-                  : values.selectionMode === 'selected' &&
-                      values.studentIds.length > MAX_CHARGE_STUDENTS
-                    ? `A charge can include at most ${MAX_CHARGE_STUDENTS} students. Remove some selected students.`
-                    : editingDueDateYear
-                      ? 'Finish entering the due date.'
-                      : !formik.isValid
-                        ? getFirstValidationMessage(errors) ||
-                          'Complete all required fields and select at least one student.'
-                        : values.selectionMode === 'all' && candidateStudentIds.length === 0
-                          ? 'No students are available in the selected scope.'
-                          : '';
+                : values.studentIds.length > MAX_CHARGE_STUDENTS
+                  ? `A charge can include at most ${MAX_CHARGE_STUDENTS} students. Remove some selected students.`
+                  : editingDueDateYear
+                    ? 'Finish entering the due date.'
+                    : !formik.isValid
+                      ? getFirstValidationMessage(errors) ||
+                        'Complete all required fields and select at least one student.'
+                      : '';
 
   if (chargeLoading && !isSubmitLoading && !formik.isSubmitting) {
     return (
@@ -748,52 +685,62 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                           <ShakingTextField
                             error={!!(touched.chargeCategoryId && errors.chargeCategoryId)}
                           >
-                            <Stack direction="row" spacing={0.5} alignItems="center">
-                              <CustomSelect
-                                disabled={isEditMode}
-                                name="chargeCategoryId"
-                                label="Charge category *"
-                                isLoading={!isEditMode && chargeCategoriesLoading}
-                                options={chargeCategoryOptions}
-                                labelKey="name"
-                                valueKey="id"
-                                value={values.chargeCategoryId}
-                                onChange={(value) => {
-                                  if (Array.isArray(value)) return;
-                                  const chargeCategoryId = String(value);
-                                  const category = availableChargeCategories.find(
-                                    (item: { id: string }) => item.id === chargeCategoryId
-                                  );
-                                  setValues((previous) => ({
-                                    ...previous,
-                                    chargeCategoryId,
-                                    chargeCategoryName: category?.name ?? '',
-                                  }));
-                                  setFieldTouched('chargeCategoryId', false, false);
-                                }}
-                                error={
-                                  !!(touched.chargeCategoryId && errors.chargeCategoryId) || false
-                                }
-                                helperText={
-                                  ((touched.chargeCategoryId && errors.chargeCategoryId) as string) ||
-                                  undefined
-                                }
-                                formControlProps={{ fullWidth: true, sx: { minWidth: 0 } }}
-                              />
-                              {!isEditMode && (
-                                <HelpTooltip
-                                  label="Charge category information"
-                                  describeChild
-                                  title={
-                                    isAdminCreator
-                                      ? 'You can confirm approval when you create the charge.'
-                                      : 'Class teacher requests go to Pending for review, regardless of category.'
-                                  }
-                                >
-                                  <Iconify icon={GlobalIcons.info} width={16} />
-                                </HelpTooltip>
-                              )}
-                            </Stack>
+                            <CustomSelect
+                              disabled={isEditMode}
+                              name="chargeCategoryId"
+                              label="Charge category *"
+                              isLoading={!isEditMode && chargeCategoriesLoading}
+                              options={chargeCategoryOptions}
+                              labelKey="name"
+                              valueKey="id"
+                              value={values.chargeCategoryId}
+                              onChange={(value) => {
+                                if (Array.isArray(value)) return;
+                                const chargeCategoryId = String(value);
+                                const category = availableChargeCategories.find(
+                                  (item: { id: string }) => item.id === chargeCategoryId
+                                );
+                                setValues((previous) => ({
+                                  ...previous,
+                                  chargeCategoryId,
+                                  chargeCategoryName: category?.name ?? '',
+                                }));
+                                setFieldTouched('chargeCategoryId', false, false);
+                              }}
+                              error={
+                                !!(touched.chargeCategoryId && errors.chargeCategoryId) || false
+                              }
+                              helperText={
+                                ((touched.chargeCategoryId && errors.chargeCategoryId) as string) ||
+                                undefined
+                              }
+                              formControlProps={{ fullWidth: true, sx: { minWidth: 0 } }}
+                              endAdornment={
+                                !isEditMode ? (
+                                  <InputAdornment position="end" sx={{ mr: 2.5 }}>
+                                    <CustomTooltip
+                                      placement="right"
+                                      title={
+                                        isAdminCreator
+                                          ? 'You can confirm approval when you create the charge.'
+                                          : 'Class teacher requests go to Pending for review, regardless of category.'
+                                      }
+                                    >
+                                      <IconButton
+                                        size="small"
+                                        type="button"
+                                        aria-label="Charge category information"
+                                        onMouseDown={(event) => event.stopPropagation()}
+                                        onClick={(event) => event.stopPropagation()}
+                                        sx={{ color: 'info.main' }}
+                                      >
+                                        <Iconify icon={GlobalIcons.info} width={16} />
+                                      </IconButton>
+                                    </CustomTooltip>
+                                  </InputAdornment>
+                                ) : undefined
+                              }
+                            />
                           </ShakingTextField>
                         </Grid>
 
@@ -1084,43 +1031,6 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                       title="Student selection"
                       contentSpacing={1}
                     >
-                      <Stack
-                        direction={{ xs: 'column', sm: 'row' }}
-                        alignItems={{ xs: 'stretch', sm: 'center' }}
-                        justifyContent="space-between"
-                        gap={1}
-                      >
-                        <RadioGroup
-                          row
-                          aria-label="Student selection mode"
-                          value={values.selectionMode}
-                          onChange={(event) => {
-                            const mode = event.target.value as 'selected' | 'all';
-                            setFieldValue('selectionMode', mode);
-                          }}
-                        >
-                          <FormControlLabel
-                            value="selected"
-                            control={<Radio size="small" />}
-                            label="Selected students"
-                          />
-                          <FormControlLabel
-                            value="all"
-                            control={<Radio size="small" />}
-                            label="All students in scope"
-                          />
-                        </RadioGroup>
-                        {values.selectionMode === 'all' && (
-                          <Chip
-                            role="status"
-                            size="small"
-                            variant="outlined"
-                            label={`${candidateStudentIds.length} eligible students in scope`}
-                            sx={{ alignSelf: { xs: 'flex-start', sm: 'center' } }}
-                          />
-                        )}
-                      </Stack>
-
                       {studentsError && (
                         <Alert
                           severity="error"
@@ -1239,23 +1149,6 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                               fullWidth
                             />
                             <CustomSelect
-                              label="Fee structure assigned"
-                              value={studentFilters.assigned}
-                              options={[
-                                { id: 'yes', name: 'Assigned' },
-                                { id: 'no', name: 'Not assigned' },
-                              ]}
-                              labelKey="name"
-                              valueKey="id"
-                              onChange={(value) =>
-                                setStudentFilters((filters) => ({
-                                  ...filters,
-                                  assigned: value as string,
-                                }))
-                              }
-                              formControlProps={{ fullWidth: true }}
-                            />
-                            <CustomSelect
                               label="Charged in selected category"
                               disabled={!values.chargeCategoryId}
                               value={studentFilters.charged}
@@ -1292,11 +1185,7 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                         <Grid
                           size={{
                             xs: 12,
-                            md:
-                              values.selectionMode === 'selected' &&
-                              values.selectedStudents.length > 0
-                                ? 6
-                                : 12,
+                            md: values.selectedStudents.length > 0 ? 6 : 12,
                           }}
                           sx={{ display: 'flex', minWidth: 0 }}
                         >
@@ -1309,19 +1198,13 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                             emptyMessage={
                               studentsError
                                 ? 'Student availability could not be checked. Use Retry to load this scope.'
-                                : studentFilters.assigned === 'no'
-                                  ? 'Charges require a fee structure assignment, so no unassigned students are eligible.'
-                                  : values.standardId.length === 0
-                                    ? 'Select at least one class to see students.'
-                                    : studentSearch || activeStudentFilterCount > 0
-                                      ? 'No students match the current search or filters.'
-                                      : 'No students are available in this academic scope.'
+                                : values.standardId.length === 0
+                                  ? 'Select at least one class to see students.'
+                                  : studentSearch || activeStudentFilterCount > 0
+                                    ? 'No students match the current search or filters.'
+                                    : 'No students are available in this academic scope.'
                             }
-                            selectedStudentIds={
-                              values.selectionMode === 'all'
-                                ? candidateStudentIds
-                                : values.studentIds
-                            }
+                            selectedStudentIds={values.studentIds}
                             isLoading={studentsLoading}
                             onSelectionChange={(selectedIds) => {
                               const known = new Map([
@@ -1343,38 +1226,36 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
                                 selectedStudents: selected,
                               }));
                             }}
-                            disabled={values.selectionMode === 'all'}
                           />
                         </Grid>
 
                         {/* Selected Students Panel */}
-                        {values.selectionMode === 'selected' &&
-                          values.selectedStudents.length > 0 && (
-                            <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', minWidth: 0 }}>
-                              <SelectedStudentsPanel
-                                isSticky={false}
-                                selectedStudents={values.selectedStudents}
-                                onRemove={(studentId) => {
-                                  const newIds = values.studentIds.filter((id) => id !== studentId);
-                                  const selected = values.selectedStudents.filter((s) =>
-                                    newIds.includes(s.id)
-                                  );
-                                  setValues((previous) => ({
-                                    ...previous,
-                                    studentIds: newIds,
-                                    selectedStudents: selected,
-                                  }));
-                                }}
-                                onClearAll={() => {
-                                  setValues((previous) => ({
-                                    ...previous,
-                                    studentIds: [],
-                                    selectedStudents: [],
-                                  }));
-                                }}
-                              />
-                            </Grid>
-                          )}
+                        {values.selectedStudents.length > 0 && (
+                          <Grid size={{ xs: 12, md: 6 }} sx={{ display: 'flex', minWidth: 0 }}>
+                            <SelectedStudentsPanel
+                              isSticky={false}
+                              selectedStudents={values.selectedStudents}
+                              onRemove={(studentId) => {
+                                const newIds = values.studentIds.filter((id) => id !== studentId);
+                                const selected = values.selectedStudents.filter((s) =>
+                                  newIds.includes(s.id)
+                                );
+                                setValues((previous) => ({
+                                  ...previous,
+                                  studentIds: newIds,
+                                  selectedStudents: selected,
+                                }));
+                              }}
+                              onClearAll={() => {
+                                setValues((previous) => ({
+                                  ...previous,
+                                  studentIds: [],
+                                  selectedStudents: [],
+                                }));
+                              }}
+                            />
+                          </Grid>
+                        )}
                       </Grid>
                     </FormSectionCard>
                   </Grid>
@@ -1429,7 +1310,7 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
             >
               <Typography variant="caption" color="text.secondary" sx={{ maxWidth: 520 }}>
                 {submitDisabledReason ||
-                  `${values.selectionMode === 'all' ? candidateStudentIds.length : values.studentIds.length} students will receive this charge.`}
+                  `${values.studentIds.length} students will receive this charge.`}
               </Typography>
               <Stack direction="row" spacing={1.5} flexWrap="wrap">
                 <Button
@@ -1465,56 +1346,6 @@ const UpdateChargeForm: React.FC<IUpdateChargeFormProps> = ({
             </Box>
           </Box>
         </Box>
-        <ConfirmDialog
-          open={allScopeConfirmation !== null}
-          icon="warning"
-          title={isEditMode ? 'Update charge audience?' : 'Create charge for all students?'}
-          content={
-            <Stack spacing={1}>
-              <Typography>
-                This charge will apply to all {allScopeConfirmation?.count ?? 0} eligible students
-                in the selected academic scope.
-              </Typography>
-              <Typography variant="body2">
-                Quick filters and search do not restrict this audience.
-              </Typography>
-            </Stack>
-          }
-          onClose={() => {
-            approvedAllScopeRef.current = null;
-            setAllScopeConfirmation(null);
-          }}
-          action={
-            <LoadingButton
-              startIcon={<Iconify icon="mdi:check-circle-outline" />}
-              type="button"
-              variant="contained"
-              loading={formik.isSubmitting || isSubmitLoading}
-              disabled={
-                !!submitDisabledReason || allScopeConfirmation?.snapshot !== audienceSnapshot
-              }
-              onClick={async () => {
-                const currentSnapshot = JSON.stringify({
-                  values: formik.values,
-                  studentIds: [...candidateStudentIdsRef.current].sort(),
-                });
-                if (allScopeConfirmation?.snapshot !== currentSnapshot) {
-                  setAllScopeConfirmation({
-                    count: candidateStudentIdsRef.current.length,
-                    snapshot: currentSnapshot,
-                    updated: true,
-                  });
-                  return;
-                }
-                approvedAllScopeRef.current = currentSnapshot;
-                setAllScopeConfirmation(null);
-                await formik.submitForm();
-              }}
-            >
-              Confirm
-            </LoadingButton>
-          }
-        />
         <CustomDialog
           open={adminConfirmation !== null}
           title="Create and Approve Charge"

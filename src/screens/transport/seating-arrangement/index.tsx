@@ -845,7 +845,7 @@ function Workspace({
                 <FormSectionHeader
                   title="Seat Layout"
                   icon="mdi:bus"
-                  descriptionTooltip="Choose an available passenger seat. Staff and unavailable positions cannot be assigned to students."
+                  descriptionTooltip="Choose an available student seat. Staff and unavailable positions cannot be assigned to students."
                   action={
                     primary.layout && (
                       <Button

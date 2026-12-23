@@ -1,4 +1,8 @@
-import type { SeatPositionType, SeatLayoutDefinition } from 'src/redux/transport/seat-layout-api';
+import type {
+  SeatLayout,
+  SeatPositionType,
+  SeatLayoutDefinition,
+} from 'src/redux/transport/seat-layout-api';
 
 export const defaultSeatLayout: SeatLayoutDefinition = {
   rows: 6,
@@ -10,6 +14,30 @@ export const defaultSeatLayout: SeatLayoutDefinition = {
   lastRowSeats: null,
   overrides: [],
 };
+
+/** Suggest an editable two-plus-two arrangement whose physical capacity matches the vehicle. */
+export function initialSeatLayoutForCapacity(capacity: number): SeatLayoutDefinition {
+  if (!Number.isInteger(capacity) || capacity < 1 || capacity > 100) return defaultSeatLayout;
+  const fullRows = Math.floor(capacity / 4);
+  const remainder = capacity % 4;
+  if (remainder === 1 && fullRows > 0)
+    return { ...defaultSeatLayout, rows: fullRows, lastRowSeats: 5 };
+  return {
+    ...defaultSeatLayout,
+    rows: Math.ceil(capacity / 4),
+    lastRowSeats: remainder || null,
+  };
+}
+
+export function seatLayoutNameError(name: string, layouts: SeatLayout[], excludingId?: string) {
+  const normalized = name.trim().toLowerCase();
+  if (!normalized || normalized.length > 100) return 'Enter a name of 1 to 100 characters.';
+  return layouts.some(
+    (row) => row.id !== excludingId && row.name.trim().toLowerCase() === normalized
+  )
+    ? 'Seat layout name already exists.'
+    : undefined;
+}
 
 const positionsInRow = (definition: SeatLayoutDefinition, row: number) =>
   row === definition.rows && definition.lastRowSeats !== null
@@ -68,7 +96,7 @@ export function validateSeatLayout(definition: SeatLayoutDefinition) {
   });
   if (invalidPosition) return 'Each seat type must refer to a unique position in the layout.';
   const { usable, staff } = seatLayoutCapacity(definition);
-  return usable - staff < 1 ? 'Keep at least one usable passenger seat.' : '';
+  return usable - staff < 1 ? 'Keep at least one usable student seat.' : '';
 }
 
 function letter(index: number): string {

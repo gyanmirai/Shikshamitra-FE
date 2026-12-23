@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import AdjustmentView from './AdjustmentView';
 import { AdjustmentStatusEnum } from '../enums/adjustment.enum';
+import { mapDetailToAdjustmentRequest } from '../utils/mapAdjustmentDetail';
 
 const state = vi.hoisted(() => ({
   detail: undefined as any,
@@ -81,6 +82,19 @@ it('opens contextual details in a named drawer with shared student and adjustmen
   expect(screen.getByRole('heading', { name: 'Student Information' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Adjustment Information' })).toBeInTheDocument();
   expect(screen.getByText('ADJ-QA')).toBeInTheDocument();
+});
+
+it.each([
+  ['GR-001', null, 'GR-001'],
+  ['00042', 42, '00042'],
+  [null, 10260, '10260'],
+  ['', 10260, '10260'],
+])('shows the current GR number %s with legacy value %s', (current, legacy, expected) => {
+  state.detail.studentGrNumber = current;
+  state.detail.studentGrNo = legacy;
+  show();
+  expect(screen.getByText(expected, { exact: true })).toBeInTheDocument();
+  expect(mapDetailToAdjustmentRequest(state.detail).studentGrNo).toBe(expected);
 });
 it('keeps the three detail sections expanded initially and allows them to collapse independently', () => {
   show();

@@ -149,7 +149,7 @@ export default function SeatLayoutFields({
         helperText="Choose a type and select seats in the preview."
         onChange={(event) => onSeatTypeChange(event.target.value as SeatPositionType)}
       >
-        <MenuItem value="Passenger">Passenger seat</MenuItem>
+        <MenuItem value="Passenger">Student seat</MenuItem>
         <MenuItem value="Staff">Staff seat</MenuItem>
         <MenuItem value="Unavailable">Unavailable</MenuItem>
       </TextField>

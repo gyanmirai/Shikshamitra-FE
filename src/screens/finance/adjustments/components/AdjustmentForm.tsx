@@ -64,14 +64,12 @@ export default function AdjustmentForm({
   const submissionInFlight = useRef(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewSaving, setReviewSaving] = useState(false);
-  const [reviewError, setReviewError] = useState<string>();
   const formik = useFormik<IAdjustmentFullFormValues>({
     initialValues,
     validationSchema: buildAdjustmentValidationSchema(hideStudentInfoForm),
     onSubmit: async (values, helpers) => {
       if (!canSubmitAdjustment) return;
       if (requireConfirmation) {
-        setReviewError(undefined);
         setReviewOpen(true);
         return;
       }
@@ -129,14 +127,15 @@ export default function AdjustmentForm({
     if (!canSubmitAdjustment || submissionInFlight.current) return;
     submissionInFlight.current = true;
     setReviewSaving(true);
-    setReviewError(undefined);
     try {
       await onSubmit(formik.values);
       setReviewOpen(false);
       resetForm();
       onCancel(null, true);
     } catch (error) {
-      setReviewError(parseApiProblemDetail(error).detail || 'Failed to submit adjustment request.');
+      shikshaMitraToast.error({
+        message: parseApiProblemDetail(error).detail || 'Failed to submit adjustment request.',
+      });
     } finally {
       submissionInFlight.current = false;
       setReviewSaving(false);
@@ -158,6 +157,7 @@ export default function AdjustmentForm({
   return (
     <Box
       component="form"
+      noValidate
       onSubmit={formik.handleSubmit}
       sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
     >
@@ -204,7 +204,7 @@ export default function AdjustmentForm({
                 <FormSectionCard
                   title="Fee Installments"
                   icon={GlobalIcons.receiptIcon}
-                  descriptionTooltip="Select the installments to adjust and enter the amount to deduct from each pending balance."
+                  descriptionTooltip="Apply amount uses selected installments, or eligible installments when none are selected. Distribute total uses the selected pending installments (all eligible when none are selected) or eligible paid-credit installments."
                   actionFullWidthOnMobile
                   action={
                     totalAdjustable != null && (
@@ -253,6 +253,7 @@ export default function AdjustmentForm({
         </Box>
       </Scrollbar>
       <DialogActions
+        disableSpacing
         sx={{
           px: 2,
           py: 1.5,
@@ -260,10 +261,14 @@ export default function AdjustmentForm({
           borderColor: 'divider',
           flexShrink: 0,
           flexWrap: 'wrap',
-          rowGap: 1,
+          gap: 1,
         }}
       >
-        <Typography variant="body2" color="text.secondary" sx={{ mr: 'auto' }}>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ flexBasis: { xs: '100%', sm: 'auto' }, mr: { sm: 'auto' } }}
+        >
           {selectedMonths.length
             ? `${selectedMonths.length} installment${selectedMonths.length === 1 ? '' : 's'} selected · ${formatNumber(totalAmount, 'INR', { fractionDigits: 2 })}`
             : 'No installments selected'}
@@ -274,7 +279,7 @@ export default function AdjustmentForm({
           color="inherit"
           size="small"
           disabled={busy}
-          startIcon={<Iconify icon={GlobalIcons.cancel} />}
+          startIcon={<Iconify icon={GlobalIcons.cancel} width={18} />}
           onClick={(event) => onCancel(event, false)}
         >
           Cancel
@@ -285,7 +290,7 @@ export default function AdjustmentForm({
           size="small"
           loading={formik.isSubmitting}
           disabled={busy || !canSubmitAdjustment}
-          startIcon={<Iconify icon={GlobalIcons.submit} />}
+          startIcon={<Iconify icon={GlobalIcons.submit} width={18} />}
         >
           Submit
         </LoadingButton>
@@ -328,7 +333,6 @@ export default function AdjustmentForm({
               <Typography variant="body2" color="text.secondary">
                 If approved, the adjustment updates the student’s fee balance.
               </Typography>
-              {reviewError && <Alert severity="error">{reviewError}</Alert>}
             </Stack>
           }
           action={
@@ -339,7 +343,7 @@ export default function AdjustmentForm({
               size="small"
               loading={reviewSaving}
               disabled={!canSubmitAdjustment}
-              startIcon={<Iconify icon={GlobalIcons.submit} />}
+              startIcon={<Iconify icon={GlobalIcons.submit} width={18} />}
               onClick={confirmAdjustment}
             >
               Confirm adjustment

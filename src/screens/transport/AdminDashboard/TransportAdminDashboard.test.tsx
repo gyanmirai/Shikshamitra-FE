@@ -9,8 +9,13 @@ import { it, vi, expect, describe, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import { STUDENT_EMPTY_STATE_SRC } from 'src/assets/illustrations/student-character-asset';
-import { transportPermissions, transportAttendancePermissions } from 'src/constants/transport-menu';
 import { useGetTransportDashboardOverviewQuery } from 'src/redux/transport/vehicle-management/dashboard-report-api';
+import {
+  transportPaths,
+  transportPermissions,
+  transportAttendancePermissions,
+  transportSchoolLocationPermissions,
+} from 'src/constants/transport-menu';
 
 import TransportAdminDashboard from '.';
 
@@ -110,11 +115,14 @@ const overview: TransportDashboardOverview = {
   ],
 };
 
-function renderDashboard(permissions: string[] = [], yearId = 'year-1') {
+function renderDashboard(permissions: string[] = [], yearId = 'year-1', hasDashboardAccess = true) {
+  const grants = hasDashboardAccess
+    ? [transportPermissions.dashboard, ...permissions]
+    : permissions;
   const store = configureStore({
     reducer: {
       globalState: () => ({ currentYear: { id: yearId } }),
-      auth: () => ({ permissions: permissions.map((name) => ({ name, isGranted: true })) }),
+      auth: () => ({ permissions: grants.map((name) => ({ name, isGranted: true })) }),
     },
   });
   return render(
@@ -144,8 +152,32 @@ describe('TransportAdminDashboard', () => {
     });
   });
 
+  it('shows the setup guide link only to permitted users', () => {
+    renderDashboard([transportSchoolLocationPermissions.view]);
+    expect(screen.getByRole('link', { name: 'Setup guide' })).toHaveAttribute(
+      'href',
+      transportPaths.setup
+    );
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeVisible();
+  });
+
+  it('allows setup-only users to open the guide without fetching or displaying dashboard metrics', () => {
+    renderDashboard([transportSchoolLocationPermissions.view], 'year-1', false);
+    expect(mockedOverviewQuery).toHaveBeenCalledWith(
+      { academicYearId: 'year-1' },
+      expect.objectContaining({ skip: true })
+    );
+    expect(screen.getByRole('link', { name: 'Setup guide' })).toHaveAttribute(
+      'href',
+      transportPaths.setup
+    );
+    expect(screen.queryByText('Total Members')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
+  });
+
   it('renders the four metrics, operations, and attendance chart labels from the current scope', () => {
     renderDashboard();
+    expect(screen.queryByRole('link', { name: 'Setup guide' })).not.toBeInTheDocument();
     expect(mockedOverviewQuery).toHaveBeenCalledWith(
       { academicYearId: 'year-1' },
       {

@@ -15,13 +15,9 @@ import {
   useGetSeatLayoutsQuery,
   useSaveSeatLayoutMutation,
 } from 'src/redux/transport/seat-layout-api';
-import {
-  parseApiProblemDetail,
-  isApiProblemCodeMessage,
-  isGenericApiProblemMessage,
-} from 'src/utils/api-problem-details';
 
 import SeatLayoutEditor from './seat-layout-editor';
+import { seatLayoutError } from './seat-layout-errors';
 import { seatLayoutCapacity } from './seat-layout-model';
 import { settingsActionColumn } from '../settings/settings-action-column';
 import {
@@ -30,16 +26,6 @@ import {
 } from '../settings/vehicle-setup-status-filter';
 
 import type { VehicleSettingsCatalogProps } from '../settings/vehicle-settings-screen';
-
-function layoutError(error: unknown) {
-  const { errorCode, detail } = parseApiProblemDetail(error);
-  if (errorCode === 'TR:Setting:030012') return 'Seat layout name already exists.';
-  if (errorCode === 'TR:Setting:030013') return 'Choose an active vehicle type.';
-  if (errorCode === 'TR:Setting:030011') return 'Check the seat layout and try again.';
-  return !isGenericApiProblemMessage(detail) && !isApiProblemCodeMessage(detail)
-    ? detail
-    : 'Could not save the seat layout. Try again.';
-}
 
 export default function SeatLayoutsScreen({
   yearId,
@@ -76,7 +62,7 @@ export default function SeatLayoutsScreen({
         shikshaMitraToast.error({
           message: 'This layout changed. Reopen the latest record before saving.',
         });
-      } else shikshaMitraToast.error({ message: layoutError(error) });
+      } else shikshaMitraToast.error({ message: seatLayoutError(error) });
     } finally {
       saving.current = false;
     }

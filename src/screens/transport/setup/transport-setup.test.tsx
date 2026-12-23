@@ -63,6 +63,8 @@ it('shows only permitted settings and remembers the guide position', async () =>
   await user.click(screen.getByRole('button', { name: 'Continue' }));
   expect(screen.getByRole('heading', { name: 'School Location', level: 1 })).toBeVisible();
   expect(window.localStorage.getItem(storageKey)).toBe('location');
+  await user.click(screen.getByRole('button', { name: 'Save & exit' }));
+  expect(push).toHaveBeenCalledWith('/transport/dashboard');
   window.localStorage.removeItem(storageKey);
 });
 

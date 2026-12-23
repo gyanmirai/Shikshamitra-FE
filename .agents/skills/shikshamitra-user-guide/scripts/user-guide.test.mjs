@@ -56,15 +56,18 @@ test('adds live navigation for modules without guide content and for existing ch
   const models = withGuideNavigation([student, academic], navigation);
   const transport = models.find(({ id }) => id === 'transport');
   const screens = transport.submodules[0].navigation;
-  for (const title of ['Routes', 'Stops', 'Transport Staff', 'Vehicle Setup', 'Pricing Model', 'Zone/Area Configuration']) {
+  for (const title of ['Routes', 'Stops', 'Vehicles', 'Transport Staff', 'Transport Requests', 'Seat Allocation', 'Vehicle Setup', 'Pricing Model', 'Zone/Area']) {
     assert(screens.some((screen) => screen.title === title), title);
   }
   assert(!screens.some(({ title }) => title === 'Route Allocation'));
+  assert(!screens.some(({ title }) => title === 'Setup guide'));
   assert(!models.some(({ id }) => id === 'calendar'));
   assert.equal(models.find(({ id }) => id === 'student').submodules.length, student.submodules.length + 1);
   const html = renderGuide(template, models);
   assert.match(html, /href="#transport--area-app-navigation"/);
   assert.match(html, /data-search-path="Transport › Settings › Vehicle Setup"/);
+  assert.match(html, /data-search-path="Transport › Vehicles &amp; Staff › Vehicles"/);
+  assert.match(html, /data-search-path="Transport › Member Management › Seat Allocation"/);
   assert.doesNotMatch(html, /data-search-path="Transport[^"]*Route Allocation"/);
 });
 

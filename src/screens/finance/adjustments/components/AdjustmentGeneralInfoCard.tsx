@@ -254,7 +254,7 @@ const AdjustmentGeneralInfoCard: React.FC<{
           >
             <Autocomplete
               loading={studentLoading || studentFetching}
-              noOptionsText={values.divisionId ? 'No Student Found' : 'Select a division first'}
+              noOptionsText={values.divisionId ? 'No students found' : 'Select a division first'}
               fullWidth
               disabled={!values.divisionId}
               options={studentOptions}

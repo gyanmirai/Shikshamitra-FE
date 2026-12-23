@@ -15,7 +15,10 @@ import { additionalVehicleFields } from './register-vehicle-form';
 import VehicleSeatLayoutSection from './vehicle-seat-layout-section';
 
 import type { IVehicleData } from '../Components/type';
-import type { VehicleRegistrationValues } from './register-vehicle-form';
+import type {
+  VehicleRegistrationValues,
+  VehicleSeatLayoutCreationState,
+} from './register-vehicle-form';
 
 const ownershipOptions = [
   { label: 'School-owned', value: 'SchoolOwned' },
@@ -90,6 +93,9 @@ type Props = {
   >;
   vehicleTypes: SetupChoices;
   fuelTypes: SetupChoices;
+  canCreateSeatLayout: boolean;
+  layoutCreation: VehicleSeatLayoutCreationState;
+  onLayoutCreationChange: (state: VehicleSeatLayoutCreationState) => void;
   serverErrors: FormikErrors<VehicleRegistrationValues>;
   clearServerError: (field: keyof VehicleRegistrationValues) => void;
 };
@@ -101,6 +107,9 @@ export default function VehicleRegistrationFields({
   form,
   vehicleTypes,
   fuelTypes,
+  canCreateSeatLayout,
+  layoutCreation,
+  onLayoutCreationChange,
   serverErrors,
   clearServerError,
 }: Props) {
@@ -172,6 +181,7 @@ export default function VehicleRegistrationFields({
       <NumericFormatCustom
         {...fieldProps(name, label)}
         required={name === 'seatingCapacity'}
+        disabled={name === 'seatingCapacity' && layoutCreation !== 'closed'}
         prefix=""
         thousandSeparator={false}
         decimalScale={0}
@@ -216,7 +226,10 @@ export default function VehicleRegistrationFields({
               : options
           }
           disabledValues={unavailable && selected !== activeSelection ? [selected] : []}
-          disabled={Boolean(query && (query.isError || !query.currentData?.length))}
+          disabled={
+            Boolean(query && (query.isError || !query.currentData?.length)) ||
+            (name === 'vehicleTypeId' && layoutCreation !== 'closed')
+          }
           isLoading={Boolean(query?.isFetching && !query.currentData)}
           onChange={(value) => changeField(name, String(value))}
         />
@@ -244,12 +257,12 @@ export default function VehicleRegistrationFields({
       <FormSectionCard
         title="Vehicle Details"
         icon="mdi:bus"
-        descriptionTooltip="Choose active vehicle and fuel types and enter the number of passenger seats."
+        descriptionTooltip="Choose active vehicle and fuel types and enter the registered seating capacity."
       >
         <Grid container spacing={2}>
           <SetupChoicesStatus label="vehicle types" query={vehicleTypes} />
           <SetupChoicesStatus label="fuel types" query={fuelTypes} />
-          <Grid size={fieldSize}>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
             {selectField(
               'vehicleTypeId',
               'Vehicle type',
@@ -257,10 +270,12 @@ export default function VehicleRegistrationFields({
               vehicleTypes
             )}
           </Grid>
-          <Grid size={fieldSize}>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
             {selectField('fuelTypeId', 'Fuel type', fuelTypes.currentData ?? [], fuelTypes)}
           </Grid>
-          <Grid size={fieldSize}>{numericField('seatingCapacity', 'Seating capacity')}</Grid>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+            {numericField('seatingCapacity', 'Seating capacity')}
+          </Grid>
         </Grid>
       </FormSectionCard>
 
@@ -268,6 +283,13 @@ export default function VehicleRegistrationFields({
         academicYearId={academicYearId}
         savedVehicle={savedVehicle}
         form={form}
+        vehicleTypeName={
+          vehicleTypes.currentData?.find((option) => option.value === form.values.vehicleTypeId)
+            ?.label
+        }
+        canCreate={canCreateSeatLayout}
+        creationState={layoutCreation}
+        onCreationChange={onLayoutCreationChange}
       />
 
       <FormSectionCard

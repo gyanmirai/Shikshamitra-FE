@@ -14,7 +14,12 @@ import { useGetVehicleTypesQuery } from 'src/redux/transport/vehicle-management/
 import SeatLayoutFields from './seat-layout-fields';
 import SeatLayoutPreview from './seat-layout-preview';
 import { TransportDrawer, TransportFormDrawer } from '../components/transport-form-drawer';
-import { changeSeatType, defaultSeatLayout, validateSeatLayout } from './seat-layout-model';
+import {
+  changeSeatType,
+  defaultSeatLayout,
+  validateSeatLayout,
+  seatLayoutNameError,
+} from './seat-layout-model';
 
 import type { VehicleSettingRow } from '../settings/vehicle-settings-model';
 
@@ -51,16 +56,12 @@ export default function SeatLayoutEditor({
     initialValues,
     validate: (values) => {
       const errors: { name?: string; vehicleTypeId?: string } = {};
-      if (!values.name.trim() || values.name.trim().length > 100)
-        errors.name = 'Enter a name of 1 to 100 characters.';
-      else if (
-        layouts.some(
-          (row) =>
-            row.id !== (duplicate ? undefined : original?.id) &&
-            row.name.toLowerCase() === values.name.trim().toLowerCase()
-        )
-      )
-        errors.name = 'Seat layout name already exists.';
+      const nameError = seatLayoutNameError(
+        values.name,
+        layouts,
+        duplicate ? undefined : original?.id
+      );
+      if (nameError) errors.name = nameError;
       if (!values.vehicleTypeId) errors.vehicleTypeId = 'Choose a vehicle type.';
       else if (!vehicleTypes.some((type) => type.id === values.vehicleTypeId && type.isActive))
         errors.vehicleTypeId = 'Choose an active vehicle type.';
@@ -71,7 +72,7 @@ export default function SeatLayoutEditor({
       await onSave({ ...values, name: values.name.trim() }, duplicate ? undefined : original?.id);
     },
   });
-  const {definition} = form.values;
+  const { definition } = form.values;
   if (readOnly && original) {
     return (
       <TransportDrawer

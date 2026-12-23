@@ -110,6 +110,20 @@ describe('refund receipt selection', () => {
     expect(screen.getByLabelText('Selection total')).toHaveTextContent('0 installments · 0');
   });
 
+  it('keeps the selected balance and adjustment amount in the fee heading when it is collapsed', async () => {
+    const data = mocks.eligibility.currentData;
+    data.feeHeads[0].totalAdjustable = 325.75;
+    data.feeHeads[0].months[0].adjustable = 125.75;
+    render(<Request mode="adjustment" partial />);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select December 2026 · FIN-0' }));
+    const amount = await screen.findByRole('textbox', { name: 'Adjustment amount for December 2026 · FIN-0' });
+    await act(async () => fireEvent.change(amount, { target: { value: '50' } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Examination fee' }));
+    const header = screen.getByRole('button', { name: 'Expand Examination fee' });
+    expect(header).toHaveTextContent('Selected balance ₹ 125.75');
+    expect(header).toHaveTextContent('Adjustment ₹ 50.00');
+  });
+
   it('keeps an edited request on its saved receipt after clearing every selection', async () => {
     render(<Request lockedReceiptId="receipt-0" />);
     const savedReceipt = screen.getByRole('checkbox', { name: 'Select December 2026 · FIN-0' });

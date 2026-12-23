@@ -18,6 +18,8 @@ export type VehicleSeatLayoutDraft = VehicleSeatLayoutSelection & {
   templateName: string;
 };
 
+export type VehicleSeatLayoutCreationState = 'closed' | 'editing' | 'saving';
+
 export const savedSeatLayoutDraft = (saved: VehicleSeatLayout): VehicleSeatLayoutDraft => ({
   templateId: saved.templateId,
   templateName: saved.templateName,

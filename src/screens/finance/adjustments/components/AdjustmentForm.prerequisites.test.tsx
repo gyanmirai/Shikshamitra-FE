@@ -1,5 +1,6 @@
 import { it, vi, expect, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { shikshaMitraToast } from 'src/components/toast';
 
 import AdjustmentForm from './AdjustmentForm';
 
@@ -21,6 +22,22 @@ vi.mock('../../feeRefund/NewRefundForm/FeeHeadRefundTable', () => ({
 
 beforeEach(() => {
   state.eligibility = { currentData: { totalAdjustable: 0, feeHeads: [] } };
+});
+
+it('uses inline Formik validation for missing required remarks', async () => {
+  state.eligibility = {
+    currentData: { totalAdjustable: 100, feeHeads: [{ months: [{ adjustable: 100 }] }] },
+  };
+  const onSubmit = vi.fn();
+  render(<AdjustmentForm hideStudentInfoForm initialData={{
+    studentId: 'student',
+    feeHeadRefunds: [{ feeHeadId: 'head', months: [{ month: 'June 2026', dueFeeId: 'source', amount: '1' }] }],
+  }} onSubmit={onSubmit} onCancel={vi.fn()} />);
+  const remarks = screen.getByRole('textbox', { name: /remarks/i });
+  expect(remarks.closest('form')).toHaveAttribute('novalidate');
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  expect(await screen.findByText('Remarks is required')).toBeVisible();
+  expect(onSubmit).not.toHaveBeenCalled();
 });
 
 it('blocks an adjustment without an eligible paid source while retaining source selection and Cancel', () => {
@@ -155,6 +172,27 @@ it('reviews a new adjustment before submitting and keeps the draft when dismisse
   await screen.findByRole('dialog', { name: 'Submit Adjustment?' });
   fireEvent.click(screen.getByRole('button', { name: 'Confirm adjustment' }));
   await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+});
+
+it('reports a failed confirmation through the shared toast, keeps the review open and supports retry', async () => {
+  state.eligibility = {
+    currentData: { totalAdjustable: 100, feeHeads: [{ feeHeadId: 'head', months: [{ dueFeeId: 'june', adjustable: 100 }] }] },
+  };
+  vi.mocked(shikshaMitraToast.error).mockClear();
+  const onSubmit = vi.fn().mockRejectedValueOnce(new Error('Save failed')).mockResolvedValueOnce(undefined);
+  render(<AdjustmentForm requireConfirmation hideStudentInfoForm initialData={{
+    studentId: 'student', studentName: 'Example Student', remarks: 'QA adjustment',
+    feeHeadRefunds: [{ feeHeadId: 'head', months: [{ month: 'June 2026', dueFeeId: 'june', amount: '25' }] }],
+  }} onSubmit={onSubmit} onCancel={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  await screen.findByRole('dialog', { name: 'Submit Adjustment?' });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm adjustment' }));
+  await waitFor(() => expect(shikshaMitraToast.error).toHaveBeenCalledTimes(1));
+  expect(screen.getByRole('dialog', { name: 'Submit Adjustment?' })).toBeVisible();
+  expect(screen.queryByText('Save failed')).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm adjustment' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm adjustment' }));
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
 });
 
 it('keeps the entered source and remarks after a rejected save so the user can retry', async () => {

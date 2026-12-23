@@ -25,6 +25,7 @@ const {
   fuelTypes,
   toastError,
   seatLayoutOptions,
+  saveSeatLayout,
 } = vi.hoisted(() => ({
   addVehicle: vi.fn(),
   updateVehicle: vi.fn(),
@@ -35,6 +36,7 @@ const {
   fuelTypes: vi.fn(),
   toastError: vi.fn(),
   seatLayoutOptions: vi.fn(),
+  saveSeatLayout: vi.fn(),
 }));
 
 vi.mock('src/components/toast', () => ({
@@ -75,6 +77,7 @@ vi.mock('src/redux/transport/vehicle-management/vehicleDocumentDataApi', () => (
 }));
 vi.mock('src/redux/transport/seat-layout-api', () => ({
   useGetSeatLayoutOptionsQuery: seatLayoutOptions,
+  useSaveSeatLayoutMutation: () => [saveSeatLayout, { isLoading: false }],
 }));
 
 const savedVehicle = { id: 'vehicle-1', registrationNo: 'GJ 05 XX 0123' };
@@ -128,7 +131,7 @@ beforeEach(() => {
   seatLayoutOptions.mockReturnValue({ currentData: [], isFetching: false, isError: false });
 });
 
-function openRegistration(editVehicle?: IVehicleData) {
+function openRegistration(editVehicle?: IVehicleData, canCreateSeatLayout = false) {
   const onClose = vi.fn();
 
   renderWithTransportYear(
@@ -137,6 +140,7 @@ function openRegistration(editVehicle?: IVehicleData) {
         academicYearId="year-1"
         schoolName="Greenfield School"
         editVehicle={editVehicle}
+        canCreateSeatLayout={canCreateSeatLayout}
         onClose={onClose}
       />
     </ThemeProvider>
@@ -163,6 +167,104 @@ function fillRequiredDetails(ownership = 'School-owned') {
   });
   selectValue(/ownership type/i, ownership);
 }
+
+it('creates a capacity-matched seat layout in registration and selects the saved template', async () => {
+  const definition = {
+    rows: 8,
+    leftSeats: 2,
+    rightSeats: 2,
+    numbering: 'RowLetter',
+    driverPosition: 'Right',
+    doorPosition: 'Left',
+    lastRowSeats: 5,
+    overrides: [],
+  };
+  saveSeatLayout.mockImplementation(({ body }) => ({
+    unwrap: async () => ({
+      ...body,
+      id: 'new-layout',
+      vehicleTypeName: 'Bus',
+      concurrencyStamp: 'created-version',
+    }),
+  }));
+  openRegistration(undefined, true);
+  fillRequiredDetails();
+  fireEvent.change(screen.getByLabelText(/seating capacity/i), { target: { value: '33' } });
+  fireEvent.click(screen.getByRole('button', { name: /create seat layout/i }));
+  expect(screen.getByRole('button', { name: 'Save & next' })).toBeDisabled();
+  expect(screen.getByRole('textbox', { name: /layout name/i })).toBeVisible();
+  expect(screen.getByText('33 physical seats')).toBeVisible();
+  expect(screen.getByRole('combobox', { name: /seat type/i })).toHaveTextContent('Student seat');
+  fireEvent.change(screen.getByRole('spinbutton', { name: /^rows/i }), {
+    target: { value: '9' },
+  });
+  expect(screen.getByRole('button', { name: 'Save & select' })).toBeDisabled();
+  fireEvent.change(screen.getByRole('spinbutton', { name: /^rows/i }), {
+    target: { value: '8' },
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: /layout name/i }), {
+    target: { value: 'Bus - 33 Seats' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save & select' }));
+  await waitFor(() =>
+    expect(saveSeatLayout).toHaveBeenCalledWith({
+      academicYearId: 'year-1',
+      body: { name: 'Bus - 33 Seats', vehicleTypeId: 'bus-id', definition, isActive: true },
+    })
+  );
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save & next' })).toBeEnabled());
+  expect(screen.getByRole('combobox', { name: /seat layout/i })).toHaveTextContent(
+    'Bus - 33 Seats'
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save & next' }));
+  expect(await screen.findByRole('heading', { name: 'Vehicle Documents' })).toBeVisible();
+  expect(addVehicle).toHaveBeenCalledWith(
+    expect.objectContaining({
+      body: expect.objectContaining({
+        seatingCapacity: 33,
+        seatLayout: {
+          templateId: 'new-layout',
+          templateConcurrencyStamp: 'created-version',
+          definition,
+        },
+      }),
+    })
+  );
+});
+
+it('allows vehicle registration without granting the create seat layout permission', () => {
+  openRegistration();
+  fillRequiredDetails();
+  expect(screen.queryByRole('button', { name: /create seat layout/i })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Save & next' })).toBeEnabled();
+});
+
+it('keeps the vehicle draft and lets staff correct a duplicate layout name or cancel creation', async () => {
+  saveSeatLayout.mockReturnValueOnce({
+    unwrap: () =>
+      Promise.reject(
+        Object.assign(new Error('Duplicate name'), {
+          status: 400,
+          data: { errorCode: 'TR:Setting:030012', detail: 'Duplicate name' },
+        })
+      ),
+  });
+  openRegistration(undefined, true);
+  fillRequiredDetails();
+  fireEvent.click(screen.getByRole('button', { name: /create seat layout/i }));
+  fireEvent.change(screen.getByRole('textbox', { name: /layout name/i }), {
+    target: { value: 'Existing layout' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save & select' }));
+  expect(await screen.findByText('Seat layout name already exists.')).toBeVisible();
+  expect(screen.getByRole('textbox', { name: /layout name/i })).toHaveValue('Existing layout');
+  expect(screen.getByRole('button', { name: 'Save & next' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel layout creation' }));
+  expect(screen.queryByRole('textbox', { name: /layout name/i })).not.toBeInTheDocument();
+  expect(screen.getByLabelText(/registration no/i)).toHaveValue('GJ 05 XX 0123');
+  expect(screen.getByRole('button', { name: 'Save & next' })).toBeEnabled();
+  expect(addVehicle).not.toHaveBeenCalled();
+});
 
 it('registers a school-owned vehicle with additional details collapsed and school read-only', async () => {
   openRegistration();
