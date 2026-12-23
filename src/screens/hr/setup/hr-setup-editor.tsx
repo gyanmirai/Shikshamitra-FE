@@ -2,6 +2,7 @@
 
 import type { RootState } from 'src/redux/store';
 import type { HrSetupReadiness } from 'src/redux/hr/hr-setup-readiness-api';
+import type { ILeavePolicy } from 'src/screens/hr/policies/leave-policy-types';
 
 import { useSelector } from 'react-redux';
 import { useState, useContext } from 'react';
@@ -264,31 +265,71 @@ function TemplateEditor({ onSaved, revision }: Pick<Props, 'onSaved' | 'revision
 }
 
 function LeaveEditor({ readiness, onSaved }: Pick<Props, 'readiness' | 'onSaved'>) {
-  const navigate = useContext(HrSetupNavigationContext);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canCreate = hasGrantedPermission(permissions, hrLeavePolicyPermissions.create);
+  const canEdit = hasGrantedPermission(permissions, hrLeavePolicyPermissions.edit);
+  const reviewingDefault = readiness.checks.some(
+    (check) => check.code === 'leave-policy' && check.state === 'ready'
+  );
   const query = useGetLeavePoliciesQuery({
     academicYearId: readiness.academicYearId || undefined,
     page: 1,
     pageSize: 500,
+    // The active lookup sorts the default first. Unresolved setup also needs drafts.
+    archivedOnly: reviewingDefault ? undefined : false,
   });
-  const [selected, setSelected] = useState(canCreate ? 'new' : '');
-  const [row, setRow] = useState<React.ComponentProps<typeof LeavePolicyForm>['editData']>(null);
-  if (query.isError)
+  const failure = query.isError && (
+    <Alert
+      severity="error"
+      action={
+        <Button size="small" onClick={() => query.refetch()}>
+          Retry
+        </Button>
+      }
+    >
+      Unable to load leave policies.
+    </Alert>
+  );
+  if (!query.currentData)
+    return failure || <Alert severity="info">Loading leave policies...</Alert>;
+  return (
+    <Stack spacing={2}>
+      {failure}
+      <LeavePolicyPicker
+        key={readiness.academicYearId}
+        rows={canEdit ? query.currentData.items || [] : []}
+        canCreate={canCreate}
+        reviewingDefault={reviewingDefault}
+        onSaved={onSaved}
+      />
+    </Stack>
+  );
+}
+
+function LeavePolicyPicker({
+  rows,
+  canCreate,
+  reviewingDefault,
+  onSaved,
+}: {
+  rows: ILeavePolicy[];
+  canCreate: boolean;
+  reviewingDefault: boolean;
+  onSaved: Props['onSaved'];
+}) {
+  const navigate = useContext(HrSetupNavigationContext);
+  // Keep the selected revision stable while a background refresh updates the options.
+  const [row, setRow] = useState<ILeavePolicy | null | undefined>(() =>
+    rows.find((item) => item.isDefault && item.status === 'Active')
+  );
+  if (row === undefined && (reviewingDefault || (!canCreate && !rows.length)))
     return (
-      <Alert
-        severity="error"
-        action={
-          <Button size="small" onClick={() => query.refetch()}>
-            Retry
-          </Button>
-        }
-      >
-        Unable to load leave policies.
+      <Alert severity="warning">
+        No leave policy is available to edit here. Check setup again or ask an administrator to
+        configure the default.
       </Alert>
     );
-  if (!query.currentData) return <Alert severity="info">Loading leave policies...</Alert>;
-  const rows = query.currentData.items || [];
+  const selected = row?.id ?? (canCreate ? 'new' : '');
   return (
     <Stack spacing={2}>
       <TextField
@@ -298,13 +339,12 @@ function LeaveEditor({ readiness, onSaved }: Pick<Props, 'readiness' | 'onSaved'
         value={selected}
         onChange={(event) =>
           navigate(() => {
-            setSelected(event.target.value);
-            setRow(rows.find((item: { id: string }) => item.id === event.target.value) || null);
+            setRow(rows.find((item) => item.id === event.target.value) ?? null);
           })
         }
       >
         {canCreate && <MenuItem value="new">Create leave policy</MenuItem>}
-        {rows.map((item: { id: string; policyTitle?: string; title?: string }) => (
+        {rows.map((item) => (
           <MenuItem key={item.id} value={item.id}>
             {item.policyTitle || item.title}
           </MenuItem>

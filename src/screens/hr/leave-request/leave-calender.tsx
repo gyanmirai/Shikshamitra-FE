@@ -45,8 +45,12 @@ const LeaveCalendarForYear = () => {
   const popover = usePopover();
   const { employee } = useSelector((state: RootState) => state.auth);
   const { currentYear } = useSelector((state: RootState) => state.globalState);
-  const { options: organizationOptions, isLoading: organizationOptionsLoading } =
-    useAcademicOrganizationOptions(currentYear?.id);
+  const {
+    options: organizationOptions,
+    isLoading: organizationOptionsLoading,
+    isError: stagesFailed,
+    refetch: retryStages,
+  } = useAcademicOrganizationOptions(currentYear?.id);
   const [selectedMediumStageId, setSelectedMediumStageId] = useState<string>('');
   const [calendarVisibleRange, setCalendarVisibleRange] = useState<{
     rangeStart: string;
@@ -150,6 +154,7 @@ const LeaveCalendarForYear = () => {
 
   useEffect(() => {
     if (
+      !stagesFailed &&
       shouldClearSelectedOrganization(
         selectedMediumStageId,
         organizationOptions,
@@ -158,7 +163,7 @@ const LeaveCalendarForYear = () => {
     ) {
       setSelectedMediumStageId('');
     }
-  }, [organizationOptions, organizationOptionsLoading, selectedMediumStageId]);
+  }, [organizationOptions, organizationOptionsLoading, selectedMediumStageId, stagesFailed]);
 
   const calendarData = useMemo(
     () =>
@@ -198,6 +203,18 @@ const LeaveCalendarForYear = () => {
 
   return (
     <Stack spacing={1} sx={{ flex: 1, minHeight: 0, minWidth: 0 }}>
+      {stagesFailed && (
+        <HrNotice
+          severity="warning"
+          action={
+            <Button color="inherit" size="small" onClick={() => retryStages()}>
+              Retry stages
+            </Button>
+          }
+        >
+          Medium stages could not be loaded.
+        </HrNotice>
+      )}
       {calendarLoadFailed && (
         <HrNotice
           severity="error"

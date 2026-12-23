@@ -184,6 +184,7 @@ Organization changes clear staff selection. Staff pagination and filtering retai
 In Leave Calendar, select a medium stage to narrow the current year’s staff before the server counts and pages results.
 Changing the school year resets the selection.
 Changing the date range or filter, or closing the calendar, cancels obsolete page requests.
+If the stage list fails, **Retry stages** requests only that list and keeps the current leave events visible.
 
 My Leave reads the signed-in staff member without a selectable employee ID.
 A rejected link or forbidden request hides cached history and balances and directs the user to HR.
@@ -224,6 +225,10 @@ Checklists, embedded editors and completion share the same viewport-bounded heig
 Phones use the full viewport and show the current step and its position as text.
 The overall progress bar counts only server-reported ready checks; navigating between steps does not increase completion, and read failures do not display completion progress.
 Unfinished items appear first and completed items can be expanded for review.
+An intentional zero-day allocation can pass readiness while the warning remains visible on the policy step and completion screen.
+**Review Default Leave Policy** opens the existing active default.
+If it disappears, recheck setup before editing.
+An operator with edit access alone needs a non-archived policy to configure leave.
 Optional deductions remain separate from required checks.
 Users can configure shifts, policies and calendars, earning components, and salary templates through embedded versions of the existing editors.
 The Earning Components step also exposes optional deduction setup to operators with exact Deduction Components View and Add access, including before a template exists. Deductions are not an additional readiness requirement.

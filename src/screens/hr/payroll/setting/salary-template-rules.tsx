@@ -96,7 +96,7 @@ export default function SalaryTemplateRules({
             height: 1,
             display: 'flex',
             flexDirection: 'column',
-            '& > :first-child': {
+            '& > div:first-of-type': {
               flexShrink: 0,
               borderBottomStyle: 'solid',
               borderBottomWidth: 1,

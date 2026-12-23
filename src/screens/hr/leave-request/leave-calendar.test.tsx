@@ -35,12 +35,16 @@ vi.mock('react-redux', () => ({
 vi.mock('src/redux/hr/leaveApi', () => ({
   useLazyGetLeaveCalendarQuery: () => [trigger],
 }));
+const stageLookup = { isError: false, refetch: vi.fn() };
 vi.mock('src/screens/hr/hooks/useAcademicOrganizationOptions', () => ({
   useAcademicOrganizationOptions: () => ({
-    options: [
-      { id: 'primary', name: 'Primary' },
-      { id: 'secondary', name: 'Secondary' },
-    ],
+    ...stageLookup,
+    options: stageLookup.isError
+      ? []
+      : [
+          { id: 'primary', name: 'Primary' },
+          { id: 'secondary', name: 'Secondary' },
+        ],
   }),
 }));
 
@@ -134,4 +138,22 @@ it('aborts the active request and never starts another page after leaving the ca
   await act(async () => release());
   expect(abort).toHaveBeenCalledTimes(1);
   expect(trigger).toHaveBeenCalledTimes(1);
+});
+
+it('retries an unavailable stage list without reloading the calendar', async () => {
+  stageLookup.isError = true;
+  trigger.mockClear();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 2, 15));
+  try {
+    render(calendar());
+    expect(await screen.findByText('Paid [Test Staff] APPROVED')).toBeInTheDocument();
+    const calls = trigger.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry stages' }));
+    expect(stageLookup.refetch).toHaveBeenCalledOnce();
+    expect(trigger).toHaveBeenCalledTimes(calls);
+  } finally {
+    stageLookup.isError = false;
+    vi.useRealTimers();
+  }
 });
