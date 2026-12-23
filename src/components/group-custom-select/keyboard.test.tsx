@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { it, expect, describe } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { menu } from 'src/theme/core/components/menu';
+import { createTheme } from 'src/theme/create-theme';
 import { render, screen, waitFor } from '@testing-library/react';
-import { extendTheme, ThemeProvider } from '@mui/material/styles';
+import { ThemeProvider } from '@mui/material/styles';
+import { defaultSettings } from 'src/components/settings/config-settings';
 
 import GroupCustomSelect from './index';
 
-const theme = extendTheme({ components: menu });
+const theme = createTheme(defaultSettings);
 const options = [
   {
     label: 'Core subjects',
@@ -53,6 +54,8 @@ describe('grouped dropdown keyboard selection', () => {
     const user = userEvent.setup();
     render(<GroupedSelectFixture />);
     await user.click(screen.getByRole('combobox'));
+    expect(screen.getByRole('textbox', { name: 'Search Subjects' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
     expect(screen.getByRole('option', { name: 'English' })).toHaveFocus();
     await user.keyboard('{ArrowDown}{ArrowDown}');
     expect(screen.getByRole('option', { name: 'Music' })).toHaveFocus();
@@ -69,7 +72,7 @@ describe('grouped dropdown keyboard selection', () => {
     const user = userEvent.setup();
     render(<GroupedSelectFixture />);
     await user.click(screen.getByRole('combobox'));
-    await user.keyboard('{Enter}{ArrowDown}{ArrowDown}{Enter}');
+    await user.keyboard('{ArrowDown}{Enter}{ArrowDown}{ArrowDown}{Enter}');
     expect(screen.getByLabelText('Selected subjects')).toHaveTextContent('english, music');
     expect(screen.getByRole('option', { name: 'English' })).toHaveAttribute(
       'aria-selected',

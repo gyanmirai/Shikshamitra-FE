@@ -14,7 +14,7 @@ import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { CommunicationChannelType } from 'src/redux/communication/communicationTypes';
 import { useSavePersonalNotificationPreferenceMutation } from 'src/redux/communication/notification-self-api';
 import {
-  Alert, Stack, Button, Switch, Checkbox, TextField, DialogActions, FormControlLabel,
+  Alert, Stack, Button, Switch, Checkbox, MenuItem, TextField, DialogActions, FormControlLabel,
 } from '@mui/material';
 
 type Selection = Pick<NotificationPreference, 'category' | 'studentId'>;
@@ -170,19 +170,19 @@ export function NotificationPreferenceForm({
               descriptionTooltip="Account-wide settings also apply to linked students. Delivery follows school rules and channel consent.">
               <Stack direction={{ xs: 'column', sm: 'row' }} gap={2}>
                 <TextField select fullWidth size="small" id={`${id}-category`} label="Category"
-                  disabled={busy} slotProps={{ select: { native: true } }} value={selection.category}
+                  disabled={busy} value={selection.category}
                   onChange={({ target: { value } }) => requestChange(() => onSelect({ ...selection, category: value }))}>
                   {options.categories.map(({ category }) => (
-                    <option key={category} value={category}>{categoryLabel(category)}</option>
+                    <MenuItem key={category} value={category}>{categoryLabel(category)}</MenuItem>
                   ))}
                 </TextField>
                 {options.students.length > 0 && (
                   <TextField select fullWidth size="small" id={`${id}-scope`} label="Apply to"
-                    disabled={busy} slotProps={{ inputLabel: { shrink: true }, select: { native: true } }} value={selection.studentId ?? ''}
+                    disabled={busy} slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }} value={selection.studentId ?? ''}
                     onChange={({ target: { value } }) => requestChange(() => onSelect({ ...selection, studentId: value || null }))}>
-                    <option value="">All my notifications</option>
+                    <MenuItem value="">All my notifications</MenuItem>
                     {options.students.map(({ studentId, displayName }) => (
-                      <option key={studentId} value={studentId}>{displayName}</option>
+                      <MenuItem key={studentId} value={studentId}>{displayName}</MenuItem>
                     ))}
                   </TextField>
                 )}

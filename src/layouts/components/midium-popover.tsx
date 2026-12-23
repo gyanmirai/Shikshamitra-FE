@@ -4,11 +4,11 @@ import type { ButtonBaseProps } from '@mui/material/ButtonBase';
 
 import { useCallback } from 'react';
 import Box from '@mui/material/Box';
-import MenuList from '@mui/material/MenuList';
 import MenuItem from '@mui/material/MenuItem';
 import { Iconify } from 'src/components/iconify';
 import ButtonBase from '@mui/material/ButtonBase';
 import { usePopover, CustomPopover } from 'src/components/custom-popover';
+import { SearchableMenuList } from 'src/components/custom-select/searchable-menu-list';
 
 // ----------------------------------------------------------------------
 
@@ -91,7 +91,7 @@ export function MediumPopover({ data = [], sx, medium, setMedium, ...other }: Me
         onClose={popover.onClose}
         slotProps={{ arrow: { placement: 'top-left' } }}
       >
-        <MenuList sx={{ width: 240 }}>
+        <SearchableMenuList aria-label="Mediums" sx={{ width: 240 }}>
           {data.length ? (
             data.map((option) => (
               <MenuItem
@@ -112,7 +112,7 @@ export function MediumPopover({ data = [], sx, medium, setMedium, ...other }: Me
           ) : (
             <MenuItem>No Mediums Available</MenuItem>
           )}
-        </MenuList>
+        </SearchableMenuList>
       </CustomPopover>
     </>
   );

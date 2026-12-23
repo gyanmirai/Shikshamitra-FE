@@ -1,6 +1,6 @@
 import type { SxProps, FormControlProps } from '@mui/material';
 
-import React from 'react';
+import React, { useId } from 'react';
 import {
   Chip,
   Select,
@@ -13,6 +13,7 @@ import {
   FormHelperText,
   CircularProgress,
 } from '@mui/material';
+import { SearchableMenuList } from 'src/components/custom-select/searchable-menu-list';
 
 type OptionGroup<T extends string> = {
   label: string;
@@ -52,6 +53,7 @@ const GroupCustomSelect = <T extends string>({
   formControlProps,
   ...props
 }: GroupSelectProps<T>): React.ReactElement => {
+  const labelId = useId();
   const handleChange = (event: any) => {
     const selectedValue: string[] | number[] = event.target.value;
     onChange(selectedValue);
@@ -68,7 +70,7 @@ const GroupCustomSelect = <T extends string>({
 
   return (
     <FormControl error={error} sx={{ width: '100%' }} {...formControlProps}>
-      <InputLabel size="small" sx={{ fontSize: '14px' }}>
+      <InputLabel id={labelId} size="small" sx={{ fontSize: '14px' }}>
         {label}
       </InputLabel>
       <Select
@@ -77,6 +79,8 @@ const GroupCustomSelect = <T extends string>({
         onChange={handleChange}
         size="small"
         label={label}
+        labelId={labelId}
+        MenuProps={{ slots: { list: SearchableMenuList } }}
         renderValue={(selected) => (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
             {(selected as (string | number)[]).map((val) => {

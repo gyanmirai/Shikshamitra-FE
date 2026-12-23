@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { it, vi, expect } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { menu } from 'src/theme/core/components/menu';
+import { createTheme } from 'src/theme/create-theme';
 import { render, screen } from '@testing-library/react';
-import { extendTheme, ThemeProvider } from '@mui/material/styles';
+import { ThemeProvider } from '@mui/material/styles';
+import { defaultSettings } from 'src/components/settings/config-settings';
 
 import CustomSelect from './index';
 
 function Fixture({ submit = vi.fn() }) {
   const [value, setValue] = useState<string[] | number[]>([]);
   return (
-    <ThemeProvider theme={extendTheme({ components: menu })}>
+    <ThemeProvider theme={createTheme(defaultSettings)}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -40,7 +41,7 @@ it('keeps selected values when Tab dismisses the focused bulk action', async () 
   const submit = vi.fn();
   render(<Fixture submit={submit} />);
   await user.tab();
-  await user.keyboard('{Enter}{Home}{Enter}');
+  await user.keyboard('{Enter}{ArrowDown}{Enter}');
   expect(screen.getByLabelText('Selected values')).toHaveTextContent('[1,2]');
   await user.keyboard('{Home}');
   expect(screen.getByRole('option', { name: 'Deselect All' })).toHaveFocus();
@@ -55,7 +56,7 @@ it('continues selecting an ordinary focused option on forward Tab', async () => 
   const submit = vi.fn();
   render(<Fixture submit={submit} />);
   await user.tab();
-  await user.keyboard('{Enter}{Home}{ArrowDown}');
+  await user.keyboard('{Enter}{ArrowDown}{ArrowDown}');
   expect(screen.getByRole('option', { name: 'Name' })).toHaveFocus();
   await user.tab();
   expect(screen.queryByRole('listbox')).not.toBeInTheDocument();

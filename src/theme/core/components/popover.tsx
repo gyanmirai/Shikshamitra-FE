@@ -14,6 +14,11 @@ const MuiPopover: Components<Theme>['MuiPopover'] = {
     paper: ({ theme }) => ({
       ...paper({ theme, dropdown: true }),
       [`& .${listClasses.root}`]: { paddingTop: 0, paddingBottom: 0 },
+      '&:has([data-dropdown-search])': {
+        backgroundColor: theme.vars.palette.background.paper,
+        backgroundImage: 'none',
+        backdropFilter: 'none',
+      },
     }),
   },
 };

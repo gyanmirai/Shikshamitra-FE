@@ -24,6 +24,7 @@ import { SubjectColorIndicator } from 'src/components/subject-color/SubejctColor
 
 import { SearchHeader } from './search-header';
 import { useSearchMenu } from './use-search-menu';
+import { SelectMenuList } from './searchable-menu-list';
 
 // Select clones direct children with role="option". Keep group labels presentational,
 // just like SearchHeader, and skip them during menu keyboard navigation.
@@ -91,7 +92,7 @@ const CustomSelect = <T extends string, J extends boolean>({
   labelKey = 'label' as T,
   valueKey = 'value' as T,
   formControlProps,
-  isSearch = false,
+  isSearch = true,
   searchPlaceholder,
   addOtherItemText = '',
   addOtherItemOnClick,
@@ -106,7 +107,8 @@ const CustomSelect = <T extends string, J extends boolean>({
   inputProps,
   ...props
 }: CustomSelectProps<T, J>): React.ReactElement => {
-  const searchMenu = useSearchMenu(isSearch, props.MenuProps, formControlProps?.ref);
+  const [menuOpen, setMenuOpen] = useState(Boolean(props.defaultOpen));
+  const searchMenu = useSearchMenu(isSearch, props.open ?? menuOpen, props.MenuProps, formControlProps?.ref);
   const [search, setSearch] = useState('');
   const normalizedSearch = search.trim().toLocaleLowerCase();
   const filteredOptions = (options ?? []).filter(
@@ -277,8 +279,14 @@ const CustomSelect = <T extends string, J extends boolean>({
             {...props}
             MenuProps={{
               ...searchMenu.menuProps,
+              slots: { list: SelectMenuList, ...props.MenuProps?.slots },
+            }}
+            onOpen={(event) => {
+              setMenuOpen(true);
+              props.onOpen?.(event);
             }}
             onClose={(event) => {
+              setMenuOpen(false);
               setSearch('');
               props.onClose?.(event);
             }}

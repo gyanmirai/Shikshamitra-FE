@@ -220,7 +220,6 @@ export default function TransportReportFilters({
           ...(selectionUnavailable ? [{ value: selected, label: 'Unavailable selection' }] : []),
           ...options,
         ]}
-        isSearch={options.length > 5}
         disabledValues={selectionUnavailable ? [selected] : []}
         error={Boolean(form.errors[field])}
         helperText={form.errors[field]}

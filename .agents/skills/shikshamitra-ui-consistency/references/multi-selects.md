@@ -5,9 +5,9 @@ Choose an existing wrapper by interaction and data contract, not by copying a ne
 
 | Need | Component / actual contract |
 | --- | --- |
-| Bounded known choices, optionally locally searchable | [CustomSelect](../../../../src/components/custom-select/index.tsx) with `multiple`, ID array, `onChange(value)`; the CustomSelect guide owns its supported props |
+| Bounded known choices, locally searchable | [CustomSelect](../../../../src/components/custom-select/index.tsx) with `multiple`, ID array, `onChange(value)`; search is enabled by default for every option count |
 | Searchable local list with checkbox options and compact chip overflow | [ResponsiveMultiSelect](../../../../src/components/responsiveMultiSelect/index.tsx): `options`, ID-array `value`, `onChange(string[])`, `getOptionLabel`, `getOptionValue`, `label`, `disabled`, `error`, `helperText`, `isLoading` |
-| Grouped local multiple choices | [GroupCustomSelect](../../../../src/components/group-custom-select/index.tsx): groups `{ label, group: true, items }`, `value`, `onChange`, `labelKey`, `valueKey`, feedback/loading props, `formControlProps` |
+| Searchable grouped local multiple choices | [GroupCustomSelect](../../../../src/components/group-custom-select/index.tsx): groups `{ label, group: true, items }`, `value`, `onChange`, `labelKey`, `valueKey`, feedback/loading props, `formControlProps`; uses `SearchableMenuList` |
 | Remote/paged selection | Inspect [PaginatedSearchSelect](searchable-dropdowns.md). Do not infer multi-select support from its autocomplete origin; verify the actual props before adoption |
 
 ## Rules and wrapper limitations

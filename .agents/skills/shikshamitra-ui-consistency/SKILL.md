@@ -36,6 +36,15 @@ For API request failures, follow [feedback.md](references/feedback.md). The stan
 owns overall request feedback, including document uploads and mutations in open dialogs.
 Retain field-level validation and explicit persistent prerequisites.
 
+## Mandatory searchable dropdown rule
+
+Every editable value-selection dropdown must be searchable, including short static lists,
+form fields, table filters, and grouped or multiple selections. Apply the
+[searchable dropdown standard](references/searchable-dropdowns.md#mandatory-system-wide-rule)
+whenever adding or reviewing a selection control. Use the shared search behavior and keep it
+enabled for every option count. Use the [action-menu guide](references/adaptive-three-dots-actions.md)
+for command menus such as Edit and Delete.
+
 ## Pattern routing
 
 | Surface | Read | Reference image / pending slot |
@@ -51,9 +60,9 @@ Retain field-level validation and explicit persistent prerequisites.
 | Section cards, headings/help, required fields with ShakingTextField, form/view typography | [sections.md](references/sections.md), including the required-field wrapper rule | [Form](assets/drawer.png), [view](assets/drawer-view.png) |
 | Page form or its corresponding view sections | [page-forms.md](references/page-forms.md) and sections | [Syllabus](assets/page-form-syllabus.png) |
 | Ordered stepper form on a page or in a drawer; validation/navigation/save/preview | [stepper-forms.md](references/stepper-forms.md) and the matching shell/section guides | [Rubric Template](assets/stepper-form-rubric-template.png) |
-| CustomSelect labels, required/help, options, and validation | [custom-select.md](references/custom-select.md) | [Closed field context](assets/drawer.png) |
+| CustomSelect labels, required/help, options, and validation | [custom-select.md](references/custom-select.md) and [mandatory searchable dropdown rule](references/searchable-dropdowns.md#mandatory-system-wide-rule) | [Closed field context](assets/drawer.png) |
 | NumericFormatCustom amounts/percentages/counts, labels/help/validation, formatNumber display | [numeric-format-custom.md](references/numeric-format-custom.md) | [Percentage field context](assets/drawer.png); other modes/states unpictured |
-| Searchable local or remote dropdown | [searchable-dropdowns.md](references/searchable-dropdowns.md) plus CustomSelect | [Open Staff member list](assets/searchable-dropdown-open.png) |
+| Any value-selection dropdown, local or remote, including small lists and filters | [searchable-dropdowns.md](references/searchable-dropdowns.md) plus CustomSelect | [Open Staff member list](assets/searchable-dropdown-open.png) |
 | CustomUpload attachments: types/size, required/help/validation, progress, preview/remove | [custom-upload.md](references/custom-upload.md) plus the owning form/section guides | [Local empty upload field](assets/local-upload-empty.jpg); populated/progress states unpictured |
 | Single date / date-time and validation | [date-pickers.md](references/date-pickers.md) | [Local single-date popup](assets/local-single-date-open.jpg); date-time state unpictured |
 | Date-range field, calendar, Apply/Cancel/Reset, validation | [date-range-picker.md](references/date-range-picker.md) | [Closed](assets/page-form-syllabus.png), [open](assets/date-range-picker-open.png) |

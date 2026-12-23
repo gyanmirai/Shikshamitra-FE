@@ -68,7 +68,7 @@ it('toggles numeric IDs by keyboard while retaining locked values without submit
   const submit = vi.fn();
   render(<Fixture submit={submit} numeric />);
   await user.tab();
-  await user.keyboard('{Enter}{Home}{Enter}');
+  await user.keyboard('{Enter}{ArrowDown}{Enter}');
   expect(screen.getByLabelText('Selected values')).toHaveTextContent('[9,1,2]');
   await user.keyboard('{Home}{Enter}');
   expect(screen.getByLabelText('Selected values')).toHaveTextContent('[9]');

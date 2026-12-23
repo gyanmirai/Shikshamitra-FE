@@ -97,18 +97,20 @@ export function ChatNavAccount() {
 
             <FormControl fullWidth>
               <Select
-                native
                 fullWidth
                 value={status}
                 onChange={handleChangeStatus}
                 input={<InputBase />}
-                inputProps={{ id: 'chat-status-select', sx: { textTransform: 'capitalize' } }}
-                sx={{ [`& .${svgIconClasses.root}`]: { right: 0 } }}
+                inputProps={{ id: 'chat-status-select', 'aria-label': 'Chat status' }}
+                sx={{
+                  '& .MuiSelect-select': { textTransform: 'capitalize' },
+                  [`& .${svgIconClasses.root}`]: { right: 0 },
+                }}
               >
                 {['online', 'alway', 'busy', 'offline'].map((option) => (
-                  <option key={option} value={option}>
+                  <MenuItem key={option} value={option} sx={{ textTransform: 'capitalize' }}>
                     {option}
-                  </option>
+                  </MenuItem>
                 ))}
               </Select>
             </FormControl>
