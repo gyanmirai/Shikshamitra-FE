@@ -717,7 +717,7 @@ describe('Run Payroll preview feedback', () => {
     expect(mocks.lock).not.toHaveBeenCalled();
   });
 
-  it.each(['NO_WORKING_DAYS', 'ATTENDANCE_SALARY_DEDUCTION_CONFIGURATION'])(
+  it.each(['NO_WORKING_DAYS', 'ATTENDANCE_SALARY_DEDUCTION_CONFIGURATION', 'ESI_POLICY_REQUIRED'])(
     'explains the backend blocker %s and does not offer to lock it',
     async (code) => {
       mocks.preview.data.items[0].issueCodes = [code];
@@ -933,6 +933,13 @@ describe('Run Payroll preview feedback', () => {
     expect(screen.getByText('Attendance missing')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Lock Reviewed' })).toBeDisabled();
     expect(mocks.lock).not.toHaveBeenCalled();
+  });
+
+  it('does not offer review without an effective ESIC policy', () => {
+    mocks.preview.data.items[0].reviewStatus = 'PENDING';
+    mocks.preview.data.items[0].issueCodes = ['ESI_POLICY_REQUIRED'];
+    render(view());
+    expect(screen.getByRole('checkbox', { name: 'Select payroll for Test Staff' })).toBeDisabled();
   });
 
   it('disables selection for the operator’s own payroll', () => {

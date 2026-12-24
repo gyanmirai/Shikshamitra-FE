@@ -94,6 +94,11 @@ export function useManualAttendanceDay() {
     [employeeData]
   );
   const isDirty = changedRows.length > 0;
+  const [selfEditReason, setSelfEditReason] = useState('');
+  const needsSelfEditReason = changedRows.some((row) => row.isOwnAttendance && row.canEditOwnAttendance);
+  useEffect(() => {
+    if (!needsSelfEditReason) setSelfEditReason('');
+  }, [needsSelfEditReason]);
 
   const { query, setQuery, exportTable, table } = useManualAttendanceTable(
     toAttendanceDateParam(date),
@@ -331,6 +336,7 @@ export function useManualAttendanceDay() {
     return saveDay({
       date,
       rows: dirtyRows,
+      selfEditReason,
       reload: () => refetchDayAttendance().unwrap(),
       apply: syncRowsFromDayResponse,
       refreshDraft: async () => {
@@ -350,7 +356,8 @@ export function useManualAttendanceDay() {
     });
   };
 
-  const lockDisabled = !dayReady || isHoliday || (!isLocked && isFutureDate);
+  const missingSelfEditReason = needsSelfEditReason && !selfEditReason.trim();
+  const lockDisabled = !dayReady || isHoliday || (!isLocked && (isFutureDate || missingSelfEditReason));
   const handleLockToggle = async () => {
     if (!canLock || (!isLocked && isFutureDate)) return;
     if (!dayReady) {
@@ -424,6 +431,10 @@ export function useManualAttendanceDay() {
     dayReady,
     isDirty,
     isUpdating,
+    needsSelfEditReason,
+    missingSelfEditReason,
+    selfEditReason,
+    setSelfEditReason,
     substitution,
     statusReadOnly,
     showTimeColumns,

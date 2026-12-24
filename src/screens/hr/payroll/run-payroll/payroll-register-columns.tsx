@@ -9,7 +9,7 @@ import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import { PAYROLL_ISSUE_LABELS as ISSUE_LABELS } from 'src/constants/payroll-issues';
 import { Box, Chip, Stack, Avatar, Tooltip, Checkbox, Typography } from '@mui/material';
 
-import { statusColor, isAttendanceReviewBlocked } from './payroll-register-row';
+import { statusColor, isPayrollReviewBlocked } from './payroll-register-row';
 import { payrollIssueOptions, payrollStatusOptions } from './register-table-criteria';
 
 import type { PayrollRow } from './payroll-register-row';
@@ -59,8 +59,8 @@ export function buildPayrollRegisterColumns(
         );
       },
       render(_value, row) {
-        const attendanceBlocked = isAttendanceReviewBlocked(row as PayrollRow);
-        const disabled = row.isOwnPayroll || attendanceBlocked || row.status === 'LOCKED' || row.status === 'SUBMITTED';
+        const reviewBlocked = isPayrollReviewBlocked(row as PayrollRow);
+        const disabled = row.isOwnPayroll || reviewBlocked || row.status === 'LOCKED' || row.status === 'SUBMITTED';
         return (
           <Checkbox
             inputProps={{ 'aria-label': `Select payroll for ${row.employeeName}` }}

@@ -24,6 +24,7 @@ export const MANUAL_ATTENDANCE_STATUS_FILTER_OPTIONS = [
 
 export const APPROVED_LEAVE_EDIT_REASON =
   'Approved leave cannot be changed here. Update the leave request first.';
+export const OWN_ATTENDANCE_READ_ONLY = 'Ask another authorized staff member to record your attendance.';
 
 type ManualAttendanceTimeStatus =
   typeof MANUAL_ATTENDANCE_UI_STATUS.Present | typeof MANUAL_ATTENDANCE_UI_STATUS.HalfDay;
@@ -38,6 +39,8 @@ export type ManualAttendanceSaveRow = {
   employeeId?: string;
   status?: ManualAttendanceUiStatus | string;
   isApprovedLeave?: boolean;
+  isOwnAttendance?: boolean;
+  canEditOwnAttendance?: boolean;
   hasApprovedShiftRelativeHalfDay?: boolean;
   hasSavedAttendance?: boolean;
   requiresExplicitPunchEdit?: boolean;
@@ -81,8 +84,9 @@ export type ManualAttendanceDayActionState = {
 };
 
 export const canEditManualAttendanceRow = (row: ManualAttendanceSaveRow) =>
-  row.hasApprovedShiftRelativeHalfDay ||
-  (!row.isApprovedLeave && row.status !== MANUAL_ATTENDANCE_UI_STATUS.OnLeave);
+  (!row.isOwnAttendance || row.canEditOwnAttendance === true) &&
+  (row.hasApprovedShiftRelativeHalfDay ||
+    (!row.isApprovedLeave && row.status !== MANUAL_ATTENDANCE_UI_STATUS.OnLeave));
 
 export const applyManualAttendanceStatusDefaults = <TRow extends ManualAttendanceShiftTimeRow>(
   row: TRow,
@@ -325,6 +329,9 @@ export const getManualAttendanceStatusDisabledReason = (
   row: ManualAttendanceSaveRow,
   status: ManualAttendanceUiStatus
 ): string | null => {
+  if (row.isOwnAttendance && !row.canEditOwnAttendance) {
+    return OWN_ATTENDANCE_READ_ONLY;
+  }
   if (!canEditManualAttendanceRow(row)) {
     return APPROVED_LEAVE_EDIT_REASON;
   }
@@ -342,7 +349,7 @@ export const getManualAttendanceStatusDisabledReason = (
 export const applyManualAttendanceBulkStatus = <TRow extends ManualAttendanceSaveRow>(
   rows: TRow[],
   status: ManualAttendanceUiStatus
-) => rows.map((row) => applyManualAttendanceRowStatus(row, status));
+) => rows.map((row) => (row.isOwnAttendance ? row : applyManualAttendanceRowStatus(row, status)));
 
 export const isManualAttendanceBulkStatusDisabled = (
   rows: ManualAttendanceSaveRow[],
@@ -356,7 +363,7 @@ export const isManualAttendanceBulkStatusDisabled = (
     state.isOutsideAcademicYear ||
     rows.length === 0 ||
     rows.every(
-      (row) => row.status === status || getManualAttendanceStatusDisabledReason(row, status)
+      (row) => row.isOwnAttendance || row.status === status || getManualAttendanceStatusDisabledReason(row, status)
     )
   );
 

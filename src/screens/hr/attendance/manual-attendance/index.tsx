@@ -128,7 +128,7 @@ const ManualAttendanceScreen = () => {
           { name: 'Attendance Management', href: hrPaths.attendance.dashboard },
           { name: 'Mark Attendance' },
         ]}
-        description="Choose a date and mark each staff member. Bulk actions apply to the current page."
+        description="Choose a date and mark each staff member. Bulk actions apply to this page and skip your own row."
       />
 
       <Box
@@ -310,6 +310,7 @@ const ManualAttendanceScreen = () => {
                   isFutureDate ||
                   isOutsideAcademicYear ||
                   employeeData.length === 0 ||
+                  day.missingSelfEditReason ||
                   !isDirty
                 }
               >
@@ -320,6 +321,20 @@ const ManualAttendanceScreen = () => {
         </Stack>
       </Box>
 
+      {day.needsSelfEditReason && (
+        <TextField
+          required
+          fullWidth
+          size="small"
+          label="Reason for changing your own attendance"
+          value={day.selfEditReason}
+          disabled={isUpdating}
+          onChange={(event) => day.setSelfEditReason(event.target.value)}
+          slotProps={{ htmlInput: { maxLength: 256 } }}
+          helperText="This reason will be recorded in the attendance audit history."
+          sx={{ mb: 1 }}
+        />
+      )}
       {query.department || query.isTeaching !== undefined ? (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
           Applied filters:{' '}

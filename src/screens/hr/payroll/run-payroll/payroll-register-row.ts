@@ -74,10 +74,11 @@ export const statusColor = {
   LOCKED: 'success',
 } as const;
 
-export function isAttendanceReviewBlocked(row: Pick<PayrollRow, 'status' | 'issueCodes'>) {
+export function isPayrollReviewBlocked(row: Pick<PayrollRow, 'status' | 'issueCodes'>) {
   return (
     row.status === 'PENDING' &&
-    (row.issueCodes.includes('NO_ATTENDANCE') ||
+    (row.issueCodes.includes('ESI_POLICY_REQUIRED') ||
+      row.issueCodes.includes('NO_ATTENDANCE') ||
       row.issueCodes.includes('PAYROLL_DAY_COVERAGE_REQUIRED'))
   );
 }
