@@ -528,7 +528,7 @@ async function createInviteThroughUi(page: Page, candidate: CandidateFixture) {
 
   const invite = (await createResponse.json()) as InviteResponse;
   expect(invite.token).toBeTruthy();
-  expect(invite.publicPath).toContain('/employee-application/');
+  expect(invite.publicPath).toBe(`/employee-application#token=${invite.token}`);
   expect(invite.application.id).toBeTruthy();
   expect(invite.application.publicPath).toBe(invite.publicPath);
   expect(typeof invite.emailDeliverySucceeded).toBe('boolean');
@@ -984,8 +984,9 @@ test.describe('HR Staff onboarding E2E', () => {
       await submitPublicApplication(publicPage);
 
       const duplicateResponse = await publicPage.request.post(
-        `${apiBaseUrl()}/api/public/employee-applications/${invite.token}/submit`,
+        `${apiBaseUrl()}/api/public/employee-applications/submit`,
         {
+          headers: { 'X-Employee-Application-Token': invite.token },
           multipart: {
             data: JSON.stringify(duplicatePublicSubmitPayload(candidate)),
           },

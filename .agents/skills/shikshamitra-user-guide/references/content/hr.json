@@ -142,7 +142,8 @@
           "steps": [
             "Select Create invite and enter Email. Add identifying details such as the candidate’s name and Position when available.",
             "Choose Organization / work assignment. If you choose Specific organization(s), confirm the academic year and select the intended Board–Medium–Stage entries.",
-            "Select Create link and read the delivery result. If needed, open the invitation and use Copy link to share it privately with the verified candidate."
+            "Select Create link and read the delivery result. If needed, use Copy link to share the complete invitation privately with the verified candidate.",
+            "Ask the candidate to open the complete link, including the part after #. If the form reports too many attempts, keep the page open and wait a minute before trying again."
           ],
           "result": "The application appears as Invitation sent. The candidate can complete the form through the invitation link.",
           "sources": [
