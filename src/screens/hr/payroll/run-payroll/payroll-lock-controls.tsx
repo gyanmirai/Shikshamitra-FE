@@ -83,7 +83,7 @@ export function PayrollLockDialog({ lock, monthLabel }: Props & { monthLabel: st
             <strong>{monthLabel}</strong>. Unreviewed rows will remain pending.
           </Typography>
           <HrNotice severity="warning">
-            TDS is not calculated automatically. Verify income tax deductions before locking payroll.
+            Verify TDS for this month. Review exceptions and any manual deductions before locking payroll.
           </HrNotice>
           {sectionReview && (
             <TextField

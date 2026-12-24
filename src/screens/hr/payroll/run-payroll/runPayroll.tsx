@@ -124,7 +124,7 @@ function PayrollWorkbench() {
           sx={{ width: { xs: '100%', sm: 220, md: 260 }, minWidth: { sm: 220 } }}
         />
         <Typography variant="body2" color="text.secondary">
-          Check income tax deductions separately. Payroll does not calculate TDS.
+          Use Salary TDS on reviewed rows for resident salary-only cases. Check exceptions manually.
         </Typography>
         <Stack
           direction="row"

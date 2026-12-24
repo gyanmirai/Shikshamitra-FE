@@ -544,7 +544,7 @@ describe('Run Payroll preview feedback', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Mark Reviewed' }));
     else {
       await userEvent.click(screen.getByRole('button', { name: 'Lock Reviewed' }));
-      expect(screen.getByText(/TDS is not calculated/i)).toBeVisible();
+      expect(screen.getByText(/Verify TDS for this month/i)).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Yes, lock reviewed' }));
     }
     if (change === 'unmount') ui.unmount();
@@ -827,6 +827,23 @@ describe('Run Payroll preview feedback', () => {
     expect(screen.queryByText(/private/)).not.toBeInTheDocument();
     expect(within(screen.getByRole('alert')).queryByRole('link')).not.toBeInTheDocument();
     expect(mocks.load).not.toHaveBeenCalled();
+  });
+
+  it('posts a confirmed TDS calculation for this reviewed employee and month', async () => {
+    render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Salary TDS' }));
+    await userEvent.type(screen.getByLabelText('Projected annual salary'), '1675000');
+    await userEvent.type(screen.getByLabelText('Prior TDS'), '24800');
+    const save = screen.getByRole('button', { name: 'Add adjustment' });
+    expect(save).toBeDisabled();
+    await userEvent.click(screen.getByRole('checkbox', { name: /I verified resident/ }));
+    await userEvent.click(save);
+    expect(mocks.adjustment).toHaveBeenCalledWith(expect.objectContaining({
+      employeeId: 'employee-1', month: '2026-08', name: 'TDS', amount: 12500, isEarning: false,
+      salaryTds: {annualSalary: 1675000, priorWithholding: 24800, confirmedResidentSalaryOnly: true},
+    }));
   });
 
   it('keeps staff context, selection and every unsaved adjustment value when opening registration setup', async () => {

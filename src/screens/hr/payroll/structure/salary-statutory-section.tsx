@@ -149,7 +149,7 @@ export function SalaryStatutorySection({
               pfHandledExternally={pfHandledExternally}
               pfCoverageNotApplicable={pfCoverageNotApplicable}
               pfCoveragePending={pfManagementPending}
-              pfEnrollmentRecorded={Boolean(currentRevision)}
+              pfEnrollmentRecorded={Boolean(currentRevision || calculation?.pfEligibility?.enrollmentRequired)}
               disabled={!canManage || busy}
               grossSalary={salaryBasis === 'GROSS' ? monthlyAmount : calculation?.grossSalary}
               onDraftChange={(draft) => {

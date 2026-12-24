@@ -89,7 +89,14 @@ Check the effective date and remarks before saving.
 The directory and service book omit Change Status for completed exits.
 The employee status dialog shows advisory Library clearance when Left or Retired is selected. It uses the current employee's deactivation check and distinguishes a school-wide total from a limited or restricted view. HR saves the status through its existing workflow. Library records actual returns.
 
-Run Payroll shows the TDS limitation before finalization because the calculation excludes income tax withholding.
+For a reviewed row in Run Payroll, open the employee and select Salary TDS under Payroll-only adjustments.
+Enter the reviewed gross salary projection and whole rupees already withheld by all employers through the prior month.
+Check annual tax and this month's allocation, confirm the tax case and add the adjustment.
+Changing either input clears the confirmation.
+Repeat with current totals each month, including the final March reconciliation.
+Use a manual deduction for cases outside the supported tax year or with exceptions.
+A zero calculation needs no posting.
+The leave settlement panel prevents early finalization and warns an operator whose own payout is included.
 Mark every scheduled day present or absent before review and lock, accounting for any portion covered by approved leave.
 Attendance policies use a 2x overtime multiplier by default and display an eligibility warning for 1.5x.
 Onboarding and staff edits check for a 12-digit Aadhaar number starting with 2 through 9.
@@ -944,11 +951,13 @@ One-time adjustments remain in monthly payroll.
 
 Salary setup retains the Gross/CTC choice and one monthly amount.
 Authorized HR staff record previous PF membership during onboarding salary setup or later salary updates.
-PF defaults on up to INR 25,000 Gross and presents explicit Opt in to PF / Opt out of PF choices above that amount.
+Before preview the salary editor uses gross as an upper bound and the payroll month's PF ceiling to suggest enrollment.
+The API confirms coverage using uncapped wages and prior membership.
+A mandatory employee in an internally covered establishment must have PF enabled to lock payroll.
 Authorized HR can turn PF off with a reason while preserving eligibility evidence.
 New voluntary enrollment has no preselected choice, and calculation or saving waits for that choice.
 Opting in reveals the PF rule and voluntary consent reference; opting out excludes the PF rule from the request.
-CTC setup confirms the requirement from the backend-calculated Gross, while changing salary preserves the draft and requires a fresh calculation.
+CTC setup confirms the requirement from backend-calculated PF wages, while changing salary preserves the draft and requires a fresh calculation.
 Existing membership remains visibly Required, and the backend owns coverage and contribution rules described in [the payroll API contract](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/api.md).
 The salary calculation returns the enrollment decision and blocks saving when required evidence or enrollment is missing.
 The PF settings page records school establishment coverage and its effective month.

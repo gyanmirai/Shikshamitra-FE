@@ -104,10 +104,16 @@ export const PAYROLL_ISSUE_LABELS: Record<
     severity: 'CRITICAL',
     color: 'error',
   },
+  DUPLICATE_TDS: {
+    label: 'Multiple income tax deductions.',
+    guidance: 'Keep one TDS deduction for this employee and month before locking payroll.',
+    severity: 'CRITICAL',
+    color: 'error',
+  },
   PF_RULE_REVIEW_REQUIRED: {
     label: 'Review the PF rule for this month.',
     guidance:
-      'Check the effective dates and wage ceiling. Assign a current rule before locking payroll.',
+      'Check the effective dates and wage ceiling. Review partial September 2026 pay separately.',
     severity: 'CRITICAL',
     color: 'error',
   },
