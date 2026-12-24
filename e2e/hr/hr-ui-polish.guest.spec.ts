@@ -595,9 +595,10 @@ test.describe('HR UI polish', () => {
     );
     const panel = page.getByRole('tabpanel');
     await panel.getByRole('button', { name: 'Retry' }).click();
-    await expect(panel).toContainText('Morgan Silva');
-    await expect(panel).toContainText('Half day');
-    await expect(panel).toContainText('Unconfirmed');
+    const history = panel.getByRole('list', { name: 'Delivery History' });
+    await expect(history).toContainText('Morgan Silva');
+    await expect(history).toContainText('Half day');
+    await expect(history).toContainText('Unconfirmed');
     expect(requests).toBe(2);
   });
 
