@@ -2,8 +2,6 @@
 
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
-import { alpha, useTheme } from '@mui/material/styles';
-import { Box, Stack, Typography } from '@mui/material';
 import { CalendarAuditAction, CALENDAR_AUDIT_ACTION_LABELS } from 'src/enums/academic-calendar';
 
 /** Action icon + color mapping (kept consistent with the legacy screen). */
@@ -31,43 +29,13 @@ const ACTION_META: Record<
   [CalendarAuditAction.SettingsUpdated]: { icon: 'mdi:cog-outline', colorKey: 'warning' },
 };
 
-interface Props {
-  action: CalendarAuditAction;
-  variant?: 'chip' | 'inline';
-}
+export const getAuditActionAppearance = (action: CalendarAuditAction) =>
+  ACTION_META[action] ?? { icon: 'mdi:history', colorKey: 'default' as const };
 
 /** Action badge with icon + colored label. */
-const AuditActionBadge = ({ action, variant = 'chip' }: Props) => {
-  const theme = useTheme();
-  const meta = ACTION_META[action] ?? { icon: 'mdi:history', colorKey: 'default' };
+const AuditActionBadge = ({ action }: { action: CalendarAuditAction }) => {
+  const meta = getAuditActionAppearance(action);
   const label = CALENDAR_AUDIT_ACTION_LABELS[action] ?? 'Unknown';
-  const color =
-    meta.colorKey === 'default' ? theme.palette.text.secondary : theme.palette[meta.colorKey].main;
-
-  if (variant === 'inline') {
-    return (
-      <Stack direction="row" alignItems="center" gap={1}>
-        <Box
-          sx={{
-            width: 32,
-            height: 32,
-            borderRadius: 2,
-            backgroundColor: alpha(color, 0.12),
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-          }}
-        >
-          <Iconify icon={meta.icon} width={18} sx={{ color }} />
-        </Box>
-        <Typography variant="body2" fontWeight={700} sx={{ color }}>
-          {label}
-        </Typography>
-      </Stack>
-    );
-  }
-
   return (
     <Label variant="soft" color={meta.colorKey} startIcon={<Iconify icon={meta.icon} width={16} />}>
       {label.charAt(0) + label.slice(1).toLowerCase()}
