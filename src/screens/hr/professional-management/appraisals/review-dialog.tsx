@@ -3,12 +3,15 @@ import type { Year, Staff, Detail, ImprovementPlan } from 'src/redux/hr/appraisa
 
 import dayjs from 'dayjs';
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useSelector } from 'react-redux';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { hrAppraisalPermissions } from 'src/constants/hr-menus';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { useAppraisalDetailQuery, useChangeAppraisalMutation } from 'src/redux/hr/appraisals-api';
 import {
+  Alert,
+  Button,
   MenuItem,
   Checkbox,
   TextField,
@@ -24,6 +27,9 @@ import { PlanFields, ReviewProgress } from './review-progress';
 import { PilotFacts, PilotQueryError, freshPilotQuery } from '../pilot/teacher-pilot-ui';
 
 type Props = { owner: string; year: Year; close: () => void };
+const CycleDialog = dynamic(() => import('./cycle-dialog'), {
+  loading: () => <LinearProgress aria-label="Loading assignments" />,
+});
 const labels = {
   approve: 'Approve level',
   contribute: 'Submit feedback',
@@ -36,7 +42,13 @@ const labels = {
   reassign: 'Reassign reviewer',
 };
 
-function Review({ owner, year, close, record }: Props & { record: Detail }) {
+function Review({
+  owner,
+  year,
+  close,
+  record,
+  addStaff,
+}: Props & { record: Detail; addStaff?: () => void }) {
   const grants = useSelector((s: RootState) => s.auth.permissions);
   const has = (key: keyof typeof hrAppraisalPermissions) =>
     hasGrantedPermission(grants, hrAppraisalPermissions[key]);
@@ -64,6 +76,7 @@ function Review({ owner, year, close, record }: Props & { record: Detail }) {
     () => record.ratings ?? record.criteria.map(() => ({ score: 0, evidence: '' }))
   );
   const getAction = () => {
+    if (record.isHistorical) return undefined;
     if (record.canContribute && has('review')) return 'contribute';
     if (record.canApprove && has('manage')) return 'approve';
     if (record.canFollowUp && (has('manage') || has('review'))) return 'follow-up';
@@ -165,24 +178,23 @@ function Review({ owner, year, close, record }: Props & { record: Detail }) {
   };
   const update = (i: number, patch: Partial<(typeof ratings)[number]>) =>
     setRatings(ratings.map((item, index) => (index === i ? { ...item, ...patch } : item)));
+  const dirty = !!(
+    suggestions ||
+    improvement ||
+    nextDate ||
+    completed ||
+    note ||
+    plan ||
+    reviewer ||
+    dispute ||
+    correct ||
+    (action === 'review' && ratings.some((item) => item.score || item.evidence))
+  );
   return (
     <ActionDialog
       title={record.employeeName}
       info="Only information available for your role and the current review stage appears here."
-      dirty={
-        !!(
-          suggestions ||
-          improvement ||
-          nextDate ||
-          completed ||
-          note ||
-          plan ||
-          reviewer ||
-          dispute ||
-          correct ||
-          (action === 'review' && ratings.some((item) => item.score || item.evidence))
-        )
-      }
+      dirty={dirty}
       close={close}
       submit={submit}
       action={action && (dispute ? 'Dispute' : labels[action])}
@@ -203,6 +215,22 @@ function Review({ owner, year, close, record }: Props & { record: Detail }) {
         title={record.cycleName}
         descriptionTooltip="The review period and assessment criteria were fixed at launch."
       >
+        {record.isHistorical && (
+          <Alert severity="info">
+            This staff member has left the school. This review is read-only.
+          </Alert>
+        )}
+        {addStaff && (
+          <Button
+            size="small"
+            variant="outlined"
+            sx={{ alignSelf: 'flex-start' }}
+            disabled={dirty}
+            onClick={addStaff}
+          >
+            Add staff to cycle
+          </Button>
+        )}
         <PilotFacts
           items={[
             { label: 'Status', value: statusLabel(record.status) },
@@ -397,8 +425,25 @@ function Review({ owner, year, close, record }: Props & { record: Detail }) {
 
 export default function ReviewDialog({ id, ...props }: Props & { id: string }) {
   const query = useAppraisalDetailQuery({ id, owner: props.owner }, freshPilotQuery);
-  if (query.currentData && !query.isError)
-    return <Review key={query.currentData.revision} {...props} record={query.currentData} />;
+  const [cycleId, setCycleId] = useState<string>();
+  const manage = useSelector((s: RootState) =>
+    hasGrantedPermission(s.auth.permissions, hrAppraisalPermissions.manage)
+  );
+  const record = query.currentData;
+  if (record && !query.isError) {
+    const canAdd = manage && record.canAddAssignments;
+    // The assignment draft belongs to the cycle, independent of this review's revision.
+    if (canAdd && cycleId && cycleId === record.cycleId)
+      return <CycleDialog key={cycleId} {...props} cycle={record} />;
+    return (
+      <Review
+        key={record.revision}
+        {...props}
+        record={record}
+        addStaff={canAdd ? () => setCycleId(record.cycleId) : undefined}
+      />
+    );
+  }
   return (
     <ActionDialog
       close={props.close}

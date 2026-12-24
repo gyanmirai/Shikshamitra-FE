@@ -2,6 +2,7 @@ import { api } from 'src/redux/service';
 
 const root = '/hr/professional-management/appraisals';
 const tag = (id: string) => ({ type: 'StaffAppraisals' as const, id });
+const eligibleTag = (owner: string, cycleId: string) => tag(`eligible:${owner}:${cycleId}`);
 
 export type Year = { id: string; name: string; startsOn: string; endsOn: string };
 export type Staff = { id: string; userId: string; code: string; name: string };
@@ -32,6 +33,8 @@ export type Review = {
   id: string;
   cycleId: string;
   cycleName: string;
+  isHistorical: boolean;
+  canAddAssignments: boolean;
   employeeName: string;
   reviewerName: string;
   startsOn: string;
@@ -121,13 +124,18 @@ export const appraisalsApi = api.injectEndpoints({
       query: (expectedSessionOwner) => ({ url: `${root}/years`, expectedSessionOwner }),
       keepUnusedDataFor: 0,
     }),
-    appraisalStaff: builder.query<Page<Staff>, Lookup & { skipCount?: number }>({
+    appraisalStaff: builder.query<
+      Page<Staff>,
+      Lookup & { skipCount?: number; excludeCycleId?: string }
+    >({
       query: ({ owner, ...query }) => ({
         url: `${root}/staff`,
         params: { skipCount: 0, ...query, maxResultCount: 25 },
         expectedSessionOwner: owner,
       }),
       keepUnusedDataFor: 0,
+      providesTags: (_, __, { owner, excludeCycleId }) =>
+        excludeCycleId ? [eligibleTag(owner, excludeCycleId)] : [],
     }),
     appraisalReviews: builder.query<
       Page<Review>,
@@ -174,6 +182,21 @@ export const appraisalsApi = api.injectEndpoints({
           ? [tag(owner)]
           : [],
     }),
+    addAppraisalAssignments: builder.mutation<
+      { id: string },
+      { owner: string; cycleId: string; assignments: Cycle['assignments'] }
+    >({
+      query: ({ owner, cycleId, assignments }) => ({
+        url: `${root}/cycles/${cycleId}/assignments`,
+        expectedSessionOwner: owner,
+        method: 'POST',
+        body: { assignments },
+      }),
+      invalidatesTags: (_result, error, { owner, cycleId }) =>
+        !error || error.status === 403 || error.status === 404 || error.status === 409
+          ? [tag(owner), eligibleTag(owner, cycleId)]
+          : [],
+    }),
     changeAppraisal: builder.mutation<{ id: string }, Change>({
       query: ({ owner, id, action, expectedRevision, body }) => ({
         url: `${root}/reviews/${id}/${action}`,
@@ -198,5 +221,6 @@ export const {
   useAppraisalReviewsQuery,
   useAppraisalDetailQuery,
   useLaunchAppraisalsMutation,
+  useAddAppraisalAssignmentsMutation,
   useChangeAppraisalMutation,
 } = appraisalsApi;

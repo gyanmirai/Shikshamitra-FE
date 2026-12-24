@@ -166,6 +166,9 @@ Open a row to fetch its current review, next permitted action and history.
 The review table uses server paging and keeps confidential data out of exports.
 Managers select New cycle to configure dates, adapt an English or Gujarati example or build their own criteria, and add staff assignments.
 Confirm the launch only after checking the fixed criteria, weights and review period.
+Managers can add up to 100 staff per batch by opening an eligible review and choosing Add staff to cycle.
+Each batch uses the original cycle settings.
+Reviews of staff who have left or retired are marked read-only for eligible managers.
 Use Reassign reviewer with a reason if responsibility changes before assessment.
 Staff submit reflections and reviewers record evidence, scores, feedback and development plans.
 A separate manager publishes the assessment.

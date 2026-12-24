@@ -37,7 +37,13 @@ const CycleDialog = dynamic(() => import('./cycle-dialog'), { loading });
 const ReviewDialog = dynamic(() => import('./review-dialog'), { loading });
 
 const columns: IColumn[] = [
-  { id: 'employeeName', label: 'Staff member', filterType: 'string', rowHeader: true },
+  {
+    id: 'employeeName',
+    label: 'Staff member',
+    filterType: 'string',
+    rowHeader: true,
+    render: (name: string, row) => (row.isHistorical ? `${name} (read-only)` : name),
+  },
   { id: 'cycleName', label: 'Cycle', filterType: 'string' },
   { id: 'reviewerName', label: 'Reviewer', filterType: 'string' },
   {

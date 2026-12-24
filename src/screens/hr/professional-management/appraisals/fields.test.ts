@@ -1,12 +1,25 @@
 import { it, expect, describe } from 'vitest';
 
-import { cycleError } from './fields';
+import { cycleError, assignmentError } from './fields';
 
 const criterion = { name: 'Planning', guidance: '', weight: 100 };
 const assignment = { employeeId: 'employee', reviewerId: 'reviewer' };
 const valid = { criteria: [criterion], assignments: [assignment] };
 
 describe('appraisal cycle validation', () => {
+  it('applies the assignment limit to each batch and keeps the reviewer and contributor checks', () => {
+    const batch = Array.from({ length: 100 }, (_, i) => ({ ...assignment, employeeId: String(i) }));
+    expect(assignmentError(batch)).toBeUndefined();
+    expect(assignmentError([...batch, assignment])).toContain('100');
+    expect(assignmentError([assignment, assignment])).toContain('only once');
+    expect(assignmentError([{ ...assignment, reviewerId: 'employee' }])).toContain('reviewer');
+    expect(
+      assignmentError([
+        { ...assignment, contributors: [{ employeeId: 'reviewer', relationship: 'Peer' }] },
+      ])
+    ).toContain('contributors');
+  });
+
   it('requires unique criteria and positive integer weights totalling one hundred', () => {
     expect(cycleError(valid)).toBeUndefined();
     [-1, 0, 99, 99.5, 101].forEach((weight) => {
