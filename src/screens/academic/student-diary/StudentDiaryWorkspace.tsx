@@ -57,7 +57,9 @@ import {
 
 import StudentDiaryRemarkDetails, { RemarkStatus } from './StudentDiaryRemarkDetails';
 
-type Editor = { mode: 'create' | 'edit' | 'withdraw'; remark?: StudentDiaryRemark } | null;
+type Editor =
+  | { mode: 'create'; student: StudentDiaryStudent }
+  | { mode: 'edit' | 'withdraw'; remark: StudentDiaryRemark };
 
 export default function StudentDiaryWorkspace() {
   const drawerTitleId = useId();
@@ -80,7 +82,7 @@ export default function StudentDiaryWorkspace() {
   const [academicFilterValues, setAcademicFilterValues] = useState<Record<string, string>>({});
   const [student, setStudent] = useState<StudentDiaryStudent | null>(null);
   const [historyRemark, setHistoryRemark] = useState<StudentDiaryRemark | null>(null);
-  const [editor, setEditor] = useState<Editor>(null);
+  const [editor, setEditor] = useState<Editor | null>(null);
   const [text, setText] = useState('');
   const [title, setTitle] = useState('');
   const [incidentDate, setIncidentDate] = useState(new Date().toISOString().slice(0, 10));
@@ -217,8 +219,10 @@ export default function StudentDiaryWorkspace() {
     setFilter('');
   }, []);
 
-  const openEditor = useCallback((mode: 'create' | 'edit' | 'withdraw', remark?: StudentDiaryRemark) => {
-    setEditor({ mode, remark });
+  const openEditor = useCallback((nextEditor: Editor) => {
+    const { mode } = nextEditor;
+    const remark = mode === 'create' ? undefined : nextEditor.remark;
+    setEditor(nextEditor);
     setText(mode === 'withdraw' ? '' : (remark?.text ?? ''));
     setTitle(mode === 'withdraw' ? '' : (remark?.title ?? ''));
     setIncidentDate(remark?.incidentDate ?? new Date().toISOString().slice(0, 10));
@@ -244,7 +248,6 @@ export default function StudentDiaryWorkspace() {
     }
     if (saveAsDraft && !canCreateDraft) return;
     if (!saveAsDraft && !publishDraft && editor?.mode === 'create' && !canSend) return;
-    if (!student && editor?.mode === 'create') return;
     setFormError('');
     const action = publishDraft ? 'post' : editor?.mode === 'create'
       ? saveAsDraft ? 'draft' : 'post'
@@ -253,7 +256,7 @@ export default function StudentDiaryWorkspace() {
     try {
       if (editor?.mode === 'create') {
         const created = await createRemark({
-          studentId: student!.id,
+          studentId: editor.student.id,
           text: text.trim(),
           title: title.trim(),
           incidentDate,
@@ -346,8 +349,7 @@ export default function StudentDiaryWorkspace() {
                   aria-label={`Add remark for ${row.name}`}
                   onClick={(event) => {
                     event.stopPropagation();
-                    openStudentDiary(row);
-                    openEditor('create');
+                    openEditor({ mode: 'create', student: row as StudentDiaryStudent });
                   }}
                 >
                   <Iconify icon={GlobalIcons.addIcon} />
@@ -467,7 +469,7 @@ export default function StudentDiaryWorkspace() {
               label: 'Edit remark',
               ariaLabel: `Edit remark for ${studentName}`,
               icon: GlobalIcons.edit,
-              onClick: () => openEditor('edit', remark),
+              onClick: () => openEditor({ mode: 'edit', remark }),
             });
           }
           if ((row.canPublish || (row.status === 'Draft' && row.canEdit)) && canSend) {
@@ -488,7 +490,7 @@ export default function StudentDiaryWorkspace() {
               ariaLabel: `Withdraw remark for ${studentName}`,
               icon: GlobalIcons.newversion,
               color: 'warning.main',
-              onClick: () => openEditor('withdraw', remark),
+              onClick: () => openEditor({ mode: 'withdraw', remark }),
             });
           }
           return (
@@ -679,25 +681,6 @@ export default function StudentDiaryWorkspace() {
                   .join(' · ')}
               </Typography>
             </Stack>
-            <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
-              {canAdd && (
-                <Button
-                  type="button"
-                  size="small"
-                  variant="contained"
-                  color="inherit"
-                  startIcon={<Iconify icon={GlobalIcons.addIcon} width={18} />}
-                  onClick={() => openEditor('create')}
-                >
-                  Add remark
-                </Button>
-              )}
-              <Tooltip title="Close student diary">
-                <IconButton size="small" aria-label="Close student diary" onClick={closeStudentDiary}>
-                  <Iconify icon={GlobalIcons.cancel} width={20} />
-                </IconButton>
-              </Tooltip>
-            </Stack>
           </Stack>
           <Box
             sx={{
@@ -766,7 +749,7 @@ export default function StudentDiaryWorkspace() {
         <DialogContent dividers>
           <Stack spacing={2} sx={{ pt: 1 }}>
             {editor?.mode !== 'withdraw' && <Alert severity="info">{canSend
-              ? `Save draft keeps this remark staff-only. Post remark makes it immediately visible in ${student?.name || 'this student'}’s linked family and student apps.`
+              ? `Save draft keeps this remark staff-only. Post remark makes it immediately visible in ${(editor?.mode === 'create' ? editor.student.name : student?.name) || 'this student'}’s linked family and student apps.`
               : 'You can save a staff-only draft. An employee with publish access can post it later.'}</Alert>}
             {editor?.mode === 'withdraw' && (
               <Alert severity="warning">
