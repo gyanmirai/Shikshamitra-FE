@@ -1,6 +1,7 @@
 'use client';
 
 import type { Ref } from 'react';
+import type { AssignmentContext } from 'src/redux/finance/studentFeeAssignment';
 
 import * as Yup from 'yup';
 import { useFormik } from 'formik';
@@ -25,6 +26,7 @@ import {
 import { StudentSetupLoadingFields } from './student-setup-loading';
 import OnboardingFinanceAssignment from './onboarding-finance-assignment';
 import { AdmissionFeeHeads } from '../../admissions/fee-selection/admission-fee-selection-summary';
+import { restoreAdmissionAssignmentDraft } from '../../admissions/fee-selection/admission-assignment-editor';
 import AdmissionFeeCollectionPanel from '../../admissions/fee-selection/admission-fee-collection-panel';
 import { AdmissionPaymentDisclosure } from '../../admissions/fee-selection/admission-payment-disclosure';
 import { AdmissionFeeStructureSummary } from '../../admissions/fee-selection/admission-confirmed-fee-structure';
@@ -72,10 +74,25 @@ export default function StudentOnboardingFees({
   const [changingStructure, setChangingStructure] = useState(false);
   const [structureExpanded, setStructureExpanded] = useState<boolean>();
   const [feeSummaryElement, setFeeSummaryElement] = useState<HTMLDivElement | null>(null);
+  const [financeAssignment, setFinanceAssignment] = useState<AssignmentContext>();
   const item = useGetStudentOnboardingCaseQuery(caseId);
   const selection = useGetStudentOnboardingFeeStructureQuery(caseId);
   const caseState = item.currentData;
   const feeState = selection.currentData;
+  const financeOnly = Boolean(
+    !showAdmissionFeesOnly &&
+      caseState?.studentId &&
+      (caseState.studentEnrollmentId || caseState.status === 5) &&
+      !feeState?.selection
+  );
+  const financeAssigned =
+    financeOnly &&
+    financeAssignment?.studentId === caseState?.studentId &&
+    financeAssignment?.academicYearId === caseState?.academicYearId &&
+    financeAssignment?.status === 'Assigned';
+  const financeStructureName = financeAssigned
+    ? financeAssignment?.assignedAssignment?.structureName || 'Assigned'
+    : undefined;
   const [savedDraft, setSavedDraft] = useState<{
     source: typeof feeState;
     values: { structureId: string; optionalHeadIds: string[] };
@@ -251,8 +268,8 @@ export default function StudentOnboardingFees({
       busy,
       loading,
       canSave,
-      structureName: feeState?.selection?.structureName,
-      confirmed: confirmedUnchanged,
+      structureName: financeStructureName ?? feeState?.selection?.structureName,
+      confirmed: financeAssigned || confirmedUnchanged,
       hasError: Boolean(
         readError || form.status || (form.touched.structureId && form.errors.structureId)
       ),
@@ -264,6 +281,8 @@ export default function StudentOnboardingFees({
     canSave,
     onStateChange,
     feeState?.selection?.structureName,
+    financeAssigned,
+    financeStructureName,
     confirmedUnchanged,
     readError,
     form.status,
@@ -299,6 +318,16 @@ export default function StudentOnboardingFees({
   }
   const hasEnrollment = Boolean(caseState.studentEnrollmentId) || caseState.status === 5;
   if (showAdmissionFeesOnly && !feeState.selection && !readError) return null;
+  if (financeOnly) {
+    return (
+      <OnboardingFinanceAssignment
+        student={caseState}
+        disabled={externallyDisabled || busy || readError}
+        variant="section"
+        onAssignmentChange={setFinanceAssignment}
+      />
+    );
+  }
   const disabled =
     externallyDisabled ||
     busy ||
@@ -315,6 +344,12 @@ export default function StudentOnboardingFees({
         key={caseState.applicationId}
         applicationId={caseState.applicationId}
         expectedStructureId={feeState.selection.structureId}
+        feeStructureKey={JSON.stringify([
+          feeState.selection.structureId,
+          feeState.selection.revisionNumber,
+          feeState.selection.savedAt,
+        ])}
+        initialDraft={restoreAdmissionAssignmentDraft(caseState.applicationId, feeState.selection)}
         refreshing={saveRequested || saving.isLoading || selection.isFetching}
         stretch
         studentSetupLayout={compact}

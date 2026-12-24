@@ -8,6 +8,7 @@ import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import { useState, useEffect } from 'react';
 import { DatePicker } from '@mui/x-date-pickers';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { formatStr } from 'src/utils/format-time';
 import { useSearchParams } from 'next/navigation';
@@ -20,7 +21,7 @@ import ShakingTextField from 'src/components/shaking-text-field';
 import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { Box, Paper, Stack, Button, TextField, Typography } from '@mui/material';
+import { Box, Card, Stack, Button, TextField, Typography } from '@mui/material';
 import StudentDirectoryFilterFields from 'src/screens/student/records/student-directory-filter-fields';
 
 import { useDailyAttendance } from './use-daily-attendance';
@@ -77,6 +78,7 @@ function DailyAttendanceWorkspace({
       <Button
         size="small"
         variant="outlined"
+        startIcon={<Iconify icon={GlobalIcons.draftIcon} width={16} />}
         disabled={!v.canSave}
         loading={v.saving && !v.retryPayload?.submit}
         onClick={() => v.save(false)}
@@ -86,6 +88,7 @@ function DailyAttendanceWorkspace({
       <Button
         size="small"
         variant="contained"
+        startIcon={<Iconify icon={GlobalIcons.submit} width={16} />}
         disabled={!v.canSubmit}
         loading={v.saving && !!v.retryPayload?.submit}
         onClick={() => v.setDecision('submit')}
@@ -104,7 +107,7 @@ function DailyAttendanceWorkspace({
             <Button
               size="small"
               variant="outlined"
-              startIcon={<Iconify icon="mdi:lock-outline" width={16} />}
+              startIcon={<Iconify icon={GlobalIcons.lockIcon} width={16} />}
               disabled={!v.canLock}
               loading={v.locking}
               onClick={() => v.setDecision('lock')}
@@ -162,16 +165,17 @@ function DailyAttendanceWorkspace({
           {v.failure.message}
         </StudentFeedback>
       )}
-      <Paper variant="outlined" sx={{ p: 1, borderRadius: 2, flexShrink: 0 }}>
+      <Card component="section" aria-label="Attendance controls" sx={{ p: 1, flexShrink: 0 }}>
         <Stack
-          direction={{ xs: 'column', lg: 'row' }}
-          spacing={1}
-          alignItems={{ xs: 'stretch', lg: 'flex-start' }}
+          gap={1}
+          direction={{ xs: 'column', md: 'row' }}
+          flexWrap="wrap"
+          alignItems={{ xs: 'stretch', md: 'center' }}
         >
           <ShakingTextField
             error={Boolean(v.dateError)}
             animateOnError={false}
-            sx={{ width: { xs: 1, lg: 170 }, flexShrink: 0 }}
+            sx={{ width: { xs: 1, md: 170 }, flexShrink: 0 }}
           >
             <DatePicker
               label="Date"
@@ -200,89 +204,92 @@ function DailyAttendanceWorkspace({
               }}
             />
           </ShakingTextField>
-          <StudentDirectoryFilterFields
-            values={{
-              board: v.selection.board,
-              medium: v.selection.medium,
-              class: v.selection.standard,
-              division: v.selection.division,
-            }}
-            allowAllScope={false}
-            options={v.options}
-            isLoading={v.contextQuery.isLoading || (v.contextQuery.isFetching && !v.context)}
-            disabled={!v.context || v.busy}
-            onChange={(changes) =>
-              v.changeSelection({
-                ...(changes.board !== undefined ? { board: changes.board } : {}),
-                ...(changes.medium !== undefined ? { medium: changes.medium } : {}),
-                ...(changes.class !== undefined ? { standard: changes.class } : {}),
-                ...(changes.division !== undefined ? { division: changes.division } : {}),
-              })
-            }
-          />
-        </Stack>
-      </Paper>
-      <Paper
-        component="section"
-        aria-label="Attendance controls"
-        variant="outlined"
-        sx={{ p: 1, borderRadius: 2, flexShrink: 0 }}
-      >
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          alignItems={{ xs: 'stretch', sm: 'center' }}
-          spacing={1}
-        >
-          {v.reasonRequired && (
-            <ShakingTextField
-              error={!v.reasonValid}
-              animateOnError={false}
-              sx={{ width: { xs: 1, sm: '50%' }, flexShrink: 0 }}
-            >
-              <TextField
-                size="small"
-                fullWidth
-                required
-                error={!v.reasonValid}
-                label="Correction reason"
-                value={v.correctionReason}
-                disabled={v.busy}
-                onChange={(event) => v.changeReason(event.target.value)}
-                slotProps={{ htmlInput: { maxLength: 2000 } }}
-              />
-            </ShakingTextField>
+          <Box sx={{ flex: { md: '1 1 664px' }, minWidth: 0 }}>
+            <StudentDirectoryFilterFields
+              values={{
+                board: v.selection.board,
+                medium: v.selection.medium,
+                class: v.selection.standard,
+                division: v.selection.division,
+              }}
+              allowAllScope={false}
+              options={v.options}
+              isLoading={v.contextQuery.isLoading || (v.contextQuery.isFetching && !v.context)}
+              disabled={!v.context || v.busy}
+              onChange={(changes) =>
+                v.changeSelection({
+                  ...(changes.board !== undefined ? { board: changes.board } : {}),
+                  ...(changes.medium !== undefined ? { medium: changes.medium } : {}),
+                  ...(changes.class !== undefined ? { standard: changes.class } : {}),
+                  ...(changes.division !== undefined ? { division: changes.division } : {}),
+                })
+              }
+            />
+          </Box>
+          {!v.reasonRequired && !registerNotice && !showPending && !showBulkHint && (
+            <Box role="group" aria-label="Attendance actions" sx={{ ml: 'auto' }}>
+              {registerActions}
+            </Box>
           )}
-          {(registerNotice || showPending || showBulkHint) && (
-            <Stack spacing={0.5} alignItems="flex-start" sx={{ minWidth: 0, flex: { sm: 1 } }}>
-              <Stack role="status" spacing={0.5} alignItems="flex-start">
-                {registerNotice && (
-                  <Typography variant="body2" color="text.secondary">
-                    {registerNotice}
-                  </Typography>
-                )}
-                {showPending && (
-                  <Typography variant="body2" color="text.secondary">
-                    {`${pending} ${pending === 1 ? 'student' : 'students'} pending. Mark them to submit.`}
-                  </Typography>
-                )}
-                {showBulkHint && (
-                  <Typography variant="body2" color="text.secondary">
-                    No students are available for bulk marking.
-                  </Typography>
+        </Stack>
+        {(v.reasonRequired || registerNotice || showPending || showBulkHint) && (
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            alignItems={{ xs: 'stretch', sm: 'center' }}
+            gap={1}
+            sx={{ mt: 1 }}
+          >
+            {v.reasonRequired && (
+              <ShakingTextField
+                error={!v.reasonValid}
+                animateOnError={false}
+                sx={{ width: { xs: 1, sm: '50%' }, flexShrink: 0 }}
+              >
+                <TextField
+                  size="small"
+                  fullWidth
+                  required
+                  error={!v.reasonValid}
+                  label="Correction reason"
+                  value={v.correctionReason}
+                  disabled={v.busy}
+                  onChange={(event) => v.changeReason(event.target.value)}
+                  slotProps={{ htmlInput: { maxLength: 2000 } }}
+                />
+              </ShakingTextField>
+            )}
+            {(registerNotice || showPending || showBulkHint) && (
+              <Stack spacing={0.5} alignItems="flex-start" sx={{ minWidth: 0, flex: { sm: 1 } }}>
+                <Stack role="status" spacing={0.5} alignItems="flex-start">
+                  {registerNotice && (
+                    <Typography variant="body2" color="text.secondary">
+                      {registerNotice}
+                    </Typography>
+                  )}
+                  {showPending && (
+                    <Typography variant="body2" color="text.secondary">
+                      {`${pending} ${pending === 1 ? 'student' : 'students'} pending. Mark them to submit.`}
+                    </Typography>
+                  )}
+                  {showBulkHint && (
+                    <Typography variant="body2" color="text.secondary">
+                      No students are available for bulk marking.
+                    </Typography>
+                  )}
+                </Stack>
+                {v.stale && (
+                  <Button size="small" color="inherit" onClick={v.refresh} disabled={v.busy}>
+                    Review latest
+                  </Button>
                 )}
               </Stack>
-              {v.stale && (
-                <Button size="small" color="inherit" onClick={v.refresh} disabled={v.busy}>
-                  Review latest
-                </Button>
-              )}
-            </Stack>
-          )}
-          <Box role="group" aria-label="Attendance actions" sx={{ ml: { sm: 'auto' } }}>
-            {registerActions}
-          </Box>
-        </Stack>
-      </Paper>
+            )}
+            <Box role="group" aria-label="Attendance actions" sx={{ ml: { sm: 'auto' } }}>
+              {registerActions}
+            </Box>
+          </Stack>
+        )}
+      </Card>
       <Box
         sx={{
           display: 'flex',
@@ -378,8 +385,9 @@ function DailyAttendanceWorkspace({
             })
           }
           searchFieldProps={{
-            placeholder: 'Search students by name, roll no. or GR no.',
+            placeholder: 'Name, roll no. or GR no.',
             inputProps: { 'aria-label': 'Search daily attendance', maxLength: 150 },
+            title: 'Search by student name, roll number or GR number',
           }}
           wrapperProps={{ sx: { height: 1, minHeight: 0 } }}
           tableContainerProps={{ sx: { height: 1 }, 'aria-label': 'Daily attendance students' }}

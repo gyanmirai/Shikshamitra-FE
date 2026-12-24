@@ -32,16 +32,10 @@ export function validDashboardFilters(
   const medium = options.mediums.find((item) => item.id === filters.medium);
   const standard = options.standards.find((item) => item.id === filters.class);
   const division = options.divisions.find((item) => item.id === filters.division);
-  const classMedium = options.mediums.find((item) => item.id === standard?.parentId);
   return (
     (!filters.board || options.boards.some((item) => item.id === filters.board)) &&
-    (!filters.medium || Boolean(medium && (!filters.board || medium.parentId === filters.board))) &&
-    (!filters.class ||
-      Boolean(
-        standard &&
-        (!filters.medium || standard.parentId === filters.medium) &&
-        (!filters.board || classMedium?.parentId === filters.board)
-      )) &&
+    (!filters.medium || Boolean(filters.board && medium?.parentId === filters.board)) &&
+    (!filters.class || Boolean(filters.medium && standard?.parentId === filters.medium)) &&
     (!filters.division || Boolean(filters.class && division?.parentId === filters.class))
   );
 }
@@ -64,18 +58,11 @@ export function dashboardDisplayFilters(
   const board = options.boards.some((item) => item.id === filters.board) ? filters.board : '';
   const medium =
     options.mediums.find(
-      (item) => item.id === filters.medium && (!board || item.parentId === board)
+      (item) => board && item.id === filters.medium && item.parentId === board
     )?.id ?? '';
   const standard =
-    options.standards.find(
-      (item) =>
-        item.id === filters.class &&
-        (!medium || item.parentId === medium) &&
-        (!board ||
-          options.mediums.some(
-            (itemMedium) => itemMedium.id === item.parentId && itemMedium.parentId === board
-          ))
-    )?.id ?? '';
+    options.standards.find((item) => medium && item.id === filters.class && item.parentId === medium)
+      ?.id ?? '';
   const division = standard
     ? (options.divisions.find((item) => item.id === filters.division && item.parentId === standard)
         ?.id ?? '')

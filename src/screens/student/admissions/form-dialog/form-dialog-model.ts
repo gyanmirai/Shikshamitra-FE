@@ -213,6 +213,18 @@ export const FIELD_TYPES: [string, AdmissionFormField['fieldType']][] = [
  */
 export const CREATABLE_FIELD_TYPES = FIELD_TYPES.filter(([, value]) => value !== 10);
 
+export function getFieldTypeLabel(field: AdmissionFormField) {
+  if (
+    field.fieldType === 0 &&
+    field.bindingType === 0 &&
+    field.bindingKey?.toLowerCase() === 'applicant.profilephoto'
+  ) {
+    return 'Photo Upload';
+  }
+
+  return FIELD_TYPES.find(([, value]) => value === field.fieldType)?.[0] ?? 'Field';
+}
+
 export function getConfigurableFieldTypes(fieldType: AdmissionFormField['fieldType']) {
   if (fieldType !== 10) return CREATABLE_FIELD_TYPES;
 

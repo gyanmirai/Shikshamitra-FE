@@ -334,7 +334,9 @@ export function ApplicationAssessmentPanel({
                   Assessment Attempts
                 </Typography>
               )}
-              {compact ? (
+              {query.isFetching && !assessment.attempts.length && !action ? (
+                <ApplicationAssessmentSkeleton showHeading={false} />
+              ) : compact ? (
                 <AssessmentAttemptWorkspace
                   assessment={{ ...assessment, policy: assessment.policy }}
                   emptyContent={emptyAttempts}

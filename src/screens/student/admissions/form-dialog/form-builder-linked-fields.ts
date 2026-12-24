@@ -1,6 +1,11 @@
-import type { AdmissionFormField } from 'src/redux/student/admissions/admission-forms-api';
+import type {
+  AdmissionFormField,
+  CreateUpdateAdmissionForm,
+  AdmissionFormSystemFieldMetadata,
+} from 'src/redux/student/admissions/admission-forms-api';
 
 import { getAddressGroupChoice } from './address-field-group';
+import { isLockedInquiryField } from './inquiry-default-fields';
 import { parseFieldConfiguration } from './form-field-presets';
 import { findAcademicFieldGroups } from './academic-class-selector';
 import { getAddressLocationField } from './form-address-dependencies';
@@ -80,4 +85,43 @@ export function getLinkedFieldDeletionReasons(fields: AdmissionFormField[]) {
     });
   });
   return reasons;
+}
+
+export function getRemovableStudentGroupFields(
+  form: CreateUpdateAdmissionForm,
+  effectiveForm: CreateUpdateAdmissionForm,
+  groupFields: AdmissionFormSystemFieldMetadata[]
+) {
+  const bindings = new Set(groupFields.map((field) => field.key.toLowerCase()));
+  const baseFields = form.sections.flatMap((section) => section.fields);
+  const effectiveFields = effectiveForm.sections.flatMap((section) => section.fields);
+  const inheritedIds = new Set(
+    effectiveFields.filter((field) => field.inheritedFrom).map((field) => field.id)
+  );
+  const candidates = baseFields.filter(
+    (field) =>
+      field.bindingType === 0 &&
+      bindings.has(field.bindingKey?.toLowerCase() ?? '') &&
+      !field.inheritedFrom &&
+      !inheritedIds.has(field.id) &&
+      !isLockedInquiryField(form.purpose, field, form.coreFieldPolicyVersion)
+  );
+  const candidateIds = new Set(candidates.map((field) => field.id));
+  const blockedIds = new Set<string>();
+  for (const fields of [baseFields, effectiveFields]) {
+    const locks = getLinkedFieldDeletionReasons(fields);
+    for (const field of fields) {
+      if (!candidateIds.has(field.id)) continue;
+      const address = getBuilderAddressFieldGroup(fields, field);
+      if (address) {
+        if (
+          address.blockedReason ||
+          address.fields.some((member) => !candidateIds.has(member.id) || member.inheritedFrom)
+        ) {
+          address.fields.forEach((member) => blockedIds.add(member.id));
+        }
+      } else if (locks.has(field.id)) blockedIds.add(field.id);
+    }
+  }
+  return candidates.filter((field) => !blockedIds.has(field.id));
 }

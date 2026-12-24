@@ -2,6 +2,7 @@ import type { IColumn } from 'src/components/customizabaleTable/types';
 import type { HostTenant, HostSessionContext } from 'src/redux/host-tenants/types';
 
 import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
 import Typography from '@mui/material/Typography';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 
@@ -75,7 +76,7 @@ export function tenantColumns(
       isSort: false,
       sticky: true,
       stickyPosition: 'right',
-      align: 'right',
+      align: 'left',
       excludeFromExport: true,
       width: 124,
       minWidth: 124,
@@ -96,7 +97,7 @@ export function tenantColumns(
               {
                 id: 'edit',
                 label: `Edit ${tenant.instituteName}`,
-                icon: 'mdi:pencil-outline',
+                icon: GlobalIcons.edit,
                 disabled: !context.canUpdateTenants,
                 tooltip: context.canUpdateTenants
                   ? 'Edit'

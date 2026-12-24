@@ -19,6 +19,33 @@ const metadata = (key: string): AdmissionFormSystemFieldMetadata => ({
 });
 
 describe('new Student field configuration', () => {
+  it('provides both applicant language labels for newly linked parent fields', () => {
+    const label = "Mother's email";
+    const field = configureStudentField(
+      { ...newField('section', 0), label },
+      { ...metadata('Mother.Email'), displayName: label, fieldType: 3 }
+    );
+
+    expect(field.translations?.hi?.label).toBe('माता का ईमेल');
+    expect(field.translations?.gu?.label).toBe('માતાનું ઇમેઇલ');
+    expect(field.bindingKey).toBe('Mother.Email');
+  });
+
+  it('prepopulates gender choice translations using stable choice values', () => {
+    const field = configureStudentField(
+      { ...newField('section', 0), label: 'Student gender' },
+      {
+        ...metadata('Applicant.Gender'),
+        displayName: 'Student gender',
+        fieldType: 6,
+        optionsJson: JSON.stringify([{ value: 'Male', label: 'Male' }]),
+      }
+    );
+
+    expect(field.translations?.hi?.choices?.Male).toBe('पुरुष');
+    expect(field.translations?.gu?.choices?.Male).toBe('પુરુષ');
+  });
+
   it('finds known fields with common school search wording and Aadhaar spelling', () => {
     expect(
       matchesStudentField(

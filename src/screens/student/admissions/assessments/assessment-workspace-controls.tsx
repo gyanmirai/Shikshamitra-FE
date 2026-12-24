@@ -1,5 +1,5 @@
 import { Label } from 'src/components/label';
-import { Stack, Button } from '@mui/material';
+import { Box, Tab, Tabs, Button } from '@mui/material';
 import CustomSelect from 'src/components/custom-select';
 import { StudentFeedback } from 'src/components/student-feedback';
 
@@ -121,46 +121,42 @@ export function AssessmentStatusFilter({
   >;
 }) {
   return (
-    <Stack
-      direction="row"
-      role="group"
+    <Tabs
+      variant="scrollable"
+      value={state.status}
       aria-label="Assessment Status Filter"
-      sx={{ flexWrap: 'wrap', gap: 2, maxWidth: '100%', minWidth: 0, py: 0.5 }}
+      onChange={(_, value: (typeof assessmentWorkspaceQueues)[number]['value']) =>
+        updateWorkbench({
+          assessmentStatus: value === 'all' ? undefined : value,
+          assessmentQueue: undefined,
+          assessmentPage: 0,
+        })
+      }
+      sx={{
+        '& .MuiTabs-flexContainer': { gap: 2 },
+        flex: { xs: '1 1 100%', md: '1 1 0%' },
+        minWidth: 0,
+        px: 1,
+      }}
     >
       {assessmentWorkspaceQueues.map((tab) => (
-        <Button
+        <Tab
           key={tab.value}
-          size="small"
-          variant="text"
-          aria-pressed={state.status === tab.value}
-          sx={{
-            minHeight: 44,
-            borderRadius: 0,
-            flexShrink: 0,
-            whiteSpace: 'nowrap',
-            px: 1.5,
-            color: state.status === tab.value ? 'text.primary' : 'text.secondary',
-            borderBottom: 2,
-            borderColor: state.status === tab.value ? 'text.primary' : 'transparent',
-          }}
-          onClick={() =>
-            updateWorkbench({
-              assessmentStatus: tab.value === 'all' ? undefined : tab.value,
-              assessmentQueue: undefined,
-              assessmentPage: 0,
-            })
+          value={tab.value}
+          sx={{ fontSize: '12px' }}
+          label={
+            <Box display="flex" justifyContent="center" gap={1} alignItems="center">
+              {tab.label}
+              <Label
+                color={tab.color}
+                aria-hidden={statusCounts?.[tab.value] === undefined || undefined}
+              >
+                {statusCounts?.[tab.value] ?? '—'}
+              </Label>
+            </Box>
           }
-        >
-          {tab.label}
-          <Label
-            color={tab.color}
-            aria-hidden={statusCounts?.[tab.value] === undefined || undefined}
-            sx={{ ml: 1, minWidth: 28, fontVariantNumeric: 'tabular-nums' }}
-          >
-            {statusCounts?.[tab.value] ?? '—'}
-          </Label>
-        </Button>
+        />
       ))}
-    </Stack>
+    </Tabs>
   );
 }

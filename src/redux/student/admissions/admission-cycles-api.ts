@@ -33,15 +33,18 @@ export type AdmissionCycle = {
   concurrencyStamp: string;
 };
 
-export type AdmissionCycleListInput = {
+export type AdmissionPeriodListInput = {
   search?: string;
-  academicYearId?: string;
   status?: AdmissionCycleStatus;
-  windowStatus?: AdmissionCycleWindowStatus;
   columnFilters?: string;
   sorting?: string;
   skipCount?: number;
   maxResultCount?: number;
+};
+
+export type AdmissionCycleListInput = AdmissionPeriodListInput & {
+  academicYearId?: string;
+  windowStatus?: AdmissionCycleWindowStatus;
 };
 
 export type PagedResult<T> = { totalCount: number; items: T[] };
@@ -157,6 +160,17 @@ const cycleTags = [studentAdmissionsCrmType.admissionCycle];
 
 export const admissionCyclesApi = api.injectEndpoints({
   endpoints: (builder) => ({
+    getAdmissionPeriods: builder.query<PagedResult<AdmissionCycle>, AdmissionPeriodListInput>({
+      query: (params) => ({
+        url: '/student/enrollment/admissions/cycles/periods',
+        method: 'GET',
+        params,
+      }),
+      transformResponse: (
+        response: ResultEnvelope<PagedResult<AdmissionCycle>> | PagedResult<AdmissionCycle>
+      ) => unwrapResult(response),
+      providesTags: cycleTags,
+    }),
     getAdmissionCycles: builder.query<PagedResult<AdmissionCycle>, AdmissionCycleListInput>({
       query: (params) => ({ url: '/student/enrollment/admissions/cycles', method: 'GET', params }),
       transformResponse: (
@@ -338,6 +352,7 @@ export const admissionCyclesApi = api.injectEndpoints({
 });
 
 export const {
+  useGetAdmissionPeriodsQuery,
   useGetAdmissionCyclesQuery,
   useLazyGetAdmissionCyclesQuery,
   useGetAdmissionCycleQuery,

@@ -201,8 +201,10 @@ export default function AdmissionApplicationDetailScreen({
     if (!formUninitialized) refetchForm();
   }, [refetchApplication, refetchForm, formUninitialized]);
   const closedWorkspace = useRef(false);
+  const openedInCurrentPhase = useRef<string | null>(null);
   useEffect(() => {
     closedWorkspace.current = false;
+    openedInCurrentPhase.current = null;
     setCorrectionDraft(cleanCorrectionDraft);
   }, [applicationId, params.id]);
   const application = applicationQuery.data;
@@ -414,7 +416,13 @@ export default function AdmissionApplicationDetailScreen({
     if (isDrawer) {
       const { applications, pipeline } = studentPaths.enrollment;
       if (pathname !== applications && pathname !== pipeline) return;
-      if (decisionWorkspace === (pathname === applications)) return;
+      if (decisionWorkspace === (pathname === applications)) {
+        openedInCurrentPhase.current = application.id;
+        return;
+      }
+      // Keep a running admission journey open through the decision handoff.
+      // An application initially opened from the wrong worklist still redirects.
+      if (openedInCurrentPhase.current === application.id) return;
     }
     const destination = getApplicationWorkspaceUrl(
       application.id,

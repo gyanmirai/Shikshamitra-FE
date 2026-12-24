@@ -1239,6 +1239,37 @@ describe('AdmissionApplicationDetailScreen', () => {
     );
   });
 
+  it('keeps the same Pipeline drawer open when payment advances to admission decision', () => {
+    loadPaymentDetail();
+    pathname = '/student/admissions/pipeline';
+    detailState.applicationQuery.data.hasReachedDecision = false;
+    const props = { applicationId: 'application-1', presentation: 'drawer' as const, onClose: vi.fn() };
+    const { rerender } = render(<AdmissionApplicationDetailScreen {...props} />);
+    const drawer = screen.getByRole('dialog', { name: 'Test applicant' });
+
+    detailState.applicationQuery.data = {
+      ...detailState.applicationQuery.data,
+      hasReachedDecision: true,
+      currentStageInstanceId: 'decision',
+    };
+    const workflow = detailState.workflowQuery.data;
+    detailState.workflowQuery.data = {
+      ...workflow,
+      currentStageInstanceId: 'decision',
+      stages: [
+        { ...workflow.stages[0], status: 2 },
+        { id: 'decision', name: 'Admission Decision', displayOrder: 2, stageType: 7, status: 1 },
+      ],
+    };
+    rerender(<AdmissionApplicationDetailScreen {...props} />);
+
+    expect(screen.getByRole('dialog', { name: 'Test applicant' })).toBe(drawer);
+    expect(screen.getByRole('region', { name: 'Admission Decision' })).toBeVisible();
+    expect(drawer).not.toHaveAttribute('inert');
+    expect(replace).not.toHaveBeenCalled();
+    expect(props.onClose).not.toHaveBeenCalled();
+  });
+
   it.each([
     {
       origin: '/student/admissions/assessments',

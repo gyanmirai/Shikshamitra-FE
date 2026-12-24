@@ -21,6 +21,7 @@ type Props = {
   isLoading: boolean;
   disabled?: boolean;
   allowAllScope?: boolean;
+  requireParentSelection?: boolean;
   requireClassForDivision?: boolean;
   divisionHelpInTooltip?: boolean;
   allClassesLabel?: string;
@@ -35,6 +36,7 @@ export default function StudentDirectoryFilterFields({
   isLoading,
   disabled = false,
   allowAllScope = true,
+  requireParentSelection = false,
   requireClassForDivision = false,
   divisionHelpInTooltip = false,
   allClassesLabel = 'All classes',
@@ -63,6 +65,7 @@ export default function StudentDirectoryFilterFields({
     hasBoard && Boolean(values.medium && mediums.some((item) => item.id === values.medium));
   const hasClass =
     hasMedium && Boolean(values.class && classes.some((item) => item.id === values.class));
+  const requireParent = !allowAllScope || requireParentSelection;
   const choices = (name: string, items: { id: string; name: string }[]) =>
     allowAllScope ? [{ id: 'all', name }, ...items] : items;
   const selected = (value: string) => value || (allowAllScope ? 'all' : '');
@@ -85,8 +88,8 @@ export default function StudentDirectoryFilterFields({
         value={selected(values.medium)}
         multiple={false}
         isLoading={isLoading}
-        disabled={disabled || (!allowAllScope && !hasBoard)}
-        options={choices('All mediums', allowAllScope || hasBoard ? mediums : [])}
+        disabled={disabled || (requireParent && !hasBoard)}
+        options={choices('All mediums', !requireParent || hasBoard ? mediums : [])}
         labelKey="name"
         valueKey="id"
         onChange={(value) =>
@@ -99,8 +102,8 @@ export default function StudentDirectoryFilterFields({
         value={selected(values.class)}
         multiple={false}
         isLoading={isLoading}
-        disabled={disabled || (!allowAllScope && !hasMedium)}
-        options={choices(allClassesLabel, allowAllScope || hasMedium ? classes : [])}
+        disabled={disabled || (requireParent && !hasMedium)}
+        options={choices(allClassesLabel, !requireParent || hasMedium ? classes : [])}
         labelKey="name"
         valueKey="id"
         onChange={(value) => onChange({ class: scopeValue(String(value)), division: '' })}
@@ -111,7 +114,7 @@ export default function StudentDirectoryFilterFields({
         multiple={false}
         isLoading={isLoading}
         disabled={
-          disabled || (requireClassForDivision && !values.class) || (!allowAllScope && !hasClass)
+          disabled || (requireClassForDivision && !values.class) || (requireParent && !hasClass)
         }
         helperText={
           requireClassForDivision && !values.class && !divisionHelpInTooltip
@@ -141,7 +144,7 @@ export default function StudentDirectoryFilterFields({
             </InputAdornment>
           ) : undefined
         }
-        options={choices('All divisions', allowAllScope || hasClass ? divisions : [])}
+        options={choices('All divisions', !requireParent || hasClass ? divisions : [])}
         labelKey="name"
         valueKey="id"
         onChange={(value) => onChange({ division: scopeValue(String(value)) })}

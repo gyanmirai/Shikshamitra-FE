@@ -1,16 +1,14 @@
 import type { HostTenant } from 'src/redux/host-tenants/types';
 
-import Box from '@mui/material/Box';
-import Alert from '@mui/material/Alert';
-import { useRef, useEffect } from 'react';
-import Button from '@mui/material/Button';
-import Tooltip from '@mui/material/Tooltip';
-import Backdrop from '@mui/material/Backdrop';
+import { GlobalIcons } from 'src/utils/icons';
+import { useId, useRef, useEffect } from 'react';
 import { Iconify } from 'src/components/iconify';
-import IconButton from '@mui/material/IconButton';
-import DialogActions from '@mui/material/DialogActions';
-import CircularProgress from '@mui/material/CircularProgress';
-import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import SubmitButton from 'src/components/submit-button';
+import { FormBusyRegion } from 'src/components/form-busy-region';
+import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
+import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
+import { Box, Alert, Stack, Button, Drawer, IconButton, Typography } from '@mui/material';
+import { renderUnsavedConfirmation } from 'src/components/confirm-dialog/render-unsaved-confirmation';
 
 import TenantFields from './tenant-fields';
 import { useTenantForm } from '../hooks/use-tenant-form';
@@ -33,98 +31,149 @@ export default function TenantFormDialog({
     policyFailed,
     retryPolicy,
   } = useTenantForm(tenant, onClose);
+  const title = tenant ? 'Edit Tenant' : 'Add Tenant';
+  const titleId = useId();
   const content = useRef<HTMLDivElement>(null);
+  const { requestNavigation, confirmation } = useUnsavedNavigation(formik.dirty, {
+    blockNavigation: isLoading,
+    renderConfirmation: renderUnsavedConfirmation,
+  });
   useEffect(() => {
     if (formik.submitCount > 0 && !isLoading)
       content.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
   }, [formik.submitCount, isLoading]);
-  const close = () => {
-    if (isLoading) return;
-    if (!formik.dirty || window.confirm('Discard your unsaved tenant changes?')) onClose();
-  };
+
+  const close = () => requestNavigation(onClose);
+
   return (
-    <CustomDialog
-      open
-      title={
-        <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
-          {tenant ? 'Edit tenant' : 'Add tenant'}
-          <Tooltip
-            title={
-              tenant
-                ? 'Update the school’s contact details and address. The school code cannot be changed.'
-                : 'Add the school’s details, address, and initial administrator account.'
-            }
+    <>
+      <Drawer
+        open
+        anchor="right"
+        onClose={close}
+        ModalProps={{ disableEscapeKeyDown: isLoading }}
+        slotProps={{
+          paper: {
+            role: 'dialog',
+            'aria-modal': true,
+            'aria-labelledby': titleId,
+            sx: {
+              width: { xs: '100%', sm: 'min(840px, 96vw)' },
+              maxWidth: '100%',
+              bgcolor: 'background.neutral',
+              display: 'flex',
+              flexDirection: 'column',
+              ...tenantTouchStyles,
+            },
+          },
+        }}
+      >
+        <Stack
+          direction="row"
+          alignItems="center"
+          justifyContent="space-between"
+          sx={{
+            px: { xs: 2, sm: 3 },
+            py: 2,
+            flexShrink: 0,
+            borderBottom: 1,
+            borderColor: 'divider',
+          }}
+        >
+          <Stack direction="row" alignItems="center" spacing={0.5} sx={{ minWidth: 0 }}>
+            <Typography id={titleId} component="h2" variant="h6">
+              {title}
+            </Typography>
+            <InfoTooltipIcon
+              label={`${title} information`}
+              title={
+                tenant
+                  ? 'Update the school’s contact details and address. The school code cannot be changed.'
+                  : 'Add the school’s details, address, and initial administrator account.'
+              }
+            />
+          </Stack>
+          <IconButton aria-label={`Close ${title}`} onClick={close} disabled={isLoading}>
+            <Iconify icon={GlobalIcons.cancel} width={20} />
+          </IconButton>
+        </Stack>
+        <Box ref={content} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: { xs: 2, sm: 3 } }}>
+          <FormBusyRegion
+            busy={isLoading}
+            label={formik.isSubmitting ? 'Saving tenant…' : 'Reloading tenant…'}
           >
-            <IconButton
-              size="small"
-              color="info"
-              aria-label="Tenant form information"
+            <TenantFields
+              formik={formik}
+              creating={!tenant}
               disabled={isLoading}
-            >
-              <Iconify icon="mdi:information-outline" width={20} />
-            </IconButton>
-          </Tooltip>
-        </Box>
-      }
-      maxWidth="md"
-      handleClose={onClose}
-      hasUnsavedChanges={formik.dirty}
-      disableClose={isLoading}
-      paperProps={{ sx: { maxHeight: '90dvh', ...tenantTouchStyles } }}
-    >
-      <DialogScrollContent>
-        <Box ref={content} sx={{ position: 'relative' }} aria-busy={isLoading}>
-          <TenantFields
-            formik={formik}
-            creating={!tenant}
-            disabled={isLoading}
-            passwordHelp={passwordHelp}
-          />
-          <Backdrop open={isLoading} sx={{ position: 'absolute', zIndex: 1 }}>
-            <CircularProgress aria-label="Saving tenant" />
-          </Backdrop>
-        </Box>
-        {policyFailed && (
-          <Alert
-            severity="error"
-            sx={{ mt: 2 }}
-            action={<Button onClick={() => retryPolicy()}>Retry</Button>}
-          >
-            Unable to load password requirements. Retry before submitting.
-          </Alert>
-        )}
-        {error && (
-          <Alert severity="error" role="alert" sx={{ mt: 2 }}>
-            {error}
-            {tenant && (
-              <Button disabled={isLoading} onClick={reloadLatest}>
-                Reload latest details
-              </Button>
+              passwordHelp={passwordHelp}
+            />
+            {policyFailed && (
+              <Alert
+                severity="error"
+                sx={{ mt: 2 }}
+                action={
+                  <Button size="small" onClick={() => retryPolicy()}>
+                    Retry
+                  </Button>
+                }
+              >
+                Unable to load password requirements. Retry before submitting.
+              </Alert>
             )}
-          </Alert>
-        )}
-      </DialogScrollContent>
-      <DialogActions sx={{ p: 2, boxShadow: 'var(--shadows-10)' }}>
-        <Button
-          variant="outlined"
-          size="small"
-          disabled={isLoading}
-          onClick={close}
-          startIcon={<Iconify icon="mdi:close" width={18} />}
+            {error && (
+              <Alert
+                severity="error"
+                sx={{ mt: 2 }}
+                action={
+                  tenant && (
+                    <Button
+                      size="small"
+                      disabled={isLoading}
+                      onClick={() => requestNavigation(reloadLatest)}
+                    >
+                      Reload latest details
+                    </Button>
+                  )
+                }
+              >
+                {error}
+              </Alert>
+            )}
+          </FormBusyRegion>
+        </Box>
+        <Stack
+          direction="row"
+          justifyContent="flex-end"
+          spacing={1}
+          sx={{
+            px: { xs: 2, sm: 3 },
+            py: 1.75,
+            borderTop: 1,
+            borderColor: 'divider',
+            bgcolor: 'background.paper',
+            flexShrink: 0,
+          }}
         >
-          Cancel
-        </Button>
-        <Button
-          variant="contained"
-          size="small"
-          loading={isLoading}
-          disabled={!canSubmit}
-          onClick={() => formik.submitForm()}
-          startIcon={<Iconify icon="mdi:content-save-outline" width={18} />}
-        >
-          Submit
-        </Button>
-      </DialogActions>
-    </CustomDialog>
+          <Button
+            variant="outlined"
+            color="inherit"
+            size="small"
+            disabled={isLoading}
+            onClick={close}
+            startIcon={<Iconify icon={GlobalIcons.cancel} />}
+          >
+            Cancel
+          </Button>
+          <SubmitButton
+            type="button"
+            loading={isLoading}
+            disabled={!canSubmit || isLoading}
+            onClick={() => formik.submitForm()}
+          />
+        </Stack>
+      </Drawer>
+      {confirmation}
+    </>
   );
 }

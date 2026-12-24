@@ -22,14 +22,15 @@ School academic selectors, onboarding, notifications and school profile shortcut
 ## Add and edit
 
 Use Add tenant to enter institute/contact/address details plus the initial school administrator credentials.
-The form uses Formik/Yup, CustomDialog, DialogScrollContent and FormSectionCard for its three sections.
+The form uses Formik/Yup and a right-side drawer with a scrollable body, FormSectionCard sections and fixed Cancel/Submit actions.
 Password guidance and validation follow the loaded server settings.
 If settings cannot be loaded, Submit remains disabled and Retry preserves the draft.
 An identity password rejection appears below Initial password and focuses that field after saving finishes.
 Editing keeps school code read-only and omits initial credentials.
 Submit locks controls and dialog closing until the request finishes.
-A failure preserves entered values and displays a message.
-Cancel or close confirms discarding dirty values.
+A request failure preserves entered values and displays a shared error toast. A stale record keeps a visible reload action.
+Cancel, close, Escape and backdrop dismissal use the same Keep editing / Discard changes confirmation for dirty values.
+Reloading a stale record also confirms draft discard before replacing the form.
 
 ## Status
 
@@ -38,6 +39,7 @@ Table row actions use the shared AdaptiveThreeDotsActions component.
 Deactivation requests a reason and explains that records remain intact.
 Status is updated only after the backend succeeds and the table refetches.
 Search and status filtering reset to the first page.
+Export page downloads the currently loaded page. The list endpoint supports global school-code/institute search and a status filter; individual school code, institute, email and contact header filters require additional backend contract support.
 
 ## HR availability
 

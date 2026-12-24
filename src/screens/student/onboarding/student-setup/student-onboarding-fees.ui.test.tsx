@@ -6,8 +6,14 @@ import { act, render, screen, waitFor, fireEvent } from '@testing-library/react'
 import StudentOnboardingFees from './student-onboarding-fees';
 
 import type { StudentOnboardingFeesHandle } from './student-onboarding-fees';
+import type { AdmissionSavedAssignmentDraft } from 'src/redux/student/admissions/admission-fee-selection-types';
+import type { ConfirmedAdmissionAssignmentDraft } from '../../admissions/fee-selection/admission-assignment-editor';
 
 vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden="true" /> }));
+
+vi.mock('./onboarding-finance-assignment', () => ({
+  default: ({ variant }: { variant: string }) => <div>Finance assignment {variant}</div>,
+}));
 
 vi.mock('../../admissions/fee-selection/admission-fee-collection-panel', async () => {
   const { useState } = await import('react');
@@ -19,12 +25,14 @@ vi.mock('../../admissions/fee-selection/admission-fee-collection-panel', async (
       stretch,
       showStageNotices,
       feeSummaryElement,
+      initialDraft,
     }: {
       applicationId: string;
       disabled: boolean;
       stretch?: boolean;
       showStageNotices?: boolean;
       feeSummaryElement?: HTMLElement | null;
+      initialDraft?: ConfirmedAdmissionAssignmentDraft;
     }) {
       const [receiptOpen, setReceiptOpen] = useState(false);
       const feeSummary = (
@@ -45,6 +53,7 @@ vi.mock('../../admissions/fee-selection/admission-fee-collection-panel', async (
           data-disabled={String(disabled)}
           data-stretch={String(stretch)}
           data-stage-notices={String(showStageNotices)}
+          data-draft={initialDraft && JSON.stringify(initialDraft)}
         >
           {feeSummaryElement ? createPortal(feeSummary, feeSummaryElement) : feeSummary}
         </section>
@@ -61,7 +70,9 @@ const mocks = vi.hoisted(() => ({
   error: false,
   currentDataAvailable: true,
   enrolled: false,
+  studentId: undefined as string | undefined,
   selected: false,
+  assignmentDraft: undefined as AdmissionSavedAssignmentDraft | undefined,
   locked: false,
   automaticallyConfirmed: false,
   deferral: null as null | {
@@ -86,6 +97,15 @@ it.each(['loading', 'enrolled'] as const)('does not request fee candidates while
   mocks.currentDataAvailable = state !== 'loading';
   mocks.enrolled = state === 'enrolled';
   render(<StudentOnboardingFees caseId="case-1" canManage />);
+  expect(mocks.candidatesQuery).toHaveBeenLastCalledWith('case-1', { skip: true });
+});
+
+it('offers the Finance assignment section after activation with fees deferred and no selection', () => {
+  mocks.enrolled = true;
+  mocks.studentId = 'student-1';
+  render(<StudentOnboardingFees caseId="case-1" canManage compact />);
+  expect(screen.getByText('Finance assignment section')).toBeVisible();
+  expect(screen.queryByText('No fee structure has been saved for this student.')).not.toBeInTheDocument();
   expect(mocks.candidatesQuery).toHaveBeenLastCalledWith('case-1', { skip: true });
 });
 
@@ -157,6 +177,7 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
           concurrencyStamp: 'case-stamp',
           status: 1,
           studentEnrollmentId: mocks.enrolled ? 'enrollment' : null,
+          studentId: mocks.studentId,
         }
       : undefined,
     isError: mocks.error,
@@ -165,7 +186,9 @@ vi.mock('src/redux/student/onboarding/student-onboarding-api', () => ({
   useGetStudentOnboardingFeeStructureQuery: () => ({
     currentData: mocks.currentDataAvailable
       ? {
-          selection: mocks.selected ? mocks.candidates[0] : null,
+          selection: mocks.selected
+            ? { ...mocks.candidates[0], assignmentDraft: mocks.assignmentDraft }
+            : null,
           onboardingConfirmed: mocks.automaticallyConfirmed,
           automaticallyConfirmedFromAdmissions: mocks.automaticallyConfirmed,
           isLocked: mocks.locked,
@@ -205,12 +228,41 @@ beforeEach(async () => {
   mocks.error = false;
   mocks.currentDataAvailable = true;
   mocks.enrolled = false;
+  mocks.studentId = undefined;
   mocks.selected = false;
+  mocks.assignmentDraft = undefined;
   mocks.locked = false;
   mocks.automaticallyConfirmed = false;
   mocks.deferral = null;
   mocks.currentCandidatesAvailable = true;
   mocks.candidatesLoading = false;
+});
+
+it('restores the saved Admissions fee inputs in the collection editor', () => {
+  mocks.selected = true;
+  mocks.assignmentDraft = {
+    joiningDate: '2026-12-23',
+    variableFeeHeads: [{ feeHeadId: 'tuition', amount: 20000, isMonthlyRate: true }],
+    servicePeriods: [
+      {
+        feeHeadId: 'tuition',
+        source: 'ManualOverride',
+        startDate: '2026-12-23',
+        endDate: '2027-05-31',
+      },
+    ],
+    prorationPolicyVersionId: 'policy-1',
+  };
+  render(<StudentOnboardingFees caseId="case-1" canManage compact />);
+  const draft = JSON.parse(
+    screen.getByLabelText('Embedded fee collection').getAttribute('data-draft')!
+  );
+  expect(draft.request).toMatchObject({
+    standardFeeStructureId: 'fee-1',
+    variableFeeHeads: mocks.assignmentDraft.variableFeeHeads,
+    servicePeriods: mocks.assignmentDraft.servicePeriods,
+  });
+  expect(draft.date.prorationPolicyVersionId).toBe('policy-1');
 });
 
 it('shows shared field skeletons until the current fee candidates are available', () => {

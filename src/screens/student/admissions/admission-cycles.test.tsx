@@ -13,9 +13,7 @@ import { act, render, screen, within, waitFor, fireEvent } from '@testing-librar
 import AdmissionCyclesScreen from './admission-cycles';
 
 type Filters = {
-  academicYearId: string;
   status: '' | 0 | 1 | 2 | 3;
-  windowStatus: '' | 0 | 1 | 2 | 3 | 4;
   search: string;
   columnFilters: string;
   page: number;
@@ -24,9 +22,7 @@ type Filters = {
 
 const mocks = vi.hoisted(() => ({
   filters: {
-    academicYearId: '',
     status: '',
-    windowStatus: '',
     search: '',
     columnFilters: '',
     page: 0,
@@ -75,7 +71,7 @@ vi.mock('src/redux/year/yearApi', () => ({
   }),
 }));
 vi.mock('src/redux/student/admissions/admission-cycles-api', () => ({
-  useGetAdmissionCyclesQuery: (args: unknown) => {
+  useGetAdmissionPeriodsQuery: (args: unknown) => {
     mocks.query(args);
     return mocks.result;
   },
@@ -182,9 +178,7 @@ describe('Admission periods table states', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.filters = {
-      academicYearId: '',
       status: '',
-      windowStatus: '',
       search: '',
       columnFilters: '',
       page: 0,
@@ -312,7 +306,9 @@ describe('Admission periods table states', () => {
 
       expect(screen.getByRole('heading', { name: 'Admission Periods' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Add Cycle' })).toBeEnabled();
-      expect(screen.getByRole('combobox', { name: 'Academic Year' })).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Lifecycle' })).toBeInTheDocument();
+      expect(screen.queryByRole('combobox', { name: 'Academic Year' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('combobox', { name: 'Application Window' })).not.toBeInTheDocument();
       expect(screen.getByRole('textbox', { name: 'Search table' })).toBeInTheDocument();
       const table = screen.getByRole('table');
       expect(within(table).getAllByRole('columnheader', { hidden: true })).toHaveLength(7);
@@ -419,7 +415,6 @@ describe('Admission periods table states', () => {
     expect(mocks.update).toHaveBeenCalledWith({
       search: '',
       status: '',
-      windowStatus: '',
       columnFilters: '',
     });
     expect(mocks.query).toHaveBeenLastCalledWith(expect.objectContaining({ status: 2 }));
@@ -500,8 +495,7 @@ describe('Admission periods table states', () => {
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith({ search: 'Fresh Admission' }));
   });
 
-  it('applies the Status header filter without clearing the Application Window filter', async () => {
-    mocks.filters.windowStatus = 4;
+  it('applies the Status header filter', async () => {
     mocks.result.currentData = { items: [cycle], totalCount: 36 };
     renderScreen();
 
@@ -511,7 +505,7 @@ describe('Admission periods table states', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith({
-      status: 0, windowStatus: 4, columnFilters: '',
+      status: 0, columnFilters: '',
     }));
     expect(screen.queryByRole('button', { name: 'Filter Actions' })).not.toBeInTheDocument();
   });
@@ -553,30 +547,18 @@ describe('Admission periods table states', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('cycle/cycle-1');
   });
 
-  it('restores both status chips from the same filters used by selectors and the server', () => {
+  it('restores lifecycle criteria without exposing the removed filters', () => {
     mocks.filters.status = 0;
-    mocks.filters.windowStatus = 4;
     renderScreen();
 
     expect(screen.getByRole('combobox', { name: 'Lifecycle' })).toHaveTextContent('Draft');
-    expect(screen.getByRole('combobox', { name: 'Application Window' })).toHaveTextContent(
-      'Archived'
-    );
+    expect(screen.queryByRole('combobox', { name: 'Academic Year' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Application Window' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Status.*Equals.*Draft/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Window.*Equals.*Archived/ })).toBeInTheDocument();
-    expect(mocks.query).toHaveBeenLastCalledWith(
-      expect.objectContaining({ status: 0, windowStatus: 4 })
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Clear (2)' }));
-    expect(mocks.update).toHaveBeenCalledWith({ status: '', windowStatus: '', columnFilters: '' });
-  });
-
-  it('filters application windows from the toolbar after the Window column is removed', () => {
-    renderScreen();
-
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Application Window' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Ended' }));
-    expect(mocks.update).toHaveBeenCalledWith({ windowStatus: 2 });
+    const query = mocks.query.mock.lastCall![0];
+    expect(query.status).toBe(0);
+    expect(query).not.toHaveProperty('academicYearId');
+    expect(query).not.toHaveProperty('windowStatus');
   });
 
   it('sends restored name and date criteria to the API rather than filtering the loaded page', () => {
@@ -615,15 +597,13 @@ describe('Admission periods table states', () => {
     await waitFor(() =>
       expect(mocks.update).toHaveBeenCalledWith({
         status: '',
-        windowStatus: '',
         columnFilters:
           '[{"column":"applicationCount","type":"between","value":{"min":0,"max":12},"valueType":"number"}]',
       })
     );
   });
 
-  it('clears an empty search without dropping the selected academic year', () => {
-    mocks.filters.academicYearId = 'year-1';
+  it('clears an empty search', () => {
     mocks.filters.search = 'missing';
     renderScreen();
     fireEvent.click(

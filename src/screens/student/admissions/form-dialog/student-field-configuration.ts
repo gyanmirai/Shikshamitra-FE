@@ -3,6 +3,7 @@ import type {
   AdmissionFormSystemFieldMetadata,
 } from 'src/redux/student/admissions/admission-forms-api';
 
+import { withCatalogueFieldTranslations } from './admission-catalogue-translations';
 import { CUSTOM_FIELD_PRESETS, parseFieldConfiguration } from './form-field-presets';
 
 const addressFormats: Record<string, 'country' | 'state' | 'city' | 'pincode'> = {
@@ -37,7 +38,7 @@ export function configureStudentField(
               ? 'phone'
               : undefined;
   const preset = CUSTOM_FIELD_PRESETS.find((item) => item.key === format);
-  return {
+  return withCatalogueFieldTranslations({
     ...field,
     fieldType: metadata.fieldType,
     bindingType: 0,
@@ -48,7 +49,7 @@ export function configureStudentField(
     validationJson:
       metadata.validationJson ||
       (format ? JSON.stringify(preset?.validation ?? { format }) : field.validationJson),
-  };
+  });
 }
 
 export function connectStudentAddressFields(fields: AdmissionFormField[]): AdmissionFormField[] {

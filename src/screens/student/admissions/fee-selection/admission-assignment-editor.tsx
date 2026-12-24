@@ -1,4 +1,5 @@
 import type { AssignmentRequest } from 'src/redux/finance/studentFeeAssignment';
+import type { AdmissionSavedFeeSelection } from 'src/redux/student/admissions/admission-fee-selection-types';
 import type { AdmissionJoiningDatePreview } from 'src/redux/student/admissions/admission-joining-date-api';
 import type {
   AdmissionVariableFeeHead,
@@ -29,6 +30,32 @@ export type ConfirmedAdmissionAssignmentDraft = {
   request: AssignmentRequest;
   date: AdmissionJoiningDateDraft;
 };
+
+export function restoreAdmissionAssignmentDraft(
+  applicationId: string,
+  selection: AdmissionSavedFeeSelection | null | undefined
+): ConfirmedAdmissionAssignmentDraft | undefined {
+  const draft = selection?.assignmentDraft;
+  if (!selection || !draft) return undefined;
+  return {
+    applicationId,
+    savedAt: selection.savedAt,
+    request: {
+      studentId: applicationId,
+      academicYearId: selection.academicYearId,
+      standardFeeStructureId: selection.structureId,
+      selectedOptionalFeeHeadIds: selection.heads
+        .filter((head) => head.isOptional)
+        .map((head) => head.feeHeadId),
+      feeHeadDetails: [],
+      variableFeeHeads: draft.variableFeeHeads,
+      servicePeriods: draft.servicePeriods ?? [],
+      policies: draft.policies ?? [],
+      policyOverrideReason: draft.assignmentPolicyOverrideReason,
+    },
+    date: { prorationPolicyVersionId: draft.prorationPolicyVersionId ?? undefined },
+  };
+}
 
 export function useAdmissionAssignmentEditor(
   summary: AdmissionFeeCollectionSummary | undefined,
@@ -139,7 +166,7 @@ export function useAssignmentDraft(
       ? (request.variableFeeHeads ?? [])
           .flatMap<AdmissionVariableFeeHead>((head) =>
             head.amount == null ||
-            amountError(head.amount) ||
+            amountError(head.amount, true) ||
             (head.amount === 0 && !head.zeroAmountReason?.trim()) ||
             !candidate.heads.some(
               (configured) =>

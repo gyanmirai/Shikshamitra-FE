@@ -4,11 +4,12 @@ import { it, vi, expect, describe } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings';
 
-import { newField } from './form-dialog-model';
+import { newField, getBlankAdmissionFormInitialValues } from './form-dialog-model';
 import { FormBuilderPalette } from './form-builder-palette';
+import { getRemovableStudentGroupFields } from './form-builder-linked-fields';
 import { configureStudentField } from './student-field-configuration';
 
 vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden="true" /> }));
@@ -23,6 +24,70 @@ const source = {
 };
 
 describe('Inquiry question palette', () => {
+  it.each([0, 1] as const)('removes the complete searched category on form type %s', (purpose) => {
+    const fields = [
+      { ...source, key: 'Applicant.FirstName', displayName: 'First name' },
+      { ...source, key: 'Applicant.Nationality', displayName: 'Nationality' },
+    ];
+    const onRemove = vi.fn();
+    const form = getBlankAdmissionFormInitialValues(purpose);
+    const section = form.sections[0];
+    const nationality = {
+      ...newField(section.id, 100),
+      bindingType: 0 as const,
+      bindingKey: fields[1].key,
+    };
+    section.fields.push(nationality);
+    expect(getRemovableStudentGroupFields(form, form, fields)).toEqual([nationality]);
+    render(
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <FormBuilderPalette
+          purpose={purpose}
+          systemFields={fields}
+          onAddField={vi.fn()}
+          canRemoveGroupSection={(group) =>
+            getRemovableStudentGroupFields(form, form, group).length > 0
+          }
+          onRemoveGroupSection={onRemove}
+        />
+      </ThemeProvider>
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search Student Fields' }), {
+      target: { value: 'nationality' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove All Student profile Fields' }));
+    expect(onRemove).toHaveBeenCalledWith('Student profile', fields);
+  });
+  it('lists address lines and dependent location fields in order', async () => {
+    const field = (key: string, displayName: string) => ({
+      ...source,
+      key,
+      displayName,
+    });
+    const fields = [
+      field('Address.AddressLine1', 'Address line 1'),
+      field('Address.AddressLine2', 'Address line 2'),
+      field('Address.City', 'City'),
+      field('Address.State', 'State'),
+      field('Address.Country', 'Country'),
+      field('Address.AddressLine3', 'Address line 3'),
+      field('PermanentAddress.City', 'Permanent address city'),
+      field('PermanentAddress.Country', 'Permanent address country'),
+      field('PermanentAddress.State', 'Permanent address state'),
+    ];
+    render(
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <FormBuilderPalette purpose={0} systemFields={fields} onAddField={vi.fn()} />
+      </ThemeProvider>
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Contact and addresses (9)' }));
+    expect(screen.getAllByRole('button', { name: /^Add (Address|Country|State|City|Permanent)/ }))
+      .toEqual([
+        'Address line 1', 'Address line 2', 'Address line 3', 'Country', 'State', 'City',
+        'Permanent address country', 'Permanent address state', 'Permanent address city',
+      ].map((name) => screen.getByRole('button', { name: `Add ${name}` })));
+  });
+
   it('offers a Class selector under Admission preferences and sends the group preset', async () => {
     const onAddField = vi.fn();
     render(<ThemeProvider theme={createTheme(defaultSettings)}><FormBuilderPalette purpose={0} systemFields={[]} onAddField={onAddField} /></ThemeProvider>);

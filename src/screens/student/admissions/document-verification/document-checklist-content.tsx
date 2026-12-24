@@ -23,6 +23,8 @@ export function DocumentChecklistContent({
   onRecordPhysicalReceipt,
   layout = 'cards',
   showStageGuidance = true,
+  isRefreshing = false,
+  refreshingUploadCode = null,
 }: {
   summary: ApplicationDocumentVerification;
   permissions: ReturnType<typeof useDocumentPermissions>;
@@ -33,6 +35,8 @@ export function DocumentChecklistContent({
   onRecordPhysicalReceipt?: (requirement: AdmissionDocumentRequirement) => void;
   layout?: 'cards' | 'table';
   showStageGuidance?: boolean;
+  isRefreshing?: boolean;
+  refreshingUploadCode?: string | null;
 }) {
   const [showNotApplicable, setShowNotApplicable] = useState(false);
   const notApplicable = summary.requirements.filter((item) => item.status === 'notRequired');
@@ -84,6 +88,8 @@ export function DocumentChecklistContent({
           policy={summary.policy}
           requirements={visible}
           permissions={permissions}
+          isRefreshing={isRefreshing}
+          refreshingUploadCode={refreshingUploadCode}
           disabled={disabled}
           readOnly={readOnly}
           onAction={onAction}

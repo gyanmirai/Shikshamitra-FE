@@ -163,7 +163,7 @@ it('submits exact public parent and class IDs without protected reads', async ()
   await select('Study medium', 'English');
   await select('Study class', 'Class 4');
   fillCore();
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
   await waitFor(() => expect(posts()).toHaveLength(1));
   expect(JSON.parse(String(posts()[0][1]?.body)).formValues).toEqual(
     expect.arrayContaining([
@@ -187,7 +187,7 @@ it('rejects a restored selected child without its configured parent before publi
     }))
   );
   fillCore();
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
   await screen.findByText('Select Study medium first.');
   expect(posts()).toHaveLength(0);
 });
@@ -195,7 +195,7 @@ it('rejects a restored selected child without its configured parent before publi
 it('focuses the required Parent email after a failed public submission', async () => {
   await open();
   fillCore('');
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
   await screen.findByText('Parent email is required.');
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'Parent email' })).toHaveFocus());
   expect(posts()).toHaveLength(0);
@@ -217,7 +217,7 @@ it('shows the published field message on public Inquiry and preserves the defaul
   );
 
   fireEvent.click(screen.getByRole('checkbox'));
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
 
   expect(await screen.findByText(message)).toBeVisible();
   expect(screen.getByText('Parent email is required.')).toBeVisible();
@@ -236,7 +236,7 @@ it('uses the configured public Inquiry message for a populated invalid email add
     core.map((field) => (field.code === 'EMAIL' ? { ...field, validationJson } : field))
   );
   fillCore('not-an-email');
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
 
   expect(await screen.findByText(message)).toBeVisible();
   expect(screen.queryByText('Parent email must be a valid email address.')).not.toBeInTheDocument();

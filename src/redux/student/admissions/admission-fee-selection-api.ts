@@ -14,6 +14,7 @@ import {
 import type {
   AdmissionFeeSelection,
   AdmissionFeeSelectionCommand,
+  AdmissionSavedAssignmentDraft,
   AdmissionFeeStructureCandidate,
 } from './admission-fee-selection-types';
 
@@ -43,6 +44,7 @@ export const admissionFeeSelectionApi = api.injectEndpoints({
       AdmissionFeeSelectionCommand & {
         structureId: string;
         optionalHeadIds: string[];
+        assignmentDraft?: AdmissionSavedAssignmentDraft;
       }
     >({
       query: ({ applicationId, ...body }) => ({

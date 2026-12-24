@@ -1,6 +1,7 @@
 import Stack from '@mui/material/Stack';
 import { GlobalIcons } from 'src/utils/icons';
 import CustomSelect from 'src/components/custom-select';
+import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
 
 import { parseFieldConfiguration, writeFieldConfiguration } from './form-field-presets';
@@ -43,60 +44,64 @@ export function FormFieldLocationSettings({
       sx={{ minWidth: 0 }}
     >
       <Stack spacing={1.5}>
-        <CustomSelect
-          required
-          disabled={Boolean(linkedFieldReason)}
-          size="small"
-          label="Country Field"
-          value={configuration.countryField ?? ''}
-          options={[
-            ...countryFields.map((item) => ({ value: item.code, label: item.label })),
-            ...(countryFieldMissing
-              ? [{ value: configuration.countryField!, label: 'Unavailable Country Field' }]
-              : []),
-          ]}
-          onChange={(value) =>
-            update({
-              countryField: String(value),
-              ...(configuration.format === 'state'
-                ? {}
-                : { stateField: configuration.stateField }),
-            })
-          }
-          error={countryFieldMissing && !linkedFieldReason}
-          helperText={
-            linkedFieldReason ||
-            (countryFieldMissing
-              ? 'Select an available country field.'
-              : countryFields.length
-                ? undefined
-                : 'Add a Country common field first.')
-          }
-        />
-        {configuration.format === 'city' && (
+        <ShakingTextField error={countryFieldMissing && !linkedFieldReason}>
           <CustomSelect
             required
             disabled={Boolean(linkedFieldReason)}
             size="small"
-            label="State Field"
-            value={configuration.stateField ?? ''}
+            label="Country field"
+            value={configuration.countryField ?? ''}
             options={[
-              ...stateFields.map((item) => ({ value: item.code, label: item.label })),
-              ...(stateFieldMissing
-                ? [{ value: configuration.stateField!, label: 'Unavailable State Field' }]
+              ...countryFields.map((item) => ({ value: item.code, label: item.label })),
+              ...(countryFieldMissing
+                ? [{ value: configuration.countryField!, label: 'Unavailable country field' }]
                 : []),
             ]}
-            onChange={(value) => update({ stateField: String(value) })}
-            error={stateFieldMissing && !linkedFieldReason}
+            onChange={(value) =>
+              update({
+                countryField: String(value),
+                ...(configuration.format === 'state'
+                  ? {}
+                  : { stateField: configuration.stateField }),
+              })
+            }
+            error={countryFieldMissing && !linkedFieldReason}
             helperText={
               linkedFieldReason ||
-              (stateFieldMissing
-                ? 'Select an available state field.'
-                : stateFields.length
+              (countryFieldMissing
+                ? 'Select an available country field.'
+                : countryFields.length
                   ? undefined
-                  : 'Add a State common field first.')
+                  : 'Add a Country common field first.')
             }
           />
+        </ShakingTextField>
+        {configuration.format === 'city' && (
+          <ShakingTextField error={stateFieldMissing && !linkedFieldReason}>
+            <CustomSelect
+              required
+              disabled={Boolean(linkedFieldReason)}
+              size="small"
+              label="State field"
+              value={configuration.stateField ?? ''}
+              options={[
+                ...stateFields.map((item) => ({ value: item.code, label: item.label })),
+                ...(stateFieldMissing
+                  ? [{ value: configuration.stateField!, label: 'Unavailable state field' }]
+                  : []),
+              ]}
+              onChange={(value) => update({ stateField: String(value) })}
+              error={stateFieldMissing && !linkedFieldReason}
+              helperText={
+                linkedFieldReason ||
+                (stateFieldMissing
+                  ? 'Select an available state field.'
+                  : stateFields.length
+                    ? undefined
+                    : 'Add a State common field first.')
+              }
+            />
+          </ShakingTextField>
         )}
       </Stack>
     </FormSectionCard>

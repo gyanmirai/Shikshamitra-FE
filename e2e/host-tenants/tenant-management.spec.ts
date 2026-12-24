@@ -22,15 +22,13 @@ test('narrow form preserves drafts after failure and prevents accidental discard
   await page.getByRole('button', { name: 'Add tenant', exact: true }).click();
   await expect(field(page, 'School code')).toBeFocused();
   const dialog = page.getByRole('dialog');
-  const targets = await Promise.all(
-    ['close', 'Cancel', 'Submit'].map((name) =>
-      dialog.getByRole('button', { name, exact: true }).boundingBox()
-    )
-  );
-  targets.forEach((bounds) => {
-    expect(bounds!.width).toBeGreaterThanOrEqual(44);
-    expect(bounds!.height).toBeGreaterThanOrEqual(44);
-  });
+  const closeTarget = await dialog.getByRole('button', { name: 'Close Add Tenant' }).boundingBox();
+  expect(closeTarget!.width).toBeGreaterThanOrEqual(44);
+  expect(closeTarget!.height).toBeGreaterThanOrEqual(44);
+  for (const name of ['Cancel', 'Submit']) {
+    const bounds = await dialog.getByRole('button', { name, exact: true }).boundingBox();
+    expect(bounds!.height).toBeCloseTo(30, 0);
+  }
   await page.keyboard.press('Shift+Tab');
   expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
   await fillCreate(page);
@@ -39,12 +37,11 @@ test('narrow form preserves drafts after failure and prevents accidental discard
   await expect(
     page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true })
   ).toBeDisabled();
-  await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
-    'Synthetic retryable failure'
-  );
+  await expect(page.getByText('Synthetic retryable failure', { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
   await expect(field(page, 'Institute name')).toHaveValue('New Synthetic School');
-  page.once('dialog', (confirmation) => confirmation.dismiss());
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Keep editing', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true
@@ -84,8 +81,8 @@ test('concurrent edit keeps the draft until explicit reload', async ({ page, req
   await page.getByRole('dialog').getByRole('button', { name: 'Submit', exact: true }).click();
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('The tenant changed');
   await expect(field(page, 'Institute name')).toHaveValue('Unsaved draft');
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Reload latest details', exact: true }).click();
+  await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
   await expect(field(page, 'Institute name')).toHaveValue('Changed by another administrator');
   await field(page, 'Institute name').fill('Resolved update');
   await page.getByRole('dialog').getByRole('button', { name: 'Submit', exact: true }).click();

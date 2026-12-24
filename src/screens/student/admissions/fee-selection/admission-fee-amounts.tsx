@@ -12,7 +12,7 @@ const emptyDraft: AmountDraft = { amount: null };
 
 function amountIssue(head: AssignmentHead, draft: AmountDraft) {
   if (draft.amount == null && head.supportsMonthlyRate) return 'Enter a monthly amount.';
-  return amountError(draft.amount);
+  return amountError(draft.amount, true);
 }
 
 function reasonIssue(draft: AmountDraft) {

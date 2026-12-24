@@ -43,7 +43,7 @@ export function FieldTranslationSettings({
     <FormSectionCard
       title="Translations"
       icon={GlobalIcons.academicTextCase}
-      descriptionTooltip="Edit the copy shown in each enabled applicant language."
+      descriptionTooltip="Student catalogue fields and recognized labels have automatic Hindi and Gujarati translations. You can edit the translated copy and enter translations for custom wording."
       sx={{ minWidth: 0 }}
     >
       <Stack spacing={2}>
@@ -53,7 +53,7 @@ export function FieldTranslationSettings({
             <TextField
               fullWidth
               size="small"
-              label="Field Label"
+              label="Field label"
               value={field.translations?.[language]?.label ?? ''}
               onChange={(event) => updateTranslation(language, 'label', event.target.value)}
             />
@@ -67,14 +67,14 @@ export function FieldTranslationSettings({
             <TextField
               fullWidth
               size="small"
-              label="Help Text"
+              label="Help text"
               value={field.translations?.[language]?.helpText ?? ''}
               onChange={(event) => updateTranslation(language, 'helpText', event.target.value)}
             />
             <TextField
               fullWidth
               size="small"
-              label="Required / Validation Message"
+              label="Required / validation message"
               value={field.translations?.[language]?.validationMessage ?? ''}
               onChange={(event) =>
                 updateTranslation(language, 'validationMessage', event.target.value)

@@ -96,23 +96,25 @@ it.each([0, 1] as const)('edits copy for protected fields on form type %s', (pur
   form.defaultLanguage = 'hi';
   renderLockedCanvas(false, true, purpose, form);
 
-  expect(screen.getByRole('combobox', { name: 'Field Type' })).toHaveAttribute(
+  expect(screen.getByRole('combobox', { name: 'Field type' })).toHaveAttribute(
     'aria-disabled',
     'true'
   );
-  expect(screen.getByRole('switch', { name: 'Required Field' })).toBeDisabled();
+  expect(screen.getByRole('switch', { name: 'Required field' })).toBeDisabled();
   expect(screen.queryByRole('tab', { name: 'Rules' })).toBeNull();
-  expect(screen.queryByRole('textbox', { name: 'Default Value' })).toBeNull();
+  expect(screen.queryByRole('textbox', { name: 'Default value' })).toBeNull();
 
   fireEvent.change(screen.getByDisplayValue('First name'), { target: { value: 'Your name' } });
-  fireEvent.change(screen.getByDisplayValue('प्रथम नाम'), { target: { value: 'बच्चे का नाम' } });
+  fireEvent.change(screen.getAllByRole('textbox', { name: 'Field label' })[1], {
+    target: { value: 'बच्चे का नाम' },
+  });
   fireEvent.change(screen.getAllByRole('textbox', { name: 'Placeholder' })[1], {
     target: { value: 'नाम लिखें' },
   });
-  fireEvent.change(screen.getAllByRole('textbox', { name: 'Help Text' })[1], {
+  fireEvent.change(screen.getAllByRole('textbox', { name: 'Help text' })[1], {
     target: { value: 'जन्म प्रमाणपत्र के अनुसार' },
   });
-  fireEvent.change(screen.getAllByRole('textbox', { name: 'Required / Validation Message' })[1], {
+  fireEvent.change(screen.getAllByRole('textbox', { name: 'Required / validation message' })[1], {
     target: { value: 'बच्चे का नाम लिखें' },
   });
   const field = JSON.parse(screen.getByTestId('form-values').textContent ?? '{}').sections[0]
