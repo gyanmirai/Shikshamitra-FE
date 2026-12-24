@@ -2,6 +2,7 @@ import { tagTypes } from 'src/redux/tagTypes';
 import { createApi } from '@reduxjs/toolkit/query/react';
 import { CommunicationChannelType } from 'src/redux/communication/communicationTypes';
 import { transportNotificationEvents, transportNotificationRecipient } from 'src/screens/transport/transport-notification/notification-workspace';
+import { fixtureDiscontinue, fixtureProfile, fixtureRequest, fixtureRouteOptions, profileYearId, saveFixtureRequest } from './student-profile-data';
 
 const keys = transportNotificationEvents.map(({ value }) => value);
 const recipient = transportNotificationRecipient;
@@ -29,6 +30,45 @@ export const api = createApi({
   tagTypes,
   baseQuery: async (args: string | { url: string; method?: string; params?: Data; body?: Data }) => {
     const { url, method = 'GET', params = {}, body = {} } = typeof args === 'string' ? { url: args } : args;
+    const discontinue = /^\/transport\/student-profile\/([^/]+)\/discontinue(\/preview)?$/.exec(url);
+    if (discontinue && method === 'POST') {
+      const result = fixtureDiscontinue(decodeURIComponent(discontinue[1]), {
+        academicYearId: body.academicYearId,
+        assignmentId: body.assignmentId,
+        lastServiceDate: body.lastServiceDate,
+        reason: body.reason,
+        requestId: body.requestId,
+        previewToken: body.previewToken,
+      }, Boolean(discontinue[2]));
+      return result ? response(result) : error(409, 'Unexpected discontinuation scope or preview in fixture');
+    }
+    if (url.startsWith('/transport/student-profile/')) {
+      const studentId = decodeURIComponent(url.slice('/transport/student-profile/'.length));
+      const profile = params.academicYearId === profileYearId && fixtureProfile(studentId);
+      return profile ? response(profile) : error(404, 'Unexpected student or year in fixture profile');
+    }
+    if (url === '/transport/applications' && method === 'POST') {
+      const request = params.academicYearId === profileYearId && saveFixtureRequest(body);
+      return request ? response(request) : error(400, 'Unexpected student or year in fixture request');
+    }
+    if (/^\/transport\/applications\/request-(pending|created)$/.test(url) && method === 'GET') {
+      const request = params.academicYearId === profileYearId && fixtureRequest(url.split('/').at(-1)!);
+      return request ? response(request) : error(404, 'Unexpected request or year in fixture');
+    }
+    if (url === '/transport/applications/route-options' && method === 'GET') {
+      return params.academicYearId === profileYearId
+        ? response({ data: fixtureRouteOptions(params.pickupStopId, params.dropStopId) })
+        : error(400, 'Unexpected year in fixture route options');
+    }
+    if (url === '/transport/applications/stop-options' && method === 'GET') {
+      const stops = [
+        { id: 'stop-city-light', stopName: 'City Light Stop', landmark: 'City Light' },
+        { id: 'stop-vesu-circle', stopName: 'Vesu Circle Stop', landmark: 'Vesu Circle' },
+      ].filter((stop) => `${stop.stopName} ${stop.landmark}`.toLowerCase().includes(String(params.search ?? '').toLowerCase()));
+      return params.academicYearId === profileYearId
+        ? response({ data: paged(stops) })
+        : error(400, 'Unexpected year in fixture stop options');
+    }
     const eventKey = params.eventKey ?? body.eventKey;
     if (url === '/app/user-scope/user-scope-hierarchy')
       return response({ userId: 'synthetic-user', isAdmin: true, accessibleHierarchy: [] });

@@ -17,12 +17,12 @@ vi.mock('src/redux/student/attendance-management/report-api', () => ({
   useCancelAttendanceReportMutation: () => [cancel, { isLoading: false }],
   useDownloadAttendanceReportMutation: () => [vi.fn(), { isLoading: false }],
 }));
-vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
+vi.mock('src/components/iconify', () => ({ Iconify: ({ icon }: { icon: string }) => <span data-icon={icon} /> }));
 vi.mock('src/components/customizabaleTable', () => ({
   default: ({ columns, data }: { columns: IColumn[]; data: AttendanceReportJob[] }) => (
     <table>
       <thead>
-        <tr>{columns.map(({ id, label }) => <th key={id}>{label}</th>)}</tr>
+        <tr>{columns.map(({ id, label, headerAlign }) => <th key={id} style={{ textAlign: headerAlign }}>{label}</th>)}</tr>
       </thead>
       <tbody>
         {data.map((job) => (
@@ -79,11 +79,13 @@ it('uses the five shared history columns and opens the saved report and protecte
     expect(screen.getAllByRole('columnheader').map(({ textContent }) => textContent)).toEqual([
       'Report type', 'File name', 'Created', 'Rows', 'Actions',
     ]);
-    expect(screen.getByText('Eligible Attendance Register - 18-12-2026.pdf')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Actions' })).toHaveStyle({ textAlign: 'left' });
+    expect(screen.getByRole('button', { name: 'Open PDF for Student Attendance Register' }).querySelector('[data-icon="mdi:file-pdf-box"]')).toBeTruthy();
+    expect(screen.getByText('Student Attendance Register - 18-12-2026.pdf')).toBeInTheDocument();
     expect(screen.getByText('18-12-2026 4:05 PM')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'View report for Eligible Attendance Register' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View report for Student Attendance Register' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('2026-12-01');
-    fireEvent.click(screen.getByRole('button', { name: 'Open PDF for Eligible Attendance Register' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open PDF for Student Attendance Register' }));
     expect(open).toHaveBeenCalledOnce();
   } finally {
     open.mockRestore();
@@ -94,6 +96,6 @@ it('keeps queued status and cancellation accessible while a file is unavailable'
   show({ ...job, status: 'Queued', canDownload: false, canCancel: true });
   expect(screen.getByText('Queued')).toBeInTheDocument();
   expect(screen.getByRole('progressbar', { name: 'Report queued' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Cancel generation of Eligible Attendance Register' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Cancel generation of Student Attendance Register' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /^Open PDF/ })).not.toBeInTheDocument();
 });

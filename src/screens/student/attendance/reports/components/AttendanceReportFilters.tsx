@@ -1,5 +1,5 @@
 import { DatePicker } from '@mui/x-date-pickers';
-import { Box, Paper } from '@mui/material';
+import { Grid } from '@mui/material';
 
 import type { AttendanceReportPeriod } from '../attendance-report-model';
 import type { useAttendanceReportRange } from '../use-attendance-report-range';
@@ -13,8 +13,8 @@ export function AttendanceReportFilters({
 }) {
   if (period === 'daily' || period === 'month') {
     return (
-      <Paper variant="outlined" sx={{ p: 1 }}>
-        <Box sx={{ width: '100%', maxWidth: 245 }}>
+      <Grid container spacing={2}>
+        <Grid size={{ xs: 12, sm: 6 }}>
           <DatePicker
             label={period === 'month' ? 'Month' : 'Attendance date'}
             views={period === 'month' ? ['year', 'month'] : undefined}
@@ -24,21 +24,14 @@ export function AttendanceReportFilters({
             value={range.fromValue}
             onChange={range.changeFrom}
           />
-        </Box>
-      </Paper>
+        </Grid>
+      </Grid>
     );
   }
 
   return (
-    <Paper variant="outlined" sx={{ p: 1 }}>
-      <Box
-        sx={{
-          display: 'grid',
-          alignItems: 'center',
-          gap: 1,
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))',
-        }}
-      >
+    <Grid container spacing={2}>
+      <Grid size={{ xs: 12, sm: 6 }}>
         <DatePicker
           label="From"
           format="DD-MM-YYYY"
@@ -46,6 +39,8 @@ export function AttendanceReportFilters({
           value={range.fromValue}
           onChange={range.changeFrom}
         />
+      </Grid>
+      <Grid size={{ xs: 12, sm: 6 }}>
         <DatePicker
           label="To"
           format="DD-MM-YYYY"
@@ -53,7 +48,7 @@ export function AttendanceReportFilters({
           value={range.toValue}
           onChange={range.changeTo}
         />
-      </Box>
-    </Paper>
+      </Grid>
+    </Grid>
   );
 }

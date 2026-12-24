@@ -357,6 +357,27 @@ it('keeps the primary tabs navigable and disables coming soon modules', async ()
   expect(screen.queryByText('Finance content')).not.toBeInTheDocument();
 });
 
+it('opens Transport as a primary tab from the compatible transport view URL', async () => {
+  mswServer.use(http.get(profilePath, () => HttpResponse.json({ data: studentProfile })));
+  profileNavigation.query = '?view=transport&search=Riya';
+  renderStudentProfile(profileStudentId, undefined, undefined, [
+    {
+      value: 'transportation',
+      label: 'Transport',
+      icon: <span />,
+      component: () => <p>Transport service content</p>,
+    },
+  ]);
+  expect(await screen.findByRole('tabpanel', { name: 'Transport' })).toHaveTextContent(
+    'Transport service content'
+  );
+  expect(screen.getByRole('tab', { name: 'Transport' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('tab', { name: 'Transport' })).toHaveAttribute(
+    'href',
+    '/student/profile?view=transportation&search=Riya'
+  );
+});
+
 it('explains each saved overview section through keyboard-accessible help without changing student context', async () => {
   mswServer.use(
     http.get(profilePath, () => HttpResponse.json({ data: studentProfile })),

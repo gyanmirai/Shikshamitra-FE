@@ -13,7 +13,15 @@ const state = vi.hoisted(() => ({
   boundaryYear: undefined as any,
   exitProps: undefined as any,
   permissions: [] as { name: string; isGranted: boolean }[],
-  student: { id: 'student-1', studentId: 'student-1', firstName: 'Riya', lastName: 'Shah', status: 6 },
+  student: {
+    id: 'student-1',
+    studentId: 'student-1',
+    firstName: 'Riya',
+    lastName: 'Shah',
+    status: 6,
+    recordsAccess: 'Full',
+    maskedFields: [] as string[],
+  },
   year: { id: 'year-1', name: '2026–27' },
 }));
 vi.mock('react-redux', () => ({
@@ -111,6 +119,8 @@ beforeEach(() => {
   state.params = new URLSearchParams();
   state.permissions = [];
   state.student.status = 6;
+  state.student.recordsAccess = 'Full';
+  state.student.maskedFields = [];
   state.exitProps = undefined;
   state.year = { id: 'year-1', name: '2026–27' };
 });
@@ -122,6 +132,29 @@ it('uses Student Directory with no unauthorised row actions', () => {
     screen.queryByRole('link', { name: /Edit Details|Change Status|Attendance History/ })
   ).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Assign fee structure/ })).not.toBeInTheDocument();
+});
+
+it('shows the Transport profile section only with both exact View grants and full unmasked access', () => {
+  state.params = new URLSearchParams('student=student-1&view=transportation');
+  state.permissions = [
+    { name: 'Students.Records.StudentList.View', isGranted: true },
+    { name: 'Transport.ApplicationManagement.View', isGranted: true },
+  ];
+  const rendered = render(<StudentProfile />);
+  expect(state.viewProps.sections).toContainEqual(
+    expect.objectContaining({ value: 'transportation', label: 'Transport' })
+  );
+  state.permissions = [{ name: 'Students.Records.StudentList.View', isGranted: true }];
+  rendered.rerender(<StudentProfile />);
+  expect(state.viewProps.sections).not.toContainEqual(
+    expect.objectContaining({ value: 'transportation' })
+  );
+  state.permissions.push({ name: 'Transport.ApplicationManagement.View', isGranted: true });
+  state.student.maskedFields = ['Identity'];
+  rendered.rerender(<StudentProfile />);
+  expect(state.viewProps.sections).not.toContainEqual(
+    expect.objectContaining({ value: 'transportation' })
+  );
 });
 
 it.each([['View'], ['Add'], ['View', 'Add']])(
@@ -162,7 +195,9 @@ it('opens the selected student in the current year without changing list navigat
   fireEvent.click(screen.getByRole('button', { name: 'School Exit' }));
   expect(screen.getByRole('dialog', { name: 'School Exit' })).toBeVisible();
   expect(state.exitProps).toMatchObject({
-    studentId: 'student-1', academicYearId: 'year-1', studentName: 'Riya Shah',
+    studentId: 'student-1',
+    academicYearId: 'year-1',
+    studentName: 'Riya Shah',
   });
   expect(state.push).not.toHaveBeenCalled();
 });

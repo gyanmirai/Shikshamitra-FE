@@ -10,6 +10,7 @@ export default defineConfig({
   cacheDir: process.env.TRANSPORT_E2E_CACHE_DIR ?? path.join(repo, '.artifacts/transport-workflows/vite'),
   resolve: { alias: [
     { find: 'next/navigation', replacement: path.join(root, 'navigation.tsx') },
+    { find: 'next/dynamic', replacement: path.join(repo, 'e2e/fixtures/hr-setup/dynamic.tsx') },
     { find: 'next/link', replacement: path.join(root, 'navigation.tsx') },
     { find: 'next-auth/react', replacement: path.join(repo, 'e2e/fixtures/student-setup-guide/mock-auth.tsx') },
     { find: 'src/redux/service', replacement: path.join(root, 'mock-service.ts') },

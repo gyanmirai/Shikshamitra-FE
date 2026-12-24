@@ -3,39 +3,48 @@ import type {
   AdmissionReportOptions,
   AdmissionReportRequest,
   AdmissionReportPreview,
+  AdmissionDecisionQueue,
 } from 'src/redux/student/admissions/admission-reports-api';
 
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 
+import { admissionTrackLabels } from '../admission-offering-model';
 import { recordsQueryUrl, positivePageValue } from '../../records/records-url-state';
+import {
+  reportFilterValues,
+  reportScopeOfferings,
+  usesReportCheckboxes,
+} from './admission-report-multi-filters';
+
+import type { AdmissionMultiFilter } from './admission-report-multi-filters';
 
 dayjs.extend(customParseFormat);
 
 export const reportDefinitions = {
   Inquiry: {
-    name: 'Inquiry Register and Follow-ups',
+    name: 'Inquiries & Follow-ups',
     description:
-      'Review inquiry sources, counsellor follow-ups, and applications started from inquiries.',
+      'Review inquiries, staff who handled them, follow-up status, and applications started.',
     icon: 'mdi:account-question-outline',
   },
   Applications: {
-    name: 'Application Register and Pending Actions',
+    name: 'Applications & Pending Actions',
     description: 'Review application stages, status, and pending work with parents or staff.',
     icon: 'mdi:chart-timeline-variant',
   },
   Decisions: {
-    name: 'Admission Decisions and Finalization',
+    name: 'Decisions & Finalization',
     description: 'Review admission decisions, finalization, and student activation.',
     icon: 'mdi:account-check-outline',
   },
   Documents: {
-    name: 'Document Verification',
+    name: 'Documents & Verification',
     description: 'Find missing documents and track verification and replacement requests.',
     icon: 'mdi:file-document-check-outline',
   },
   Overview: {
-    name: 'Admission Activity Overview',
+    name: 'Admissions Overview',
     description: 'Compare admissions activity by class, offering, and date.',
     icon: 'mdi:chart-box-outline',
   },
@@ -47,12 +56,7 @@ export const reportPageSizes = [10, 25, 50, 100];
 export const reportPageSize = 25;
 export const allReportFilterValues = '__all__';
 
-const historySortColumns = [
-  'reportType',
-  'fileName',
-  'creationTime',
-  'rowCount',
-];
+const historySortColumns = ['reportType', 'fileName', 'creationTime', 'rowCount'];
 
 export function readReportHistoryState(params: Pick<URLSearchParams, 'get'>) {
   const size = Number(params.get('size'));
@@ -79,6 +83,85 @@ export function latestReportHistoryUrl(pathname: string, query: string) {
 }
 
 export const isCurrentQueueTotal = (label: string) => label.startsWith('Currently ');
+
+export const decisionQueueLabels: Record<AdmissionDecisionQueue, string> = {
+  decision: 'Awaiting Decision',
+  finalization: 'Awaiting Finalization',
+  activation: 'Awaiting Activation',
+};
+
+export function admissionReportScope(
+  request: AdmissionReportRequest,
+  options: AdmissionReportOptions,
+  year: string
+) {
+  const selectedNames = (
+    field: AdmissionMultiFilter,
+    entries: [string | number, string | null | undefined][]
+  ) => {
+    const names = new Map(entries);
+    return reportFilterValues(request, field).map((id) => names.get(id) ?? 'Saved Selection');
+  };
+  const groups = [
+    [
+      'Admission Period',
+      selectedNames(
+        'cycleIds',
+        options.cycles.map(({ id, name }) => [id, name])
+      ),
+    ],
+    [
+      'Board',
+      selectedNames(
+        'boardIds',
+        options.offerings.map(({ boardId, boardName }) => [boardId, boardName])
+      ),
+    ],
+    [
+      'Medium',
+      selectedNames(
+        'mediumIds',
+        options.offerings.map(({ mediumId, mediumName }) => [mediumId, mediumName])
+      ),
+    ],
+    [
+      'Class',
+      selectedNames(
+        'standardIds',
+        options.offerings.map(({ standardId, standardName, name }) => [
+          standardId,
+          standardName ?? name,
+        ])
+      ),
+    ],
+    [
+      'Admission Type',
+      selectedNames(
+        'tracks',
+        options.offerings.map(({ track }) => [track, admissionTrackLabels[track]])
+      ),
+    ],
+    [
+      'Offering',
+      selectedNames(
+        'offeringIds',
+        options.offerings.map(({ id, name }) => [id, name])
+      ),
+    ],
+  ] as const;
+  const dates = [
+    request.from && `From ${dayjs(request.from).format('DD-MM-YYYY')}`,
+    request.to && `To ${dayjs(request.to).format('DD-MM-YYYY')}`,
+  ].filter(Boolean);
+  return [
+    year,
+    ...(request.reportType === 'Documents' && request.documentSection
+      ? [request.documentSection === 'setup' ? 'Student Setup' : 'Admissions']
+      : []),
+    ...groups.flatMap(([label, names]) => (names.length ? [`${label}: ${names.join(', ')}`] : [])),
+    ...dates,
+  ].join(' · ');
+}
 
 export function canQueueReport(type: AdmissionReportType, data?: AdmissionReportPreview) {
   return Boolean(
@@ -143,6 +226,53 @@ export function validateReportRequest(
     !options.counsellors.some((person) => person.id === request.counsellorId)
   ) {
     errors.counsellorId = 'Select an available counsellor.';
+  }
+  if (usesReportCheckboxes(reportType)) {
+    const available = reportScopeOfferings(request, options.offerings);
+    const has = (values: (string | number)[], choices: (string | number)[]) =>
+      values.every((value) => choices.includes(value));
+    if (
+      !has(
+        reportFilterValues(request, 'cycleIds'),
+        options.cycles.map(({ id }) => id)
+      )
+    )
+      errors.cycleId = 'Select an available admission period.';
+    if (
+      !has(
+        reportFilterValues(request, 'boardIds'),
+        available[1].map(({ boardId: id }) => id)
+      )
+    )
+      errors.boardId = 'Select an available board.';
+    if (
+      !has(
+        reportFilterValues(request, 'mediumIds'),
+        available[2].map(({ mediumId: id }) => id)
+      )
+    )
+      errors.mediumId = 'Select an available medium.';
+    if (
+      !has(
+        reportFilterValues(request, 'standardIds'),
+        available[3].map(({ standardId: id }) => id)
+      )
+    )
+      errors.standardId = 'Select an available class.';
+    if (
+      !has(
+        reportFilterValues(request, 'tracks'),
+        available[4].map(({ track: id }) => id)
+      )
+    )
+      errors.track = 'Select an available admission type.';
+    if (
+      !has(
+        reportFilterValues(request, 'offeringIds'),
+        available[5].map(({ id }) => id)
+      )
+    )
+      errors.offeringId = 'Select an available offering.';
   }
   return errors;
 }

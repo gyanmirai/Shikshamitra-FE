@@ -13,20 +13,34 @@ import confirmPopup from 'src/redux/confirmPopup/confirmPopupSlice';
 import { defaultSettings } from 'src/components/settings/config-settings';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import TransportNotificationScreen from 'src/screens/transport/transport-notification/transport-notification-screen';
-import { transportPaths, transportPermissions, transportSetupViewPermissions, transportNotificationPermissions } from 'src/constants/transport-menu';
+import { transportPaths, transportPermissions, transportSetupViewPermissions, transportNotificationPermissions, transportAttendancePermissions, transportRequestPermissions } from 'src/constants/transport-menu';
+import { studentPermissions } from 'src/constants/student-menu';
+import { financePermissions } from 'src/constants/finance-menu';
 
 import Link from './navigation';
 import { api } from './mock-service';
+import { StudentTransportProfilePreview } from './student-profile';
+import { profileEnd, profileStart, profileYearId } from './student-profile-data';
 
 const query = new URLSearchParams(window.location.search);
 const readOnly = query.has('readonly');
+const isStudentProfilePreview = window.location.pathname === '/student-transport-preview';
+const profilePermission = query.get('access');
+const profilePermissions = isStudentProfilePreview ? [
+  studentPermissions.records.studentList,
+  ...(profilePermission !== 'denied' ? [transportRequestPermissions.view] : []),
+  ...(profilePermission === null || profilePermission === 'finance-view-only' ? [transportAttendancePermissions.view, `${financePermissions.fees.structureAssign}.View`] : []),
+  ...(!readOnly && profilePermission === null ? [`${financePermissions.fees.structureAssign}.StopOptionalService`] : []),
+  ...(!readOnly && (profilePermission === null || profilePermission === 'finance-view-only') ? [transportRequestPermissions.write] : []),
+] : [];
 const allPermissions = [transportPermissions.root, transportPermissions.dashboard,
   ...transportSetupViewPermissions, transportNotificationPermissions.view,
+  ...profilePermissions,
   ...(readOnly ? [] : [transportNotificationPermissions.manage, transportNotificationPermissions.remove])];
 const store = configureStore({
   reducer: {
     [api.reducerPath]: api.reducer, confirmPopup,
-    globalState: () => ({ currentYear: { id: 'year-a', name: '2026–2027' }, currentBoard: { id: 'board-a' }, currentMedium: { id: 'medium-a' } }),
+    globalState: () => ({ currentYear: { id: profileYearId, name: '2026–2027', startDate: profileStart, endDate: profileEnd, boards: [{ id: 'board-a', name: 'CBSE', educationMediums: [{ id: 'medium-a', name: 'English' }] }] }, currentBoard: { id: 'board-a' }, currentMedium: { id: 'medium-a' } }),
     auth: () => ({ sessionContext: { accountMode: 'tenant', tenantId: 'synthetic-tenant' },
       user: { sub: 'synthetic-user' }, loading: false, permissionsInitialized: true,
       permissions: allPermissions.map((name) => ({ name, isGranted: true })) }),
@@ -36,6 +50,7 @@ const store = configureStore({
 
 function Workspace() {
   const pathname = usePathname();
+  if (pathname === '/student-transport-preview') return <StudentTransportProfilePreview />;
   if (pathname === transportPaths.setup || pathname === '/') return <TransportSetupScreen />;
   return <Box sx={{ height: '100dvh', display: 'flex', flexDirection: 'column', p: 1, minWidth: 0 }}>
     <Stack direction="row" sx={{ mb: 1 }}><Button component={Link} href={transportPaths.setup}>Setup guide</Button></Stack>
@@ -43,8 +58,9 @@ function Workspace() {
   </Box>;
 }
 
+const profileMode = isStudentProfilePreview && !query.has('light') ? 'dark' : 'light';
 createRoot(document.getElementById('root')!).render(
-  <Provider store={store}><ThemeProvider theme={createTheme(defaultSettings)}><CssBaseline />
+  <Provider store={store}><ThemeProvider theme={createTheme({ ...defaultSettings, colorScheme: profileMode })} defaultMode={profileMode}><CssBaseline />
     <LocalizationProvider dateAdapter={AdapterDayjs}><Workspace /><Toaster /></LocalizationProvider>
   </ThemeProvider></Provider>
 );

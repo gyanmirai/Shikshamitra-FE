@@ -74,33 +74,33 @@ export const StudentRecordsReportApiTypeMap: Record<StudentRecordsReportTitle, s
   [StudentRecordsReportTitle.NewStudentAdmissionReport]: 'New Student Admission Report',
 
   // Birthday & Dates
-  [StudentRecordsReportTitle.AllBirthdayWishListReport]: 'All Birthday Wish List Report',
-  [StudentRecordsReportTitle.LeftStudentList]: 'Left Student List',
+  [StudentRecordsReportTitle.AllBirthdayWishListReport]: 'Student Birthdays',
+  [StudentRecordsReportTitle.LeftStudentList]: 'Student Exits',
 
   // Summaries
   [StudentRecordsReportTitle.StudentStrengthDivisionWiseSummary]:
-    'Student Strength Division Wise Summary',
-  [StudentRecordsReportTitle.AgeWiseSummary]: 'Age Wise Summary',
-  [StudentRecordsReportTitle.AgewiseList]: 'Age Wise List',
+    'Class & Division Strength',
+  [StudentRecordsReportTitle.AgeWiseSummary]: 'Age Distribution',
+  [StudentRecordsReportTitle.AgewiseList]: 'Student Age List',
   [StudentRecordsReportTitle.GenderwiseStudentStrengthSummary]:
-    'Genderwise Student Strength Summary',
-  [StudentRecordsReportTitle.GenderwiseSummary]: 'Genderwise Summary',
-  [StudentRecordsReportTitle.AdmissionCategorywiseList]: 'Admission Categorywise List',
-  [StudentRecordsReportTitle.VerifyStudentData]: 'Verify Student Data',
+    'Gender by Class & Division',
+  [StudentRecordsReportTitle.GenderwiseSummary]: 'Gender Distribution',
+  [StudentRecordsReportTitle.AdmissionCategorywiseList]: 'Students by Admission Type',
+  [StudentRecordsReportTitle.VerifyStudentData]: 'Student Data Quality',
 
   // Demographics
-  [StudentRecordsReportTitle.ReligionWiseReport]: 'Religion Wise Report',
-  [StudentRecordsReportTitle.CasteCategoryWiseReport]: 'Caste Category Wise Report',
-  [StudentRecordsReportTitle.BloodGroupWiseReport]: 'Blood Group Wise Report',
-  [StudentRecordsReportTitle.MotherTongueWiseReport]: 'Mother Tongue Wise Report',
+  [StudentRecordsReportTitle.ReligionWiseReport]: 'Religion Distribution',
+  [StudentRecordsReportTitle.CasteCategoryWiseReport]: 'Caste Category Distribution',
+  [StudentRecordsReportTitle.BloodGroupWiseReport]: 'Blood Group Distribution',
+  [StudentRecordsReportTitle.MotherTongueWiseReport]: 'Mother Tongue Distribution',
 
   // Compliance
-  [StudentRecordsReportTitle.GenericUdiseStudentExport]: 'Generic UDISE+ Student Export',
+  [StudentRecordsReportTitle.GenericUdiseStudentExport]: 'UDISE+ Student Status',
   [StudentRecordsReportTitle.GujaratGsebStudentComplianceReport]:
-    'Gujarat/GSEB Student Compliance Report',
-  [StudentRecordsReportTitle.AadhaarApaarExceptionReport]: 'Aadhaar/APAAR Exception Report',
+    'GSEB Compliance',
+  [StudentRecordsReportTitle.AadhaarApaarExceptionReport]: 'Aadhaar & APAAR Issues',
   [StudentRecordsReportTitle.RteScholarshipCasteCertificateTrackingReport]:
-    'RTE/Scholarship/Caste Certificate Tracking Report',
+    'Benefits & Certificates',
 
   // Attendance
   [StudentRecordsReportTitle.DailyStrengthGenderWiseSummary]: 'Daily Strength & Gender Summary',
@@ -148,53 +148,53 @@ export const StudentRecordsReportTitleOptions: {
   // Birthday & Dates
   {
     name: StudentRecordsReportTitle.AllBirthdayWishListReport,
-    label: 'All Birthday Wish List Report',
+    label: 'Student Birthdays',
   },
-  { name: StudentRecordsReportTitle.LeftStudentList, label: 'Left Student List' },
+  { name: StudentRecordsReportTitle.LeftStudentList, label: 'Student Exits' },
 
   // Summaries
   {
     name: StudentRecordsReportTitle.StudentStrengthDivisionWiseSummary,
-    label: 'Student Strength Division Wise Summary',
+    label: 'Class & Division Strength',
   },
-  { name: StudentRecordsReportTitle.AgeWiseSummary, label: 'Age Wise Summary' },
-  { name: StudentRecordsReportTitle.AgewiseList, label: 'Age Wise List' },
+  { name: StudentRecordsReportTitle.AgeWiseSummary, label: 'Age Distribution' },
+  { name: StudentRecordsReportTitle.AgewiseList, label: 'Student Age List' },
   {
     name: StudentRecordsReportTitle.GenderwiseStudentStrengthSummary,
-    label: 'Genderwise Student Strength Summary',
+    label: 'Gender by Class & Division',
   },
-  { name: StudentRecordsReportTitle.GenderwiseSummary, label: 'Genderwise Summary' },
+  { name: StudentRecordsReportTitle.GenderwiseSummary, label: 'Gender Distribution' },
   {
     name: StudentRecordsReportTitle.AdmissionCategorywiseList,
-    label: 'Admission Categorywise List',
+    label: 'Students by Admission Type',
   },
-  { name: StudentRecordsReportTitle.VerifyStudentData, label: 'Verify Student Data' },
+  { name: StudentRecordsReportTitle.VerifyStudentData, label: 'Student Data Quality' },
 
   // Demographics
-  { name: StudentRecordsReportTitle.ReligionWiseReport, label: 'Religion Wise Report' },
+  { name: StudentRecordsReportTitle.ReligionWiseReport, label: 'Religion Distribution' },
   {
     name: StudentRecordsReportTitle.CasteCategoryWiseReport,
-    label: 'Caste Category Wise Report',
+    label: 'Caste Category Distribution',
   },
-  { name: StudentRecordsReportTitle.BloodGroupWiseReport, label: 'Blood Group Wise Report' },
-  { name: StudentRecordsReportTitle.MotherTongueWiseReport, label: 'Mother Tongue Wise Report' },
+  { name: StudentRecordsReportTitle.BloodGroupWiseReport, label: 'Blood Group Distribution' },
+  { name: StudentRecordsReportTitle.MotherTongueWiseReport, label: 'Mother Tongue Distribution' },
 
   // Compliance
   {
     name: StudentRecordsReportTitle.GenericUdiseStudentExport,
-    label: 'Generic UDISE+ Student Export',
+    label: 'UDISE+ Student Status',
   },
   {
     name: StudentRecordsReportTitle.GujaratGsebStudentComplianceReport,
-    label: 'Gujarat/GSEB Student Compliance Report',
+    label: 'GSEB Compliance',
   },
   {
     name: StudentRecordsReportTitle.AadhaarApaarExceptionReport,
-    label: 'Aadhaar/APAAR Exception Report',
+    label: 'Aadhaar & APAAR Issues',
   },
   {
     name: StudentRecordsReportTitle.RteScholarshipCasteCertificateTrackingReport,
-    label: 'RTE/Scholarship/Caste Certificate Tracking Report',
+    label: 'Benefits & Certificates',
   },
 
   // Attendance

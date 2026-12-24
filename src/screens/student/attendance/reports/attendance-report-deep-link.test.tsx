@@ -13,7 +13,7 @@ import { it, vi, expect, afterEach, beforeEach } from 'vitest';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { clearCachedAuthSession } from 'src/redux/session-cache';
 import { defaultSettings } from 'src/components/settings/config-settings';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 
 import AttendanceReportScreen from './index';
 
@@ -65,7 +65,7 @@ const session = {
   expires: '2027-01-01T00:00:00.000Z',
   profile: { sub: 'teacher', tenantid: 'school' },
 };
-const reports: Record<string, string>[] = [];
+const reports: unknown[] = [];
 
 function renderReport(currentYearId = headerYearId) {
   const store = configureStore({
@@ -130,9 +130,9 @@ beforeEach(() => {
             : [],
       })
     ),
-    http.get('*/api/students/attendance/register', ({ request }) => {
-      reports.push(Object.fromEntries(new URL(request.url).searchParams));
-      return HttpResponse.json({ rows: [], totalCount: 0 });
+    http.post('*/api/students/attendance/reports/preview', async ({ request }) => {
+      reports.push(await request.json());
+      return HttpResponse.json({ rows: [], columns: [], totalCount: 0 });
     })
   );
 });
@@ -153,19 +153,17 @@ it('uses the digest year, placement, and full week in the report request', async
     expect(reports).toEqual([
       {
         academicYearId: linkedYearId,
-        boardId: 'board',
-        educationMediumId: 'medium',
-        standardId: 'class',
-        divisionId: 'division',
+        reportType: 'EligibleRegister', format: 'excel',
+        criteria: { boardIds: ['board'], mediumIds: ['medium'], classIds: ['class'], divisionIds: ['division'], genders: [], attendanceStatuses: [], recordingStatuses: [] },
         startDate: '2026-11-23',
         endDate: '2026-11-29',
-        belowTargetOnly: 'false',
-        skipCount: '0',
-        maxResultCount: '10',
+        belowTargetOnly: false,
+        skipCount: 0,
+        maxResultCount: 10,
       },
     ])
   );
-  expect(screen.getByRole('dialog', { name: 'Eligible Attendance Register' })).toBeVisible();
+  expect(screen.getByRole('dialog', { name: 'Student Attendance Register' })).toBeVisible();
 });
 
 it('preserves the all-assigned-class trend population instead of defaulting to the first board and medium', async () => {
@@ -179,14 +177,16 @@ it('preserves the all-assigned-class trend population instead of defaulting to t
         academicYearId: linkedYearId,
         startDate: '2026-11-23',
         endDate: '2026-11-29',
-        belowTargetOnly: 'false',
-        assignedClassesOnly: 'true',
-        skipCount: '0',
-        maxResultCount: '10',
+        reportType: 'EligibleRegister', format: 'excel',
+        criteria: { boardIds: [], mediumIds: [], classIds: [], divisionIds: [], genders: [], attendanceStatuses: ['BelowTarget'], recordingStatuses: [] },
+        belowTargetOnly: false,
+        assignedClassesOnly: true,
+        skipCount: 0,
+        maxResultCount: 10,
       },
     ])
   );
-  expect(screen.getByRole('dialog', { name: 'Eligible Attendance Register' })).toBeVisible();
+  expect(screen.getByRole('dialog', { name: 'Student Attendance Register' })).toBeVisible();
 });
 
 it.each([headerYearId, linkedYearId])(
@@ -211,9 +211,8 @@ it.each([headerYearId, linkedYearId])(
       expect(reports).toContainEqual(
         expect.objectContaining({
           academicYearId: linkedYearId,
-          boardId: 'board',
-          divisionId: 'division',
-          belowTargetOnly: 'false',
+          criteria: expect.objectContaining({ boardIds: ['board'], divisionIds: ['division'], attendanceStatuses: ['BelowTarget'] }),
+          belowTargetOnly: false,
         })
       )
     );
@@ -229,4 +228,26 @@ it('keeps an unavailable linked division from opening a broader report', async (
   ).toBeVisible();
   expect(screen.getByRole('button', { name: 'Preview' })).toBeDisabled();
   expect(reports).toEqual([]);
+});
+
+it('applies searchable checkbox changes immediately to the draft and the preview request', async () => {
+  renderReport();
+  const preview = await screen.findByRole('button', { name: 'Preview' });
+  await waitFor(() => expect(preview).toBeEnabled());
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Board' }));
+  const boards = screen.getByRole('listbox', { name: 'Board' });
+  fireEvent.click(within(boards).getByRole('option', { name: 'All' }));
+  fireEvent.keyDown(boards, { key: 'Escape' });
+  expect(screen.getByRole('combobox', { name: 'Board' })).toHaveTextContent('All');
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Gender' }));
+  const genders = screen.getByRole('listbox', { name: 'Gender' });
+  fireEvent.click(within(genders).getByRole('option', { name: 'Male' }));
+  fireEvent.click(within(genders).getByRole('option', { name: 'Female' }));
+  fireEvent.keyDown(genders, { key: 'Escape' });
+  expect(screen.getByRole('combobox', { name: 'Gender' })).toHaveTextContent('2 Selected');
+  fireEvent.click(preview);
+  await waitFor(() => expect(reports).toContainEqual(expect.objectContaining({
+    academicYearId: linkedYearId,
+    criteria: expect.objectContaining({ boardIds: [], genders: ['Male', 'Female'], divisionIds: ['division'] }),
+  })));
 });

@@ -66,7 +66,7 @@ const HISTORY_TAB = {
   icon: <Iconify icon={GlobalIcons.history} />,
 };
 const PROFILE_TABS = [...START_TABS, HISTORY_TAB];
-const MAIN_MODULES = ['attendance', 'academic', 'finance', 'remarks'];
+const MAIN_MODULES = ['attendance', 'academic', 'finance', 'remarks', 'transportation'];
 export function StudentProfileView({
   student,
   refetch,
@@ -93,7 +93,12 @@ export function StudentProfileView({
           ? 'calendar'
           : legacyTab;
   const requestedView = params.get('view') ?? legacyView ?? 'overview';
-  const requested = requestedView === 'admission' ? 'details' : requestedView;
+  const requested =
+    requestedView === 'admission'
+      ? 'details'
+      : requestedView === 'transport'
+        ? 'transportation'
+        : requestedView;
   const view = [...PROFILE_TABS, ...sections].some((item) => item.value === requested)
     ? requested
     : 'overview';

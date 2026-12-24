@@ -5,22 +5,20 @@ import type { RecordsReportJob } from 'src/redux/student/records/student-record-
 
 import { useSelector } from 'react-redux';
 import { useState, useEffect } from 'react';
-import { GlobalIcons } from 'src/utils/icons';
-import { Iconify } from 'src/components/iconify';
 import CommonReport from 'src/components/common-report';
 import { studentPaths } from 'src/constants/student-menu';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
-import { Box, Stack, Button, Typography, CircularProgress } from '@mui/material';
+import { Box, Stack, Typography, CircularProgress } from '@mui/material';
 
 import { recordsQueryUrl } from '../records/records-url-state';
 import StudentReportHistory from './components/StudentReportHistory';
 import { studentReportJobFormat } from './utils/student-report-file';
 import { useStudentReportQueue } from './hooks/use-student-report-queue';
 import { studentReportCatalog, studentReportCategories } from './student-report-catalog';
-import { StudentRecordsAiReportButton } from './components/StudentRecordsAiReportButton';
+import StudentReportGenerateButton from '../components/student-report-generate-button';
 
 export default function StudentReportsScreen() {
   const owner = useSelector(
@@ -169,18 +167,8 @@ function StudentReportsWorkspace({
         <StudentReportHistory
           actions={
             !pickerOpen && (
-              <>
-                <StudentRecordsAiReportButton />
-                <Button
-                  variant="contained"
-                  size="small"
-                  disabled={!canView || !yearId}
-                  onClick={() => router.push(pickerHref, { scroll: false })}
-                  startIcon={<Iconify icon={canGenerate ? GlobalIcons.report : 'mdi:eye-outline'} />}
-                >
-                  {canGenerate ? 'Generate report' : 'Preview report'}
-                </Button>
-              </>
+              <StudentReportGenerateButton canGenerate={canGenerate} disabled={!canView || !yearId}
+                onClick={() => router.push(pickerHref, { scroll: false })} />
             )
           }
           recentJob={recentJob}

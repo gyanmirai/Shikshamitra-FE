@@ -112,12 +112,12 @@ describe('Admissions Reports view access', () => {
     expect(new URLSearchParams(window.location.search).get('view')).toBe('picker');
 
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Report' }));
+    expect(screen.getByRole('option', { name: 'Inquiries & Follow-ups' })).toBeInTheDocument();
     expect(
-      screen.getByRole('option', { name: 'Inquiry Register and Follow-ups' })
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 'Document Verification' })).not.toBeInTheDocument();
+      screen.queryByRole('option', { name: 'Documents & Verification' })
+    ).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('option', { name: 'Inquiry Register and Follow-ups' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Inquiries & Follow-ups' }));
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(window.location.search).toBe('?type=Inquiry&page=2');
   });
@@ -136,7 +136,7 @@ describe('Admissions Reports direct export', () => {
     navigate('/student/admissions/reports?view=picker&type=Inquiry&page=2');
     render(<AdmissionReports />);
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Report' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Inquiry Register and Follow-ups' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Inquiries & Follow-ups' }));
   }
 
   it('checks the applied filters and queues the full Excel export from the picker', async () => {

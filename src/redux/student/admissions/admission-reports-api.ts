@@ -9,6 +9,46 @@ export type AdmissionDocumentSection = 'admissions' | 'setup';
 export type AdmissionReportStatus =
   'Queued' | 'Generating' | 'Completed' | 'Failed' | 'Expired' | 'Cancelled';
 
+type AdmissionReportScopeFilters = {
+  cycleIds?: string[];
+  boardIds?: string[];
+  mediumIds?: string[];
+  standardIds?: string[];
+  tracks?: number[];
+  offeringIds?: string[];
+};
+
+export type AdmissionInquiryReportFilters = AdmissionReportScopeFilters & {
+  sources?: number[];
+  inquiryStatuses?: number[];
+  followUps?: string[];
+  handlerIds?: string[];
+  followUpActorIds?: string[];
+};
+
+export type AdmissionApplicationReportFilters = AdmissionReportScopeFilters & {
+  stageNames?: string[];
+  statuses?: number[];
+  pendingWith?: string[];
+  dateFields?: string[];
+};
+
+export type AdmissionDecisionQueue = 'decision' | 'finalization' | 'activation';
+
+export type AdmissionDecisionReportFilters = AdmissionReportScopeFilters & {
+  outcomes?: string[];
+  finalizationStatuses?: string[];
+  activationStatuses?: string[];
+  dateFields?: string[];
+  queue?: AdmissionDecisionQueue | null;
+};
+
+export type AdmissionDocumentReportFilters = AdmissionReportScopeFilters & {
+  documentTypes?: string[];
+  statuses?: string[];
+  requirements?: string[];
+};
+
 export type AdmissionReportRequest = {
   reportType: AdmissionReportType;
   academicYearId: string;
@@ -30,6 +70,11 @@ export type AdmissionReportRequest = {
   inquiryStatus?: number | null;
   counsellorId?: string | null;
   followUp?: string | null;
+  inquiryFilters?: AdmissionInquiryReportFilters | null;
+  applicationFilters?: AdmissionApplicationReportFilters | null;
+  decisionFilters?: AdmissionDecisionReportFilters | null;
+  documentFilters?: AdmissionDocumentReportFilters | null;
+  overviewFilters?: AdmissionReportScopeFilters | null;
   isTransferred?: boolean | null;
   stage?: string | null;
   applicationStatus?: number | null;
@@ -64,6 +109,9 @@ export type AdmissionReportOptions = {
   cycles: NamedOption[];
   offerings: AdmissionReportOffering[];
   counsellors: NamedOption[];
+  inquiryHandlers?: NamedOption[];
+  followUpActors?: NamedOption[];
+  applicationStages?: { offeringId: string; name: string }[];
   documentSections: AdmissionDocumentSection[];
 };
 
@@ -72,6 +120,7 @@ export type AdmissionReportPreview = {
   rows: Record<string, string | null>[];
   totalCount: number;
   summary?: Record<string, number> | null;
+  decisionQueues?: Record<AdmissionDecisionQueue, number> | null;
 };
 
 export type AdmissionReportJob = {
@@ -116,6 +165,18 @@ const admissionReportsApi = api.injectEndpoints({
       transformResponse: (result: Result<AdmissionReportOptions>) => result.data,
       keepUnusedDataFor: 0,
     }),
+    getAdmissionReportDocumentTypes: builder.query<
+      string[],
+      Owner & { academicYearId: string; documentSection: AdmissionDocumentSection }
+    >({
+      query: ({ owner, ...params }) => ({
+        url: `${base}/document-types`,
+        params,
+        expectedSessionOwner: owner,
+      }),
+      transformResponse: (result: Result<string[]>) => result.data,
+      keepUnusedDataFor: 0,
+    }),
     previewAdmissionReport: builder.query<AdmissionReportPreview, ReportQuery>({
       query: ({ owner, request }) => ({
         url: `${base}/preview`,
@@ -158,6 +219,7 @@ const admissionReportsApi = api.injectEndpoints({
 
 export const {
   useGetAdmissionReportOptionsQuery,
+  useGetAdmissionReportDocumentTypesQuery,
   usePreviewAdmissionReportQuery,
   useLazyPreviewAdmissionReportQuery,
   useGetAdmissionReportHistoryQuery,
