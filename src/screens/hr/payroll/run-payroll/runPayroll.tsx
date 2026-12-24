@@ -363,6 +363,7 @@ function PayrollWorkbench() {
             month={month}
             canAdjustPayroll={workbench.canAdjustPayroll}
             adjustments={workbench.adjustments}
+            tdsDecision={workbench.tdsDecision}
           />
 
           <PayrollLockDialog lock={lock} monthLabel={month.format('MMMM YYYY')} />

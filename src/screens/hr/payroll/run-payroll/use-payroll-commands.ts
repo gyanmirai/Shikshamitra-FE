@@ -10,6 +10,7 @@ import {
 } from 'src/redux/runPayroll/runPayrollApi';
 
 import { usePayrollLock } from './use-payroll-lock';
+import { useTdsDecision } from './use-tds-decision';
 import { salaryTds, emptyTdsDraft } from './salary-tds';
 import { normalizeHrFailure } from '../../recovery/hr-failure';
 import { getPayrollMutationErrorMessage } from './run-payroll-error-utils';
@@ -130,13 +131,33 @@ export function usePayrollCommands(options: Props) {
     popupConfig: { error: false },
   });
 
+  const isCurrentContext = useCallback(
+    () => previewMounted.current && previewContext.current === renderedPreviewContext,
+    [previewMounted, previewContext, renderedPreviewContext]
+  );
+  const reloadPreview = useCallback(() => loadPreview(true), [loadPreview]);
+  const tdsDecision = useTdsDecision({
+    employeeId: activeRow?.id,
+    month: selectedMonthKey,
+    academicYearId,
+    allowed: Boolean(
+      activeRowIsCurrent &&
+      canAdjustPayroll &&
+      (activeRow?.status === 'PENDING' || activeRow?.status === 'REVIEWED')
+    ),
+    mutationPending,
+    isCurrentContext,
+    reload: reloadPreview,
+  });
+
   const otherActionBusy =
     Boolean(reviewAction) ||
     markLoading ||
     unmarkLoading ||
     createAdjustmentLoading ||
     updateAdjustmentLoading ||
-    deleteAdjustmentLoading;
+    deleteAdjustmentLoading ||
+    tdsDecision.loading;
   const lock = usePayrollLock({ ...options, otherActionBusy });
   const payrollActionBusy = otherActionBusy || lock.lockLoading;
   const activeRowCanAdjust = Boolean(
@@ -428,6 +449,7 @@ export function usePayrollCommands(options: Props) {
     setReviewRefreshFailed,
     payrollActionBusy,
     lock,
+    tdsDecision,
     adjustments: {
       tds,
       activeRowCanAdjust,

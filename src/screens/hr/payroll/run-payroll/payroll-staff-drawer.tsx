@@ -1,5 +1,5 @@
 import type { Dayjs } from 'dayjs';
-import type { ComponentProps } from 'react';
+import type { ReactNode, ComponentProps } from 'react';
 
 import dayjs from 'dayjs';
 import { Label } from 'src/components/label';
@@ -10,16 +10,18 @@ import { DetailGrid, DetailField, DetailSection } from 'src/components/detail-vi
 import { PAYROLL_ISSUE_LABELS as ISSUE_LABELS } from 'src/constants/payroll-issues';
 import { Box, Grid, Chip, Card, Stack, Alert, Drawer, Divider, Typography } from '@mui/material';
 
+import { TdsDecisionForm } from './tds-decision-form';
 import { statusColor } from './payroll-register-row';
 import { PayrollAdjustmentsCard } from './payroll-adjustments-card';
 import { SalaryDetailsTableCard } from './salary-details-table-card';
 import { DrawerHeader } from '../../policies/components/HRPolicySharedUI';
 
 import type { PayrollRow } from './payroll-register-row';
+import type { usePayrollCommands } from './use-payroll-commands';
 
 type RowProps = { activeRow: PayrollRow };
 
-function PayrollIssues({ activeRow }: RowProps) {
+function PayrollIssues({ activeRow, children }: RowProps & { children?: ReactNode }) {
   return (
     <DetailSection
       title="Payroll Issues"
@@ -79,6 +81,7 @@ function PayrollIssues({ activeRow }: RowProps) {
               'ESI_NUMBER_MISSING',
             ].includes(code)
           ) && <HrSetupLink setup="staffPayroll" employeeId={activeRow.id} />}
+          {children}
         </Stack>
       )}
     </DetailSection>
@@ -230,6 +233,7 @@ type Props = {
   month: Dayjs;
   canAdjustPayroll: boolean;
   adjustments: ComponentProps<typeof PayrollAdjustmentsCard>['adjustments'];
+  tdsDecision: ReturnType<typeof usePayrollCommands>['tdsDecision'];
   onClose: () => void;
 };
 
@@ -239,6 +243,7 @@ export function PayrollStaffDrawer({
   month,
   canAdjustPayroll,
   adjustments,
+  tdsDecision,
   onClose,
 }: Props) {
   return (
@@ -325,7 +330,15 @@ export function PayrollStaffDrawer({
                   )}
                 </DetailGrid>
               </DetailSection>
-              <PayrollIssues activeRow={activeRow} />
+              <PayrollIssues activeRow={activeRow}>
+                {activeRow.issueCodes.includes('TDS_REVIEW_REQUIRED') && tdsDecision.allowed && (
+                  <TdsDecisionForm
+                    key={activeRow.id}
+                    loading={tdsDecision.loading}
+                    onRecord={tdsDecision.record}
+                  />
+                )}
+              </PayrollIssues>
               <DetailSection
                 title="Attendance and Calculation"
                 icon="solar:calendar-date-linear"

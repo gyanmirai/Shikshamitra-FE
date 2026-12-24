@@ -133,6 +133,11 @@ Changing either input clears the confirmation.
 Repeat with current totals each month, including the final March reconciliation.
 Use a manual deduction for cases outside the supported tax year or with exceptions.
 A zero calculation needs no posting.
+**TDS review required** blocks locking when estimated salary for the tax year suggests tax is due and the row has no TDS deduction.
+Open the employee from Run Payroll, then add a TDS adjustment to a reviewed row or enter a reason and select **Record no TDS due**.
+The reason lasts for the tax year and the review returns if the estimated salary rises.
+Recording a reason needs payroll adjustment permission and recalculates payroll.
+For unsupported tax years the row shows a warning that does not block locking.
 The leave settlement panel prevents early finalization and warns an operator whose own payout is included.
 Mark every scheduled day present or absent before review and lock, accounting for any portion covered by approved leave.
 Attendance policies use a 2x overtime multiplier by default and display an eligibility warning for 1.5x.
