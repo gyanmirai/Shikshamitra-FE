@@ -6,62 +6,22 @@ import { test } from 'node:test';
 const { load } = createRequire(import.meta.url)('js-yaml');
 const yaml = (path) => load(readFileSync(new URL('../../' + path, import.meta.url), 'utf8'));
 const workflow = yaml('.github/workflows/deploy.yml');
-const { build, typecheck, security, 'hr-tests': hrTests, deploy } = workflow.jobs;
-const { scripts } = JSON.parse(
-  readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
-);
+const { build, deploy } = workflow.jobs;
 
-test('main checks run on push and deploy requires a manual main run with passing checks', () => {
+test('main pushes only build and deploy requires a manual main run', () => {
   assert.deepEqual(workflow.on, { push: { branches: ['main'] }, workflow_dispatch: null });
   assert.equal(workflow.concurrency['cancel-in-progress'], false);
-  assert.deepEqual(Object.keys(workflow.jobs).sort(), [
-    'build',
-    'deploy',
-    'hr-tests',
-    'security',
-    'typecheck',
-  ]);
-  for (const job of [build, typecheck, security, hrTests]) {
-    assert.equal(job.if, "github.ref == 'refs/heads/main'");
-  }
+  // Type, test and documentation checks run locally before merging.
+  assert.deepEqual(Object.keys(workflow.jobs).sort(), ['build', 'deploy']);
+  assert.equal(build.if, "github.ref == 'refs/heads/main'");
+  assert.equal(build.needs, undefined);
+  assert.ok(!build['continue-on-error']);
+  assert.ok(!build.steps.some((step) => step.uses?.startsWith('azure/webapps-deploy')));
   assert.equal(
     deploy.if,
     "github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'"
   );
-  assert.deepEqual([...deploy.needs].sort(), ['build', 'hr-tests', 'security', 'typecheck']);
-  for (const job of [build, typecheck, security, hrTests]) {
-    assert.equal(job.needs, undefined);
-    assert.ok(!job['continue-on-error']);
-    assert.ok(!job.steps?.some((step) => step.uses?.startsWith('azure/webapps-deploy')));
-  }
-  const commands = typecheck.steps
-    .map((step) => step.run)
-    .filter(Boolean)
-    .join('\n');
-  assert.match(commands, /next typegen[\s\S]+npm run ts/);
-  assert.ok(typecheck.steps.every((step) => !step['continue-on-error']));
-});
-
-test('every HR test shard and the shared security suite must pass before deployment', () => {
-  assert.equal(security.uses, './.github/workflows/security-regression.yml');
-  assert.deepEqual(security.permissions, { contents: 'read' });
-  const { shard } = hrTests.strategy.matrix;
-  assert.deepEqual(
-    shard,
-    shard.map((_, index) => index + 1)
-  );
-  const run = hrTests.steps.find((step) => step.run?.startsWith('npm run test:hr'));
-  assert.equal(run.run, 'npm run test:hr -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}');
-  assert.ok(hrTests.steps.every((step) => !step['continue-on-error'] && !step.if));
-  assert.ok(!scripts['test:hr'].includes('--passWithNoTests'));
-  for (const path of [
-    'src/screens/hr/',
-    'src/redux/hr/',
-    'src/redux/runPayroll/',
-    'src/screens/public/employee-application/',
-  ]) {
-    assert.ok(scripts['test:hr'].includes(` ${path} `));
-  }
+  assert.deepEqual(deploy.needs, ['build']);
 });
 
 test('Azure receives the zipped standalone app from the same run after the staging check', () => {

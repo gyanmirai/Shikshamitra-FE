@@ -156,7 +156,7 @@ git diff --check
 
 Run ESLint on touched TypeScript files.
 Run these checks locally before merging feature work.
-The frontend workflow on `main` runs Security Regression, and staging deployment waits for it to pass.
+The frontend workflow on `main` runs neither Security Regression nor the TypeScript check, so the local run is the only one before deployment.
 The reusable workflow retains its `refs/heads/main` guard and has no standalone trigger.
 The September 17 staging reference uses compact grouped controls, not individual backend action tiles.
 Tests preserve the staging Student bundles and Accounts Settings exceptions while verifying the unchanged server permission IDs.

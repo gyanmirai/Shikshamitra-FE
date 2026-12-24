@@ -8,27 +8,18 @@ const source = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf
 const { load } = createRequire(import.meta.url)('js-yaml') as { load: (text: string) => unknown };
 type Workflow = {
   on: Record<string, unknown>;
-  jobs: Record<
-    string,
-    { if: string; uses?: string; needs?: string[]; steps?: { name?: string; run?: string }[] }
-  >;
+  jobs: Record<string, { if: string; needs?: string[]; steps?: { name?: string; run?: string }[] }>;
 };
 const workflow = (name: string) => load(source(`.github/workflows/${name}.yml`)) as Workflow;
 
 describe('permission security wiring', () => {
-  it('keeps deployment manual and main-only behind the reusable security regression workflow', () => {
+  it('keeps deployment manual and main-only with security regression as a separate reusable workflow', () => {
     const deploy = workflow('deploy');
     const security = workflow('security-regression');
     expect(deploy.on).toEqual({ push: { branches: ['main'] }, workflow_dispatch: null });
-    expect(deploy.jobs.typecheck).toBeDefined();
-    expect(deploy.jobs.build).toBeDefined();
-    expect(deploy.jobs.deploy.needs?.toSorted()).toEqual([
-      'build',
-      'hr-tests',
-      'security',
-      'typecheck',
-    ]);
-    expect(deploy.jobs.security.uses).toBe('./.github/workflows/security-regression.yml');
+    // Checks run locally, so deployment waits only for the build.
+    expect(Object.keys(deploy.jobs).toSorted()).toEqual(['build', 'deploy']);
+    expect(deploy.jobs.deploy.needs).toEqual(['build']);
     expect(security.on).toEqual({ workflow_call: null });
     const securityRun = security.jobs['frontend-security'].steps?.find(
       (step) => step.name === 'Run Security Regression'
@@ -36,11 +27,11 @@ describe('permission security wiring', () => {
     expect(securityRun).toContain('npx vitest run');
     expect(securityRun).toContain('src/screens/security/role');
     expect(securityRun).toContain('src/utils/permissions.test.ts');
-    const { deploy: staging, ...checks } = deploy.jobs;
+    const { deploy: staging, build } = deploy.jobs;
     expect(staging.if).toBe(
       "github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'"
     );
-    [...Object.values(checks), ...Object.values(security.jobs)].forEach((job) => {
+    [build, ...Object.values(security.jobs)].forEach((job) => {
       expect(job.if).toBe("github.ref == 'refs/heads/main'");
     });
   });

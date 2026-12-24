@@ -46,8 +46,8 @@ npm run build
 git diff --check
 ```
 
-Pushes to `main` run `test:hr` in four shards.
-Staging deployment is a manual run on `main` and waits for every shard, the Security Regression suite, the full TypeScript check and the build.
+Run these checks locally before merging, because GitHub Actions does not run them.
+Pushes to `main` only build the app, and staging deployment is a manual run on `main`.
 Run `node --test scripts/deployment/frontend-workflow.test.mjs` after changing the deployment workflow.
 
 ## Local HR regression plan

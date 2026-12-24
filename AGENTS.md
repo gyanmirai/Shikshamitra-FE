@@ -24,19 +24,19 @@ Approval applies only to the specific pull requests and scope the user approved.
 ## GitHub Actions policy
 
 GitHub Actions jobs must run only for `refs/heads/main` to conserve credits.
-Pushes to `main` start validation.
+Pushes to `main` only build the app.
 Staging deployment requires a manual run of `.github/workflows/deploy.yml` on `main`.
 Do not add pull-request, feature-branch, tag, scheduled, or other manual-dispatch triggers.
 Every job, including reusable workflow callers and called jobs, must have `if: github.ref == 'refs/heads/main'` to reject calls from every other ref.
 Keep optional validation workflows reusable-only; do not add standalone triggers.
-Keep security and release gates on `main`, and run relevant checks locally before merging feature work.
+Run the type, test, documentation and security checks locally before merging feature work; the deployment workflow does not run them.
 Do not restore PR build requirements or broaden workflow triggers without explicit user authorization.
 
 ## Start here
 
 Before changing permissions, navigation guards, identity, scope, or security-related seeders, read [the canonical backend security standard](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/common/security/permission-consistency.md).
 Follow its mandatory checklist and [frontend Security documentation](docs/security/README.md).
-Run the Security Regression checks locally before merge and require the reusable security gate on `main` before deployment.
+Run the Security Regression checks locally before merge.
 Review incidental permission changes and reverts explicitly.
 For the security-permission-consistency release, preserve the existing Role and User UI, including separate Module Permission and Set Module Visibility dialogs.
 Do not reintroduce the catalogue-editor redesign without explicit approval.
