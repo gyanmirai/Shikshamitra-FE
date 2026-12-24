@@ -128,13 +128,21 @@ export function useHrTableExport(table: string, query: Record<string, unknown>) 
         failure: (failed) =>
           failed.error || 'The table export was cancelled. Export again when ready.',
       });
-      if (result) {
-        const blob = await download(result.id).unwrap();
-        if (active(signal))
-          downloadTableBlob(
-            blob,
-            `${(result.name || table).replace(/[<>:"/\\|?*]+/g, '-')}.${format === 'excel' ? 'xlsx' : 'pdf'}`
-          );
+      if (!result || !active(signal)) return;
+      const name = (result.name || table).replace(/[<>:"/\\|?*]+/g, '-');
+      const transfer = download({
+        id: result.id,
+        format,
+        receive: (blob) => {
+          if (active(signal)) downloadTableBlob(blob, `${name}.${format === 'excel' ? 'xlsx' : 'pdf'}`);
+        },
+      });
+      const abort = () => transfer.abort();
+      signal?.addEventListener('abort', abort, { once: true });
+      try {
+        await transfer.unwrap();
+      } finally {
+        signal?.removeEventListener('abort', abort);
       }
     },
     [table, create, status, download, cancel, active, waitForJob]

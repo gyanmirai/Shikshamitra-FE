@@ -186,6 +186,33 @@ test('attendance policies use one paged list and defer calendar options', async 
   expect(calendarRequests).toHaveLength(1);
 });
 
+test('leave policy shows errors beside the fields and focuses the first invalid input', async ({
+  page,
+}) => {
+  await mockHr(page);
+  await page.goto('/hr/leave-policies');
+  await page.getByRole('button', { name: 'New Leave Policy' }).click();
+  const form = page.getByRole('group', { name: 'Leave policy fields' });
+  const title = form.getByRole('textbox', { name: /Policy Name/i });
+  const days = form.getByRole('spinbutton', { name: /Days/i }).first();
+  await days.fill('');
+  await form.getByLabel('Effective To').fill('2026-01-01');
+  await page.getByRole('button', { name: 'Submit', exact: true }).click();
+  await expect(title).toHaveAccessibleDescription('Policy name is required.');
+  await expect(title).toBeFocused();
+  await expect(form.getByLabel('Effective To')).toHaveAccessibleDescription(/before/i);
+  await expect(days).toHaveAccessibleDescription(/required/i);
+  await expect(form.getByRole('combobox', { name: /Status/ })).toBeVisible();
+  await title.fill('Synthetic leave policy');
+  await form.getByLabel('Effective To').fill('2027-05-31');
+  await page.getByRole('button', { name: 'Submit', exact: true }).click();
+  await expect(days).toBeFocused();
+  await days.fill('0');
+  await expect(days).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(title).toHaveValue('Synthetic leave policy');
+  await noOverflow(page);
+});
+
 test('settlement opens with 25 rows and filters the full run on the server', async ({ page }) => {
   await mockHr(page);
   await page.setViewportSize({ width: 390, height: 844 });

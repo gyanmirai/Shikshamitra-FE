@@ -1,5 +1,6 @@
-import BiometricIntegrationScreen from 'src/screens/hr/biometric-integration';
+import { redirect } from 'next/navigation';
+import { hrPaths } from 'src/constants/hr-menus';
 
-const BiometricIntegration = () => <BiometricIntegrationScreen />;
-
-export default BiometricIntegration;
+export default function BiometricIntegrationBookmark() {
+  redirect(hrPaths.attendance.biometricAttendance);
+}
