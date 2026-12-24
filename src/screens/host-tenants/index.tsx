@@ -8,8 +8,8 @@ import Box from '@mui/material/Box';
 import Alert from '@mui/material/Alert';
 import { useSelector } from 'react-redux';
 import Button from '@mui/material/Button';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { hostTenantPath } from 'src/constants/host-tenant-menu';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 
@@ -29,6 +29,17 @@ export default function HostTenantsScreen() {
   const columns = context
     ? tenantColumns(context, (tenant) => setForm({ tenant }), setStatusTenant, setHrTenant)
     : [];
+  const addTenant = (
+    <Button
+      size="small"
+      variant="contained"
+      disabled={!context?.canCreateTenants}
+      onClick={() => setForm({})}
+      startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+    >
+      Add tenant
+    </Button>
+  );
   return (
     <Box
       sx={{
@@ -36,6 +47,8 @@ export default function HostTenantsScreen() {
         flexDirection: 'column',
         height: 1,
         minHeight: 0,
+        minWidth: 0,
+        overflow: 'hidden',
         gap: 1,
         p: 1,
         bgcolor: 'background.neutral',
@@ -45,34 +58,38 @@ export default function HostTenantsScreen() {
       <CustomBreadcrumbs
         heading="Tenant"
         description="Manage schools, their basic details and access."
-        links={[{ name: 'Platform', href: hostTenantPath }, { name: 'Tenant' }]}
-        action={
-          <Button
-            variant="contained"
-            disabled={!context?.canCreateTenants}
-            onClick={() => setForm({})}
-            startIcon={<Iconify icon="mdi:plus" />}
-          >
-            Add tenant
-          </Button>
-        }
-        sx={{ flexShrink: 0, px: 1, py: 1 }}
+        links={[{ name: 'Tenant' }]}
+        action={addTenant}
+        slotProps={{ action: { alignSelf: { xs: 'flex-end', md: 'center' } } }}
+        sx={{ flexShrink: 0 }}
       />
       {!context?.canViewTenants ? (
         <Alert severity="warning">
           You do not have permission to view tenants. Contact the platform administrator.
         </Alert>
       ) : (
-        <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            flex: 1,
+            minHeight: 0,
+            minWidth: 0,
+            overflow: 'hidden',
+          }}
+        >
           <CustomizableTable
             tableId="host-tenant-table"
             tableTitle="Tenants"
             columns={columns}
             data={table.query.currentData?.items ?? []}
-            isLoading={table.query.isFetching}
+            isLoading={table.query.isFetching && !table.query.currentData}
+            isRefreshing={table.query.isFetching && Boolean(table.query.currentData)}
             isPagination
             isSearch
             isFilter
+            exportScope="loaded"
+            exportLabel="Export page"
             serverSidePagination
             serverSideSearch
             serverSideSort
@@ -92,7 +109,8 @@ export default function HostTenantsScreen() {
               inputProps: { 'aria-label': 'Search tenants' },
             }}
             rowsPerPageOptions={[10, 25, 50, 100]}
-            noDataText="No tenants yet. Add your first school."
+            noDataText="No tenants yet"
+            emptyAction={context.canCreateTenants ? addTenant : undefined}
             errorContent={
               table.query.isError && (
                 <Alert
@@ -103,7 +121,7 @@ export default function HostTenantsScreen() {
                 </Alert>
               )
             }
-            wrapperProps={{ sx: { height: 1, minHeight: 0 } }}
+            wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
             tableContainerProps={{ sx: { height: 1, minHeight: 0 } }}
           />
         </Box>

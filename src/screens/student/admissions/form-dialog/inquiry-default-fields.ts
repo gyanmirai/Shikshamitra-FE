@@ -6,6 +6,11 @@ import type {
 
 import { isEqual } from 'src/utils/helper';
 
+import {
+  catalogueTranslation,
+  withCatalogueFieldTranslations,
+} from './admission-catalogue-translations';
+
 export const ADMISSION_CORE_FIELD_POLICY_VERSION = 1;
 const relationshipOptions = JSON.stringify([
   { value: 'father', label: 'Father' },
@@ -116,6 +121,71 @@ const registrationDefaults: CoreDefinition[] = [
     },
   },
 ];
+const familyNameTranslations: Pick<CoreDefinition, 'label' | 'translations'>[] = [
+  {
+    label: 'Father name',
+    translations: {
+      gu: { label: 'પિતાનું નામ', validationMessage: 'પિતાનું નામ દાખલ કરો.' },
+      hi: { label: 'पिता का नाम', validationMessage: 'पिता का नाम दर्ज करें।' },
+    },
+  },
+  {
+    label: 'Mother name',
+    translations: {
+      gu: { label: 'માતાનું નામ', validationMessage: 'માતાનું નામ દાખલ કરો.' },
+      hi: { label: 'माता का नाम', validationMessage: 'माता का नाम दर्ज करें।' },
+    },
+  },
+];
+
+const normalizeLabel = (label: string) =>
+  label.trim().toLowerCase().replace(/[’']/g, '').replace(/\s+/g, ' ');
+
+function translationForLabel(label: string) {
+  const normalized = normalizeLabel(label)
+    .replace(/^(father|mother|parent)s name$/, '$1 name')
+    .replace(/^student (first name|last name|gender|date of birth)$/, '$1');
+  return (
+    [
+      ...identityDefaults,
+      relationshipDefault,
+      ...registrationDefaults,
+      ...familyNameTranslations,
+    ].find((definition) => normalizeLabel(definition.label) === normalized)?.translations ??
+    catalogueTranslation(label)
+  );
+}
+
+export function synchronizeAdmissionFieldLabel(
+  field: AdmissionFormField,
+  label: string,
+  languages: readonly string[],
+  updateEnglish: boolean
+): AdmissionFormField {
+  const translations = { ...field.translations };
+  const localized = translationForLabel(label);
+  const previous = translationForLabel(field.label);
+  for (const language of new Set([...languages, ...Object.keys(translations)])) {
+    if (language === 'en' && !updateEnglish && !translations.en) continue;
+    if (language !== 'en' && language !== 'hi' && language !== 'gu') continue;
+    const existing = translations[language];
+    const next = localized?.[language];
+    const old = previous?.[language];
+    translations[language] = {
+      ...existing,
+      label:
+        language === 'en'
+          ? label
+          : (next?.label ?? (existing?.label === old?.label ? '' : existing?.label)),
+      ...((!existing?.validationMessage ||
+        existing.validationMessage === old?.validationMessage) && {
+        validationMessage: next?.validationMessage ?? '',
+      }),
+    };
+  }
+  return { ...field, label, translations };
+}
+
 const definitionsFor = (purpose: number | undefined) =>
   purpose === 0
     ? [...identityDefaults, relationshipDefault]
@@ -187,14 +257,25 @@ function isUneditedDefault(form: CreateUpdateAdmissionForm, field: AdmissionForm
 
 function withCoreTranslations(field: AdmissionFormField, definition: CoreDefinition) {
   const translations = { ...field.translations };
+  const renamed = normalizeLabel(field.label) !== normalizeLabel(definition.label);
+  const replacement = renamed ? translationForLabel(field.label) : undefined;
   Object.entries(definition.translations ?? {}).forEach(([language, defaults]) => {
     const authored = translations[language];
+    const current = replacement?.[language];
     translations[language] = {
       ...defaults,
       ...authored,
-      label: authored?.label ?? defaults.label,
+      label:
+        current && (!authored?.label || authored.label === defaults.label)
+          ? (current?.label ?? '')
+          : (authored?.label ?? defaults.label),
       ...(defaults.validationMessage && {
-        validationMessage: authored?.validationMessage ?? defaults.validationMessage,
+        validationMessage:
+          current &&
+          (!authored?.validationMessage ||
+            authored.validationMessage === defaults.validationMessage)
+            ? (current?.validationMessage ?? '')
+            : (authored?.validationMessage ?? defaults.validationMessage),
       }),
       ...(defaults.choices && { choices: { ...defaults.choices, ...authored?.choices } }),
     };
@@ -202,18 +283,22 @@ function withCoreTranslations(field: AdmissionFormField, definition: CoreDefinit
   return { ...field, translations };
 }
 
-/** Supply missing copy for editable versioned drafts without modifying saved definitions. */
+/** Supply missing linked-field copy for editable drafts without modifying saved definitions. */
 export function withInquiryDefaultTranslations(
   form: CreateUpdateAdmissionForm
 ): CreateUpdateAdmissionForm {
-  if (form.coreFieldPolicyVersion !== ADMISSION_CORE_FIELD_POLICY_VERSION) return form;
   return {
     ...form,
     sections: form.sections.map((section) => ({
       ...section,
       fields: section.fields.map((field) => {
-        const definition = definitionFor(form.purpose, field);
-        return definition && !field.inheritedFrom ? withCoreTranslations(field, definition) : field;
+        const definition =
+          form.coreFieldPolicyVersion === ADMISSION_CORE_FIELD_POLICY_VERSION
+            ? definitionFor(form.purpose, field)
+            : undefined;
+        return withCatalogueFieldTranslations(
+          definition && !field.inheritedFrom ? withCoreTranslations(field, definition) : field
+        );
       }),
     })),
   };

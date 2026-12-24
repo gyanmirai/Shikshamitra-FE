@@ -68,6 +68,9 @@ function AttendanceColumnHeader({
   };
   return (
     <Stack role="group" aria-label="Attendance" spacing={0.25} sx={{ width: 1, maxWidth: 230 }}>
+      <Typography variant="subtitle2" color="text.secondary" textAlign="left">
+        Attendance
+      </Typography>
       <Box
         role="group"
         aria-label="Class attendance counts"
@@ -85,7 +88,7 @@ function AttendanceColumnHeader({
             <Label
               color={mark.color}
               aria-label={`${mark.label}: ${totals[mark.value]}`}
-              sx={{ width: 1, height: 20, borderRadius: 10 }}
+              sx={{ width: 1 }}
             >
               {totals[mark.value]}
             </Label>
@@ -179,6 +182,7 @@ export const buildAttendanceColumns = ({
             sx={{
               width: 32,
               height: 32,
+              flexShrink: 0,
               display: { xs: 'none', sm: 'flex' },
               bgcolor: 'background.neutral',
               color: 'text.secondary',
@@ -286,19 +290,7 @@ export const buildAttendanceColumns = ({
   {
     id: 'statusLabel',
     label: broad ? (
-      <Box
-        component="span"
-        sx={{
-          position: 'absolute',
-          width: '1px',
-          height: '1px',
-          overflow: 'hidden',
-          clipPath: 'inset(50%)',
-          whiteSpace: 'nowrap',
-        }}
-      >
-        Attendance
-      </Box>
+      'Attendance'
     ) : (
       <AttendanceColumnHeader
         counts={counts}
@@ -315,7 +307,7 @@ export const buildAttendanceColumns = ({
     headerSx: { px: { xs: 0.5, sm: 2 } },
     sticky: true,
     stickyPosition: 'right',
-    stickyOnMobile: true,
+    stickyOnMobile: false,
     isFilter: false,
     isSort: false,
     render: (_value, item) => {

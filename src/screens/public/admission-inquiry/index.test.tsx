@@ -188,7 +188,7 @@ describe('public admission availability gate', () => {
       fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } })
     );
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() =>
       expect(fetch).toHaveBeenCalledWith(
         expect.anything(),
@@ -258,7 +258,7 @@ describe('public admission availability gate', () => {
       target: { value: '9876543210' },
     });
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() =>
       expect(shikshaMitraToast.error).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -308,7 +308,7 @@ describe('public admission availability gate', () => {
       fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
     });
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() =>
       expect(fetch).toHaveBeenCalledWith(
         expect.anything(),
@@ -365,7 +365,7 @@ describe('public admission availability gate', () => {
       fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
     });
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() =>
       expect(fetch).toHaveBeenCalledWith(
         expect.anything(),
@@ -390,12 +390,12 @@ describe('public admission availability gate', () => {
     expect(screen.queryByRole('textbox', { name: 'Student name' })).not.toBeInTheDocument();
     expect(fetch).toHaveBeenCalledTimes(1);
   });
-  it('puts Send last and submits the offering context with Enter', async () => {
+  it('puts Submit last and submits the offering context with Enter', async () => {
     render(<PublicAdmissionInquiryScreen token="public-token" />);
     await screen.findByRole('combobox', { name: 'Board' });
     const banner = screen.getByRole('img', { name: 'School banner' });
     const instructions = 'Choose a class to check admission availability, then share your details.';
-    expect(screen.getByRole('heading', { name: 'Admission inquiry' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Admission Inquiry' })).toBeVisible();
     expect(screen.getByText(instructions)).toBeVisible();
     expect(screen.queryByRole('textbox', { name: 'Student name' })).not.toBeInTheDocument();
     await select('CBSE', 'Board');
@@ -416,7 +416,7 @@ describe('public admission availability gate', () => {
       fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
     });
     fireEvent.click(screen.getByRole('checkbox'));
-    const send = screen.getByRole('button', { name: 'Send' });
+    const send = screen.getByRole('button', { name: 'Submit' });
     const linkSibling = screen.getByRole('button', { name: 'Link a sibling' });
     expect(linkSibling.compareDocumentPosition(send)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     screen.getByRole('textbox', { name: 'Note' }).focus();
@@ -443,11 +443,11 @@ describe('public admission availability gate', () => {
       ]),
     });
     await waitFor(() =>
-      expect(screen.queryByRole('heading', { name: 'Admission inquiry' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Admission Inquiry' })).not.toBeInTheDocument()
     );
     expect(screen.getByRole('img', { name: 'School banner' })).toBe(banner);
     expect(screen.queryByText(instructions)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Thank you!' })).toBeVisible();
     expect(
       screen.getByText('Your inquiry has been received. The school will contact you soon.')
@@ -491,13 +491,13 @@ describe('public admission availability gate', () => {
         fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } })
       );
       fireEvent.click(screen.getByRole('checkbox'));
-      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     };
     await chooseOffering();
     fillAndSend('Riya');
     expect(await screen.findByText('INQ-2026-000001')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Submit Another Inquiry' }));
-    expect(await screen.findByRole('heading', { name: 'Admission inquiry' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Admission Inquiry' })).toBeVisible();
     await waitFor(() =>
       expect(
         vi
@@ -555,7 +555,7 @@ describe('public admission availability gate', () => {
       fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } })
     );
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     expect(await screen.findByText(/An inquiry for this student already exists/)).toBeVisible();
     expect(screen.getByRole('textbox', { name: 'Student name' })).toHaveValue('Riya');
     expect(screen.queryByRole('heading', { name: 'Thank you!' })).not.toBeInTheDocument();

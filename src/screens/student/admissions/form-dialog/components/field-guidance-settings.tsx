@@ -28,7 +28,7 @@ export function FieldGuidanceSettings({
       <TextField
         fullWidth
         size="small"
-        label="Default Value"
+        label="Default value"
         value={field.defaultValue ?? ''}
         onChange={(event) =>
           formik.setFieldValue(`${path}.defaultValue`, event.target.value || undefined)
@@ -48,7 +48,7 @@ export function FieldGuidanceSettings({
         label={
           <Stack>
             <Typography variant="body2" fontWeight={600}>
-              Read-Only
+              Read-only
             </Typography>
           </Stack>
         }

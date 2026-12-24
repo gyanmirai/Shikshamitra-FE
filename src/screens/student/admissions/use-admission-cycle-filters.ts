@@ -1,9 +1,6 @@
 'use client';
 
-import type {
-  AdmissionCycleStatus,
-  AdmissionCycleWindowStatus,
-} from 'src/redux/student/admissions/admission-cycles-api';
+import type { AdmissionCycleStatus } from 'src/redux/student/admissions/admission-cycles-api';
 
 import { useState } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
@@ -12,9 +9,7 @@ import { useStudentSetupEmbedding } from 'src/screens/student/setup/embedding';
 import { ADMISSION_PAGE_SIZES } from './admission-page-sizes';
 
 export type AdmissionCycleFilters = {
-  academicYearId: string;
   status: AdmissionCycleStatus | '';
-  windowStatus: AdmissionCycleWindowStatus | '';
   search: string;
   columnFilters: string;
   page: number;
@@ -55,9 +50,7 @@ export function useAdmissionCycleFilters() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [filters, setFilters] = useState<AdmissionCycleFilters>(() => ({
-    academicYearId: searchParams.get('year') ?? '',
     status: readNumberFilter<AdmissionCycleStatus>(searchParams.get('status'), 0, 3),
-    windowStatus: readNumberFilter<AdmissionCycleWindowStatus>(searchParams.get('window'), 0, 4),
     search: searchParams.get('search') ?? '',
     columnFilters: searchParams.get('filters') ?? '',
     page: readPage(searchParams.get('page')),
@@ -71,9 +64,7 @@ export function useAdmissionCycleFilters() {
     if (embedded) return;
     const params = new URLSearchParams();
     const values: Record<string, string> = {
-      year: next.academicYearId,
       status: next.status === '' ? '' : String(next.status),
-      window: next.windowStatus === '' ? '' : String(next.windowStatus),
       search: next.search,
       filters: next.columnFilters,
       page: next.page > 0 ? String(next.page + 1) : '',
@@ -89,9 +80,7 @@ export function useAdmissionCycleFilters() {
 
   const clear = () =>
     commit({
-      academicYearId: '',
       status: '',
-      windowStatus: '',
       search: '',
       columnFilters: '',
       page: 0,

@@ -85,7 +85,7 @@ describe('Admission Form Builder choice field settings', () => {
       label: 'Class interested in',
       optionsJson: '{"source":"Standards"}',
     });
-    expect(screen.getByRole('combobox', { name: 'Field Type' })).toHaveAttribute(
+    expect(screen.getByRole('combobox', { name: 'Field type' })).toHaveAttribute(
       'aria-disabled',
       'true'
     );

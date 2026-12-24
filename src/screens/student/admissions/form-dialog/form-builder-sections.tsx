@@ -4,6 +4,7 @@ import type { DragStartEvent, CollisionDetection, KeyboardCoordinateGetter } fro
 import type {
   AdmissionFormField,
   CreateUpdateAdmissionForm,
+  AdmissionFormSystemFieldMetadata,
 } from 'src/redux/student/admissions/admission-forms-api';
 
 import Box from '@mui/material/Box';
@@ -13,6 +14,7 @@ import Button from '@mui/material/Button';
 import Drawer from '@mui/material/Drawer';
 import Divider from '@mui/material/Divider';
 import MenuItem from '@mui/material/MenuItem';
+import { isEqual } from 'src/utils/helper';
 import { GlobalIcons } from 'src/utils/icons';
 import { useTheme } from '@mui/material/styles';
 import { Iconify } from 'src/components/iconify';
@@ -23,6 +25,8 @@ import { useResponsive } from 'src/hooks/use-responsive';
 import { shikshaMitraToast } from 'src/components/toast';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { useRef, useState, useEffect, useCallback } from 'react';
+import CustomTooltip from 'src/components/custom-tooltip';
+import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { InfoTooltipIcon } from 'src/components/custom-tooltip/info-tooltip-icon';
 import {
@@ -43,12 +47,19 @@ import { FormBuilderPalette } from './form-builder-palette';
 import { FormValidationPanel } from './form-validation-panel';
 import { FormBuilderProperties } from './form-builder-properties';
 import { useFormInheritance } from './hooks/use-form-inheritance';
+import { useFormBuilderHistory } from './hooks/use-form-builder-history';
 import { FormBuilderFieldDragPreview } from './form-builder-field';
 import { FormBuilderCanvas } from './components/form-builder-canvas';
 import { FormBuilderWorkspace } from './components/form-builder-workspace';
 import { useFormBuilderCommands } from './hooks/use-form-builder-commands';
-import { getInquiryFieldPlacementTarget } from './form-builder-field-move';
-import { getLinkedFieldDeletionReasons } from './form-builder-linked-fields';
+import {
+  changeBuilderFieldLocations,
+  getInquiryFieldPlacementTarget,
+} from './form-builder-field-move';
+import {
+  getLinkedFieldDeletionReasons,
+  getRemovableStudentGroupFields,
+} from './form-builder-linked-fields';
 import { useFormBuilderSelection } from './hooks/use-form-builder-selection';
 import { FormBuilderLivePreview } from './components/form-builder-live-preview';
 import { getBuilderIssueRecoveryGuidance } from './form-builder-issue-navigation';
@@ -80,7 +91,10 @@ const detectBuilderDrop: CollisionDetection = (args) => {
   if (!sectionDragTarget(args.active.id)) {
     if (!args.pointerCoordinates) return closestCenter(args);
     const hits = pointerWithin(args);
-    return [...hits.filter(({ id }) => !sectionDragTarget(id)), ...hits.filter(({ id }) => sectionDragTarget(id))];
+    return [
+      ...hits.filter(({ id }) => !sectionDragTarget(id)),
+      ...hits.filter(({ id }) => sectionDragTarget(id)),
+    ];
   }
   const sectionArgs = {
     ...args,
@@ -167,13 +181,39 @@ export function FormBuilderSections({
   const [newStepId, setNewStepId] = useState<string | null>(null);
   const [mobilePanel, setMobilePanel] = useState<'fields' | 'form'>('form');
   const [sidePanel, setSidePanel] = useState<'settings' | null>(null);
+  const history = useFormBuilderHistory(formik, sidePanel === 'settings');
+  const [settingsBaseline, setSettingsBaseline] = useState<CreateUpdateAdmissionForm['sections']>();
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const [removeGroup, setRemoveGroup] = useState<{
+    name: string;
+    fields: AdmissionFormSystemFieldMetadata[];
+  }>();
+  const removableGroupFields = (fields: AdmissionFormSystemFieldMetadata[]) =>
+    getRemovableStudentGroupFields(builderFormik.values, effectiveForm, fields);
+  const pendingGroupFields = removeGroup ? removableGroupFields(removeGroup.fields) : [];
   const [invalidLabelDraft, setInvalidLabelDraft] = useState<{
     fieldId: string | null;
     value: string;
   }>();
   const closeFieldSettings = () => {
+    setDiscardOpen(false);
+    setSettingsBaseline(undefined);
     setInvalidLabelDraft(undefined);
     setSidePanel(null);
+  };
+  const requestCloseFieldSettings = () => {
+    if (
+      settingsBaseline &&
+      (invalidLabelDraft || !isEqual(settingsBaseline, formik.values.sections))
+    ) {
+      setDiscardOpen(true);
+      return;
+    }
+    closeFieldSettings();
+  };
+  const discardFieldSettings = () => {
+    if (settingsBaseline) formik.setFieldValue('sections', settingsBaseline);
+    closeFieldSettings();
   };
   const [gridAnchor, setGridAnchor] = useState<HTMLElement | null>(null);
   const [navigationRequest, setNavigationRequest] = useState<BuilderNavigationRequest>();
@@ -190,6 +230,14 @@ export function FormBuilderSections({
       !inheritance.failed &&
       !inheritance.sourceFailed &&
       inheritance.preview?.isValid
+    );
+  const groupRemovalReady =
+    !inheritance?.enabled ||
+    Boolean(
+      !inheritance.loading &&
+      !inheritance.failed &&
+      !inheritance.sourceFailed &&
+      inheritance.preview?.definition
     );
   const selectedStepId = selection.selectedSection
     ? getSectionStepId(selection.selectedSection)
@@ -229,10 +277,13 @@ export function FormBuilderSections({
         return;
       }
       inheritance?.selectField(null);
-      if (fieldId) setSidePanel('settings');
-      else setSidePanel(null);
+      if (fieldId) {
+        // Choice edits can also repair related fields, so retain the full section draft.
+        setSettingsBaseline(formik.values.sections);
+        setSidePanel('settings');
+      } else setSidePanel(null);
     },
-    [effectiveForm.sections, inheritance, selectSection]
+    [effectiveForm.sections, formik.values.sections, inheritance, selectSection]
   );
   const selectIssue = useCallback(
     (target: BuilderIssueTarget) => {
@@ -354,7 +405,7 @@ export function FormBuilderSections({
             }
           />
         </Stack>
-        <IconButton aria-label="Close Field Settings" onClick={closeFieldSettings}>
+        <IconButton aria-label="Close Field Settings" onClick={requestCloseFieldSettings}>
           <Iconify icon="mdi:close" />
         </IconButton>
       </Stack>
@@ -403,9 +454,20 @@ export function FormBuilderSections({
       </Box>
       <Stack
         direction="row"
+        spacing={1}
         justifyContent="flex-end"
         sx={{ p: 1.5, borderTop: 1, borderColor: 'divider' }}
       >
+        <Button
+          type="button"
+          size="small"
+          variant="outlined"
+          color="inherit"
+          startIcon={<Iconify icon={GlobalIcons.cancel} />}
+          onClick={requestCloseFieldSettings}
+        >
+          Cancel
+        </Button>
         <Button
           type="button"
           size="small"
@@ -477,6 +539,10 @@ export function FormBuilderSections({
                 loading={commands.systemFieldsQuery.isLoading}
                 error={commands.systemFieldsQuery.isError}
                 onAddField={commands.addField}
+                canRemoveGroupSection={(fields) =>
+                  !formik.isSubmitting && groupRemovalReady && removableGroupFields(fields).length > 0
+                }
+                onRemoveGroupSection={(name, fields) => setRemoveGroup({ name, fields })}
                 onViewExisting={(binding) => {
                   const section = effectiveForm.sections.find((item) =>
                     item.fields.some(
@@ -553,6 +619,40 @@ export function FormBuilderSections({
                       Step
                     </Button>
                   )}
+                  <Stack role="group" aria-label="Form edit history" direction="row" spacing={0.5}>
+                    <CustomTooltip title="Undo">
+                      <span>
+                        <IconButton
+                          aria-label="Undo"
+                          size="small"
+                          disabled={!history.canUndo || formik.isSubmitting}
+                          onClick={() => {
+                            history.undo();
+                            setNewStepId(null);
+                          }}
+                          sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}
+                        >
+                          <Iconify icon="mdi:undo" width={20} />
+                        </IconButton>
+                      </span>
+                    </CustomTooltip>
+                    <CustomTooltip title="Redo">
+                      <span>
+                        <IconButton
+                          aria-label="Redo"
+                          size="small"
+                          disabled={!history.canRedo || formik.isSubmitting}
+                          onClick={() => {
+                            history.redo();
+                            setNewStepId(null);
+                          }}
+                          sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}
+                        >
+                          <Iconify icon="mdi:redo" width={20} />
+                        </IconButton>
+                      </span>
+                    </CustomTooltip>
+                  </Stack>
                   <Button
                     aria-label="Add Section"
                     size="small"
@@ -687,7 +787,7 @@ export function FormBuilderSections({
         <Drawer
           anchor="right"
           open={sidePanel !== null}
-          onClose={closeFieldSettings}
+          onClose={requestCloseFieldSettings}
           // Portal order keeps settings above the wizard and newly opened menus above settings.
           sx={{ zIndex: theme.zIndex.modal }}
           slotProps={{
@@ -699,7 +799,54 @@ export function FormBuilderSections({
         >
           {settingsContent}
         </Drawer>
+        <ConfirmDialog
+          open={discardOpen}
+          title="Discard Unsaved Changes?"
+          content="Your changes to these field settings will be lost if you discard them."
+          icon="warning"
+          cancelText="Keep editing"
+          onClose={() => setDiscardOpen(false)}
+          disableBackdropClick
+          action={
+            <Button
+              type="button"
+              variant="contained"
+              color="error"
+              startIcon={<Iconify icon={GlobalIcons.delete} />}
+              onClick={discardFieldSettings}
+            >
+              Discard changes
+            </Button>
+          }
+        />
         <InheritedFieldDrawer />
+        <ConfirmDialog
+          open={Boolean(removeGroup)}
+          title={`Remove All ${removeGroup?.name ?? ''} Fields?`}
+          content={`This removes ${pendingGroupFields.length} eligible fields from this form draft. Protected and inherited fields are retained.`}
+          onClose={() => setRemoveGroup(undefined)}
+          action={
+            <Button
+              type="button"
+              variant="contained"
+              color="error"
+              disabled={!pendingGroupFields.length || formik.isSubmitting || !groupRemovalReady}
+              onClick={() => {
+                formik.setFieldValue(
+                  'sections',
+                  changeBuilderFieldLocations(formik.values.sections, pendingGroupFields)
+                );
+                if (pendingGroupFields.some((field) => field.id === selection.selectedFieldId)) {
+                  if (selection.selectedSectionId) selectSection(selection.selectedSectionId, null);
+                  closeFieldSettings();
+                }
+                setRemoveGroup(undefined);
+              }}
+            >
+              Remove all
+            </Button>
+          }
+        />
         <DragOverlay
           dropAnimation={reduceMotion ? null : fieldDropAnimation}
           style={{ width: activeFieldDrag?.width, pointerEvents: 'none' }}

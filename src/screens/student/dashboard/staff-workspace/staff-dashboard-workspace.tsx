@@ -298,6 +298,7 @@ export default function StaffDashboardWorkspace({
               }
               isLoading={false}
               disabled={!options}
+              requireParentSelection
               requireClassForDivision
               divisionHelpInTooltip
               allClassesLabel="All assigned classes"

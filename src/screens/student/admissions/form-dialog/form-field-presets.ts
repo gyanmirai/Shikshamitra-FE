@@ -9,6 +9,7 @@ export type AdmissionFieldConfiguration = {
   stateField?: string;
   minLength?: number;
   maxLength?: number;
+  disableFuture?: boolean;
   regex?: string;
   phone?: boolean;
   messages?: Record<string, string>;

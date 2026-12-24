@@ -32,8 +32,13 @@ vi.mock('./use-assessment-permissions', () => ({
 }));
 vi.mock('./use-assessment-actions', () => ({ useAssessmentActions: () => mocks.run }));
 vi.mock('./assessment-action-dialog', () => ({
-  AssessmentActionDialog: ({ action }: { action: string }) => (
-    <div role="dialog">Action {action}</div>
+  AssessmentActionDialog: ({ action, onClose }: { action: string; onClose: () => void }) => (
+    <div role="dialog">
+      <span>Action {action}</span>
+      <button type="button" onClick={onClose}>
+        Close assessment action
+      </button>
+    </div>
   ),
 }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden /> }));
@@ -43,7 +48,13 @@ vi.mock('react-redux', () => ({
   useDispatch: () => vi.fn(),
 }));
 vi.mock('./assessment-pipeline-booking-dialog', () => ({
-  AssessmentPipelineBookingDialog: () => <div role="dialog" aria-label="Book Assessment Slot" />,
+  AssessmentPipelineBookingDialog: ({ onClose }: { onClose: () => void }) => (
+    <div role="dialog" aria-label="Book Assessment Slot">
+      <button type="button" onClick={onClose}>
+        Close assessment action
+      </button>
+    </div>
+  ),
 }));
 
 const base: ApplicationAssessment = {
@@ -114,6 +125,23 @@ it('keeps empty requirements and start/waive actions visible in compact mode', (
   expect(screen.queryByRole('button', { name: 'Discard Result' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Start Assessment' })).toBeEnabled();
 });
+
+it.each(['Waive Assessment', 'Book slot'])(
+  'shows the assessment skeleton when %s closes during a refresh',
+  (action) => {
+    const assessment = {
+      ...base,
+      policy: { ...DEFAULT_ASSESSMENT_POLICY, schedulingEnabled: true },
+    };
+    mocks.query.mockReturnValue(query(assessment));
+    panel();
+    fireEvent.click(screen.getByRole('button', { name: action }));
+    mocks.query.mockReturnValue(query(assessment, { isFetching: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close assessment action' }));
+    expect(screen.getByRole('status', { name: 'Loading Assessment' })).toBeVisible();
+    expect(screen.queryByText('No Assessment Attempt Yet')).not.toBeInTheDocument();
+  }
+);
 
 it('refreshes from the applicant toolbar and omits the compact pass/fail summary', () => {
   render(<header aria-label="Student toolbar" />);
@@ -234,6 +262,8 @@ it('locks compact stage controls during refresh and announces query failures thr
   mocks.query.mockReturnValue(query(base, { isFetching: true }));
   const { unmount } = panel();
   expect(screen.getByRole('button', { name: 'Start Assessment' })).toBeDisabled();
+  expect(screen.getByRole('status', { name: 'Loading Assessment' })).toBeVisible();
+  expect(screen.queryByText('No Assessment Attempt Yet')).not.toBeInTheDocument();
   unmount();
   mocks.query.mockReturnValue(query(base, { isError: true }));
   panel();

@@ -1,9 +1,11 @@
 import * as Yup from 'yup';
+import dayjs from 'dayjs';
 
 import { ADMISSION_DATE_FORMAT } from './admission-date-formats';
 import { getAdmissionPhotoError } from './admission-profile-photo';
 import { isOptionalStudentNamePart } from './admission-student-name';
 import { isAdmissionRuleVisible } from './admission-visibility-rules';
+import { canonicalInquiryBinding } from './admission-inquiry-field-bindings';
 import {
   parseAdmissionCalendarDate,
   getCompletedAdmissionAgeMonths,
@@ -44,6 +46,7 @@ type ValidationConfiguration = {
   max?: number;
   minDate?: string;
   maxDate?: string;
+  disableFuture?: boolean;
   pattern?: string;
   regex?: string;
   format?: string;
@@ -195,6 +198,15 @@ function createFieldSchema(
       const date = new Date(text);
       if (Number.isNaN(date.getTime()))
         return this.createError({ message: `${field.label} must be a valid date.` });
+      if (
+        field.fieldType === 5 &&
+        !field.readOnly &&
+        (canonicalInquiryBinding(field) === 'Applicant.DateOfBirth' ||
+          config.disableFuture === true) &&
+        parseAdmissionCalendarDate(text)?.isAfter(dayjs(), 'day')
+      ) {
+        return this.createError({ message: `${field.label} cannot be in the future.` });
+      }
       if (config.minDate && date < new Date(config.minDate))
         return this.createError({
           message: fieldError(field, config, 'minDate', `must be on or after ${config.minDate}.`),

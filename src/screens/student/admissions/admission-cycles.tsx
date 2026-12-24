@@ -11,7 +11,6 @@ import type {
   ReopenAdmissionCycle,
   ScheduleAdmissionCycle,
   AdmissionCycleValidation,
-  AdmissionCycleWindowStatus,
   CreateUpdateAdmissionCycle,
   UpdateAdmissionCycleWindow,
 } from 'src/redux/student/admissions/admission-cycles-api';
@@ -37,7 +36,7 @@ import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions
 import { Box, Paper, Stack, Button, MenuItem, TextField, Typography } from '@mui/material';
 import { StudentSetupManagerHeader as CustomBreadcrumbs } from 'src/screens/student/setup/embedding';
 import {
-  useGetAdmissionCyclesQuery,
+  useGetAdmissionPeriodsQuery,
   useCloseAdmissionCycleMutation,
   useCloneAdmissionCycleMutation,
   useCreateAdmissionCycleMutation,
@@ -64,7 +63,6 @@ import { AdmissionCycleConfigurationDialog } from './admission-cycle-configurati
 import { cycleColumnFilters, serializeCycleColumnFilters } from './admission-cycle-column-filters';
 import {
   canEditCycle,
-  windowLabels,
   canCloseCycle,
   canReopenCycle,
   canArchiveCycle,
@@ -130,22 +128,16 @@ export default function AdmissionCyclesScreen() {
     isFetching,
     isError,
     refetch,
-  } = useGetAdmissionCyclesQuery({
+  } = useGetAdmissionPeriodsQuery({
     search: filters.search || undefined,
-    academicYearId: filters.academicYearId || undefined,
     status: filters.status === '' ? undefined : filters.status,
-    windowStatus: filters.windowStatus === '' ? undefined : filters.windowStatus,
     columnFilters: filters.columnFilters || undefined,
     maxResultCount: filters.rowsPerPage,
     skipCount: filters.page * filters.rowsPerPage,
   });
 
   const hasActiveFilters = Boolean(
-    filters.academicYearId ||
-    filters.status !== '' ||
-    filters.windowStatus !== '' ||
-    filters.search ||
-    filters.columnFilters
+    filters.status !== '' || filters.search || filters.columnFilters
   );
 
   const tableFilters = useMemo<IParams['filters']>(
@@ -163,29 +155,14 @@ export default function AdmissionCyclesScreen() {
               displayValue: lifecycleLabels[filters.status],
             },
           ]),
-      ...(filters.windowStatus === ''
-        ? []
-        : [
-            {
-              column: 'windowStatus',
-              type: 'equals',
-              value: filters.windowStatus,
-              valueType: 'enum',
-              label: 'Window',
-              displayValue: windowLabels[filters.windowStatus],
-            },
-          ]),
     ],
-    [filters.columnFilters, filters.status, filters.windowStatus]
+    [filters.columnFilters, filters.status]
   );
 
   const applyTableFilters = (next: IParams['filters']) => {
     const status = next.findLast((filter) => filter.column === 'status')?.value;
-    const windowStatus = next.findLast((filter) => filter.column === 'windowStatus')?.value;
     updateFilters({
       status: status === undefined ? '' : (Number(status) as AdmissionCycleStatus),
-      windowStatus:
-        windowStatus === undefined ? '' : (Number(windowStatus) as AdmissionCycleWindowStatus),
       columnFilters: serializeCycleColumnFilters(next),
     });
   };
@@ -576,24 +553,6 @@ export default function AdmissionCyclesScreen() {
               select
               fullWidth
               size="small"
-              label="Academic Year"
-              value={filters.academicYearId}
-              disabled={academicYearsLoading}
-              onChange={(event) => updateFilters({ academicYearId: event.target.value })}
-              slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
-              sx={{ width: FILTER_WIDTH }}
-            >
-              <MenuItem value="">All Academic Years</MenuItem>
-              {academicYears.map((year) => (
-                <MenuItem key={year.id} value={year.id}>
-                  {year.name}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField
-              select
-              fullWidth
-              size="small"
               label="Lifecycle"
               value={filters.status}
               onChange={(event) =>
@@ -609,30 +568,6 @@ export default function AdmissionCyclesScreen() {
             >
               <MenuItem value="">All Lifecycles</MenuItem>
               {Object.entries(lifecycleLabels).map(([value, label]) => (
-                <MenuItem key={value} value={Number(value)}>
-                  {label}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField
-              select
-              fullWidth
-              size="small"
-              label="Application Window"
-              value={filters.windowStatus}
-              onChange={(event) =>
-                updateFilters({
-                  windowStatus:
-                    event.target.value === ''
-                      ? ''
-                      : (Number(event.target.value) as AdmissionCycleWindowStatus),
-                })
-              }
-              slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
-              sx={{ width: FILTER_WIDTH }}
-            >
-              <MenuItem value="">All Application Windows</MenuItem>
-              {Object.entries(windowLabels).map(([value, label]) => (
                 <MenuItem key={value} value={Number(value)}>
                   {label}
                 </MenuItem>
@@ -715,7 +650,7 @@ export default function AdmissionCyclesScreen() {
           onClearCriteria={() =>
             updateFilters(
               tableFilters.length
-                ? { search: '', status: '', windowStatus: '', columnFilters: '' }
+                ? { search: '', status: '', columnFilters: '' }
                 : { search: '' }
             )
           }
@@ -752,9 +687,7 @@ export default function AdmissionCyclesScreen() {
         <AdmissionNumberingDrawer
           onClose={numberingDrawer.onFalse}
           canEdit={canAdd}
-          academicYear={academicYears.find(
-            (year) => year.id === (filters.academicYearId || currentYear?.id)
-          )}
+          academicYear={academicYears.find((year) => year.id === currentYear?.id)}
         />
       )}
       <AdmissionCycleDialog

@@ -1,5 +1,29 @@
 import type { AdmissionFormSystemFieldMetadata } from 'src/redux/student/admissions/admission-forms-api';
 
+const contactFieldOrder = [
+  'Address.AddressLine1',
+  'Address.AddressLine2',
+  'Address.AddressLine3',
+  'Address.Country',
+  'Address.State',
+  'Address.City',
+  'Address.PostalCode',
+  'Address.DistanceFromSchool',
+  'PermanentAddress.SameAsCurrent',
+  'PermanentAddress.Line1',
+  'PermanentAddress.Line2',
+  'PermanentAddress.Country',
+  'PermanentAddress.State',
+  'PermanentAddress.City',
+  'PermanentAddress.PostalCode',
+  'Contact.SecondaryPhone',
+  'Emergency.ContactName',
+  'Emergency.Relationship',
+  'Emergency.ContactPhone',
+];
+
+const contactFieldRank = new Map(contactFieldOrder.map((key, index) => [key, index]));
+
 const groups: {
   name: string;
   prefixes: readonly string[];
@@ -39,6 +63,12 @@ export function groupStudentFields(fields: AdmissionFormSystemFieldMetadata[]) {
     if (index < 0) other.push(field);
     else buckets[index].fields.push(field);
   });
+
+  buckets.find((group) => group.name === 'Contact and addresses')?.fields.sort(
+    (left, right) =>
+      (contactFieldRank.get(left.key) ?? contactFieldOrder.length) -
+      (contactFieldRank.get(right.key) ?? contactFieldOrder.length)
+  );
 
   const result: { name: string; fields: AdmissionFormSystemFieldMetadata[] }[] = buckets.filter(
     (group) => group.fields.length > 0

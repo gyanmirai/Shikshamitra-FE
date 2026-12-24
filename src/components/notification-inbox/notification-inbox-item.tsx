@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Label } from 'src/components/label';
 import { useId, useRef, useState } from 'react';
 import { Iconify } from 'src/components/iconify';
+import { GlobalIcons } from 'src/utils/icons';
 import { varAlpha, stylesMode } from 'src/theme/styles';
 import { fTime, fDateTime } from 'src/utils/format-time';
 import { Box, Alert, Stack, Button, ListItem, ButtonBase, Typography } from '@mui/material';
@@ -129,7 +130,8 @@ export function NotificationInboxRow({ item, owner, attention, onOpen, onOpenDoc
             {mustAcknowledge && <Button size="small" color="primary" loading={mutation.isLoading}
               onClick={() => changeItem('acknowledge')} sx={{ px: 0 }}>Acknowledge</Button>}
             {isReportDownload && (
-              <Button size="small" variant="soft" color="primary" component="a" href={link}>
+              <Button size="small" variant="contained" color="inherit" component="a" href={link}
+                startIcon={<Iconify icon={GlobalIcons.download} />}>
                 Download report
               </Button>
             )}

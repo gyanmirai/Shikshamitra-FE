@@ -6,9 +6,11 @@ import Stack from '@mui/material/Stack';
 import { LoadingButton } from '@mui/lab';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
+import { Iconify } from 'src/components/iconify';
 import Typography from '@mui/material/Typography';
 import { shikshaMitraToast } from 'src/components/toast';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import ShakingTextField from 'src/components/shaking-text-field';
 import {
   useLazyGetHostTenantQuery,
   useChangeHostTenantStatusMutation,
@@ -26,6 +28,7 @@ export default function TenantStatusDialog({
 }) {
   const [latest, setLatest] = useState(tenant);
   const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState(false);
   const [error, setError] = useState('');
   const [change, { isLoading }] = useChangeHostTenantStatusMutation();
   const [reload, reloadState] = useLazyGetHostTenantQuery();
@@ -33,9 +36,10 @@ export default function TenantStatusDialog({
   const action = latest.isActive ? 'Deactivate' : 'Activate';
   const submit = async () => {
     if (latest.isActive && !reason.trim()) {
-      setError('Enter a reason for deactivation.');
+      setReasonError(true);
       return;
     }
+    setError('');
     try {
       await change({
         id: latest.id,
@@ -48,7 +52,8 @@ export default function TenantStatusDialog({
       });
       onClose();
     } catch (failure) {
-      setError(tenantError(failure));
+      if ((failure as { status?: number })?.status === 409) setError(tenantError(failure));
+      else shikshaMitraToast.error({ message: tenantError(failure) });
     }
   };
   const reloadLatest = async () => {
@@ -56,7 +61,7 @@ export default function TenantStatusDialog({
       setLatest(await reload(latest.id).unwrap());
       setError('');
     } catch (failure) {
-      setError(tenantError(failure));
+      shikshaMitraToast.error({ message: tenantError(failure) });
     }
   };
   return (
@@ -79,24 +84,34 @@ export default function TenantStatusDialog({
               : 'School users will be able to log in and use the app again.'}
           </Typography>
           {latest.isActive && (
-            <TextField
-              autoFocus
-              required
-              multiline
-              minRows={2}
-              fullWidth
-              size="small"
-              label="Reason"
-              value={reason}
-              disabled={busy}
-              onChange={(event) => setReason(event.target.value)}
-              slotProps={{ htmlInput: { maxLength: 1024 } }}
-            />
+            <ShakingTextField error={reasonError}>
+              <TextField
+                autoFocus
+                required
+                multiline
+                minRows={2}
+                fullWidth
+                size="small"
+                label="Reason"
+                value={reason}
+                disabled={busy}
+                error={reasonError}
+                helperText={reasonError ? 'Enter a reason for deactivation.' : undefined}
+                onChange={(event) => {
+                  setReason(event.target.value);
+                  setReasonError(false);
+                }}
+                slotProps={{
+                  htmlInput: { maxLength: 1024 },
+                  formHelperText: { role: reasonError ? 'alert' : undefined },
+                }}
+              />
+            </ShakingTextField>
           )}
           {error && (
             <Alert severity="error" role="alert">
               {error}
-              <Button disabled={busy} onClick={reloadLatest}>
+              <Button size="small" disabled={busy} onClick={reloadLatest}>
                 Reload latest status
               </Button>
             </Alert>
@@ -108,6 +123,8 @@ export default function TenantStatusDialog({
           loading={busy}
           variant="contained"
           color={latest.isActive ? 'warning' : 'inherit'}
+          size="small"
+          startIcon={<Iconify icon="mdi:power" />}
           onClick={submit}
         >
           {action}

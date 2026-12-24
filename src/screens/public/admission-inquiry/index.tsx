@@ -13,6 +13,9 @@ import { useFormik } from 'formik';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { useRef, useState, useEffect, useCallback } from 'react';
+import { LoadingButton } from 'src/components/loading-button';
+import ShakingTextField from 'src/components/shaking-text-field';
+import { AdmissionSectionFields } from 'src/screens/student/admissions/components/admission-section-fields';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { FormSectionCard, FormFieldSpacing } from 'src/components/form-section-card';
 import AdmissionRuntimeField from 'src/screens/student/admissions/admission-runtime-field';
@@ -36,10 +39,13 @@ import {
   MenuItem,
   TextField,
   Typography,
-  CircularProgress,
+  Skeleton,
+  FormHelperText,
   FormControlLabel,
 } from '@mui/material';
 import {
+  admissionInterestTooltip,
+  inquirySectionTooltip,
   buildAdmissionInquiryPayload,
   preserveCompatibleInquiryAnswers,
   getAdmissionInquiryIdentityErrors,
@@ -241,7 +247,16 @@ export default function PublicAdmissionInquiryScreen({ token }: { token: string 
       component={FormFieldSpacing}
       sx={{ minHeight: '100dvh', bgcolor: 'background.default', px: 2, py: { xs: 3, sm: 6 } }}
     >
-      <Card variant="outlined" sx={{ maxWidth: 640, mx: 'auto', p: { xs: 2, sm: 4 } }}>
+      <Card
+        variant="outlined"
+        sx={{
+          maxWidth: 1200,
+          mx: 'auto',
+          p: { xs: 1.5, sm: 2 },
+          borderRadius: 2,
+          overflow: 'visible',
+        }}
+      >
         <Stack spacing={2}>
           {context?.bannerUrl && (
             <Box
@@ -256,20 +271,25 @@ export default function PublicAdmissionInquiryScreen({ token }: { token: string 
               component="img"
               src={`${process.env.NEXT_PUBLIC_API_URL}${context.logoUrl}`}
               alt="School logo"
-              sx={{ width: 64, height: 64, objectFit: 'contain' }}
+              sx={{ width: 64, height: 64, objectFit: 'contain', alignSelf: 'center' }}
             />
           )}
           {!submitted && (
             <Box>
               <Typography variant="h4" component="h1">
-                Admission inquiry
+                Admission Inquiry
               </Typography>
               <Typography variant="body2" color="text.secondary">
                 Choose a class to check admission availability, then share your details.
               </Typography>
             </Box>
           )}
-          {loading && <CircularProgress size={28} aria-label="Loading inquiry form" />}
+          {loading && (
+            <Stack role="status" aria-label="Loading inquiry form" aria-busy spacing={2}>
+              <Skeleton variant="rounded" height={40} />
+              <Skeleton variant="rounded" height={80} />
+            </Stack>
+          )}
           {error && (
             <StudentFeedback
               notificationKey="STU-0677"
@@ -285,101 +305,127 @@ export default function PublicAdmissionInquiryScreen({ token }: { token: string 
               <FormSectionCard
                 title="Admission Interest"
                 icon={GlobalIcons.admissionInterest}
-                descriptionTooltip="Choose the board, medium, and class to check admission availability."
+                descriptionTooltip={admissionInterestTooltip}
               >
-                <Stack component={FormFieldSpacing} spacing={2}>
-                  <Typography variant="body2">
-                    Admission period: {context.admissionCycleName}
-                  </Typography>
-                  <TextField
-                    select
-                    fullWidth
-                    required
-                    size="small"
-                    label="Board"
-                    value={boardId}
-                    disabled={saving}
-                    onChange={(event) => {
-                      setBoardId(event.target.value);
-                      setMediumId('');
-                      setStandardId('');
-                      setOfferingId('');
-                    }}
-                  >
-                    {unique(
-                      academic.map((item) => ({ id: item.boardId, name: item.boardName }))
-                    ).map((item) => (
-                      <MenuItem key={item.id} value={item.id}>
-                        {item.name}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                  <TextField
-                    select
-                    fullWidth
-                    required
-                    size="small"
-                    label="Medium"
-                    value={mediumId}
-                    disabled={saving || !boardId}
-                    onChange={(event) => {
-                      setMediumId(event.target.value);
-                      setStandardId('');
-                      setOfferingId('');
-                    }}
-                  >
-                    {unique(
-                      academic
-                        .filter((item) => item.boardId === boardId)
-                        .map((item) => ({ id: item.mediumId, name: item.mediumName }))
-                    ).map((item) => (
-                      <MenuItem key={item.id} value={item.id}>
-                        {item.name}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                  <TextField
-                    select
-                    fullWidth
-                    required
-                    size="small"
-                    label="Class"
-                    value={standardId}
-                    disabled={saving || !mediumId}
-                    onChange={(event) => {
-                      setStandardId(event.target.value);
-                      setOfferingId('');
-                    }}
-                  >
-                    {unique(
-                      academic
-                        .filter((item) => item.boardId === boardId && item.mediumId === mediumId)
-                        .map((item) => ({ id: item.standardId, name: item.standardName }))
-                    ).map((item) => (
-                      <MenuItem key={item.id} value={item.id}>
-                        {item.name}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                  {matching.length > 1 && (
+                <Typography variant="body2">
+                  Admission period: {context.admissionCycleName}
+                </Typography>
+                <Box
+                  sx={{
+                    display: 'grid',
+                    gridTemplateColumns: {
+                      xs: 'minmax(0, 1fr)',
+                      sm: 'repeat(2, minmax(0, 1fr))',
+                      lg:
+                        matching.length > 1
+                          ? 'repeat(4, minmax(0, 1fr))'
+                          : 'repeat(3, minmax(0, 1fr))',
+                    },
+                    gap: 2,
+                    alignItems: 'start',
+                  }}
+                >
+                  <ShakingTextField error={false}>
                     <TextField
                       select
                       fullWidth
                       required
                       size="small"
-                      label="Admission option"
-                      value={offeringId}
+                      label="Board"
+                      name="boardId"
+                      value={boardId}
                       disabled={saving}
-                      onChange={(event) => setOfferingId(event.target.value)}
+                      onChange={(event) => {
+                        setBoardId(event.target.value);
+                        setMediumId('');
+                        setStandardId('');
+                        setOfferingId('');
+                      }}
                     >
-                      {matching.map((item) => (
+                      {unique(
+                        academic.map((item) => ({ id: item.boardId, name: item.boardName }))
+                      ).map((item) => (
                         <MenuItem key={item.id} value={item.id}>
-                          {item.name || item.code}
+                          {item.name}
                         </MenuItem>
                       ))}
                     </TextField>
+                  </ShakingTextField>
+                  <ShakingTextField error={false}>
+                    <TextField
+                      select
+                      fullWidth
+                      required
+                      size="small"
+                      label="Medium"
+                      name="mediumId"
+                      value={mediumId}
+                      disabled={saving || !boardId}
+                      onChange={(event) => {
+                        setMediumId(event.target.value);
+                        setStandardId('');
+                        setOfferingId('');
+                      }}
+                    >
+                      {unique(
+                        academic
+                          .filter((item) => item.boardId === boardId)
+                          .map((item) => ({ id: item.mediumId, name: item.mediumName }))
+                      ).map((item) => (
+                        <MenuItem key={item.id} value={item.id}>
+                          {item.name}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                  </ShakingTextField>
+                  <ShakingTextField error={false}>
+                    <TextField
+                      select
+                      fullWidth
+                      required
+                      size="small"
+                      label="Class"
+                      name="standardId"
+                      value={standardId}
+                      disabled={saving || !mediumId}
+                      onChange={(event) => {
+                        setStandardId(event.target.value);
+                        setOfferingId('');
+                      }}
+                    >
+                      {unique(
+                        academic
+                          .filter((item) => item.boardId === boardId && item.mediumId === mediumId)
+                          .map((item) => ({ id: item.standardId, name: item.standardName }))
+                      ).map((item) => (
+                        <MenuItem key={item.id} value={item.id}>
+                          {item.name}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                  </ShakingTextField>
+                  {matching.length > 1 && (
+                    <ShakingTextField error={false}>
+                      <TextField
+                        select
+                        fullWidth
+                        required
+                        size="small"
+                        label="Offering"
+                        name="offeringId"
+                        value={offeringId}
+                        disabled={saving}
+                        onChange={(event) => setOfferingId(event.target.value)}
+                      >
+                        {matching.map((item) => (
+                          <MenuItem key={item.id} value={item.id}>
+                            {item.name || item.code}
+                          </MenuItem>
+                        ))}
+                      </TextField>
+                    </ShakingTextField>
                   )}
-                </Stack>
+                </Box>
               </FormSectionCard>
               {(academic.length === 0 || (standardId && matching.length === 0)) && (
                 <StudentFeedback
@@ -392,7 +438,15 @@ export default function PublicAdmissionInquiryScreen({ token }: { token: string 
                 </StudentFeedback>
               )}
               {formLoading && (
-                <CircularProgress size={24} aria-label="Checking admission availability" />
+                <Stack
+                  role="status"
+                  aria-label="Checking admission availability"
+                  aria-busy
+                  spacing={2}
+                >
+                  <Skeleton variant="rounded" height={40} />
+                  <Skeleton variant="rounded" height={80} />
+                </Stack>
               )}
               {formError && (
                 <StudentFeedback
@@ -738,80 +792,82 @@ function InquiryForm({
                     key={section.code}
                     title={section.name}
                     icon={GlobalIcons.admissionStudent}
-                    descriptionTooltip={`Complete the ${section.name} fields.`}
+                    descriptionTooltip={inquirySectionTooltip(section.name)}
                   >
-                    <Stack spacing={2}>
-                      {section.fields
-                        .filter((field) =>
-                          isAdmissionRuleVisible(field.visibilityRuleJson, formik.values.fields)
-                        )
-                        .map((field) => {
-                          const RuntimeField = publicAcademicSource(field)
-                            ? PublicAcademicField
-                            : AdmissionRuntimeField;
-                          const error =
-                            formik.submitCount > 0 || touchedFields?.[field.code]
-                              ? fieldErrors?.[field.code]
-                              : undefined;
-                          return (
-                            <RuntimeField
-                              fields={fields}
-                              offering={offering}
-                              optionsResolved
-                              enableNativeCameraCapture
-                              key={field.code}
-                              onBusyChange={(busy) => onPhotoReading(field.code, busy)}
-                              field={field}
-                              value={formik.values.fields[field.code] ?? ''}
-                              disabled={
-                                readingPhoto ||
-                                formik.isSubmitting ||
-                                field.readOnly ||
-                                isAdmissionCopiedAddressField(field, sections, formik.values.fields)
-                              }
-                              error={error && (getAdmissionValidationMessage(field) || error)}
-                              formValues={formik.values.fields}
-                              onChange={(value) => {
-                                const previous = formik.values.fields[field.code];
-                                const resetPrimary =
-                                  canonicalInquiryBinding(field) === 'Inquiry.ParentRelationship' &&
-                                  previous &&
-                                  previous !== value;
-                                formik.setValues((current) => ({
-                                  ...current,
-                                  fields: {
-                                    ...current.fields,
-                                    ...dependentAdmissionFieldValues(
-                                      fields.map((item) => ({
-                                        ...item,
-                                        optionsJson: item.optionsSourceJson ?? item.optionsJson,
-                                      })),
-                                      field.code,
-                                      current.fields
-                                    ),
-                                    ...(resetPrimary
-                                      ? Object.fromEntries(
-                                          fields
-                                            .filter((item) =>
-                                              [
-                                                'Guardian.FirstName',
-                                                'Guardian.LastName',
-                                                'Guardian.Mobile',
-                                                'Guardian.Email',
-                                              ].includes(canonicalInquiryBinding(item) ?? '')
-                                            )
-                                            .map((item) => [item.code, ''])
-                                        )
-                                      : {}),
-                                    [field.code]: value,
-                                  },
-                                }));
-                              }}
-                              onBlur={() => formik.setFieldTouched(`fields.${field.code}`, true)}
-                            />
-                          );
-                        })}
-                    </Stack>
+                    <AdmissionSectionFields
+                      columns={2}
+                      spacing={2}
+                      fullWidthFieldTypes={[1, 11, 12]}
+                      fields={section.fields.filter((field) =>
+                        isAdmissionRuleVisible(field.visibilityRuleJson, formik.values.fields)
+                      )}
+                      renderField={(field) => {
+                        const RuntimeField = publicAcademicSource(field)
+                          ? PublicAcademicField
+                          : AdmissionRuntimeField;
+                        const error =
+                          formik.submitCount > 0 || touchedFields?.[field.code]
+                            ? fieldErrors?.[field.code]
+                            : undefined;
+                        return (
+                          <RuntimeField
+                            fields={fields}
+                            offering={offering}
+                            optionsResolved
+                            enableNativeCameraCapture
+                            key={field.code}
+                            onBusyChange={(busy) => onPhotoReading(field.code, busy)}
+                            field={field}
+                            value={formik.values.fields[field.code] ?? ''}
+                            disabled={
+                              readingPhoto ||
+                              formik.isSubmitting ||
+                              field.readOnly ||
+                              isAdmissionCopiedAddressField(field, sections, formik.values.fields)
+                            }
+                            error={error && (getAdmissionValidationMessage(field) || error)}
+                            formValues={formik.values.fields}
+                            onChange={(value) => {
+                              const previous = formik.values.fields[field.code];
+                              const resetPrimary =
+                                canonicalInquiryBinding(field) === 'Inquiry.ParentRelationship' &&
+                                previous &&
+                                previous !== value;
+                              formik.setValues((current) => ({
+                                ...current,
+                                fields: {
+                                  ...current.fields,
+                                  ...dependentAdmissionFieldValues(
+                                    fields.map((item) => ({
+                                      ...item,
+                                      optionsJson: item.optionsSourceJson ?? item.optionsJson,
+                                    })),
+                                    field.code,
+                                    current.fields
+                                  ),
+                                  ...(resetPrimary
+                                    ? Object.fromEntries(
+                                        fields
+                                          .filter((item) =>
+                                            [
+                                              'Guardian.FirstName',
+                                              'Guardian.LastName',
+                                              'Guardian.Mobile',
+                                              'Guardian.Email',
+                                            ].includes(canonicalInquiryBinding(item) ?? '')
+                                          )
+                                          .map((item) => [item.code, ''])
+                                      )
+                                    : {}),
+                                  [field.code]: value,
+                                },
+                              }));
+                            }}
+                            onBlur={() => formik.setFieldTouched(`fields.${field.code}`, true)}
+                          />
+                        );
+                      }}
+                    />
                   </FormSectionCard>
                 ))}
             </Stack>
@@ -823,47 +879,77 @@ function InquiryForm({
             continuing admission.
           </Typography>
         )}
-        <FormControlLabel
-          control={
-            <Checkbox
-              size="small"
-              disabled={readingPhoto || formik.isSubmitting}
-              checked={formik.values.consentToContact}
-              onChange={(_, checked) => formik.setFieldValue('consentToContact', checked)}
-            />
-          }
-          label="I agree that the school may contact me about this admission inquiry."
-        />
-        {formik.submitCount > 0 && formik.errors.consentToContact && (
-          <StudentFeedback notificationKey="STU-0681" presentation="inline" severity="error">
-            {formik.errors.consentToContact}
-          </StudentFeedback>
-        )}
+        <ShakingTextField error={Boolean(formik.submitCount > 0 && formik.errors.consentToContact)}>
+          <FormControlLabel
+            control={
+              <Checkbox
+                size="small"
+                disabled={readingPhoto || formik.isSubmitting}
+                required
+                name="consentToContact"
+                slotProps={{
+                  input: {
+                    'aria-invalid': Boolean(
+                      formik.submitCount > 0 && formik.errors.consentToContact
+                    ),
+                    'aria-describedby':
+                      formik.submitCount > 0 && formik.errors.consentToContact
+                        ? 'inquiry-consent-error'
+                        : undefined,
+                  },
+                }}
+                checked={formik.values.consentToContact}
+                onChange={(_, checked) => formik.setFieldValue('consentToContact', checked)}
+              />
+            }
+            label="I agree that the school may contact me about this admission inquiry."
+          />
+          {formik.submitCount > 0 && formik.errors.consentToContact && (
+            <FormHelperText error id="inquiry-consent-error">
+              {formik.errors.consentToContact}
+            </FormHelperText>
+          )}
+        </ShakingTextField>
         {requestError && (
           <StudentFeedback notificationKey="STU-0682" presentation="persistent" severity="error">
             {requestError}
           </StudentFeedback>
         )}
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} justifyContent="flex-end">
+        <Stack
+          component="footer"
+          aria-label="Inquiry form actions"
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={1}
+          justifyContent="flex-end"
+          sx={{
+            position: 'sticky',
+            bottom: 0,
+            zIndex: 1,
+            bgcolor: 'background.paper',
+            borderTop: 1,
+            borderColor: 'divider',
+            py: 1,
+          }}
+        >
           <Button
             type="button"
             size="small"
             variant="outlined"
             disabled={readingPhoto || formik.isSubmitting}
             onClick={() => submitInquiry(true)}
-            sx={{ minHeight: 44 }}
           >
             Link a sibling
           </Button>
-          <Button
+          <LoadingButton
             type="submit"
+            loading={formik.isSubmitting && !reviewRequested.current}
+            startIcon={<Iconify icon={GlobalIcons.submit} />}
             size="small"
             variant="contained"
             disabled={readingPhoto || formik.isSubmitting}
-            sx={{ minHeight: 44 }}
           >
-            {formik.isSubmitting && !reviewRequested.current ? 'Sending...' : 'Send'}
-          </Button>
+            Submit
+          </LoadingButton>
         </Stack>
       </Stack>
     </Box>

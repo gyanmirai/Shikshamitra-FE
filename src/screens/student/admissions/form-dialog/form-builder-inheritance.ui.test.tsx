@@ -238,6 +238,6 @@ describe('Registration effective canvas integration', () => {
     const { sourceField } = renderInheritedBuilder();
     fireEvent.click(screen.getByRole('button', { name: 'View Source visit date Field' }));
     expect(state.selectField).toHaveBeenCalledWith(sourceField);
-    expect(screen.queryByRole('textbox', { name: 'Field Label' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Field label' })).not.toBeInTheDocument();
   });
 });

@@ -26,6 +26,7 @@ export function DocumentTableActions({
   onAction,
   onRecordPhysicalReceipt,
   disabled = false,
+  uploadRefreshing = false,
   readOnly = false,
   allowWaivers = false,
 }: {
@@ -35,6 +36,7 @@ export function DocumentTableActions({
   onAction?: (action: DocumentAction) => void;
   onRecordPhysicalReceipt?: () => void;
   disabled?: boolean;
+  uploadRefreshing?: boolean;
   readOnly?: boolean;
   allowWaivers?: boolean;
 }) {
@@ -86,6 +88,7 @@ export function DocumentTableActions({
                   ariaLabel: `${uploadLabel} for ${requirement.name}`,
                   icon: GlobalIcons.upload,
                   disabled: disabled || !onAction,
+                  loading: uploadRefreshing,
                   tooltip: disabled ? 'Wait for the current update to finish.' : uploadLabel,
                   onClick: () => {
                     if (!disabled) onAction?.('upload');

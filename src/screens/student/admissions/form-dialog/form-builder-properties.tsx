@@ -7,7 +7,8 @@ import Stack from '@mui/material/Stack';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import Typography from '@mui/material/Typography';
-import { useId, useState, useEffect } from 'react';
+import { useId, useEffect } from 'react';
+import { useTabs } from 'src/hooks/use-tabs';
 import { Scrollbar } from 'src/components/scrollbar';
 import { CustomTabs } from 'src/components/custom-tabs';
 import { FormSectionCard } from 'src/components/form-section-card';
@@ -16,6 +17,7 @@ import { FormFieldCoreFields } from './form-field-core-fields';
 import { isLockedInquiryField } from './inquiry-default-fields';
 import { FormFieldAdvancedFields } from './form-field-advanced-fields';
 import { FormFieldLocationSettings } from './form-field-location-settings';
+import { FormFieldDateSettings } from './form-field-date-settings';
 import { FieldPropertiesHeader } from './components/field-properties-header';
 import { FieldGuidanceSettings } from './components/field-guidance-settings';
 
@@ -31,9 +33,14 @@ type Props = {
 };
 
 const SETTINGS_TABS = [
-  { value: 'basic', label: 'Basic', icon: GlobalIcons.academicFieldSettings },
-  { value: 'rules', label: 'Rules', icon: GlobalIcons.prerequisites },
+  { value: 'basic', label: 'Basic' },
+  { value: 'rules', label: 'Rules' },
 ] as const;
+
+const SETTINGS_TAB_ICONS = {
+  basic: GlobalIcons.academicFieldSettings,
+  rules: GlobalIcons.prerequisites,
+};
 
 export function FormBuilderProperties({
   formik,
@@ -44,7 +51,11 @@ export function FormBuilderProperties({
   onLabelDraftChange,
 }: Props) {
   const settingsId = useId();
-  const [activeTab, setActiveTab] = useState<'basic' | 'rules'>('basic');
+  const {
+    value: activeTab,
+    setValue: setActiveTab,
+    onChange: changeTab,
+  } = useTabs(SETTINGS_TABS[0].value);
   const section = selectedLocation
     ? formik.values.sections[selectedLocation.sectionIndex]
     : undefined;
@@ -68,7 +79,7 @@ export function FormBuilderProperties({
       : 'basic';
   useEffect(() => {
     if (navigationRequest?.target.kind === 'field') setActiveTab(requestedTab);
-  }, [navigationRequest, requestedTab]);
+  }, [navigationRequest, requestedTab, setActiveTab]);
   useEffect(() => {
     if (
       navigationRequest?.target.kind !== 'field' ||
@@ -155,17 +166,27 @@ export function FormBuilderProperties({
           density="compact"
           guardUnsavedChanges={false}
           value={displayedTab}
-          onChange={(_, value: 'basic' | 'rules') => setActiveTab(value)}
-          variant="fullWidth"
+          onChange={changeTab}
+          variant="scrollable"
+          scrollButtons="auto"
           aria-label="Field Settings Categories"
-          sx={{ borderBottom: 1, borderColor: 'divider' }}
+          sx={{
+            borderBottom: 1,
+            borderColor: 'divider',
+            '& .MuiTabs-indicator': { display: 'none' },
+          }}
+          slotProps={{
+            flexContainer: { gap: 1 },
+            tab: { minWidth: 'auto', borderRadius: 1, color: 'text.secondary' },
+            selected: { color: 'text.primary', bgcolor: 'action.selected' },
+          }}
         >
-          {SETTINGS_TABS.map(({ value, label, icon }) => (
+          {SETTINGS_TABS.map(({ value, label }) => (
             <Tab
               key={value}
               value={value}
               label={label}
-              icon={<Iconify icon={icon} width={20} aria-hidden="true" />}
+              icon={<Iconify icon={SETTINGS_TAB_ICONS[value]} width={20} aria-hidden="true" />}
               iconPosition="start"
               id={`${settingsId}-${value}-tab`}
               aria-controls={`${settingsId}-${value}-panel`}
@@ -173,14 +194,24 @@ export function FormBuilderProperties({
           ))}
         </CustomTabs>
       )}
-      <Scrollbar fillContent sx={{ flex: 1, minHeight: 0 }}>
+      <Scrollbar fillContent sx={{ flex: 1, minHeight: 0, bgcolor: 'background.neutral' }}>
+        {!locked &&
+          SETTINGS_TABS.filter(({ value }) => value !== displayedTab).map(({ value }) => (
+            <Box
+              key={value}
+              role="tabpanel"
+              id={`${settingsId}-${value}-panel`}
+              aria-labelledby={`${settingsId}-${value}-tab`}
+              hidden
+            />
+          ))}
         <Stack
           key={field.id}
           role={locked ? undefined : 'tabpanel'}
           id={panelId}
           aria-labelledby={locked ? undefined : `${settingsId}-${displayedTab}-tab`}
-          spacing={1.5}
-          sx={{ p: 1.5, bgcolor: 'background.neutral' }}
+          spacing={2}
+          sx={{ p: 2 }}
         >
           {displayedTab === 'basic' && (
             <>
@@ -189,6 +220,7 @@ export function FormBuilderProperties({
                 labelDraft={labelDraft}
                 onLabelDraftChange={onLabelDraftChange}
               />
+              {locked && <FormFieldDateSettings {...settingsProps} locked />}
               {!locked && (
                 <FormSectionCard
                   title="More Options"
@@ -203,6 +235,7 @@ export function FormBuilderProperties({
           )}
           {displayedTab === 'rules' && (
             <>
+              <FormFieldDateSettings {...settingsProps} />
               <FormFieldLocationSettings {...settingsProps} />
               <FormFieldAdvancedFields {...settingsProps} />
             </>

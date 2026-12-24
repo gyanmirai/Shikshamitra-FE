@@ -7,6 +7,7 @@ import TextField from '@mui/material/TextField';
 import { Iconify } from 'src/components/iconify';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
+import { GlobalIcons } from 'src/utils/icons';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { SectionCard } from 'src/screens/hr/employee/employee-form-fields/InformationFields';
@@ -222,7 +223,7 @@ export function FieldChoiceSettings({ formik, sectionIndex, fieldIndex }: FieldS
                     aria-label={`Delete ${choice.label || `option ${index + 1}`}`}
                     onClick={() => removeChoice(index)}
                   >
-                    <Iconify icon="mdi:delete-outline" />
+                    <Iconify icon={GlobalIcons.delete} />
                   </IconButton>
                 </CustomTooltip>
               </Stack>

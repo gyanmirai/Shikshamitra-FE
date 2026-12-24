@@ -252,7 +252,7 @@ it('opens and closes the application in a drawer without leaving assessments', (
 it('shows the student status card directly below the academic filters', () => {
   mocks.book = true;
   renderPage();
-  const statusFilter = screen.getByRole('group', { name: 'Assessment Status Filter' });
+  const statusFilter = screen.getByRole('tablist', { name: 'Assessment Status Filter' });
   const academicFilters = screen.getByRole('group', { name: 'Assessment academic filters' });
   expect(academicFilters.nextElementSibling).toContainElement(statusFilter);
   expect(academicFilters.nextElementSibling).toContainElement(
@@ -312,8 +312,8 @@ it('counts only missing required attendance and keeps recorded students eligible
   act(() => mocks.select!(rows, true));
 
   const actions = screen.getByRole('group', { name: 'Student assessment actions' });
-  const statuses = screen.getByRole('group', { name: 'Assessment Status Filter' });
-  expect(statuses.parentElement).toContainElement(actions);
+  const statuses = screen.getByRole('tablist', { name: 'Assessment Status Filter' });
+  expect(statuses.closest('.MuiCard-root')).toContainElement(actions);
   expect(within(actions).getByRole('button', { name: 'Attendance (1)' })).toBeEnabled();
   expect(within(actions).getByRole('button', { name: 'Results (2)' })).toBeEnabled();
   expect(
@@ -348,7 +348,9 @@ it('lets Book-only staff assign an existing dated slot individually', () => {
   };
   mocks.workbench.applicants.currentData = { items: [row], totalCount: 1 };
   renderPage();
-  expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  expect(screen.getAllByRole('tablist')).toEqual([
+    screen.getByRole('tablist', { name: 'Assessment Status Filter' }),
+  ]);
   expect(mocks.select).toBeUndefined();
   expect(
     screen.queryByRole('group', { name: 'Student assessment actions' })
@@ -443,7 +445,9 @@ it('opens the student list and scheduled-slot popup from a legacy session link',
     totalCount: 1,
   };
   renderPage();
-  expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  expect(screen.getAllByRole('tablist')).toEqual([
+    screen.getByRole('tablist', { name: 'Assessment Status Filter' }),
+  ]);
   expect(screen.getByText('QA Student')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Open slot' }));
   expect(screen.getByRole('dialog', { name: 'Scheduled Slot' })).toHaveTextContent('slot-1');
@@ -523,7 +527,9 @@ it('excludes already-booked selections from bulk slot assignment', () => {
   };
   mocks.workbench.applicants.currentData = { items: [row], totalCount: 1 };
   renderPage();
-  expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  expect(screen.getAllByRole('tablist')).toEqual([
+    screen.getByRole('tablist', { name: 'Assessment Status Filter' }),
+  ]);
   act(() => mocks.select!([row], true));
   expect(screen.getByRole('button', { name: 'Assign Slot (0)' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Assign Slot (0)' }));

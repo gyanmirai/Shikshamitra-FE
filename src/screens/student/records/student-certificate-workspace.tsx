@@ -163,10 +163,17 @@ function CertificateWorkspace({ academicYearId }: { academicYearId?: string }) {
       ) : selected.isError ? (
         <StudentFeedback
           notificationKey="certificate-student-read-failed"
-          presentation="toast"
+          presentation="persistent"
           severity="error"
-          toastAction={
-            <Button size="small" color="inherit" onClick={() => selected.refetch()}>
+          role="alert"
+          sx={{ px: 1 }}
+          action={
+            <Button
+              size="small"
+              variant="outlined"
+              color="inherit"
+              onClick={() => selected.refetch()}
+            >
               Retry student
             </Button>
           }

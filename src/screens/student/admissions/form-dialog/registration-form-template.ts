@@ -4,6 +4,7 @@ import type {
   CreateUpdateAdmissionForm,
 } from 'src/redux/student/admissions/admission-forms-api';
 
+import { withCatalogueFieldTranslations } from './admission-catalogue-translations';
 import { templateStudentBinding } from './template-student-fields';
 
 type FieldInput = Omit<Partial<AdmissionFormField>, 'fieldType'> & {
@@ -50,7 +51,7 @@ function field(sectionId: string, displayOrder: number, input: FieldInput): Admi
   const { system, bindingKey, fieldType = 0, code: inputCode, label: inputLabel, ...rest } = input;
   const code = inputCode.replace(/[^A-Za-z0-9_-]/g, '_').toUpperCase();
   const linked = system ? undefined : templateStudentBinding(code);
-  return {
+  return withCatalogueFieldTranslations({
     id: crypto.randomUUID(),
     sectionId,
     code,
@@ -64,7 +65,7 @@ function field(sectionId: string, displayOrder: number, input: FieldInput): Admi
     ...rest,
     ...(linked?.fieldType !== undefined ? { fieldType: linked.fieldType } : {}),
     ...(linked?.optionsJson ? { optionsJson: linked.optionsJson } : {}),
-  };
+  });
 }
 
 function section(

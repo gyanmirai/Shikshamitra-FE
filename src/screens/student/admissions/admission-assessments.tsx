@@ -13,7 +13,7 @@ import CustomTooltip from 'src/components/custom-tooltip';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { StudentFeedback } from 'src/components/student-feedback';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
-import { Box, Paper, Stack, Button, Typography } from '@mui/material';
+import { Box, Card, Stack, Button, Typography } from '@mui/material';
 
 import { AdmissionQueryError } from './admission-query-error';
 import { useStartAssessment } from './assessments/use-start-assessment';
@@ -224,15 +224,14 @@ export default function AdmissionAssessmentsScreen() {
           }}
         >
           <AssessmentWorkspaceControls data={workbench} />
-          <Paper
-            variant="outlined"
+          <Card
             sx={{
               display: 'flex',
-              flexWrap: 'wrap',
+              flexWrap: { xs: 'wrap', md: 'nowrap' },
               alignItems: 'center',
-              columnGap: 1,
+              columnGap: 2,
+              boxShadow: 'var(--shadows-4)',
               px: 1,
-              borderRadius: 2,
               flexShrink: 0,
               minWidth: 0,
             }}
@@ -245,7 +244,7 @@ export default function AdmissionAssessmentsScreen() {
                 aria-label="Student assessment actions"
                 sx={{
                   ml: 'auto',
-                  py: 0.5,
+                  py: 1,
                   maxWidth: '100%',
                   gap: 1,
                   flexWrap: 'wrap',
@@ -322,7 +321,7 @@ export default function AdmissionAssessmentsScreen() {
                 )}
               </Stack>
             )}
-          </Paper>
+          </Card>
 
           {listError && hasSafeRows && <AdmissionQueryError onRetry={retryList} />}
           <Box

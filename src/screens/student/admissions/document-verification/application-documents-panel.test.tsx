@@ -202,6 +202,7 @@ describe('applicant document checklist interactions', { timeout: 15000 }, () => 
         await waitFor(() => expect(reads).toBe(2));
         expect(screen.getByRole('row', { name: /Birth certificate/ })).toBe(row);
         expect(within(row).getByRole('button', { name: `${label} for Birth certificate` })).toBeDisabled();
+        expect(within(within(row).getByRole('button', { name: `${label} for Birth certificate` })).getByRole('progressbar')).toBeInTheDocument();
         expect(within(screen.getByRole('button', { name: 'Refresh' })).queryByRole('progressbar')).not.toBeInTheDocument();
         expect(screen.queryByRole('status', { name: 'Refreshing Document Checklist' })).not.toBeInTheDocument();
       } finally {
@@ -209,6 +210,7 @@ describe('applicant document checklist interactions', { timeout: 15000 }, () => 
         finishRefresh();
       }
       await waitFor(() => expect(within(row).getByRole('button', { name: `${label} for Birth certificate` })).toBeEnabled());
+      expect(within(row).queryByRole('progressbar')).not.toBeInTheDocument();
     }
   );
 

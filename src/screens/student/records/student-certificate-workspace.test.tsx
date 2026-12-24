@@ -17,6 +17,9 @@ const state = vi.hoisted(() => ({
   selectionQuery: vi.fn(),
   rosterFetching: false,
   rosterError: false,
+  selectedError: false,
+  refetchRoster: vi.fn(),
+  refetchSelected: vi.fn(),
   rosterEmpty: false,
   optionsLoading: false,
   optionsError: false,
@@ -188,8 +191,11 @@ vi.mock('src/components/customizabaleTable', () => ({
   },
 }));
 vi.mock('src/components/student-feedback', () => ({
-  StudentFeedback: ({ presentation, children }: any) => (
-    <div role={presentation === 'toast' ? 'alert' : 'status'}>{children}</div>
+  StudentFeedback: ({ role, presentation, children, action }: any) => (
+    <div role={role ?? (presentation === 'toast' ? 'alert' : 'status')}>
+      {children}
+      {action}
+    </div>
   ),
 }));
 vi.mock('./components/certificate-history-table', () => ({
@@ -255,8 +261,8 @@ vi.mock('src/redux/student/records/student-records-api', () => ({
               totalCount: 1,
             },
       isFetching: !isLookup && state.rosterFetching,
-      isError: !isLookup && state.rosterError,
-      refetch: vi.fn(),
+      isError: isLookup ? state.selectedError : state.rosterError,
+      refetch: isLookup ? state.refetchSelected : state.refetchRoster,
     };
   },
 }));
@@ -270,6 +276,9 @@ beforeEach(() => {
   state.nextUrl = '';
   state.rosterFetching = false;
   state.rosterError = false;
+  state.selectedError = false;
+  state.refetchRoster.mockClear();
+  state.refetchSelected.mockClear();
   state.rosterEmpty = false;
   state.optionsLoading = false;
   state.optionsError = false;
@@ -290,6 +299,8 @@ it('shows table search, dependent academic filters and icon-only student actions
   expect(state.tableProps.mock.lastCall?.[0].columns[0]).toMatchObject({
     id: 'name',
     rowHeader: true,
+    sticky: true,
+    stickyPosition: 'left',
   });
   expect(
     within(screen.getByRole('region', { name: 'Student roster' })).getByRole('textbox', {
@@ -602,6 +613,8 @@ it('withholds rows during loading, invalid scope and request failure', () => {
   state.rosterError = true;
   view.rerender(<StudentCertificateWorkspace />);
   expect(screen.getByRole('alert')).toHaveTextContent('The student roster could not be loaded.');
+  fireEvent.click(screen.getByRole('button', { name: 'Retry students' }));
+  expect(state.refetchRoster).toHaveBeenCalledOnce();
   expect(state.tableProps.mock.lastCall?.[0]).toMatchObject({
     paginationMode: 'unknown',
     paginationDisabled: true,
@@ -609,4 +622,14 @@ it('withholds rows during loading, invalid scope and request failure', () => {
   });
   expect(screen.queryByText('Ravi Shah')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Generate certificate/ })).not.toBeInTheDocument();
+});
+
+it('keeps selected student history recovery available in the content region', () => {
+  state.params = 'student=ravi&year=year-1';
+  state.selectedError = true;
+  render(<StudentCertificateWorkspace />);
+  expect(screen.getByRole('alert')).toHaveTextContent('The selected student could not be loaded.');
+  fireEvent.click(screen.getByRole('button', { name: 'Retry student' }));
+  expect(state.refetchSelected).toHaveBeenCalledOnce();
+  expect(screen.queryByText('History for ravi')).not.toBeInTheDocument();
 });

@@ -177,6 +177,9 @@ it('shows students directly for the selected division without a class-rule write
   expect(screen.getByRole('combobox', { name: 'Class' })).toHaveTextContent('Class 5');
   expect(screen.getByRole('combobox', { name: 'Division' })).toHaveTextContent('A');
   expect(screen.getByRole('row', { name: /Asha Patel/ })).toBeVisible();
+  expect(screen.getByRole('rowheader', { name: 'Asha Patel' })).toHaveStyle({
+    position: 'sticky',
+  });
   expect(
     within(screen.getByRole('region', { name: 'I-Card selection' })).getByText('Blue')
   ).toBeVisible();
@@ -235,7 +238,7 @@ it('keeps the selected students after saving a template and previews them with t
     })
   );
   expect(submit).toBeDisabled();
-  expect(submit).toHaveClass('MuiButton-loadingPositionStart');
+  expect(submit).toHaveClass('MuiButton-loadingPositionCenter');
   await act(async () => finishSave());
   await waitFor(() => expect(editor).not.toBeInTheDocument());
 

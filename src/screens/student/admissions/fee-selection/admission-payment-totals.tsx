@@ -51,7 +51,7 @@ export function AdmissionPaymentTotals({
   const scheduled = usesDatePreview
     ? preview?.scheduledAmount
     : (summary.scheduledFeeAmount ?? summary.proration?.scheduledAmount ?? summary.totalAmount);
-  const fullYear = usesDatePreview ? preview?.fullYearTotal : summary.fullYearTotal;
+  const fullYear = usesDatePreview && preview ? preview.fullYearTotal : summary.fullYearTotal;
   const reduction = usesDatePreview
     ? preview?.reductionAmount
     : summary.proration?.admissionReduction;

@@ -525,6 +525,7 @@ it('shows and exports class with division under the existing class sort field', 
     'rollNumber',
     'houseName',
   ]);
+  expect(columns[0]).toMatchObject({ sticky: true, stickyPosition: 'left' });
   const classColumn = columns.find((column) => column.id === 'standardName');
   expect(classColumn).toMatchObject({ label: 'Class / Division', isSort: true });
   expect(classColumn?.exportValue?.('6', { divisionName: 'A' })).toBe('6 / A');

@@ -535,6 +535,12 @@ describe('AdmissionFeeSelectionPanel', () => {
         structureId: candidate.structureId,
         optionalHeadIds: [],
         concurrencyStamp: 'stamp-1',
+        assignmentDraft: expect.objectContaining({
+          joiningDate: '2026-07-01',
+          servicePeriods: [schoolPeriod],
+          variableFeeHeads: [expect.objectContaining({ amount: 750, isMonthlyRate: true })],
+          prorationPolicyVersionId: 'standard-v1',
+        }),
       })
     );
     view.rerender(tree());

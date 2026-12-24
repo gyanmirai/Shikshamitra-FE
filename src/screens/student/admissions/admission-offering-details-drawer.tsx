@@ -86,7 +86,7 @@ export function AdmissionOfferingDetailsDrawer({
     >
       <Stack
         direction="row"
-        alignItems="flex-start"
+        alignItems="center"
         spacing={2}
         sx={{ px: { xs: 2, sm: 3 }, py: 2, flexShrink: 0 }}
       >
@@ -110,11 +110,6 @@ export function AdmissionOfferingDetailsDrawer({
               title="View the offering's academic scope, admission dates, linked forms, and configuration readiness."
             />
           </Stack>
-          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-            Admission Offering
-            {offering && ` · ${offering.admissionCycleName}`}
-            {offering?.name && offering.name !== offering.code ? ` · ${offering.code}` : ''}
-          </Typography>
         </Box>
         <IconButton
           aria-label="Close Admission Offering Details"
@@ -165,32 +160,32 @@ export function AdmissionOfferingDetailsDrawer({
               descriptionTooltip="The class, academic hierarchy, and admission route configured for this offering."
             >
               <Grid container spacing={2.5}>
-                <Grid size={{ xs: 12, sm: 6 }}>
+                <Grid size={{ xs: 12, sm: 4 }}>
                   <DetailItem label="Class" value={offering.standardName} />
                 </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
+                <Grid size={{ xs: 12, sm: 4 }}>
                   <DetailItem
                     label="Admission track"
                     value={admissionTrackLabels[offering.track]}
                   />
                 </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
+                <Grid size={{ xs: 12, sm: 4 }}>
                   <DetailItem label="Board" value={offering.boardName} />
                 </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
+                <Grid size={{ xs: 12, sm: 4 }}>
                   <DetailItem label="Medium" value={offering.mediumName} />
                 </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
+                <Grid size={{ xs: 12, sm: 4 }}>
                   <DetailItem label="School level" value={offering.stageName} />
                 </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
+                <Grid size={{ xs: 12, sm: 4 }}>
                   <DetailItem
                     label="Entry mode"
                     value={admissionEntryModeLabels[offering.entryMode]}
                   />
                 </Grid>
                 {offering.campusName && (
-                  <Grid size={{ xs: 12 }}>
+                  <Grid size={{ xs: 12, sm: 4 }}>
                     <DetailItem label="Campus" value={offering.campusName} />
                   </Grid>
                 )}
@@ -204,19 +199,19 @@ export function AdmissionOfferingDetailsDrawer({
               descriptionTooltip="The effective opening and closing dates, and the number of applications for this offering."
             >
               <Grid container spacing={2.5}>
-                <Grid size={{ xs: 12, sm: 6 }}>
+                <Grid size={{ xs: 12, sm: 4 }}>
                   <DetailItem
                     label="Opens"
                     value={formatDateOnly(offering.effectiveOpenDate, ADMISSION_DATE_FORMAT)}
                   />
                 </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
+                <Grid size={{ xs: 12, sm: 4 }}>
                   <DetailItem
                     label="Closes"
                     value={formatDateOnly(offering.effectiveCloseDate, ADMISSION_DATE_FORMAT)}
                   />
                 </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
+                <Grid size={{ xs: 12, sm: 4 }}>
                   <DetailItem label="Applications" value={offering.applicationCount} />
                 </Grid>
               </Grid>
@@ -229,7 +224,7 @@ export function AdmissionOfferingDetailsDrawer({
               descriptionTooltip="The workflow and published form versions linked to the configured admission route."
             >
               <Grid container spacing={2.5}>
-                <Grid size={{ xs: 12 }}>
+                <Grid size={{ xs: 12, sm: 4 }}>
                   <DetailItem
                     label="Workflow"
                     value={
@@ -240,7 +235,7 @@ export function AdmissionOfferingDetailsDrawer({
                   />
                 </Grid>
                 {offering.entryMode === 0 && (
-                  <Grid size={{ xs: 12, sm: 6 }}>
+                  <Grid size={{ xs: 12, sm: 4 }}>
                     <DetailItem
                       label="Inquiry form"
                       value={
@@ -251,7 +246,7 @@ export function AdmissionOfferingDetailsDrawer({
                     />
                   </Grid>
                 )}
-                <Grid size={{ xs: 12, sm: 6 }}>
+                <Grid size={{ xs: 12, sm: 4 }}>
                   <DetailItem
                     label="Application form"
                     value={

@@ -399,9 +399,17 @@ const LeaveAndAbsentScreen = ({
 
   return (
     <Box sx={{ height: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
-      <Card sx={{ boxShadow: 'var(--shadows-4)', px: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+      <Card sx={{ boxShadow: 'var(--shadows-4)', px: 1, flexShrink: 0 }}>
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 2,
+            flexWrap: { xs: 'wrap', md: 'nowrap' },
+          }}
+        >
           <Tabs
+            variant="scrollable"
             value={selectedStatus}
             onChange={(_, value) => {
               const nextFilters = tableFilters.filter((filter) => filter.column !== 'status');
@@ -412,7 +420,12 @@ const LeaveAndAbsentScreen = ({
               });
             }}
             aria-label="Leave request status"
-            sx={{ '& .MuiTabs-flexContainer': { gap: 2 }, flexGrow: 1 }}
+            sx={{
+              '& .MuiTabs-flexContainer': { gap: 2 },
+              flex: { xs: '1 1 100%', md: '1 1 0%' },
+              minWidth: 0,
+              px: 1,
+            }}
           >
             {[
               {

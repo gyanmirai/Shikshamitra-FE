@@ -3,6 +3,7 @@ import type { FormikProps } from 'formik';
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
 import TextField from '@mui/material/TextField';
+import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
 
 import type { TenantFormValues } from '../services/tenant-form';
@@ -16,7 +17,7 @@ type Field = {
 };
 const groups: { title: string; icon: string; help: string; fields: Field[] }[] = [
   {
-    title: 'Institute details',
+    title: 'Institute Details',
     icon: 'mdi:school-outline',
     help: 'Enter the school’s login code and official contact details.',
     fields: [
@@ -41,7 +42,7 @@ const groups: { title: string; icon: string; help: string; fields: Field[] }[] =
     ],
   },
   {
-    title: 'Initial school administrator',
+    title: 'Initial School Administrator',
     icon: 'mdi:account-key-outline',
     help: 'Creates the school’s first administrator. Share the initial password securely.',
     fields: [
@@ -64,7 +65,7 @@ export default function TenantFields({
   return (
     <Box inert={disabled} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       {groups
-        .filter((group) => creating || group.title !== 'Initial school administrator')
+        .filter((group) => creating || group.title !== 'Initial School Administrator')
         .map((group) => (
           <FormSectionCard
             key={group.title}
@@ -72,34 +73,40 @@ export default function TenantFields({
             icon={group.icon}
             descriptionTooltip={group.help}
           >
-            <Grid container spacing={1.5}>
+            <Grid container spacing={2}>
               {group.fields.map((field) => (
                 <Grid key={field.name} size={{ xs: 12, sm: 6 }}>
-                  <TextField
-                    fullWidth
-                    size="small"
-                    required={!field.optional}
-                    label={field.label}
-                    name={field.name}
-                    id={`tenant-field-${field.name}`}
-                    autoFocus={field.name === (creating ? 'name' : 'instituteName')}
-                    type={field.type || 'text'}
-                    autoComplete={field.type === 'password' ? 'new-password' : 'off'}
-                    value={formik.values[field.name]}
-                    onChange={formik.handleChange}
-                    onBlur={formik.handleBlur}
-                    disabled={disabled || (!creating && field.name === 'name')}
-                    error={Boolean(formik.touched[field.name] && formik.errors[field.name])}
-                    helperText={
-                      (formik.touched[field.name] && formik.errors[field.name]) ||
-                      (field.name === 'name'
-                        ? 'Used to select the school at login. It cannot be changed later.'
-                        : field.name === 'adminPassword'
-                          ? passwordHelp
-                          : undefined)
-                    }
-                    slotProps={{ htmlInput: { maxLength: field.max } }}
-                  />
+                  <ShakingTextField
+                    error={Boolean(
+                      !field.optional && formik.touched[field.name] && formik.errors[field.name]
+                    )}
+                  >
+                    <TextField
+                      fullWidth
+                      size="small"
+                      required={!field.optional}
+                      label={field.label}
+                      name={field.name}
+                      id={`tenant-field-${field.name}`}
+                      autoFocus={field.name === (creating ? 'name' : 'instituteName')}
+                      type={field.type || 'text'}
+                      autoComplete={field.type === 'password' ? 'new-password' : 'off'}
+                      value={formik.values[field.name]}
+                      onChange={formik.handleChange}
+                      onBlur={formik.handleBlur}
+                      disabled={disabled || (!creating && field.name === 'name')}
+                      error={Boolean(formik.touched[field.name] && formik.errors[field.name])}
+                      helperText={
+                        (formik.touched[field.name] && formik.errors[field.name]) ||
+                        (field.name === 'name'
+                          ? 'Used to select the school at login. It cannot be changed later.'
+                          : field.name === 'adminPassword'
+                            ? passwordHelp
+                            : undefined)
+                      }
+                      slotProps={{ htmlInput: { maxLength: field.max } }}
+                    />
+                  </ShakingTextField>
                 </Grid>
               ))}
             </Grid>

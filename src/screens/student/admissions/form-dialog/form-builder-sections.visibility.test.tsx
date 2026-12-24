@@ -49,7 +49,7 @@ it('keeps settings above the builder dialog and its select menus above the setti
   );
   await user.click(screen.getByRole('button', { name: 'Edit Student name Field' }));
   await user.click(screen.getByRole('tab', { name: 'Rules' }));
-  await user.click(screen.getByRole('combobox', { name: /Show Field When/ }));
+  await user.click(screen.getByRole('combobox', { name: /Show field when/ }));
   const option = screen.getByRole('option', { name: 'Date of birth' });
   const menu = option.closest('.MuiMenu-root')!;
   const drawer = document.querySelector('.MuiDrawer-root')!;
@@ -59,17 +59,17 @@ it('keeps settings above the builder dialog and its select menus above the setti
   );
   expect(drawer.compareDocumentPosition(menu)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   await user.click(option);
-  expect(screen.getByRole('combobox', { name: /Show Field When/ })).toHaveTextContent(
+  expect(screen.getByRole('combobox', { name: /Show field when/ })).toHaveTextContent(
     'Date of birth'
   );
   await user.click(screen.getByRole('combobox', { name: 'Condition' }));
   await user.click(screen.getByRole('option', { name: 'is not empty' }));
-  expect(screen.queryByRole('textbox', { name: 'Answer to Match' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: 'Answer to match' })).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Clear Condition' }));
   await user.click(screen.getByRole('tab', { name: 'Basic' }));
-  await user.click(screen.getByRole('combobox', { name: 'Field Type' }));
+  await user.click(screen.getByRole('combobox', { name: 'Field type' }));
   await user.click(screen.getByRole('option', { name: 'Textarea' }));
-  expect(screen.getByRole('combobox', { name: 'Field Type' })).toHaveTextContent('Textarea');
+  expect(screen.getByRole('combobox', { name: 'Field type' })).toHaveTextContent('Textarea');
   const done = screen.getByRole('button', { name: 'Done' });
   expect(done.querySelector('[data-icon="hugeicons:tick-01"]')).toBeVisible();
   await user.click(done);
@@ -96,20 +96,43 @@ it('rejects a blank locked field label and retains the last valid copy if the ed
   );
 
   fireEvent.click(screen.getByRole('button', { name: 'Edit First name Field' }));
-  const label = await screen.findByRole('textbox', { name: 'Field Label' });
+  const label = await screen.findByRole('textbox', { name: 'Field label' });
   fireEvent.change(label, { target: { value: '   ' } });
   expect(label).toHaveAccessibleDescription('Field label is required');
   expect(screen.getByRole('button', { name: 'Done' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Close Field Settings' }));
+  expect(screen.getByRole('dialog', { name: 'Discard Unsaved Changes?' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+  expect(label).toHaveValue('   ');
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
   await waitFor(() =>
-    expect(screen.queryByRole('textbox', { name: 'Field Label' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Field label' })).not.toBeInTheDocument()
   );
-  expect(screen.getByRole('button', { name: 'Edit First name Field' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Edit First name Field' })).toBeVisible();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Edit First name Field' }));
-  const reopenedLabel = await screen.findByRole('textbox', { name: 'Field Label' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit First name Field' }));
+  const reopenedLabel = await screen.findByRole('textbox', { name: 'Field label' });
   expect(reopenedLabel).toHaveValue('First name');
-  fireEvent.change(reopenedLabel, { target: { value: 'Given name' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(
+    screen.queryByRole('dialog', { name: 'Discard Unsaved Changes?' })
+  ).not.toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.queryByRole('textbox', { name: 'Field label' })).not.toBeInTheDocument()
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Edit First name Field' }));
+  const changedLabel = await screen.findByRole('textbox', { name: 'Field label' });
+  fireEvent.change(changedLabel, { target: { value: 'Discarded name' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Edit First name Field' })).toBeVisible()
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Edit First name Field' }));
+  const finalLabel = await screen.findByRole('textbox', { name: 'Field label' });
+  expect(finalLabel).toHaveValue('First name');
+  fireEvent.change(finalLabel, { target: { value: 'Given name' } });
   fireEvent.click(screen.getByRole('button', { name: 'Done' }));
   expect(await screen.findByRole('button', { name: 'Edit Given name Field' })).toBeVisible();
 }, 45000);

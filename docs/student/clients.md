@@ -233,14 +233,14 @@ Class and Division form choices use Institute Setup records through `admission-f
 
 ## Admission Cycle client
 
-Admission Periods keeps separate Start date, End date, Offerings and Applications columns.
+Admission Periods uses the dedicated `/cycles/periods` listing and keeps separate Start date, End date, Offerings and Applications columns. Numbering preview uses the current academic year from the application header.
 All data-column header filters use the existing shared table; Actions remains unfilterable.
 `admission-cycle-column-filters.ts` serializes text/date/count criteria into the cycle list's
-`columnFilters` parameter and restores readable chips. Lifecycle/Window headers share the
-existing scalar state with the top selectors. `use-admission-cycle-filters.ts` persists column
+`columnFilters` parameter and restores readable chips. The Status header shares the
+existing scalar state with the Lifecycle selector. `use-admission-cycle-filters.ts` persists column
 criteria in the URL's `filters` parameter; changes reset paging, while paging preserves criteria.
 The page-level Clear filters removes search, domain selectors and column criteria together;
-clearing the table's search/criteria preserves the selected academic year. The server applies
+clearing the table's search/criteria clears its active criteria. The server applies
 criteria across the authorized result set before counting and paging; no loaded-page filtering
 or common-component change is introduced. See the [backend contract](../../../Shikshamitra-BE/docs/modules/student/api.md#admission-cycle-endpoints).
 

@@ -35,6 +35,11 @@ vi.mock('src/redux/student/admissions/admission-forms-api', () => ({
         displayName: 'Emergency contact number',
         fieldType: 4,
       },
+      {
+        key: 'Applicant.ProfilePhoto',
+        displayName: 'Student profile photo',
+        fieldType: 0,
+      },
     ],
   }),
 }));
@@ -80,6 +85,20 @@ function expectTechnicalEditorsHidden() {
 }
 
 describe('Admission Form Builder custom field settings', () => {
+  it('displays Photo Upload for the linked student profile photo', () => {
+    renderSettings(0, undefined, {
+      bindingType: 0,
+      bindingKey: 'Applicant.ProfilePhoto',
+      label: 'Student profile photo',
+      validationJson: '{"format":"photo"}',
+    });
+
+    const fieldType = screen.getByRole('combobox', { name: 'Field type' });
+    expect(fieldType).toHaveTextContent('Photo Upload');
+    expect(fieldType).toHaveAttribute('aria-disabled', 'true');
+    expect(currentField().fieldType).toBe(0);
+  });
+
   it('uses icon-led cards and explains the locked type of a linked Student field', () => {
     renderSettings(4, undefined, {
       bindingType: 0,
@@ -91,27 +110,27 @@ describe('Admission Form Builder custom field settings', () => {
     const more = screen.getByRole('heading', { name: 'More Options' }).closest('section');
     expect(basic?.querySelector('[data-icon="mdi:tune-variant"]')).toBeVisible();
     expect(more?.querySelector('[data-icon="mdi:clipboard-text-outline"]')).toBeVisible();
-    const fieldType = screen.getByRole('combobox', { name: 'Field Type' });
+    const fieldType = screen.getByRole('combobox', { name: 'Field type' });
     expect(fieldType).toHaveAttribute('aria-disabled', 'true');
     expect(fieldType).toHaveAccessibleDescription(
       'Linked to Emergency contact number. Add a custom field for a different type.'
     );
   });
 
-  it('uses the filled system indicator and switches settings without a leave prompt', async () => {
+  it('uses compact shared tabs and switches settings without a leave prompt', async () => {
     const user = userEvent.setup();
     renderSettings(0);
     const tabList = screen.getByRole('tablist', { name: 'Field Settings Categories' });
-    expect(
-      tabList.closest('.MuiTabs-root')?.querySelector('.MuiTabs-indicator > span')
-    ).toBeVisible();
+    expect(tabList.closest('.MuiTabs-root')?.querySelector('.MuiTabs-indicator')).not.toBeVisible();
     const basic = screen.getByRole('tab', { name: 'Basic', selected: true });
     const rules = screen.getByRole('tab', { name: 'Rules', selected: false });
+    expect(document.getElementById(rules.getAttribute('aria-controls')!)).not.toBeVisible();
     basic.focus();
     await user.keyboard('{ArrowRight}{Enter}');
     expect(rules).toHaveFocus();
     expect(rules).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tabpanel', { name: 'Rules' })).toBeVisible();
+    expect(document.getElementById(basic.getAttribute('aria-controls')!)).not.toBeVisible();
   });
 
   it('shows Always visible by default and restores it without retaining a condition', async () => {
@@ -124,15 +143,15 @@ describe('Admission Form Builder custom field settings', () => {
       .getByRole('heading', { name: 'Visibility Conditions' })
       .closest('section');
     expect(visibility?.querySelector('[data-icon="carbon:view-filled"]')).toBeVisible();
-    const selector = screen.getByRole('combobox', { name: /Show Field When/ });
-    expect(selector).toHaveTextContent('Always Visible');
+    const selector = screen.getByRole('combobox', { name: /Show field when/ });
+    expect(selector).toHaveTextContent('Always visible');
     expect(currentField()).toEqual(before);
     await user.click(selector);
     await user.click(screen.getByRole('option', { name: 'Date of birth' }));
     expect(JSON.parse(currentField().visibilityRuleJson).field).toBe('DATE_OF_BIRTH');
     await user.click(selector);
-    await user.click(screen.getByRole('option', { name: 'Always Visible' }));
-    expect(selector).toHaveTextContent('Always Visible');
+    await user.click(screen.getByRole('option', { name: 'Always visible' }));
+    expect(selector).toHaveTextContent('Always visible');
     expect(currentField()).toEqual(before);
     expect(screen.queryByRole('combobox', { name: 'Condition' })).not.toBeInTheDocument();
   });
@@ -141,11 +160,11 @@ describe('Admission Form Builder custom field settings', () => {
     const user = userEvent.setup();
     renderSettings(0);
     await user.click(screen.getByRole('tab', { name: 'Rules' }));
-    const selector = screen.getByRole('combobox', { name: /Show Field When/ });
-    expect(selector).toHaveTextContent('Always Visible');
+    const selector = screen.getByRole('combobox', { name: /Show field when/ });
+    expect(selector).toHaveTextContent('Always visible');
     await user.click(selector);
     expect(screen.getAllByRole('option')).toHaveLength(1);
-    expect(screen.getByRole('option', { name: 'Always Visible' })).toBeVisible();
+    expect(screen.getByRole('option', { name: 'Always visible' })).toBeVisible();
   });
 
   it.each(CREATABLE_FIELD_TYPES)(
@@ -160,10 +179,10 @@ describe('Admission Form Builder custom field settings', () => {
       expect(screen.getByRole('tabpanel', { name: 'Basic' })).toBeVisible();
       expectTechnicalEditorsHidden();
 
-      const fieldLabel = screen.getByRole('textbox', { name: 'Field Label' });
+      const fieldLabel = screen.getByRole('textbox', { name: 'Field label' });
       fireEvent.change(fieldLabel, { target: { value: 'School question' } });
       expect(currentField().label).toBe('School question');
-      fireEvent.change(screen.getByRole('textbox', { name: 'Help Text' }), {
+      fireEvent.change(screen.getByRole('textbox', { name: 'Help text' }), {
         target: { value: 'Ask the school office if unsure.' },
       });
       expect(currentField().helpText).toBe('Ask the school office if unsure.');
@@ -172,17 +191,17 @@ describe('Admission Form Builder custom field settings', () => {
         target: { value: 'Enter answer' },
       });
       expect(currentField().placeholder).toBe('Enter answer');
-      fireEvent.change(screen.getByRole('textbox', { name: 'Default Value' }), {
+      fireEvent.change(screen.getByRole('textbox', { name: 'Default value' }), {
         target: { value: 'School default' },
       });
       expect(currentField().defaultValue).toBe('School default');
 
       if (fieldType === 12) {
-        expect(screen.queryByRole('switch', { name: /Required Field/ })).not.toBeInTheDocument();
+        expect(screen.queryByRole('switch', { name: /Required field/ })).not.toBeInTheDocument();
       } else {
-        await user.click(screen.getByRole('switch', { name: /Read-Only/ }));
+        await user.click(screen.getByRole('switch', { name: /Read-only/ }));
         expect(currentField().readOnly).toBe(true);
-        await user.click(screen.getByRole('switch', { name: /Required Field/ }));
+        await user.click(screen.getByRole('switch', { name: /Required field/ }));
         expect(currentField().required).toBe(true);
       }
 
@@ -193,7 +212,7 @@ describe('Admission Form Builder custom field settings', () => {
       await user.click(screen.getByRole('tab', { name: 'Rules' }));
       expect(screen.getByText('Visibility Conditions')).toBeVisible();
       expect(screen.getByRole('tabpanel', { name: 'Rules' })).toBeVisible();
-      expect(screen.getByRole('combobox', { name: 'Show Field When' })).toBeVisible();
+      expect(screen.getByRole('combobox', { name: 'Show field when' })).toBeVisible();
       expectTechnicalEditorsHidden();
       expect(currentField().label).toBe('School question');
       expect(currentField().placeholder).toBe('Enter answer');
@@ -207,7 +226,7 @@ describe('Admission Form Builder custom field settings', () => {
       const user = userEvent.setup();
       renderSettings(preset.fieldType, preset);
 
-      expect(screen.getByRole('textbox', { name: 'Field Label' })).toHaveValue(preset.label);
+      expect(screen.getByRole('textbox', { name: 'Field label' })).toHaveValue(preset.label);
       expect(JSON.parse(currentField().validationJson)).toEqual(preset.validation);
       await user.click(screen.getByRole('tab', { name: 'Rules' }));
       expectTechnicalEditorsHidden();
@@ -217,7 +236,7 @@ describe('Admission Form Builder custom field settings', () => {
           .getByRole('heading', { name: 'Location Dependency' })
           .closest('section');
         expect(location?.querySelector('[data-icon="lineicons:route-1"]')).toBeVisible();
-        expect(screen.getByRole('combobox', { name: 'Country Field' })).toBeVisible();
+        expect(screen.getByRole('combobox', { name: 'Country field' })).toBeVisible();
       }
     }
   );
@@ -234,15 +253,15 @@ describe('Admission Form Builder custom field settings', () => {
     };
     const country = { ...newField('section-1', 1, 0), code: 'COUNTRY', label: 'Country' };
     renderSettings(0, undefined, stored, [country]);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Field Label' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Field label' }), {
       target: { value: 'Identity number' },
     });
-    await user.click(screen.getByRole('switch', { name: /Required Field/ }));
+    await user.click(screen.getByRole('switch', { name: /Required field/ }));
     await user.click(screen.getByRole('tab', { name: 'Rules' }));
     expectTechnicalEditorsHidden();
-    await user.click(screen.getByRole('combobox', { name: 'Show Field When' }));
+    await user.click(screen.getByRole('combobox', { name: 'Show field when' }));
     await user.click(screen.getByRole('option', { name: 'Country' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Answer to Match' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Answer to match' }), {
       target: { value: 'India' },
     });
     expect(JSON.parse(currentField().visibilityRuleJson)).toEqual({
@@ -262,17 +281,17 @@ describe('Admission Form Builder custom field settings', () => {
       visibilityRuleJson: '{"field":"REMOVED_FIELD","operator":"Equals","value":"Yes"}',
     });
     await user.click(screen.getByRole('tab', { name: 'Rules' }));
-    expect(screen.getByRole('combobox', { name: 'Show Field When' })).toHaveTextContent(
+    expect(screen.getByRole('combobox', { name: 'Show field when' })).toHaveTextContent(
       'REMOVED_FIELD (Field Not Found)'
     );
-    expect(screen.getByRole('textbox', { name: 'Answer to Match' })).toHaveValue('Yes');
+    expect(screen.getByRole('textbox', { name: 'Answer to match' })).toHaveValue('Yes');
     await user.click(screen.getByRole('combobox', { name: 'Condition' }));
     await user.click(screen.getByRole('option', { name: 'is not empty' }));
     expect(JSON.parse(currentField().visibilityRuleJson)).toMatchObject({
       field: 'REMOVED_FIELD',
       operator: 'IsNotEmpty',
     });
-    expect(screen.queryByRole('textbox', { name: 'Answer to Match' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Answer to match' })).not.toBeInTheDocument();
   });
 
   it('preserves unsupported visibility rules until the user explicitly replaces them', async () => {
@@ -283,10 +302,10 @@ describe('Admission Form Builder custom field settings', () => {
     await user.click(screen.getByRole('tab', { name: 'Rules' }));
     expect(screen.getByText('It has not been changed.', { exact: false })).toBeVisible();
     expect(currentField().visibilityRuleJson).toBe(savedRule);
-    expect(screen.getByRole('textbox', { name: 'Compatibility Rule' })).toHaveValue(savedRule);
+    expect(screen.getByRole('textbox', { name: 'Compatibility rule' })).toHaveValue(savedRule);
     expectTechnicalEditorsHidden();
     await user.click(screen.getByRole('tab', { name: 'Basic' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Field Label' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Field label' }), {
       target: { value: 'Travel details' },
     });
     await user.click(screen.getByRole('tab', { name: 'Rules' }));
@@ -298,7 +317,7 @@ describe('Admission Form Builder custom field settings', () => {
       value: '',
     });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Answer to Match' })).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Answer to match' })).toBeVisible();
   });
 
   it('changes the custom answer type without modifying hidden stored field metadata', async () => {
@@ -311,7 +330,7 @@ describe('Admission Form Builder custom field settings', () => {
       requiredRuleJson: '{"field":"COUNTRY","operator":"IsNotEmpty"}',
     };
     renderSettings(0, undefined, stored);
-    await user.click(screen.getByRole('combobox', { name: 'Field Type' }));
+    await user.click(screen.getByRole('combobox', { name: 'Field type' }));
     await user.click(screen.getByRole('option', { name: 'Textarea' }));
     expect(currentField()).toMatchObject({ ...stored, fieldType: 1 });
     expectTechnicalEditorsHidden();
@@ -337,7 +356,7 @@ describe('Admission Form Builder custom field settings', () => {
       [country]
     );
     await user.click(screen.getByRole('tab', { name: 'Rules' }));
-    await user.click(screen.getByRole('combobox', { name: 'Country Field' }));
+    await user.click(screen.getByRole('combobox', { name: 'Country field' }));
     await user.click(screen.getByRole('option', { name: 'Current country' }));
     expect(JSON.parse(currentField().validationJson)).toEqual({
       format: 'state',

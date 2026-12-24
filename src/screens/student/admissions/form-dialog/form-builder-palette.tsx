@@ -29,6 +29,8 @@ type Props = {
     preset?: AdmissionFieldPreset
   ) => void;
   onAddGroupSection?: (name: string, fields: AdmissionFormSystemFieldMetadata[]) => void;
+  canRemoveGroupSection?: (fields: AdmissionFormSystemFieldMetadata[]) => boolean;
+  onRemoveGroupSection?: (name: string, fields: AdmissionFormSystemFieldMetadata[]) => void;
 };
 
 export function FormBuilderPalette({
@@ -41,6 +43,8 @@ export function FormBuilderPalette({
   error,
   onAddField,
   onAddGroupSection,
+  canRemoveGroupSection,
+  onRemoveGroupSection,
 }: Props) {
   const availableSystemFields = systemFields.filter(
     (field) => purpose === 0 || !field.key.toLowerCase().startsWith('inquiry.')
@@ -88,6 +92,8 @@ export function FormBuilderPalette({
               error={error}
               onAdd={(field) => onAddField(field.fieldType, field.key)}
               onAddSection={onAddGroupSection}
+              canRemoveSection={canRemoveGroupSection}
+              onRemoveSection={onRemoveGroupSection}
               onAddClassSelector={() => onAddField(6, undefined, CLASS_SELECTOR_PRESET)}
             />
           ) : (

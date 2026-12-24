@@ -5,7 +5,7 @@ import type {
   ApplicationDocumentVerification,
 } from 'src/redux/student/admissions/admission-document-types';
 
-import { useId, useState } from 'react';
+import { useId, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
@@ -68,6 +68,7 @@ export function ApplicationDocumentsPanel({
   const reminderId = useId();
   const [parentMutationBusy, setParentMutationBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [uploadedCode, setUploadedCode] = useState<string | null>(null);
   const grants = useSelector((state: RootState) => state.auth.permissions);
   const canViewApplication = hasGrantedPermission(grants, 'Students.Admissions.Applications.View');
   const canManageParentRegistration =
@@ -83,6 +84,9 @@ export function ApplicationDocumentsPanel({
     readOnly?: boolean;
   } | null>(null);
   const summary = query.currentData;
+  useEffect(() => {
+    if (!query.isFetching) setUploadedCode(null);
+  }, [query.isFetching, uploadedCode]);
   const initialLoading = !summary && (query.isLoading || query.isFetching);
   const refreshInHeader = headerActions !== undefined;
   const showLocalRefresh = !refreshInHeader && permissions.view;
@@ -261,6 +265,8 @@ export function ApplicationDocumentsPanel({
               showStageGuidance={false}
               summary={summary}
               permissions={permissions}
+              isRefreshing={query.isFetching}
+              refreshingUploadCode={query.isFetching ? uploadedCode : null}
               disabled={disabled || query.isFetching || advancing || parentMutationBusy}
               readOnly={readOnly}
               onAction={(action, requirement) => setSelected({ action, requirement, summary })}
@@ -342,6 +348,10 @@ export function ApplicationDocumentsPanel({
                 ).includes(selected.action)
               }
               onClose={() => setSelected(null)}
+              onSuccess={() => {
+                if (selected.action === 'upload') setUploadedCode(selected.requirement.code);
+                setSelected(null);
+              }}
             />
           ))}
       </Stack>

@@ -24,7 +24,7 @@ import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
-import { Box, Button, TextField, Typography, DialogActions } from '@mui/material';
+import { Box, Paper, Button, TextField, Typography, DialogActions } from '@mui/material';
 import {
   downloadRecordPdf,
   useVoidRecordDocumentMutation,
@@ -175,6 +175,9 @@ export default function CertificateHistoryTable({ studentId }: { studentId: stri
     {
       id: 'certificateType',
       label: 'Certificate',
+      rowHeader: true,
+      minWidth: 150,
+      isFilter: true,
       filterType: 'enum',
       enumOptions: [
         { value: 'Bonafide', label: 'Bonafide' },
@@ -182,18 +185,37 @@ export default function CertificateHistoryTable({ studentId }: { studentId: stri
         { value: 'FirstTrial', label: 'First Trial' },
         { value: 'Leaving', label: 'Leaving' },
       ],
-      render: (value) => (value === 'FirstTrial' ? 'First Trial' : value),
+      render: (value) => (
+        <Typography variant="subtitle2">
+          {value === 'FirstTrial' ? 'First Trial' : value}
+        </Typography>
+      ),
     },
-    { id: 'certificateNumber', label: 'Certificate number', filterType: 'string' },
+    {
+      id: 'certificateNumber',
+      label: 'Certificate number',
+      minWidth: 220,
+      isFilter: true,
+      filterType: 'string',
+    },
     {
       id: 'issueDate',
       label: 'Issued',
+      minWidth: 140,
+      isFilter: true,
       filterType: 'date',
       render: (value) => fDate(value, formatStr.split.date),
     },
     {
       id: 'status',
       label: 'Status',
+      align: 'left',
+      minWidth: 140,
+      width: 140,
+      isFilter: true,
+      sticky: true,
+      stickyPosition: 'right',
+      stickyOnMobile: false,
       filterType: 'enum',
       enumOptions: [
         { value: 'Generated', label: 'Generated' },
@@ -209,13 +231,17 @@ export default function CertificateHistoryTable({ studentId }: { studentId: stri
     {
       id: 'actions',
       label: 'Actions',
+      align: 'left',
       minWidth: 160,
+      width: 160,
       cellSx: { px: 1 },
       headerSx: { px: 1 },
       isFilter: false,
       isSort: false,
       excludeFromExport: true,
       sticky: true,
+      stickyPosition: 'right',
+      stickyOnMobile: false,
       render: (_, row) => {
         const certificate = row as CertificateHistory;
         const supported = certificate.supportedActions ?? [];
@@ -284,36 +310,48 @@ export default function CertificateHistoryTable({ studentId }: { studentId: stri
   const rows = (canView && !query.isError ? (query.currentData ?? []) : []).filter(
     (item) => type === 'all' || item.certificateType === type
   );
+  const changeType = (value: string) =>
+    router.replace(
+      recordsQueryUrl(pathname, params.toString(), {
+        type: value === 'all' ? undefined : value,
+        student: studentId,
+      }),
+      { scroll: false }
+    );
+
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, gap: 1 }}>
-      <Box sx={{ px: 1, flexShrink: 0, maxWidth: 280 }}>
-        <CustomSelect
-          size="small"
-          label="Certificate type"
-          value={type}
-          options={[
-            { id: 'all', name: 'All types' },
-            ...['Bonafide', 'Character', 'FirstTrial', 'Leaving'].map((id) => ({
-              id,
-              name: id === 'FirstTrial' ? 'First Trial' : id,
-            })),
-          ]}
-          valueKey="id"
-          labelKey="name"
-          onChange={(value) =>
-            router.replace(
-              recordsQueryUrl(pathname, params.toString(), {
-                type: value === 'all' ? undefined : String(value),
-                student: studentId,
-              }),
-              { scroll: false }
-            )
-          }
-          formControlProps={{ fullWidth: true }}
-        />
-      </Box>
+    <Box
+      sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0, gap: 1 }}
+    >
+      <Paper variant="outlined" sx={{ p: 1, borderRadius: 2, flexShrink: 0 }}>
+        <Box sx={{ width: 1, maxWidth: 280 }}>
+          <CustomSelect
+            size="small"
+            label="Certificate type"
+            value={type}
+            options={[
+              { id: 'all', name: 'All types' },
+              ...['Bonafide', 'Character', 'FirstTrial', 'Leaving'].map((id) => ({
+                id,
+                name: id === 'FirstTrial' ? 'First Trial' : id,
+              })),
+            ]}
+            valueKey="id"
+            labelKey="name"
+            onChange={(value) => changeType(String(value))}
+            formControlProps={{ fullWidth: true }}
+          />
+        </Box>
+      </Paper>
       <Box
-        sx={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          minWidth: 0,
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
       >
         <CustomizableTable
           tableId="student-certificate-history"
@@ -324,7 +362,18 @@ export default function CertificateHistoryTable({ studentId }: { studentId: stri
           isPagination
           isLoading={query.isFetching && !query.currentData}
           isRefreshing={query.isFetching && !!query.currentData}
-          noDataText="No certificates match this view."
+          noDataText={
+            type === 'all'
+              ? 'No certificates have been issued for this student.'
+              : 'No certificates match the selected type.'
+          }
+          emptyAction={
+            type !== 'all' && (
+              <Button size="small" variant="outlined" onClick={() => changeType('all')}>
+                Clear certificate type
+              </Button>
+            )
+          }
           errorContent={
             query.isError ? (
               <StudentFeedback
@@ -341,7 +390,7 @@ export default function CertificateHistoryTable({ studentId }: { studentId: stri
               </StudentFeedback>
             ) : undefined
           }
-          wrapperProps={{ sx: { flex: 1, minHeight: 0 } }}
+          wrapperProps={{ sx: { height: 1, minHeight: 0 } }}
           tableContainerProps={{ sx: { height: 1 } }}
         />
       </Box>

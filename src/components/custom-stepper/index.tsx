@@ -333,6 +333,21 @@ const CustomStepper: React.FC<CustomStepperProps> = ({
                     )
                   }
                   placement="right"
+                  slotProps={{
+                    popper: {
+                      modifiers: [
+                        {
+                          name: 'flip',
+                          options: {
+                            padding: 8,
+                            altAxis: false,
+                            fallbackPlacements: ['left', 'top', 'bottom'],
+                          },
+                        },
+                        { name: 'preventOverflow', options: { padding: 8 } },
+                      ],
+                    },
+                  }}
                   arrow
                   describeChild
                   TransitionProps={{ timeout: 150 }}
