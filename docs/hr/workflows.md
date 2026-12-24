@@ -3,7 +3,7 @@ module: hr
 domain: workflows
 content_type: Reference
 status: canonical
-updated_on: 2026-12-23
+updated_on: 2026-12-24
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -277,6 +277,10 @@ This wizard does not change staff creation, finalization, activation, or payroll
 
 ## Employee onboarding behavior
 
+Onboarding staff need school-wide scope as well as the permission for each action.
+If access is denied, the list and detail pages explain the scope requirement.
+Applicants continue to use their invitation link.
+
 Cancel, Close and Escape offer to keep or discard unsaved invitation details.
 Discarding or creating an invite clears the candidate and work assignment for the next invitation.
 The dialog blocks edits and repeated submissions while creating the link and preserves the draft if creation fails.
@@ -368,6 +372,13 @@ Dashboard refreshes retain the current staff member’s loaded data and offer re
 
 ## Attendance and payroll interaction behavior
 
+Bulk actions skip the signed-in staff member.
+An authorized school administrator can edit their own mark individually with an audit reason.
+Other operators should ask an authorized colleague or request a correction.
+File and device imports by an operator cannot change that operator's attendance.
+Correcting a late arrival can change penalties later that month.
+If a dependent day is locked, the entire correction fails.
+
 Mark Attendance groups the date, staff group, department and Apply/Clear controls in one responsive toolbar.
 Apply commits the draft group/department values and resets paging; changing the date also returns to the first page.
 Clear filters removes group, department, table search, column criteria and sorting together while keeping the selected date.
@@ -413,6 +424,9 @@ If the settlement changes after preview, finalization stops and the operator mus
 On mobile, policy identity and status columns scroll with the table while row actions remain pinned, avoiding overlapping frozen columns.
 
 ### Run Payroll preview feedback
+
+If an assigned in-platform ESIC policy has no effective version, review other staff while the affected employee's setup is corrected.
+Generate a fresh preview after the change.
 
 Review and unreview require the existing RunPayroll Add action, independently of the Lock grant.
 Review, adjustment, lock and preview completions belong to the month/year and mounted session that submitted them.
@@ -788,6 +802,10 @@ Saving, archiving, assigning, and changing defaults still use impact previews, c
 Attendance templates use Staff Code and Staff Name; imports accept Employee aliases, including mixed aliases for different fields, and reject duplicate aliases for one field.
 
 ## Payslip completion requirements
+
+When a connection fails before mail handoff, wait for the scheduled retry.
+If delivery is uncertain, verify the outcome with the mail administrator before requesting another send.
+A payslip with an active handoff cannot be changed until the attempt is resolved.
 
 Version 2 correction displays the frozen school-local time on dates with accepted punch evidence.
 Use Restore original punch on an eligible side to restore that side from the first issued document and leave the other side available for an independent edit.
