@@ -4,7 +4,8 @@ import { render, screen, cleanup } from '@testing-library/react';
 import { matchesTableRowFilters } from 'src/components/customizabaleTable/hooks/table-row-filter';
 
 import EvaluationFeedbackCell from './evaluationFeedbackCell';
-import { getEvaluationSummary } from './evaluationWorkspaceUi';
+import { FeedbackStatusChip, filterEvaluationRows, getEvaluationSummary } from './evaluationWorkspaceUi';
+import EvaluationRowActions from './evaluationRowActions';
 import { getEvaluationSubmissionColumns } from './evaluationSubmissionColumns';
 
 const options = { assignment: true, canAdd: true, onView: vi.fn(), onEdit: vi.fn() };
@@ -19,6 +20,22 @@ const row = {
 };
 
 describe('Evaluation submission controls', () => {
+  it.each([false, true])('shows a late joiner without pending counts or actions (assignment: %s)', (assignment) => {
+    const late = { ...row, studentId: 'late-student', isLateJoiner: true,
+      eligibilityReason: 'Joined after this task was assigned' };
+    const taskColumns = getEvaluationSubmissionColumns({ ...options, assignment });
+    expect(getEvaluationSummary([row, late]).totalStudents).toBe(1);
+    expect(getEvaluationSummary([row, late]).notSubmitted).toBe(1);
+    expect(filterEvaluationRows([row, late], 'notSubmitted')).toEqual([row]);
+    expect(filterEvaluationRows([row, late], 'all')).toEqual([row, late]);
+    expect(matchesTableRowFilters(late, [{ column: 'evaluationStatus', type: 'equals', value: 'Not Applicable', valueType: 'enum' }], taskColumns)).toBe(true);
+    render(<><FeedbackStatusChip row={late} /><EvaluationRowActions {...options} row={late} onNotify={vi.fn()} taskSubmissionType={2} /></>);
+    expect(screen.getByText('Not Applicable')).toBeVisible();
+    expect(screen.getByText(late.eligibilityReason)).toBeVisible();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    cleanup();
+  });
+
   it('keeps the average unavailable until at least one actual mark is recorded', () => {
     expect(getEvaluationSummary([{ marks: null }, { marks: '' }, {}]).averageMarks).toBeNull();
     expect(getEvaluationSummary([{}]).totalMarks).toBeNull();

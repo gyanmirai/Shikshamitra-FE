@@ -17,7 +17,7 @@ export function useLearningTaskReminder(
 
   function selectRecipient(row: IData) {
     const studentId = notificationRecordId(String(row.studentId ?? ''));
-    if (!key || !studentId) return;
+    if (row.isLateJoiner || !key || !studentId) return;
     setTarget({ key, studentId, studentName: String(row.studentName || 'Selected student') });
   }
 
