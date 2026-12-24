@@ -295,6 +295,38 @@ describe('payroll correction controls', () => {
     expect(screen.getByRole('button', { name: 'Reissue payslip' })).toBeDisabled();
   });
 
+  it('lets the school approver reissue without preparation permissions', async () => {
+    const approval = { required: true, approverName: 'Asha', canComplete: true, blockedCode: null };
+    const reviewed = { ...draft, status: 'REVIEWED' as const, candidate, approval };
+    state.records = [reviewed];
+    state.apply.mockReturnValue({ unwrap: () => Promise.resolve({ ...reviewed, status: 'APPLIED' }) });
+    renderThemed(<PayslipCorrectionDialog {...props} canEdit={false} canReview={false} />);
+    expect(screen.getByRole('button', { name: 'Recalculate' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel correction' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Reissue payslip' }));
+    await waitFor(() =>
+      expect(state.apply).toHaveBeenCalledExactlyOnceWith({ id: draft.id, concurrencyStamp: 'first' })
+    );
+  });
+
+  it.each([
+    ['HR:Payroll:030053', 'Asha must complete this correction.'],
+    ['HR:Payroll:030054', 'You prepared part of this correction. Ask another person to recalculate and review it.'],
+    [
+      'HR:Payroll:030057',
+      'You started this correction, so you cannot approve it. Cancel it and ask another person to start a new one.',
+    ],
+    ['HR:Payroll:030052', 'Payroll approval is paused. Resume it before completing this correction.'],
+    ['HR:Payroll:030047', 'Recalculate and review this correction again before it can be approved.'],
+  ])('blocks reissue and explains approval state %s', (blockedCode, message) => {
+    const approval = { required: true, approverName: 'Asha', canComplete: false, blockedCode };
+    state.records = [{ ...draft, status: 'REVIEWED', candidate, approval }];
+    renderDialog();
+    expect(screen.getByRole('button', { name: 'Reissue payslip' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Recalculate' })).toBeEnabled();
+    expect(screen.getByText(message)).toHaveAttribute('role', 'status');
+  });
+
   it('adopts a server-side cancellation when the form has no unsaved changes', async () => {
     state.records = [draft];
     const view = renderDialog();

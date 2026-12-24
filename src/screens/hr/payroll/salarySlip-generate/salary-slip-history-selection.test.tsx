@@ -9,7 +9,7 @@ vi.mock('./payslip-availability-notice', () => ({
 }));
 const summaryRead = vi.hoisted(() => vi.fn());
 
-const state = vi.hoisted(() => ({ failed: false, refreshing: false, documentFailed: false, pdfReady: false, hasDocument: true }));
+const state = vi.hoisted(() => ({ denied: [] as string[], failed: false, refreshing: false, documentFailed: false, pdfReady: false, hasDocument: true }));
 vi.mock('next/dynamic', async () => {
   const { useEffect } = await import('react');
   return { default: () => function PdfReadyProbe({ url, onReady }: { url: string; onReady: (url: string) => void }) {
@@ -27,7 +27,9 @@ vi.mock('../../employee/employee-account-email-action', async () => {
 });
 vi.mock('@mui/icons-material', () => ({ ExpandMore: () => null }));
 vi.mock('react-redux', () => ({ useSelector: () => ({}) }));
-vi.mock('src/utils/permissions', () => ({ hasGrantedPermission: () => true }));
+vi.mock('src/utils/permissions', () => ({
+  hasGrantedPermission: (_: unknown, name: string) => !state.denied.some((suffix) => name.endsWith(suffix)),
+}));
 vi.mock('src/components/toast', () => ({ shikshaMitraToast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('src/components/custom-breadcrumbs', () => ({ CustomBreadcrumbs: () => null }));
 vi.mock('src/components/confirm-dialog', () => ({ ConfirmDialog: () => null }));
@@ -73,7 +75,7 @@ vi.mock('src/redux/hr/payslip-api', () => ({
 }));
 
 describe('delivery history belongs to the selected employee', () => {
-  beforeEach(() => { state.failed = false; state.refreshing = false; state.documentFailed = false; state.pdfReady = false; state.hasDocument = true; });
+  beforeEach(() => { state.denied = []; state.failed = false; state.refreshing = false; state.documentFailed = false; state.pdfReady = false; state.hasDocument = true; });
   afterEach(cleanup);
 
 
@@ -87,6 +89,17 @@ describe('delivery history belongs to the selected employee', () => {
     ]);
     expect(actions.queryByRole('textbox', { name: 'Staff member' })).toBeNull();
     await waitFor(() => expect(actions.getByRole('button', { name: 'Print' })).toBeEnabled());
+  });
+
+  it('gives an approver without preparation permissions only the correction action', () => {
+    state.pdfReady = true;
+    state.denied = ['GenerateSalarySlip.Add', 'RunPayroll.Add', 'Adjustments'];
+    render(<PaySlipGenerationScreen />);
+    fireEvent.click(screen.getByRole('button', { name: 'Select employee A' }));
+    expect(screen.queryByRole('button', { name: 'Record payment' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Correct payroll' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Review correction' }));
+    expect(screen.getByRole('button', { name: 'Finish correction' })).toBeVisible();
   });
 
   it('keeps expected pre-lock periods out of the issued-only summary endpoint', () => {
