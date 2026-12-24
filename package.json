@@ -30,6 +30,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:ci": "vitest run --coverage",
+    "test:hr": "node --require ./src/test/patch-vite-windows-net-use.cjs ./node_modules/vitest/vitest.mjs run src/screens/hr/ src/redux/hr/ src/redux/runPayroll/ src/redux/ProfessionalTax/ src/redux/attendanceTracking/ src/screens/public/employee-application/ \"src/app/(auth-route)/hr/\" src/constants/hr- src/utils/hr-audit-format.test.ts src/utils/payroll-currency.test.ts src/utils/salary-preview-error.test.ts src/enums/employee-group.test.ts --pool=threads --testTimeout=30000",
     "test:dashboard": "node --require ./src/test/patch-vite-windows-net-use.cjs ./node_modules/vitest/vitest.mjs run dashboard --pool=threads",
     "lint:dashboard": "eslint \"src/screens/mainDashboard/**/*.{ts,tsx}\" \"src/redux/**/*dashboard*.ts\" \"e2e/dashboard/**/*.ts\" --quiet",
     "test:e2e": "playwright test",

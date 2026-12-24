@@ -27,10 +27,14 @@ Use the backend [HR test guide](https://github.com/gyanmirai/Shikshamitra-BE/blo
 ```sh
 npm run docs:hr:check
 npm run ts
-node --require ./src/test/patch-vite-windows-net-use.cjs ./node_modules/vitest/vitest.mjs run src/screens/hr/ src/redux/hr/ src/redux/runPayroll/ 'src/app/(auth-route)/hr/' src/constants/hr- src/utils/hr-audit-format.test.ts --pool=threads
+npm run test:hr
 npm run build
 git diff --check
 ```
+
+Pushes to `main` run `test:hr` in four shards.
+Staging deployment is a manual run on `main` and waits for every shard, the Security Regression suite, the full TypeScript check and the build.
+Run `node --test scripts/deployment/frontend-workflow.test.mjs` after changing the deployment workflow.
 
 ## Local HR regression plan
 
