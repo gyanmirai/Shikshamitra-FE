@@ -27,7 +27,7 @@ export default function EvaluationFeedbackCell({
   if (isRowEvaluationDisabled(row, taskSubmissionType)) {
     return (
       <Typography variant="body2" color="text.secondary">
-        No submission
+        {row.isLateJoiner ? 'Not applicable' : 'No submission'}
       </Typography>
     );
   }
