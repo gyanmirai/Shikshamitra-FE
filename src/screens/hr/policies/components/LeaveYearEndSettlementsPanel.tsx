@@ -163,6 +163,7 @@ export function LeaveYearEndSettlementsPanel({
   const canFinalize =
     canPost &&
     run?.status.toLowerCase() === 'draft' &&
+    !run.awaitingYearEnd &&
     !blocked &&
     !refreshing &&
     !detail.isError &&
@@ -325,6 +326,12 @@ export function LeaveYearEndSettlementsPanel({
           ) : (
             <>
               <SettlementSummary run={run} />
+              {run.awaitingYearEnd && (
+                <Typography variant="body2" color="text.secondary">
+                  You can review this preview now. Reopen it after the academic year ends in the
+                  school’s time zone to finalize the settlement.
+                </Typography>
+              )}
               {(run.finalizedAt || run.previewedAt) && (
                 <Typography variant="caption" color="text.secondary">
                   {run.finalizedAt ? 'Finalized ' : 'Previewed '}
@@ -442,8 +449,8 @@ export function LeaveYearEndSettlementsPanel({
               Payroll adjustment {formatPayrollCurrency(confirmedRun?.totalEncashmentAmount ?? 0)}.
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Finalization is all-or-nothing. If the settlement changes, review a fresh preview
-              before posting.
+              Finalization is all-or-nothing. It locks paid leave for all staff in this settlement
+              for the academic year. Review a fresh preview if the settlement changes.
             </Typography>
           </Stack>
         }

@@ -95,6 +95,7 @@ export type LeaveYearEndSettlementItem = {
 export type LeaveYearEndSettlementRun = {
   id: string;
   academicYearId: string;
+  awaitingYearEnd?: boolean | null;
   targetAcademicYearId?: string | null;
   status: string;
   previewedAt?: string | null;
