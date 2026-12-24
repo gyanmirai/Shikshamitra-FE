@@ -13,22 +13,25 @@ type Workflow = {
 const workflow = (name: string) => load(source(`.github/workflows/${name}.yml`)) as Workflow;
 
 describe('permission security wiring', () => {
-  it('keeps deployment main-only and security regression executable as a reusable workflow', () => {
+  it('keeps deployment manual and main-only with security regression as a separate reusable workflow', () => {
     const deploy = workflow('deploy');
     const security = workflow('security-regression');
     expect(deploy.on).toEqual({ push: { branches: ['main'] }, workflow_dispatch: null });
-    expect(deploy.jobs.typecheck).toBeDefined();
-    expect(deploy.jobs.build).toBeDefined();
-    expect(deploy.jobs.deploy.needs?.toSorted()).toEqual(['build', 'typecheck']);
+    // Checks run locally, so deployment waits only for the build.
+    expect(Object.keys(deploy.jobs).toSorted()).toEqual(['build', 'deploy']);
+    expect(deploy.jobs.deploy.needs).toEqual(['build']);
     expect(security.on).toEqual({ workflow_call: null });
-    // Deployment coupling was explicitly reverted; retain the reusable suite's execution contract.
     const securityRun = security.jobs['frontend-security'].steps?.find(
       (step) => step.name === 'Run Security Regression'
     )?.run;
     expect(securityRun).toContain('npx vitest run');
     expect(securityRun).toContain('src/screens/security/role');
     expect(securityRun).toContain('src/utils/permissions.test.ts');
-    [...Object.values(deploy.jobs), ...Object.values(security.jobs)].forEach((job) => {
+    const { deploy: staging, build } = deploy.jobs;
+    expect(staging.if).toBe(
+      "github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'"
+    );
+    [build, ...Object.values(security.jobs)].forEach((job) => {
       expect(job.if).toBe("github.ref == 'refs/heads/main'");
     });
   });
