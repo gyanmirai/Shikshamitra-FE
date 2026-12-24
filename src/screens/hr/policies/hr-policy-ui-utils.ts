@@ -98,6 +98,7 @@ export function getAttendanceOvertimeValidationError({
 }) {
   if (!overtimeEnabled) return '';
   if (!overtimeRate?.trim()) return 'Overtime rate is required when overtime is enabled.';
+  if (overtimeRate !== '2.0x' && overtimeRate !== '1.5x') return 'Choose a supported overtime multiplier.';
   if (minOvertimeMinutes == null || minOvertimeMinutes.trim() === '') {
     return 'Minimum overtime minutes are required when overtime is enabled.';
   }

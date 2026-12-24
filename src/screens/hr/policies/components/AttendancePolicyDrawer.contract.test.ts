@@ -52,9 +52,8 @@ describe('AttendancePolicyDrawer contracts', () => {
     );
   });
 
-  it('uses existing overtime values for calculation method choices', () => {
+  it('allows only supported multipliers for calculation method choices', () => {
     expect(ATTENDANCE_OVERTIME_CALCULATION_OPTIONS.map((option) => option.value)).toEqual([
-      'flat',
       '1.5x',
       '2.0x',
     ]);

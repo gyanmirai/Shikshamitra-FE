@@ -1,21 +1,19 @@
-import * as Yup from 'yup';
 import dayjs from 'dayjs';
+import * as Yup from 'yup';
 import {
   EmployeeStatusType,
   EmployeeStatusTypeArray,
   EmployeeStatusTypeInformation,
 } from 'src/enums/employee-status-type';
 
-export const getEmployeeStatusOptions = (currentStatus: EmployeeStatusType) => {
-  const isTerminal =
-    currentStatus === EmployeeStatusType.Left || currentStatus === EmployeeStatusType.Retired;
+export const isTerminalEmployeeStatus = (status: EmployeeStatusType) =>
+  status === EmployeeStatusType.Left || status === EmployeeStatusType.Retired;
 
-  return EmployeeStatusTypeArray.map((item, index) => ({
+export const getEmployeeStatusOptions = (currentStatus: EmployeeStatusType) => EmployeeStatusTypeArray.map((item, index) => ({
     label: EmployeeStatusType[index],
     value: index,
     description: EmployeeStatusTypeInformation[item as keyof typeof EmployeeStatusTypeInformation],
-  })).filter((option) => !(isTerminal && option.value === EmployeeStatusType.Active));
-};
+  })).filter((option) => !isTerminalEmployeeStatus(currentStatus) || option.value === currentStatus);
 
 export const isNonActiveEmployeeStatus = (status?: EmployeeStatusType | number | null) =>
   status === EmployeeStatusType.Inactive ||

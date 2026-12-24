@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Iconify } from 'src/components/iconify';
+import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
 import { useGetPayrollAdjustmentEarningOptionsQuery } from 'src/redux/runPayroll/runPayrollApi';
@@ -54,6 +56,15 @@ export function PayrollAdjustmentsCard({
     startEditingAdjustment,
     cancelEditingAdjustment,
   } = adjustments;
+  const [removal, setRemoval] = useState<PayrollAdjustment | null>(null);
+  const pending = activeRowCanAdjust && removal
+    ? activeRow.payrollAdjustments.find(
+        (item) => item.id === removal.id && item.name === removal.name &&
+          item.amount === removal.amount && item.isEarning === removal.isEarning &&
+          item.reason === removal.reason && !isSystemGeneratedPayrollAdjustment(item)
+      )
+    : undefined;
+  if (removal && !pending) setRemoval(null);
   const earningOptions = useGetPayrollAdjustmentEarningOptionsQuery(undefined, {
     skip: !activeRowCanAdjust || adjustmentDraft.isEarning !== 'true',
   });
@@ -143,7 +154,7 @@ export function PayrollAdjustmentsCard({
                               size="small"
                               aria-label="Remove adjustment"
                               disabled={isSystemGenerated || deleteAdjustmentLoading}
-                              onClick={() => removePayrollAdjustment(adjustment.id)}
+                              onClick={() => setRemoval(adjustment)}
                             >
                               <Iconify icon="solar:trash-bin-trash-linear" width={16} />
                             </IconButton>
@@ -295,6 +306,34 @@ export function PayrollAdjustmentsCard({
           </Grid>
         )}
       </Stack>
+      {pending && (
+        <ConfirmDialog
+          open
+          title="Remove adjustment?"
+          icon="warning"
+          onClose={() => setRemoval(null)}
+          content={
+            <Typography variant="body2">
+              Remove <strong>{pending.name}</strong> ({formatPayrollCurrency(pending.amount)}{' '}
+              {pending.isEarning ? 'earning' : 'deduction'}) from this month’s payroll?
+            </Typography>
+          }
+          action={
+            <Button
+              size="small"
+              variant="contained"
+              color="error"
+              disabled={deleteAdjustmentLoading || updateAdjustmentLoading || createAdjustmentLoading}
+              onClick={() => {
+                setRemoval(null);
+                removePayrollAdjustment(pending.id);
+              }}
+            >
+              Remove
+            </Button>
+          }
+        />
+      )}
     </Card>
   );
 }

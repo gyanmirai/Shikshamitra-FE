@@ -90,6 +90,13 @@ export const PAYROLL_ISSUE_LABELS: Record<
     severity: 'WARNING',
     color: 'warning',
   },
+  PAYROLL_DAY_COVERAGE_REQUIRED: {
+    label: 'Mark each scheduled day as present or absent.',
+    guidance:
+      'Approved leave covers only the approved portion. Check employment dates and the remaining attendance, then recalculate payroll.',
+    severity: 'CRITICAL',
+    color: 'error',
+  },
   PROFESSIONAL_TAX_RULE_REQUIRED: {
     label: 'No professional tax rule matches the staff member’s state and earned gross salary.',
     guidance: 'Check the salary state and effective tax range, then recalculate payroll.',

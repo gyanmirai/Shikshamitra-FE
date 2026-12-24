@@ -24,7 +24,7 @@ const validValues = (): FinalizeFormState => ({
   mobileNo: '9876543210',
   secondaryMobileNo: '8876543210',
   panNo: 'ABCDE1234F',
-  adharNo: '123456789012',
+  adharNo: '234567890123',
   doj: '2026-07-26',
   isTeaching: false,
   department: 'Administration',
@@ -49,6 +49,11 @@ const validValues = (): FinalizeFormState => ({
 });
 
 describe('staff application finalization validation', () => {
+  it.each(['023456789012', '123456789012'])('rejects an invalid Aadhaar prefix for %s', async (adharNo) => {
+    const errors = await validateFinalizeEmployeeValues({ ...validValues(), adharNo });
+    expect(errors.adharNo).toContain('cannot start with 0 or 1');
+  });
+
   it('reports missing values separately from invalid formats', async () => {
     const values = { ...validValues(), firstName: '   ', mobileNo: '', email: '' };
     expect(await validateFinalizeEmployeeValues(values)).toMatchObject({

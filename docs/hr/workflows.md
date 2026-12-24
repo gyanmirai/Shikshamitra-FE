@@ -84,7 +84,17 @@ Lookups support retries and ignore responses from a previous session.
 Large work-calendar catalogs support remote search while a linked calendar outside the first page is fetched by ID for the current year.
 Review the assignment impact before confirming an override.
 
+Left and Retired are final statuses and immediately disable sign-in for the linked account.
+Check the effective date and remarks before saving.
+The directory and service book omit Change Status for completed exits.
 The employee status dialog shows advisory Library clearance when Left or Retired is selected. It uses the current employee's deactivation check and distinguishes a school-wide total from a limited or restricted view. HR saves the status through its existing workflow. Library records actual returns.
+
+Run Payroll shows the TDS limitation before finalization because the calculation excludes income tax withholding.
+Mark every scheduled day present or absent before review and lock, accounting for any portion covered by approved leave.
+Attendance policies use a 2x overtime multiplier by default and display an eligibility warning for 1.5x.
+Onboarding and staff edits check for a 12-digit Aadhaar number starting with 2 through 9.
+Removing a manual adjustment requires confirmation of its name, amount and type on the current preview.
+PF codes accept uppercase letters, hyphens and underscores, including `STD-PF`.
 
 Professional Tax retains entered two-decimal amounts, displays failed save feedback inline, and closes only after a successful create/update. Fields and dismissal remain locked while saving; standalone dismissal/reload protects dirty drafts. The same editor reports dirty, busy, and save state to the HR setup wizard and uses the wizard's existing footer. Payroll day-calculation labels render as complete selectable cards using theme colors. Synthetic coverage: `tests/browser/payroll-policy-drawer.config.ts` and `professional-tax.test.tsx`.
 
@@ -212,6 +222,10 @@ If a request's detail read fails, its dialog stays open and offers Retry for tem
 Unavailable requests show the access or availability message in place of the detail fields.
 The staff-profile leave tab retains its existing employee-specific history.
 
+Leave Center opens Approvals with pending requests across the selected academic year.
+Month narrows the rows and export to a single month.
+Locked payroll prevents leave approval and cancellation for affected dates.
+
 Apply Leave reads the selected paid-type rule from the current staff/date policy preview for minimum notice, including zero-day and one-day rules. Keep candidate dates selectable: one date's notice requirement must not become a global calendar minimum that hides another date with a different effective policy. Validate the selected date only against its own resolved preview, refresh notice errors when that preview changes, and retain the no-past-date picker rule. Loading or failed previews remain submission prerequisites. Requested days and balance warnings are advisory estimates: the server validates the request-date policy and staff work calendar, including weekends and holidays. A local estimate must not block submission; server notice and balance errors stay attached to the draft.
 
 ## HR setup wizard
@@ -277,7 +291,10 @@ Its profile photo is optional; a selected photo retains the 3MB form limit and i
 Saving a basic profile omits `policyOverride`; it uses backend effective-policy inheritance rather than creating an employee-specific assignment.
 Missing policy setup does not block profile entry. Payroll/activation readiness and explicit assignment remain separate authorized workflows.
 Creation failures keep entered details and allow retry on the same step.
-The Role field uses the employee-specific assignable-role lookup, so Staff Add/Edit does not require access to security role administration.
+The Role field uses the employee-specific assignable-role lookup, filtered by the server using the caller’s grants.
+Changing an existing staff role requires Staff Edit and `AbpIdentity.Users.Update`.
+Operators cannot change their own role and must retain an existing role that is outside the assignable list.
+The personal profile uses `?tab=` to preserve the selected section when reopening a link.
 Existing staff edits retain their independent save flow.
 Finalize onboarding refreshes its Security role choices each time the finalization page opens. If a role is missing, review its Employee audience, **Available for employee onboarding** setting and Employee Group Availability in Security; custom and legacy roles are not automatically approved.
 Use **Refresh roles** after a Security change in another tab. A failed read shows **Retry roles**, preserves entered staff details and blocks progression with stale role data. Access failures require an administrator to review existing Security role access; onboarding does not grant that access.

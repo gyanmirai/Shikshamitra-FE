@@ -123,6 +123,9 @@ function PayrollWorkbench() {
           }}
           sx={{ width: { xs: '100%', sm: 220, md: 260 }, minWidth: { sm: 220 } }}
         />
+        <Typography variant="body2" color="text.secondary">
+          Check income tax deductions separately. Payroll does not calculate TDS.
+        </Typography>
         <Stack
           direction="row"
           spacing={1}

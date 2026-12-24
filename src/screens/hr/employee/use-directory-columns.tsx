@@ -17,6 +17,7 @@ import { Box, Button, Avatar, MenuList, MenuItem } from '@mui/material';
 import { RoleColorIndicator } from 'src/components/role-color/RoleColorIndicator';
 import { EmployeeStatusType, EmployeeStatusTypeColor } from 'src/enums/employee-status-type';
 
+import { isTerminalEmployeeStatus } from './change-status-utils';
 import { salaryEditorHref } from '../payroll/structure/salary-editor-navigation';
 import { withStaffDirectoryCapabilities } from './staff-directory-column-capabilities';
 
@@ -54,7 +55,7 @@ export function useDirectoryColumns({
             Salary Structure
           </MenuItem>
         )}
-        {canOpenEdit && (
+        {canOpenEdit && !isTerminalEmployeeStatus(row.status) && (
           <MenuItem
             onClick={() => {
               pop.onClose();
@@ -291,7 +292,7 @@ export function useDirectoryColumns({
                 placement="right-top"
                 showViewIcon
                 showEditIcon={canOpenEdit}
-                showThreeDots={canOpenEdit || canOpenSalary}
+                showThreeDots={canOpenSalary || (canOpenEdit && !isTerminalEmployeeStatus(row.status))}
                 handleViewClick={() => {
                   onView(row?.id);
                 }}

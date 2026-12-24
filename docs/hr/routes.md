@@ -101,8 +101,9 @@ These routes require source verification before product claims:
 | ------------------------- | ------------------------------------------------------------------ |
 | `/hr/attendance-notification` | Redirects to the guarded Attendance Management tab at `/hr/hr-notification?tab=attendanceLeave`. School-wide viewers can page through attendance and leave delivery history and retry failed reads. |
 | `/hr/payroll/setting/tds` | Inactive setup destination with no staff lookup or writes. The register link requires both payslip and report View. |
-| `/hr/training`            | Legacy or unconfirmed ownership                                    |
-| `/hr/performance`         | Prefer professional-management routes unless menu proves otherwise |
+| `/hr/training`            | Redirect to School CPD                                             |
+| `/hr/performance`         | Redirect to Performance Management                                 |
+| `/hr/events-holidays/request` | Redirect to Calendar View |
 
 ## Permission rule
 

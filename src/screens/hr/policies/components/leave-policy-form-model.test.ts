@@ -1,6 +1,7 @@
 import { it, expect, describe } from 'vitest';
 
 import {
+  toDateInput,
   toRulePayload,
   buildRuleValue,
   validatePolicy,
@@ -21,6 +22,12 @@ function validPolicy(): LeavePolicyFormValues {
 }
 
 describe('Leave policy form rules', () => {
+  it('keeps the school calendar date when editing a policy from an offset-aware server', () => {
+    expect(toDateInput('2026-04-01T00:00:00+05:30')).toBe('2026-04-01');
+    expect(toDateInput('2027-03-31T23:59:59-05:00')).toBe('2027-03-31');
+    expect(toDateInput('invalid')).toBe('');
+  });
+
   it('keeps a zero paid allowance distinct from unlimited unpaid leave', () => {
     const policy = validPolicy();
     policy.paid.leaveCount = '0';

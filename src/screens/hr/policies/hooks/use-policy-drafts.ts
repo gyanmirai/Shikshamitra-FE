@@ -9,6 +9,7 @@ import type {
 
 import { useMemo, useState, useCallback } from 'react';
 import {
+  DEFAULT_OVERTIME_RATE,
   isPayrollPolicyUnchanged,
   isAttendancePolicyUnchanged,
   isWorkCalendarPolicyUnchanged,
@@ -126,7 +127,7 @@ export function usePolicyDrafts({
       earlyExitEnabled: formToSave.earlyExitEnabled,
       earlyExitGraceTime: Number(formToSave.earlyExitGraceTime || 0),
       overtimeEnabled: formToSave.overtimeEnabled,
-      overtimeRate: formToSave.overtimeEnabled ? formToSave.overtimeRate || 'flat' : null,
+      overtimeRate: formToSave.overtimeEnabled ? formToSave.overtimeRate || DEFAULT_OVERTIME_RATE : null,
       minOvertimeMinutes: numberOrNull(formToSave.minOvertimeMinutes),
       holidayWorkBehavior: formToSave.holidayWorkBehavior,
       payrollPreviewEnabled: formToSave.payrollPreviewEnabled,

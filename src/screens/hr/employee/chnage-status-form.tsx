@@ -37,6 +37,7 @@ import { normalizeHrFailure } from '../recovery/hr-failure';
 import { StaffLibraryClearanceNotice } from './StaffLibraryClearanceNotice';
 import {
   getEmployeeStatusOptions,
+  isTerminalEmployeeStatus,
   activationBlockerMessage,
   isNonActiveEmployeeStatus,
   createChangeStatusValidationSchema,
@@ -72,6 +73,7 @@ const ChangeStatusForm = ({
   onStatusUpdated?: () => void;
 }) => {
   const options = getEmployeeStatusOptions(status);
+  const exited = isTerminalEmployeeStatus(status);
   const defaultEffectiveDate =
     lastWorkingDay &&
     dayjs(lastWorkingDay).isValid() &&
@@ -207,7 +209,7 @@ const ChangeStatusForm = ({
     !hasDeactivationCheckError &&
     deactivationCheck?.canDeactivate === false;
   const disableStatusUpdate =
-    hasActiveReports || isCheckingManagerReports || hasDeactivationCheckError || activationBlocked;
+    exited || hasActiveReports || isCheckingManagerReports || hasDeactivationCheckError || activationBlocked;
 
   useEffect(() => {
     if (hasActiveReports) {
@@ -230,6 +232,7 @@ const ChangeStatusForm = ({
       <DialogScrollContent>
         <Stack spacing={2}>
           <Autocomplete
+            disabled={exited}
             options={options}
             value={formik.values.status}
             onChange={(_, newValue) => {
@@ -297,6 +300,13 @@ const ChangeStatusForm = ({
               />
             )}
           />
+          {isTerminalEmployeeStatus(formik.values.status.value) && (
+            <Alert severity="warning">
+              {exited
+                ? 'This staff member has left or retired. Their employment status is final.'
+                : 'This will disable sign-in immediately. You cannot undo this exit from Staff Status.'}
+            </Alert>
+          )}
           {formik.values.status.value !== EmployeeStatusType.Active && (
             <DatePicker
               label="Effective Date"

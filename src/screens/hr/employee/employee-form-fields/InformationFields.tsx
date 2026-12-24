@@ -61,7 +61,7 @@ type StaffInformationProps = {
   formik: StaffInformationForm;
   isMainForm?: boolean;
   saveProfileCard?: SaveProfileCard;
-  editData?: { id?: string | null } | null;
+  editData?: { id?: string | null; roleName?: string | null } | null;
 };
 
 const InformationAllFields = ({
@@ -430,7 +430,7 @@ const InformationAllFields = ({
           disabled={!isProfessionalDetailsEditable.value}
         />
         <Grid size={{ xs: 12, sm: 6, md: 6, lg: 4 }}>
-          <RenderRole formik={formik} disabled={!isProfessionalDetailsEditable.value} />
+          <RenderRole currentRoleName={editData?.roleName} formik={formik} disabled={!isProfessionalDetailsEditable.value} />
         </Grid>
         <Grid
           size={{ xs: 12, sm: 6, md: 6, lg: 4.5 }}

@@ -1,3 +1,5 @@
+import { parseDateOnly } from 'src/utils/date-only';
+
 import type { ILeavePolicy, LeavePaidType, ILeavePolicyRule } from '../leave-policy-types';
 
 export type EntitlementMode = 'Limited' | 'Unlimited';
@@ -56,12 +58,7 @@ const baseRule = (paidType: LeavePaidType): LeavePolicyRuleFormValue => ({
   allowNegativeBalance: paidType === 'Unpaid',
 });
 
-export const toDateInput = (value?: string | Date | null) => {
-  if (!value) return '';
-  const parsed = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(parsed.getTime())) return '';
-  return parsed.toISOString().slice(0, 10);
-};
+export const toDateInput = (value?: string | Date | null) => parseDateOnly(value)?.format('YYYY-MM-DD') ?? '';
 
 const toNullableNumber = (value: string | number) => {
   if (value === '' || value === null || value === undefined) return null;

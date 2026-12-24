@@ -82,6 +82,9 @@ export function PayrollLockDialog({ lock, monthLabel }: Props & { monthLabel: st
             This will finalize salary slips for <strong>{count}</strong> reviewed row(s) in{' '}
             <strong>{monthLabel}</strong>. Unreviewed rows will remain pending.
           </Typography>
+          <HrNotice severity="warning">
+            TDS is not calculated automatically. Verify income tax deductions before locking payroll.
+          </HrNotice>
           {sectionReview && (
             <TextField
               label="Section review override reason"

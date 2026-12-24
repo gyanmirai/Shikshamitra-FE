@@ -1,5 +1,6 @@
-import { Paper, Stack, MenuItem, TextField, Typography } from '@mui/material';
+import { Alert, Paper, Stack, MenuItem, TextField, Typography } from '@mui/material';
 
+import { DEFAULT_OVERTIME_RATE } from '../hr-policy-change-utils';
 import {
   DrawerField,
   PolicySection,
@@ -27,7 +28,6 @@ export const ATTENDANCE_HOLIDAY_COMPENSATION_OPTIONS = [
 ] as const;
 
 export const ATTENDANCE_OVERTIME_CALCULATION_OPTIONS = [
-  { label: 'Fixed Rate', value: 'flat' },
   { label: 'Multiplier (1.5x)', value: '1.5x' },
   { label: 'Multiplier (2x)', value: '2.0x' },
 ] as const;
@@ -190,7 +190,7 @@ export function AttendanceAdvancedRules({ ctx }: { ctx: HRPolicyWorkspaceContext
                   setAttendanceForm((current) => ({
                     ...current,
                     overtimeEnabled: checked,
-                    overtimeRate: checked ? current.overtimeRate || 'flat' : '',
+                    overtimeRate: checked ? current.overtimeRate || DEFAULT_OVERTIME_RATE : '',
                   }))
                 }
               />
@@ -212,7 +212,7 @@ export function AttendanceAdvancedRules({ ctx }: { ctx: HRPolicyWorkspaceContext
                       value={optionLabel(
                         ATTENDANCE_OVERTIME_CALCULATION_OPTIONS,
                         attendanceForm.overtimeRate,
-                        'Fixed Rate'
+                        'Multiplier (2x)'
                       )}
                       disabled
                     />
@@ -220,7 +220,7 @@ export function AttendanceAdvancedRules({ ctx }: { ctx: HRPolicyWorkspaceContext
                   <DrawerSelectField
                     label="Calculation Method"
                     help="How payroll should interpret overtime for this policy."
-                    value={attendanceForm.overtimeRate || 'flat'}
+                    value={attendanceForm.overtimeRate || DEFAULT_OVERTIME_RATE}
                     onChange={(event) =>
                       setAttendanceForm((current) => ({
                         ...current,
@@ -234,6 +234,11 @@ export function AttendanceAdvancedRules({ ctx }: { ctx: HRPolicyWorkspaceContext
                       </MenuItem>
                     ))}
                   </DrawerSelectField>
+                  {attendanceForm.overtimeRate === '1.5x' && (
+                    <Alert severity="warning">
+                      Verify that the staff covered by this policy are eligible for the 1.5x rate before saving.
+                    </Alert>
+                  )}
                 </>
               ) : null}
             </Stack>

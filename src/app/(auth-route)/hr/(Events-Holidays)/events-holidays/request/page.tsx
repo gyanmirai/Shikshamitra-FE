@@ -1,5 +1,6 @@
-import EventsAndHolidaysRequest from 'src/screens/hr/events-holidays/request';
+import { redirect } from 'next/navigation';
+import { calendarPaths } from 'src/constants/calendar-menu';
 
-const Request = () => <EventsAndHolidaysRequest />;
-
-export default Request;
+export default function RetiredRequestsPage() {
+  redirect(calendarPaths.view);
+}

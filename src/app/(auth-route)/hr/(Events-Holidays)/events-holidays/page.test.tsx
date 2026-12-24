@@ -6,7 +6,10 @@ import CalendarViewLayout from 'src/app/(auth-route)/calendar/view/layout';
 import HolidayLayout from 'src/app/(auth-route)/hr/(Policies)/holiday/layout';
 import RetiredHolidayPage from 'src/app/(auth-route)/hr/(Policies)/holiday/page';
 
+import RetiredRequests from './request/page';
 import RetiredEventsAndHolidaysPage from './page';
+import RetiredTraining from '../../training/page';
+import RetiredPerformance from '../../performance/page';
 
 const { redirect, auth } = vi.hoisted(() => ({
   redirect: vi.fn(),
@@ -27,6 +30,16 @@ vi.mock('src/components/loading-screen', () => ({ SplashScreen: () => <div>Loadi
 it('routes the HR bookmark to Calendar View without mounting the retired client', () => {
   RetiredEventsAndHolidaysPage();
   expect(redirect).toHaveBeenCalledWith('/calendar/view');
+});
+
+it.each([
+  [RetiredRequests, '/calendar/view'],
+  [RetiredTraining, '/hr/professional-management/school-cpd'],
+  [RetiredPerformance, '/hr/professional-management'],
+] as const)('sends the retired bookmark to its guarded destination %s', (page, path) => {
+  redirect.mockClear();
+  page();
+  expect(redirect).toHaveBeenCalledWith(path);
 });
 
 it('routes the staff holiday bookmark to Work Calendars', () => {

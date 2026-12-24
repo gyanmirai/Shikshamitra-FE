@@ -126,7 +126,14 @@ vi.mock('src/components/customizabaleTable', () => ({
   ),
 }));
 vi.mock('src/components/confirm-dialog', () => ({
-  ConfirmDialog: ({ open, action, content }: any) => {
+  ConfirmDialog: ({ open, action, content, title, onClose }: any) => {
+    if (title === 'Remove adjustment?') return open ? (
+      <div role="dialog" aria-label={title}>
+        {content}
+        <button type="button" onClick={onClose}>Cancel</button>
+        {action}
+      </div>
+    ) : null;
     mocks.confirmLock = action.props.onClick;
     return open ? (
       <div role="dialog" aria-label="Lock reviewed payroll rows">
@@ -457,6 +464,13 @@ describe('Run Payroll preview feedback', () => {
                 : 'Add adjustment',
         })
       );
+      if (operation === 'delete') {
+        expect(mocks.adjustment).not.toHaveBeenCalled();
+        await userEvent.click(within(screen.getByRole('dialog', { name: 'Remove adjustment?' })).getByRole('button', { name: 'Cancel' }));
+        expect(mocks.adjustment).not.toHaveBeenCalled();
+        await userEvent.click(screen.getByRole('button', { name: 'Remove adjustment' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      }
       expect(mocks.adjustment).toHaveBeenCalledTimes(1);
       fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'New draft' } });
       await act(async () => {
@@ -528,6 +542,7 @@ describe('Run Payroll preview feedback', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Mark Reviewed' }));
     else {
       await userEvent.click(screen.getByRole('button', { name: 'Lock Reviewed' }));
+      expect(screen.getByText(/TDS is not calculated/i)).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Yes, lock reviewed' }));
     }
     if (change === 'unmount') ui.unmount();
@@ -1085,6 +1100,7 @@ describe('Run Payroll preview feedback', () => {
       'UNKNOWN_INTERNAL_CODE',
       'PF_WAGE_BASIS_REQUIRED',
       'PROFESSIONAL_TAX_RULE_REQUIRED',
+      'PAYROLL_DAY_COVERAGE_REQUIRED',
     ];
     render(view());
     await userEvent.click(screen.getByRole('button', { name: 'Payroll checks' }));
@@ -1098,6 +1114,7 @@ describe('Run Payroll preview feedback', () => {
       )
     ).toBeVisible();
     expect(within(additional).getByText(/No professional tax rule matches/)).toBeVisible();
+    expect(within(additional).getByText(/scheduled day as present or absent/)).toBeVisible();
     expect(screen.queryByText('UNKNOWN_INTERNAL_CODE')).not.toBeInTheDocument();
   });
 

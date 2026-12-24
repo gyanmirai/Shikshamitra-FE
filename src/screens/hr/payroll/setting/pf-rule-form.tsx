@@ -117,7 +117,11 @@ export function PFForm({
       isActive: editData?.isActive ?? true,
     },
     validationSchema: Yup.object().shape({
-      code: Yup.string().required('Code is required'),
+      code: Yup.string()
+        .required('Code is required')
+        .min(2, 'Enter at least 2 characters')
+        .max(20, 'Enter up to 20 characters')
+        .matches(/^[A-Z_-]+$/, 'Use letters, hyphens or underscores'),
       name: Yup.string().required('Name is required'),
       employeePercentage: Yup.number()
         .typeError('Staff Percentage must be a number')
@@ -250,7 +254,7 @@ export function PFForm({
                     onChange={(event) =>
                       formik.setFieldValue(
                         'code',
-                        event.target.value.toUpperCase().replace(/[^A-Z_]/g, '')
+                        event.target.value.toUpperCase().replace(/[^A-Z_-]/g, '')
                       )
                     }
                     onBlur={formik.handleBlur}

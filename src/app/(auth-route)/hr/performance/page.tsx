@@ -1,5 +1,6 @@
-import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { redirect } from 'next/navigation';
+import { hrPaths } from 'src/constants/hr-menus';
 
-const Performance = () => <CustomBreadcrumbs heading="Performance" links={[{ name: 'Performance' }]} />;
-
-export default Performance;
+export default function RetiredPerformancePage() {
+  redirect(hrPaths.professionalManagement.root);
+}
