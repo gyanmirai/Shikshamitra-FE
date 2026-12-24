@@ -3,7 +3,7 @@ module: hr
 domain: testing
 content_type: Reference
 status: canonical
-updated_on: 2026-12-23
+updated_on: 2026-12-24
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -11,14 +11,28 @@ audience: humans-and-agents
 # Validate HR frontend changes
 
 Use `RenderRole.test.tsx` and `chnage-status-form.ui.test.tsx` to verify that staff cannot change their own role, overwrite a restricted role or reverse a completed exit.
+Run `npx playwright test --config e2e/hr/staff-service-book.config.ts` to verify status-driven exit, read-only access and separate clearance reviews on narrow screens.
+Run the rehire case in `e2e/hr/hr-navigation-performance.guest.spec.ts` with the local Next.js server to verify that a returning employee starts with a blank linked form.
+Use `employee.loading.test.tsx` and `employee-form.photo.test.tsx` for permission, date and multipart checks.
 Run `leave-approvals.test.tsx` with `leave-policy-form-model.test.ts` to cover year-wide pending requests and preservation of offset calendar dates.
 Check `profile/index.test.tsx` for tab links and `pf-rule-form.test.tsx` for hyphenated PF codes.
 Use `runPayroll.test.tsx` to verify TDS confirmation, the submitted tax inputs, incomplete-month guidance and cancellation before adjustment removal.
 
 Use the synthetic directory and tax reader cases in `e2e/hr/hr-ui-polish.guest.spec.ts` to verify that a directory reader makes no payroll request and a tax viewer has no add action.
+Run the same fixture with `-g "attendance notification|attendance email|device events|delivery history filters"` for history recovery, rule opt-in and removal, rejected saves, paging, scope loss and explicit retries.
+The narrow delivery view checks a pending bookmark, oldest-first server ordering, queue age, ten-row pages, an empty refresh, a cleared filter, denied access and browser Back.
+The fixture uses synthetic responses and does not send mail or record punches.
+The [request tests](../../src/redux/hr/notification-history-api.test.ts) verify bounded queries and reject stale tenant or operator requests before transport.
 Run the bulk review case in `e2e/hr/hr-payroll-ui.guest.spec.ts` to check that five explicitly selected 100-row pages submit exactly 500 unique staff IDs in one request.
 The salary setup and onboarding Playwright configurations cover selection of Karnataka before preview.
 These checks use simulated API responses.
+
+Run the local production build with `E2E_BASE_URL` pointing to its loopback origin.
+Run `npx playwright test e2e/hr/hr-navigation-performance.guest.spec.ts e2e/hr/hr-attendance-import.guest.spec.ts --project=chromium-guest --workers=1` with synthetic API responses.
+The browser checks the file bytes and absence of a second text read, cancellation during transfer and renewed access checks when returning to a report page.
+The old import bookmark must open Device Integration and return to batch history after confirmation.
+Use `hrTableExportApi.test.ts` and `use-hr-table-export.test.tsx` for authentication, session changes, cache behavior, unavailable files and retries.
+Run the leave policy case in `e2e/hr/hr-ui-consistency.guest.spec.ts` for inline errors, keyboard focus, the status label and preservation of unsaved values.
 
 Start with the affected area in the coverage map.
 Before merging, run the HR suites and check the changed paths with ESLint.

@@ -1,8 +1,8 @@
 import { toDateOnly } from 'src/utils/date-only';
 import { ReligionType } from 'src/enums/religion';
 
-import { hasFamilyDetails, type FamilyMember } from './family-member';
 import { normalizeLocationOption } from './staff-location';
+import { hasFamilyDetails, type FamilyMember } from './family-member';
 import { getPersonalInfoSupplementaryFields } from './personal-info-supplementary-fields';
 
 const toRawMobile = (value: string | null | undefined) => {
@@ -88,9 +88,11 @@ function personalInfo(values: PersonalValues, religion: unknown) {
 }
 
 export function buildPersonalInfoCreatePayload(
-  values: PersonalValues & { religion: number | string }
+  values: PersonalValues & { religion: number | string },
+  previousEmploymentId?: string
 ) {
   return {
+    ...(previousEmploymentId ? { previousEmploymentId } : {}),
     ...personalInfo(values, religionValues[values.religion]),
     initialWorkShiftAssignment: {
       workShiftId: values.shift,

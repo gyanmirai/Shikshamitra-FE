@@ -22,6 +22,10 @@ export function useAttendanceReportRange(
   const fromValue = fromDraft.source === from ? fromDraft.value : parseDate(from);
   const toValue = toDraft.source === to ? toDraft.value : parseDate(to);
   return {
+    resetDraft: (defaultFrom: string, defaultTo: string) => {
+      setFromDraft({ source: defaultFrom, value: parseDate(defaultFrom) });
+      setToDraft({ source: defaultTo, value: parseDate(defaultTo) });
+    },
     fromValue,
     toValue,
     startDate: fromValue?.isValid() ? fromValue.format('YYYY-MM-DD') : '',

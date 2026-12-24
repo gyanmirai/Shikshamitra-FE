@@ -14,6 +14,12 @@ import { formatReportHistoryDate } from 'src/components/common-report/ReportHist
 
 import { useStudentReportScopeOptions } from '../hooks/use-student-report-scope-options';
 import {
+  listScopeFields,
+  isDemographicReport,
+  studentListScopeLabels,
+  studentListReportFilters,
+} from '../utils/student-list-report-model';
+import {
   studentReportTitle,
   formatReportExitDates,
   studentReportPopulation,
@@ -60,6 +66,43 @@ export default function StudentReportScopeDialog({
       'Unavailable in your current academic scope'
     );
   };
+  const { listFilters } = job.request;
+  const levels = [
+    data?.boards ?? [],
+    data?.mediums ?? [],
+    data?.standards ?? [],
+    data?.divisions ?? [],
+  ];
+  const scopeFacts = listFilters
+    ? listScopeFields.map(([, field], index) => [
+        ['Board', 'Medium', 'Class', 'Division'][index],
+        loading && listFilters[field]?.length
+          ? undefined
+          : studentListScopeLabels(
+              listFilters,
+              levels[index],
+              field,
+              levels.slice(0, index).reverse()
+            ).join(', '),
+      ])
+    : [
+        [
+          'Board',
+          name(job.request.boardId, data?.boards, job.reportType === 'GujaratCompliance'
+            ? 'All permitted GSEB boards' : 'All permitted boards'),
+        ],
+        ['Medium', name(job.request.mediumId, data?.mediums, 'All permitted mediums')],
+        ['Class', name(job.request.standardId, data?.standards, 'All permitted classes')],
+        ['Division', name(job.request.divisionId, data?.divisions, 'All permitted divisions')],
+      ];
+  const filterFacts = listFilters
+    ? (studentListReportFilters[job.reportType] ?? []).map(({ field, label, choices }) => [
+        label,
+        (listFilters[field] ?? [])
+          .map((value) => choices.find((choice) => choice.value === value)?.label ?? value)
+          .join(', ') || 'All',
+      ])
+    : [];
   const facts = [
     ['Report', studentReportTitle(job.reportType)],
     ['Format', studentReportFormatLabel(job.format)],
@@ -69,19 +112,14 @@ export default function StudentReportScopeDialog({
       'Academic year',
       name(job.request.academicYearId, data?.academicYears, 'All permitted academic years'),
     ],
-    [
-      'Board',
-      name(
-        job.request.boardId,
-        data?.boards,
-        job.reportType === 'GujaratCompliance'
-          ? 'All permitted GSEB boards'
-          : 'All permitted boards'
-      ),
-    ],
-    ['Medium', name(job.request.mediumId, data?.mediums, 'All permitted mediums')],
-    ['Class', name(job.request.standardId, data?.standards, 'All permitted classes')],
-    ['Division', name(job.request.divisionId, data?.divisions, 'All permitted divisions')],
+    ...scopeFacts,
+    ...filterFacts,
+    ...(listFilters?.minimumAge != null ? [['Minimum age (years)', String(listFilters.minimumAge)]] : []),
+    ...(listFilters?.maximumAge != null ? [['Maximum age (years)', String(listFilters.maximumAge)]] : []),
+    ...(listFilters && job.reportType === 'DivisionStrength' ? [['Include empty divisions', listFilters.includeEmptyDivisions === false ? 'No' : 'Yes']] : []),
+    ...(listFilters && isDemographicReport(job.reportType) ? [['Breakdown', listFilters.showClassDivisionBreakdown ? 'Class & Division' : 'Overall']] : []),
+    ...(listFilters?.lastUdiseExportFrom ? [['Last UDISE export from', formatDateOnly(listFilters.lastUdiseExportFrom, 'DD-MM-YYYY')]] : []),
+    ...(listFilters?.lastUdiseExportTo ? [['Last UDISE export to', formatDateOnly(listFilters.lastUdiseExportTo, 'DD-MM-YYYY')]] : []),
     ...(population ? [['Population', population]] : []),
     ...(job.request.ageAsOf
       ? [['Age as of', formatDateOnly(job.request.ageAsOf)]]
@@ -91,7 +129,7 @@ export default function StudentReportScopeDialog({
       : []),
     ...(isBirthday ? [['Birthday dates', formatReportBirthdayDates(job.request)]] : []),
     ...(admissionDates ? [['Activation dates', admissionDates]] : []),
-    ...(job.reportType === 'AdmissionCategoryList'
+    ...(job.reportType === 'AdmissionCategoryList' && !listFilters
       ? [['Admission category', admissionCategory]]
       : []),
     ...(job.request.studentId && job.reportType !== 'StudentDetailForm'

@@ -6,6 +6,7 @@ import type { IColumn } from 'src/components/customizabaleTable/types';
 import { Label } from 'src/components/label';
 import { useMemo, useCallback } from 'react';
 import { Iconify } from 'src/components/iconify';
+import { hrPaths } from 'src/constants/hr-menus';
 import { getRoleColor } from 'src/utils/role-colors';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { EmployeeGroupType } from 'src/enums/employee-group';
@@ -17,6 +18,7 @@ import { Box, Button, Avatar, MenuList, MenuItem } from '@mui/material';
 import { RoleColorIndicator } from 'src/components/role-color/RoleColorIndicator';
 import { EmployeeStatusType, EmployeeStatusTypeColor } from 'src/enums/employee-status-type';
 
+import { rehireUnavailableReason } from './staff-rehire';
 import { isTerminalEmployeeStatus } from './change-status-utils';
 import { salaryEditorHref } from '../payroll/structure/salary-editor-navigation';
 import { withStaffDirectoryCapabilities } from './staff-directory-column-capabilities';
@@ -24,6 +26,7 @@ import { withStaffDirectoryCapabilities } from './staff-directory-column-capabil
 import type { EmployeeDirectoryRecord } from './types';
 
 type DirectoryOptions = {
+  canRehire: boolean;
   canOpenEdit: boolean;
   canOpenSalary: boolean;
   salaryReturnHref: string;
@@ -32,6 +35,7 @@ type DirectoryOptions = {
   onChangeStatus: (row: EmployeeDirectoryRecord) => void;
 };
 export function useDirectoryColumns({
+  canRehire,
   canOpenEdit,
   canOpenSalary,
   salaryReturnHref,
@@ -55,6 +59,22 @@ export function useDirectoryColumns({
             Salary Structure
           </MenuItem>
         )}
+        {canRehire && isTerminalEmployeeStatus(row.status) && (
+          rehireUnavailableReason(row) ? (
+            <MenuItem disabled sx={{ maxWidth: 280, whiteSpace: 'normal' }}>
+              {rehireUnavailableReason(row)}
+            </MenuItem>
+          ) : (
+            <MenuItem
+              component={RouterLink}
+              href={`${hrPaths.employee.list}?mode=form&rehire=${encodeURIComponent(row.id)}`}
+              onClick={() => pop.onClose()}
+            >
+              <Iconify icon="mdi:account-plus-outline" width={16} />
+              Rehire Staff
+            </MenuItem>
+          )
+        )}
         {canOpenEdit && !isTerminalEmployeeStatus(row.status) && (
           <MenuItem
             onClick={() => {
@@ -68,7 +88,7 @@ export function useDirectoryColumns({
         )}
       </MenuList>
     ),
-    [canOpenEdit, canOpenSalary, onChangeStatus, salaryReturnHref]
+    [canOpenEdit, canOpenSalary, canRehire, onChangeStatus, salaryReturnHref]
   );
 
   const columns: IColumn[] = useMemo(
@@ -291,8 +311,8 @@ export function useDirectoryColumns({
                 actions={(props) => actions({ ...props, row })}
                 placement="right-top"
                 showViewIcon
-                showEditIcon={canOpenEdit}
-                showThreeDots={canOpenSalary || (canOpenEdit && !isTerminalEmployeeStatus(row.status))}
+                showEditIcon={canOpenEdit && !row.hasSubsequentEmployment}
+                showThreeDots={canOpenSalary || (isTerminalEmployeeStatus(row.status) ? canRehire : canOpenEdit)}
                 handleViewClick={() => {
                   onView(row?.id);
                 }}
@@ -304,7 +324,7 @@ export function useDirectoryColumns({
           },
         },
       ]),
-    [actions, canOpenEdit, canOpenSalary, onEdit, onView]
+    [actions, canOpenEdit, canOpenSalary, canRehire, onEdit, onView]
   );
   return columns;
 }

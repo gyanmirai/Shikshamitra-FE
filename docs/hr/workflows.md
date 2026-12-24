@@ -58,6 +58,34 @@ Upload and row edits require the Biometric Attendance Add grant, and only confir
 The [browser suite](../../e2e/hr/hr-attendance-import.guest.spec.ts) covers mixed batches, view-only actions, preview and recovery.
 Backend workflow rules are canonical in `https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/workflows.md`.
 
+## Device events
+
+In Device Integration, select **Review device events** to review all school dates independently of the import month.
+School-wide Biometric Attendance View access is required.
+Filter the [drawer](../../src/screens/hr/biometricAttendance/device-events-drawer.tsx) by Pending, Failed or Applied.
+Check the range and total for the selected status and use **Refresh** to recheck the current page.
+Pending events await the opposite punch from the same provider or a recheck after an interruption.
+An ordered pair can mark an unmarked scheduled day under Integrated capture.
+Check the attendance date and the time zone shown beside each punch.
+Resolve conflicting punches and existing marks through the attendance register.
+When the server permits a retry and the operator has Add permission, confirm **Retry event** after resolving the cause.
+If the response is interrupted, check the refreshed status before retrying.
+
+## Attendance email
+
+Open **Notification** then **Attendance Management** with school-wide Notification View access.
+Enable each desired status with Notification Add permission or disable it with Notification Delete permission.
+Only future attendance changes can queue a message for the marked employee through their current active school login.
+One employee can receive at most one message per attendance date and status.
+Disabling a rule cancels pending work at the next processing attempt and cannot recall mail already in flight.
+Delivery History separates the attendance date from the queue time and shows Pending, Processing, Accepted by provider, Cancelled, Failed or Uncertain.
+Choose **Pending** under **Delivery status** for the oldest waiting messages first.
+Waiting times are estimates based on the browser clock at the last refresh.
+Choose **Refresh** to check the current page or **First page** if the queue has shrunk.
+All other views show the newest messages first.
+Provider acceptance does not confirm receipt.
+Ask the mail administrator to check provider records for uncertain outcomes before contacting the employee again.
+
 ## Staff profile replacements
 
 Both Add Staff and the profile editor require a name when contact, occupation or address details are entered for a relative.
@@ -87,7 +115,16 @@ Review the assignment impact before confirming an override.
 Left and Retired are final statuses and immediately disable sign-in for the linked account.
 Check the effective date and remarks before saving.
 The directory and service book omit Change Status for completed exits.
-The employee status dialog shows advisory Library clearance when Left or Retired is selected. It uses the current employee's deactivation check and distinguishes a school-wide total from a limited or restricted view. HR saves the status through its existing workflow. Library records actual returns.
+The employee status dialog shows advisory Library clearance when Left or Retired is selected.
+Saving the exit records the final Service Book milestone with the effective date as the last working day.
+Follow up separately in the [Service Book](#staff-service-book).
+
+For a returning employee, choose **Rehire Staff** from the latest exited row after its last working day.
+This requires Staff Directory View, Add and Edit.
+The blank form links a new period and requires matching identity details and a new joining date no later than today in India.
+Complete payroll setup and verify permissions before approving access through **Change Status**.
+The previous period stays closed and its personal details and account email are read-only.
+The returning employee’s date of birth, joining date, PAN and Aadhaar are fixed for the new period.
 
 For a reviewed row in Run Payroll, open the employee and select Salary TDS under Payroll-only adjustments.
 Enter the reviewed gross salary projection and whole rupees already withheld by all employers through the prior month.
@@ -339,8 +376,6 @@ An invalid or missing fragment shows an invalid link without contacting the API.
 Changing the fragment resets the form, including selected uploads.
 After a rate limit, keep the form open and wait a minute before trying again.
 Keyboard users can revisit completed steps and move to the first invalid field when validation fails.
-The attendance notification screen shows delivery history only.
-It cannot enable automatic attendance messages.
 Selected files retain their upload validation, and backend file rules remain owned by the HR API contract.
 Employee role selectors fail closed unless the backend marks the role with Employee `roleAudience` and `employeeOnboardingAssignable: true`, and Admin, Super Admin, Student, and Parent remain excluded.
 Missing employee-group metadata remains compatible with both employee groups only after the role passes that explicit onboarding approval.
@@ -426,6 +461,10 @@ Percentage calculation bases load complete metadata through cached, sequential p
 Policies & Rules → Overview provides shared guidance and preserves direct access to Work Calendars, Attendance Policies, Leave Policies, Payroll Policies, and Policy Assignments in the HR sidebar.
 Each page shows its current title in the shared header and uses the global academic-year selector without a duplicate year row or navigation tabs.
 On policy routes, the primary table fills the remaining workspace and the breadcrumb returns to Overview.
+In the leave policy editor, choose an academic year before saving.
+If validation fails, focus moves to the first invalid field and individual errors remain beside the affected dates, policy details and paid or unpaid rules until corrected.
+Zero paid days are distinct from unlimited unpaid leave.
+
 Open **Review year-end settlements** from the leave policy toolbar for the selected academic year.
 Settlement review and actions require school-wide HR scope.
 The drawer shows how unused paid leave is carried forward, paid through payroll, or forfeited, with blockers and the payroll month listed per staff member.
@@ -1233,6 +1272,11 @@ Use a paper reference for a missing scan or for confidential material held elsew
 An issued letter can be downloaded by authorized school staff for manual delivery to the former employee.
 The inspection summary contains one employee and one part of the timeline; originals are downloaded separately.
 
-Record the final exit on or after the agreed last working day and open **Staff Status** to apply the separate operational change.
-The Library indicators show the current loan and custody information available to the caller.
-Later Library returns and HR handover entries leave the recorded exit intact.
+Use **Open Staff Status** for a permanent exit on or after the agreed last working day.
+A separate exit entry is available only for history.
+Correcting an operational exit preserves the last working day.
+After the exit, refresh the **Clearance checklist** to see current Library loans and custody.
+Ask Library staff to verify restricted, limited or unavailable counts.
+Use **Record handover review** or **Record settlement review** with a document or paper reference after the corresponding check is complete.
+Choose a review date between the last working day and today.
+These checks do not record Library returns, issue payments or change staff access.

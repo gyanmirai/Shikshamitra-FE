@@ -14,10 +14,10 @@ import {
   staffServiceBookPath,
   serviceMilestoneLabels,
   useGetStaffServiceBookQuery,
-  useGetStaffServiceClearanceQuery,
 } from 'src/redux/hr/staff-service-book-api';
 
 import ChangeStatusForm from './chnage-status-form';
+import { StaffExitChecklist } from './staff-exit-checklist';
 import { isTerminalEmployeeStatus } from './change-status-utils';
 import StaffServiceMilestoneDialog from './staff-service-milestone-dialog';
 
@@ -26,13 +26,17 @@ const pageSize = 25;
 const pagesPerPart = partSize / pageSize;
 
 export default function StaffServiceBook({ employeeId }: { employeeId: string }) {
+  return <StaffServiceRecord key={employeeId} employeeId={employeeId} />;
+}
+
+function StaffServiceRecord({ employeeId }: { employeeId: string }) {
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canView = hasGrantedPermission(permissions, 'HR.Employee.EmployeeList.View');
   const canEdit = hasGrantedPermission(permissions, 'HR.Employee.EmployeeList.Edit');
   const [page, setPage] = useState(0);
   const offset = Math.floor(page / pagesPerPart) * partSize;
   const pageStart = (page % pagesPerPart) * pageSize;
-  const [dialog, setDialog] = useState<ServiceMilestone | 'create' | null>(null);
+  const [dialog, setDialog] = useState<ServiceMilestone | 'create' | 11 | 12 | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
   const [download, setDownload] = useState('');
   const [downloadError, setDownloadError] = useState('');
@@ -42,13 +46,11 @@ export default function StaffServiceBook({ employeeId }: { employeeId: string })
     { skip: !employeeId || !canView }
   );
   const book = result.currentData;
-  const clearance = useGetStaffServiceClearanceQuery(employeeId, {
-    skip: !employeeId || !canView,
-    refetchOnMountOrArgChange: true,
-  });
   const lastWorkingDay = book?.lastWorkingDay;
   const status = book?.staffStatus as keyof typeof EmployeeStatusType | undefined;
   const operationalStatus = status && EmployeeStatusType[status];
+  const exited = typeof operationalStatus === 'number' && isTerminalEmployeeStatus(operationalStatus);
+  const canChangeStatus = canEdit && typeof operationalStatus === 'number' && !exited;
   const path = `/api${staffServiceBookPath(employeeId)}`;
 
   const downloadFile = async (target: string, filename: string) => {
@@ -97,6 +99,11 @@ export default function StaffServiceBook({ employeeId }: { employeeId: string })
           <Button variant="outlined" onClick={() => setInspectionOpen(true)}>
             Inspection summary
           </Button>
+          {canChangeStatus && (
+            <Button variant="outlined" onClick={() => setStatusOpen(true)}>
+              Open Staff Status
+            </Button>
+          )}
           {canEdit && (
             <Button variant="contained" onClick={() => setDialog('create')}>
               Record milestone
@@ -113,11 +120,11 @@ export default function StaffServiceBook({ employeeId }: { employeeId: string })
           · {book.probationDueDate}
         </Alert>
       )}
-      {lastWorkingDay && (
+      {(exited || lastWorkingDay) && (
         <Card variant="outlined" sx={{ p: 2 }}>
           <Stack spacing={1} alignItems="flex-start">
             <Typography variant="subtitle1">Exit and clearance</Typography>
-            <Typography variant="body2">Recorded last working day · {lastWorkingDay}</Typography>
+            <Typography variant="body2">Recorded last working day · {lastWorkingDay || 'Unavailable'}</Typography>
             <Typography variant="body2">
               Saved staff status · {book.staffStatus || 'Unknown'}
               {book.statusEffectiveDate && ` (${book.statusEffectiveDate})`}
@@ -128,27 +135,14 @@ export default function StaffServiceBook({ employeeId }: { employeeId: string })
                 Review Staff Status. The saved status or effective date differs from the exit.
               </Alert>
             )}
-            {clearance.isError ? (
-              <Alert
-                severity="warning"
-                action={<Button onClick={() => clearance.refetch()}>Retry</Button>}
-              >
-                Library clearance is unavailable.
-              </Alert>
-            ) : (
-              <Typography variant="body2">
-                Library loans · {clearance.currentData?.loanStatus || 'Checking'}
-                {clearance.currentData?.outstandingLoans != null &&
-                  ` (${clearance.currentData.outstandingLoans} outstanding)`}
-                {' · '}Custody · {clearance.currentData?.outstandingCustody ?? 'Unavailable'}
-                {clearance.currentData?.outstandingCustody != null && ' outstanding'}
-              </Typography>
-            )}
-            {canEdit && typeof operationalStatus === 'number' && !isTerminalEmployeeStatus(operationalStatus) && (
-              <Button onClick={() => setStatusOpen(true)}>Open Staff Status</Button>
-            )}
           </Stack>
         </Card>
+      )}
+      {exited && (
+        <StaffExitChecklist
+          employeeId={employeeId}
+          onReview={canEdit && lastWorkingDay && lastWorkingDay === book.statusEffectiveDate ? setDialog : undefined}
+        />
       )}
       {!book.entries.length && (
         <Alert severity="info">No service milestones have been recorded yet.</Alert>
@@ -257,27 +251,31 @@ export default function StaffServiceBook({ employeeId }: { employeeId: string })
           </Box>
         </Card>
       ))}
-      {dialog && (
+      {dialog && canEdit && (
         <StaffServiceMilestoneDialog
           employeeId={employeeId}
-          original={dialog === 'create' ? undefined : dialog}
+          original={typeof dialog === 'object' ? dialog : undefined}
+          reviewType={typeof dialog === 'number' ? dialog : undefined}
+          exited={exited}
+          lastWorkingDay={lastWorkingDay ?? null}
+          today={book.today}
           onClose={() => setDialog(null)}
         />
       )}
-      {statusOpen && typeof operationalStatus === 'number' && !isTerminalEmployeeStatus(operationalStatus) && (
+      {statusOpen && canChangeStatus && (
         <CustomDialog title="Change Status" open handleClose={() => setStatusOpen(false)}>
-          <Alert severity="info">
-            Use the recorded last working day, {lastWorkingDay}, and a brief operational reason.
-          </Alert>
+          {lastWorkingDay && (
+            <Alert severity="info">
+              Use the recorded last working day, {lastWorkingDay}, and a brief operational reason.
+            </Alert>
+          )}
           <ChangeStatusForm
             employeeId={employeeId}
             employeeName={book.employeeName}
             status={operationalStatus}
             lastWorkingDay={lastWorkingDay ?? undefined}
-            handleClose={() => {
-              setStatusOpen(false);
-              result.refetch();
-            }}
+            awaitingRehireApproval={book.awaitingRehireApproval}
+            handleClose={() => setStatusOpen(false)}
           />
         </CustomDialog>
       )}

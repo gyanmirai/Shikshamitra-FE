@@ -6,12 +6,12 @@ import AttendanceNotificationBookmark from 'src/app/(auth-route)/hr/(Attendance-
 
 import HRNotificationScreen from './index';
 
-vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  redirect: vi.fn(),
+  useSearchParams: () => new URLSearchParams('tab=retired&deliveryStatus=PENDING'),
+}));
 vi.mock('src/components/custom-tabs', async () => ({
   CustomTabs: (await import('@mui/material')).Tabs,
-}));
-vi.mock('src/hooks/use-search-param', () => ({
-  useSearchParam: () => [{ tab: 'retired' }, vi.fn()],
 }));
 vi.mock('src/components/custom-breadcrumbs', () => ({ CustomBreadcrumbs: () => null }));
 vi.mock('src/components/iconify/iconify', () => ({ Iconify: () => null }));
@@ -30,6 +30,10 @@ it('opens the default staff panel when a notification bookmark has an unknown ta
   expect(screen.getByRole('tabpanel')).toHaveTextContent('Staff notifications');
   expect(screen.getByRole('tab', { name: 'Staff' })).toHaveAttribute('aria-selected', 'true');
   expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Staff');
+  expect(screen.getByRole('tab', { name: 'Attendance Management' })).toHaveAttribute(
+    'href',
+    '/hr/hr-notification?tab=attendanceLeave&deliveryStatus=PENDING'
+  );
 });
 
 it('redirects the former attendance history bookmark to the guarded attendance tab', () => {

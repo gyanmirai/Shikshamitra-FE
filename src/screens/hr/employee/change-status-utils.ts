@@ -6,6 +6,8 @@ import {
   EmployeeStatusTypeInformation,
 } from 'src/enums/employee-status-type';
 
+import { indiaToday } from '../hr-dashboard/operational-dashboard-state';
+
 export const isTerminalEmployeeStatus = (status: EmployeeStatusType) =>
   status === EmployeeStatusType.Left || status === EmployeeStatusType.Retired;
 
@@ -34,7 +36,7 @@ export const createChangeStatusValidationSchema = (joiningDate?: string) => Yup.
       .test(
         'non-future-effective-date',
         'Effective date must be today or earlier',
-        (value) => value != null && dayjs(value as dayjs.Dayjs).isValid() && !dayjs(value as dayjs.Dayjs).isAfter(dayjs(), 'day')
+        (value) => value != null && dayjs(value as dayjs.Dayjs).isValid() && !dayjs(value as dayjs.Dayjs).isAfter(dayjs(indiaToday()), 'day')
       )
       .test(
         'effective-date-after-joining',

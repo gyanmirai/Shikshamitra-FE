@@ -40,7 +40,17 @@ export default function RecordsStudentPicker({
   onSearchInput?: () => void;
   label?: string;
   placeholder?: string;
-  placementScope?: Pick<StudentDirectoryInput, 'boardId' | 'mediumId' | 'standardId' | 'divisionId'>;
+  placementScope?: Pick<
+    StudentDirectoryInput,
+    | 'boardId'
+    | 'mediumId'
+    | 'standardId'
+    | 'divisionId'
+    | 'boardIds'
+    | 'mediumIds'
+    | 'standardIds'
+    | 'divisionIds'
+  >;
   searchOnly?: boolean;
   required?: boolean;
   error?: boolean;
@@ -159,7 +169,8 @@ export default function RecordsStudentPicker({
             <li key={key} {...optionProps}>
               <Stack>
                 <span>
-                  {formatStudentName(student.firstName, student.middleName, student.lastName) || 'Restricted identity'}
+                  {formatStudentName(student.firstName, student.middleName, student.lastName) ||
+                    'Restricted identity'}
                 </span>
                 <span>
                   {student.grNumber || student.grNo || '—'} ·{' '}
@@ -173,16 +184,16 @@ export default function RecordsStudentPicker({
           searchOnly && search.trim().length < 2
             ? 'Enter at least 2 characters to find a student.'
             : query.isError
-            ? toastRecovery
-              ? 'Students could not be loaded. Use Retry in the notification.'
-              : 'Students could not be loaded. Use Retry below.'
-            : includeActiveStudentList
-              ? debounced
-                ? 'No matching active or records-eligible student found.'
-                : 'No active or records-eligible students are available.'
-              : debounced
-                ? 'No eligible student matches. Students in Student List may need onboarding or historical entry approval.'
-                : 'No eligible student records are available. Complete onboarding or approve a historical entry first.'
+              ? toastRecovery
+                ? 'Students could not be loaded. Use Retry in the notification.'
+                : 'Students could not be loaded. Use Retry below.'
+              : includeActiveStudentList
+                ? debounced
+                  ? 'No matching active or records-eligible student found.'
+                  : 'No active or records-eligible students are available.'
+                : debounced
+                  ? 'No eligible student matches. Students in Student List may need onboarding or historical entry approval.'
+                  : 'No eligible student records are available. Complete onboarding or approve a historical entry first.'
         }
         renderInput={(params) => (
           <TextField

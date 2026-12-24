@@ -37,7 +37,7 @@ const normalizePagedPayload = (response: any) => {
   };
 };
 
-const normalizeApplicationRow = (row: any) => ({
+export const normalizeApplicationRow = (row: any) => ({
   ...row,
   id: row.id,
   applicationId: row.id,
@@ -187,6 +187,23 @@ export const memberManageApi = transportApi.injectEndpoints({
       transformResponse: normalizePagedPayload,
       providesTags: [transportType.member],
     }),
+    getTransportMember: builder.query<
+      {
+        id: string;
+        academicYearId: string;
+        memberType: number;
+        studentId?: string;
+        status: number;
+      },
+      { academicYearId: string; memberId: string }
+    >({
+      query: ({ memberId, academicYearId }) => ({
+        url: `/transport/members/${memberId}`,
+        params: { academicYearId },
+      }),
+      transformResponse: unwrapResult,
+      providesTags: [transportType.member],
+    }),
     getTransportMemberAssignments: builder.query({
       query: ({ memberId, academicYearId, pageNumber = 1, pageSize = 10 }) => ({
         url: `/transport/members/${memberId}/assignments`,
@@ -236,6 +253,7 @@ export const {
   useGetTransportMemberCandidatesQuery,
   useLazyGetTransportMemberCandidatesQuery,
   useGetTransportMembersListQuery,
+  useGetTransportMemberQuery,
   useGetTransportMemberAssignmentsQuery,
   useAddTransportMemberMutation,
   useUpdateTransportApplicationMutation,

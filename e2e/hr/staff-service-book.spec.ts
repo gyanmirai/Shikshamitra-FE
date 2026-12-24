@@ -36,14 +36,117 @@ test.beforeEach(async ({ page }) => {
   await page.route(`${url}/documents`, (route) => route.fulfill({ json: [] }));
 });
 
-test('keeps a recorded exit visible while ops status and clearance differ', async ({ page }) => {
-  await page.route(`${url}?*`, (route) => route.fulfill({ json: book }));
+test('opens staff status before an exit has been recorded', async ({ page }) => {
+  await page.route(`${url}?*`, (route) =>
+    route.fulfill({ json: { ...book, lastWorkingDay: null, entries: [] } })
+  );
+  await page.goto('/');
+  await expect(page.getByText('No service milestones have been recorded yet.')).toBeVisible();
+  await page.getByRole('button', { name: 'Open Staff Status' }).click({ timeout: 3000 });
+  await expect(page.getByRole('dialog', { name: 'Change Status' })).toBeVisible();
+});
+
+test('records the last working day through status and reloads the checklist', async ({ page }) => {
+  let exit = '';
+  await page.route(`${url}?*`, (route) => route.fulfill({
+    json: exit
+      ? { ...book, staffStatus: 'Left', lastWorkingDay: exit, statusEffectiveDate: exit }
+      : { ...book, lastWorkingDay: null, entries: [] },
+  }));
+  await page.route('**/api/employees/synthetic-staff/status-deactivation-check', (route) =>
+    route.fulfill({ json: { canDeactivate: true, activeDirectReportCount: 0 } })
+  );
+  await page.route('**/api/employees/synthetic-staff/status', (route) => {
+    const body = route.request().postDataJSON();
+    expect(body.employeeStatusType).toBe(2);
+    exit = body.effectiveDate;
+    return route.fulfill({ json: {} });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open Staff Status' }).click();
+  await page.getByRole('combobox', { name: 'Select Status' }).click();
+  await page.getByRole('option', { name: 'Left' }).click();
+  await page.getByLabel('Remarks').fill('Approved exit');
+  await page.getByRole('button', { name: 'Update' }).click();
+  await expect(page.getByText('Saved staff status · Left')).toBeVisible();
+  await expect(page.getByText('Clearance checklist')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open Staff Status' })).toHaveCount(0);
+});
+
+const exited = { ...book, staffStatus: 'Retired', statusEffectiveDate: book.lastWorkingDay };
+const clearance = {
+  loanStatus: 'Restricted', outstandingLoans: null, outstandingCustody: null,
+  equipmentReviewed: false, settlementReviewed: false,
+};
+
+test('shows pending reviews read-only without Edit', async ({ page }) => {
+  await page.route(`${url}?*`, (route) => route.fulfill({ json: exited }));
+  await page.route(`${url}/clearance`, (route) => route.fulfill({ json: clearance }));
+  await page.goto('/?readOnly=1');
+  await expect(page.getByText('Pending', { exact: true })).toHaveCount(2);
+  await expect(page.getByText('Ask a Library administrator to verify returns.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Record|Correct/ })).toHaveCount(0);
+});
+
+([[11, 'handover', 390], [12, 'settlement', 768]] as const).forEach(([type, action, width]) => {
+  test(`records a separate ${action} review at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    let saved = false;
+    await page.route(`${url}?*`, (route) => route.fulfill({ json: exited }));
+    await page.route(`${url}/clearance`, (route) => route.fulfill({
+      json: { ...clearance, equipmentReviewed: saved && type === 11, settlementReviewed: saved && type === 12 },
+    }));
+    await page.route(`${url}/milestones`, (route) => {
+      const body = route.request().postDataJSON();
+      expect(body).toMatchObject({ type, effectiveDate: book.today, paperReference: 'HR-1', historical: false });
+      saved = true;
+      return route.fulfill({ json: { ...entry, ...body } });
+    });
+    await page.goto('/');
+    const review = page.getByRole('button', { name: `Record ${action} review` });
+    await expect(review).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await review.click();
+    const dialog = page.getByRole('dialog', { name: 'Record clearance review' });
+    await expect(dialog.getByLabel('Effective date')).toHaveAttribute('min', book.lastWorkingDay);
+    await expect(dialog.getByLabel('Historical record')).toBeDisabled();
+    await dialog.getByLabel('School authority').fill('School administrator');
+    await dialog.getByLabel('Summary').fill('Review checked');
+    await dialog.getByLabel('Paper reference').fill('HR-1');
+    await dialog.getByRole('button', { name: 'Record review' }).click();
+    await expect(page.getByText('Reviewed', { exact: true })).toBeVisible();
+    await expect(page.getByText('Pending', { exact: true })).toHaveCount(1);
+    await expect(review).toHaveCount(0);
+    await page.getByRole('button', { name: 'Correct' }).click();
+    await expect(page.getByLabel('Agreed last working day')).toBeDisabled();
+  });
+});
+
+test('only offers a standalone exit for a historical record', async ({ page }) => {
+  await page.route(`${url}?*`, (route) =>
+    route.fulfill({ json: { ...book, lastWorkingDay: null, entries: [] } })
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Record milestone' }).click();
+  await page.getByRole('combobox', { name: 'Milestone' }).click();
+  const choice = page.getByRole('option', { name: 'Finalized exit' });
+  await expect(choice).toHaveCount(0, { timeout: 2000 });
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Historical record').check();
+  await page.getByRole('combobox', { name: 'Milestone' }).click();
+  await choice.click();
+  await page.getByLabel('Historical record').uncheck();
+  await expect(page.getByRole('combobox', { name: 'Milestone' })).not.toContainText('Finalized exit');
+});
+
+test('keeps a recorded exit visible when the exit date differs and library scope is limited', async ({ page }) => {
+  await page.route(`${url}?*`, (route) => route.fulfill({ json: { ...book, staffStatus: 'Left' } }));
   await page.route(`${url}/inspection?*`, (route) =>
     route.fulfill({ contentType: 'application/pdf', body: '%PDF-synthetic' })
   );
   await page.goto('/');
   await expect(page.getByText('Synthetic exit decision')).toBeVisible();
-  await expect(page.getByText('Saved staff status · Active')).toBeVisible();
+  await expect(page.getByText('Saved staff status · Left')).toBeVisible();
   await expect(page.getByText('Limited (0 outstanding)', { exact: false })).toBeVisible();
   await expect(page.getByText('Custody · Unavailable', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Inspection summary' }).click();

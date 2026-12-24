@@ -1,4 +1,5 @@
 /* eslint-disable import/no-extraneous-dependencies */
+import { readFile } from 'node:fs/promises';
 import { test, expect, type Page } from '@playwright/test';
 
 const user = 'navigation-reviewer';
@@ -164,6 +165,34 @@ async function mockWorkspace(page: Page, catalogueDelay = 0, grantedPermissions 
   return requests;
 }
 
+test('rehire opens a blank linked form from the latest exit', async ({ page }) => {
+  const staff = {
+    id: '6b5966c3-18dd-4c70-923a-e7ce1a6d41ec',
+    fullName: 'Former Staff',
+    firstName: 'Former',
+    status: 2,
+    statusEffectiveDate: '2025-01-01',
+    hasSubsequentEmployment: false,
+  };
+  const requests = await mockWorkspace(page, 0, [
+    ...permissions,
+    'ShikshaMitra.Module.HR.Employee',
+    'HR.Employee.EmployeeList.Add',
+    'HR.Employee.EmployeeList.Edit',
+  ]);
+  await page.route('**/api/employees?*', (route) =>
+    route.fulfill({ json: { items: [staff], totalCount: 1 } })
+  );
+  await page.route(`**/api/employees/${staff.id}`, (route) => route.fulfill({ json: staff }));
+  await page.goto('/hr/employee');
+  await page.getByRole('row').filter({ hasText: staff.fullName }).getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Rehire Staff' }).click();
+  await expect(page.getByText(/Start a new employment period for Former Staff/)).toBeVisible();
+  await expect(page.getByRole('textbox', { name: /First Name/i })).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Rehire Staff' })).toBeVisible();
+  expect(requests.some((url) => url.includes('/personal-info'))).toBe(false);
+});
+
 test('template library opens without waiting for the design catalogue', async ({ page }) => {
   const requests = await mockWorkspace(page, 5000);
   await page.goto('/hr/reports/templates');
@@ -188,6 +217,94 @@ test('history deep link does not wait for templates or the design catalogue', as
     .poll(() => requests.some((url) => url.endsWith('/hr/reports/runs/query')))
     .toBe(true);
   expect(requests.filter((url) => /\/(library|catalogue)$/.test(url))).toHaveLength(0);
+});
+
+async function openHistoryForExport(page: Page) {
+  await mockWorkspace(page);
+  await page.route('**/api/hr/reports/runs/query', (route) =>
+    route.fulfill({
+      json: {
+        items: [{
+          id: 'run-1',
+          name: 'Captured staff list',
+          status: 'Completed',
+          capturedAt: '2026-10-20T05:00:00Z',
+          rowCount: 25001,
+          parameters: { timeZone: 'Asia/Kolkata' },
+        }],
+        hasMore: false,
+      },
+    })
+  );
+  await page.route('**/api/hr/table-exports', (route) =>
+    route.fulfill({ json: { id: 'export-1', name: 'Reports', status: 'Completed' } })
+  );
+  await page.goto('/hr/reports');
+  await expect(page.getByRole('link', { name: 'Open report Captured staff list' })).toBeVisible();
+}
+
+async function exportExcel(page: Page) {
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Excel' }).click();
+}
+
+test('HR table export downloads the complete binary file without a second text read', async ({ page }) => {
+  await page.addInitScript(() => {
+    const fetchRequest = window.fetch;
+    window.fetch = (input, init) => {
+      if (input instanceof Request && input.url.endsWith('/hr/table-exports/export-1/download')) {
+        document.documentElement.dataset.exportCache = input.cache;
+      }
+      return fetchRequest(input, init);
+    };
+    const readText = Response.prototype.text;
+    Response.prototype.text = async function readResponseText() {
+      const text = await readText.call(this);
+      if (this.url.endsWith('/hr/table-exports/export-1/download')) {
+        document.documentElement.dataset.exportTextLength = String(text.length);
+      }
+      return text;
+    };
+  });
+  const bytes = Buffer.alloc(4 * 1024 * 1024, 0xff);
+  await openHistoryForExport(page);
+  await page.route('**/api/hr/table-exports/export-1/download', (route) =>
+    route.fulfill({
+      contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      body: bytes,
+    })
+  );
+  const completed = page.waitForEvent('download');
+  await exportExcel(page);
+  const file = await completed;
+  expect(file.suggestedFilename()).toBe('Reports.xlsx');
+  expect((await readFile(await file.path())).equals(bytes)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.dataset.exportCache)).toBe('no-store');
+  expect(await page.evaluate(() => document.documentElement.dataset.exportTextLength)).toBeUndefined();
+});
+
+test('Cancel export unlocks the table while a completed file is still in transit', async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  const downloads: string[] = [];
+  page.on('download', (file) => downloads.push(file.suggestedFilename()));
+  await openHistoryForExport(page);
+  await page.route('**/api/hr/table-exports/export-1/download', async (route) => {
+    await held;
+    await route.fulfill({ contentType: 'application/octet-stream', body: 'cancelled' });
+  });
+  const requested = page.waitForRequest('**/api/hr/table-exports/export-1/download');
+  try {
+    await exportExcel(page);
+    await requested;
+    await page.getByRole('button', { name: 'Cancel export' }).click();
+    await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeEnabled({
+      timeout: 3000,
+    });
+  } finally {
+    release();
+  }
+  expect(downloads).toEqual([]);
 });
 
 test('HR and Reports stay in the application shell during repeat navigation', async ({ page }) => {
@@ -224,6 +341,47 @@ test('captured result deep link loads independently of templates and catalogue',
   await expect(page.getByText('Captured staff list', { exact: true })).toBeVisible();
   await expect(page.getByText('Queued', { exact: true })).toBeVisible();
   expect(requests.filter((url) => /\/(library|catalogue)$/.test(url))).toHaveLength(0);
+});
+
+test('returning to a captured page checks current access before showing previous staff rows', async ({ page }) => {
+  await mockWorkspace(page);
+  await page.route('**/api/hr/reports/runs/run-1', (route) =>
+    route.fulfill({
+      json: {
+        id: 'run-1',
+        name: 'Captured staff list',
+        templateId: 'staff-list',
+        status: 'Completed',
+        capturedAt: '2026-10-20T05:00:00Z',
+        rowCount: 11,
+        parameters: { employeeIds: [], departments: [], timeZone: 'Asia/Kolkata' },
+        columns: [{ id: 'employeeName', label: 'Staff', type: 'string' }],
+        totals: { staffCount: 11 },
+        warnings: [],
+      },
+    })
+  );
+  const visited: number[] = [];
+  await page.route('**/api/hr/reports/runs/run-1/rows/query', (route) => {
+    const { page: requested } = route.request().postDataJSON();
+    visited.push(requested);
+    if (visited.length > 2) {
+      return route.fulfill({ status: 403, json: { detail: 'Report access changed.' } });
+    }
+    const rows = Array.from({ length: requested === 1 ? 10 : 1 }, (_, index) => ({
+      employeeName: `Staff ${(requested - 1) * 10 + index + 1}`,
+    }));
+    return route.fulfill({ json: { rows, totalCount: 11, page: requested, pageSize: 10 } });
+  });
+  await page.goto('/hr/reports/runs/run-1?pageSize=10');
+  await expect(page.getByText('Staff 1', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Go to next page' }).click();
+  await expect(page.getByText('Staff 11', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Go to previous page' }).click();
+  await expect.poll(() => visited, { timeout: 4000 }).toEqual([1, 2, 1]);
+  await expect(page.getByRole('alert').filter({ hasText: /access/ })).toBeVisible();
+  await expect(page.getByText('Staff 1', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Captured report totals')).toHaveCount(0);
 });
 
 ['CpdSetup', 'CpdRecord'].forEach((action) => {

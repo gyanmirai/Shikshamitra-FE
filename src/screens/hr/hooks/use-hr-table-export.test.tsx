@@ -97,7 +97,9 @@ describe('complete HR table exports', () => {
     vi.useFakeTimers();
     Object.values(rpc).forEach((mock) => mock.mockReset());
     rpc.create.mockReturnValue(response(completed));
-    rpc.download.mockReturnValue(response(new Blob(['complete table'])));
+    rpc.download.mockImplementation(({ receive }) => ({
+      unwrap: async () => receive(new Blob(['complete table'])),
+    }));
     rpc.cancel.mockReturnValue(response(undefined));
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
@@ -122,7 +124,11 @@ describe('complete HR table exports', () => {
       query: { filters: { month: '2026-09' }, sorts: [{ field: 'netPay', direction: 'desc' }] },
       columns: [{ id: 'netPay', label: 'Net pay' }],
     });
-    expect(rpc.download).toHaveBeenCalledWith('export-1');
+    expect(rpc.download).toHaveBeenCalledWith({
+      id: 'export-1',
+      format: 'excel',
+      receive: expect.any(Function),
+    });
     expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledOnce();
   });
 
@@ -212,6 +218,26 @@ describe('complete HR table exports', () => {
     await act(() => result.current(request));
     expect(rpc.create).toHaveBeenCalledTimes(2);
     expect(rpc.download).toHaveBeenCalledOnce();
+  });
+
+  it('aborts a transfer without cancelling a completed job and permits a fresh download', async () => {
+    let finish!: () => void;
+    const waiting = new Promise<void>((resolve) => { finish = resolve; });
+    const abort = vi.fn(finish);
+    rpc.download.mockReturnValueOnce({ abort, unwrap: () => waiting });
+    const controller = new AbortController();
+    const { result } = renderHook(() => useHrTableExport('employee-table', {}));
+    let pending!: Promise<void>;
+    await act(async () => {
+      pending = result.current({ ...request, signal: controller.signal });
+    });
+    controller.abort();
+    expect(abort).toHaveBeenCalledOnce();
+    await act(() => pending);
+    expect(rpc.cancel).not.toHaveBeenCalled();
+    expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
+    await act(() => result.current(request));
+    expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledOnce();
   });
 
   it('does not download after the owning table unmounts', async () => {

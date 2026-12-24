@@ -10,6 +10,7 @@ import { EmployeeStatusType } from 'src/enums/employee-status-type';
 
 import ChangeStatusForm from './chnage-status-form';
 import { staffSalaryEditorHref } from './payroll-profile-utils';
+import { indiaToday } from '../hr-dashboard/operational-dashboard-state';
 
 const mocks = vi.hoisted(() => ({
   updateStatus: vi.fn(),
@@ -70,12 +71,13 @@ vi.mock('src/redux/hr/employeeApi', () => ({
     mocks.getEmployeeStatusDeactivationCheck(...args),
 }));
 
-const changeStatusForm = (status = EmployeeStatusType.Active) => (
+const changeStatusForm = (status = EmployeeStatusType.Active, awaitingRehireApproval = false) => (
   <ChangeStatusForm
     handleClose={vi.fn()}
     employeeId="manager-1"
     employeeName="Manager One"
     status={status}
+    awaitingRehireApproval={awaitingRehireApproval}
   />
 );
 
@@ -117,7 +119,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
       isError: false,
     });
     await renderForm(EmployeeStatusType.Inactive);
-    expect(screen.getByLabelText('Effective Date')).toHaveValue(dayjs().format('DD-MM-YYYY'));
+    expect(screen.getByLabelText('Effective Date')).toHaveValue(dayjs(indiaToday()).format('DD-MM-YYYY'));
 
     await user.click(screen.getByRole('combobox', { name: 'Select Status' }));
     await user.click(screen.getByRole('option', { name: /^Active/ }));
@@ -137,6 +139,14 @@ describe('ChangeStatusForm manager deactivation warning', () => {
         }),
       })
     );
+  });
+
+  it('makes access approval explicit for a returning hire', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(changeStatusForm(EmployeeStatusType.Inactive, true));
+    await user.click(screen.getByRole('combobox', { name: 'Select Status' }));
+    await user.click(screen.getByRole('option', { name: /^Active/ }));
+    expect(screen.getByText(/Activating this returning staff member approves/)).toBeVisible();
   });
 
   it('lists every server blocker and prevents activation until a successful recheck', async () => {

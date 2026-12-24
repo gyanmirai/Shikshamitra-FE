@@ -22,7 +22,12 @@ import {
 
 import type { ITransportApplicationPayload } from '../../type';
 
-type Props = { academicYearId: string; request: ITransportApplicationPayload };
+type Props = {
+  academicYearId: string;
+  request: ITransportApplicationPayload;
+  showFinanceDetails?: boolean;
+  canRetryFinance?: boolean;
+};
 
 const displayDate = (value?: string | null) =>
   value ? dayjs(value).format('DD/MM/YYYY') : undefined;
@@ -55,7 +60,12 @@ function Details({ items }: { items: [string, string | null | undefined][] }) {
   );
 }
 
-export default function TransportApplicationDetail({ academicYearId, request }: Props) {
+export default function TransportApplicationDetail({
+  academicYearId,
+  request,
+  showFinanceDetails = true,
+  canRetryFinance = true,
+}: Props) {
   const query = useGetRouteStopDataQuery(
     { applicationId: request.id, academicYearId },
     { skip: !request.id }
@@ -66,7 +76,8 @@ export default function TransportApplicationDetail({ academicYearId, request }: 
   const financeStatus = String(record.financeSyncStatus ?? '')
     .replace(/\s/g, '')
     .toLowerCase();
-  const allowsFinanceRetry = financeStatus === 'farepending' || financeStatus === 'actionrequired';
+  const allowsFinanceRetry =
+    canRetryFinance && (financeStatus === 'farepending' || financeStatus === 'actionrequired');
   const fare = record.estimatedFeeAmount ?? record.feeAmount;
   const retry = async () => {
     if (!request.id) return;
@@ -121,7 +132,7 @@ export default function TransportApplicationDetail({ academicYearId, request }: 
       )}
       {detail && (
         <Grid container spacing={2}>
-          <Grid size={{ xs: 12, md: 8 }}>
+          <Grid size={{ xs: 12, md: showFinanceDetails ? 8 : 12 }}>
             <Stack spacing={2}>
               <FormSectionCard title="Request Details" icon={GlobalIcons.admissionDetails}>
                 <Details
@@ -178,36 +189,41 @@ export default function TransportApplicationDetail({ academicYearId, request }: 
               </FormSectionCard>
             </Stack>
           </Grid>
-          <Grid size={{ xs: 12, md: 4 }}>
-            <FormSectionCard title="Transport Fare" icon={GlobalIcons.transportFare}>
-              <Typography variant="h6">
-                {fare == null ? 'Fare pending' : formatFare(fare)}
-              </Typography>
-              {record.status === TransportStatus.Approve && financeStatusLabels[financeStatus] && (
-                <Box>
-                  <Typography variant="subtitle2">{financeStatusLabels[financeStatus]}</Typography>
-                  {record.financeSyncReason && (
-                    <Typography variant="body2" color="text.secondary">
-                      {record.financeSyncReason}
-                    </Typography>
+          {showFinanceDetails && (
+            <Grid size={{ xs: 12, md: 4 }}>
+              <FormSectionCard title="Transport Fare" icon={GlobalIcons.transportFare}>
+                <Typography variant="h6">
+                  {fare == null ? 'Fare pending' : formatFare(fare)}
+                </Typography>
+                {record.status === TransportStatus.Approve &&
+                  financeStatusLabels[financeStatus] && (
+                    <Box>
+                      <Typography variant="subtitle2">
+                        {financeStatusLabels[financeStatus]}
+                      </Typography>
+                      {record.financeSyncReason && (
+                        <Typography variant="body2" color="text.secondary">
+                          {record.financeSyncReason}
+                        </Typography>
+                      )}
+                      {allowsFinanceRetry && (
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          color="inherit"
+                          startIcon={<Iconify icon={GlobalIcons.resetIcon} />}
+                          loading={financeMutation.isLoading}
+                          onClick={retry}
+                          sx={{ mt: 1 }}
+                        >
+                          Retry Finance update
+                        </Button>
+                      )}
+                    </Box>
                   )}
-                  {allowsFinanceRetry && (
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      color="inherit"
-                      startIcon={<Iconify icon={GlobalIcons.resetIcon} />}
-                      loading={financeMutation.isLoading}
-                      onClick={retry}
-                      sx={{ mt: 1 }}
-                    >
-                      Retry Finance update
-                    </Button>
-                  )}
-                </Box>
-              )}
-            </FormSectionCard>
-          </Grid>
+              </FormSectionCard>
+            </Grid>
+          )}
         </Grid>
       )}
     </Stack>

@@ -9,6 +9,10 @@ import ScopedStudentReportPreview from './ScopedStudentReportPreview';
 import { studentReportJobFormat } from '../utils/student-report-file';
 import { useStudentReportScopeOptions } from '../hooks/use-student-report-scope-options';
 import {
+  studentListScopeLabels,
+  studentListFilterDescriptions,
+} from '../utils/student-list-report-model';
+import {
   studentReportTitle,
   formatReportExitDates,
   reportRegenerationInput,
@@ -56,10 +60,29 @@ export default function StudentReportHistoryPreview({
     request.academicYearId
       ? savedScopeLabel(request.academicYearId, academic?.academicYears, 'Selected academic year')
       : 'All permitted academic years',
-    savedScopeLabel(request.boardId, academic?.boards, 'Selected board'),
-    savedScopeLabel(request.mediumId, academic?.mediums, 'Selected medium'),
-    savedScopeLabel(request.standardId, academic?.standards, 'Selected class'),
-    savedScopeLabel(request.divisionId, academic?.divisions, 'Selected division'),
+    ...(request.listFilters
+      ? [
+          ...studentListScopeLabels(request.listFilters, academic?.boards ?? [], 'boardIds'),
+          ...studentListScopeLabels(request.listFilters, academic?.mediums ?? [], 'mediumIds', [
+            academic?.boards ?? [],
+          ]),
+          ...studentListScopeLabels(request.listFilters, academic?.standards ?? [], 'standardIds', [
+            academic?.mediums ?? [],
+            academic?.boards ?? [],
+          ]),
+          ...studentListScopeLabels(request.listFilters, academic?.divisions ?? [], 'divisionIds', [
+            academic?.standards ?? [],
+            academic?.mediums ?? [],
+            academic?.boards ?? [],
+          ]),
+          ...studentListFilterDescriptions(request.reportType, request.listFilters),
+        ]
+      : [
+          savedScopeLabel(request.boardId, academic?.boards, 'Selected board'),
+          savedScopeLabel(request.mediumId, academic?.mediums, 'Selected medium'),
+          savedScopeLabel(request.standardId, academic?.standards, 'Selected class'),
+          savedScopeLabel(request.divisionId, academic?.divisions, 'Selected division'),
+        ]),
     request.ageAsOf && `Age as of ${formatDateOnly(request.ageAsOf)}`,
     job.reportType === 'BirthdayWishList' && `Birthday dates ${formatReportBirthdayDates(request)}`,
     job.reportType === 'LeftStudentList' && `Exit dates ${formatReportExitDates(request)}`,

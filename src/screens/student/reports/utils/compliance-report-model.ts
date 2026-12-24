@@ -19,32 +19,32 @@ export const complianceReportDefinitions: Record<
   { title: string; description: string; columns: string }
 > = {
   UdiseBaseline: {
-    title: 'Generic UDISE+ Student Export',
+    title: 'UDISE+ Student Status',
     description:
-      'Current student baseline and saved identity/compliance statuses for school review. This is not an official UDISE submission file.',
+      'Review recorded student identity fields, UDISE sync statuses and missing identifiers for internal reconciliation.',
     columns:
-      'Student, GR number, board, medium, class, division, masked Aadhaar/APAAR/PEN/UDISE identifiers, verification, consent, sync status and last recorded UDISE export.',
+      'GR Number, Student, Board, Medium, Class, Division, masked Aadhaar, APAAR, PEN and UDISE Code, verification, consent, sync status and Last UDISE Export.',
   },
   GujaratCompliance: {
-    title: 'Gujarat/GSEB Student Compliance Report',
+    title: 'GSEB Compliance',
     description:
-      'Existing GSEB student fields and saved identity statuses for reconciliation. Only records whose stored board type is GSEB are included; this is not state certification.',
+      'Review recorded GSEB student identity and compliance statuses for internal reconciliation.',
     columns:
-      'Student, GR number, GSEB board, medium, class, division, masked Aadhaar/APAAR/PEN/UDISE identifiers, verification, consent, sync status and last recorded UDISE export.',
+      'GR Number, Student, Board, Medium, Class, Division, masked Aadhaar, APAAR, PEN and UDISE Code, verification, consent, sync status and Last UDISE Export.',
   },
   IdentityExceptions: {
-    title: 'Aadhaar/APAAR Exception Report',
+    title: 'Aadhaar & APAAR Issues',
     description:
-      'Includes missing compliance records, Aadhaar or APAAR verification other than Verified, or APAAR consent other than Granted. This reports saved statuses, not an eligibility decision.',
+      'Review missing compliance records, verification issues and outstanding APAAR consent.',
     columns:
-      'Student, GR number, board, medium, class, division, masked Aadhaar and APAAR, verification statuses and APAAR consent.',
+      'GR Number, Student, Class, Division, masked Aadhaar and APAAR, verification statuses, APAAR Consent, Issues and Issue Count.',
   },
   EligibilityTracking: {
-    title: 'RTE/Scholarship/Caste Certificate Tracking Report',
+    title: 'Benefits & Certificates',
     description:
-      'Existing RTE, scholarship and caste-certificate tracking values. No eligibility or benefit approval is inferred.',
+      'Review recorded RTE status, scholarship progress and caste certificate verification.',
     columns:
-      'Student, GR number, board, medium, class, division, recorded RTE flag, scholarship status/scheme, masked application and caste-certificate references, and certificate verification.',
+      'GR Number, Student, Class, Division, RTE Status, Scholarship Scheme, Scholarship Status, masked Application Number, masked Caste Certificate and Caste Certificate Verification.',
   },
 };
 
@@ -53,67 +53,67 @@ const studentListAndSummaryReportDefinitions: Record<
   { title: string; description: string }
 > = {
   DivisionStrength: {
-    title: 'Student Strength Division Wise Summary',
-    description: 'Count active students by class and division for the selected academic year.',
+    title: 'Class & Division Strength',
+    description: 'Review active students, seat capacity and occupancy by division.',
   },
   GenderStrength: {
-    title: 'Genderwise Student Strength Summary',
-    description: 'Count active students by class, division and recorded gender.',
+    title: 'Gender by Class & Division',
+    description: 'Compare recorded gender counts across classes and divisions.',
   },
   GenderSummary: {
-    title: 'Genderwise Summary',
+    title: 'Gender Distribution',
     description: 'Count active students by recorded gender across the selected scope.',
   },
   MotherTongueSummary: {
-    title: 'Mother Tongue Wise Report',
-    description: 'Count active students by recorded mother tongue across the selected scope.',
+    title: 'Mother Tongue Distribution',
+    description: 'Review student counts and percentages by recorded mother tongue.',
   },
   ReligionSummary: {
-    title: 'Religion Wise Report',
-    description: 'Count active students by recorded religion across the selected scope.',
+    title: 'Religion Distribution',
+    description: 'Review student counts and percentages by recorded religion.',
   },
   CasteCategorySummary: {
-    title: 'Caste Category Wise Report',
-    description: 'Count active students by recorded caste category across the selected scope.',
+    title: 'Caste Category Distribution',
+    description: 'Review student counts and percentages by recorded caste category.',
   },
   BloodGroupSummary: {
-    title: 'Blood Group Wise Report',
-    description: 'Count active students by recorded blood group across the selected scope.',
+    title: 'Blood Group Distribution',
+    description: 'Review recorded blood groups, percentages and Rh-positive and Rh-negative totals.',
   },
   AgeSummary: {
-    title: 'Age Wise Summary',
+    title: 'Age Distribution',
     description: 'Count active students by age in completed years on the selected date.',
   },
   DivisionStudentList: {
-    title: 'Student List – Division Wise Serial No',
+    title: 'Students by Division',
     description: 'List active students with serial numbers that restart in each division.',
   },
   GrNumberStudentList: {
-    title: 'Student List – ID No Wise',
+    title: 'Students by GR Number',
     description: 'List active students in GR number order.',
   },
   AgeStudentList: {
-    title: 'Agewise List',
-    description: 'List active students and their age in completed years on the selected date.',
+    title: 'Student Age List',
+    description: 'Review student ages in years, months and days on the selected date.',
   },
   StudentContactList: {
     title: 'Student Contact List',
     description: 'List active students with their GR number, class, division and primary phone.',
   },
   BirthdayWishList: {
-    title: 'All Birthday Wish List Report',
-    description: 'List birthdays by day and month within the selected dates and academic scope.',
+    title: 'Student Birthdays',
+    description: 'Find student birthdays and ages within the selected academic scope and dates.',
   },
   LeftStudentList: {
-    title: 'Left Student List',
-    description: 'List students who left, with their recorded exit date and last placement.',
+    title: 'Student Exits',
+    description: 'Review completed withdrawals, transfers and graduations by exit date and last placement.',
   },
   AddressLabels: {
-    title: 'Address Label Report',
+    title: 'Address Labels',
     description: 'Print one label per active student using the local address first, or the permanent address when the local address is missing.',
   },
   StudentDetailForm: {
-    title: 'Student Detail Information Form',
+    title: 'Student Information',
     description: 'Print the selected student’s recorded identity, placement, GR number, guardian, contact and address details.',
   },
   StudentRegister: {
@@ -125,16 +125,16 @@ const studentListAndSummaryReportDefinitions: Record<
     description: 'List students enrolled during the selected academic year in GR number order, with status and their local and permanent addresses.',
   },
   NewStudentAdmissions: {
-    title: 'New Student Admission Report',
+    title: 'New Student Admissions',
     description: 'List students newly activated through Admissions or direct registration within the selected dates.',
   },
   AdmissionCategoryList: {
-    title: 'Admission Categorywise List',
+    title: 'Students by Admission Type',
     description: 'List students by their original recorded admission category, including records with no category.',
   },
   StudentDataVerification: {
-    title: 'Verify Student Data',
-    description: 'Find active students with missing dates of birth, GR numbers, divisions or primary phone numbers.',
+    title: 'Student Data Quality',
+    description: 'Find active students with missing or invalid student information.',
   },
 };
 
@@ -252,20 +252,24 @@ export function reportJobActions(
       ['Completed', 'Failed', 'Expired', 'Cancelled'].includes(status),
   };
 }
+const complianceStatusColumns = new Set(['aadhaar verification', 'apaar verification', 'apaar consent', 'udise sync status', 'caste certificate verification', 'scholarship status', 'rte status', 'rte recorded']);
+
 export function reportCellValue(column: string, value: string | null) {
   if (!value) return '—';
   if (
-    [
-      'Aadhaar verification',
-      'APAAR verification',
-      'APAAR consent',
-      'UDISE sync status',
-      'Caste certificate verification',
-      'Scholarship status',
-    ].includes(column)
+    complianceStatusColumns.has(column.toLowerCase())
   )
     return value.replace(/([a-z])([A-Z])/g, '$1 $2');
   return value;
+}
+export function complianceStatusColor(column: string, value: string) {
+  if (!complianceStatusColumns.has(column.toLowerCase()) || value === '—') return undefined;
+  const normalized = value.replace(/\s/g, '').toLowerCase();
+  if (['verified', 'granted', 'ready', 'exported', 'approved', 'disbursed'].includes(normalized)) return 'success' as const;
+  if (['rejected', 'mismatch', 'expired', 'refused', 'revoked'].includes(normalized)) return 'error' as const;
+  if (['pending', 'requested', 'notready', 'needscorrection'].includes(normalized)) return 'warning' as const;
+  if (['applied', 'eligible', 'yes'].includes(normalized)) return 'info' as const;
+  return 'default' as const;
 }
 export function getStudentReportError(error: unknown, fallback: string) {
   const problem = parseApiProblemDetail(error);

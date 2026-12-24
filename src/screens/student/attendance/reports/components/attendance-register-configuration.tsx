@@ -8,7 +8,8 @@ import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
 import { StudentFeedback } from 'src/components/student-feedback';
-import { Box, Stack, Button, Typography, LinearProgress } from '@mui/material';
+import { Box, Grid, Stack, Button, Typography, LinearProgress } from '@mui/material';
+import ReportCheckboxSelect from 'src/components/common-report/ReportCheckboxSelect';
 import { FormSectionHeader } from 'src/components/form-section-card/section-header';
 import {
   ReportConfigurationBody,
@@ -17,17 +18,12 @@ import {
 
 import { AttendanceReportFilters } from './AttendanceReportFilters';
 import AttendanceRegisterPreview from './attendance-register-preview';
-import { AttendanceClassFilters } from '../../setting/attendance-context';
 import { useAttendanceRegisterScope } from '../use-attendance-register-scope';
 import {
-  attendanceGenderOptions,
   attendanceReportRequest,
-  readAttendanceReportGender,
   attendanceReportDefinitions,
 } from '../attendance-report-model';
-
-const allGenders = '__all__';
-const genderOptions = [{ value: allGenders, label: 'All genders' }, ...attendanceGenderOptions];
+import { attendanceScopeFields, attendanceCriteriaFilters } from '../attendance-report-criteria';
 
 export default function AttendanceRegisterConfiguration({
   owner,
@@ -42,18 +38,16 @@ export default function AttendanceRegisterConfiguration({
 }) {
   const [previewRequest, setPreviewRequest] = useState<AttendanceReportRequest | null>(null);
   const { period } = attendanceReportDefinitions[reportType];
-  const monthly = period === 'month' || period === 'monthly-range';
-  const scope = useAttendanceRegisterScope(period);
+  const scope = useAttendanceRegisterScope(period, reportType);
   const {
     context,
     range,
     assignedClassesOnly,
-    assignedClassLabel,
-    assignedDivisionLabel,
+    criteria,
+    options,
   } = scope;
-  const format = context.params.get('format') === 'excel' ? 'excel' : 'pdf';
-  const gender = monthly ? readAttendanceReportGender(context.params.get('gender')) : undefined;
-  const request = attendanceReportRequest(scope.request, reportType, format, gender);
+  const format = context.params.get('format') === 'pdf' ? 'pdf' : 'excel';
+  const request = attendanceReportRequest(scope.request, reportType, format, undefined, criteria);
   const dateMessage = {
     register: 'Select a valid date range with From on or before To.',
     daily: 'Select a valid attendance date.',
@@ -63,14 +57,10 @@ export default function AttendanceRegisterConfiguration({
   const canPreview = scope.hasScope && scope.valid && !scope.loadingScope && !context.isScopeError;
   const scopeLabel = [
     context.currentYear?.name,
-    !assignedClassesOnly && context.currentBoard?.name,
-    !assignedClassesOnly && context.currentMedium?.name,
-    assignedClassesOnly
-      ? assignedClassLabel
-      : context.standards.find(({ id }) => id === context.standardId)?.name || 'All classes',
-    assignedClassesOnly
-      ? assignedDivisionLabel
-      : context.divisions.find(({ id }) => id === context.divisionId)?.name,
+    assignedClassesOnly && 'My assigned classes',
+    ...attendanceScopeFields.map(([key, , , label]) => criteria[key].length
+      ? options[key].filter((option) => criteria[key].includes(option.value)).map((option) => option.label).join(', ')
+      : `All ${label.toLowerCase()}${label === 'Class' ? 'es' : 's'}`),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -79,38 +69,31 @@ export default function AttendanceRegisterConfiguration({
     <Stack sx={{ flex: 1, minHeight: 0 }}>
       <ReportConfigurationBody spacing={2}>
         <FormSectionHeader title="Report Scope" icon="mdi:school-outline" />
-        {context.currentYear && (
-          <Typography variant="body2" color="text.secondary">
-            {context.currentYear.name}
-          </Typography>
-        )}
-        {assignedClassesOnly ? (
-          <Typography variant="body2">
-            {[assignedClassLabel || 'My assigned classes', assignedDivisionLabel]
-              .filter(Boolean)
-              .join(' · ')}
-          </Typography>
-        ) : (
-          <AttendanceClassFilters context={context} />
-        )}
+        {scope.hasLinkedYear && context.currentYear?.name && <Typography variant="body2" color="text.secondary">{context.currentYear.name}</Typography>}
+        {assignedClassesOnly && <Typography variant="caption" color="text.secondary">Limited to my assigned classes.</Typography>}
+        <Grid container spacing={2}>
+          {attendanceScopeFields.map(([key, , , label]) => (
+            <Grid key={key} size={{ xs: 12, sm: 6 }}>
+              <ReportCheckboxSelect name={key} label={label} selected={criteria[key]} options={options[key]}
+                disabled={scope.loadingScope || context.isScopeError || busy}
+                error={!scope.loadingScope && criteria[key].some((id) => !options[key].some((option) => option.value === id))}
+                onChange={(selected) => scope.changeCriteria(key, selected)} />
+            </Grid>
+          ))}
+        </Grid>
+        <FormSectionHeader title="Report Filters" icon="mdi:filter-variant" />
         <AttendanceReportFilters
           period={period}
           range={range}
         />
-        {monthly && (
-          <Box sx={{ width: '100%', maxWidth: 245 }}>
-            <CustomSelect
-              fullWidth
-              size="small"
-              label="Gender"
-              value={gender ?? allGenders}
-              options={genderOptions}
-              onChange={(value) =>
-                context.update({ gender: readAttendanceReportGender(String(value)) })
-              }
-            />
-          </Box>
-        )}
+        <Grid container spacing={2}>
+          {attendanceCriteriaFilters(reportType).map(({ key, label, choices }) => (
+            <Grid key={key} size={{ xs: 12, sm: 6 }}>
+              <ReportCheckboxSelect name={key} label={label} selected={criteria[key]} options={choices}
+                disabled={scope.loadingScope || busy} onChange={(selected) => scope.changeCriteria(key, selected)} />
+            </Grid>
+          ))}
+        </Grid>
         {scope.loadingScope && <LinearProgress aria-label="Loading attendance report scope" />}
         {!scope.loadingScope && (!scope.hasScope || context.isScopeError) && (
           <StudentFeedback
@@ -120,7 +103,7 @@ export default function AttendanceRegisterConfiguration({
           >
             {scope.hasLinkedYear || assignedClassesOnly || scope.invalidLinkedPlacement
               ? 'The academic year or class scope in this link is unavailable.'
-              : 'Select an academic year, board, and medium to preview attendance.'}
+              : 'No academic scope is available for this report.'}
           </StudentFeedback>
         )}
         {!scope.valid && (
@@ -154,6 +137,9 @@ export default function AttendanceRegisterConfiguration({
         )}
       </ReportConfigurationBody>
       <ReportConfigurationFooter>
+        <Button size="small" variant="outlined" disabled={busy || scope.loadingScope} onClick={scope.resetCriteria} startIcon={<Iconify icon={GlobalIcons.resetFilter} />}>
+          Reset filters
+        </Button>
         <Button
           size="small"
           variant={onQueue ? 'outlined' : 'contained'}

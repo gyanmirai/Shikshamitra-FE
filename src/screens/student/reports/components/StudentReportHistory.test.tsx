@@ -46,7 +46,7 @@ vi.mock('../hooks/use-student-report-scope-options', () => ({
     currentData: { academicYears: [{ id: 'saved-year', name: '2025–26' }] },
   }),
 }));
-vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
+vi.mock('src/components/iconify', () => ({ Iconify: ({ icon }: { icon: string }) => <span data-icon={icon} /> }));
 vi.mock('src/components/customizabaleTable', () => ({
   default: ({ columns, data }: { columns: IColumn[]; data: RecordsReportJob[] }) => (
     <table>
@@ -106,15 +106,17 @@ it('opens the scoped preview with saved criteria and only offers the direct view
     'Rows',
     'Actions',
   ]);
-  const readableFileName = screen.getByText('Address Label Report - 08-12-2026.pdf');
+  expect(screen.getByRole('columnheader', { name: 'Actions' })).toHaveStyle({ textAlign: 'left' });
+  expect(screen.getByRole('button', { name: 'Open PDF for Address Labels' }).querySelector('[data-icon="mdi:file-pdf-box"]')).toBeTruthy();
+  const readableFileName = screen.getByText('Address Labels - 08-12-2026.pdf');
   expect(readableFileName).toHaveAttribute('title', 'address-labels.pdf');
   expect(screen.getByText(/08-12-2026 \d{1,2}:\d{2} [AP]M/)).toBeInTheDocument();
   expect(
     within(readableFileName.closest('tr')!)
       .getAllByRole('button')
       .map((button) => button.getAttribute('aria-label'))
-  ).toEqual(['View report for Address Label Report', 'Open PDF for Address Label Report']);
-  fireEvent.click(screen.getByRole('button', { name: 'View report for Address Label Report' }));
+  ).toEqual(['View report for Address Labels', 'Open PDF for Address Labels']);
+  fireEvent.click(screen.getByRole('button', { name: 'View report for Address Labels' }));
   const preview = screen.getByRole('dialog');
   expect(JSON.parse(preview.getAttribute('data-request')!)).toMatchObject(completedJob.request);
   expect(preview).toHaveTextContent('2025–26');
@@ -143,7 +145,7 @@ it.each(['Failed', 'Expired', 'Cancelled'] as const)(
     const onOpenFilters = vi.fn();
     render(<StudentReportHistory onOpenFilters={onOpenFilters} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Generate again for Address Label Report' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Generate again for Address Labels' }));
     expect(onOpenFilters).toHaveBeenCalledWith(job);
     expect(mocks.create).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /^Open PDF/ })).not.toBeInTheDocument();
@@ -203,6 +205,6 @@ it('announces accepted work with a row spinner while history loads', () => {
     '1 report waiting or generating on this page.'
   );
   expect(
-    screen.getByRole('button', { name: 'Cancel generation of Address Label Report' })
+    screen.getByRole('button', { name: 'Cancel generation of Address Labels' })
   ).toBeInTheDocument();
 });

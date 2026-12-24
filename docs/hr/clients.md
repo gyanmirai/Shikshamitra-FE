@@ -3,12 +3,18 @@ module: hr
 domain: clients
 content_type: Reference
 status: canonical
-updated_on: 2026-12-23
+updated_on: 2026-12-24
 owner: frontend-team
 audience: humans-and-agents
 ---
 
 # Find HR frontend API clients
+
+The directory uses `employeeApi.ts` to verify the latest exit before creating a linked employment period.
+Only the create request sends `previousEmploymentId` inside the multipart `Data` field.
+Status changes refresh `staff-service-book-api.ts` and record a permanent exit on the server.
+Its scoped clearance query reads current Library visibility plus the two review flags after exit.
+Equipment and settlement reviews use milestone types 11 and 12.
 
 `employee-icard-template-api.ts` retains the existing template, scoped school-logo, protected asset, and PDF endpoints. The staff builder writes schema version 2 through `employee-builder-state.ts`: `layoutJson` preserves front/back canvas elements and explicit `widthMm`/`heightMm`; `printSettingsJson` declares millimetre units and duplex/output settings. The legacy adapter converts prior margin/gap points once and keeps custom styles and palette bindings. The saved legacy field list is synchronized with visible configured staff bindings so backend field gates remain meaningful. Backend rendering and validation remain owned by [HR API documentation](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/api.md).
 
@@ -135,6 +141,16 @@ Meetings and older events with two midnight boundaries use their written dates a
 Holiday dates include the final day.
 
 The biometric attendance history screen owns batch paging, locking, and downloads.
+The [device client](../../src/redux/hr/attendance-device-events-api.ts) requests ten punches at a time from `GET /api/hr/attendance/device-events` and sends the optional status filter to the server.
+Only an explicit confirmation calls `POST /api/hr/attendance/device-events/{id}/retry`.
+Retry invalidates attendance, import and event queries even when the response is lost.
+The [email client](../../src/redux/hr/notification-history-api.ts) reads `/api/attendance/automated-notifications` and creates or deletes one rule per attendance status.
+Delivery History requests ten records at a time from `GET /api/attendance/notifications`.
+The bookmark stores the optional `deliveryStatus` and one-based `deliveryPage`.
+The client sends only known statuses to the API and resets paging when the filter changes.
+Pending requests use `NotificationTime asc` and display waiting times estimated at the completion of the request.
+Other requests sort by descending queue time and ID.
+Both clients check the expected tenant and user at request time, use separate cache keys per session owner and release unused data immediately.
 The batch detail workspace owns its row queries, edit draft, and discard confirmation, and mounts only when an operator opens a batch.
 The remarks input is a draft editor and is excluded from sorting, filtering and export.
 
@@ -336,6 +352,12 @@ The frontend does not calculate financial totals or infer eligibility from regis
 
 `src/redux/hr/hrTableExportApi.ts` owns create, status, cancel and authenticated download calls under `/api/hr/table-exports`.
 `use-hr-table-export.ts` captures the current query and ordered data columns, polls a background capture and downloads only a completed file.
+The authenticated binary download reads the response once and passes a nonempty file of the requested type directly to the active table.
+It discards the file if the school, operator or session changes during transfer.
+Neither file bytes nor temporary download URLs enter the Redux cache.
+Cancel export requests cancellation while a job is pending and aborts the browser transfer once a file is ready.
+Closing the table also aborts an active transfer.
+Captured report history, run metadata and result pages leave the query cache after their final subscriber leaves, so revisiting a page checks current access again.
 Paginated sources never collect pages in the browser for export.
 `use-report-preview-export.ts` captures an unsaved definition through the Build-protected pipeline before exporting the complete captured result.
 Backend API and access ownership are documented in `../../../Shikshamitra-BE/docs/modules/hr/references/hr-table-exports.md`.

@@ -57,7 +57,11 @@ export function ReportRunResult({ id }: { id: string }) {
     if (run)
       setPoll(isReportPending(run) || run.excelStatus === 'Queued' || run.pdfStatus === 'Queued');
   }, [run]);
-  if (loadError) return <Alert severity="error">{reportError(loadError)}</Alert>;
+  const accessError =
+    rowsError && 'status' in rowsError && [401, 403, 404].includes(Number(rowsError.status))
+      ? rowsError
+      : loadError;
+  if (accessError) return <Alert severity="error">{reportError(accessError)}</Alert>;
   if (isLoading || !run) return <LinearProgress aria-label="Loading generated report" />;
   return (
     <Stack spacing={2} sx={{ height: 1, minHeight: 0 }}>

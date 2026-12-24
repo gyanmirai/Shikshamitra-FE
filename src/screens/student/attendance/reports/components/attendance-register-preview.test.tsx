@@ -55,7 +55,7 @@ it('uses the saved gender summary request and shows eligibility and missing gend
     expect.objectContaining({ skip: false })
   );
   expect(register).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ skip: true }));
-  expect(screen.getByRole('dialog', { name: 'Daily Strength & Gender Summary' })).toBeVisible();
+  expect(screen.getByRole('dialog', { name: 'Daily Attendance by Gender' })).toBeVisible();
   expect(screen.getByRole('cell', { name: 'Not recorded' })).toBeVisible();
   expect(screen.getByRole('columnheader', { name: 'Unmarked' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Queue export' }));

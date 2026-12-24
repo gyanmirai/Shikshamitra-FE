@@ -14,7 +14,11 @@ export const useCreateHrTableExportMutation = () => [
     }),
 ];
 export const useDownloadHrTableExportMutation = () => [
-  (id: string) => trigger(`/synthetic-hr/exports/${id}/download`, undefined, true),
+  ({ id, receive }: { id: string; receive: (file: Blob) => void }) => {
+    const controller = new AbortController();
+    const request = trigger(`/synthetic-hr/exports/${id}/download`, { signal: controller.signal }, true);
+    return { abort: () => controller.abort(), unwrap: async () => receive(await request.unwrap()) };
+  },
 ];
 export const useLazyHrTableExportStatusQuery = () => [
   (id: string) => trigger(`/synthetic-hr/exports/${id}`),

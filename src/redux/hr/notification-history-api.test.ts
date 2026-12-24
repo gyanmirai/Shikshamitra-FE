@@ -7,6 +7,7 @@ import { notificationSelfApi } from 'src/redux/communication/notification-self-a
 
 import { appraisalInsightsApi } from './appraisal-insights-api';
 import { employeeOnboardingApi } from './employeeOnboardingApi';
+import { deviceEventsApi } from './attendance-device-events-api';
 import { notificationHistoryApi as api } from './notification-history-api';
 
 vi.hoisted(() => {
@@ -40,8 +41,57 @@ it('requests stable bounded attendance pages and never sends an owner in the URL
     })
   );
   await store.dispatch(api.endpoints.attendanceDeliveries.initiate({ owner, page: 2 })).unwrap();
+  await store
+    .dispatch(
+      api.endpoints.attendanceDeliveries.initiate({
+        owner,
+        page: 2,
+        deliveryStatus: 'PENDING',
+      })
+    )
+    .unwrap();
+  await store
+    .dispatch(
+      api.endpoints.attendanceDeliveries.initiate({
+        owner,
+        page: 2,
+        deliveryStatus: 'UNCERTAIN',
+      })
+    )
+    .unwrap();
   expect(requests).toEqual([
     { skipCount: '10', maxResultCount: '10', sorting: 'NotificationTime desc, Id desc' },
+    {
+      skipCount: '10',
+      maxResultCount: '10',
+      deliveryStatus: 'PENDING',
+      sorting: 'NotificationTime asc',
+    },
+    {
+      skipCount: '10',
+      maxResultCount: '10',
+      deliveryStatus: 'UNCERTAIN',
+      sorting: 'NotificationTime desc, Id desc',
+    },
+  ]);
+});
+
+it('requests only the selected device event page and excludes owner and all-status placeholders', async () => {
+  const requests: Record<string, string>[] = [];
+  mswServer.use(
+    http.get('*/api/hr/attendance/device-events', ({ request }) => {
+      requests.push(Object.fromEntries(new URL(request.url).searchParams));
+      return HttpResponse.json({ items: [], totalCount: 0 });
+    })
+  );
+  const { attendanceDeviceEvents } = deviceEventsApi.endpoints;
+  await store.dispatch(attendanceDeviceEvents.initiate({ owner, page: 1 })).unwrap();
+  await store
+    .dispatch(attendanceDeviceEvents.initiate({ owner, page: 2, status: 'failed' }))
+    .unwrap();
+  expect(requests).toEqual([
+    { skipCount: '0', maxResultCount: '10' },
+    { skipCount: '10', maxResultCount: '10', status: 'failed' },
   ]);
 });
 
@@ -85,9 +135,21 @@ it.each(['different:member', 'school:different'])(
     const args = { owner: other, page: 1 };
     const results = await Promise.all([
       store.dispatch(attendanceDeliveries.initiate(args)),
+      store.dispatch(api.endpoints.attendanceEmailRules.initiate(other)),
+      store.dispatch(api.endpoints.changeAttendanceEmail.initiate({ owner: other, enable: 0 })),
+      store.dispatch(api.endpoints.changeAttendanceEmail.initiate({ owner: other, remove: 'id' })),
+      store.dispatch(deviceEventsApi.endpoints.attendanceDeviceEvents.initiate(args)),
+      store.dispatch(
+        deviceEventsApi.endpoints.retryAttendanceDeviceEvent.initiate({ owner: other, id: 'event' })
+      ),
       store.dispatch(pendingStaffInvitations.initiate(args)),
       store.dispatch(invitationIntroduction.initiate(other)),
-      store.dispatch(employeeOnboardingApi.endpoints.regenerateEmployeeApplicationLink.initiate({ id: 'candidate', owner: other })),
+      store.dispatch(
+        employeeOnboardingApi.endpoints.regenerateEmployeeApplicationLink.initiate({
+          id: 'candidate',
+          owner: other,
+        })
+      ),
       store.dispatch(
         saveInvitationIntroduction.initiate({ owner: other, introduction: 'Welcome' })
       ),

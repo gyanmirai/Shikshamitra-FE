@@ -203,6 +203,10 @@ export default function AttendanceReportHistory({
     {
       id: 'actions',
       label: 'Actions',
+      align: 'left',
+      headerAlign: 'left',
+      isSort: false,
+      isFilter: false,
       minWidth: 100,
       sticky: true,
       stickyPosition: 'right',
@@ -227,7 +231,7 @@ export default function AttendanceReportHistory({
             id: 'download',
             label,
             ariaLabel: `${label} for ${reportTitle}`,
-            icon: GlobalIcons.download,
+            icon: job.format === 'pdf' ? GlobalIcons.pdf : GlobalIcons.excel,
             onClick: () => downloadFile(job),
             loading: downloadState.isLoading && downloadState.originalArgs?.id === job.id,
             disabled: job.format === 'excel' && downloadState.isLoading,
@@ -266,7 +270,7 @@ export default function AttendanceReportHistory({
           <AdaptiveThreeDotsActions
             actions={rowActions}
             moreLabel={`Actions for ${reportTitle}`}
-            sx={{ justifyContent: 'flex-end' }}
+            sx={{ justifyContent: 'flex-start' }}
           />
         ) : (
           '—'
