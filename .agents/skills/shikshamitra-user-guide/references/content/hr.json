@@ -405,7 +405,7 @@
           "steps": [
             "Open the staff row’s Change Status action. Check the current status and select the intended status.",
             "Enter the required remarks. For Left or Retired, check the Library clearance information if it appears and coordinate returns with Library staff.",
-            "Check the effective date before confirming. Left and Retired disable sign-in immediately and cannot be reversed in Staff Status. Reopen the row to verify the saved status."
+            "Check the effective date before confirming. Left and Retired disable sign-in immediately and cannot be reversed in Staff Status. Check the last working day and follow up on the Clearance checklist in Service Book."
           ],
           "result": "The saved employment status is visible in the directory and can affect attendance and payroll eligibility.",
           "sources": [
@@ -416,6 +416,42 @@
             "docs/hr/workflows.md"
           ],
           "help": "If the status change is blocked, read the readiness and validation message. Ask the owning HR, payroll or Library operator to resolve any prerequisite."
+        },
+        {
+          "id": "rehire-staff",
+          "title": "Rehire a returning staff member",
+          "location": "HR › Staff › Staff Directory › staff row",
+          "access": "You need Staff Directory View, Add and Edit for this staff member.",
+          "steps": [
+            "Find the latest employment period marked Left or Retired. After the last working day, open More actions and choose Rehire Staff.",
+            "Complete the blank form with the same PAN, Aadhaar and date of birth. Enter a joining date after the previous exit and no later than today.",
+            "Choose Rehire Staff. Finish the new profile and payroll setup and check permissions before approving sign-in through Change Status."
+          ],
+          "result": "The new employment period starts inactive. The previous period stays closed with read-only personal details and account email. The new period’s birth date, joining date, PAN and Aadhaar stay fixed.",
+          "sources": [
+            "src/screens/hr/employee/employee.tsx",
+            "src/screens/hr/employee/employee-form.tsx",
+            "src/screens/hr/employee/use-directory-columns.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "fieldGuide": {
+            "title": "Returning staff details",
+            "entries": [
+              {
+                "label": "Date of joining",
+                "purpose": "Starts the new period.",
+                "requirement": "Required",
+                "details": "Choose a date after the previous last working day and no later than today in India."
+              },
+              {
+                "label": "PAN, Aadhaar and date of birth",
+                "purpose": "Confirm the staff member’s identity.",
+                "requirement": "Required",
+                "details": "Verify these details against school records before saving. They are fixed after creation."
+              }
+            ]
+          },
+          "help": "If a later period already exists, open that record. Check the exit date and identity details before retrying."
         },
         {
           "id": "maintain-work-schedule",
@@ -441,17 +477,39 @@
           "location": "HR › Staff › Staff Directory › Staff Profile › Service Book",
           "access": "Use the Service Book actions available to authorized staff for that profile.",
           "steps": [
-            "Open Service Book and review the chronology. Choose the action for the school’s appointment, probation, posting, terms, exit, handover or issued-document milestone.",
+            "Open Service Book and review the chronology. Use Open Staff Status for a permanent exit. Choose Record milestone for other entries.",
+            "After exit, refresh the Clearance checklist and coordinate returns with Library staff. Use Record handover review or Record settlement review after completing each check. These entries do not issue payments or record returns.",
             "Enter the applicable dates and details. If a signed scan is needed, upload it in Staff Documents first and select its record and version in the milestone.",
             "For confidential material held elsewhere or a missing scan, enter an appropriate paper reference. Review and save the milestone.",
-            "If the latest entry needs a correction, use Correct and provide the reason."
+            "If the latest entry needs a correction, use Correct and provide the reason. The final last working day stays fixed."
           ],
           "result": "The milestone appears in the chronology. A correction preserves the previous entry. Keep the signed paper service book as the school’s official record.",
           "sources": [
             "src/screens/hr/employee/staff-service-book.tsx",
+            "src/screens/hr/employee/staff-exit-checklist.tsx",
             "src/screens/hr/employee/staff-service-milestone-dialog.tsx",
             "docs/hr/workflows.md"
           ],
+          "statusGuide": {
+            "title": "Clearance checklist after an exit",
+            "entries": [
+              {
+                "label": "Pending",
+                "meaning": "The review is outstanding or Library returns remain.",
+                "next": "Coordinate returns with Library staff. Record each completed review with a document or paper reference."
+              },
+              {
+                "label": "Reviewed",
+                "meaning": "An HR review was recorded.",
+                "next": "Keep the evidence with the school. Verify any payment separately with payroll."
+              },
+              {
+                "label": "Limited, Restricted or Unavailable",
+                "meaning": "The school-wide result cannot be confirmed here.",
+                "next": "Refresh the checklist and ask an authorized operator to verify outstanding items."
+              }
+            ]
+          },
           "help": "Use Probation decisions from Staff Directory to review recorded due dates in your scope."
         }
       ]

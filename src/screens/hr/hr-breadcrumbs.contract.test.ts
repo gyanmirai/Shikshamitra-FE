@@ -82,6 +82,7 @@ function trails(file: string, context: Record<string, unknown> = {}): Crumb[][] 
       isCreate: false,
       readOnly: false,
       formEmployee: null,
+      rehire: false,
       form: { onFalse: () => {} },
       template: null,
       navigation: { requestNavigation: (navigate: () => void) => navigate() },
@@ -295,6 +296,11 @@ describe('HR breadcrumb route contract', () => {
       expect(links[0].onClick).toBeTypeOf('function');
     }
   );
+
+  it('shows rehire separately from updating the previous period', () => {
+    const links = trails(`${screenRoot}employee/employee.tsx`, { rehire: true })[0];
+    expect(links.map((link) => link.name)).toEqual(['Staff Directory', 'Rehire Staff']);
+  });
 
   it('includes the nested ESIC policies location', () => {
     const links = trails(

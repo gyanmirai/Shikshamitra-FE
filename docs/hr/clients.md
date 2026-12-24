@@ -10,6 +10,12 @@ audience: humans-and-agents
 
 # Find HR frontend API clients
 
+The directory uses `employeeApi.ts` to verify the latest exit before creating a linked employment period.
+Only the create request sends `previousEmploymentId` inside the multipart `Data` field.
+Status changes refresh `staff-service-book-api.ts` and record a permanent exit on the server.
+Its scoped clearance query reads current Library visibility plus the two review flags after exit.
+Equipment and settlement reviews use milestone types 11 and 12.
+
 `employee-icard-template-api.ts` retains the existing template, scoped school-logo, protected asset, and PDF endpoints. The staff builder writes schema version 2 through `employee-builder-state.ts`: `layoutJson` preserves front/back canvas elements and explicit `widthMm`/`heightMm`; `printSettingsJson` declares millimetre units and duplex/output settings. The legacy adapter converts prior margin/gap points once and keeps custom styles and palette bindings. The saved legacy field list is synchronized with visible configured staff bindings so backend field gates remain meaningful. Backend rendering and validation remain owned by [HR API documentation](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/api.md).
 
 The PDF response handler keeps successful responses as blobs and parses failed responses as JSON so structured configuration details reach the builder. An unreadable error body receives safe export guidance.

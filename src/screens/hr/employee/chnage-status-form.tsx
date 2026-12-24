@@ -34,6 +34,7 @@ import {
 
 import { HrSetupLink } from '../recovery/hr-setup-controls';
 import { normalizeHrFailure } from '../recovery/hr-failure';
+import { indiaToday } from '../hr-dashboard/operational-dashboard-state';
 import { StaffLibraryClearanceNotice } from './StaffLibraryClearanceNotice';
 import {
   getEmployeeStatusOptions,
@@ -61,6 +62,7 @@ const ChangeStatusForm = ({
   status,
   employeeName,
   lastWorkingDay,
+  awaitingRehireApproval,
   joiningDate,
   onStatusUpdated,
 }: {
@@ -69,17 +71,19 @@ const ChangeStatusForm = ({
   status: EmployeeStatusType;
   employeeName: string;
   lastWorkingDay?: string;
+  awaitingRehireApproval?: boolean;
   joiningDate?: string;
   onStatusUpdated?: () => void;
 }) => {
   const options = getEmployeeStatusOptions(status);
   const exited = isTerminalEmployeeStatus(status);
+  const today = dayjs(indiaToday());
   const defaultEffectiveDate =
     lastWorkingDay &&
     dayjs(lastWorkingDay).isValid() &&
-    !dayjs(lastWorkingDay).isAfter(dayjs(), 'day')
+    !dayjs(lastWorkingDay).isAfter(today, 'day')
       ? dayjs(lastWorkingDay)
-      : dayjs().startOf('day');
+      : today;
   const [warningOpen, setWarningOpen] = useState(false);
   const [activationError, setActivationError] = useState('');
   const [rejectedBlockers, setRejectedBlockers] = useState<string[]>([]);
@@ -304,13 +308,13 @@ const ChangeStatusForm = ({
             <Alert severity="warning">
               {exited
                 ? 'This staff member has left or retired. Their employment status is final.'
-                : 'This will disable sign-in immediately. You cannot undo this exit from Staff Status.'}
+                : 'This will disable sign-in immediately and record the last working day in the Service Book. You cannot undo this exit from Staff Status. Complete clearance separately.'}
             </Alert>
           )}
           {formik.values.status.value !== EmployeeStatusType.Active && (
             <DatePicker
               label="Effective Date"
-              disableFuture
+              maxDate={today}
               minDate={joiningDate ? dayjs(joiningDate.slice(0, 10)) : undefined}
               format="DD-MM-YYYY"
               value={formik.values.effectiveDate}
@@ -363,6 +367,12 @@ const ChangeStatusForm = ({
           {activating && (
             <Alert severity={activation.isError ? 'error' : 'warning'} variant="outlined">
               <Stack spacing={1}>
+                {awaitingRehireApproval && (
+                  <Typography variant="body2">
+                    This is a new employment period. Activating this returning staff member approves
+                    any pending sign-in access. Confirm their new payroll setup and permissions first.
+                  </Typography>
+                )}
                 <Typography variant="body2">
                   {activation.isFetching
                     ? 'Checking activation requirements…'

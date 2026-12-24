@@ -64,6 +64,7 @@ const EmployeeForm = ({
   initialStep = 0,
   onBusyChange,
   createOnly = false,
+  previousEmployment,
 }: {
   editData?: EmployeeEditRecord | null;
   handleClose: (event: null, submitted?: boolean) => void;
@@ -71,6 +72,7 @@ const EmployeeForm = ({
   initialStep?: number;
   onBusyChange?: (busy: boolean) => void;
   createOnly?: boolean;
+  previousEmployment?: { id: string; name: string; lastWorkingDay: string };
 }) => {
   const dispatch = useDispatch();
   const { currentYear } = useSelector((state: RootState) => state.globalState);
@@ -108,6 +110,7 @@ const EmployeeForm = ({
 
   const commands = useEmployeeFormCommands({
     editData,
+    previousEmploymentId: previousEmployment?.id,
     activeStep,
     currentYear,
     setCreatedEmployeeId,
@@ -122,13 +125,14 @@ const EmployeeForm = ({
     () => [
       getPersonalInformationValidationSchema({
         requirePhoto: false,
+        afterExit: previousEmployment?.lastWorkingDay,
         requireIdentity: !(editData?.id || initialValues.employeeId),
       }),
       ...validations.slice(1, 6),
       reportingManagerValidationSchema,
       validations[7],
     ],
-    [editData?.id, initialValues.employeeId]
+    [editData?.id, initialValues.employeeId, previousEmployment?.lastWorkingDay]
   );
 
   const [readyProfileStep, setReadyProfileStep] = useState<number | null>(null);
@@ -265,7 +269,7 @@ const EmployeeForm = ({
         showSaveButton={
           !createOnly && !profileReadPending && (inlinePayroll ? payrollDirty : isChanges)
         }
-        finalButtonLabel={createOnly ? 'Add Staff' : undefined}
+        finalButtonLabel={previousEmployment ? 'Rehire Staff' : createOnly ? 'Add Staff' : undefined}
         saveAndNextButtonProps={
           profileReadPending
             ? { disabled: true }
@@ -299,6 +303,13 @@ const EmployeeForm = ({
                 formik={formik}
                 dirtyOverride={inlinePayroll ? payrollDirty : undefined}
               />
+              {previousEmployment && (
+                <Alert severity="info" sx={{ m: 1 }}>
+                  Start a new employment period for {previousEmployment.name}. Enter the same PAN,
+                  Aadhaar and date of birth. Choose a joining date after {previousEmployment.lastWorkingDay}
+                  {' '}and no later than today. Payroll and sign-in approval start fresh.
+                </Alert>
+              )}
               {inlinePayroll ? (
                 <Box sx={{ p: { xs: 1, sm: 2 }, minWidth: 0 }}>
                   <PayrollProfileWorkspace

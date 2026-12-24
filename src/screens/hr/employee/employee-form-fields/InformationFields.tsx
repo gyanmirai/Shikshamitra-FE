@@ -61,7 +61,12 @@ type StaffInformationProps = {
   formik: StaffInformationForm;
   isMainForm?: boolean;
   saveProfileCard?: SaveProfileCard;
-  editData?: { id?: string | null; roleName?: string | null } | null;
+  editData?: {
+    id?: string | null;
+    roleName?: string | null;
+    hasSubsequentEmployment?: boolean;
+    isRehire?: boolean;
+  } | null;
 };
 
 const InformationAllFields = ({
@@ -70,19 +75,23 @@ const InformationAllFields = ({
   saveProfileCard,
   editData = null,
 }: StaffInformationProps) => {
-  const isBasicDetailsEditable = useBoolean(!!isMainForm);
+  const archived = !!editData?.hasSubsequentEmployment;
+  const lockIdentity = archived || !!editData?.isRehire;
+  const startEditing = !!isMainForm && !archived;
+  const isBasicDetailsEditable = useBoolean(startEditing);
   const { savedPhoto, canUploadPhoto, selectPhoto } = useStaffPhotoInput(
     formik,
     editData?.id || formik.values.employeeId,
     isBasicDetailsEditable.value
   );
-  const isContactDetailsEditable = useBoolean(!!isMainForm);
+  const isContactDetailsEditable = useBoolean(startEditing);
   const canReadIdentification = useSelector(canEditStaffInformation);
-  const isIdentificationEditable = useBoolean(!!isMainForm);
-  const isProfessionalDetailsEditable = useBoolean(!!isMainForm);
-  const isAddressDetailsEditable = useBoolean(!!isMainForm);
+  const isIdentificationEditable = useBoolean(startEditing && !lockIdentity);
+  const isProfessionalDetailsEditable = useBoolean(startEditing);
+  const isAddressDetailsEditable = useBoolean(startEditing);
   const actions = (isEdit: UseBooleanReturn, fields: (keyof StaffInformationForm['values'])[]) =>
     !isMainForm &&
+    !archived &&
     saveProfileCard && (
       <CardActions
         isEdit={isEdit}
@@ -92,6 +101,13 @@ const InformationAllFields = ({
     );
   return (
     <Box sx={{ overflowX: 'hidden' }}>
+      {lockIdentity && (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+          {archived
+            ? 'A later employment period exists. Personal details on this record are read-only.'
+            : 'Date of birth, joining date, PAN and Aadhaar are fixed for this employment period.'}
+        </Typography>
+      )}
       <SectionCard
         title="Basic Details"
         headerContent={actions(isBasicDetailsEditable, [
@@ -156,7 +172,7 @@ const InformationAllFields = ({
                   disableFuture
                   minDate={dayjs('1947-01-01')}
                   maxDate={dayjs()}
-                  disabled={!isBasicDetailsEditable.value}
+                  disabled={lockIdentity || !isBasicDetailsEditable.value}
                   format="DD-MM-YYYY"
                   slotProps={{
                     textField: {
@@ -341,7 +357,7 @@ const InformationAllFields = ({
       {((isMainForm && !editData?.id) || canReadIdentification) && (
         <SectionCard
           title="Identification Details"
-          headerContent={actions(isIdentificationEditable, ['adharNo', 'panNo'])}
+          headerContent={!lockIdentity && actions(isIdentificationEditable, ['adharNo', 'panNo'])}
         >
           <Grid size={{ xs: 12, md: 6.5 }}>
             <ShakingTextField error={fieldFeedback(formik, 'adharNo').error}>
@@ -408,7 +424,7 @@ const InformationAllFields = ({
               onChange={(value) => formik.setFieldValue('dateOfJoining', value)}
               format="DD-MM-YYYY"
               maxDate={dayjs().add(1, 'year')}
-              disabled={!isProfessionalDetailsEditable.value}
+              disabled={lockIdentity || !isProfessionalDetailsEditable.value}
               slotProps={{
                 textField: {
                   size: 'small',

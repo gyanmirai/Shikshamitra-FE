@@ -1,5 +1,5 @@
 import { api } from 'src/redux/service';
-import { employeeType } from 'src/redux/tagTypes';
+import { employeeType, libraryModuleType } from 'src/redux/tagTypes';
 
 export const serviceMilestoneLabels = {
   1: 'Appointment',
@@ -12,6 +12,8 @@ export const serviceMilestoneLabels = {
   8: 'Finalized exit',
   9: 'Handover',
   10: 'Issued document',
+  11: 'Equipment handover reviewed',
+  12: 'Settlement reviewed',
 } as const;
 
 export type ServiceMilestoneType = keyof typeof serviceMilestoneLabels;
@@ -49,6 +51,8 @@ interface ServiceBook {
   employeeName: string;
   staffCode: string;
   staffStatus: string | null;
+  isRehire: boolean;
+  awaitingRehireApproval: boolean;
   statusEffectiveDate: string | null;
   probationDueDate: string | null;
   lastWorkingDay: string | null;
@@ -57,10 +61,12 @@ interface ServiceBook {
   hasMore: boolean;
 }
 
-interface ServiceBookClearance {
+export interface ServiceBookClearance {
   loanStatus: 'Pending' | 'Clear' | 'Limited' | 'Restricted';
   outstandingLoans: number | null;
   outstandingCustody: number | null;
+  equipmentReviewed: boolean;
+  settlementReviewed: boolean;
 }
 
 interface DocumentVersion {
@@ -121,6 +127,12 @@ const staffServiceBookApi = api.injectEndpoints({
     }),
     getStaffServiceClearance: builder.query<ServiceBookClearance, string>({
       query: (employeeId) => `${staffServiceBookPath(employeeId)}/clearance`,
+      keepUnusedDataFor: 0,
+      providesTags: (_result, _error, employeeId) => [
+        staffBookTag(employeeId),
+        libraryModuleType.bookIssue,
+        libraryModuleType.bookReturn,
+      ],
     }),
     getStaffProbationDue: builder.query<ProbationDuePage, number>({
       query: (offset) => ({ url: '/hr/staff-service-book/probation', params: { offset } }),

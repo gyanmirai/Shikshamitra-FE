@@ -112,6 +112,30 @@ it('finishes Add-only creation after personal information without an Edit-only f
   expect(mocks.create).toHaveBeenCalledTimes(1);
 });
 
+const previousEmployment = { id: 'old', name: 'Synthetic Staff', lastWorkingDay: '2026-03-31' };
+
+it('links a new inactive period once without editing the previous profile', async () => {
+  const onCreated = vi.fn();
+  render(<EmployeeForm previousEmployment={previousEmployment} createOnly onCreated={onCreated} handleClose={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Rehire Staff' }));
+  await waitFor(() => expect(onCreated).toHaveBeenCalledWith({ id: 'staff', name: 'Synthetic Staff' }));
+  expect(mocks.create).toHaveBeenCalledTimes(1);
+  const data = JSON.parse(mocks.create.mock.calls[0][0].body.get('Data'));
+  expect(data.previousEmploymentId).toBe('old');
+  expect(data).not.toHaveProperty('employeeId');
+});
+
+it.each(['2026-03-31', '2026-03-30', dayjs().add(5, 'day').format('YYYY-MM-DD')])(
+  'blocks a rehire outside the new employment window on %s',
+  async (date) => {
+    mocks.values.dateOfJoining = dayjs(date);
+    render(<EmployeeForm previousEmployment={previousEmployment} createOnly handleClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Rehire Staff' }));
+    await waitFor(() => expect(screen.getByTestId('errors')).toHaveTextContent('after 2026-03-31'));
+    expect(mocks.create).not.toHaveBeenCalled();
+  }
+);
+
 it.each([false, true])('creates directory staff with photo selected: %s', async (withPhoto) => {
   const photo = new File(['synthetic image'], 'profile.png', { type: 'image/png' });
   if (withPhoto) {
@@ -124,6 +148,7 @@ it.each([false, true])('creates directory staff with photo selected: %s', async 
   expect(mocks.create).toHaveBeenCalledTimes(1);
   expect(screen.getByTestId('photo-pending')).toHaveTextContent('false');
   const body = mocks.create.mock.calls[0][0].body as FormData;
+  expect(JSON.parse(body.get('Data') as string)).not.toHaveProperty('previousEmploymentId');
   expect(body.has('ProfilePicture')).toBe(withPhoto);
   if (withPhoto) {
     const uploadedPhoto = body.get('ProfilePicture') as File;
