@@ -107,7 +107,7 @@ beforeEach(() => {
 });
 
 describe('Student Diary row actions and server pagination', () => {
-  it('opens the selected student remark editor directly from the add action', () => {
+  it('opens only the selected student remark editor directly from the add action', async () => {
     renderWorkspace();
     expect(screen.getByRole('button', { name: 'Columns' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Full screen' })).toBeVisible();
@@ -127,14 +127,21 @@ describe('Student Diary row actions and server pagination', () => {
     expect(screen.getByRole('heading', { name: 'Add student remark' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Post remark' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Save draft' })).toBeVisible();
+    expect(screen.getByText(/Learner 2’s linked family/)).toBeVisible();
+    expect(screen.queryByTestId('student-diary-remarks-table')).toBeNull();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(screen.queryByLabelText('Send to guardian')).toBeNull();
     expect(screen.queryByLabelText('Optional next step')).toBeNull();
     expect(screen.queryByLabelText('Subject (optional)')).toBeNull();
     expect(fixture.remarkQuery).toHaveBeenLastCalledWith(
-      expect.objectContaining({ studentId: 'student-2', skipCount: 0 }),
-      expect.anything()
+      expect.objectContaining({ studentId: undefined, skipCount: 0 }),
+      { skip: true }
     );
     expect(fixture.mutation[0]).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(add).toBeVisible();
   });
 
   it('shows draft-specific progress while saving and keeps post action distinct', async () => {
@@ -151,10 +158,11 @@ describe('Student Diary row actions and server pagination', () => {
 
     expect(await screen.findByRole('button', { name: 'Saving draft…' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Post remark' })).toBeDisabled();
-    expect(fixture.mutation[0]).toHaveBeenCalledWith(expect.objectContaining({ saveAsDraft: true }));
+    expect(fixture.mutation[0]).toHaveBeenCalledWith(expect.objectContaining({ studentId: 'student-1', saveAsDraft: true }));
 
     finishCreate({ id: 'draft-1', isSent: false, status: 'Draft' });
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Add student remark' })).toBeNull());
+    expect(screen.queryByTestId('student-diary-remarks-table')).toBeNull();
   }, 15000);
 
   it('keeps view history available without granting create access', () => {
@@ -275,7 +283,7 @@ describe('Student Diary row actions and server pagination', () => {
     expect(history.getByRole('button', { name: 'Go to next page' })).toBeDisabled();
   });
 
-  it('opens remark details by keyboard and keeps replacement identifiers out of view', () => {
+  it('opens remark details by keyboard and keeps replacement identifiers out of view', async () => {
     fixture.studentQuery.mockReturnValue({
       currentData: { totalCount: 1, items: [{ id: 'student-1', name: 'Learner 1' }] },
     });
@@ -311,7 +319,8 @@ describe('Student Diary row actions and server pagination', () => {
     fireEvent.click(screen.getByRole('button', { name: 'View history for Learner 1' }));
     const diary = screen.getByRole('dialog', { name: 'Student Diary' });
     const history = within(diary);
-    expect(history.getByRole('button', { name: 'Close student diary' })).toBeVisible();
+    expect(history.queryByRole('button', { name: 'Close student diary' })).toBeNull();
+    expect(history.queryByRole('button', { name: 'Add remark' })).toBeNull();
     expect(history.getByRole('textbox', { name: 'Search remarks and comments' })).toBeVisible();
     expect(history.getByRole('button', { name: 'Export page' })).toBeVisible();
     expect(history.getByRole('columnheader', { name: 'Created' })).toBeVisible();
@@ -337,5 +346,7 @@ describe('Student Diary row actions and server pagination', () => {
     fireEvent.click(detail.getByRole('button', { name: 'Close remark details' }));
     expect(screen.queryByRole('dialog', { name: 'Uniform reminder' })).toBeNull();
     expect(row).toHaveFocus();
+    fireEvent.keyDown(diary, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Student Diary' })).toBeNull());
   });
 });
