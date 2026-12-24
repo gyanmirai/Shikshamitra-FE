@@ -9,7 +9,8 @@ export const PAYROLL_ISSUE_LABELS: Record<
 > = {
   ATTENDANCE_COVERAGE_REVIEW_REQUIRED: {
     label: 'Attendance and approved leave need review.',
-    guidance: 'Review the dated shift, approved leave hours, and accepted punches before locking payroll.',
+    guidance:
+      'Review the dated shift, approved leave hours, and accepted punches before locking payroll.',
     severity: 'CRITICAL',
     color: 'error',
   },
@@ -100,6 +101,13 @@ export const PAYROLL_ISSUE_LABELS: Record<
   PROFESSIONAL_TAX_RULE_REQUIRED: {
     label: 'No professional tax rule matches the staff member’s state and earned gross salary.',
     guidance: 'Check the salary state and effective tax range, then recalculate payroll.',
+    severity: 'CRITICAL',
+    color: 'error',
+  },
+  PF_RULE_REVIEW_REQUIRED: {
+    label: 'Review the PF rule for this month.',
+    guidance:
+      'Check the effective dates and wage ceiling. Assign a current rule before locking payroll.',
     severity: 'CRITICAL',
     color: 'error',
   },

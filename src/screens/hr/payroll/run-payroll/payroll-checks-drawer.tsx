@@ -31,7 +31,7 @@ export function getPayrollChecks(preview: CheckPreview, selectedMonthKey: string
     {
       label: 'Attendance',
       count: previewReadiness?.missingAttendanceCount,
-      issueCodes: ['NO_ATTENDANCE'],
+      issueCodes: ['NO_ATTENDANCE', 'PAYROLL_DAY_COVERAGE_REQUIRED'],
       readyText: 'No attendance gaps reported.',
       issueText: 'Attendance missing',
     },
@@ -234,7 +234,16 @@ export function PayrollChecksDrawer({
                               : check.readyText}
                         </Typography>
                       )}
-                      {check.label === 'Attendance' ? <HrSetupLink setup="attendance" /> : null}
+                      {check.label === 'Attendance' && (
+                        <>
+                          {previewReadiness?.blockingIssues?.includes('PAYROLL_DAY_COVERAGE_REQUIRED') && (
+                            <Typography variant="body2">
+                              {ISSUE_LABELS.PAYROLL_DAY_COVERAGE_REQUIRED.label}
+                            </Typography>
+                          )}
+                          <HrSetupLink setup="attendance" />
+                        </>
+                      )}
                     </Box>
                   </Stack>
                 ))}

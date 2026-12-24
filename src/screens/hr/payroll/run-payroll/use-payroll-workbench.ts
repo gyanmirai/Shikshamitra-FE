@@ -31,6 +31,7 @@ export function usePayrollWorkbench() {
     isMonthInAcademicYear,
     canInspectPayroll,
   } = usePayrollPeriod();
+  const operatorEmployeeId = useSelector((state: RootState) => state.auth.employee?.id);
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canReviewPayroll = hasGrantedPermission(
     permissions,
@@ -127,15 +128,24 @@ export function usePayrollWorkbench() {
   }, [previewContextKey]);
 
   const tableData = useMemo(
-    () => (isDataForSelectedMonth ? previewItems.map(toPayrollRow) : []),
-    [isDataForSelectedMonth, previewItems]
+    () =>
+      isDataForSelectedMonth
+        ? previewItems.map((item) => ({
+            ...toPayrollRow(item),
+            isOwnPayroll: Boolean(operatorEmployeeId && item.employeeId === operatorEmployeeId),
+          }))
+        : [],
+    [isDataForSelectedMonth, previewItems, operatorEmployeeId]
   );
 
   const selectableRows = useMemo(
     () =>
       tableData.filter(
         (row) =>
-          row.status !== 'LOCKED' && row.status !== 'SUBMITTED' && !isAttendanceReviewBlocked(row)
+          !row.isOwnPayroll &&
+          row.status !== 'LOCKED' &&
+          row.status !== 'SUBMITTED' &&
+          !isAttendanceReviewBlocked(row)
       ),
     [tableData]
   );
@@ -177,7 +187,7 @@ export function usePayrollWorkbench() {
     mutationPending,
     canReviewPayroll,
     canLockPayroll,
-    canAdjustPayroll,
+    canAdjustPayroll: canAdjustPayroll && !activeRow?.isOwnPayroll,
     directLockAvailable,
     approvalMode: approvalSettings?.mode,
     sectionReview,
@@ -318,7 +328,7 @@ export function usePayrollWorkbench() {
     canSubmitPayroll,
     canExportReviewSheet,
     canManagePayrollWorkflow,
-    canAdjustPayroll,
+    canAdjustPayroll: canAdjustPayroll && !activeRow?.isOwnPayroll,
     canViewPayrollAudit,
     otherPendingCount,
     clearSelection,

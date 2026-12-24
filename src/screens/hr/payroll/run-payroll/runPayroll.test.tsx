@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   query: 'month=2026-08',
   state: {
     auth: {
+      employee: null as { id: string } | null,
       permissions: [] as { name: string; isGranted: boolean }[],
       loading: false,
       permissionsInitialized: true,
@@ -187,6 +188,7 @@ beforeEach(() => {
   mocks.audit.mockReturnValue({ currentData: { items: [], totalCount: 0 } });
   mocks.query = 'month=2026-08';
   mocks.state.auth = {
+    employee: null,
     user: { sub: 'operator', tenantid: 'school' },
     loading: false,
     permissionsInitialized: true,
@@ -901,8 +903,25 @@ describe('Run Payroll preview feedback', () => {
     };
     ui.rerender(view());
     expect(screen.getByText('Attendance missing')).toBeVisible();
+    mocks.preview = {
+      ...mocks.preview,
+      data: {
+        ...mocks.preview.data,
+        items: [
+          { ...mocks.preview.data.items[0], issueCodes: [...pending, 'PAYROLL_DAY_COVERAGE_REQUIRED'] },
+        ],
+      },
+    };
+    ui.rerender(view());
+    expect(screen.getByText('Attendance missing')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Lock Reviewed' })).toBeDisabled();
     expect(mocks.lock).not.toHaveBeenCalled();
+  });
+
+  it('disables selection for the operator’s own payroll', () => {
+    mocks.state.auth.employee = { id: mocks.preview.data.items[0].employeeId };
+    render(view());
+    expect(screen.getByRole('checkbox', { name: 'Select payroll for Test Staff' })).toBeDisabled();
   });
 
   it('keeps period actions visible and reveals row actions after selection', async () => {
@@ -1114,7 +1133,7 @@ describe('Run Payroll preview feedback', () => {
       )
     ).toBeVisible();
     expect(within(additional).getByText(/No professional tax rule matches/)).toBeVisible();
-    expect(within(additional).getByText(/scheduled day as present or absent/)).toBeVisible();
+    expect(screen.getByText(/scheduled day as present or absent/)).toBeVisible();
     expect(screen.queryByText('UNKNOWN_INTERNAL_CODE')).not.toBeInTheDocument();
   });
 
