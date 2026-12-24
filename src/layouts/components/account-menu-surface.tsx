@@ -40,7 +40,7 @@ export function AccountMenuSurface({
           paper: {
             ...paper,
             sx: {
-              width: 360,
+              width: 390,
               maxWidth: 'calc(100vw - 32px)',
               maxHeight: 'calc(100dvh - 96px)',
               mt: 1,

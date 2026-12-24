@@ -33,6 +33,23 @@ type Props = {
   onMyLibrary?: () => void;
 };
 
+function renderAccountAction(label: string, icon: string, onClick: () => void) {
+  return (
+    <MenuItem onClick={onClick}>
+      <Iconify icon={icon} width={18} aria-hidden sx={{ color: 'text.secondary', flexShrink: 0 }} />
+      <Typography component="span" variant="subtitle2" sx={{ flex: 1, minWidth: 0 }}>
+        {label}
+      </Typography>
+      <Iconify
+        icon="mdi:chevron-right"
+        width={16}
+        aria-hidden
+        sx={{ color: 'text.secondary', flexShrink: 0 }}
+      />
+    </MenuItem>
+  );
+}
+
 export function AccountMenuContent({
   identity,
   titleId,
@@ -57,7 +74,7 @@ export function AccountMenuContent({
         direction="row"
         alignItems="center"
         justifyContent="space-between"
-        sx={{ pl: 3, pr: 1, pt: 1, flexShrink: 0 }}
+        sx={{ pl: 2.5, pr: 1, pt: 0.5, flexShrink: 0 }}
       >
         <Typography id={titleId} component="h2" variant="subtitle1">
           My Account
@@ -81,11 +98,11 @@ export function AccountMenuContent({
         }}
       >
         <AccountSummary identity={identity} institutionName={institutionName} />
-        <Divider />
         <MenuList
           aria-label="Account actions"
           sx={{
-            p: 1,
+            px: 1.25,
+            py: 0.5,
             maxHeight: 'none',
             '& .MuiMenuItem-root': {
               boxSizing: 'border-box',
@@ -101,28 +118,13 @@ export function AccountMenuContent({
             },
           }}
         >
-          {onMyLibrary && (
-            <MenuItem onClick={onMyLibrary}>
-              <Iconify icon="mdi:bookshelf" width={20} />
-              My Library
-            </MenuItem>
-          )}
-          {canUseLibraryInbox && onLibraryInbox && (
-            <MenuItem onClick={onLibraryInbox}>
-              <Iconify icon={GlobalIcons.bell} width={20} />
-              Library Inbox
-            </MenuItem>
-          )}
+          {onMyLibrary && renderAccountAction('My Library', 'mdi:bookshelf', onMyLibrary)}
+          {canUseLibraryInbox &&
+            onLibraryInbox &&
+            renderAccountAction('Library Inbox', GlobalIcons.bell, onLibraryInbox)}
           {canUseSelfLeaveCenter &&
-            [
-              { label: 'Leave Center', icon: 'mdi:calendar-account', onClick: onLeaveCenter },
-              { label: 'Profile', icon: 'mdi:user-box', onClick: onProfile },
-            ].map((action) => (
-              <MenuItem key={action.label} onClick={action.onClick}>
-                <Iconify icon={action.icon} width={20} />
-                {action.label}
-              </MenuItem>
-            ))}
+            renderAccountAction('Leave Center', 'mdi:calendar-account', onLeaveCenter)}
+          {canUseSelfLeaveCenter && renderAccountAction('Profile', 'mdi:user-box', onProfile)}
           {checkingStaffAccess && (
             <MenuItem disabled>
               <Typography component="span" role="status" variant="body2">
@@ -130,70 +132,44 @@ export function AccountMenuContent({
               </Typography>
             </MenuItem>
           )}
-          {onRetryStaffAccess && (
-            <MenuItem onClick={onRetryStaffAccess}>
-              <Iconify icon="mdi:refresh" width={20} />
-              Retry staff access check
-            </MenuItem>
-          )}
-          {onMyAttendance && (
-            <MenuItem onClick={onMyAttendance}>
-              <Iconify icon="mdi:calendar-check-outline" width={20} />
-              My attendance
-            </MenuItem>
-          )}
-          {onMyPayslips && (
-            <MenuItem onClick={onMyPayslips}>
-              <Iconify icon="mdi:file-document-outline" width={20} />
-              My payslips
-            </MenuItem>
-          )}
-          {onMyTraining && (
-            <MenuItem onClick={onMyTraining}>
-              <Iconify icon="mdi:certificate-outline" width={20} />
-              My training
-            </MenuItem>
-          )}
-          <MenuItem onClick={onPassword}>
-            <Iconify icon="solar:key-minimalistic-outline" width={20} />
-            Change Password
-          </MenuItem>
+          {onRetryStaffAccess &&
+            renderAccountAction('Retry staff access check', 'mdi:refresh', onRetryStaffAccess)}
+          {onMyAttendance &&
+            renderAccountAction('My attendance', 'mdi:calendar-check-outline', onMyAttendance)}
+          {onMyPayslips &&
+            renderAccountAction('My payslips', 'mdi:file-document-outline', onMyPayslips)}
+          {onMyTraining &&
+            renderAccountAction('My training', 'mdi:certificate-outline', onMyTraining)}
+          {renderAccountAction('Change Password', 'solar:key-minimalistic-outline', onPassword)}
         </MenuList>
       </Box>
-      <Divider aria-label="Account sign out" sx={{ mx: 2, flexShrink: 0 }} />
+      <Divider aria-label="Account sign out" sx={{ flexShrink: 0 }} />
       <Box
         sx={{
           display: 'flex',
-          width: '100%',
+          justifyContent: 'flex-end',
           flex: '0 0 auto',
           boxSizing: 'border-box',
-          px: 1,
-          pt: 1,
-          pb: 1,
+          px: 2,
+          py: 1,
         }}
       >
         <SignOutButton
           onClose={onClose}
-          variant="text"
-          size="medium"
-          startIcon={<Iconify icon="solar:logout-2-outline" width={20} />}
+          fullWidth={false}
+          variant="outlined"
+          size="small"
+          startIcon={<Iconify icon="solar:logout-2-outline" width={18} aria-hidden />}
           sx={{
-            display: 'flex',
-            position: 'relative',
-            flex: '0 0 auto',
-            width: '100%',
-            justifyContent: 'flex-start',
-            px: 2,
-            py: 1,
-            boxSizing: 'border-box',
-            minHeight: 48,
+            minHeight: 44,
             height: 'auto',
+            maxWidth: '100%',
+            borderColor: 'divider',
             whiteSpace: 'normal',
             overflowWrap: 'anywhere',
             lineHeight: 1.35,
             color: 'error.dark',
             [stylesMode.dark]: { color: 'error.light' },
-            '& .MuiButton-startIcon': { mr: 1.5 },
           }}
         />
       </Box>
