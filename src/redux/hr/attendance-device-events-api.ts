@@ -1,6 +1,7 @@
 import { api } from 'src/redux/service';
 import { employeeType } from 'src/redux/tagTypes';
 
+import { attendancePayrollInvalidationTags } from './attendanceApi';
 import { historyPaging, type HistoryPage, type HistoryRequest } from './history-page';
 
 export type DeviceStatus = 'pending' | 'applied' | 'failed';
@@ -41,7 +42,7 @@ export const deviceEventsApi = api.injectEndpoints({
         expectedSessionOwner: owner,
       }),
       invalidatesTags: [
-        employeeType.attendance,
+        ...attendancePayrollInvalidationTags,
         employeeType.attendanceImport,
         employeeType.attendanceDeviceEvents,
       ],
