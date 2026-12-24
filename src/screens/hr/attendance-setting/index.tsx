@@ -210,8 +210,8 @@ const DeviceIntegrationBridge = () => (
       <Typography variant="h6">Device Integration</Typography>
     </Stack>
     <Typography color="text.secondary" sx={{ maxWidth: 760 }}>
-      Excel import is available now. Biometric, RFID, and vendor-specific device sync will stay as
-      placeholders until the device company requirements are finalized.
+      Import files or review device punches. Matching pairs can mark attendance automatically.
+      Check failed events for conflicts or missing setup.
     </Typography>
     <Box>
       <Button

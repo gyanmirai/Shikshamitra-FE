@@ -41,7 +41,7 @@ export default function HRNotificationScreen() {
     >
       <CustomBreadcrumbs
         heading="Notification"
-        description="Review staff invitations and attendance and leave delivery history."
+        description="Review staff invitations, manage attendance emails and check delivery history."
         hideRedundantLink
         links={[{ name: 'Notification' }]}
         sx={{ px: 1 }}

@@ -339,8 +339,197 @@ test('invitation history hides link management from a view-only operator', async
   await expect(page.getByTestId('employee-onboarding-copy-link')).toHaveCount(0);
 });
 
+test('read-only attendance email and device events do not expose actions', async ({ page }) => {
+  await mockHr(
+    page,
+    permissions.filter(
+      (grant) =>
+        ![
+          hrPermissions.notificationActions.add,
+          hrPermissions.notificationActions.delete,
+          `${hrPermissions.attendance.biometricAttendance}.Add`,
+        ].includes(grant)
+    ),
+    'staff'
+  );
+  await page.route('**/api/attendance/automated-notifications**', (route) =>
+    route.fulfill({
+      json: {
+        totalCount: 1,
+        items: [{ id: 'rule', employeeAttendanceStatusType: 0, notificationMethods: [0] }],
+      },
+    })
+  );
+  await page.goto('/hr/hr-notification?tab=attendanceLeave');
+  const rules = page.getByRole('list', { name: 'Attendance emails' });
+  await expect(rules).toContainText('Present');
+  await expect(rules.getByRole('button')).toHaveCount(0);
+  await page.route('**/api/hr/attendance/device-events**', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const pageTwo = params.get('skipCount') === '10';
+    if (params.get('status') === 'failed') return route.fulfill({ status: 403, json: {} });
+    return route.fulfill({
+      json: {
+        totalCount: 11,
+        items: Array.from({ length: pageTwo ? 1 : 10 }, (_, index) => ({
+          id: String(index),
+          employeeCode: pageTwo ? 'EMP-11' : `EMP-0${index}`,
+          integrationProvider: 'Clock',
+          externalEventId: 'p1',
+          attendanceDate: '2026-12-15',
+          occurredAt: '2026-12-15T04:00:00Z',
+          direction: 'in',
+          status: 'failed',
+          canRetry: true,
+        })),
+      },
+    });
+  });
+  await page.goto('/hr/biometric-attendance');
+  await page.getByRole('button', { name: 'Review device events' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Device events' });
+  await expect(drawer).toContainText('EMP-00');
+  await expect(drawer.getByRole('button', { name: 'Retry event' })).toHaveCount(0);
+  await drawer.getByRole('button', { name: 'Go to page 2' }).click();
+  await expect(drawer).toContainText('EMP-11');
+  await drawer.getByRole('button', { name: 'Failed' }).click();
+  await expect(drawer).toContainText('Access is restricted');
+  await expect(drawer).not.toContainText('EMP-11');
+});
+
 test.describe('HR UI polish', () => {
   test.beforeEach(async ({ page }) => mockHr(page));
+
+  test('attendance email requires confirmation and distinguishes acceptance from receipt', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const rule = { employeeAttendanceStatusType: 0, notificationMethods: [0] };
+    let enabled = false;
+    let attempts = 0;
+    await page.route('**/api/attendance/automated-notifications**', (route) => {
+      const request = route.request();
+      if (request.method() === 'POST') {
+        expect(request.postDataJSON()).toEqual(rule);
+        attempts += 1;
+        if (attempts === 1) return route.fulfill({ status: 409, json: {} });
+        enabled = true;
+        return route.fulfill({ status: 201, json: { id: 'rule', ...rule } });
+      }
+      if (request.method() === 'DELETE') {
+        expect(request.url()).toMatch(/automated-notifications\/rule$/);
+        enabled = false;
+        return route.fulfill({ status: 204 });
+      }
+      return route.fulfill({
+        json: { totalCount: Number(enabled), items: enabled ? [{ id: 'rule', ...rule }] : [] },
+      });
+    });
+    await page.route('**/api/attendance/notifications?*', (route) =>
+      route.fulfill({
+        json: {
+          totalCount: 1,
+          items: [
+            {
+              id: 'n1',
+              notificationType: 0,
+              receiverName: 'Morgan Silva',
+              deliveryStatus: 'ACCEPTED',
+              isDelivered: true,
+              notificationTime: '2026-12-16T11:00:00Z',
+              attendanceDate: '2026-12-15',
+            },
+          ],
+        },
+      })
+    );
+    await page.goto('/hr/hr-notification?tab=attendanceLeave');
+    const panel = page.getByRole('tabpanel');
+    await expect(panel).toContainText('Accepted by provider');
+    await expect(panel).toContainText('15 Dec 2026');
+    const enable = panel.getByRole('button', { name: 'Enable Present emails' });
+    await enable.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('employee');
+    expect(attempts).toBe(0);
+    await dialog.getByRole('button', { name: 'Enable' }).click();
+    await expect(page.getByText(/Change was not confirmed/)).toBeVisible();
+    await enable.click();
+    await dialog.getByRole('button', { name: 'Enable' }).click();
+    await panel.getByRole('button', { name: 'Disable Present emails' }).click();
+    expect(enabled).toBe(true);
+    await dialog.getByRole('button', { name: 'Disable' }).click();
+    await expect(enable).toBeEnabled();
+    expect(enabled).toBe(false);
+  });
+
+  test('device events retry only recoverable failures and interrupted pairs', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 900 });
+    let retried = false;
+    const event = {
+      id: 'evt1',
+      employeeId: 'emp1',
+      employeeCode: 'EMP-37',
+      integrationProvider: 'Clock',
+      externalEventId: 'p1',
+      attendanceDate: '2026-12-15',
+      occurredAt: '2026-12-15T04:00:00Z',
+      direction: 'in',
+      status: 'failed',
+      errorCode: 'HR:Attendance:020304',
+      canRetry: true,
+    };
+    await page.route('**/api/hr/attendance/device-events**', (route) => {
+      const request = route.request();
+      if (request.method() === 'POST') {
+        expect(request.url()).toMatch(/device-events\/evt1\/retry$/);
+        retried = true;
+        return route.fulfill({ json: { ...event, status: 'applied', canRetry: false } });
+      }
+      const params = new URL(request.url()).searchParams;
+      expect(params.get('maxResultCount')).toBe('10');
+      const items =
+        params.get('status') === 'failed'
+          ? [
+              ...(retried ? [] : [event]),
+              {
+                ...event,
+                id: 'evt2',
+                employeeCode: 'EMP-48',
+                externalEventId: 'p2',
+                errorCode: 'HR:Attendance:020320',
+                canRetry: false,
+              },
+            ]
+          : [{ ...event, status: 'pending', canRetry: params.get('status') === 'pending' && !retried }];
+      return route.fulfill({ json: { totalCount: items.length, items } });
+    });
+    await page.goto('/hr/biometric-attendance');
+    await page.getByRole('button', { name: 'Review device events' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Device events' });
+    await expect(drawer).toContainText('EMP-37');
+    await expect(drawer.getByRole('button', { name: 'Retry event' })).toHaveCount(0);
+    await drawer.getByRole('button', { name: 'Pending' }).click();
+    await expect(drawer).toContainText('Another punch is available.');
+    await drawer.getByRole('button', { name: 'Retry event' }).click();
+    await page.getByRole('button', { name: 'Retry', exact: true }).click();
+    await expect(drawer).not.toContainText('Another punch is available.');
+    expect(retried).toBe(true);
+    retried = false;
+    await drawer.getByRole('button', { name: 'Failed' }).click();
+    await expect(drawer).toContainText('EMP-48');
+    await drawer.getByRole('button', { name: 'Retry event' }).click();
+    expect(retried).toBe(false);
+    await page
+      .getByRole('dialog')
+      .filter({ hasText: /Retry this event/ })
+      .getByRole('button', { name: 'Retry', exact: true })
+      .click();
+    await expect(drawer).toContainText('EMP-48');
+    await expect(drawer).not.toContainText('EMP-37');
+    await expect(drawer.getByRole('button', { name: 'Retry event' })).toHaveCount(0);
+    expect(retried).toBe(true);
+  });
 
   test('invitation history supports editing the introduction and recovering a rejected save', async ({
     page,
@@ -406,9 +595,10 @@ test.describe('HR UI polish', () => {
     );
     const panel = page.getByRole('tabpanel');
     await panel.getByRole('button', { name: 'Retry' }).click();
-    await expect(panel).toContainText('Morgan Silva');
-    await expect(panel).toContainText('Half-day leave');
-    await expect(panel).toContainText('Unconfirmed');
+    const history = panel.getByRole('list', { name: 'Delivery History' });
+    await expect(history).toContainText('Morgan Silva');
+    await expect(history).toContainText('Half day');
+    await expect(history).toContainText('Unconfirmed');
     expect(requests).toBe(2);
   });
 

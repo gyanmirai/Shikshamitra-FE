@@ -58,6 +58,29 @@ Upload and row edits require the Biometric Attendance Add grant, and only confir
 The [browser suite](../../e2e/hr/hr-attendance-import.guest.spec.ts) covers mixed batches, view-only actions, preview and recovery.
 Backend workflow rules are canonical in `https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/workflows.md`.
 
+## Device events
+
+In Device Integration, select **Review device events** to review all school dates independently of the import month.
+School-wide Biometric Attendance View access is required.
+Filter the [drawer](../../src/screens/hr/biometricAttendance/device-events-drawer.tsx) by Pending, Failed or Applied.
+Pending events await the opposite punch from the same provider or a recheck after an interruption.
+An ordered pair can mark an unmarked scheduled day under Integrated capture.
+Check the attendance date and the time zone shown beside each punch.
+Resolve conflicting punches and existing marks through the attendance register.
+When the server permits a retry and the operator has Add permission, confirm **Retry event** after resolving the cause.
+If the response is interrupted, check the refreshed status before retrying.
+
+## Attendance email
+
+Open **Notification** then **Attendance Management** with school-wide Notification View access.
+Enable each desired status with Notification Add permission or disable it with Notification Delete permission.
+Only future attendance changes can queue a message for the marked employee through their current active school login.
+One employee can receive at most one message per attendance date and status.
+Disabling a rule cancels pending work at the next processing attempt and cannot recall mail already in flight.
+Delivery History separates the attendance date from the queue time and shows Pending, Processing, Accepted by provider, Cancelled, Failed or Uncertain.
+Provider acceptance does not confirm receipt.
+Check uncertain outcomes with the employee before contacting them again.
+
 ## Staff profile replacements
 
 Both Add Staff and the profile editor require a name when contact, occupation or address details are entered for a relative.
@@ -348,8 +371,6 @@ An invalid or missing fragment shows an invalid link without contacting the API.
 Changing the fragment resets the form, including selected uploads.
 After a rate limit, keep the form open and wait a minute before trying again.
 Keyboard users can revisit completed steps and move to the first invalid field when validation fails.
-The attendance notification screen shows delivery history only.
-It cannot enable automatic attendance messages.
 Selected files retain their upload validation, and backend file rules remain owned by the HR API contract.
 Employee role selectors fail closed unless the backend marks the role with Employee `roleAudience` and `employeeOnboardingAssignable: true`, and Admin, Super Admin, Student, and Parent remain excluded.
 Missing employee-group metadata remains compatible with both employee groups only after the role passes that explicit onboarding approval.
