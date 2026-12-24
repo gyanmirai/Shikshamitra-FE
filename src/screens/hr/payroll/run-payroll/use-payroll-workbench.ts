@@ -127,7 +127,7 @@ export function usePayrollWorkbench() {
     setReadinessDrawerContext(null);
   }, [previewContextKey]);
 
-  const tableData = useMemo(
+  const tableData = useMemo<PayrollRow[]>(
     () =>
       isDataForSelectedMonth
         ? previewItems.map((item) => ({
