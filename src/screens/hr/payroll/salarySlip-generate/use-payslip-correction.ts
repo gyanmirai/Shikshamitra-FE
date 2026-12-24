@@ -206,7 +206,7 @@ export function usePayslipCorrection({
     { push: router.push }
   );
   const close = () => {
-    if (!saving && !blockingHistoryLoad) requestNavigation(onClose);
+    if (!saving) requestNavigation(onClose);
   };
   const action = async (mode: 'review' | 'cancel' | 'apply') => {
     if (

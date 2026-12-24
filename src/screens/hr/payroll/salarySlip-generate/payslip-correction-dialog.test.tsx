@@ -13,6 +13,7 @@ vi.mock('src/routes/hooks', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 const state = vi.hoisted(() => ({
   records: [] as PayslipCorrection[],
   error: false,
+  loading: false,
   start: vi.fn(),
   calculate: vi.fn(),
   review: vi.fn(),
@@ -32,8 +33,8 @@ vi.mock('src/components/customDialog', () => ({
 }));
 vi.mock('src/redux/hr/payslip-api', () => ({
   useGetPayslipCorrectionsQuery: () => ({
-    currentData: state.records,
-    isLoading: false,
+    currentData: state.loading ? undefined : state.records,
+    isLoading: state.loading,
     isError: state.error,
     refetch: state.refetch,
   }),
@@ -80,6 +81,7 @@ describe('payroll correction controls', () => {
   beforeEach(() => {
     state.records = [];
     state.error = false;
+    state.loading = false;
     vi.clearAllMocks();
   });
   afterEach(cleanup);
@@ -304,6 +306,18 @@ describe('payroll correction controls', () => {
     );
     expect(screen.getByLabelText('Correction reason')).toHaveValue('');
     expect(screen.getByText('Cancelled · Correct attendance')).toBeInTheDocument();
+  });
+
+  it('allows closing while history is loading without starting a correction', () => {
+    state.loading = true;
+    renderDialog();
+    expect(screen.getByLabelText('Loading correction')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start correction' })).toBeDisabled();
+    const close = screen.getByRole('button', { name: 'Close' });
+    expect(close).toBeEnabled();
+    fireEvent.click(close);
+    expect(props.onClose).toHaveBeenCalledOnce();
+    expect(state.start).not.toHaveBeenCalled();
   });
 
   it('protects an unsaved reason on close and allows declining or accepting discard', async () => {

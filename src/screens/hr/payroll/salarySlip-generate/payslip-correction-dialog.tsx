@@ -67,7 +67,7 @@ export default function PayslipCorrectionDialog(props: PayslipCorrectionProps) {
         title="Correct payroll"
         maxWidth="md"
         handleClose={close}
-        disableClose={saving || blockingHistoryLoad}
+        disableClose={saving}
         guardUnsavedChanges={false}
         hasForm={false}
       >
@@ -438,7 +438,7 @@ export default function PayslipCorrectionDialog(props: PayslipCorrectionProps) {
             </Stack>
           </DialogScrollContent>
           <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
-            <Button size="small" onClick={close} disabled={saving || blockingHistoryLoad}>
+            <Button size="small" onClick={close} disabled={saving}>
               Close
             </Button>
             {correction && (
