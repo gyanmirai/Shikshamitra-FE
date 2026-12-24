@@ -165,6 +165,14 @@ const mount = (permissions: Parameters<typeof createTestStore>[0] = []) => {
   );
 };
 
+it('hides onboarding actions and explains missing school-wide access', async () => {
+  mswServer.use(http.get('*/api/employee-applications', () => HttpResponse.json({}, { status: 403 })));
+  mount();
+  expect(await screen.findByText(/school-wide onboarding access/i)).toBeVisible();
+  expect(screen.queryByTestId('employee-onboarding-filters')).not.toBeInTheDocument();
+  expect(screen.queryByText('Page 0')).not.toBeInTheDocument();
+});
+
 it('loads the application list without directory View access and resets paging on search', async () => {
   mount([{ name: hrPermissions.employee.list, isGranted: true }]);
   expect(await screen.findByText('Page 0')).toBeInTheDocument();

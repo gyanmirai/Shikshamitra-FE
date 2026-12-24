@@ -12,9 +12,9 @@ import { toPayrollRow } from './payroll-register-mapping';
 import { getPayrollChecks } from './payroll-checks-drawer';
 import { usePayrollCommands } from './use-payroll-commands';
 import { usePayrollSelection } from './use-payroll-selection';
+import { isPayrollReviewBlocked } from './payroll-register-row';
 import { usePayrollPreviewRun } from './use-payroll-preview-run';
 import { getRegisterGuidance } from './payroll-register-guidance';
-import { isAttendanceReviewBlocked } from './payroll-register-row';
 
 import type { PayrollRow } from './payroll-register-row';
 
@@ -145,7 +145,7 @@ export function usePayrollWorkbench() {
           !row.isOwnPayroll &&
           row.status !== 'LOCKED' &&
           row.status !== 'SUBMITTED' &&
-          !isAttendanceReviewBlocked(row)
+          !isPayrollReviewBlocked(row)
       ),
     [tableData]
   );

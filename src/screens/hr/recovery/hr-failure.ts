@@ -39,6 +39,10 @@ export const attendanceImportNeedsNewPreview = (code?: string) =>
 
 export function attendanceSetupMessage(code?: string) {
   switch (code) {
+    case 'HR:Attendance:020317':
+      return 'Ask another authorized staff member to record your attendance.';
+    case 'HR:Attendance:020318':
+      return 'Enter a reason for changing your own attendance.';
     case 'HR:WorkShift:030005':
     case 'HR:Leave:HalfDayShiftRequired':
       return 'This employee needs a work shift assigned for the selected date.';
@@ -204,6 +208,9 @@ const known: Record<string, { message: string; setup?: HrSetup }> = {
   },
   'HR:Payroll:030034': {
     message: 'System-generated adjustments cannot be edited or removed.',
+  },
+  'HR:Payroll:030051': {
+    message: 'A payslip email is being sent. Wait for delivery to finish, then try again.',
   },
   'HR:Payroll:030039': {
     message: 'The statutory establishment setup is not ready.',

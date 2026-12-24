@@ -157,6 +157,12 @@ export const PAYROLL_ISSUE_LABELS: Record<
     severity: 'CRITICAL',
     color: 'error',
   },
+  ESI_POLICY_REQUIRED: {
+    label: 'ESIC policy missing for this month',
+    guidance: 'Assign an ESIC policy that covers this salary month, then refresh the payroll preview.',
+    severity: 'CRITICAL',
+    color: 'error',
+  },
   ESI_ENROLLMENT_REVIEW_REQUIRED: {
     label: 'ESI enrollment review required',
     guidance: 'Review ESIC enrollment for the affected staff in statutory settings.',

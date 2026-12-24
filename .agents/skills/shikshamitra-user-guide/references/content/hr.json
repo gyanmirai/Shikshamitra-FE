@@ -138,7 +138,7 @@
           "id": "invite-candidate",
           "title": "Invite a candidate to submit an application",
           "location": "HR › Staff › Staff Onboarding",
-          "access": "HR staff with onboarding invitation access can create a link. Confirm the recipient before sending or sharing it.",
+          "access": "You need school-wide access and permission for the onboarding action. Confirm the recipient before sending or sharing a link.",
           "steps": [
             "Select Create invite and enter Email. Add identifying details such as the candidate’s name and Position when available.",
             "Choose Organization / work assignment. If you choose Specific organization(s), confirm the academic year and select the intended Board–Medium–Stage entries.",
@@ -610,7 +610,7 @@
               }
             ]
           },
-          "help": "An Attendance missing issue blocks review. Record the required attendance and recalculate. If a review saved but the reload failed, use Reload rows before trying to mark the same rows again.",
+          "help": "Record missing attendance before review. If an ESIC policy is missing for the month, assign an effective policy for that staff member. Recalculate payroll after either change. If a review saved but the reload failed, use Reload rows before trying again.",
           "example": {
             "title": "Resolve missing attendance before review",
             "scenario": "A fictional staff member named Sample Staff has Attendance missing for the selected payroll month.",
@@ -825,7 +825,7 @@
             "entries": [
               {
                 "label": "Queued",
-                "meaning": "The send request is waiting to run.",
+                "meaning": "The request is waiting to run. If the mail server could not be reached, the system retries after one minute and then five minutes.",
                 "next": "Check history for the outcome before requesting another send."
               },
               {
@@ -841,7 +841,7 @@
               {
                 "label": "Failed",
                 "meaning": "The send attempt failed.",
-                "next": "Review the recorded issue and verify the address before an authorized resend."
+                "next": "Review the recorded issue. If connection retries ran out, check the mail server and verify the address before an authorized resend."
               },
               {
                 "label": "Send outcome unknown",
@@ -1204,7 +1204,8 @@
           "steps": [
             "Select Date. If needed, choose Staff group or enter Department contains, then select Apply filters.",
             "Choose Present, Half Day or Absent for each eligible row. Enter or correct times and remarks where the row and attendance policy allow them.",
-            "If the displayed page has the same verified status for several eligible staff, use a Mark this page action, then check each exception before saving.",
+            "Use Mark this page for a shared status and check exceptions. Bulk actions skip your own record.",
+            "Ask another operator to mark your attendance. School administrators can edit their own row individually by entering a reason for the audit history.",
             "Select Save. Check the result before moving dates. Use Reset to return unsaved rows to their last loaded values.",
             "If your school locks attendance after review, use the available Lock action only after checking the saved date and records."
           ],

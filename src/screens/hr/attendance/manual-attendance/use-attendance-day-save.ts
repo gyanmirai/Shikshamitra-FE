@@ -14,6 +14,7 @@ import type { ManualAttendanceSaveRow, ManualAttendanceApiDayResponse } from './
 type SaveDayOptions = {
   date: Dayjs;
   rows: ManualAttendanceSaveRow[];
+  selfEditReason?: string;
   reload: () => Promise<ManualAttendanceApiDayResponse>;
   apply: (day: ManualAttendanceApiDayResponse) => void;
   refreshDraft: () => Promise<void>;
@@ -28,15 +29,29 @@ export function useAttendanceDaySave() {
   const [isUpdating, setUpdating] = useState(false);
   const pending = useRef(false);
 
-  const saveDay = async ({ date, rows, reload, apply, refreshDraft }: SaveDayOptions): Promise<boolean> => {
+  const saveDay = async ({ date, rows, selfEditReason, reload, apply, refreshDraft }: SaveDayOptions): Promise<boolean> => {
     if (pending.current) return false;
     const entries = buildManualAttendanceSaveEntries(rows);
+    const own = rows.find((row) => row.isOwnAttendance);
+    const reason = own ? selfEditReason?.trim() : undefined;
+    if (own && (!own.canEditOwnAttendance || !reason || reason.length > 256)) {
+      shikshaMitraToast.error({
+        message: own.canEditOwnAttendance
+          ? 'Enter a reason of up to 256 characters for changing your attendance.'
+          : 'Ask another authorized staff member to record your attendance.',
+      });
+      return false;
+    }
     pending.current = true;
     setUpdating(true);
     try {
       if (entries.length) {
         try {
-          await write({ attendanceDate: date.format('YYYY-MM-DD'), entries }).unwrap();
+          await write({
+            attendanceDate: date.format('YYYY-MM-DD'),
+            entries,
+            ...(reason && { selfEditReason: reason }),
+          }).unwrap();
         } catch (error) {
           const { errorCode } = parseApiProblemDetail(error);
           if (errorCode === 'HR:Attendance:TakeAttendanceEditorRefreshRequired') {

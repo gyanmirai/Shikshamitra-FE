@@ -2,7 +2,7 @@ import type { PayrollApprovalSettings } from 'src/redux/runPayroll/payroll-appro
 
 import { PAYROLL_ISSUE_LABELS as ISSUE_LABELS } from 'src/constants/payroll-issues';
 
-import { isAttendanceReviewBlocked } from './payroll-register-row';
+import { isPayrollReviewBlocked } from './payroll-register-row';
 
 import type { PayrollRow } from './payroll-register-row';
 import type { usePayrollPreviewRun } from './use-payroll-preview-run';
@@ -98,7 +98,7 @@ export function getRegisterGuidance(context: RegisterContext) {
     selectedPendingIds,
   } = context;
   if (registerBusy || preview.error || preview.isStale || !isDataForSelectedMonth) return null;
-  if (!selectableRows.length && tableData.some(isAttendanceReviewBlocked)) return null;
+  if (!selectableRows.length && tableData.some(isPayrollReviewBlocked)) return null;
   if (
     approvalMode === 'SectionReview' &&
     canSubmitPayroll &&

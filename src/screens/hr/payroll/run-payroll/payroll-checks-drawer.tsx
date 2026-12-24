@@ -45,7 +45,7 @@ export function getPayrollChecks(preview: CheckPreview, selectedMonthKey: string
     {
       label: 'Payroll policies',
       count: previewReadiness?.policyConfigurationIssueCount,
-      issueCodes: ['PAYROLL_POLICY_CONFIGURATION', 'ATTENDANCE_SALARY_DEDUCTION_CONFIGURATION'],
+      issueCodes: ['PAYROLL_POLICY_CONFIGURATION', 'ATTENDANCE_SALARY_DEDUCTION_CONFIGURATION', 'ESI_POLICY_REQUIRED'],
       readyText: 'No configuration issues reported.',
       issueText: 'Policy issues',
     },

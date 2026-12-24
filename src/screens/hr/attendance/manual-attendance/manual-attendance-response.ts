@@ -49,6 +49,8 @@ export type ManualAttendanceApiEmployeeRow = {
   holidayName?: string | null;
   holidayReason?: string | null;
   isApprovedLeave?: boolean;
+  isOwnAttendance?: boolean;
+  canEditOwnAttendance?: boolean;
   approvedLeaveId?: string | null;
   approvedLeaveKind?: string | null;
   approvedLeaveLabel?: string | null;
@@ -130,6 +132,8 @@ export const mapManualAttendanceDayResponseToRows = (
       holidayName: item.holidayName || data?.holidayName,
       holidayReason: item.holidayReason || data?.holidayReason,
       isApprovedLeave: item.isApprovedLeave || false,
+      isOwnAttendance: Boolean(item.isOwnAttendance),
+      canEditOwnAttendance: Boolean(item.canEditOwnAttendance),
       approvedLeaveId: item.approvedLeaveId,
       approvedLeaveKind: item.approvedLeaveKind,
       approvedLeaveLabel: item.approvedLeaveLabel,

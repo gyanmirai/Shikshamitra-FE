@@ -22,6 +22,7 @@ import { useStaffSessionOwner } from 'src/screens/hr/staff-self-service/use-staf
 import {
   Box,
   Card,
+  Alert,
   Stack,
   Button,
   Select,
@@ -128,12 +129,15 @@ export default function EmployeeOnboardingScreen() {
     },
     useGetEmployeeApplicationsQuery(queryArgs)
   );
-  const { currentData: detailData } = useGetEmployeeApplicationQuery(applicationId || '', {
+  const { currentData: detailData, error: detailError } = useGetEmployeeApplicationQuery(applicationId || '', {
     skip: !applicationId,
   });
   const canViewDirectory = hasGrantedPermission(permissions, `${hrPermissions.employee.list}.View`);
   const prefetchDirectory = employeeApi.usePrefetch('getEmployee');
-  const onboardingListReady = Boolean(data);
+  const accessDenied = [tableError, applicationId && detailError].some(
+    (error) => error && typeof error === 'object' && 'status' in error && error.status === 403
+  );
+  const onboardingListReady = Boolean(data) && !accessDenied;
   useEffect(() => {
     if (!applicationId && onboardingListReady && canViewDirectory) {
       prefetchDirectory(staffDirectoryQuery(initialStaffDirectoryFilters), {
@@ -283,6 +287,21 @@ export default function EmployeeOnboardingScreen() {
     regenerateLoading,
     mayFinalize,
   });
+
+  if (accessDenied) {
+    return (
+      <Box data-testid="employee-onboarding-page">
+        <CustomBreadcrumbs
+          heading="Staff Onboarding"
+          hideRedundantLink
+          links={[{ name: 'Staff Onboarding' }]}
+        />
+        <Alert severity="warning">
+          You need school-wide onboarding access to view applications. Contact your school administrator.
+        </Alert>
+      </Box>
+    );
+  }
 
   if (applicationId) {
     return (

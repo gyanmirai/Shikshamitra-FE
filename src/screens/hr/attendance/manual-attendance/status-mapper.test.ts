@@ -22,6 +22,22 @@ import {
 } from 'src/screens/hr/attendance/manual-attendance/status-mapper';
 
 describe('manual attendance status mapper', () => {
+  it('keeps own marks out of bulk actions and requires explicit administrator access', () => {
+    const [own, admin] = mapManualAttendanceDayResponseToRows({
+      isDayLocked: false,
+      captureMode: 'manual_status',
+      items: [false, true].map((canEditOwnAttendance, index) => ({
+        employeeId: String(index), fullName: 'Operator', employeeCode: 'OP',
+        isOwnAttendance: true, canEditOwnAttendance, status: TAKE_ATTENDANCE_STATUS.Present,
+      })),
+    });
+    const absent = MANUAL_ATTENDANCE_UI_STATUS.Absent;
+    expect(applyManualAttendanceBulkStatus([own, admin], absent)).toEqual([own, admin]);
+    expect(applyManualAttendanceRowStatus(own, absent)).toEqual(own);
+    expect(applyManualAttendanceRowStatus(admin, absent).status).toBe(absent);
+    expect(buildManualAttendanceSaveEntries([{ ...own, status: absent }])).toEqual([]);
+  });
+
   it.each([
     { hasCurrentData: true, isFetching: false, allowed: true },
     { hasCurrentData: false, isFetching: true, allowed: false },
