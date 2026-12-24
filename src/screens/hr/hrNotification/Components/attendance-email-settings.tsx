@@ -3,8 +3,8 @@ import { Label } from 'src/components/label';
 import { shikshaMitraToast } from 'src/components/toast';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import {
-  Alert,
   List,
+  Alert,
   Stack,
   Button,
   Skeleton,
@@ -20,7 +20,7 @@ import {
 
 import { ReadFailure } from './notification-history';
 
-export const attendanceLabels = ['Present', 'Half-day leave', 'Absent'] as const;
+export const attendanceLabels = ['Present', 'Half day', 'Absent'] as const;
 const statuses: AttendanceStatus[] = [0, 1, 2];
 
 type Props = { owner: string; enable: boolean; disable: boolean };

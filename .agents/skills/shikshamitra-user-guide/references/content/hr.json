@@ -1486,7 +1486,7 @@
           "access": "You need school-wide device viewing access. Retrying also requires permission to add attendance imports.",
           "steps": [
             "Choose Review device events. This shows all dates regardless of the selected import month.",
-            "Check the staff code, attendance date, provider reference and punch times. Pending events need a matching punch.",
+            "Check the staff code, attendance date, provider reference and punch times. Pending events wait for a matching punch or a retry after an interruption.",
             "Choose Failed and resolve the reason shown. Review conflicting punches or existing marks in Attendance Register.",
             "When Retry event is offered, check the staff member and date, then confirm Retry. If interrupted, refresh the list before trying again."
           ],

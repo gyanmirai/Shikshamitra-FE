@@ -463,7 +463,7 @@ test.describe('HR UI polish', () => {
     expect(enabled).toBe(false);
   });
 
-  test('device events filter and retry only recoverable failures', async ({ page }) => {
+  test('device events retry only recoverable failures and interrupted pairs', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 900 });
     let retried = false;
     const event = {
@@ -501,13 +501,21 @@ test.describe('HR UI polish', () => {
                 canRetry: false,
               },
             ]
-          : [{ ...event, status: 'pending', canRetry: false }];
+          : [{ ...event, status: 'pending', canRetry: params.get('status') === 'pending' && !retried }];
       return route.fulfill({ json: { totalCount: items.length, items } });
     });
     await page.goto('/hr/biometric-attendance');
     await page.getByRole('button', { name: 'Review device events' }).click();
     const drawer = page.getByRole('dialog', { name: 'Device events' });
     await expect(drawer).toContainText('EMP-37');
+    await expect(drawer.getByRole('button', { name: 'Retry event' })).toHaveCount(0);
+    await drawer.getByRole('button', { name: 'Pending' }).click();
+    await expect(drawer).toContainText('Another punch is available.');
+    await drawer.getByRole('button', { name: 'Retry event' }).click();
+    await page.getByRole('button', { name: 'Retry', exact: true }).click();
+    await expect(drawer).not.toContainText('Another punch is available.');
+    expect(retried).toBe(true);
+    retried = false;
     await drawer.getByRole('button', { name: 'Failed' }).click();
     await expect(drawer).toContainText('EMP-48');
     await drawer.getByRole('button', { name: 'Retry event' }).click();
@@ -588,7 +596,7 @@ test.describe('HR UI polish', () => {
     const panel = page.getByRole('tabpanel');
     await panel.getByRole('button', { name: 'Retry' }).click();
     await expect(panel).toContainText('Morgan Silva');
-    await expect(panel).toContainText('Half-day leave');
+    await expect(panel).toContainText('Half day');
     await expect(panel).toContainText('Unconfirmed');
     expect(requests).toBe(2);
   });

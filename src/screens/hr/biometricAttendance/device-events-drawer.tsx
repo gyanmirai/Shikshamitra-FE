@@ -4,8 +4,8 @@ import { shikshaMitraToast } from 'src/components/toast';
 import { Label, type LabelColor } from 'src/components/label';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import {
-  Alert,
   Box,
+  Alert,
   Button,
   Drawer,
   Divider,
@@ -66,7 +66,7 @@ export default function DeviceEventsDrawer({ owner, canAdd, onClose }: Props) {
     if (
       !canAdd ||
       !selected?.canRetry ||
-      selected.status !== 'failed' ||
+      selected.status === 'applied' ||
       request.isLoading ||
       query.isError ||
       query.isFetching
@@ -114,7 +114,7 @@ export default function DeviceEventsDrawer({ owner, canAdd, onClose }: Props) {
           page={page}
           setPage={setPage}
           query={query}
-          description="A matching in and out pair can mark an unmarked day automatically. Pending events need a matching punch. Check failed events before retrying."
+          description="A matching in and out pair can mark an unmarked day automatically. Pending events wait for another punch or a retry after an interruption."
           empty="No device events match this view."
           filters={
             <ToggleButtonGroup
@@ -161,13 +161,15 @@ export default function DeviceEventsDrawer({ owner, canAdd, onClose }: Props) {
                     {row.direction === 'in' ? 'Out' : 'In'} · {time(row.pairedOccurredAt)}
                   </Typography>
                 )}
-                {row.status === 'failed' && (
+                {(row.status === 'failed' || (row.status === 'pending' && row.canRetry)) && (
                   <Box
                     sx={{ mt: 1, display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}
                   >
                     <Typography variant="body2" color="text.secondary" sx={{ flex: '1 1 200px' }}>
-                      {failureReasons[row.errorCode ?? ''] ??
-                        'Check the attendance register and device records.'}
+                      {row.status === 'pending'
+                        ? 'Another punch is available. Retry to check this day.'
+                        : failureReasons[row.errorCode ?? ''] ??
+                          'Check the attendance register and device records.'}
                     </Typography>
                     {canAdd && row.canRetry && (
                       <Button size="small" variant="outlined" onClick={() => setSelected(row)}>

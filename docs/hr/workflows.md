@@ -63,7 +63,7 @@ Backend workflow rules are canonical in `https://github.com/gyanmirai/Shikshamit
 In Device Integration, select **Review device events** to review all school dates independently of the import month.
 School-wide Biometric Attendance View access is required.
 Filter the [drawer](../../src/screens/hr/biometricAttendance/device-events-drawer.tsx) by Pending, Failed or Applied.
-Pending events await the opposite punch from the same provider.
+Pending events await the opposite punch from the same provider or a recheck after an interruption.
 An ordered pair can mark an unmarked scheduled day under Integrated capture.
 Check the attendance date and the time zone shown beside each punch.
 Resolve conflicting punches and existing marks through the attendance register.
