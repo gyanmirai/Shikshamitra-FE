@@ -1486,6 +1486,7 @@
           "access": "You need school-wide device viewing access. Retrying also requires permission to add attendance imports.",
           "steps": [
             "Choose Review device events. This shows all dates regardless of the selected import month.",
+            "Check the range and total for the selected status. Use Refresh to check for new punches.",
             "Check the staff code, attendance date, provider reference and punch times. Pending events wait for a matching punch or a retry after an interruption.",
             "Choose Failed and resolve the reason shown. Review conflicting punches or existing marks in Attendance Register.",
             "When Retry event is offered, check the staff member and date, then confirm Retry. If interrupted, refresh the list before trying again."
@@ -2344,7 +2345,9 @@
             "Open Notification and choose Attendance Management.",
             "Choose Enable for a status and confirm to start emails across the school. Only the marked employee receives email through their active school login.",
             "To stop new messages for a status, choose Disable and confirm. Messages already being sent cannot be recalled.",
-            "Check Delivery History for the attendance date, queue time and latest outcome. Confirm uncertain outcomes with the employee."
+            "Check Delivery History for the attendance date, queue time and latest outcome. Choose Pending under Delivery status to see the longest waits first.",
+            "Choose Refresh to update the estimated waits. If the page is now empty, choose First page or Clear filter.",
+            "Ask the mail administrator to check provider records for uncertain outcomes before contacting the employee again."
           ],
           "result": "Future attendance changes can trigger one email per employee, date and enabled status. Provider acceptance does not confirm receipt.",
           "sources": [

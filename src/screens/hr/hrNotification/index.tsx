@@ -1,11 +1,13 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { Box, Tab, Paper } from '@mui/material';
+import { hrPaths } from 'src/constants/hr-menus';
+import { useSearchParams } from 'next/navigation';
 import { CustomTabs } from 'src/components/custom-tabs';
 import { FormSlider } from 'src/components/form-slider';
 import { Iconify } from 'src/components/iconify/iconify';
-import { useSearchParam } from 'src/hooks/use-search-param';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 
 import EmployeeNotificationManagement from './Components/EmployeeNoticationManagement';
@@ -27,10 +29,10 @@ const TABS = [
 ];
 
 export default function HRNotificationScreen() {
-  const [searchParams, setSearchParams] = useSearchParam({ tab: 'employee' });
+  const searchParams = useSearchParams();
   const currentIndex = Math.max(
     0,
-    TABS.findIndex((tab) => tab.value === searchParams.tab)
+    TABS.findIndex((tab) => tab.value === searchParams.get('tab'))
   );
   const { value, Panel } = TABS[currentIndex];
   const [isBackClick, setIsBackClick] = useState(false);
@@ -51,7 +53,6 @@ export default function HRNotificationScreen() {
           value={value}
           onChange={(_, tab: string) => {
             setIsBackClick(currentIndex > TABS.findIndex((item) => item.value === tab));
-            setSearchParams({ tab });
           }}
           sx={{ '& .MuiTabs-flexContainer': { gap: 1.5 }, borderRadius: 2 }}
           aria-label="Notification settings"
@@ -61,6 +62,12 @@ export default function HRNotificationScreen() {
           {TABS.map((tab) => (
             <Tab
               key={tab.value}
+              component={Link}
+              prefetch={false}
+              href={`${hrPaths.notification}?${new URLSearchParams({
+                ...Object.fromEntries(searchParams),
+                tab: tab.value,
+              })}`}
               id={`hr-notification-tab-${tab.value}`}
               aria-controls="hr-notification-panel"
               value={tab.value}

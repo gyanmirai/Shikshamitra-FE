@@ -103,7 +103,7 @@ export default function DeviceEventsDrawer({ owner, canAdd, onClose }: Props) {
         closeDisabled={request.isLoading}
       />
       <Divider />
-      <Box sx={{ p: 2, flex: 1, minHeight: 0, overflowY: 'auto' }} key={`${status}-${page}`}>
+      <Box sx={{ p: 2, flex: 1, minHeight: 0, overflowY: 'auto' }}>
         {request.isError && (
           <Alert severity="error" onClose={request.reset}>
             Retry was not confirmed. Check the refreshed events before trying again.
@@ -114,6 +114,7 @@ export default function DeviceEventsDrawer({ owner, canAdd, onClose }: Props) {
           page={page}
           setPage={setPage}
           query={query}
+          clearFilter={status === 'all' ? undefined : () => setStatus('all')}
           description="A matching in and out pair can mark an unmarked day automatically. Pending events wait for another punch or a retry after an interruption."
           empty="No device events match this view."
           filters={
@@ -168,11 +169,16 @@ export default function DeviceEventsDrawer({ owner, canAdd, onClose }: Props) {
                     <Typography variant="body2" color="text.secondary" sx={{ flex: '1 1 200px' }}>
                       {row.status === 'pending'
                         ? 'Another punch is available. Retry to check this day.'
-                        : failureReasons[row.errorCode ?? ''] ??
-                          'Check the attendance register and device records.'}
+                        : (failureReasons[row.errorCode ?? ''] ??
+                          'Check the attendance register and device records.')}
                     </Typography>
                     {canAdd && row.canRetry && (
-                      <Button size="small" variant="outlined" onClick={() => setSelected(row)}>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        aria-label={`Retry event for ${row.employeeCode || 'staff member'}, ${row.integrationProvider} event ${row.externalEventId}`}
+                        onClick={() => setSelected(row)}
+                      >
                         Retry event
                       </Button>
                     )}

@@ -63,6 +63,7 @@ Backend workflow rules are canonical in `https://github.com/gyanmirai/Shikshamit
 In Device Integration, select **Review device events** to review all school dates independently of the import month.
 School-wide Biometric Attendance View access is required.
 Filter the [drawer](../../src/screens/hr/biometricAttendance/device-events-drawer.tsx) by Pending, Failed or Applied.
+Check the range and total for the selected status and use **Refresh** to recheck the current page.
 Pending events await the opposite punch from the same provider or a recheck after an interruption.
 An ordered pair can mark an unmarked scheduled day under Integrated capture.
 Check the attendance date and the time zone shown beside each punch.
@@ -78,8 +79,12 @@ Only future attendance changes can queue a message for the marked employee throu
 One employee can receive at most one message per attendance date and status.
 Disabling a rule cancels pending work at the next processing attempt and cannot recall mail already in flight.
 Delivery History separates the attendance date from the queue time and shows Pending, Processing, Accepted by provider, Cancelled, Failed or Uncertain.
+Choose **Pending** under **Delivery status** for the oldest waiting messages first.
+Waiting times are estimates based on the browser clock at the last refresh.
+Choose **Refresh** to check the current page or **First page** if the queue has shrunk.
+All other views show the newest messages first.
 Provider acceptance does not confirm receipt.
-Check uncertain outcomes with the employee before contacting them again.
+Ask the mail administrator to check provider records for uncertain outcomes before contacting the employee again.
 
 ## Staff profile replacements
 

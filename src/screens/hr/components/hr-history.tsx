@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { useRef, useEffect } from 'react';
 import { historyPageSize } from 'src/redux/hr/history-page';
 import { List, Alert, Stack, Button, Skeleton, Pagination, Typography } from '@mui/material';
 
@@ -34,6 +35,7 @@ export function ReadFailure({ error, retry }: { error: unknown; retry: () => voi
 type Props = {
   title: string;
   filters?: ReactNode;
+  clearFilter?: () => void;
   description: string;
   empty: string;
   page: number;
@@ -51,6 +53,7 @@ type Props = {
 export function HrHistory({
   title,
   filters,
+  clearFilter,
   description,
   empty,
   page,
@@ -59,11 +62,23 @@ export function HrHistory({
   children,
 }: Props) {
   const rows = query.currentData;
+  const first = (page - 1) * historyPageSize;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousPage = useRef(page);
+  useEffect(() => {
+    if (page !== previousPage.current) {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView({ block: 'start' });
+      previousPage.current = page;
+    }
+  }, [page]);
   const refresh = () => query.refetch();
   return (
     <Stack spacing={1.5}>
       <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
-        <Typography variant="h6">{title}</Typography>
+        <Typography variant="h6" tabIndex={-1} ref={heading}>
+          {title}
+        </Typography>
         {!query.isError && (
           <Button color="inherit" disabled={query.isFetching} onClick={refresh}>
             Refresh
@@ -86,10 +101,16 @@ export function HrHistory({
         <Alert
           severity="info"
           action={
-            page > 1 && (
+            page > 1 ? (
               <Button color="inherit" onClick={() => setPage(1)}>
                 First page
               </Button>
+            ) : (
+              clearFilter && (
+                <Button color="inherit" onClick={clearFilter}>
+                  Clear filter
+                </Button>
+              )
             )
           }
         >
@@ -97,12 +118,16 @@ export function HrHistory({
         </Alert>
       ) : (
         <>
+          <Typography role="status" variant="body2" color="text.secondary">
+            {first + 1}–{first + rows.items.length} of {rows.totalCount}
+          </Typography>
           <List aria-label={title} disablePadding>
             {children}
           </List>
           {rows.totalCount > historyPageSize && (
             <Pagination
               aria-label={`${title} pages`}
+              size="small"
               count={Math.ceil(rows.totalCount / historyPageSize)}
               page={page}
               siblingCount={0}

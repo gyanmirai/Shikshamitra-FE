@@ -7,6 +7,16 @@ import { historyPaging, type HistoryPage, type HistoryRequest } from './history-
 import type { EmployeeApplication } from './employeeOnboardingApi';
 
 export type AttendanceStatus = 0 | 1 | 2;
+export const deliveryStatuses = [
+  'PENDING',
+  'PROCESSING',
+  'FAILED',
+  'UNCERTAIN',
+  'CANCELLED',
+  'ACCEPTED',
+] as const;
+export type DeliveryStatus = (typeof deliveryStatuses)[number];
+type DeliveryRequest = HistoryRequest & { deliveryStatus?: DeliveryStatus };
 type AttendanceEmailRule = {
   id: string;
   employeeAttendanceStatusType: AttendanceStatus;
@@ -60,10 +70,17 @@ export const notificationHistoryApi = api.injectEndpoints({
               expectedSessionOwner: change.owner,
             },
     }),
-    attendanceDeliveries: builder.query<HistoryPage<AttendanceDelivery>, HistoryRequest>({
-      query: ({ owner, page }) => ({
+    attendanceDeliveries: builder.query<HistoryPage<AttendanceDelivery>, DeliveryRequest>({
+      query: ({ owner, page, deliveryStatus }) => ({
         url: '/attendance/notifications',
-        params: { ...historyPaging(page), sorting: 'NotificationTime desc, Id desc' },
+        params: {
+          ...historyPaging(page),
+          deliveryStatus,
+          sorting:
+            deliveryStatus === 'PENDING'
+              ? 'NotificationTime asc'
+              : 'NotificationTime desc, Id desc',
+        },
         expectedSessionOwner: owner,
         cache: 'no-store',
       }),
