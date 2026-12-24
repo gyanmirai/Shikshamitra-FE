@@ -1749,10 +1749,11 @@
             "Adapt the criteria and guidance to the role. Use Add criterion for another area of work. Check that the weights total 100%.",
             "To reuse criteria, open School rubric library before adding criteria, pick a Saved rubric and choose Use rubric. To share the current criteria with managers, enter a New rubric name and choose Save rubric. Archive removes a saved rubric from the library without changing existing cycles.",
             "Choose Approval levels. Arrange a different manager for each level, including the final publisher. Keep these managers outside the review pair and contributors.",
-            "Select the Staff member and a different Reviewer who can access that person. Choose Add assignment for each person. Assign up to 100 people once each.",
+            "Select the Staff member and a different Reviewer who can access that person. Choose Add assignment for each person. Assign up to 100 people per batch, once each per cycle.",
             "For a group, select a reviewer and choose Assign in bulk. Review the names on each page before adding staff. You can remove individual assignments before launch.",
             "For optional feedback, expand 360° feedback on an assignment, choose a Relationship and select Add contributor. Invite up to eight colleagues with review access, excluding the staff member and reviewer.",
-            "Check every assignment, date and weight. Choose Launch cycle and confirm. The dates, criteria and weights are fixed for this cycle."
+            "Check every assignment, date and weight. Choose Launch cycle and confirm. The dates, criteria and weights are fixed for this cycle.",
+            "To add more staff, open a review in the cycle where you are an independent manager. Choose Add staff to cycle, select eligible staff and reviewers, then choose Add staff and confirm. Existing reviews stay unchanged."
           ],
           "result": "Each assigned staff member has a separate appraisal and can start a reflection.",
           "fieldGuide": {
@@ -1778,12 +1779,13 @@
               }
             ]
           },
-          "help": "If a name is missing, check the selected year and search again. Ask your administrator to confirm the active staff record, linked account and access.",
+          "help": "People already assigned to this cycle do not appear in the staff search for another batch. If another manager assigned someone first, remove the duplicate from your batch and try again. For other missing names, check the selected year, active staff record, linked account and access.",
           "location": "HR › Performance Management › Staff Appraisals",
           "sources": [
             "src/constants/hr-menus.ts",
             "src/screens/hr/professional-management/appraisals/workspace.tsx",
             "src/screens/hr/professional-management/appraisals/cycle-dialog.tsx",
+            "src/screens/hr/professional-management/appraisals/review-dialog.tsx",
             "src/screens/hr/professional-management/appraisals/assignments.tsx",
             "src/screens/hr/professional-management/appraisals/school-rubrics.tsx",
             "src/redux/hr/appraisals-api.ts"
@@ -1805,7 +1807,7 @@
             "For a published improvement plan, the reviewer or eligible manager can enter a Progress note and future Next check-in date or mark the plan complete. Choose Record follow-up. Resolve any open dispute first."
           ],
           "result": "The staff member can review the published outcome and respond.",
-          "help": "If the record has changed, reopen it and check the latest stage before trying again.",
+          "help": "If the record has changed, reopen it and check the latest stage before trying again. Eligible managers can open a read-only review for someone who has left or retired. You cannot change that review.",
           "location": "HR › Performance Management › Staff Appraisals",
           "sources": [
             "src/constants/hr-menus.ts",

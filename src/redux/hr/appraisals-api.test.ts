@@ -127,6 +127,59 @@ it('retains an open review on transient failures and refreshes after a confirmed
   query.unsubscribe();
 });
 
+it('excludes assigned subjects from the staff page and appends one scoped batch, refreshing the list', async () => {
+  const { appraisalStaff, addAppraisalAssignments } = api.endpoints;
+  const writes: unknown[] = [];
+  const requests: Record<string, string>[] = [];
+  let count = 100;
+  mswServer.use(
+    http.get(`${root}/staff`, ({ request }) => {
+      requests.push(Object.fromEntries(new URL(request.url).searchParams));
+      return HttpResponse.json({ items: [], totalCount: 0 });
+    }),
+    http.get(`${root}/reviews`, () => HttpResponse.json({ items: [], totalCount: count })),
+    http.post(`${root}/cycles/cycle/assignments`, async ({ request }) => {
+      writes.push(await request.json());
+      count += 1;
+      return HttpResponse.json({ id: 'cycle' });
+    })
+  );
+  const args = { owner, academicYearId: 'year', skipCount: 0, maxResultCount: 25 };
+  const reviews = store.dispatch(appraisalReviews.initiate(args));
+  expect((await reviews.unwrap()).totalCount).toBe(100);
+  const staff = store.dispatch(
+    appraisalStaff.initiate({
+      owner,
+      academicYearId: 'year',
+      search: 'name',
+      skipCount: 25,
+      excludeCycleId: 'cycle',
+    })
+  );
+  await staff.unwrap();
+  expect(requests).toEqual([
+    {
+      academicYearId: 'year',
+      search: 'name',
+      skipCount: '25',
+      maxResultCount: '25',
+      excludeCycleId: 'cycle',
+    },
+  ]);
+  const assignments = [{ employeeId: 'one', reviewerId: 'two' }];
+  const add = (session: string) =>
+    store
+      .dispatch(addAppraisalAssignments.initiate({ owner: session, cycleId: 'cycle', assignments }))
+      .unwrap();
+  await expect(add('other:manager')).rejects.toMatchObject({ status: 'CUSTOM_ERROR' });
+  await add(owner);
+  await Promise.all(store.dispatch(api.util.getRunningQueriesThunk()));
+  expect(writes).toEqual([{ assignments }]);
+  expect(appraisalReviews.select(args)(store.getState()).data?.totalCount).toBe(101);
+  reviews.unsubscribe();
+  staff.unsubscribe();
+});
+
 it('keeps rubric writes scoped to the school and refreshes saved items after archive', async () => {
   const { appraisalRubrics, saveRubric, archiveRubric } = api.endpoints;
   const body = {

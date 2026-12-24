@@ -19,7 +19,12 @@ const review = {
   criteria, history: [], status: 'AwaitingReflection', canReflect: true,
 };
 
-async function installFixture(page: Page, grant: 'Self' | 'Review' | 'Manage' | 'Resolve', record: Record<string, unknown> | null) {
+async function installFixture(
+  page: Page,
+  grant: 'Self' | 'Review' | 'Manage' | 'Resolve',
+  record: Record<string, unknown> | null,
+  reviewCount = 1
+) {
   const grants = ['ShikshaMitra.Module.HR', `HR.PerformanceManagement.Appraisal.${grant}`];
   const user = { Self: 'staff', Review: 'reviewer', Manage: 'manager', Resolve: 'resolver' }[grant];
   const tenant = 'sample-school';
@@ -54,8 +59,11 @@ async function installFixture(page: Page, grant: 'Self' | 'Review' | 'Manage' | 
       } else if (path.endsWith('/years')) json = [year];
       else if (path.endsWith('/deadlines')) json = [];
       else if (path.endsWith('/rubrics')) json = [{ id: 'school', name: 'Shared criteria', criteria }];
-      else if (path.endsWith('/staff')) json = { items: staff, totalCount: staff.length };
-      else if (path.endsWith('/reviews') && record) json = { items: [record], totalCount: 1 };
+      else if (path.endsWith('/staff')) {
+        const cycle = new URL(route.request().url()).searchParams.get('excludeCycleId');
+        const items = cycle === review.cycleId ? [staff[2]] : staff;
+        json = { items, totalCount: items.length };
+      } else if (path.endsWith('/reviews') && record) json = { items: [record], totalCount: reviewCount };
       else if (path.endsWith('/reviews/review')) json = record;
     }
     await route.fulfill({ json });
@@ -70,6 +78,64 @@ async function confirm(page: Page, name: string) {
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 }
+
+test('manager adds another batch to a cycle with 100 reviews without changing the existing record', async ({ page }) => {
+  const commands = await installFixture(page, 'Manage', {
+    ...review, isHistorical: true, canAddAssignments: true, canPublish: true,
+  }, 100);
+  await page.getByText(`${review.employeeName} (read-only)`, { exact: true }).click();
+  await expect(page.getByText(/This staff member has left/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add staff to cycle' }).click();
+  await expect(page.getByRole('textbox', { name: 'Cycle name' })).toHaveCount(0);
+  await page.getByRole('combobox', { name: 'Reviewer' }).click();
+  await page.getByRole('option', { name: /Sample Reviewer/ }).click();
+  await page.getByRole('button', { name: 'Assign in bulk' }).click();
+  await page.getByRole('button', { name: 'Add 1 staff' }).click();
+  await confirm(page, 'Add staff');
+  expect(commands).toEqual([{ path: '/cycles/cycle/assignments', input: {
+    assignments: [{ employeeId: 'three', reviewerId: 'two' }],
+  } }]);
+});
+
+test('self-service users cannot extend a cycle even if the response includes a manager flag', async ({ page }) => {
+  await installFixture(page, 'Self', { ...review, canAddAssignments: true });
+  await page.getByText(review.employeeName, { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Submit reflection', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add staff to cycle' })).toHaveCount(0);
+});
+
+test('a conflict refreshes eligible staff without losing the draft when review details change', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const commands = await installFixture(page, 'Manage', { ...review, canAddAssignments: true });
+  await page.route('**/cycles/cycle/assignments', async (route) => {
+    await page.route('**/reviews/review', (detail) =>
+      detail.fulfill({ json: { ...review, revision: 2, canAddAssignments: true } }));
+    await page.route('**/appraisals/staff?*', (roster) =>
+      roster.fulfill({ json: { items: [], totalCount: 0 } }));
+    await route.fulfill({ status: 409, json: { error: { code: 'Conflict' } } });
+  }, { times: 1 });
+  await page.getByText(review.employeeName, { exact: true }).click();
+  await page.getByRole('button', { name: 'Add staff to cycle' }).press('Enter');
+  await page.getByRole('combobox', { name: 'Staff member' }).click();
+  await expect(page.getByRole('option', { name: /Sample Peer/ })).toBeVisible();
+  await expect(page.getByRole('option', { name: /Sample Teacher/ })).toHaveCount(0);
+  await page.getByRole('option', { name: /Sample Peer/ }).click();
+  await page.getByRole('combobox', { name: 'Reviewer' }).click();
+  await page.getByRole('option', { name: /Sample Teacher/ }).click();
+  await page.getByRole('button', { name: 'Add assignment' }).click();
+  await page.getByRole('button', { name: 'Assign in bulk' }).click();
+  await page.getByRole('button', { name: 'Add staff', exact: true }).click();
+  const refresh = page.waitForResponse((response) => response.url().endsWith('/reviews/review'));
+  await page.getByRole('dialog', { name: 'Add staff?' }).getByRole('button', { name: 'Add staff', exact: true }).click();
+  await refresh;
+  await page.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(page.getByText(/Check for staff already assigned/)).toBeVisible();
+  await page.getByRole('button', { name: 'Remove Sample Peer' }).click();
+  await expect(page.getByText('No eligible staff on this page.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add staff', exact: true })).toBeDisabled();
+  expect(commands).toEqual([]);
+});
 
 test('manager can adapt Gujarati criteria and launch a cycle with a distinct reviewer', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

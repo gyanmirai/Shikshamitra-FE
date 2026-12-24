@@ -23,6 +23,12 @@ Changing academic years resets the review list and closes the previous detail.
 - Choose a reviewer and Assign in bulk to preview eligible staff one page at a time.
 - Check the updated assignment count and remove exceptions before launch.
 - Expand 360° feedback to select relationships and invite contributors per assignment.
+- Launch with up to 100 staff and open an eligible review as an independent manager.
+- Choose Add staff to cycle to assign another batch without changing dates, criteria or approval levels.
+- Check that existing subjects are omitted from individual and bulk searches but can still be selected as reviewers where eligible.
+- On an assignment conflict, remove duplicate entries from the draft and check the refreshed staff list before retrying.
+- Confirm a concurrent change to the opened review does not reset the batch while the manager still has access.
+- Check that eligible managers can open read-only reviews for staff who left or retired without seeing review actions.
 
 ## Assessment and follow-up
 

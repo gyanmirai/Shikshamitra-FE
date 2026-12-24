@@ -111,7 +111,7 @@ Use this table before searching `src/redux`:
 | `attendanceImportApi.ts`           | Automated attendance runs, rows, lock, unlock, save rows                                      | HR attendance imports           |
 | `leaveApi.ts`                      | Leave policies, leave requests, actions, balances                                             | HR attendance and leaves        |
 | `hr-policy-api.ts`                 | Work calendars, policies, assignments, impact, versions, audit                                | HR policies                     |
-| `appraisals-api.ts` | Scoped year, staff lookup, reviews, cycle launch and revision-checked decisions | HR Staff Appraisals |
+| `appraisals-api.ts` | Scoped year, staff lookup, reviews, cycle launch, additional assignment batches and revision-checked decisions | HR Staff Appraisals |
 | `teacher-performance-pilot-api.ts` | Personal start, development setup, coaching transitions, CPD claims and worksheet | HR staff development |
 | `hrReportsApi.ts`                  | Narrow existing payroll salary-document preview/export adapter                                  | HR reports                      |
 | Calendar clients                   | Event and holiday type APIs, event and holiday APIs, employee selection                       | HR calendar and Calendar module |
