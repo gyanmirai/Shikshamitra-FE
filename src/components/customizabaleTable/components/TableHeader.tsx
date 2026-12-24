@@ -237,7 +237,7 @@ export const TableHeader = React.memo(
                             sx={{
                               height: 16,
                               width: 16,
-                              cursor: 'pointer',
+                              pointerEvents: 'none',
                               m: 0,
                               color: 'text.disabled',
                             }}
