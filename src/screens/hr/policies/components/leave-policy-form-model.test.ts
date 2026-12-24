@@ -31,7 +31,7 @@ describe('Leave policy form rules', () => {
   it('keeps a zero paid allowance distinct from unlimited unpaid leave', () => {
     const policy = validPolicy();
     policy.paid.leaveCount = '0';
-    expect(validatePolicy(policy, true)).toBeNull();
+    expect(validatePolicy(policy)).toEqual({});
     expect(toRulePayload(policy.paid)).toMatchObject({ entitlementMode: 'Limited', leaveCount: 0 });
     expect(toRulePayload(policy.unpaid)).toMatchObject({
       entitlementMode: 'Unlimited',
@@ -56,14 +56,44 @@ describe('Leave policy form rules', () => {
     });
   });
 
-  it('requires the academic year, valid date range and explicit encashment timing', () => {
+  it('checks the date range and explicit encashment timing', () => {
     const policy = validPolicy();
-    expect(validatePolicy(policy, false)).toMatch(/academic year/);
-    expect(validatePolicy({ ...policy, effectiveTo: '2026-03-31' }, true)).toMatch(/before/);
+    expect(validatePolicy({ ...policy, effectiveTo: '2026-03-31' }).effectiveTo).toMatch(/before/);
     policy.paid.encashmentAllowed = true;
-    expect(validatePolicy(policy, true)).toMatch(/encashment timing/);
+    expect(validatePolicy(policy).paid?.encashmentTiming).toMatch(/encashment timing/);
     policy.paid.encashmentTiming = 'end_of_year';
-    expect(validatePolicy(policy, true)).toBeNull();
+    expect(validatePolicy(policy)).toEqual({});
     expect(toRulePayload(policy.paid).encashmentTiming).toBe('end_of_year');
+  });
+
+  it('applies the 365 day limit only when negative balances are disabled', () => {
+    const policy = validPolicy();
+    policy.paid.leaveCount = 365;
+    expect(validatePolicy(policy)).toEqual({});
+    policy.paid.leaveCount = 366;
+    expect(validatePolicy(policy).paid?.leaveCount).toMatch(/365/);
+    policy.paid.allowNegativeBalance = true;
+    expect(validatePolicy(policy)).toEqual({});
+  });
+
+  it('identifies every invalid field without validating disabled limits', () => {
+    const policy = validPolicy();
+    policy.policyTitle = ' ';
+    policy.isDefault = true;
+    policy.paid.leaveCount = '0.5';
+    policy.paid.carryForwardLimit = -1;
+    policy.unpaid.minNoticeDays = -1;
+    policy.unpaid.maxDaysPerRequest = '0';
+    policy.unpaid.attachmentRequiredAfterDays = -1;
+    expect(validatePolicy(policy)).toEqual({
+      policyTitle: expect.any(String),
+      status: expect.any(String),
+      paid: { leaveCount: expect.any(String) },
+      unpaid: {
+        minNoticeDays: expect.any(String),
+        maxDaysPerRequest: expect.any(String),
+        attachmentRequiredAfterDays: expect.any(String),
+      },
+    });
   });
 });

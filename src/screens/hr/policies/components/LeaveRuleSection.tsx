@@ -1,5 +1,8 @@
+import type { FormikErrors } from 'formik';
+
 import { useId } from 'react';
 import { Label } from 'src/components/label';
+import ShakingTextField from 'src/components/shaking-text-field';
 import {
   Grid,
   Stack,
@@ -11,6 +14,7 @@ import {
   InputLabel,
   Typography,
   FormControl,
+  FormHelperText,
   FormControlLabel,
 } from '@mui/material';
 
@@ -33,11 +37,13 @@ export function RuleSection({
   title,
   bucket,
   rule,
+  errors = {},
   setRuleValue,
 }: {
   title: LeavePaidType;
   bucket: 'paid' | 'unpaid';
   rule: LeavePolicyRuleFormValue;
+  errors?: FormikErrors<LeavePolicyRuleFormValue>;
   setRuleValue: <K extends keyof LeavePolicyRuleFormValue>(
     bucket: 'paid' | 'unpaid',
     key: K,
@@ -46,6 +52,11 @@ export function RuleSection({
 }) {
   const isPaid = title === 'Paid';
   const fieldId = useId();
+  const fieldProps = (key: keyof LeavePolicyRuleFormValue) => ({
+    name: `${bucket}.${key}`,
+    error: Boolean(errors[key]),
+    helperText: errors[key],
+  });
 
   return (
     <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 1 }}>
@@ -93,16 +104,20 @@ export function RuleSection({
           ) : null}
 
           <Grid size={{ xs: 12, md: 3 }}>
-            <TextField
-              label={rule.entitlementMode === 'Unlimited' ? 'Days' : 'Days *'}
-              type="number"
-              size="small"
-              fullWidth
-              disabled={rule.entitlementMode === 'Unlimited'}
-              value={rule.entitlementMode === 'Unlimited' ? '' : rule.leaveCount}
-              onChange={(event) => setRuleValue(bucket, 'leaveCount', event.target.value)}
-              inputProps={{ min: 0 }}
-            />
+            <ShakingTextField error={Boolean(errors.leaveCount)}>
+              <TextField
+                {...fieldProps('leaveCount')}
+                label="Days"
+                required={rule.entitlementMode === 'Limited'}
+                type="number"
+                size="small"
+                fullWidth
+                disabled={rule.entitlementMode === 'Unlimited'}
+                value={rule.entitlementMode === 'Unlimited' ? '' : rule.leaveCount}
+                onChange={(event) => setRuleValue(bucket, 'leaveCount', event.target.value)}
+                inputProps={{ min: 0 }}
+              />
+            </ShakingTextField>
           </Grid>
 
           <Grid size={{ xs: 12, md: 3 }}>
@@ -127,20 +142,25 @@ export function RuleSection({
           </Grid>
 
           <Grid size={{ xs: 12, md: 3 }}>
-            <TextField
-              label="Max Per Request"
-              type="number"
-              size="small"
-              fullWidth
-              value={rule.maxDaysPerRequest}
-              onChange={(event) => setRuleValue(bucket, 'maxDaysPerRequest', event.target.value)}
-              inputProps={{ min: 1 }}
-            />
+            <ShakingTextField error={Boolean(errors.maxDaysPerRequest)}>
+              <TextField
+                {...fieldProps('maxDaysPerRequest')}
+                required
+                label="Max Per Request"
+                type="number"
+                size="small"
+                fullWidth
+                value={rule.maxDaysPerRequest}
+                onChange={(event) => setRuleValue(bucket, 'maxDaysPerRequest', event.target.value)}
+                inputProps={{ min: 1 }}
+              />
+            </ShakingTextField>
           </Grid>
 
           <Grid size={{ xs: 12, md: 3 }}>
             <TextField
               label="Min Notice"
+              {...fieldProps('minNoticeDays')}
               type="number"
               size="small"
               fullWidth
@@ -153,6 +173,7 @@ export function RuleSection({
           <Grid size={{ xs: 12, md: 3 }}>
             <TextField
               label="Attachment After"
+              {...fieldProps('attachmentRequiredAfterDays')}
               type="number"
               size="small"
               fullWidth
@@ -168,6 +189,7 @@ export function RuleSection({
             <Grid size={{ xs: 12, md: 3 }}>
               <TextField
                 label="Carry Limit"
+                {...fieldProps('carryForwardLimit')}
                 type="number"
                 size="small"
                 fullWidth
@@ -181,24 +203,39 @@ export function RuleSection({
 
           {isPaid ? (
             <Grid size={{ xs: 12, md: 3 }}>
-              <FormControl fullWidth size="small" disabled={!rule.encashmentAllowed}>
-                <InputLabel id={`${fieldId}-encashment-timing`}>Encashment Timing</InputLabel>
-                <Select
-                  label="Encashment Timing"
-                  labelId={`${fieldId}-encashment-timing`}
-                  value={rule.encashmentTiming}
-                  onChange={(event) =>
-                    setRuleValue(
-                      bucket,
-                      'encashmentTiming',
-                      event.target.value as LeavePolicyRuleFormValue['encashmentTiming']
-                    )
-                  }
+              <ShakingTextField error={Boolean(errors.encashmentTiming)}>
+                <FormControl
+                  fullWidth
+                  size="small"
+                  disabled={!rule.encashmentAllowed}
+                  required={rule.encashmentAllowed}
+                  error={Boolean(errors.encashmentTiming)}
                 >
-                  <MenuItem value="next_payroll">Next payroll</MenuItem>
-                  <MenuItem value="end_of_year">End of year</MenuItem>
-                </Select>
-              </FormControl>
+                  <InputLabel id={`${fieldId}-encashment-timing`}>Encashment Timing</InputLabel>
+                  <Select
+                    label="Encashment Timing"
+                    name={`${bucket}.encashmentTiming`}
+                    aria-describedby={errors.encashmentTiming ? `${fieldId}-error` : undefined}
+                    labelId={`${fieldId}-encashment-timing`}
+                    value={rule.encashmentTiming}
+                    onChange={(event) =>
+                      setRuleValue(
+                        bucket,
+                        'encashmentTiming',
+                        event.target.value as LeavePolicyRuleFormValue['encashmentTiming']
+                      )
+                    }
+                  >
+                    <MenuItem value="next_payroll">Next payroll</MenuItem>
+                    <MenuItem value="end_of_year">End of year</MenuItem>
+                  </Select>
+                  {errors.encashmentTiming && (
+                    <FormHelperText id={`${fieldId}-error`}>
+                      {errors.encashmentTiming}
+                    </FormHelperText>
+                  )}
+                </FormControl>
+              </ShakingTextField>
             </Grid>
           ) : null}
 

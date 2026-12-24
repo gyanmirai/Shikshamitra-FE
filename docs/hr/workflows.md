@@ -461,6 +461,10 @@ Percentage calculation bases load complete metadata through cached, sequential p
 Policies & Rules → Overview provides shared guidance and preserves direct access to Work Calendars, Attendance Policies, Leave Policies, Payroll Policies, and Policy Assignments in the HR sidebar.
 Each page shows its current title in the shared header and uses the global academic-year selector without a duplicate year row or navigation tabs.
 On policy routes, the primary table fills the remaining workspace and the breadcrumb returns to Overview.
+In the leave policy editor, choose an academic year before saving.
+If validation fails, focus moves to the first invalid field and individual errors remain beside the affected dates, policy details and paid or unpaid rules until corrected.
+Zero paid days are distinct from unlimited unpaid leave.
+
 Open **Review year-end settlements** from the leave policy toolbar for the selected academic year.
 Settlement review and actions require school-wide HR scope.
 The drawer shows how unused paid leave is carried forward, paid through payroll, or forfeited, with blockers and the payroll month listed per staff member.

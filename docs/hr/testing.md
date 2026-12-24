@@ -27,6 +27,13 @@ Run the bulk review case in `e2e/hr/hr-payroll-ui.guest.spec.ts` to check that f
 The salary setup and onboarding Playwright configurations cover selection of Karnataka before preview.
 These checks use simulated API responses.
 
+Run the local production build with `E2E_BASE_URL` pointing to its loopback origin.
+Run `npx playwright test e2e/hr/hr-navigation-performance.guest.spec.ts e2e/hr/hr-attendance-import.guest.spec.ts --project=chromium-guest --workers=1` with synthetic API responses.
+The browser checks the file bytes and absence of a second text read, cancellation during transfer and renewed access checks when returning to a report page.
+The old import bookmark must open Device Integration and return to batch history after confirmation.
+Use `hrTableExportApi.test.ts` and `use-hr-table-export.test.tsx` for authentication, session changes, cache behavior, unavailable files and retries.
+Run the leave policy case in `e2e/hr/hr-ui-consistency.guest.spec.ts` for inline errors, keyboard focus, the status label and preservation of unsaved values.
+
 Start with the affected area in the coverage map.
 Before merging, run the HR suites and check the changed paths with ESLint.
 Use the backend [HR test guide](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/testing.md) for contracts and persistence.

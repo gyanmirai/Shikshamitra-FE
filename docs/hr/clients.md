@@ -352,6 +352,12 @@ The frontend does not calculate financial totals or infer eligibility from regis
 
 `src/redux/hr/hrTableExportApi.ts` owns create, status, cancel and authenticated download calls under `/api/hr/table-exports`.
 `use-hr-table-export.ts` captures the current query and ordered data columns, polls a background capture and downloads only a completed file.
+The authenticated binary download reads the response once and passes a nonempty file of the requested type directly to the active table.
+It discards the file if the school, operator or session changes during transfer.
+Neither file bytes nor temporary download URLs enter the Redux cache.
+Cancel export requests cancellation while a job is pending and aborts the browser transfer once a file is ready.
+Closing the table also aborts an active transfer.
+Captured report history, run metadata and result pages leave the query cache after their final subscriber leaves, so revisiting a page checks current access again.
 Paginated sources never collect pages in the browser for export.
 `use-report-preview-export.ts` captures an unsaved definition through the Build-protected pipeline before exporting the complete captured result.
 Backend API and access ownership are documented in `../../../Shikshamitra-BE/docs/modules/hr/references/hr-table-exports.md`.

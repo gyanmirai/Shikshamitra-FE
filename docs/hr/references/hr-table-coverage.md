@@ -26,7 +26,7 @@ See [HR testing](../testing.md) for runtime checks.
 | `/hr/attendance-setting/shiftManagement` | 1 | page |
 | `/hr/attendance-tracking` | 2 | page |
 | `/hr/biometric-attendance` | 3 | page |
-| `/hr/biometric-integration` | 2 | page |
+| `/hr/biometric-integration` | 0 | redirect |
 | `/hr/manual-attendance` | 1 | page |
 | `/hr/employee/onboarding/[applicationId]/finalize` | 0 | page |
 | `/hr/employee/onboarding` | 1 | page |

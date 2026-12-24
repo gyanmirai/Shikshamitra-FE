@@ -1,7 +1,6 @@
 // src/redux/services/api.ts
 
 import type { FetchArgs } from '@reduxjs/toolkit/query/react';
-import type { SessionOwner, RecoveryAcademicContext } from './auth/session-recovery';
 
 import { toast } from 'sonner';
 import { signOut } from 'next-auth/react';
@@ -11,28 +10,49 @@ import { setWebPushOwner } from 'src/hooks/notifications/web-push-device';
 import { tagTypes } from './tagTypes';
 import { SESSION_EXPIRY_EVENT } from './session-draft-recovery';
 import { isHostSessionContext } from './host-tenants/session-context';
+import { normalizePermissionResponse } from './normalize-permission-response';
 import {
   beginSessionRecovery,
   SESSION_EXPIRED_LOGIN,
   SESSION_EXPIRED_MESSAGE,
   isSessionRecoveryInProgress,
 } from './auth/session-recovery';
-import { normalizePermissionResponse } from './normalize-permission-response';
 import {
   getCachedAuthSession,
   clearCachedAuthSession,
   isAuthSessionCacheCurrent,
+  isAuthSessionOwnerCurrent,
   getAuthSessionCacheRevision,
 } from './session-cache';
+
+import type { SessionOwner, RecoveryAcademicContext } from './auth/session-recovery';
 
 // 🔹 Base query (like axios base config)
 // Note: Content-Type is NOT set globally — it's set per-request in baseQueryWithAuth
 // so that FormData requests (file uploads) can have Content-Type auto-set by the browser
 // (with the correct multipart boundary), while JSON requests get application/json.
-const rawBaseQuery = fetchBaseQuery({
+const queryConfig = {
   baseUrl: `${process.env.NEXT_PUBLIC_API_URL}/api`,
   credentials: 'include', //  send cookies
-});
+} as const;
+const rawBaseQuery = fetchBaseQuery(queryConfig);
+
+// fetchBaseQuery decodes a cloned response as text, even for a binary response handler.
+// Consume successful files once and leave errors on the normal parser and auth path.
+const binaryBaseQuery: typeof rawBaseQuery = async (args, api, options) => {
+  let file: Blob | undefined;
+  const read = fetchBaseQuery({
+    ...queryConfig,
+    fetchFn: async (input, init) => {
+      const response = await fetch(input, init);
+      if (!response.ok) return response;
+      file = await response.blob();
+      return new Response(null, { status: response.status, headers: response.headers });
+    },
+  });
+  const result = await read(args, api, options);
+  return file && !result.error ? { ...result, data: file } : result;
+};
 
 const expiredSessionError = () => ({
   status: 401 as const,
@@ -40,7 +60,11 @@ const expiredSessionError = () => ({
 });
 
 // 🔹 Custom baseQuery (like interceptors)
-const baseQueryWithAuth: typeof rawBaseQuery = async (args, api, extraOptions) => {
+const baseQueryWithAuth: typeof rawBaseQuery = async (
+  args,
+  api,
+  extraOptions: { binaryDownload?: boolean }
+) => {
   try {
     const sessionRevision = getAuthSessionCacheRevision();
     let sessionAccessToken: string | undefined;
@@ -120,7 +144,8 @@ const baseQueryWithAuth: typeof rawBaseQuery = async (args, api, extraOptions) =
     }
 
     //  Call API
-    const result = await rawBaseQuery(
+    const query = extraOptions?.binaryDownload ? binaryBaseQuery : rawBaseQuery;
+    const result = await query(
       {
         ...(typeof args === 'string' ? { url: args } : args),
         headers: {
@@ -192,6 +217,17 @@ const baseQueryWithAuth: typeof rawBaseQuery = async (args, api, extraOptions) =
       result.error = await normalizePermissionResponse(result.error, api.endpoint);
     }
 
+    if (extraOptions?.binaryDownload && !result.error) {
+      const owner = `${sessionOwner?.tenantid}:${sessionOwner?.sub}`;
+      if (!isAuthSessionOwnerCurrent(sessionRevision, owner)) {
+        return {
+          error: {
+            status: 'CUSTOM_ERROR',
+            error: 'The authentication session changed. Please retry the request.',
+          },
+        };
+      }
+    }
     return result;
   } catch (error) {
     return {
