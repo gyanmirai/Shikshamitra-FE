@@ -250,6 +250,7 @@ export const hrPermissions = {
   notificationActions: {
     view: `${defaultHrPermissionName}Notification.View`,
     add: `${defaultHrPermissionName}Notification.Add`,
+    delete: `${defaultHrPermissionName}Notification.Delete`,
   },
 };
 

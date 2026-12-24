@@ -1474,25 +1474,27 @@
                 "label": "Payroll Locked",
                 "meaning": "Payroll protects attendance for the affected period.",
                 "next": "Ask payroll to review the affected month and use the applicable correction workflow."
-              },
-              {
-                "label": "Available",
-                "meaning": "Excel / CSV Import is available for attendance files.",
-                "next": "Use the sample file to prepare and review the import."
-              },
-              {
-                "label": "Coming soon",
-                "meaning": "Biometric Device Sync or RFID / Device API Sync appears as a planned integration.",
-                "next": "Use Excel / CSV Import for current attendance uploads."
-              },
-              {
-                "label": "Requirement pending",
-                "meaning": "The vendor-specific connector is awaiting requirements.",
-                "next": "Ask the school’s device administrator about the planned integration. Use Excel / CSV Import in the meantime."
               }
             ]
           },
-          "help": "Use Excel / CSV Import for a confirmed file workflow. The device connector tiles provide availability information. Check for a Preview batch after an interrupted upload before sending the file again."
+          "help": "Check for a Preview batch after an interrupted upload before sending the file again."
+        },
+        {
+          "id": "review-device-events",
+          "title": "Review device punches and retry a failed event",
+          "location": "HR › Attendance Management › Device Integration",
+          "access": "You need school-wide device viewing access. Retrying also requires permission to add attendance imports.",
+          "steps": [
+            "Choose Review device events. This shows all dates regardless of the selected import month.",
+            "Check the staff code, attendance date, provider reference and punch times. Pending events need a matching punch.",
+            "Choose Failed and resolve the reason shown. Review conflicting punches or existing marks in Attendance Register.",
+            "When Retry event is offered, check the staff member and date, then confirm Retry. If interrupted, refresh the list before trying again."
+          ],
+          "result": "Applied means the matching punches recorded attendance on a previously unmarked day.",
+          "sources": [
+            "src/screens/hr/biometricAttendance/device-events-drawer.tsx",
+            "docs/hr/workflows.md"
+          ]
         }
       ]
     },
@@ -2335,14 +2337,16 @@
       "actions": [
         {
           "id": "check-notification-availability",
-          "title": "Check whether HR notification settings are available",
+          "title": "Manage attendance emails and check delivery history",
           "location": "HR › Notification",
-          "access": "You need HR Notification menu access.",
+          "access": "You need school-wide notification viewing access. Enabling and disabling require separate permissions.",
           "steps": [
-            "Open Notification and choose Staff or Attendance Management.",
-            "Read the connection status shown for that tab."
+            "Open Notification and choose Attendance Management.",
+            "Choose Enable for a status and confirm to start emails across the school. Only the marked employee receives email through their active school login.",
+            "To stop new messages for a status, choose Disable and confirm. Messages already being sent cannot be recalled.",
+            "Check Delivery History for the attendance date, queue time and latest outcome. Confirm uncertain outcomes with the employee."
           ],
-          "result": "Both tabs currently show that notification templates are not connected. For payslip email, use Payslip & statement settings or the current document’s delivery actions if authorized.",
+          "result": "Future attendance changes can trigger one email per employee, date and enabled status. Provider acceptance does not confirm receipt.",
           "sources": [
             "src/constants/hr-menus.ts",
             "src/app/(auth-route)/hr/hr-notification/page.tsx",
@@ -2516,8 +2520,8 @@
         },
         {
           "id": "inactive-templates",
-          "question": "Why does HR Notification show a connection message?",
-          "answer": "The active Notification screen exposes Staff and Attendance Management tabs, and both say their templates are not connected. Payslip email has separate settings and delivery actions.",
+          "question": "Where do I check attendance email and staff invitations?",
+          "answer": "In Notification, use Attendance Management for attendance emails and Staff for pending invitations. Payslip email has separate settings and delivery actions.",
           "related": [
             "hr-notifications--check-notification-availability",
             "payroll-document-settings--update-document-identity"

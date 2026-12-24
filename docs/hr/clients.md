@@ -3,7 +3,7 @@ module: hr
 domain: clients
 content_type: Reference
 status: canonical
-updated_on: 2026-12-23
+updated_on: 2026-12-24
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -141,6 +141,11 @@ Meetings and older events with two midnight boundaries use their written dates a
 Holiday dates include the final day.
 
 The biometric attendance history screen owns batch paging, locking, and downloads.
+The [device client](../../src/redux/hr/attendance-device-events-api.ts) requests ten punches at a time from `GET /api/hr/attendance/device-events` and sends the optional status filter to the server.
+Only an explicit confirmation calls `POST /api/hr/attendance/device-events/{id}/retry`.
+Retry invalidates attendance, import and event queries even when the response is lost.
+The [email client](../../src/redux/hr/notification-history-api.ts) reads `/api/attendance/automated-notifications` and creates or deletes one rule per attendance status.
+Both clients check the expected tenant and user at request time, use separate cache keys per session owner and release unused data immediately.
 The batch detail workspace owns its row queries, edit draft, and discard confirmation, and mounts only when an operator opens a batch.
 The remarks input is a draft editor and is excluded from sorting, filtering and export.
 
