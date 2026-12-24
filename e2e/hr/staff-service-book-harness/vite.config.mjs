@@ -17,6 +17,7 @@ export default defineConfig(({ mode }) => ({
           {
             name: 'staff-service-book-smoke',
             configureServer(server) {
+              const reviews = [];
               server.middlewares.use((request, response, next) => {
                 const url = new URL(request.url, 'http://localhost');
                 const rootPath = '/api/employees/synthetic-staff/service-book';
@@ -26,11 +27,13 @@ export default defineConfig(({ mode }) => ({
                   body = {
                     employeeName: 'Synthetic Staff',
                     staffCode: 'SB-104',
-                    staffStatus: 'Active',
+                    staffStatus: 'Left',
+                    statusEffectiveDate: '2026-12-02',
                     lastWorkingDay: '2026-12-02',
                     today: '2026-12-02',
                     hasMore: false,
                     entries: [
+                      ...reviews,
                       {
                         id: 'example-exit',
                         type: 8,
@@ -43,7 +46,23 @@ export default defineConfig(({ mode }) => ({
                     ],
                   };
                 } else if (url.pathname === `${rootPath}/clearance`) {
-                  body = { loanStatus: 'Pending', outstandingLoans: 1, outstandingCustody: null };
+                  body = {
+                    loanStatus: 'Pending',
+                    outstandingLoans: 1,
+                    outstandingCustody: null,
+                    equipmentReviewed: reviews.some((entry) => entry.type === 11),
+                    settlementReviewed: reviews.some((entry) => entry.type === 12),
+                  };
+                } else if (url.pathname === `${rootPath}/milestones` && request.method === 'POST') {
+                  let payload = '';
+                  request.on('data', (chunk) => { payload += chunk; });
+                  request.on('end', () => {
+                    const review = { ...JSON.parse(payload), recordedAt: new Date().toISOString(), id: `review-${reviews.length}` };
+                    reviews.unshift(review);
+                    response.setHeader('Content-Type', 'application/json');
+                    response.end(JSON.stringify(review));
+                  });
+                  return;
                 } else if (url.pathname === `${rootPath}/documents`) body = [];
                 else return next();
                 response.setHeader('Content-Type', 'application/json');

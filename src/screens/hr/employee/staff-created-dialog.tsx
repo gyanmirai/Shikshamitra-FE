@@ -12,7 +12,7 @@ export function StaffCreatedDialog({
   canOpenSalary,
   onClose,
 }: {
-  createdEmployee?: { id: string; name: string };
+  createdEmployee?: { id: string; name: string; rehire?: boolean };
   canOpenEdit: boolean;
   canOpenProfile: boolean;
   canOpenSalary: boolean;
@@ -34,7 +34,9 @@ export function StaffCreatedDialog({
               {createdEmployee?.name || 'The staff member'} is inactive.
               {!canOpenEdit &&
                 ' Ask a staff editor to complete the remaining profile details.'}{' '}
-              Salary setup and activation are separate steps.
+              {createdEmployee?.rehire
+                ? 'Complete the new payroll setup and verify permissions. Use Change Status to approve sign-in for this employment period.'
+                : 'Salary setup and activation are separate steps.'}
             </Typography>
           </Alert>
         </Stack>

@@ -164,6 +164,34 @@ async function mockWorkspace(page: Page, catalogueDelay = 0, grantedPermissions 
   return requests;
 }
 
+test('rehire opens a blank linked form from the latest exit', async ({ page }) => {
+  const staff = {
+    id: '6b5966c3-18dd-4c70-923a-e7ce1a6d41ec',
+    fullName: 'Former Staff',
+    firstName: 'Former',
+    status: 2,
+    statusEffectiveDate: '2025-01-01',
+    hasSubsequentEmployment: false,
+  };
+  const requests = await mockWorkspace(page, 0, [
+    ...permissions,
+    'ShikshaMitra.Module.HR.Employee',
+    'HR.Employee.EmployeeList.Add',
+    'HR.Employee.EmployeeList.Edit',
+  ]);
+  await page.route('**/api/employees?*', (route) =>
+    route.fulfill({ json: { items: [staff], totalCount: 1 } })
+  );
+  await page.route(`**/api/employees/${staff.id}`, (route) => route.fulfill({ json: staff }));
+  await page.goto('/hr/employee');
+  await page.getByRole('row').filter({ hasText: staff.fullName }).getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Rehire Staff' }).click();
+  await expect(page.getByText(/Start a new employment period for Former Staff/)).toBeVisible();
+  await expect(page.getByRole('textbox', { name: /First Name/i })).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Rehire Staff' })).toBeVisible();
+  expect(requests.some((url) => url.includes('/personal-info'))).toBe(false);
+});
+
 test('template library opens without waiting for the design catalogue', async ({ page }) => {
   const requests = await mockWorkspace(page, 5000);
   await page.goto('/hr/reports/templates');

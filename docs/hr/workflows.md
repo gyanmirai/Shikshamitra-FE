@@ -87,7 +87,16 @@ Review the assignment impact before confirming an override.
 Left and Retired are final statuses and immediately disable sign-in for the linked account.
 Check the effective date and remarks before saving.
 The directory and service book omit Change Status for completed exits.
-The employee status dialog shows advisory Library clearance when Left or Retired is selected. It uses the current employee's deactivation check and distinguishes a school-wide total from a limited or restricted view. HR saves the status through its existing workflow. Library records actual returns.
+The employee status dialog shows advisory Library clearance when Left or Retired is selected.
+Saving the exit records the final Service Book milestone with the effective date as the last working day.
+Follow up separately in the [Service Book](#staff-service-book).
+
+For a returning employee, choose **Rehire Staff** from the latest exited row after its last working day.
+This requires Staff Directory View, Add and Edit.
+The blank form links a new period and requires matching identity details and a new joining date no later than today in India.
+Complete payroll setup and verify permissions before approving access through **Change Status**.
+The previous period stays closed and its personal details and account email are read-only.
+The returning employee’s date of birth, joining date, PAN and Aadhaar are fixed for the new period.
 
 For a reviewed row in Run Payroll, open the employee and select Salary TDS under Payroll-only adjustments.
 Enter the reviewed gross salary projection and whole rupees already withheld by all employers through the prior month.
@@ -1233,6 +1242,11 @@ Use a paper reference for a missing scan or for confidential material held elsew
 An issued letter can be downloaded by authorized school staff for manual delivery to the former employee.
 The inspection summary contains one employee and one part of the timeline; originals are downloaded separately.
 
-Record the final exit on or after the agreed last working day and open **Staff Status** to apply the separate operational change.
-The Library indicators show the current loan and custody information available to the caller.
-Later Library returns and HR handover entries leave the recorded exit intact.
+Use **Open Staff Status** for a permanent exit on or after the agreed last working day.
+A separate exit entry is available only for history.
+Correcting an operational exit preserves the last working day.
+After the exit, refresh the **Clearance checklist** to see current Library loans and custody.
+Ask Library staff to verify restricted, limited or unavailable counts.
+Use **Record handover review** or **Record settlement review** with a document or paper reference after the corresponding check is complete.
+Choose a review date between the last working day and today.
+These checks do not record Library returns, issue payments or change staff access.

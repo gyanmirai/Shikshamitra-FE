@@ -105,7 +105,7 @@ const TabButton = React.memo(
   )
 );
 
-const EmployeeInformationForm = ({ editData }: { editData: { id?: string } | null }) => {
+const EmployeeInformationForm = ({ editData }: { editData: { id?: string; hasSubsequentEmployment?: boolean } | null }) => {
   const { getAllParams, setParam } = useCustomSearchParams({ infoTab: 'personalInformation' });
   const searchParams = getAllParams();
 
@@ -182,11 +182,11 @@ const EmployeeInformationForm = ({ editData }: { editData: { id?: string } | nul
           <Card sx={{ p: 1, flexGrow: 1, height: '100%', overflow: 'hidden' }}>
             <Scrollbar sx={{ height: '100%' }}>
               <Box sx={{ p: 2 }}>
-                {activeTabIndex === 0 && !isEdit && editData?.id && (
+                {activeTabIndex === 0 && !isEdit && editData?.id && !editData.hasSubsequentEmployment && (
                   <EmployeeAccountEmailAction employeeId={editData.id} />
                 )}
                 <form
-                  key={String(canEdit)}
+                  key={`${canEdit}:${editData?.hasSubsequentEmployment}`}
                   onSubmit={(event) => event.preventDefault()}
                   aria-busy={formik.isSubmitting}
                   inert={formik.isSubmitting}
