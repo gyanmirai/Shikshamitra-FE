@@ -176,7 +176,7 @@ export default function DeviceEventsDrawer({ owner, canAdd, onClose }: Props) {
                       <Button
                         size="small"
                         variant="outlined"
-                        aria-description={`${row.employeeCode || 'Staff member'}, ${row.integrationProvider} event ${row.externalEventId}`}
+                        aria-label={`Retry event for ${row.employeeCode || 'staff member'}, ${row.integrationProvider} event ${row.externalEventId}`}
                         onClick={() => setSelected(row)}
                       >
                         Retry event

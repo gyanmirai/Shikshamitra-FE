@@ -570,14 +570,15 @@ test.describe('HR UI polish', () => {
     await expect(drawer.getByRole('button', { name: 'Retry event' })).toHaveCount(0);
     await drawer.getByRole('button', { name: 'Pending' }).click();
     await expect(drawer).toContainText('Another punch is available.');
-    await drawer.getByRole('button', { name: 'Retry event' }).click();
+    const retry = drawer.getByRole('button', { name: 'Retry event for EMP-37, Clock event p1' });
+    await retry.click();
     await page.getByRole('button', { name: 'Retry', exact: true }).click();
     await expect(drawer).not.toContainText('Another punch is available.');
     expect(retried).toBe(true);
     retried = false;
     await drawer.getByRole('button', { name: 'Failed' }).click();
     await expect(drawer).toContainText('EMP-48');
-    await drawer.getByRole('button', { name: 'Retry event' }).click();
+    await retry.click();
     expect(retried).toBe(false);
     await page
       .getByRole('dialog')
