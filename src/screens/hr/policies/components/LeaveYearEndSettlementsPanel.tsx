@@ -164,6 +164,7 @@ export function LeaveYearEndSettlementsPanel({
     canPost &&
     run?.status.toLowerCase() === 'draft' &&
     !run.awaitingYearEnd &&
+    !run.includesOwnPayout &&
     !blocked &&
     !refreshing &&
     !detail.isError &&
@@ -326,6 +327,12 @@ export function LeaveYearEndSettlementsPanel({
           ) : (
             <>
               <SettlementSummary run={run} />
+              {canPost && run.includesOwnPayout && (
+                <Alert severity="warning">
+                  This settlement includes your own payout. Ask another authorized operator to
+                  review and finalize it.
+                </Alert>
+              )}
               {run.awaitingYearEnd && (
                 <Typography variant="body2" color="text.secondary">
                   You can review this preview now. Reopen it after the academic year ends in the

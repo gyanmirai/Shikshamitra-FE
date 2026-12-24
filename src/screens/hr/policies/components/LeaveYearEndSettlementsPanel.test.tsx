@@ -13,6 +13,7 @@ const fixture = vi.hoisted(() => ({
     blockedItems: 0,
     reviewToken: 'reviewed',
     awaitingYearEnd: false,
+    includesOwnPayout: false,
     items: [],
   },
   finalize: vi.fn(),
@@ -31,8 +32,9 @@ vi.mock('src/redux/hr/leaveApi', () => ({
 
 afterEach(cleanup);
 
-function openPanel(awaitingYearEnd: boolean) {
+function openPanel(awaitingYearEnd: boolean, includesOwnPayout = false) {
   fixture.run.awaitingYearEnd = awaitingYearEnd;
+  fixture.run.includesOwnPayout = includesOwnPayout;
   render(<LeaveYearEndSettlementsPanel academicYearId="annual" canPost canPreview />);
   fireEvent.click(screen.getByRole('button', { name: 'Review year-end settlements' }));
   return screen.getByRole('button', { name: 'Finalize settlement' });
@@ -48,5 +50,11 @@ it('keeps previews available while the school year is open', () => {
 it('explains the paid leave freeze before finalizing a closed year', () => {
   fireEvent.click(openPanel(false));
   expect(screen.getByText(/locks paid leave/i)).toBeVisible();
+  expect(fixture.finalize).not.toHaveBeenCalled();
+});
+
+it('blocks the entire settlement when another page contains the operator’s payout', () => {
+  expect(openPanel(false, true)).toBeDisabled();
+  expect(screen.getByText(/includes your own payout/i)).toBeVisible();
   expect(fixture.finalize).not.toHaveBeenCalled();
 });
