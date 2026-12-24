@@ -62,6 +62,8 @@ export function studentReportHistoryColumns(
     {
       id: 'actions',
       label: 'Actions',
+      align: 'left',
+      headerAlign: 'left',
       minWidth: 100,
       sticky: true,
       stickyPosition: 'right',

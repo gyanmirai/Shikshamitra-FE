@@ -5,7 +5,8 @@ import type { UseTabsReturn } from 'src/hooks/use-tabs';
 import type { StudentRecordProfile } from 'src/redux/student/student-profile-types';
 import type { StudentDirectoryItem } from 'src/redux/student/records/student-records-types';
 
-import { Box } from '@mui/material';
+import dynamic from 'next/dynamic';
+import { Box, Skeleton, Stack } from '@mui/material';
 import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
@@ -17,6 +18,7 @@ import StudentDirectory from 'src/screens/student/records/student-directory';
 import SchoolExitDrawer from 'src/screens/student/records/school-exit-drawer';
 import { studentPaths, studentPermissions } from 'src/constants/student-menu';
 import { academicPermissions } from 'src/constants/academic-menu';
+import { transportRequestPermissions } from 'src/constants/transport-menu';
 import { directoryStudentName } from 'src/screens/student/records/student-directory-columns';
 import {
   recordsQueryUrl,
@@ -33,11 +35,20 @@ import Communication from './communication';
 import StudentCalendar from './StudentCalendar';
 import StudentDiaryHistory from './student-diary-history';
 import StudentDashboard from './studentDashboard';
-import StudentTransportProfile from './transport';
 import { StudentProfileView } from './student-profile-view';
 import { StudentProfileDataBoundary } from './student-profile-data-boundary';
 
 import type { ProfileAcademicYearContext } from './student-profile-data-boundary';
+import type { StudentProfileContentProps } from './student-profile-view';
+
+const StudentTransportProfile = dynamic<StudentProfileContentProps>(() => import('./transport'), {
+  loading: () => (
+    <Stack spacing={2} role="status" aria-label="Loading transport profile">
+      <Skeleton variant="rounded" height={124} />
+      <Skeleton variant="rounded" height={176} />
+    </Stack>
+  ),
+});
 
 export interface StudentTabsComponentType {
   tabs?: UseTabsReturn;
@@ -84,7 +95,7 @@ const RELATED_SECTIONS = [
   },
   {
     value: 'transportation',
-    label: 'Transportation',
+    label: 'Transport',
     icon: <Iconify icon="mdi:bus" />,
     component: StudentTransportProfile,
   },
@@ -188,10 +199,21 @@ export function StudentProfile() {
             <StudentProfileView
               student={student}
               refetch={refetch}
-              sections={RELATED_SECTIONS.filter((section) =>
-                section.value !== 'remarks' ||
-                hasGrantedPermission(permissions, `${academicPermissions.studentDiary}.View`)
-              )}
+              sections={RELATED_SECTIONS.filter((section) => {
+                if (section.value === 'remarks')
+                  return hasGrantedPermission(
+                    permissions,
+                    `${academicPermissions.studentDiary}.View`
+                  );
+                if (section.value === 'transportation')
+                  return (
+                    student.recordsAccess === 'Full' &&
+                    !student.maskedFields?.includes('Identity') &&
+                    hasGrantedPermission(permissions, studentPermissions.records.studentList) &&
+                    hasGrantedPermission(permissions, transportRequestPermissions.view)
+                  );
+                return true;
+              })}
               documents={Document}
               academicYearContext={editingYear}
               onFormEditingChange={onFormEditingChange}

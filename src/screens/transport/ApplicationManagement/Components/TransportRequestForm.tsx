@@ -56,11 +56,14 @@ type SaveAction = Decision | 'pending';
 type Props = {
   academicYearId: string;
   request?: ITransportApplicationPayload;
+  initialMember?: ITransportApplicationPayload;
   changeStop?: boolean;
+  changeService?: boolean;
   canAddStop: boolean;
   canAttachStop: boolean;
   canAssignSeats?: boolean;
   onClose: () => void;
+  onSuccess?: () => void;
 };
 
 const maxDecisionReasonLength = 500;
@@ -96,18 +99,22 @@ const getChangeStopMember = (
 export default function TransportRequestForm({
   academicYearId,
   request,
+  initialMember,
   changeStop = false,
+  changeService = false,
   canAddStop,
   canAttachStop,
   canAssignSeats = false,
   onClose,
+  onSuccess,
 }: Props) {
   const academicYear = useSelector((state: RootState) => state.globalState.currentYear);
   const academicStart = requestDate(academicYear?.startDate);
   const academicEnd = requestDate(academicYear?.endDate);
   const outsideAcademicYear = (date: string) =>
     Boolean((academicStart && date < academicStart) || (academicEnd && date > academicEnd));
-  const existingRequest = Boolean(request?.id && !changeStop);
+  const changingAssignment = changeStop || changeService;
+  const existingRequest = Boolean(request?.id && !changingAssignment);
   const [savedRequestId, setSavedRequestId] = useState(existingRequest ? request?.id : undefined);
   const [decision, setDecision] = useState<Decision | null>(null);
   const [assignSeatNow, setAssignSeatNow] = useState(false);
@@ -123,7 +130,7 @@ export default function TransportRequestForm({
   const [updateStatus] = useStatusRouteStopDataMutation();
   const formik = useFormik({
     initialValues: initialRequestValues(
-      changeStop && request ? getChangeStopMember(request) : request
+      changingAssignment && request ? getChangeStopMember(request) : (request ?? initialMember)
     ),
     validationSchema: requestSchema,
     validate: ({ startDate }) =>
@@ -256,6 +263,7 @@ export default function TransportRequestForm({
             : 'Transport request saved as pending.',
         });
       }
+      onSuccess?.();
       onClose();
     } catch (error) {
       const fallback =
@@ -304,11 +312,13 @@ export default function TransportRequestForm({
     setDecision(action);
   };
 
-  const pageTitle = changeStop
-    ? 'Request Stop Change'
-    : existingRequest
-      ? 'Review Transport Request'
-      : 'New Transport Request';
+  const pageTitle = changeService
+    ? 'Request Service Change'
+    : changeStop
+      ? 'Request Stop Change'
+      : existingRequest
+        ? 'Review Transport Request'
+        : 'New Transport Request';
   const status = request?.status ?? TransportStatus.Pending;
 
   return (
@@ -316,7 +326,7 @@ export default function TransportRequestForm({
       <TransportDrawer
         title={pageTitle}
         description={
-          request
+          request || initialMember
             ? 'Choose stops and review the route and fare for this member.'
             : 'Select a student, choose stops, and review the route and fare.'
         }
@@ -336,7 +346,7 @@ export default function TransportRequestForm({
                     <RequestMemberSelection
                       formik={formik}
                       academicYearId={academicYearId}
-                      canChangeMember={!request && !savedRequestId}
+                      canChangeMember={!request && !initialMember && !savedRequestId}
                       status={
                         existingRequest || savedRequestId ? (
                           <Label color={requestStatusColor(status)}>

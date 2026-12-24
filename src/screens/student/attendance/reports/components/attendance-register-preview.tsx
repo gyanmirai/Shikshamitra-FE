@@ -3,6 +3,7 @@ import type { AttendanceReportRequest } from 'src/redux/student/attendance-manag
 import { useState, useEffect } from 'react';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import { Label } from 'src/components/label';
 import { formatDateOnly } from 'src/utils/date-only';
 import { Box, Button, Typography } from '@mui/material';
 import { StudentFeedback } from 'src/components/student-feedback';
@@ -22,6 +23,9 @@ import {
   attendanceReportDefinitions,
   attendanceRegisterDisplayRow,
 } from '../attendance-report-model';
+import { attendanceCriteriaFilters, attendanceScopeFields } from '../attendance-report-criteria';
+import StudentReportPreviewTotals from '../../../components/student-report-preview-totals';
+import { studentReportPreviewColumn } from '../../../components/student-report-preview-columns';
 
 const registerColumns = [
   { id: 'rollNo', label: 'Roll no.' },
@@ -54,8 +58,8 @@ export default function AttendanceRegisterPreview({
 }) {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(reportPreviewPageSizes[0]);
-  const { format, gender, reportType = registerReportType, ...scope } = request;
-  const summary = reportType !== registerReportType;
+  const { format, gender, criteria, reportType = registerReportType, ...scope } = request;
+  const summary = reportType !== registerReportType || Boolean(criteria);
   const definition = attendanceReportDefinitions[reportType];
   const pagination = { skipCount: page * pageSize, maxResultCount: pageSize };
   const registerQuery = useGetAttendanceRegisterQuery(
@@ -73,11 +77,11 @@ export default function AttendanceRegisterPreview({
   const query = summary ? summaryQuery : registerQuery;
   const accessDenied =
     query.error && 'status' in query.error && [401, 403].includes(Number(query.error.status));
-  const records = accessDenied ? undefined : query.currentData;
+  const records = query.isError ? undefined : query.currentData;
   const totalCount = accessDenied ? 0 : (records?.totalCount ?? query.data?.totalCount ?? 0);
   const maxPage = Math.max(0, Math.ceil(totalCount / pageSize) - 1);
   const loading = query.isFetching && !records;
-  const rows = accessDenied
+  const rows = query.isError
     ? []
     : summary
       ? (summaryQuery.currentData?.rows ?? [])
@@ -88,7 +92,7 @@ export default function AttendanceRegisterPreview({
           );
         });
   const columns = summary
-    ? (summaryQuery.currentData?.columns ?? []).map((label) => ({ id: label, label }))
+    ? (summaryQuery.currentData?.columns ?? []).map(studentReportPreviewColumn)
     : [...registerColumns];
   const fromDate = formatDateOnly(scope.startDate.slice(0, 10));
   const toDate = formatDateOnly(scope.endDate.slice(0, 10));
@@ -99,17 +103,26 @@ export default function AttendanceRegisterPreview({
     'monthly-range': `${fromDate} – ${toDate}`,
   }[definition.period];
   const genderLabel = attendanceGenderOptions.find(({ value }) => value === gender)?.label;
+  const selectedFilters = criteria ? attendanceCriteriaFilters(reportType).flatMap(({ key, label, choices }) => {
+    const selected = choices.filter((choice) => criteria[key]?.includes(choice.value)).map((choice) => choice.label);
+    return selected.length ? [`${label}: ${selected.join(', ')}`] : [];
+  }) : [];
+  const savedScope = criteria && !scopeLabel ? attendanceScopeFields.flatMap(([key, , , label]) => criteria[key].length ? [`${criteria[key].length} ${label} selected`] : []) : [];
   const strengthOnly =
     reportType === 'MonthlyStrengthSummary' || reportType === 'MonthlyStrengthSummaryDateRange';
   const previewHelp = strengthOnly
     ? 'Opening and closing strength use the first and last applicable school days.'
-    : summary
+    : reportType === 'MonthlyStrengthAttendanceSummary'
+      ? 'Monthly attendance counts are student-days. Draft marks do not count as submitted attendance.'
+    : reportType !== registerReportType
       ? 'Draft marks do not count as submitted attendance.'
       : 'Provisional percentages exclude unmarked days.';
   const previewScope = [
     scopeLabel,
     periodLabel,
     genderLabel,
+    ...savedScope,
+    ...selectedFilters,
     scope.assignedClassesOnly ? 'My assigned classes' : null,
   ]
     .filter(Boolean)
@@ -138,7 +151,7 @@ export default function AttendanceRegisterPreview({
                 variant="contained"
                 loading={busy}
                 disabled={!records?.totalCount || query.isFetching || query.isError}
-                startIcon={<Iconify icon={GlobalIcons.download} />}
+                startIcon={<Iconify icon="mdi:tray-arrow-down" />}
                 onClick={onQueue}
               >
                 Queue export
@@ -148,7 +161,7 @@ export default function AttendanceRegisterPreview({
                 size="small"
                 variant="contained"
                 loading={busy}
-                startIcon={<Iconify icon={GlobalIcons.download} />}
+                startIcon={<Iconify icon={format === 'pdf' ? GlobalIcons.pdf : GlobalIcons.excel} />}
                 onClick={onDownload}
               >
                 {format === 'pdf' ? 'Open PDF' : 'Download Excel'}
@@ -162,6 +175,9 @@ export default function AttendanceRegisterPreview({
         <Typography variant="caption" color="text.secondary">
           {scopeLabel ? previewHelp : 'Showing current records with the saved filters.'}
         </Typography>
+        {criteria && reportType !== registerReportType && (criteria.attendanceStatuses.length > 0 || criteria.recordingStatuses.length > 0) && (
+          <Typography variant="caption" color="text.secondary" display="block">Totals reflect the matching division rows.</Typography>
+        )}
       </Box>
       {query.isError && (
         <Box sx={{ p: 1 }}>
@@ -181,6 +197,9 @@ export default function AttendanceRegisterPreview({
       )}
       {!accessDenied && (!query.isError || records) && (
         <>
+          {summaryQuery.currentData?.summary && criteria && (
+            <StudentReportPreviewTotals totals={Object.entries(summaryQuery.currentData.summary)} />
+          )}
           <CurriculumReportPreviewTable
             columns={columns}
             rows={rows}
@@ -188,13 +207,19 @@ export default function AttendanceRegisterPreview({
             rowsPerPage={pageSize}
             isLoading={loading}
             isRefreshing={query.isFetching}
+            renderCell={(column, value) => {
+              if (!criteria || !['Recording Status', 'Attendance Status'].includes(column)) return value;
+              const color = ['Complete', 'Meets Target', 'No Unmarked'].includes(value) ? 'success'
+                : ['Below Target', 'Has Unmarked', 'Provisional'].includes(value) ? 'warning' : 'default';
+              return <Label variant="soft" color={color}>{value}</Label>;
+            }}
             emptyText={
               definition.period === 'month' || definition.period === 'monthly-range'
                 ? 'No strength or attendance data matches the selected period and filters.'
                 : 'No eligible students match the selected filters.'
             }
           />
-          <ReportPreviewPagination
+          {totalCount > 0 && <ReportPreviewPagination
             count={totalCount}
             page={Math.min(page, maxPage)}
             rowsPerPage={pageSize}
@@ -204,7 +229,7 @@ export default function AttendanceRegisterPreview({
               setPageSize(Number(event.target.value));
               setPage(0);
             }}
-          />
+          />}
         </>
       )}
     </ReportPreviewDrawer>

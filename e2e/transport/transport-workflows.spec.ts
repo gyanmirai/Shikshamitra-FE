@@ -1,6 +1,113 @@
 /* eslint-disable no-restricted-syntax, no-await-in-loop -- Guide steps are advanced and verified sequentially. */
 import { test, expect } from '@playwright/test';
 
+test('student-centric transport states fit desktop and mobile', async ({ page }) => {
+  await page.goto('/student-transport-preview?state=active');
+  await expect(page.getByText('Pickup Journey')).toBeVisible();
+  await expect(page.getByText('Drop Journey')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Transfer route' })).toBeVisible();
+  await expect(page.getByText('No pending issues')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByText('Drop Journey')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.goto('/student-transport-preview?state=pending&light');
+  await expect(page.getByText('Estimated Fare')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Review request' })).toBeVisible();
+  await expect(page.getByText('Pickup Journey')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.goto('/student-transport-preview?state=empty');
+  await expect(page.getByText('No transport assigned')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New transport request' })).toBeVisible();
+  await expect(page.getByText('Estimated Fare')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('student profile opens scoped history, reviews a saved request, and creates a request for the selected student', async ({ page }) => {
+  await page.goto('/student-transport-preview?state=active');
+  await page.getByRole('button', { name: 'Assignments', exact: true }).click();
+  const assignments = page.getByRole('dialog', { name: 'Transport Assignments' });
+  await expect(assignments.getByText(/Previous school route/)).toBeVisible();
+  await expect(assignments.getByText(/Vesu – City Light/)).toBeVisible();
+  await expect(assignments.getByText('Pickup attendance')).toHaveCount(0);
+  await assignments.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Attendance', exact: true }).click();
+  const attendance = page.getByRole('dialog', { name: 'Transport Attendance' });
+  await expect(attendance.getByText('Pickup attendance')).toBeVisible();
+  await expect(attendance.getByText('Dropped off')).toBeVisible();
+  await expect(attendance.getByText(/Previous school route/)).toHaveCount(0);
+  await attendance.getByRole('button', { name: 'Close', exact: true }).last().click();
+
+  await page.goto('/student-transport-preview?state=pending');
+  await page.getByRole('button', { name: 'Review request' }).click();
+  const review = page.getByRole('dialog', { name: 'Review Transport Request' });
+  await expect(review.getByRole('region', { name: 'Selected member' })).toContainText('Aarav Patel');
+  await expect(review.getByRole('combobox', { name: /Search student/ })).toHaveCount(0);
+  await expect(review.getByRole('combobox', { name: /Pickup stop/ })).toHaveValue(/City Light Stop/);
+  await expect(review.getByRole('combobox', { name: /Drop stop/ })).toHaveValue(/Vesu Circle Stop/);
+  await expect(review.getByText('Vesu – City Light · TR-06', { exact: true })).toBeVisible();
+  await review.getByRole('button', { name: 'Close Review Transport Request' }).click();
+
+  await page.goto('/student-transport-preview?state=empty');
+  await page.getByRole('button', { name: 'New transport request' }).click();
+  const request = page.getByRole('dialog', { name: 'New Transport Request' });
+  await expect(request.getByRole('region', { name: 'Selected member' })).toContainText('Aarav Patel');
+  await expect(request.getByRole('region', { name: 'Selected member' })).toContainText('GR-2045');
+  await expect(request.getByRole('combobox', { name: /Search student/ })).toHaveCount(0);
+  await request.getByRole('button', { name: 'Save as pending' }).click();
+  await expect(request).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Review request' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New transport request' })).toHaveCount(0);
+});
+
+test('student profile rejects mismatched data and hides restricted actions and details', async ({ page }) => {
+  await page.goto('/student-transport-preview?state=active&access=restricted');
+  await expect(page.getByText('Pickup Journey')).toBeVisible();
+  await expect(page.getByText('Transport Fee', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Pickup attendance')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Attendance', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Transfer route' })).toHaveCount(0);
+
+  await page.goto('/student-transport-preview?state=active&access=denied');
+  await expect(page.getByText('Transport information is not available with your current access.')).toBeVisible();
+  await expect(page.getByText('Pickup Journey')).toHaveCount(0);
+
+  await page.goto('/student-transport-preview?state=mismatch');
+  await expect(page.getByText('Transport information could not be loaded.')).toBeVisible();
+  await expect(page.getByText('Pickup Journey')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'New transport request' })).toHaveCount(0);
+});
+
+test('student profile previews fee cancellation and schedules discontinuation for the selected student', async ({ page }) => {
+  await page.goto('/student-transport-preview?state=active&access=finance-view-only');
+  await page.getByRole('button', { name: 'More transport service actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Discontinue transport' })).toBeDisabled();
+  await page.goto('/student-transport-preview?state=active');
+  await page.getByRole('button', { name: 'More transport service actions' }).click();
+  await page.getByRole('menuitem', { name: 'Discontinue transport' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Discontinue Transport' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('textbox', { name: 'Reason for discontinuation' }).fill('QA transport discontinuation');
+  const date = dialog.getByRole('group', { name: /Last service date/ });
+  await date.getByRole('spinbutton', { name: /day/i }).fill('31');
+  await date.getByRole('spinbutton', { name: /month/i }).fill('12');
+  await date.getByRole('spinbutton', { name: /year/i }).fill('2026');
+  await page.keyboard.press('Tab');
+  await dialog.getByRole('button', { name: 'Preview discontinuation' }).click();
+  await expect(dialog.getByText('Future fees to cancel')).toBeVisible();
+  await expect(dialog.getByText('Fees retained for review')).toBeVisible();
+  await expect(dialog.getByText(/₹\s*1,600/)).toBeVisible();
+  await expect(dialog.getByText(/₹\s*800/)).toBeVisible();
+  await expect(dialog.getByText('2 installments', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('1 installment', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Paid installment retained for Finance review.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Confirm discontinuation' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('End scheduled', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Last service date', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Transfer route' })).toHaveCount(0);
+  await expect(page.getByText('Pickup Journey')).toBeVisible();
+});
+
 test('setup guide checks all settings, remembers progress, and fits mobile', async ({ page }) => {
   await page.goto('/transport/setup');
   await expect(page.getByText('6 of 7 settings configured')).toBeVisible();

@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { Fragment } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { formatReportCellValue, formatReportColumnLabel } from 'src/utils/report-display';
@@ -24,6 +26,7 @@ interface CurriculumReportPreviewTableProps {
   label?: string;
   isRefreshing?: boolean;
   emptyText?: string;
+  renderCell?: (columnId: string, value: string) => ReactNode;
   groupHeadings?: Record<number, { label: string; depth: number }[]>;
   sort?: {
     columnId?: string;
@@ -40,6 +43,7 @@ export function CurriculumReportPreviewTable({
   label,
   isRefreshing = false,
   emptyText = 'No data found for the selected filters',
+  renderCell,
   groupHeadings,
   sort,
 }: CurriculumReportPreviewTableProps) {
@@ -117,31 +121,36 @@ export function CurriculumReportPreviewTable({
               <Fragment key={rowIndex}>
                 {groupHeadings?.[rowIndex]?.map(({ label: heading, depth }) => (
                   <TableRow key={depth}>
-                    <TableCell colSpan={columns.length} sx={{ pl: 2 + depth * 2, fontWeight: 700, bgcolor: 'action.selected' }}>
+                    <TableCell
+                      colSpan={columns.length}
+                      sx={{ pl: 2 + depth * 2, fontWeight: 700, bgcolor: 'action.selected' }}
+                    >
                       {heading}
                     </TableCell>
                   </TableRow>
                 ))}
-                <TableRow
-                  hover
-                  sx={{ bgcolor: rowIndex % 2 === 1 ? 'action.hover' : undefined }}
-                >
-                  {columns.map((column) => (
-                    <TableCell
-                      key={column.id}
-                      align={column.align}
-                      sx={{
-                        fontSize: '0.8rem',
-                        whiteSpace: column.wrap ? 'pre-line' : 'nowrap',
-                        overflowWrap: column.wrap ? 'anywhere' : undefined,
-                        maxWidth: 220,
-                        overflow: column.wrap ? undefined : 'hidden',
-                        textOverflow: column.wrap ? undefined : 'ellipsis',
-                      }}
-                    >
-                      {column.id ? formatReportCellValue(column.label, row[column.id], row) : '—'}
-                    </TableCell>
-                  ))}
+                <TableRow hover sx={{ bgcolor: rowIndex % 2 === 1 ? 'action.hover' : undefined }}>
+                  {columns.map((column) => {
+                    const value = column.id
+                      ? formatReportCellValue(column.label, row[column.id], row)
+                      : '—';
+                    return (
+                      <TableCell
+                        key={column.id}
+                        align={column.align}
+                        sx={{
+                          fontSize: '0.8rem',
+                          whiteSpace: column.wrap ? 'pre-line' : 'nowrap',
+                          overflowWrap: column.wrap ? 'anywhere' : undefined,
+                          maxWidth: 220,
+                          overflow: column.wrap ? undefined : 'hidden',
+                          textOverflow: column.wrap ? undefined : 'ellipsis',
+                        }}
+                      >
+                        {column.id && renderCell ? renderCell(column.id, value) : value}
+                      </TableCell>
+                    );
+                  })}
                 </TableRow>
               </Fragment>
             ))

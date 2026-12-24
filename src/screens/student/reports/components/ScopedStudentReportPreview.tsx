@@ -5,6 +5,7 @@ import type {
 } from 'src/redux/student/records/student-record-reports-api';
 
 import { useEffect } from 'react';
+import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { fNumber } from 'src/utils/format-number';
@@ -14,8 +15,11 @@ import { ReportPreviewDrawer, ReportPreviewPagination } from 'src/components/rep
 import { CurriculumReportPreviewTable } from 'src/screens/academic/curriculum-management/reports/CurriculumReportPreviewTable';
 
 import { useScopedStudentReportPreview } from '../hooks/use-scoped-student-report-preview';
+import StudentReportPreviewTotals from '../../components/student-report-preview-totals';
+import { studentReportPreviewColumn } from '../../components/student-report-preview-columns';
 import {
   reportCellValue,
+  complianceStatusColor,
   getStudentReportError,
   reportRegenerationInput,
   studentReportFormatLabel,
@@ -38,7 +42,12 @@ type Props = {
   format?: RecordsReportFormat;
 };
 
-const numericColumns = new Set(['Active students', 'Age (years)', 'Roll number', 'Serial no.']);
+const registerStatusColors = {
+  Enrolled: 'success',
+  Inactive: 'warning',
+  Left: 'default',
+  Transferred: 'info',
+} as const;
 const reportEmptyTexts: Partial<Record<RecordsReportType, string>> = {
   BirthdayWishList: 'No birthdays match the selected scope and dates.',
   LeftStudentList: 'No recorded exits match this report’s filters.',
@@ -49,6 +58,7 @@ const reportEmptyTexts: Partial<Record<RecordsReportType, string>> = {
   NewStudentAdmissions: 'No new student activations match the selected scope and dates.',
   AdmissionCategoryList: 'No students match the selected scope and admission category.',
   StudentDataVerification: 'No missing student data was found in the selected scope.',
+  IdentityExceptions: 'No Aadhaar or APAAR issues match the selected scope and filters.',
 };
 
 export default function ScopedStudentReportPreview({
@@ -72,7 +82,22 @@ export default function ScopedStudentReportPreview({
   const canDownload = readOnly && onDownload;
   const busy = Boolean(isQueueing || isDownloading);
   const hasFilters = Boolean(
-    boardId || mediumId || standardId || divisionId || exitFrom || exitTo || admissionTrack
+    boardId ||
+    mediumId ||
+    standardId ||
+    divisionId ||
+    exitFrom ||
+    exitTo ||
+    admissionTrack ||
+    request.listFilters?.minimumAge != null ||
+    request.listFilters?.maximumAge != null ||
+    request.listFilters?.includeEmptyDivisions === false ||
+    request.listFilters?.showClassDivisionBreakdown === true ||
+    request.listFilters?.lastUdiseExportFrom ||
+    request.listFilters?.lastUdiseExportTo ||
+    Object.values(request.listFilters ?? {}).some(
+      (value) => Array.isArray(value) && value.length > 0
+    )
   );
   const accessDenied =
     preview.error && 'status' in preview.error && [401, 403].includes(Number(preview.error.status));
@@ -84,13 +109,9 @@ export default function ScopedStudentReportPreview({
   const empty = data?.totalCount === 0;
   const skippedAddressCount =
     request.reportType === 'AddressLabels' ? (scopeSummary?.skippedCount ?? 0) : 0;
-  const showPreviewNotice = readOnly || isCompliance || !canGenerate || skippedAddressCount > 0;
-  const columns = (data?.columns ?? []).map((label) => ({
-    id: label,
-    label,
-    align: numericColumns.has(label) ? ('right' as const) : undefined,
-    wrap: ['Address', 'Local address', 'Permanent address', 'Value', 'Issues'].includes(label),
-  }));
+  const showBreakdownNotice = request.listFilters?.showClassDivisionBreakdown === true;
+  const showPreviewNotice = readOnly || isCompliance || !canGenerate || skippedAddressCount > 0 || showBreakdownNotice;
+  const columns = (data?.columns ?? []).map(studentReportPreviewColumn);
   const rows = data?.rows ?? [];
   const visibleRows = isCompliance
     ? rows.map((row) =>
@@ -123,7 +144,7 @@ export default function ScopedStudentReportPreview({
                 variant="contained"
                 loading={isQueueing}
                 disabled={!data || empty || preview.isFetching}
-                startIcon={<Iconify icon={GlobalIcons.download} />}
+                startIcon={<Iconify icon="mdi:tray-arrow-down" />}
                 onClick={() => canQueue(reportRegenerationInput(request))}
               >
                 Queue export
@@ -133,7 +154,7 @@ export default function ScopedStudentReportPreview({
                 size="small"
                 variant="contained"
                 loading={isDownloading}
-                startIcon={<Iconify icon={GlobalIcons.download} />}
+                startIcon={<Iconify icon={format === 'pdf' ? GlobalIcons.pdf : GlobalIcons.excel} />}
                 onClick={onDownload}
               >
                 {format === 'pdf' ? 'Open PDF' : 'Download Excel'}
@@ -145,6 +166,11 @@ export default function ScopedStudentReportPreview({
     >
       {showPreviewNotice && (
         <Stack spacing={0.5} sx={{ px: { xs: 2, sm: 3 }, py: 1.5, flexShrink: 0 }}>
+          {showBreakdownNotice && (
+            <Typography variant="caption" color="text.secondary">
+              Percentages are calculated within each class and division for the matching students.
+            </Typography>
+          )}
           {readOnly && (
             <Typography variant="caption" color="text.secondary">
               Showing current records with the saved filters.
@@ -189,6 +215,9 @@ export default function ScopedStudentReportPreview({
         </Stack>
       ) : (
         <>
+          {scopeSummary?.summary && (
+            <StudentReportPreviewTotals totals={Object.entries(scopeSummary.summary)} />
+          )}
           <CurriculumReportPreviewTable
             label={`${title} preview`}
             columns={columns}
@@ -196,6 +225,18 @@ export default function ScopedStudentReportPreview({
             isLoading={isLoading}
             isRefreshing={preview.isFetching && Boolean(data)}
             rowsPerPage={size}
+            renderCell={
+              request.listFilters
+                ? (column, value) => {
+                    const complianceColor = isCompliance ? complianceStatusColor(column, value) : undefined;
+                    if (complianceColor) return <Label color={complianceColor}>{value}</Label>;
+                    if (column === 'Status' && Object.hasOwn(registerStatusColors, value))
+                      return <Label color={registerStatusColors[value as keyof typeof registerStatusColors]}>{value}</Label>;
+                    if (column === 'Address Source' && value === 'Missing Address') return <Label color="warning">{value}</Label>;
+                    return value;
+                  }
+                : undefined
+            }
             emptyText={
               reportEmptyTexts[request.reportType] ??
               (isCompliance

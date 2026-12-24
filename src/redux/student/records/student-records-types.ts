@@ -107,6 +107,7 @@ export type StudentDirectoryInput = {
   divisionIds?: string[];
 };
 export type StudentDirectoryOption = {
+  boardType?: string;
   id: string;
   name: string;
   parentId?: string | null;

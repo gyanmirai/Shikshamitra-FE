@@ -8,22 +8,22 @@ const reports: [ComplianceReportType, string, string][] = [
   [
     'UdiseBaseline',
     'generic-udise-student-export',
-    'Export UDISE+ baseline columns with masked identity compliance statuses',
+    'Review UDISE+ sync status and missing student identifiers',
   ],
   [
     'GujaratCompliance',
     'gujarat-gseb-student-compliance-report',
-    'Review Gujarat state-board compliance fields for reconciliation',
+    'Review GSEB student compliance and verification status',
   ],
   [
     'IdentityExceptions',
     'aadhaar-apaar-exception-report',
-    'Track consent refused, mismatch, pending, and missing identity cases',
+    'Review identity verification and consent issues for follow-up',
   ],
   [
     'EligibilityTracking',
     'rte-scholarship-caste-certificate-tracking-report',
-    'Track RTE, scholarship, and caste certificate follow-up status',
+    'Review recorded RTE, scholarship and caste certificate status',
   ],
 ];
 

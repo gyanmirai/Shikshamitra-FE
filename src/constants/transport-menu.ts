@@ -72,6 +72,11 @@ export const transportSeatingPermissions = {
   write: `${defaultTransportPermissionName}ApplicationManagement.Add`,
 } as const;
 
+export const transportRequestPermissions = {
+  view: `${defaultTransportPermissionName}ApplicationManagement.View`,
+  write: transportSeatingPermissions.write,
+} as const;
+
 export const transportReportPermissions = {
   view: `${defaultTransportPermissionName}Reports.View`,
   generate: `${defaultTransportPermissionName}Reports.Add`,

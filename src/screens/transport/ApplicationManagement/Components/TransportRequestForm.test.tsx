@@ -105,7 +105,8 @@ const eligibleRoute = {
 function renderRequest(
   record: ITransportApplicationPayload | null = request,
   canAttachStop = false,
-  canAssignSeats = false
+  canAssignSeats = false,
+  initialMember?: ITransportApplicationPayload
 ) {
   const onClose = vi.fn();
   renderWithTransportYear(
@@ -114,6 +115,7 @@ function renderRequest(
         <TransportRequestForm
           academicYearId="year-1"
           request={record ?? undefined}
+          initialMember={initialMember}
           canAddStop={false}
           canAttachStop={canAttachStop}
           canAssignSeats={canAssignSeats}
@@ -135,6 +137,37 @@ beforeEach(() => {
   mutations.changeStatus.mockReturnValue({
     unwrap: async () => ({ id: request.id, estimatedFeeAmount: 250 }),
   });
+});
+
+it('creates a pending request for the preselected profile student without changing that student', async () => {
+  const user = userEvent.setup();
+  mutations.create.mockReturnValue({ unwrap: async () => ({ id: 'profile-request' }) });
+  const onClose = renderRequest(null, false, false, {
+    ...request,
+    id: undefined,
+    preferredRouteId: undefined,
+    requestedPickupStopId: undefined,
+    requestedDropStopId: undefined,
+    requestedStartDate: undefined,
+  });
+
+  const drawer = screen.getByRole('dialog', { name: 'New Transport Request' });
+  expect(within(drawer).getByRole('region', { name: 'Selected member' })).toHaveTextContent(
+    'Aarav Patel'
+  );
+  expect(within(drawer).queryByRole('button', { name: 'Change student' })).toBeNull();
+  expect(within(drawer).queryByRole('combobox', { name: 'Search student' })).toBeNull();
+  await user.click(within(drawer).getByRole('button', { name: 'Save as pending' }));
+
+  await waitFor(() =>
+    expect(mutations.create).toHaveBeenCalledExactlyOnceWith({
+      academicYearId: 'year-1',
+      body: expect.objectContaining({ studentId: 'student-1', memberType: 0, applicationType: 0 }),
+    })
+  );
+  expect(mutations.edit).not.toHaveBeenCalled();
+  expect(mutations.searchMembers).not.toHaveBeenCalled();
+  expect(onClose).toHaveBeenCalledOnce();
 });
 
 it('approves with both seat selections after suggesting the same seat for the shared vehicle', async () => {
