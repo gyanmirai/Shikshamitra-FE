@@ -20,14 +20,14 @@ const teacher = {
   id: 'teacher', name: 'Teacher', roleAudience: 'Employee',
   employeeGroupAudience: 'Teaching', employeeOnboardingAssignable: true,
 };
-const createStore = () => configureStore({
-  reducer: { [api.reducerPath]: api.reducer },
+const createStore = (grants: string[] = []) => configureStore({
+  reducer: { [api.reducerPath]: api.reducer, auth: () => ({ employee: { id: 'me' }, permissions: grants.map((name) => ({ name, isGranted: true })) }) },
   middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(api.middleware),
 });
 let store: ReturnType<typeof createStore>;
 
-function RoleForm({ employeeGroup = 0 }: { employeeGroup?: number }) {
-  const formik = useFormik({ initialValues: { employeeGroup, role: 'teacher' }, onSubmit: () => undefined });
+function RoleForm({ employeeGroup = 0, employeeId = '' }: { employeeGroup?: number; employeeId?: string }) {
+  const formik = useFormik({ initialValues: { employeeGroup, employeeId, role: 'teacher' }, onSubmit: () => undefined });
   return <>
     <RenderRole formik={formik} />
     <output aria-label="Selected role">{formik.values.role}</output>
@@ -107,5 +107,27 @@ it('does not erase the selected role after a failed refetch with stale cached op
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Change to non-teaching' }));
   });
+  expect(screen.getByLabelText('Selected role')).toHaveTextContent('teacher');
+});
+
+it.each([
+  ['me', true, true],
+  ['colleague', false, true],
+  ['colleague', true, false],
+] as const)('guards role changes for %s with identity update %s', async (employeeId, allow, disabled) => {
+  store = createStore(['HR.Employee.EmployeeList.Edit', ...(allow ? ['AbpIdentity.Users.Update'] : [])]);
+  mswServer.use(http.get(path, () => HttpResponse.json({ items: [teacher] })));
+  render(<Provider store={store}><RoleForm employeeId={employeeId} /></Provider>);
+  await screen.findByDisplayValue('Teacher');
+  const field = screen.getByRole('combobox');
+  if (disabled) expect(field).toBeDisabled();
+  else expect(field).toBeEnabled();
+});
+
+it('preserves a current role omitted from the assignable list', async () => {
+  store = createStore(['HR.Employee.EmployeeList.Edit', 'AbpIdentity.Users.Update']);
+  mswServer.use(http.get(path, () => HttpResponse.json({ items: [] })));
+  render(<Provider store={store}><RoleForm employeeId="colleague" /></Provider>);
+  expect(await screen.findByDisplayValue('Current role')).toBeDisabled();
   expect(screen.getByLabelText('Selected role')).toHaveTextContent('teacher');
 });

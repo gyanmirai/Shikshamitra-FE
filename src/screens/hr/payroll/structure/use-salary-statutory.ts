@@ -17,6 +17,7 @@ import {
 } from 'src/redux/hr/esi-policy-api';
 
 import { monthlyPayload } from './salary-draft';
+import { pfCoverageCeiling } from './pf-ceiling';
 import { getSalaryPfState } from './salary-pf-state';
 import { usePfRuleOptions } from '../setting/pf-rule-picker';
 
@@ -76,7 +77,7 @@ export function useSalaryStatutory({
     !pfHandledExternally &&
     !pfCoverageNotApplicable &&
     onboardingGross != null &&
-    onboardingGross > 25000;
+    onboardingGross > pfCoverageCeiling(effectiveMonth) && !calculation?.pfEligibility?.enrollmentRequired;
   const statutoryDraft = useMemo<StatutoryProfileDraft | null>(
     () =>
       onboardingForm
@@ -101,6 +102,7 @@ export function useSalaryStatutory({
   );
   const { pfRequired, pfApplicable, pfChoiceMissing, continuingPfMember } = getSalaryPfState({
     employeeId,
+    effectiveMonth,
     pfHandledExternally,
     schoolPfCovered,
     calculation,

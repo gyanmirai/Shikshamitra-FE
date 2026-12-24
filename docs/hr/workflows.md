@@ -84,7 +84,24 @@ Lookups support retries and ignore responses from a previous session.
 Large work-calendar catalogs support remote search while a linked calendar outside the first page is fetched by ID for the current year.
 Review the assignment impact before confirming an override.
 
+Left and Retired are final statuses and immediately disable sign-in for the linked account.
+Check the effective date and remarks before saving.
+The directory and service book omit Change Status for completed exits.
 The employee status dialog shows advisory Library clearance when Left or Retired is selected. It uses the current employee's deactivation check and distinguishes a school-wide total from a limited or restricted view. HR saves the status through its existing workflow. Library records actual returns.
+
+For a reviewed row in Run Payroll, open the employee and select Salary TDS under Payroll-only adjustments.
+Enter the reviewed gross salary projection and whole rupees already withheld by all employers through the prior month.
+Check annual tax and this month's allocation, confirm the tax case and add the adjustment.
+Changing either input clears the confirmation.
+Repeat with current totals each month, including the final March reconciliation.
+Use a manual deduction for cases outside the supported tax year or with exceptions.
+A zero calculation needs no posting.
+The leave settlement panel prevents early finalization and warns an operator whose own payout is included.
+Mark every scheduled day present or absent before review and lock, accounting for any portion covered by approved leave.
+Attendance policies use a 2x overtime multiplier by default and display an eligibility warning for 1.5x.
+Onboarding and staff edits check for a 12-digit Aadhaar number starting with 2 through 9.
+Removing a manual adjustment requires confirmation of its name, amount and type on the current preview.
+PF codes accept uppercase letters, hyphens and underscores, including `STD-PF`.
 
 Professional Tax retains entered two-decimal amounts, displays failed save feedback inline, and closes only after a successful create/update. Fields and dismissal remain locked while saving; standalone dismissal/reload protects dirty drafts. The same editor reports dirty, busy, and save state to the HR setup wizard and uses the wizard's existing footer. Payroll day-calculation labels render as complete selectable cards using theme colors. Synthetic coverage: `tests/browser/payroll-policy-drawer.config.ts` and `professional-tax.test.tsx`.
 
@@ -212,6 +229,10 @@ If a request's detail read fails, its dialog stays open and offers Retry for tem
 Unavailable requests show the access or availability message in place of the detail fields.
 The staff-profile leave tab retains its existing employee-specific history.
 
+Leave Center opens Approvals with pending requests across the selected academic year.
+Month narrows the rows and export to a single month.
+Locked payroll prevents leave approval and cancellation for affected dates.
+
 Apply Leave reads the selected paid-type rule from the current staff/date policy preview for minimum notice, including zero-day and one-day rules. Keep candidate dates selectable: one date's notice requirement must not become a global calendar minimum that hides another date with a different effective policy. Validate the selected date only against its own resolved preview, refresh notice errors when that preview changes, and retain the no-past-date picker rule. Loading or failed previews remain submission prerequisites. Requested days and balance warnings are advisory estimates: the server validates the request-date policy and staff work calendar, including weekends and holidays. A local estimate must not block submission; server notice and balance errors stay attached to the draft.
 
 ## HR setup wizard
@@ -277,7 +298,10 @@ Its profile photo is optional; a selected photo retains the 3MB form limit and i
 Saving a basic profile omits `policyOverride`; it uses backend effective-policy inheritance rather than creating an employee-specific assignment.
 Missing policy setup does not block profile entry. Payroll/activation readiness and explicit assignment remain separate authorized workflows.
 Creation failures keep entered details and allow retry on the same step.
-The Role field uses the employee-specific assignable-role lookup, so Staff Add/Edit does not require access to security role administration.
+The Role field uses the employee-specific assignable-role lookup, filtered by the server using the caller’s grants.
+Changing an existing staff role requires Staff Edit and `AbpIdentity.Users.Update`.
+Operators cannot change their own role and must retain an existing role that is outside the assignable list.
+The personal profile uses `?tab=` to preserve the selected section when reopening a link.
 Existing staff edits retain their independent save flow.
 Finalize onboarding refreshes its Security role choices each time the finalization page opens. If a role is missing, review its Employee audience, **Available for employee onboarding** setting and Employee Group Availability in Security; custom and legacy roles are not automatically approved.
 Use **Refresh roles** after a Security change in another tab. A failed read shows **Retry roles**, preserves entered staff details and blocks progression with stale role data. Access failures require an administrator to review existing Security role access; onboarding does not grant that access.
@@ -927,11 +951,13 @@ One-time adjustments remain in monthly payroll.
 
 Salary setup retains the Gross/CTC choice and one monthly amount.
 Authorized HR staff record previous PF membership during onboarding salary setup or later salary updates.
-PF defaults on up to INR 25,000 Gross and presents explicit Opt in to PF / Opt out of PF choices above that amount.
+Before preview the salary editor uses gross as an upper bound and the payroll month's PF ceiling to suggest enrollment.
+The API confirms coverage using uncapped wages and prior membership.
+A mandatory employee in an internally covered establishment must have PF enabled to lock payroll.
 Authorized HR can turn PF off with a reason while preserving eligibility evidence.
 New voluntary enrollment has no preselected choice, and calculation or saving waits for that choice.
 Opting in reveals the PF rule and voluntary consent reference; opting out excludes the PF rule from the request.
-CTC setup confirms the requirement from the backend-calculated Gross, while changing salary preserves the draft and requires a fresh calculation.
+CTC setup confirms the requirement from backend-calculated PF wages, while changing salary preserves the draft and requires a fresh calculation.
 Existing membership remains visibly Required, and the backend owns coverage and contribution rules described in [the payroll API contract](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/api.md).
 The salary calculation returns the enrollment decision and blocks saving when required evidence or enrollment is missing.
 The PF settings page records school establishment coverage and its effective month.

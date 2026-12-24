@@ -69,7 +69,7 @@ describe('HR policy UI utilities', () => {
     expect(
       getAttendanceOvertimeValidationError({
         overtimeEnabled: true,
-        overtimeRate: 'flat',
+        overtimeRate: '2.0x',
         minOvertimeMinutes: '',
       })
     ).toBe('Minimum overtime minutes are required when overtime is enabled.');
@@ -79,7 +79,7 @@ describe('HR policy UI utilities', () => {
         overtimeRate: 'flat',
         minOvertimeMinutes: '30',
       })
-    ).toBe('');
+    ).toBe('Choose a supported overtime multiplier.');
     expect(
       getAttendanceOvertimeValidationError({
         overtimeEnabled: false,

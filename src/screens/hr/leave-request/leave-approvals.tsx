@@ -1,15 +1,13 @@
 'use client';
 
-import type { Dayjs } from 'dayjs';
 import type { RootState } from 'src/redux/store';
 import type { IData, IColumn } from 'src/components/customizabaleTable/types';
 
-import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
-import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { useBoolean } from 'src/hooks/use-boolean';
+import { parseDateOnly } from 'src/utils/date-only';
 import CustomDialog from 'src/components/customDialog';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import CustomTooltip from 'src/components/custom-tooltip';
@@ -29,7 +27,6 @@ import {
   EmployeeLeaveStatusType,
   EmployeeLeaveStatusOptions,
 } from 'src/enums/employee-leave-status';
-import type { LeaveRequestItem, LeaveSelection, LeaveActionMenu } from './leave-request-row';
 
 import { LeaveRequestForm } from './leave-calender';
 import { ApproveRejectForm } from './approve-reject-form';
@@ -40,6 +37,8 @@ import {
   normalizeLeaveStatus,
   getLeaveStatusFilterValue,
 } from './leave-status.utils';
+
+import type { LeaveSelection, LeaveActionMenu, LeaveRequestItem } from './leave-request-row';
 
 type LeaveApprovalsProps = {
   showBreadcrumbs?: boolean;
@@ -55,28 +54,16 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
     `${hrPermissions.leaveManagement.leaveCenter}.Add`
   );
   const { byId: organizationById } = useAcademicOrganizationOptions(currentYear?.id);
-  const [date, setDate] = useState<Dayjs | null>(() => {
-    const today = dayjs();
-    const start = currentYear?.startDate ? dayjs(currentYear.startDate) : null;
-    const end = currentYear?.endDate ? dayjs(currentYear.endDate) : null;
-    if (start && end && (today.isBefore(start, 'month') || today.isAfter(end, 'month'))) {
-      return start;
-    }
-    return today;
-  });
-
-  useEffect(() => {
-    if (currentYear) {
-      const today = dayjs();
-      const start = dayjs(currentYear.startDate);
-      const end = dayjs(currentYear.endDate);
-      if (today.isBefore(start, 'month') || today.isAfter(end, 'month')) {
-        setDate(start);
-      } else {
-        setDate(today);
-      }
-    }
-  }, [currentYear]);
+  const [selection, setSelection] = useState<{ yearId?: string; month: string }>({ month: '' });
+  const months = useMemo(() => {
+    const start = parseDateOnly(currentYear?.startDate)?.startOf('month');
+    const end = parseDateOnly(currentYear?.endDate);
+    if (!start || !end || end.isBefore(start)) return [];
+    return Array.from({ length: end.diff(start, 'month') + 1 }, (_, i) => start.add(i, 'month'));
+  }, [currentYear?.startDate, currentYear?.endDate]);
+  const date = currentYear?.id === selection.yearId
+    ? months.find((month) => month.format('YYYY-MM') === selection.month)
+    : undefined;
   const [statusFilter, setStatusFilter] = useState<EmployeeLeaveStatusType | ''>(
     EmployeeLeaveStatusType.Pending
   );
@@ -88,7 +75,7 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
   }, [currentYear?.id, monthAnchor, statusFilter]);
   const exportTable = useHrTableExport('hr-leave-requests', {
     academicYearId: currentYear?.id,
-    monthYearAnchor: date?.format('YYYY-MM-01'),
+    monthYearAnchor: monthAnchor,
     status: statusFilter === '' ? undefined : statusFilter,
     search: page.search,
     paidType: page.paidType,
@@ -106,7 +93,7 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
       table: 'hr-leave-requests',
       query: {
         academicYearId: currentYear?.id,
-        monthYearAnchor: date?.format('YYYY-MM-01'),
+        monthYearAnchor: monthAnchor,
         status: statusFilter === '' ? undefined : statusFilter,
         search: page.search,
         paidType: page.paidType,
@@ -122,7 +109,7 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
       options: { skip: skipLeaveRequests },
       params: {
         academicYearId: currentYear?.id,
-        'month-year': date?.format('MMMM-YYYY')?.toUpperCase(),
+        'month-year': monthAnchor,
         page: page.number,
         pageSize: page.size,
         search: page.search,
@@ -334,24 +321,25 @@ const LeaveApprovals = ({ showBreadcrumbs = true }: LeaveApprovalsProps) => {
           pl: 1,
           mb: 1,
           justifyContent: 'space-between',
+          flexWrap: 'wrap',
         }}
       >
-        <DatePicker
-          label="Month-Year"
-          format="MMM-YYYY"
-          value={date}
-          minDate={dayjs(currentYear?.startDate)}
-          maxDate={dayjs(currentYear?.endDate)}
-          views={['year', 'month']}
-          slotProps={{
-            textField: {
-              size: 'small',
-            },
-          }}
-          onChange={(newDate) => {
-            setDate(newDate);
-          }}
-        />
+        <TextField
+          select
+          size="small"
+          label="Month"
+          value={date?.format('YYYY-MM') ?? 'all'}
+          disabled={skipLeaveRequests}
+          sx={{ minWidth: 180 }}
+          onChange={(event) => setSelection({ yearId: currentYear?.id, month: event.target.value })}
+        >
+          <MenuItem value="all">All months</MenuItem>
+          {months.map((month) => (
+            <MenuItem key={month.format('YYYY-MM')} value={month.format('YYYY-MM')}>
+              {month.format('MMMM YYYY')}
+            </MenuItem>
+          ))}
+        </TextField>
         <TextField
           select
           size="small"

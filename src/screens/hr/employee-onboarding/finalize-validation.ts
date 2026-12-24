@@ -60,7 +60,10 @@ export const finalizeEmployeeFieldsSchema = Yup.object({
   bloodGroup: Yup.string().nullable(),
   adharNo: Yup.string()
     .required('Aadhaar number is required')
-    .matches(/^\d{12}$/, 'Aadhaar number must be exactly 12 digits'),
+    .matches(
+      /^[2-9][0-9]{11}$/,
+      'Aadhaar number must be exactly 12 digits and cannot start with 0 or 1'
+    ),
   panNo: Yup.string()
     .required('PAN number is required')
     .test(

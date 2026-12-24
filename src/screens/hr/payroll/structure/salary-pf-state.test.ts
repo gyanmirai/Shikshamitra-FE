@@ -14,6 +14,10 @@ const profile = {
 } as const;
 
 describe('Salary PF readiness', () => {
+  it('uses the effective month for a provisional decision and honors calculated membership', () => {
+    expect(getSalaryPfState({ ...profile, effectiveMonth: '2026-08' }).pfChoiceMissing).toBe(true);
+    expect(getSalaryPfState({ ...profile, effectiveMonth: '2026-09' }).pfRequired).toBe(true);
+  });
   it.each([24999, 25000, 25001])('does not require PF for uncovered schools at gross %s', (monthlyAmount) => {
     expect(getSalaryPfState({ ...profile, schoolPfCovered: false, monthlyAmount })).toMatchObject({
       pfRequired: false,

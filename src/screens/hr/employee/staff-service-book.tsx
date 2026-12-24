@@ -18,6 +18,7 @@ import {
 } from 'src/redux/hr/staff-service-book-api';
 
 import ChangeStatusForm from './chnage-status-form';
+import { isTerminalEmployeeStatus } from './change-status-utils';
 import StaffServiceMilestoneDialog from './staff-service-milestone-dialog';
 
 const partSize = 500;
@@ -143,7 +144,7 @@ export default function StaffServiceBook({ employeeId }: { employeeId: string })
                 {clearance.currentData?.outstandingCustody != null && ' outstanding'}
               </Typography>
             )}
-            {canEdit && typeof operationalStatus === 'number' && (
+            {canEdit && typeof operationalStatus === 'number' && !isTerminalEmployeeStatus(operationalStatus) && (
               <Button onClick={() => setStatusOpen(true)}>Open Staff Status</Button>
             )}
           </Stack>
@@ -263,7 +264,7 @@ export default function StaffServiceBook({ employeeId }: { employeeId: string })
           onClose={() => setDialog(null)}
         />
       )}
-      {statusOpen && typeof operationalStatus === 'number' && (
+      {statusOpen && typeof operationalStatus === 'number' && !isTerminalEmployeeStatus(operationalStatus) && (
         <CustomDialog title="Change Status" open handleClose={() => setStatusOpen(false)}>
           <Alert severity="info">
             Use the recorded last working day, {lastWorkingDay}, and a brief operational reason.

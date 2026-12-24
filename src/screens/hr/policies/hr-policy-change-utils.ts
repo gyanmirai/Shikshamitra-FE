@@ -23,8 +23,10 @@ const normalizeNumberOrNull = (value: unknown) => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
+export const DEFAULT_OVERTIME_RATE = '2.0x';
+
 const normalizeOvertimeRate = (enabled: boolean, value?: string | null) =>
-  enabled ? normalizeText(value) || 'flat' : '';
+  enabled ? normalizeText(value) || DEFAULT_OVERTIME_RATE : '';
 
 const normalizePenaltyDeductionAmount = (penaltyType?: string | null, value?: unknown) =>
   penaltyType === 'salary_deduction' ? normalizeNumberOrNull(value) : null;

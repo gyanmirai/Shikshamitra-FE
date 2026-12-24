@@ -110,9 +110,7 @@ export function StatutoryProfileFields({
       view: canViewPf,
       description:
         grossSalary != null
-          ? grossSalary <= 25000
-            ? 'Required by default up to ₹25,000 gross salary.'
-            : 'Optional above ₹25,000 gross salary.'
+          ? 'Preview salary to verify PF wages and the applicable coverage ceiling.'
           : 'Eligibility is confirmed during salary setup.',
     },
     {
@@ -260,7 +258,7 @@ export function StatutoryProfileFields({
                   color="text.secondary"
                 >
                   {scheme.code === 'PF' && pfChoiceRequired
-                    ? 'Above ₹25,000 gross salary, choose whether to enroll in PF.'
+                    ? 'Choose PF enrollment for preview. Covered wages and prior membership determine whether PF is required.'
                     : scheme.description}
                 </Typography>
               </Stack>

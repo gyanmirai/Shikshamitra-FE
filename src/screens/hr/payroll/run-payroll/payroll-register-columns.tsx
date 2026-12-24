@@ -60,7 +60,7 @@ export function buildPayrollRegisterColumns(
       },
       render(_value, row) {
         const attendanceBlocked = isAttendanceReviewBlocked(row as PayrollRow);
-        const disabled = attendanceBlocked || row.status === 'LOCKED' || row.status === 'SUBMITTED';
+        const disabled = row.isOwnPayroll || attendanceBlocked || row.status === 'LOCKED' || row.status === 'SUBMITTED';
         return (
           <Checkbox
             inputProps={{ 'aria-label': `Select payroll for ${row.employeeName}` }}
@@ -230,7 +230,8 @@ export function buildPayrollRegisterColumns(
         }
 
         const state = row.issueSeverity;
-        const attendanceMissing = issues.includes('NO_ATTENDANCE');
+        const attendanceMissing =
+          issues.includes('NO_ATTENDANCE') || issues.includes('PAYROLL_DAY_COVERAGE_REQUIRED');
         const chipColor = state === 'CRITICAL' ? 'error' : state === 'WARNING' ? 'warning' : 'info';
         const issueLabels = issues
           .filter((code: string | number) => code !== 'NO_ATTENDANCE')

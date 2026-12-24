@@ -15,6 +15,7 @@ import {
   useSaveStaffStatutoryProfileMutation,
 } from 'src/redux/hr/statutory-profile-api';
 
+import { pfCoverageCeiling } from '../payroll/structure/pf-ceiling';
 import { StatutoryProfileFields, statutoryProfileSchema } from './statutory-profile-fields';
 
 export type StatutoryProfileDraft = {
@@ -85,7 +86,7 @@ export function StatutoryProfileEditor({
     !pfHandledExternally &&
     !pfCoverageNotApplicable &&
     grossSalary != null &&
-    grossSalary > 25000 &&
+    grossSalary > pfCoverageCeiling(month ?? data?.effectiveMonth) &&
     !pfEnrollmentRecorded;
   const form = useFormik<StaffStatutoryProfile>({
     initialValues: data?.profile ?? emptyStatutoryProfile,

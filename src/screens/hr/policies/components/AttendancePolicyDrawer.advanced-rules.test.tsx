@@ -233,7 +233,16 @@ describe('AttendancePolicyDrawer advanced rules', () => {
     expect(screen.getByText(summaryText)).toBeInTheDocument();
   });
 
-  it('uses fixed rate as the effective overtime method when enabled with an empty stored rate', () => {
+  it('warns about eligibility for the lower multiplier', () => {
+    renderWithProviders(
+      <AttendancePolicyDrawerHarness
+        initialForm={{ ...baseAttendanceForm, overtimeEnabled: true, overtimeRate: '1.5x' }}
+      />
+    );
+    expect(screen.getByText(/eligible for the 1.5x rate/)).toBeVisible();
+  });
+
+  it('uses double time as the effective overtime method when enabled with an empty stored rate', () => {
     renderWithProviders(
       <AttendancePolicyDrawerHarness
         initialForm={{
@@ -245,7 +254,7 @@ describe('AttendancePolicyDrawer advanced rules', () => {
     );
 
     expect(screen.getByText('Minimum Overtime Minutes')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Fixed Rate')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Multiplier (2x)')).toBeInTheDocument();
   });
 
   it('shows threshold validation error directly near the invalid input fields', () => {

@@ -335,13 +335,25 @@ describe('ChangeStatusForm manager deactivation warning', () => {
       isFetching: false,
       isError: false,
     });
-    await renderForm(EmployeeStatusType.Left);
+    await renderForm(EmployeeStatusType.Active);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: 'Select Status' }));
+    await user.click(screen.getByRole('option', { name: /^Left/ }));
+    expect(screen.getByText(/disable.*sign.in/i)).toBeVisible();
     expect(screen.getByText('2 outstanding Library loans are recorded.')).toBeVisible();
     expect(screen.getByTestId('hr-employee-status-update-button')).toBeDisabled();
-    const user = userEvent.setup();
     await user.type(screen.getByRole('textbox', { name: 'Remarks' }), 'Departure recorded');
     expect(screen.getByTestId('hr-employee-status-update-button')).toBeEnabled();
   });
+
+  it.each([EmployeeStatusType.Left, EmployeeStatusType.Retired])(
+    'blocks another status change after exit %s',
+    async (status) => {
+      await renderForm(status);
+      expect(screen.getByRole('combobox', { name: 'Select Status' })).toBeDisabled();
+      expect(screen.getByTestId('hr-employee-status-update-button')).toBeDisabled();
+    }
+  );
 
   it('does not show the warning when a non-active manager has no active staff', async () => {
     mocks.getEmployeeStatusDeactivationCheck.mockReturnValue({

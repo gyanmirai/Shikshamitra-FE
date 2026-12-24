@@ -10,6 +10,11 @@ audience: humans-and-agents
 
 # Validate HR frontend changes
 
+Use `RenderRole.test.tsx` and `chnage-status-form.ui.test.tsx` to verify that staff cannot change their own role, overwrite a restricted role or reverse a completed exit.
+Run `leave-approvals.test.tsx` with `leave-policy-form-model.test.ts` to cover year-wide pending requests and preservation of offset calendar dates.
+Check `profile/index.test.tsx` for tab links and `pf-rule-form.test.tsx` for hyphenated PF codes.
+Use `runPayroll.test.tsx` to verify TDS confirmation, the submitted tax inputs, incomplete-month guidance and cancellation before adjustment removal.
+
 Use the synthetic directory and tax reader cases in `e2e/hr/hr-ui-polish.guest.spec.ts` to verify that a directory reader makes no payroll request and a tax viewer has no add action.
 Run the bulk review case in `e2e/hr/hr-payroll-ui.guest.spec.ts` to check that five explicitly selected 100-row pages submit exactly 500 unique staff IDs in one request.
 The salary setup and onboarding Playwright configurations cover selection of Karnataka before preview.

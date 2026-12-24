@@ -1,5 +1,6 @@
-import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { redirect } from 'next/navigation';
+import { hrPaths } from 'src/constants/hr-menus';
 
-const Training = () => <CustomBreadcrumbs heading="Training" links={[{ name: 'Training' }]} />;
-
-export default Training;
+export default function RetiredTrainingPage() {
+  redirect(hrPaths.professionalManagement.schoolCpd);
+}

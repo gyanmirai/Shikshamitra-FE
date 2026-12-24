@@ -180,7 +180,7 @@ describe('hr policy change utilities', () => {
     ).toBe(true);
   });
 
-  it('treats enabled overtime without a stored rate as fixed rate for comparison', () => {
+  it('treats enabled overtime without a stored rate as double time for comparison', () => {
     const enabledWithoutRate: AttendancePolicy = {
       ...baseAttendance,
       overtimeEnabled: true,
@@ -191,7 +191,7 @@ describe('hr policy change utilities', () => {
       isAttendancePolicyUnchanged(enabledWithoutRate, {
         ...baseAttendancePayload,
         overtimeEnabled: true,
-        overtimeRate: 'flat',
+        overtimeRate: '2.0x',
       })
     ).toBe(true);
   });

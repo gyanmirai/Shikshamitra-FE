@@ -15,6 +15,7 @@ export type PayrollStatutoryTrace = {
 export type PayrollLine = { name: string; amount: number };
 
 export type PayrollRow = {
+  isOwnPayroll?: boolean;
   statutoryTrace: PayrollStatutoryTrace | null;
   id: string;
   employeeName: string;
@@ -74,5 +75,9 @@ export const statusColor = {
 } as const;
 
 export function isAttendanceReviewBlocked(row: Pick<PayrollRow, 'status' | 'issueCodes'>) {
-  return row.status === 'PENDING' && row.issueCodes.includes('NO_ATTENDANCE');
+  return (
+    row.status === 'PENDING' &&
+    (row.issueCodes.includes('NO_ATTENDANCE') ||
+      row.issueCodes.includes('PAYROLL_DAY_COVERAGE_REQUIRED'))
+  );
 }

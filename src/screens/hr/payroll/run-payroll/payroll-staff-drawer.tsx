@@ -346,6 +346,7 @@ export function PayrollStaffDrawer({
               <CompensationRevision activeRow={activeRow} />
               <EmployeeInsurance activeRow={activeRow} />
               <PayrollAdjustmentsCard
+                key={activeRow.id}
                 activeRow={activeRow}
                 activeRowIsCurrent={activeRowIsCurrent}
                 canAdjustPayroll={canAdjustPayroll}

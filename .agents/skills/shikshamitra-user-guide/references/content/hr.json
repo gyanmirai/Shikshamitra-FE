@@ -378,7 +378,7 @@
                 "label": "Role",
                 "purpose": "Defines access available to the staff account.",
                 "requirement": "Required",
-                "details": "Choose a role available for that Staff Group."
+                "details": "Choose a role available for that Staff Group. You cannot change your own role here. Changing someone else’s role requires permission to edit staff and update user accounts. A read-only role stays unchanged."
               },
               {
                 "label": "Profile photo",
@@ -404,7 +404,7 @@
           "steps": [
             "Open the staff row’s Change Status action. Check the current status and select the intended status.",
             "Enter the required remarks. For Left or Retired, check the Library clearance information if it appears and coordinate returns with Library staff.",
-            "Confirm the change. Reopen the row to verify its saved status."
+            "Check the effective date before confirming. Left and Retired disable sign-in immediately and cannot be reversed in Staff Status. Reopen the row to verify the saved status."
           ],
           "result": "The saved employment status is visible in the directory and can affect attendance and payroll eligibility.",
           "sources": [
@@ -628,7 +628,7 @@
           "location": "HR › Payroll Management › Run Payroll",
           "access": "HR needs the action grants to submit or lock payroll. Only eligible reviewers or approvers can decide assigned batches.",
           "steps": [
-            "Confirm the reviewed rows, the payroll month and the approval mode your school uses.",
+            "Confirm the reviewed rows, the payroll month and the approval mode your school uses. Check income tax deductions separately. Run Payroll does not calculate TDS.",
             "For payroll approval, use Send for approval. The designated approver opens Approval batches, reviews the exact staff and amounts, then uses the available confirmation or return action.",
             "For section review, use Send for section review and review Section review batches. The section reviewer can mark the batch reviewed or return it with a reason.",
             "Wait for any batch refresh to finish. If the figures, approval settings or available actions change, close the confirmation and check the latest batch before deciding.",
@@ -683,7 +683,7 @@
           "access": "You need Run Payroll access. Adjustment writes and the school-wide Payroll activity have separate grants.",
           "steps": [
             "Open the selected month and select the affected staff member in the Payroll Register.",
-            "Open the staff details and review the earning, deduction and payable-day breakdown. Use the available adjustments action for this month if you have the required grant.",
+            "Open the staff details and review the earning, deduction and payable-day breakdown. Use the available adjustments action for this month if you have the required grant. To remove an adjustment, check its name and amount, then choose Remove or Cancel.",
             "Check the staff member and month. Choose earning or deduction, enter a positive amount with up to two decimal places, add the name and reason, then save. Recalculate payroll and review the result when the change makes the preview stale.",
             "To unmark other reviews, first deselect staff with adjustments. Use Payroll activity, if available, to check review, unreview and lock events for the period."
           ],
@@ -1610,7 +1610,7 @@
           "location": "HR › Leave Management › Leave Center › Approvals",
           "access": "The Approvals tab requires leave review access. The server checks whether you can decide the specific request.",
           "steps": [
-            "Open Approvals and find the staff member and dates. Open the request to verify the leave type, dates, reason and supporting details.",
+            "Open Approvals to see pending requests for all months of the selected academic year. Use Month to narrow the list. Open the request to verify the leave type, dates, reason and supporting details.",
             "Choose Approve or Reject using the row action. Enter the remarks if needed for approval. Add the required remarks when rejecting.",
             "Confirm the decision and check the saved status."
           ],
@@ -1620,7 +1620,7 @@
             "src/screens/hr/leave-request/leave-approvals.tsx",
             "docs/hr/workflows.md"
           ],
-          "help": "If an attendance mark conflicts with approved leave, review the leave decision in Leave Center before trying to edit Mark Attendance."
+          "help": "If payroll is locked for the dates, contact payroll staff before changing the leave decision. If an attendance mark conflicts with approved leave, review the leave decision in Leave Center before trying to edit Mark Attendance."
         }
       ]
     },

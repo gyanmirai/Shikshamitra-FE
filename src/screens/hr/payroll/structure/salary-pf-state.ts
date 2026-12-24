@@ -6,7 +6,10 @@ import type {
 
 import { type StatutoryProfileDraft } from 'src/screens/hr/employee/statutory-profile-editor';
 
+import { pfCoverageCeiling } from './pf-ceiling';
+
 type PfStateInput = {
+  effectiveMonth?: string;
   employeeId?: string;
   pfHandledExternally: boolean;
   schoolPfCovered: boolean | null | undefined;
@@ -20,6 +23,7 @@ type PfStateInput = {
 
 export function getSalaryPfState({
   employeeId,
+  effectiveMonth,
   pfHandledExternally,
   schoolPfCovered,
   calculation,
@@ -29,6 +33,7 @@ export function getSalaryPfState({
   statutoryDraft,
   pfChoice,
 }: PfStateInput) {
+  const ceiling = calculation?.pfEligibility?.coverageCeiling ?? pfCoverageCeiling(effectiveMonth);
   const continuingPfMember =
     pfEnrollment.membership === 'EXISTING_MEMBER' ||
     calculation?.pfEligibility?.status === 'CONTINUING_MEMBER';
@@ -39,7 +44,7 @@ export function getSalaryPfState({
   const pfRequired =
     !pfNotApplicable &&
     (continuingPfMember ||
-      (salaryBasis === 'GROSS' && monthlyAmount > 0 && monthlyAmount <= 25000) ||
+      (salaryBasis === 'GROSS' && monthlyAmount > 0 && monthlyAmount <= ceiling) ||
       calculation?.pfEligibility?.enrollmentRequired === true);
   const pfApplicable =
     !pfNotApplicable &&
@@ -52,7 +57,7 @@ export function getSalaryPfState({
         : !pfRequired &&
           !pfNotApplicable &&
           pfChoice === null &&
-          ((salaryBasis === 'GROSS' && monthlyAmount > 25000) ||
+          ((salaryBasis === 'GROSS' && monthlyAmount > ceiling) ||
             calculation?.pfEligibility?.status === 'VOLUNTARY');
   return { pfRequired, pfApplicable, pfChoiceMissing, continuingPfMember, pfNotApplicable };
 }

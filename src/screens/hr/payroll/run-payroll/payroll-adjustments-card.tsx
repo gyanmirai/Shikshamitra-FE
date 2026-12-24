@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Iconify } from 'src/components/iconify';
+import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
 import { useGetPayrollAdjustmentEarningOptionsQuery } from 'src/redux/runPayroll/runPayrollApi';
@@ -16,6 +18,8 @@ import {
   Typography,
 } from '@mui/material';
 
+import { emptyTdsDraft } from './salary-tds';
+import { SalaryTdsFields } from './salary-tds-fields';
 import {
   getPayrollAdjustmentSourceLabel,
   isSystemGeneratedPayrollAdjustment,
@@ -40,6 +44,7 @@ export function PayrollAdjustmentsCard({
   adjustments,
 }: Props) {
   const {
+    tds,
     activeRowCanAdjust,
     amountError,
     setAmountTouched,
@@ -54,6 +59,15 @@ export function PayrollAdjustmentsCard({
     startEditingAdjustment,
     cancelEditingAdjustment,
   } = adjustments;
+  const [removal, setRemoval] = useState<PayrollAdjustment | null>(null);
+  const pending = activeRowCanAdjust && removal
+    ? activeRow.payrollAdjustments.find(
+        (item) => item.id === removal.id && item.name === removal.name &&
+          item.amount === removal.amount && item.isEarning === removal.isEarning &&
+          item.reason === removal.reason && !isSystemGeneratedPayrollAdjustment(item)
+      )
+    : undefined;
+  if (removal && !pending) setRemoval(null);
   const earningOptions = useGetPayrollAdjustmentEarningOptionsQuery(undefined, {
     skip: !activeRowCanAdjust || adjustmentDraft.isEarning !== 'true',
   });
@@ -143,7 +157,7 @@ export function PayrollAdjustmentsCard({
                               size="small"
                               aria-label="Remove adjustment"
                               disabled={isSystemGenerated || deleteAdjustmentLoading}
-                              onClick={() => removePayrollAdjustment(adjustment.id)}
+                              onClick={() => setRemoval(adjustment)}
                             >
                               <Iconify icon="solar:trash-bin-trash-linear" width={16} />
                             </IconButton>
@@ -185,6 +199,7 @@ export function PayrollAdjustmentsCard({
                 fullWidth
                 size="small"
                 label="Name"
+                disabled={Boolean(tds)}
                 value={adjustmentDraft.name}
                 onChange={(event) =>
                   setAdjustmentDraft((prev) => ({
@@ -205,11 +220,17 @@ export function PayrollAdjustmentsCard({
                   setAdjustmentDraft((prev) => ({
                     ...prev,
                     isEarning: event.target.value,
+                    ...(event.target.value === 'tds'
+                      ? { name: 'TDS', reason: 'Salary TDS under the default new regime', amount: '' }
+                      : prev.isEarning === 'tds'
+                        ? { name: '', reason: '', amount: '', tds: emptyTdsDraft }
+                        : {}),
                   }))
                 }
               >
                 <MenuItem value="true">Earning</MenuItem>
                 <MenuItem value="false">Deduction</MenuItem>
+                <MenuItem value="tds">Salary TDS</MenuItem>
               </TextField>
             </Grid>
             <Grid size={{ xs: 6, sm: 4 }}>
@@ -221,7 +242,8 @@ export function PayrollAdjustmentsCard({
                 roundToWholeRupees={false}
                 allowNegative
                 valueIsNumericString
-                value={adjustmentDraft.amount}
+                disabled={Boolean(tds)}
+                value={tds ? String(tds.amount ?? '') : adjustmentDraft.amount}
                 isAllowed={() => true}
                 onValueChange={({ value }, { source }) => {
                   if (source === 'event')
@@ -232,6 +254,15 @@ export function PayrollAdjustmentsCard({
                 helperText={amountError}
               />
             </Grid>
+            {tds && (
+              <Grid size={12}>
+                <SalaryTdsFields
+                  draft={adjustmentDraft.tds}
+                  result={tds}
+                  onChange={(change) => setAdjustmentDraft((prev) => ({ ...prev, tds: { ...prev.tds, ...change } }))}
+                />
+              </Grid>
+            )}
             {adjustmentDraft.isEarning === 'true' && (
               <Grid size={12}>
                 <TextField
@@ -269,7 +300,7 @@ export function PayrollAdjustmentsCard({
                   size="small"
                   variant="contained"
                   loading={createAdjustmentLoading || updateAdjustmentLoading}
-                  disabled={!activeRowCanAdjust}
+                  disabled={!activeRowCanAdjust || Boolean(tds && (!tds.amount || !tds.input?.confirmedResidentSalaryOnly))}
                   startIcon={
                     <Iconify
                       icon={editingAdjustmentId ? 'solar:diskette-bold' : 'solar:add-circle-bold'}
@@ -295,6 +326,34 @@ export function PayrollAdjustmentsCard({
           </Grid>
         )}
       </Stack>
+      {pending && (
+        <ConfirmDialog
+          open
+          title="Remove adjustment?"
+          icon="warning"
+          onClose={() => setRemoval(null)}
+          content={
+            <Typography variant="body2">
+              Remove <strong>{pending.name}</strong> ({formatPayrollCurrency(pending.amount)}{' '}
+              {pending.isEarning ? 'earning' : 'deduction'}) from this month’s payroll?
+            </Typography>
+          }
+          action={
+            <Button
+              size="small"
+              variant="contained"
+              color="error"
+              disabled={deleteAdjustmentLoading || updateAdjustmentLoading || createAdjustmentLoading}
+              onClick={() => {
+                setRemoval(null);
+                removePayrollAdjustment(pending.id);
+              }}
+            >
+              Remove
+            </Button>
+          }
+        />
+      )}
     </Card>
   );
 }

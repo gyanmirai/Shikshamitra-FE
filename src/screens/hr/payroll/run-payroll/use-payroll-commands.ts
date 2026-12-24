@@ -10,6 +10,7 @@ import {
 } from 'src/redux/runPayroll/runPayrollApi';
 
 import { usePayrollLock } from './use-payroll-lock';
+import { salaryTds, emptyTdsDraft } from './salary-tds';
 import { normalizeHrFailure } from '../../recovery/hr-failure';
 import { getPayrollMutationErrorMessage } from './run-payroll-error-utils';
 import {
@@ -19,6 +20,15 @@ import {
 
 import type { PayrollLockOptions } from './use-payroll-lock';
 import type { PayrollAdjustmentLike } from './run-payroll-adjustment-utils';
+
+const emptyAdjustment = {
+  earningComponentId: '',
+  name: '',
+  amount: '',
+  isEarning: 'true',
+  reason: '',
+  tds: emptyTdsDraft,
+};
 
 export type PayrollAdjustment = PayrollAdjustmentLike & {
   earningComponentId?: string | null;
@@ -57,15 +67,18 @@ export function usePayrollCommands(options: Props) {
     action: string;
   } | null>(null);
   const [reviewRefreshFailed, setReviewRefreshFailed] = useState(false);
-  const [adjustmentDraft, setAdjustmentDraft] = useState({
-    earningComponentId: '',
-    name: '',
-    amount: '',
-    isEarning: 'true',
-    reason: '',
-  });
+  const [adjustmentDraft, setAdjustmentDraft] = useState(emptyAdjustment);
   const [amountTouched, setAmountTouched] = useState(false);
-  const amountError = getAdjustmentAmountError(adjustmentDraft.amount);
+  const tds =
+    adjustmentDraft.isEarning === 'tds' ? salaryTds(selectedMonthKey, adjustmentDraft.tds) : null;
+  const amountError = tds
+    ? tds.error ||
+      (!tds.input?.confirmedResidentSalaryOnly
+        ? 'Confirm the tax case.'
+        : !tds.amount
+          ? 'No deduction due.'
+          : '')
+    : getAdjustmentAmountError(adjustmentDraft.amount);
   const [editingAdjustmentId, setEditingAdjustmentId] = useState<string | null>(null);
   useEffect(() => {
     setReviewRefreshFailed(false);
@@ -132,9 +145,9 @@ export function usePayrollCommands(options: Props) {
 
   useEffect(() => {
     setAmountTouched(false);
-    setAdjustmentDraft({ earningComponentId: '', name: '', amount: '', isEarning: 'true', reason: '' });
+    setAdjustmentDraft(emptyAdjustment);
     setEditingAdjustmentId(null);
-  }, [activeRow?.id]);
+  }, [activeRow?.id, selectedMonthKey, academicYearId]);
 
   // Retain an operation's exact drawer/draft identity, including an away-and-back selection.
   // A completion may only reset the draft that was submitted, never later user input.
@@ -270,7 +283,8 @@ export function usePayrollCommands(options: Props) {
         academicYearId,
         employeeId: activeRow.id,
         name: adjustmentDraft.name.trim(),
-        amount: Number(adjustmentDraft.amount),
+        amount: tds?.amount ?? Number(adjustmentDraft.amount),
+        ...(tds?.input ? { salaryTds: tds.input } : {}),
         isEarning: adjustmentDraft.isEarning === 'true',
         ...(adjustmentDraft.isEarning === 'true' && adjustmentDraft.earningComponentId
           ? { earningComponentId: adjustmentDraft.earningComponentId }
@@ -287,7 +301,7 @@ export function usePayrollCommands(options: Props) {
         message: editingAdjustmentId ? 'Payroll adjustment updated.' : 'Payroll adjustment added.',
       });
       setAmountTouched(false);
-      setAdjustmentDraft({ earningComponentId: '', name: '', amount: '', isEarning: 'true', reason: '' });
+      setAdjustmentDraft(emptyAdjustment);
       setEditingAdjustmentId(null);
       await loadPreview(true);
     } catch (error) {
@@ -303,6 +317,7 @@ export function usePayrollCommands(options: Props) {
     activeRowIsCurrent,
     adjustmentDraft,
     amountError,
+    tds,
     academicYearId,
     canAdjustPayroll,
     createAdjustment,
@@ -347,7 +362,7 @@ export function usePayrollCommands(options: Props) {
         shikshaMitraToast.success({ message: 'Payroll adjustment removed.' });
         if (editingAdjustmentId === id) {
           setAmountTouched(false);
-          setAdjustmentDraft({ earningComponentId: '', name: '', amount: '', isEarning: 'true', reason: '' });
+          setAdjustmentDraft(emptyAdjustment);
           setEditingAdjustmentId(null);
         }
         await loadPreview(true);
@@ -389,7 +404,9 @@ export function usePayrollCommands(options: Props) {
         earningComponentId: adjustment.earningComponentId || '',
         name: adjustment.name || '',
         amount: String(adjustment.amount ?? ''),
-        isEarning: adjustment.isEarning ? 'true' : 'false',
+        isEarning:
+          adjustment.sourceType === 'SALARY_TDS' ? 'tds' : adjustment.isEarning ? 'true' : 'false',
+        tds: emptyTdsDraft,
         reason: adjustment.reason || '',
       });
     },
@@ -399,7 +416,7 @@ export function usePayrollCommands(options: Props) {
   const cancelEditingAdjustment = useCallback(() => {
     setEditingAdjustmentId(null);
     setAmountTouched(false);
-    setAdjustmentDraft({ earningComponentId: '', name: '', amount: '', isEarning: 'true', reason: '' });
+    setAdjustmentDraft(emptyAdjustment);
   }, []);
 
   return {
@@ -412,6 +429,7 @@ export function usePayrollCommands(options: Props) {
     payrollActionBusy,
     lock,
     adjustments: {
+      tds,
       activeRowCanAdjust,
       adjustmentDraft,
       amountError: amountTouched ? amountError : '',

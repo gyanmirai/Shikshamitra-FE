@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   query: 'month=2026-08',
   state: {
     auth: {
+      employee: null as { id: string } | null,
       permissions: [] as { name: string; isGranted: boolean }[],
       loading: false,
       permissionsInitialized: true,
@@ -126,7 +127,14 @@ vi.mock('src/components/customizabaleTable', () => ({
   ),
 }));
 vi.mock('src/components/confirm-dialog', () => ({
-  ConfirmDialog: ({ open, action, content }: any) => {
+  ConfirmDialog: ({ open, action, content, title, onClose }: any) => {
+    if (title === 'Remove adjustment?') return open ? (
+      <div role="dialog" aria-label={title}>
+        {content}
+        <button type="button" onClick={onClose}>Cancel</button>
+        {action}
+      </div>
+    ) : null;
     mocks.confirmLock = action.props.onClick;
     return open ? (
       <div role="dialog" aria-label="Lock reviewed payroll rows">
@@ -180,6 +188,7 @@ beforeEach(() => {
   mocks.audit.mockReturnValue({ currentData: { items: [], totalCount: 0 } });
   mocks.query = 'month=2026-08';
   mocks.state.auth = {
+    employee: null,
     user: { sub: 'operator', tenantid: 'school' },
     loading: false,
     permissionsInitialized: true,
@@ -457,6 +466,13 @@ describe('Run Payroll preview feedback', () => {
                 : 'Add adjustment',
         })
       );
+      if (operation === 'delete') {
+        expect(mocks.adjustment).not.toHaveBeenCalled();
+        await userEvent.click(within(screen.getByRole('dialog', { name: 'Remove adjustment?' })).getByRole('button', { name: 'Cancel' }));
+        expect(mocks.adjustment).not.toHaveBeenCalled();
+        await userEvent.click(screen.getByRole('button', { name: 'Remove adjustment' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      }
       expect(mocks.adjustment).toHaveBeenCalledTimes(1);
       fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'New draft' } });
       await act(async () => {
@@ -528,6 +544,7 @@ describe('Run Payroll preview feedback', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Mark Reviewed' }));
     else {
       await userEvent.click(screen.getByRole('button', { name: 'Lock Reviewed' }));
+      expect(screen.getByText(/Verify TDS for this month/i)).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Yes, lock reviewed' }));
     }
     if (change === 'unmount') ui.unmount();
@@ -812,6 +829,23 @@ describe('Run Payroll preview feedback', () => {
     expect(mocks.load).not.toHaveBeenCalled();
   });
 
+  it('posts a confirmed TDS calculation for this reviewed employee and month', async () => {
+    render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Salary TDS' }));
+    await userEvent.type(screen.getByLabelText('Projected annual salary'), '1675000');
+    await userEvent.type(screen.getByLabelText('Prior TDS'), '24800');
+    const save = screen.getByRole('button', { name: 'Add adjustment' });
+    expect(save).toBeDisabled();
+    await userEvent.click(screen.getByRole('checkbox', { name: /I verified resident/ }));
+    await userEvent.click(save);
+    expect(mocks.adjustment).toHaveBeenCalledWith(expect.objectContaining({
+      employeeId: 'employee-1', month: '2026-08', name: 'TDS', amount: 12500, isEarning: false,
+      salaryTds: {annualSalary: 1675000, priorWithholding: 24800, confirmedResidentSalaryOnly: true},
+    }));
+  });
+
   it('keeps staff context, selection and every unsaved adjustment value when opening registration setup', async () => {
     mocks.preview.data.items[0].issueCodes = ['PF_NUMBER_MISSING'];
     render(view());
@@ -886,8 +920,25 @@ describe('Run Payroll preview feedback', () => {
     };
     ui.rerender(view());
     expect(screen.getByText('Attendance missing')).toBeVisible();
+    mocks.preview = {
+      ...mocks.preview,
+      data: {
+        ...mocks.preview.data,
+        items: [
+          { ...mocks.preview.data.items[0], issueCodes: [...pending, 'PAYROLL_DAY_COVERAGE_REQUIRED'] },
+        ],
+      },
+    };
+    ui.rerender(view());
+    expect(screen.getByText('Attendance missing')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Lock Reviewed' })).toBeDisabled();
     expect(mocks.lock).not.toHaveBeenCalled();
+  });
+
+  it('disables selection for the operator’s own payroll', () => {
+    mocks.state.auth.employee = { id: mocks.preview.data.items[0].employeeId };
+    render(view());
+    expect(screen.getByRole('checkbox', { name: 'Select payroll for Test Staff' })).toBeDisabled();
   });
 
   it('keeps period actions visible and reveals row actions after selection', async () => {
@@ -1085,6 +1136,7 @@ describe('Run Payroll preview feedback', () => {
       'UNKNOWN_INTERNAL_CODE',
       'PF_WAGE_BASIS_REQUIRED',
       'PROFESSIONAL_TAX_RULE_REQUIRED',
+      'PAYROLL_DAY_COVERAGE_REQUIRED',
     ];
     render(view());
     await userEvent.click(screen.getByRole('button', { name: 'Payroll checks' }));
@@ -1098,6 +1150,7 @@ describe('Run Payroll preview feedback', () => {
       )
     ).toBeVisible();
     expect(within(additional).getByText(/No professional tax rule matches/)).toBeVisible();
+    expect(screen.getByText(/scheduled day as present or absent/)).toBeVisible();
     expect(screen.queryByText('UNKNOWN_INTERNAL_CODE')).not.toBeInTheDocument();
   });
 

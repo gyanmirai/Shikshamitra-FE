@@ -4,6 +4,7 @@ import { it, vi, expect } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
 import { configureStore } from '@reduxjs/toolkit';
+import userEvent from '@testing-library/user-event';
 import { act, render, waitFor } from '@testing-library/react';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { EmployeeLeaveStatusType } from 'src/enums/employee-leave-status';
@@ -70,10 +71,12 @@ vi.mock('src/screens/hr/hooks/useAcademicOrganizationOptions', () => ({
 }));
 
 it('waits for the academic year before requesting leave approvals', async () => {
+  const requestedMonths: (string | null)[] = [];
   const requestedYearIds: (string | null)[] = [];
   mswServer.use(
     http.get('*/api/auth/session', () => HttpResponse.json(null)),
     http.get('*/api/leave-management', ({ request }) => {
+      requestedMonths.push(new URL(request.url).searchParams.get('month-year'));
       requestedYearIds.push(new URL(request.url).searchParams.get('academicYearId'));
       return HttpResponse.json({
         items: [{
@@ -125,6 +128,13 @@ it('waits for the academic year before requesting leave approvals', async () => 
     });
 
     await waitFor(() => expect(requestedYearIds).toEqual(['school-year-1']));
+    expect(requestedMonths).toEqual([null]);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Month' }));
+    await userEvent.click(screen.getByRole('option', { name: `March ${calendarYear}` }));
+    await waitFor(() => expect(requestedMonths).toEqual([null, `${calendarYear}-03-01`]));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Month' }));
+    await userEvent.click(screen.getByRole('option', { name: 'All months' }));
+    expect(screen.getByRole('combobox', { name: 'Month' })).toHaveTextContent('All months');
     await waitFor(() => expect(captureLeaveTable).toHaveBeenLastCalledWith(
       expect.objectContaining({ data: [expect.objectContaining({ id: 'marked-leave', shiftHalf: 'First' })] })
     ));

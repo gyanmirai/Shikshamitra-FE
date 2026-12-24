@@ -954,7 +954,7 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     await user.type(screen.getByLabelText('Monthly salary'), '30000');
     const choices = screen.getByRole('radiogroup', { name: 'PF enrollment' });
     expect(choices).toHaveAccessibleDescription(
-      'Above ₹25,000 gross salary, choose whether to enroll in PF.'
+      'Choose PF enrollment for preview. Covered wages and prior membership determine whether PF is required.'
     );
     const optIn = screen.getByRole('radio', { name: 'Opt in to PF' });
     const optOut = screen.getByRole('radio', { name: 'Opt out of PF' });
@@ -982,7 +982,7 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     renderBuilder();
     await user.click(screen.getByRole('radio', { name: /^Monthly salary/ }));
     await user.type(screen.getByLabelText('Monthly salary'), amount);
-    expect(screen.getByText('Required by default up to ₹25,000 gross salary.')).toBeVisible();
+    expect(screen.getByText('Preview salary to verify PF wages and the applicable coverage ceiling.')).toBeVisible();
     expect(screen.queryByRole('radio', { name: 'Opt out of PF' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^(Preview salary|Refresh preview)$/ }));
     expect(mocks.calculate).toHaveBeenCalledWith(
@@ -1041,7 +1041,7 @@ describe('SalaryStructureBuilder initialization and activation', () => {
     await user.type(screen.getByLabelText('Monthly cost to school (CTC)'), '26000');
     await user.click(screen.getByRole('button', { name: /^(Preview salary|Refresh preview)$/ }));
     expect(
-      await screen.findByText('Required by default up to ₹25,000 gross salary.')
+      await screen.findByText('Preview salary to verify PF wages and the applicable coverage ceiling.')
     ).toBeVisible();
     expect(screen.queryByRole('radio', { name: 'Opt out of PF' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save salary' })).toBeEnabled();

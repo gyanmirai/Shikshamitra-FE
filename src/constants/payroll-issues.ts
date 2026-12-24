@@ -9,7 +9,8 @@ export const PAYROLL_ISSUE_LABELS: Record<
 > = {
   ATTENDANCE_COVERAGE_REVIEW_REQUIRED: {
     label: 'Attendance and approved leave need review.',
-    guidance: 'Review the dated shift, approved leave hours, and accepted punches before locking payroll.',
+    guidance:
+      'Review the dated shift, approved leave hours, and accepted punches before locking payroll.',
     severity: 'CRITICAL',
     color: 'error',
   },
@@ -90,9 +91,29 @@ export const PAYROLL_ISSUE_LABELS: Record<
     severity: 'WARNING',
     color: 'warning',
   },
+  PAYROLL_DAY_COVERAGE_REQUIRED: {
+    label: 'Mark each scheduled day as present or absent.',
+    guidance:
+      'Approved leave covers only the approved portion. Check employment dates and the remaining attendance, then recalculate payroll.',
+    severity: 'CRITICAL',
+    color: 'error',
+  },
   PROFESSIONAL_TAX_RULE_REQUIRED: {
     label: 'No professional tax rule matches the staff member’s state and earned gross salary.',
     guidance: 'Check the salary state and effective tax range, then recalculate payroll.',
+    severity: 'CRITICAL',
+    color: 'error',
+  },
+  DUPLICATE_TDS: {
+    label: 'Multiple income tax deductions.',
+    guidance: 'Keep one TDS deduction for this employee and month before locking payroll.',
+    severity: 'CRITICAL',
+    color: 'error',
+  },
+  PF_RULE_REVIEW_REQUIRED: {
+    label: 'Review the PF rule for this month.',
+    guidance:
+      'Check the effective dates and wage ceiling. Review partial September 2026 pay separately.',
     severity: 'CRITICAL',
     color: 'error',
   },
