@@ -389,9 +389,11 @@ test('read-only attendance email and device events do not expose actions', async
   await page.getByRole('button', { name: 'Review device events' }).click();
   const drawer = page.getByRole('dialog', { name: 'Device events' });
   await expect(drawer).toContainText('EMP-00');
+  await expect(drawer).toContainText('1–10 of 11');
   await expect(drawer.getByRole('button', { name: 'Retry event' })).toHaveCount(0);
   await drawer.getByRole('button', { name: 'Go to page 2' }).click();
   await expect(drawer).toContainText('EMP-11');
+  await expect(drawer).toContainText('11–11 of 11');
   await drawer.getByRole('button', { name: 'Failed' }).click();
   await expect(drawer).toContainText('Access is restricted');
   await expect(drawer).not.toContainText('EMP-11');
@@ -399,6 +401,57 @@ test('read-only attendance email and device events do not expose actions', async
 
 test.describe('HR UI polish', () => {
   test.beforeEach(async ({ page }) => mockHr(page));
+
+  test('delivery history filters the school queue and restores bounded pages', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const reads: string[] = [];
+    let drained = false;
+    await page.route('**/api/attendance/notifications?*', (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      const status = params.get('deliveryStatus');
+      const skip = Number(params.get('skipCount'));
+      reads.push([status, skip, params.get('maxResultCount'), params.get('sorting')].join('|'));
+      if (status === 'FAILED') return route.fulfill({ status: 403, json: {} });
+      const totalCount = !status ? 10000 : drained ? 0 : 11;
+      return route.fulfill({
+        json: {
+          totalCount,
+          items: Array.from({ length: Math.max(0, Math.min(10, totalCount - skip)) }, (_, i) => ({
+            id: String(skip + i),
+            receiverName: status ? `Waiting ${skip + i + 1}` : 'Recently accepted',
+            notificationType: 0,
+            notificationTime: new Date(Date.now() - 65 * 60000).toISOString(),
+            deliveryStatus: status ?? 'ACCEPTED',
+          })),
+        },
+      });
+    });
+    await page.goto('/hr/hr-notification?tab=attendanceLeave&deliveryStatus=PENDING');
+    const panel = page.getByRole('tabpanel');
+    const history = panel.getByRole('list', { name: 'Delivery History' });
+    await expect(history).toContainText('Waiting 1');
+    expect(reads).toEqual(['PENDING|0|10|NotificationTime asc']);
+    await expect(history).toContainText('1 h 5 min');
+    await panel.getByRole('button', { name: 'Go to page 2' }).click();
+    await expect(history).toContainText('Waiting 11');
+    expect(reads.at(-1)).toBe('PENDING|10|10|NotificationTime asc');
+    await page.reload();
+    await expect(history).toContainText('Waiting 11');
+    drained = true;
+    await panel.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await expect(panel).toContainText('No records remain on this page.');
+    await panel.getByRole('button', { name: 'First page' }).click();
+    await expect(panel).toContainText('No deliveries match this status.');
+    await panel.getByRole('button', { name: 'Clear filter' }).click();
+    await expect(history).toContainText('Recently accepted');
+    expect(reads.at(-1)).toBe('|0|10|NotificationTime desc, Id desc');
+    await panel.getByRole('combobox', { name: 'Delivery status' }).click();
+    await page.getByRole('option', { name: 'Failed' }).click();
+    await expect(panel).toContainText('Access is restricted');
+    await expect(panel).not.toContainText('Recently accepted');
+    await page.goBack();
+    await expect(history).toContainText('Recently accepted');
+  });
 
   test('attendance email requires confirmation and distinguishes acceptance from receipt', async ({
     page,
@@ -501,7 +554,13 @@ test.describe('HR UI polish', () => {
                 canRetry: false,
               },
             ]
-          : [{ ...event, status: 'pending', canRetry: params.get('status') === 'pending' && !retried }];
+          : [
+              {
+                ...event,
+                status: 'pending',
+                canRetry: params.get('status') === 'pending' && !retried,
+              },
+            ];
       return route.fulfill({ json: { totalCount: items.length, items } });
     });
     await page.goto('/hr/biometric-attendance');

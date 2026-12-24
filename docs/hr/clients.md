@@ -145,6 +145,11 @@ The [device client](../../src/redux/hr/attendance-device-events-api.ts) requests
 Only an explicit confirmation calls `POST /api/hr/attendance/device-events/{id}/retry`.
 Retry invalidates attendance, import and event queries even when the response is lost.
 The [email client](../../src/redux/hr/notification-history-api.ts) reads `/api/attendance/automated-notifications` and creates or deletes one rule per attendance status.
+Delivery History requests ten records at a time from `GET /api/attendance/notifications`.
+The bookmark stores the optional `deliveryStatus` and one-based `deliveryPage`.
+The client sends only known statuses to the API and resets paging when the filter changes.
+Pending requests use `NotificationTime asc` and display waiting times estimated at the completion of the request.
+Other requests sort by descending queue time and ID.
 Both clients check the expected tenant and user at request time, use separate cache keys per session owner and release unused data immediately.
 The batch detail workspace owns its row queries, edit draft, and discard confirmation, and mounts only when an operator opens a batch.
 The remarks input is a draft editor and is excluded from sorting, filtering and export.

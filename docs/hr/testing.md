@@ -19,7 +19,8 @@ Check `profile/index.test.tsx` for tab links and `pf-rule-form.test.tsx` for hyp
 Use `runPayroll.test.tsx` to verify TDS confirmation, the submitted tax inputs, incomplete-month guidance and cancellation before adjustment removal.
 
 Use the synthetic directory and tax reader cases in `e2e/hr/hr-ui-polish.guest.spec.ts` to verify that a directory reader makes no payroll request and a tax viewer has no add action.
-Run the same fixture with `-g "attendance notification|attendance email|device events"` for history recovery, rule opt-in and removal, rejected saves, paging, scope loss and explicit retries.
+Run the same fixture with `-g "attendance notification|attendance email|device events|delivery history filters"` for history recovery, rule opt-in and removal, rejected saves, paging, scope loss and explicit retries.
+The narrow delivery view checks a pending bookmark, oldest-first server ordering, queue age, ten-row pages, an empty refresh, a cleared filter, denied access and browser Back.
 The fixture uses synthetic responses and does not send mail or record punches.
 The [request tests](../../src/redux/hr/notification-history-api.test.ts) verify bounded queries and reject stale tenant or operator requests before transport.
 Run the bulk review case in `e2e/hr/hr-payroll-ui.guest.spec.ts` to check that five explicitly selected 100-row pages submit exactly 500 unique staff IDs in one request.

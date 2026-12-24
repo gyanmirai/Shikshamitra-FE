@@ -41,8 +41,38 @@ it('requests stable bounded attendance pages and never sends an owner in the URL
     })
   );
   await store.dispatch(api.endpoints.attendanceDeliveries.initiate({ owner, page: 2 })).unwrap();
+  await store
+    .dispatch(
+      api.endpoints.attendanceDeliveries.initiate({
+        owner,
+        page: 2,
+        deliveryStatus: 'PENDING',
+      })
+    )
+    .unwrap();
+  await store
+    .dispatch(
+      api.endpoints.attendanceDeliveries.initiate({
+        owner,
+        page: 2,
+        deliveryStatus: 'UNCERTAIN',
+      })
+    )
+    .unwrap();
   expect(requests).toEqual([
     { skipCount: '10', maxResultCount: '10', sorting: 'NotificationTime desc, Id desc' },
+    {
+      skipCount: '10',
+      maxResultCount: '10',
+      deliveryStatus: 'PENDING',
+      sorting: 'NotificationTime asc',
+    },
+    {
+      skipCount: '10',
+      maxResultCount: '10',
+      deliveryStatus: 'UNCERTAIN',
+      sorting: 'NotificationTime desc, Id desc',
+    },
   ]);
 });
 
@@ -106,13 +136,20 @@ it.each(['different:member', 'school:different'])(
     const results = await Promise.all([
       store.dispatch(attendanceDeliveries.initiate(args)),
       store.dispatch(api.endpoints.attendanceEmailRules.initiate(other)),
-      store.dispatch(api.endpoints.changeAttendanceEmail.initiate({owner:other, enable:0})),
-      store.dispatch(api.endpoints.changeAttendanceEmail.initiate({owner:other, remove:'id'})),
+      store.dispatch(api.endpoints.changeAttendanceEmail.initiate({ owner: other, enable: 0 })),
+      store.dispatch(api.endpoints.changeAttendanceEmail.initiate({ owner: other, remove: 'id' })),
       store.dispatch(deviceEventsApi.endpoints.attendanceDeviceEvents.initiate(args)),
-      store.dispatch(deviceEventsApi.endpoints.retryAttendanceDeviceEvent.initiate({owner:other,id:'event'})),
+      store.dispatch(
+        deviceEventsApi.endpoints.retryAttendanceDeviceEvent.initiate({ owner: other, id: 'event' })
+      ),
       store.dispatch(pendingStaffInvitations.initiate(args)),
       store.dispatch(invitationIntroduction.initiate(other)),
-      store.dispatch(employeeOnboardingApi.endpoints.regenerateEmployeeApplicationLink.initiate({ id: 'candidate', owner: other })),
+      store.dispatch(
+        employeeOnboardingApi.endpoints.regenerateEmployeeApplicationLink.initiate({
+          id: 'candidate',
+          owner: other,
+        })
+      ),
       store.dispatch(
         saveInvitationIntroduction.initiate({ owner: other, introduction: 'Welcome' })
       ),
