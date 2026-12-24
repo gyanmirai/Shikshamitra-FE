@@ -35,8 +35,8 @@ function AttendanceHistory({ owner }: { owner: string }) {
       page={page}
       setPage={setPage}
       query={query}
-      description="Attendance and leave notices for your school, newest first. Check unconfirmed notices with the recipient before contacting them again."
-      empty="No attendance or leave deliveries have been recorded. Refresh after the next notice."
+      description="This history shows recorded notices, newest first. It does not send automatic attendance messages. Check unconfirmed notices with the recipient before contacting them again."
+      empty="No attendance or leave deliveries have been recorded."
     >
       {query.currentData?.items.map((row) => (
         <ListItem key={row.id} divider disableGutters sx={{ gap: 1, flexWrap: 'wrap' }}>

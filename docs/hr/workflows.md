@@ -329,7 +329,15 @@ Final Review lists the specific unmet staff, assignment, academic-access, permis
 Correction links expand only the target's enclosing accordions before focusing it. A retained PF/ESIC off-reason stays accessible after switching the scheme on, with an explanation that it is unused while on; its existing length validation remains enforced, and the operator can correct or explicitly clear it without changing enrollment.
 The public application requires a name for entered family details and organization, designation, and start date for entered work details.
 Public date checks use the Asia/Kolkata institution date, and untouched work rows are omitted from the payload.
-The public onboarding form requires both a resume and a photo before submission; Staff Directory's optional-photo rule does not apply to this flow.
+The public onboarding form requires both a resume and a photo before submission.
+Share the entire link privately, including the fragment after `#`.
+The public page sends the invitation only in the dedicated API header and omits session cookies.
+An invalid or missing fragment shows an invalid link without contacting the API.
+Changing the fragment resets the form, including selected uploads.
+After a rate limit, keep the form open and wait a minute before trying again.
+Keyboard users can revisit completed steps and move to the first invalid field when validation fails.
+The attendance notification screen shows delivery history only.
+It cannot enable automatic attendance messages.
 Selected files retain their upload validation, and backend file rules remain owned by the HR API contract.
 Employee role selectors fail closed unless the backend marks the role with Employee `roleAudience` and `employeeOnboardingAssignable: true`, and Admin, Super Admin, Student, and Parent remain excluded.
 Missing employee-group metadata remains compatible with both employee groups only after the role passes that explicit onboarding approval.

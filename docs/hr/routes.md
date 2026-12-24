@@ -28,6 +28,7 @@ The route map is frontend integration truth, not backend product truth:
 | Dashboard                 | `/hr/dashboard`                                                                                         | `HR.Dashboard.View`                                                             |
 | Staff Directory           | `/hr/employee`                                                                                          | `HR.Employee.EmployeeList`                                                 |
 | Staff finalization | `/hr/employee/onboarding/{applicationId}/finalize` | Inherits HR/Staff Directory navigation guards; application reads require `HR.Employee.EmployeeOnboarding.View`, and the page requires the existing `.Finalize` action. Salary/statutory write gates remain independent. |
+| Public staff application | `/employee-application#token=...` | The invitation authorizes the public form. Keep the fragment private. |
 | I-card                    | `/hr/i-card`                                                                                            | `HR.Employee.ICard.View`                                                   |
 | Events and holidays | `/hr/events-holidays` redirects to `/calendar/view` | Calendar and Calendar View visibility apply at the destination. The calendar API enforces `HR.Calendar.View`. |
 | Staff holidays | `/hr/holiday` redirects to `/hr/calendars` | The bookmark uses the same `HR.Policies.Calendars` guard as Work Calendars. |

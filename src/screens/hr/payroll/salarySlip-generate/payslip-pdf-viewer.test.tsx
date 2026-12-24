@@ -65,6 +65,9 @@ describe('canonical PDF renderer', () => {
     const ready = vi.fn();
     render(<PayslipPdfViewer url="blob:issued-pdf" title="Official payslip PDF" contentRef={contentRef} onReady={ready} />);
     await waitFor(() => expect(ready).toHaveBeenLastCalledWith('blob:issued-pdf'));
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'PDF zoom' })).not.toHaveAttribute('aria-disabled', 'true')
+    );
     const originalCanvas = contentRef.current?.querySelector('canvas');
 
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'PDF zoom' }));
@@ -100,6 +103,9 @@ describe('canonical PDF renderer', () => {
       />
     );
     await waitFor(() => expect(ready).toHaveBeenLastCalledWith('blob:sample'));
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'PDF zoom' })).not.toHaveAttribute('aria-disabled', 'true')
+    );
     expect(screen.getByRole('combobox', { name: 'PDF zoom' })).toHaveTextContent('Fit page');
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'PDF zoom' }));
     fireEvent.click(screen.getByRole('option', { name: /^100%$/ }));
