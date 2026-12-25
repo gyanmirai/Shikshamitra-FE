@@ -1,72 +1,85 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
-import type { PayrollApprovalSettings } from 'src/redux/runPayroll/payroll-approval-api';
+import type {
+  PayrollWorkflow,
+  PayrollWorkflowMode,
+  PayrollSectionRoute,
+  PayrollApprovalSettings,
+} from 'src/redux/runPayroll/payroll-approval-api';
 
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
+import { Iconify } from 'src/components/iconify';
 import { RouterLink } from 'src/routes/components';
+import { shikshaMitraToast } from 'src/components/toast';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import ShakingTextField from 'src/components/shaking-text-field';
-import { FormSectionCard } from 'src/components/form-section-card';
+import { FormBusyRegion } from 'src/components/form-busy-region';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
+import { Alert, Stack, Paper, Button, Skeleton, TextField, Typography } from '@mui/material';
 import {
-  Alert,
-  Stack,
-  Switch,
-  Button,
-  Skeleton,
-  TextField,
-  Typography,
-  Autocomplete,
-  FormControlLabel,
-} from '@mui/material';
-import {
-  usePayrollApproversQuery,
+  usePayrollSectionOptionsQuery,
   usePayrollApprovalSettingsQuery,
-  useConfigurePayrollApprovalMutation,
+  useConfigurePayrollWorkflowMutation,
   useChangePayrollApprovalModeMutation,
 } from 'src/redux/runPayroll/payroll-approval-api';
 
+import { PayrollFinalApprovers } from './payroll-final-approvers';
 import { PayrollSectionReviewSettings } from './payroll-section-review-settings';
+import { needsSections, needsPrincipal, PayrollWorkflowChoice } from './payroll-workflow-choice';
 
-const modeDetails = {
-  Legacy: {
-    label: 'Manual finalization',
-    action: 'activate',
-    button: 'Activate workflow',
-    description:
-      'Staff with payroll lock permission can finalize reviewed rows. To require approval, save a designated approver and activate the workflow.',
-  },
-  Active: {
-    label: 'Active',
-    action: 'pause',
-    button: 'Pause workflow',
-    description:
-      'HR sends reviewed payroll to the designated approver. Pausing stops new submissions and finalization. Pending batches can still be returned or withdrawn.',
-  },
-  Paused: {
-    label: 'Paused',
-    action: 'resume',
-    button: 'Resume workflow',
-    description:
-      'Payroll submission and finalization are paused. Pending batches can be returned or withdrawn. Resuming restores submissions and finalization.',
-  },
-} as const;
+import type { ApproverSelection } from './payroll-final-approvers';
 
-type Draft = {
+type Draft = ApproverSelection & {
   version: number;
-  approverId: string;
-  allowSelfFinalization: boolean;
+  mode: PayrollWorkflowMode;
+  sectionRoutes: PayrollSectionRoute[];
   reason: string;
 };
+
+const messages: Record<string, string> = {
+  PAYROLL_WORKFLOW_BATCHES_PENDING:
+    'Resolve or withdraw pending payroll batches before changing the workflow.',
+  PAYROLL_WORKFLOW_PAUSED: 'Resume payroll before selecting a different workflow.',
+  PAYROLL_SECTION_ROUTE_INVALID: 'Choose one available review role for each section.',
+  PAYROLL_ALTERNATE_APPROVER_INVALID: 'Select a different alternate approver.',
+  PAYROLL_APPROVER_REQUIRED: 'Select a final approver.',
+};
+
+function toDraft(settings: PayrollApprovalSettings): Draft {
+  return {
+    mode: settings.mode === 'Paused' ? 'Active' : settings.mode,
+    version: settings.version,
+    approver: settings.approverId
+      ? { id: settings.approverId, name: settings.approverName ?? '' }
+      : null,
+    alternate: settings.alternateApproverId
+      ? { id: settings.alternateApproverId, name: settings.alternateApproverName ?? '' }
+      : null,
+    sectionRoutes: settings.sectionRoutes ?? [],
+    allowSelfFinalization: settings.allowSelfFinalization,
+    reason: '',
+  };
+}
+
+function workflow(draft: Draft): PayrollWorkflow {
+  const principal = needsPrincipal(draft.mode);
+  return {
+    mode: draft.mode,
+    approverId: principal ? (draft.approver?.id ?? null) : null,
+    alternateApproverId: principal ? (draft.alternate?.id ?? null) : null,
+    sectionRoutes: needsSections(draft.mode) ? draft.sectionRoutes : [],
+    allowSelfFinalization: draft.mode === 'Active' && draft.allowSelfFinalization,
+  };
+}
 
 function WorkflowForm({
   settings,
@@ -78,207 +91,189 @@ function WorkflowForm({
   settingsUnavailable: boolean;
 }) {
   const router = useRouter();
+  const [configure, configureState] = useConfigurePayrollWorkflowMutation();
+  const [changeMode, modeState] = useChangePayrollApprovalModeMutation();
   const [lastSaved, setLastSaved] = useState<PayrollApprovalSettings>();
   const [draft, setDraft] = useState<Draft>();
-  const [search, setSearch] = useState('');
-  const [feedback, setFeedback] = useState<{ error: boolean; text: string }>();
-  const approvers = usePayrollApproversQuery(search);
-  const [configure, configureState] = useConfigurePayrollApprovalMutation();
-  const [changeMode, modeState] = useChangePayrollApprovalModeMutation();
   const saved = lastSaved && lastSaved.version > settings.version ? lastSaved : settings;
-  const current = draft ?? {
-    version: saved.version,
-    approverId: saved.approverId ?? '',
-    allowSelfFinalization: saved.allowSelfFinalization,
-    reason: '',
-  };
-  const changed =
-    current.approverId !== (saved.approverId ?? '') ||
-    current.allowSelfFinalization !== saved.allowSelfFinalization;
+  const paused = saved.mode === 'Paused' || Boolean(saved.paused);
+  const initial = toDraft(saved);
+  const current = draft ?? initial;
+  const choice = workflow(current);
+  const changed = JSON.stringify(choice) !== JSON.stringify(workflow(initial));
+  const reason = current.reason.trim();
+  const dirty = changed || Boolean(reason);
   const conflict = Boolean(draft && draft.version !== saved.version);
   const busy = configureState.isLoading || modeState.isLoading;
-  const unavailable = settingsUnavailable || approvers.isError || approvers.isLoading;
-  const status = saved.mode === 'SectionReview' ? undefined : modeDetails[saved.mode];
-  const options = approvers.currentData ?? [];
-  const selected =
-    options.find((option) => option.id === current.approverId) ??
-    (current.approverId ? { id: current.approverId, name: 'Designated approver' } : null);
-  const navigation = useUnsavedNavigation(changed || Boolean(current.reason.trim()), {
-    push: router.push,
-    blockNavigation: busy,
+  const disabled = busy || conflict || settingsUnavailable;
+  const section = needsSections(choice.mode);
+  const principal = needsPrincipal(choice.mode);
+  const options = usePayrollSectionOptionsQuery(undefined, {
+    skip: !section,
+    refetchOnMountOrArgChange: true,
   });
+  const routesValid =
+    !section ||
+    (!options.isError &&
+      choice.sectionRoutes.length > 0 &&
+      choice.sectionRoutes.every(
+        (route) =>
+          options.currentData?.stages.some((stage) => stage.id === route.stageId) &&
+          options.currentData.roles.some((role) => role.id === route.roleId)
+      ));
+  const canSave = changed && routesValid && (!principal || Boolean(choice.approverId));
+  const canPauseOrResume = needsPrincipal(initial.mode) && !changed;
+  const navigation = useUnsavedNavigation(dirty, { push: router.push, blockNavigation: busy });
+  const update = (patch: Partial<Draft>) => setDraft({ ...current, ...patch });
 
-  const update = (changes: Partial<Draft>) => {
-    setFeedback(undefined);
-    setDraft({ ...current, ...changes });
-  };
-  const save = async (modeChange: boolean) => {
-    const reason = current.reason.trim();
-    if (!status || busy || unavailable || conflict || !reason || !current.approverId) return;
-    if (modeChange ? changed : !changed) return;
+  const save = async (changeStatus: boolean) => {
+    if (disabled || !reason || !(changeStatus ? canPauseOrResume : canSave)) return;
     const command = { expectedVersion: current.version, reason };
     try {
-      const result = modeChange
-        ? await changeMode({ ...command, action: status.action }).unwrap()
-        : await configure({
-            ...command,
-            approverId: current.approverId,
-            allowSelfFinalization: current.allowSelfFinalization,
-          }).unwrap();
+      const result = changeStatus
+        ? await changeMode({ ...command, action: paused ? 'resume' : 'pause' }).unwrap()
+        : await configure({ ...command, ...choice }).unwrap();
       setLastSaved(result);
       setDraft(undefined);
-      setFeedback({ error: false, text: 'Approval workflow updated.' });
+      shikshaMitraToast.success({
+        message: 'Approval workflow updated.',
+        avoidBottomActions: true,
+      });
     } catch (error) {
-      if (parseApiProblemDetail(error).errorCode === 'PAYROLL_SETTINGS_VERSION_CONFLICT') {
-        await reload().catch(() => undefined);
+      const code = parseApiProblemDetail(error).errorCode;
+      if (code === 'PAYROLL_SETTINGS_VERSION_CONFLICT') {
+        await reload();
+        return;
       }
-      setFeedback({ error: true, text: normalizeHrFailure(error).message });
+      shikshaMitraToast.error({
+        message: (code && messages[code]) || normalizeHrFailure(error).message,
+        avoidBottomActions: true,
+      });
     }
   };
 
-  if (!status) return null;
-
   return (
-    <FormSectionCard
-      title="Workflow configuration"
-      icon="mdi:clipboard-check-outline"
-      action={
-        <Label
-          color={
-            saved.mode === 'Active' ? 'success' : saved.mode === 'Paused' ? 'warning' : 'default'
-          }
-        >
-          {status.label}
-        </Label>
-      }
-      sx={{ width: '100%', maxWidth: 760 }}
+    <Paper
+      component="form"
+      variant="outlined"
+      noValidate
+      onSubmit={async (event) => {
+        event.preventDefault();
+        await save(false);
+      }}
+      sx={{ minHeight: 0, display: 'flex', flexDirection: 'column', borderRadius: 2 }}
     >
-      <Stack
-        component="form"
-        noValidate
-        spacing={2}
-        onSubmit={async (event) => {
-          event.preventDefault();
-          await save(false);
-        }}
-      >
-        <Typography variant="body2" color="text.secondary">
-          {status.description}
-        </Typography>
-        {approvers.isError && (
-          <Alert
-            severity="error"
-            action={<Button onClick={() => approvers.refetch()}>Retry</Button>}
-          >
-            {normalizeHrFailure(approvers.error).title === 'Access Required'
-              ? 'Managing approval settings requires school-wide payroll access.'
-              : 'The approver directory could not be loaded.'}
-          </Alert>
-        )}
-        <ShakingTextField>
-          <Autocomplete
-            options={options}
-            value={selected}
-            disabled={busy || unavailable || conflict}
-            loading={approvers.isFetching}
-            filterOptions={(choices) => choices}
-            onInputChange={(_event, value, reason) => {
-              if (reason === 'input' || reason === 'clear') setSearch(value);
-            }}
-            onChange={(_event, option) => update({ approverId: option?.id ?? '' })}
-            getOptionLabel={(option) => option.name}
-            isOptionEqualToValue={(option, value) => option.id === value.id}
-            renderInput={(params) => (
-              <TextField {...params} required size="small" label="Designated principal or admin" />
-            )}
+      <FormBusyRegion busy={busy} showOverlay={false} fillContent>
+        <Stack
+          spacing={2}
+          sx={{ overflowY: 'auto', p: { xs: 1.5, sm: 2 }, '& > *': { flexShrink: 0 } }}
+        >
+          {paused && (
+            <Alert severity="warning">
+              Submissions and finalization are paused. Pending batches can still be returned or
+              withdrawn. Resume the workflow before switching to a different approval process.
+            </Alert>
+          )}
+          <PayrollWorkflowChoice
+            value={choice.mode}
+            saved={initial.mode}
+            paused={paused}
+            disabled={disabled}
+            selfFinalize={choice.allowSelfFinalization}
+            onChange={(mode) => update({ mode })}
           />
-        </ShakingTextField>
-        {saved.approverId && current.approverId !== saved.approverId && saved.mode !== 'Legacy' && (
-          <Alert severity="warning">
-            Pending batches stay assigned to their original approver. HR or a workflow manager can
-            withdraw those batches so HR can review and resubmit them to the new approver.
-          </Alert>
-        )}
-        <FormControlLabel
-          control={
-            <Switch
-              checked={current.allowSelfFinalization}
-              onChange={(event) => update({ allowSelfFinalization: event.target.checked })}
+          {section && (
+            <PayrollSectionReviewSettings
+              options={options.currentData}
+              routes={choice.sectionRoutes}
+              retry={options.isError ? () => options.refetch() : undefined}
+              disabled={disabled}
+              onChange={(sectionRoutes) => update({ sectionRoutes })}
             />
-          }
-          disabled={busy || unavailable || conflict}
-          label="Allow authorized staff to finalize their own batches"
-        />
-        <Typography variant="body2" color="text.secondary">
-          Self-finalization requires payroll review, submission, and lock permissions.
-        </Typography>
-        <ShakingTextField>
-          <TextField
-            label="Reason for change"
-            value={current.reason}
-            onChange={(event) => update({ reason: event.target.value })}
-            disabled={busy || unavailable || conflict}
-            fullWidth
-            required
-            size="small"
-            slotProps={{ htmlInput: { maxLength: 500 } }}
-          />
-        </ShakingTextField>
-        {conflict ? (
-          <Alert
-            severity="warning"
-            action={
-              <Button
-                onClick={() => {
-                  setDraft(undefined);
-                  setFeedback(undefined);
-                }}
-              >
-                Discard draft
-              </Button>
-            }
-          >
-            Approval settings changed while you were editing. Discard the draft to use the latest
-            settings.
-          </Alert>
-        ) : (
-          feedback && <Alert severity={feedback.error ? 'error' : 'success'}>{feedback.text}</Alert>
-        )}
-        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap justifyContent="flex-end">
+          )}
+          {principal && (
+            <PayrollFinalApprovers
+              value={current}
+              disabled={disabled}
+              combined={choice.mode === 'Combined'}
+              onChange={update}
+            />
+          )}
+          {changed && initial.mode !== 'Legacy' && (
+            <Typography variant="body2" color="text.secondary">
+              Resolve or withdraw pending batches before changing the workflow.
+            </Typography>
+          )}
+          {(dirty || canPauseOrResume) && (
+            <ShakingTextField>
+              <TextField
+                required
+                size="small"
+                fullWidth
+                label="Reason for change"
+                value={current.reason}
+                disabled={disabled}
+                slotProps={{ htmlInput: { maxLength: 500 } }}
+                onChange={(event) => update({ reason: event.target.value })}
+              />
+            </ShakingTextField>
+          )}
+        </Stack>
+      </FormBusyRegion>
+      {conflict && (
+        <Alert
+          severity="warning"
+          action={<Button onClick={() => setDraft(undefined)}>Discard draft</Button>}
+        >
+          Approval settings changed while you were editing. Discard the draft to use the latest
+          settings.
+        </Alert>
+      )}
+      <Stack
+        direction="row"
+        justifyContent="flex-end"
+        spacing={1}
+        useFlexGap
+        flexWrap="wrap"
+        sx={{ p: { xs: 1.5, sm: 2 }, borderTop: 1, borderColor: 'divider' }}
+      >
+        {canPauseOrResume && (
           <Button
+            size="small"
             variant="outlined"
+            color={paused ? 'primary' : 'warning'}
             onClick={() => save(true)}
             loading={modeState.isLoading}
-            disabled={
-              busy ||
-              unavailable ||
-              conflict ||
-              changed ||
-              !current.approverId ||
-              !current.reason.trim()
-            }
+            disabled={disabled || !reason}
+            sx={{ mr: 'auto' }}
           >
-            {status.button}
+            {paused ? 'Resume workflow' : 'Pause workflow'}
           </Button>
-          <Button
-            type="submit"
-            variant="contained"
-            loading={configureState.isLoading}
-            disabled={
-              busy ||
-              unavailable ||
-              conflict ||
-              !changed ||
-              !current.approverId ||
-              !current.reason.trim()
-            }
-          >
-            Save settings
-          </Button>
-        </Stack>
+        )}
+        <Button
+          size="small"
+          color="inherit"
+          variant="outlined"
+          disabled={!dirty || busy}
+          startIcon={<Iconify icon={GlobalIcons.cancel} />}
+          onClick={() => navigation.requestNavigation(() => setDraft(undefined))}
+        >
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          size="small"
+          color="inherit"
+          variant="contained"
+          startIcon={<Iconify icon={GlobalIcons.submit} />}
+          loading={configureState.isLoading}
+          disabled={disabled || !canSave || !reason}
+        >
+          Save workflow
+        </Button>
       </Stack>
       {navigation.confirmation}
-    </FormSectionCard>
+    </Paper>
   );
 }
 
@@ -295,7 +290,7 @@ export default function PayrollApprovalWorkflow() {
     refetchOnMountOrArgChange: true,
   });
   return (
-    <Stack spacing={2} sx={{ minWidth: 0, pb: 2, overflowY: 'auto' }}>
+    <Stack spacing={2} sx={{ minWidth: 0, minHeight: 0, pb: 2, overflowY: 'auto' }}>
       <CustomBreadcrumbs
         heading="Approval Workflow"
         description="Manage how payroll is reviewed before it is finalized."
@@ -327,6 +322,10 @@ export default function PayrollApprovalWorkflow() {
         <Alert severity="error" action={<Button onClick={() => query.refetch()}>Retry</Button>}>
           Approval settings could not be loaded.
         </Alert>
+      ) : query.currentData && !query.currentData.canManage ? (
+        <HrNotice severity="info">
+          Managing the approval workflow requires school-wide payroll access.
+        </HrNotice>
       ) : query.currentData ? (
         <>
           {query.isError && (
@@ -334,19 +333,12 @@ export default function PayrollApprovalWorkflow() {
               The latest approval settings could not be loaded. Retry to check the saved settings.
             </Alert>
           )}
-          <PayrollSectionReviewSettings
+          <WorkflowForm
+            key={`${auth.user?.profile?.tenantid}:${auth.user?.profile?.sub}`}
             settings={query.currentData}
             reload={() => query.refetch()}
             settingsUnavailable={query.isError}
           />
-          {(query.currentData.mode === 'Active' || query.currentData.mode === 'Paused' ||
-            (query.currentData.mode === 'Legacy' && query.currentData.approverId)) && (
-            <WorkflowForm
-              settings={query.currentData}
-              reload={() => query.refetch()}
-              settingsUnavailable={query.isError}
-            />
-          )}
         </>
       ) : (
         <Skeleton variant="rounded" height={220} aria-label="Loading approval workflow" />

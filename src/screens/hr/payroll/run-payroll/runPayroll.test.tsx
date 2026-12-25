@@ -264,6 +264,43 @@ beforeEach(() => {
 });
 
 describe('Run Payroll preview feedback', () => {
+  it('avoids the salary workbench when only section review is granted', () => {
+    mocks.state.auth.permissions = [
+      { name: hrPermissions.payroll.runPayrollReviewSection, isGranted: true },
+    ];
+    render(view());
+    expect(screen.getByLabelText('Payroll month')).toBeVisible();
+    expect(screen.queryByText('Payroll Register')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Generate payroll|Recalculate payroll/ })
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps combined submissions across pages without exposing the direct lock', async () => {
+    mocks.approvalMode = 'Combined';
+    mocks.state.auth.permissions.push({
+      name: hrPermissions.payroll.runPayrollSubmit,
+      isGranted: true,
+    });
+    mocks.preview.data.items[0].reviewStatus = 'REVIEWED';
+    const ui = render(view());
+    await userEvent.click(screen.getByRole('checkbox'));
+    mocks.preview = {
+      ...mocks.preview,
+      page: 1,
+      data: {
+        ...mocks.preview.data,
+        items: [{ ...mocks.preview.data.items[0], employeeId: 'next', employeeName: 'New staff' }],
+      },
+    };
+    ui.rerender(view());
+    await userEvent.click(screen.getByRole('checkbox'));
+    expect(screen.getByText(/2 reviewed staff selected across pages/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Lock Reviewed' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    expect(screen.queryByText(/selected across pages/)).not.toBeInTheDocument();
+  });
+
   it.each(['requestedRunId', 'searchInput', 'pageSize'])(
     'drops multi-page selection when %s changes',
     async (field) => {

@@ -533,7 +533,8 @@ Select all checks eligible rows on the visible page.
 Mark Reviewed includes explicitly checked pending rows from previous pages of this preview, up to 500 staff per request.
 The header shows the count from other pages and offers Clear selection.
 Changing the run, period, search, filters, sort or page size clears the selection.
-Lock, approval and Unmark act on the current page only.
+Lock, Unmark and single-step approval submissions act on the current page only.
+Section Review + Principal Approval carries explicitly selected reviewed staff across pages of the same preview, up to 1,000 staff per submission.
 Pending rows with missing attendance show Attendance missing in Issues and cannot be selected for review.
 Record attendance and recalculate payroll to make those rows reviewable.
 Review operations retain the visible rows while the server saves and the current result reloads.
@@ -585,7 +586,12 @@ Within one confirmation, a retry of the same request reuses its command key.
 Changing the trimmed reason or previous batch starts a new command.
 While blocked employees remain pending, the register header shows Partially finalized and the finalized staff count.
 If evidence changed, the full pending batch returns to HR for fresh review.
-A school-wide workflow manager can update the approver or activate, pause and resume approval in Payroll Settings → Approval Workflow.
+A school-wide workflow manager can select Direct Finalization, Section Review, Principal Approval or Section Review + Principal Approval in Payroll Settings → Approval Workflow.
+Check the workflow preview, eligible reviewers and final approver as applicable, enter a reason and choose Save workflow.
+The optional alternate approver can handle submissions the final approver cannot approve.
+Only Principal Approval offers the self-finalization option for other staff.
+Resolve pending batches before switching workflows.
+Pause workflow and Resume workflow control availability separately.
 Run Payroll links to that page only when a configuration issue affects monthly work.
 The link retains the selected payroll month for the return to the register.
 Where the school enables it, eligible users can explicitly create a batch for themselves and confirm it separately.
@@ -603,6 +609,21 @@ Rows awaiting section review stay selectable for locking and cannot be unmarked 
 Recalculating payroll does not clear a returned review for that employee and payroll month.
 HR can mark replacement payroll rows reviewed while an older section review remains open.
 The school’s paper signature remains an administrative step outside the application.
+
+### Section Review + Principal Approval
+
+HR selects reviewed staff and chooses Send for section review.
+When staff match more than one section, select one of their eligible sections before confirming.
+Open Approval progress to check the consolidated submission and individual section decisions.
+The section inbox shows staff attendance, leave and payable days without register access for users with only Review section.
+Open a section and choose Mark section reviewed or Return to HR.
+For a return with several staff, select the affected staff and enter a reason.
+The principal can use Add section to return to select a section together and then adjust individual selections.
+Use the consolidated batch to identify outstanding corrections and resubmit the corrected rows through Send for section review.
+Once all required reviews are complete the batch moves automatically to the principal.
+Only the assigned final approver can use Approve and finalize to issue the batch’s payslips.
+The HR lock and section override controls are unavailable in this workflow.
+Recording payment is separate.
 
 ## Salary template preview recovery
 

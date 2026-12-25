@@ -1,6 +1,7 @@
 import type {
   PayrollBatch,
   PayrollMonth,
+  PayrollBatchRow,
   PayrollBatchAction,
   PayrollApprovalSettings,
 } from 'src/redux/runPayroll/payroll-approval-api';
@@ -15,16 +16,18 @@ export const actionLabels: Record<PayrollBatchAction, string> = {
 
 export type Selection = {
   employeeIds: string[];
+  staffNames?: Record<string, string>;
   previewRunId: string;
   netPay: number;
 };
 
 export type ApprovalContext = {
   period: PayrollMonth;
-  settings: PayrollApprovalSettings;
+  settings?: PayrollApprovalSettings;
 };
 
 export type Handoff = ApprovalContext & {
+  settings: PayrollApprovalSettings;
   selection: Selection;
   selfFinalize: boolean;
 };
@@ -32,6 +35,10 @@ export type Handoff = ApprovalContext & {
 export type Decision = ApprovalContext & {
   action: PayrollBatchAction;
   batch: PayrollBatch;
+  staff: Pick<
+    PayrollBatchRow,
+    'employeeId' | 'employeeName' | 'employeeIdentifier' | 'reviewSectionName' | 'reviewSectionId'
+  >[];
 };
 
 export type SubmitAccess = {
@@ -40,11 +47,12 @@ export type SubmitAccess = {
 };
 
 export function canHandoff(
-  settings: PayrollApprovalSettings,
+  settings: PayrollApprovalSettings | undefined,
   access: SubmitAccess,
   selfFinalize: boolean
 ) {
-  if (!access.canSubmit) return false;
+  if (!settings || !access.canSubmit || settings.paused) return false;
+  if (settings.mode === 'Combined') return !selfFinalize && Boolean(settings.approverId);
   if (settings.mode === 'SectionReview') return !selfFinalize;
   if (settings.mode !== 'Active') return false;
   return selfFinalize
@@ -56,8 +64,9 @@ function contextChanged(snapshot: ApprovalContext, current: ApprovalContext) {
   return (
     snapshot.period.month !== current.period.month ||
     snapshot.period.academicYearId !== current.period.academicYearId ||
-    snapshot.settings.mode !== current.settings.mode ||
-    snapshot.settings.version !== current.settings.version
+    snapshot.settings?.mode !== current.settings?.mode ||
+    snapshot.settings?.paused !== current.settings?.paused ||
+    snapshot.settings?.version !== current.settings?.version
   );
 }
 
@@ -66,7 +75,7 @@ export function handoffWarning(
   current: ApprovalContext & SubmitAccess,
   selection: Selection | null
 ) {
-  if (contextChanged(send, current) || send.settings.approverId !== current.settings.approverId) {
+  if (contextChanged(send, current) || send.settings.approverId !== current.settings?.approverId) {
     return 'Approval settings changed. Close this confirmation and start the handoff again.';
   }
   if (!canHandoff(current.settings, current, send.selfFinalize)) {
@@ -92,8 +101,28 @@ export function matchesBatch(batch: PayrollBatch, other?: PayrollBatch) {
     batch.state === other.state &&
     batch.isStale === other.isStale &&
     batch.staffCount === other.staffCount &&
+    batch.salaryVisible === other.salaryVisible &&
+    batch.cycleId === other.cycleId &&
+    batch.stageId === other.stageId &&
     batch.netPay === other.netPay
   );
+}
+
+export function canDecide(
+  batch: PayrollBatch,
+  action: PayrollBatchAction,
+  settings?: PayrollApprovalSettings
+) {
+  if (!batch.allowedActions.includes(action)) return false;
+  if (!settings && (!batch.stageId || !['return', 'review', 'return-stale'].includes(action)))
+    return false;
+  if (action === 'finalize' && (batch.stageId || !settings || !batch.salaryVisible)) return false;
+  if (
+    (settings?.paused || settings?.mode === 'Paused') &&
+    (action === 'review' || action === 'finalize')
+  )
+    return false;
+  return batch.state === 'Pending' || (batch.state === 'Waiting' && action === 'withdraw');
 }
 
 export function decisionWarning(
@@ -112,9 +141,10 @@ export function decisionWarning(
     return 'Batch changed or is unavailable. Close this confirmation and review the latest batch.';
   }
   if (
-    batch.state !== 'Pending' ||
-    !detail?.allowedActions.includes(action) ||
-    !summary?.allowedActions.includes(action)
+    !detail ||
+    !summary ||
+    !canDecide(detail, action, context.settings) ||
+    !canDecide(summary, action, context.settings)
   ) {
     return 'This action is no longer available. Close this confirmation and review the batch.';
   }
