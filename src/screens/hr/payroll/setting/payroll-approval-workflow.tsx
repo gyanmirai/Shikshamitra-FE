@@ -24,7 +24,7 @@ import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
-import { Alert, Stack, Paper, Button, Skeleton, TextField, Typography } from '@mui/material';
+import { Box, Alert, Stack, Paper, Button, Skeleton, TextField, Typography } from '@mui/material';
 import {
   usePayrollSectionOptionsQuery,
   usePayrollApprovalSettingsQuery,
@@ -84,10 +84,12 @@ function workflow(draft: Draft): PayrollWorkflow {
 function WorkflowForm({
   settings,
   reload,
+  refreshing,
   settingsUnavailable,
 }: {
   settings: PayrollApprovalSettings;
   reload: () => Promise<unknown>;
+  refreshing: boolean;
   settingsUnavailable: boolean;
 }) {
   const router = useRouter();
@@ -95,6 +97,7 @@ function WorkflowForm({
   const [changeMode, modeState] = useChangePayrollApprovalModeMutation();
   const [lastSaved, setLastSaved] = useState<PayrollApprovalSettings>();
   const [draft, setDraft] = useState<Draft>();
+  const [rejectedVersion, setRejectedVersion] = useState<number>();
   const saved = lastSaved && lastSaved.version > settings.version ? lastSaved : settings;
   const paused = saved.mode === 'Paused' || Boolean(saved.paused);
   const initial = toDraft(saved);
@@ -103,7 +106,8 @@ function WorkflowForm({
   const changed = JSON.stringify(choice) !== JSON.stringify(workflow(initial));
   const reason = current.reason.trim();
   const dirty = changed || Boolean(reason);
-  const conflict = Boolean(draft && draft.version !== saved.version);
+  const needsRefresh = rejectedVersion === saved.version;
+  const conflict = needsRefresh || Boolean(draft && draft.version !== saved.version);
   const busy = configureState.isLoading || modeState.isLoading;
   const disabled = busy || conflict || settingsUnavailable;
   const section = needsSections(choice.mode);
@@ -142,6 +146,7 @@ function WorkflowForm({
     } catch (error) {
       const code = parseApiProblemDetail(error).errorCode;
       if (code === 'PAYROLL_SETTINGS_VERSION_CONFLICT') {
+        setRejectedVersion(current.version);
         await reload();
         return;
       }
@@ -161,7 +166,14 @@ function WorkflowForm({
         event.preventDefault();
         await save(false);
       }}
-      sx={{ minHeight: 0, display: 'flex', flexDirection: 'column', borderRadius: 2 }}
+      sx={{
+        width: '100%',
+        minHeight: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        borderRadius: 2,
+        containerType: 'inline-size',
+      }}
     >
       <FormBusyRegion busy={busy} showOverlay={false} fillContent>
         <Stack
@@ -182,22 +194,38 @@ function WorkflowForm({
             selfFinalize={choice.allowSelfFinalization}
             onChange={(mode) => update({ mode })}
           />
-          {section && (
-            <PayrollSectionReviewSettings
-              options={options.currentData}
-              routes={choice.sectionRoutes}
-              retry={options.isError ? () => options.refetch() : undefined}
-              disabled={disabled}
-              onChange={(sectionRoutes) => update({ sectionRoutes })}
-            />
-          )}
-          {principal && (
-            <PayrollFinalApprovers
-              value={current}
-              disabled={disabled}
-              combined={choice.mode === 'Combined'}
-              onChange={update}
-            />
+          {(principal || section) && (
+            <Box
+              sx={{
+                display: 'grid',
+                gap: 2,
+                gridTemplateColumns: 'minmax(0, 1fr)',
+                '@container (min-width: 1160px)': {
+                  gridTemplateColumns:
+                    choice.mode === 'Combined' ? 'minmax(0, 3fr) minmax(0, 2fr)' : 'minmax(0, 1fr)',
+                },
+              }}
+            >
+              {section && (
+                <PayrollSectionReviewSettings
+                  options={options.currentData}
+                  routes={choice.sectionRoutes}
+                  finalApproverId={choice.approverId}
+                  hasAlternate={Boolean(choice.alternateApproverId)}
+                  retry={options.isError ? () => options.refetch() : undefined}
+                  disabled={disabled}
+                  onChange={(sectionRoutes) => update({ sectionRoutes })}
+                />
+              )}
+              {principal && (
+                <PayrollFinalApprovers
+                  value={current}
+                  disabled={disabled}
+                  combined={choice.mode === 'Combined'}
+                  onChange={update}
+                />
+              )}
+            </Box>
           )}
           {changed && initial.mode !== 'Legacy' && (
             <Typography variant="body2" color="text.secondary">
@@ -220,7 +248,19 @@ function WorkflowForm({
           )}
         </Stack>
       </FormBusyRegion>
-      {conflict && (
+      {needsRefresh && !settingsUnavailable && (
+        <Alert
+          severity="warning"
+          action={
+            <Button loading={refreshing} onClick={reload}>
+              Reload settings
+            </Button>
+          }
+        >
+          Approval settings changed. Reload the latest settings before continuing.
+        </Alert>
+      )}
+      {conflict && !needsRefresh && (
         <Alert
           severity="warning"
           action={<Button onClick={() => setDraft(undefined)}>Discard draft</Button>}
@@ -254,7 +294,7 @@ function WorkflowForm({
           size="small"
           color="inherit"
           variant="outlined"
-          disabled={!dirty || busy}
+          disabled={!dirty || busy || needsRefresh}
           startIcon={<Iconify icon={GlobalIcons.cancel} />}
           onClick={() => navigation.requestNavigation(() => setDraft(undefined))}
         >
@@ -290,7 +330,10 @@ export default function PayrollApprovalWorkflow() {
     refetchOnMountOrArgChange: true,
   });
   return (
-    <Stack spacing={2} sx={{ minWidth: 0, minHeight: 0, pb: 2, overflowY: 'auto' }}>
+    <Stack
+      spacing={{ xs: 1.5, md: 0 }}
+      sx={{ width: '100%', minWidth: 0, minHeight: 0, pb: 1, overflowY: 'auto' }}
+    >
       <CustomBreadcrumbs
         heading="Approval Workflow"
         description="Manage how payroll is reviewed before it is finalized."
@@ -337,6 +380,7 @@ export default function PayrollApprovalWorkflow() {
             key={`${auth.user?.profile?.tenantid}:${auth.user?.profile?.sub}`}
             settings={query.currentData}
             reload={() => query.refetch()}
+            refreshing={query.isFetching}
             settingsUnavailable={query.isError}
           />
         </>

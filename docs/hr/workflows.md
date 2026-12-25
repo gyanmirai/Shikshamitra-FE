@@ -588,6 +588,8 @@ While blocked employees remain pending, the register header shows Partially fina
 If evidence changed, the full pending batch returns to HR for fresh review.
 A school-wide workflow manager can select Direct Finalization, Section Review, Principal Approval or Section Review + Principal Approval in Payroll Settings → Approval Workflow.
 Check the workflow preview, eligible reviewers and final approver as applicable, enter a reason and choose Save workflow.
+Combined reviewer counts exclude the selected final approver.
+After a version conflict the editor waits for current settings before allowing a new save.
 The optional alternate approver can handle submissions the final approver cannot approve.
 Only Principal Approval offers the self-finalization option for other staff.
 Resolve pending batches before switching workflows.
@@ -620,6 +622,9 @@ Open a section and choose Mark section reviewed or Return to HR.
 For a return with several staff, select the affected staff and enter a reason.
 The principal can use Add section to return to select a section together and then adjust individual selections.
 Use the consolidated batch to identify outstanding corrections and resubmit the corrected rows through Send for section review.
+Resubmit returned staff from one batch at a time and send new staff separately.
+If the payroll evidence has changed, the stale batch returns in full for a fresh review.
+When a former section reviewer takes over as final approver, the affected staff require another independent section review.
 Once all required reviews are complete the batch moves automatically to the principal.
 Only the assigned final approver can use Approve and finalize to issue the batch’s payslips.
 The HR lock and section override controls are unavailable in this workflow.

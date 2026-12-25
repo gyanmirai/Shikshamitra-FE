@@ -114,6 +114,7 @@ export function canDecide(
   settings?: PayrollApprovalSettings
 ) {
   if (!batch.allowedActions.includes(action)) return false;
+  if (batch.isStale && (action === 'review' || action === 'finalize')) return false;
   if (!settings && (!batch.stageId || !['return', 'review', 'return-stale'].includes(action)))
     return false;
   if (action === 'finalize' && (batch.stageId || !settings || !batch.salaryVisible)) return false;

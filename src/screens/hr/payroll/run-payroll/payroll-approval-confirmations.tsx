@@ -25,8 +25,12 @@ export type Feedback = {
   workflowIssue?: boolean;
 };
 
+const correctionWarning =
+  'Send corrections for one batch at a time. Select only returned staff from that batch and send new staff separately.';
+
 function approvalError(error: unknown): Feedback {
   const code = parseApiProblemDetail(error).errorCode;
+  if (code === 'PAYROLL_RESUBMISSION_INVALID') return { kind: 'error', text: correctionWarning };
   return {
     kind: 'error',
     text:
@@ -92,11 +96,22 @@ export function HandoffDialog({
   const submitting = submitState.isLoading || sectionSubmitState.isLoading;
   const combined = send.settings.mode === 'Combined';
   const sectionMode = send.settings.mode === 'SectionReview' || combined;
+  const selected = new Set(send.selection.employeeIds);
+  const corrections = combined
+    ? batches.filter(
+        (batch) =>
+          batch.state === 'Waiting' && batch.returnedEmployeeIds?.some((id) => selected.has(id))
+      )
+    : [];
+  const returned = new Set(corrections[0]?.returnedEmployeeIds);
+  const mixed =
+    corrections.length > 1 ||
+    (corrections.length === 1 && send.selection.employeeIds.some((id) => !returned.has(id)));
   const [assignments, setAssignments] = useState<Record<string, string>>({});
   const routes = usePayrollReviewRoutesQuery(
     { ...send.period, employeeIds: send.selection.employeeIds },
     {
-      skip: !combined,
+      skip: !combined || mixed,
       refetchOnMountOrArgChange: true,
     }
   );
@@ -116,7 +131,10 @@ export function HandoffDialog({
     previousSubmissionId &&
     (refreshing || !previous.some((batch) => batch.id === previousSubmissionId));
   const blocked =
-    warning || (previousUnavailable && 'Check the previous batch or select New batch.');
+    warning ||
+    (combined && refreshing && 'Checking current approval batches.') ||
+    (mixed && correctionWarning) ||
+    (previousUnavailable && 'Check the previous batch or select New batch.');
   const run = useApprovalCommand(setFeedback);
   const sendSelected = () => {
     if (blocked || submitting || incomplete) return;
@@ -185,6 +203,12 @@ export function HandoffDialog({
                   ? 'You will confirm the batch in Approval batches.'
                   : 'The school’s designated principal or admin will receive this batch.'}
           </Typography>
+          {corrections.length === 1 && !mixed && (
+            <Alert severity="info">
+              Resubmitting {selected.size} of {returned.size} returned staff. The original batch
+              stays together. Pending reviews and any changed staff will be checked again.
+            </Alert>
+          )}
           {combined && routes.isFetching && (
             <Typography role="status">Checking staff sections…</Typography>
           )}
@@ -265,7 +289,11 @@ export function DecisionDialog({
   const [reason, setReason] = useState('');
   const [returned, setReturned] = useState<string[]>([]);
   const combined = Boolean(confirmation.batch.cycleId);
-  const targeted = confirmation.action === 'return' && combined && confirmation.staff.length > 1;
+  const targeted =
+    confirmation.action === 'return' &&
+    !confirmation.batch.isStale &&
+    combined &&
+    confirmation.staff.length > 1;
   const sections = new Map<string, string>();
   if (targeted && !confirmation.batch.stageId) {
     confirmation.staff.forEach(({ reviewSectionId, reviewSectionName }) => {
@@ -293,7 +321,7 @@ export function DecisionDialog({
       }).unwrap();
       onClose();
       setFeedback(
-        result.reasonCode === 'EvidenceChanged'
+        result.isStale || result.reasonCode === 'EvidenceChanged'
           ? {
               kind: 'warning',
               text: 'Payroll figures changed. The entire batch was returned to HR for fresh review.',
@@ -318,18 +346,20 @@ export function DecisionDialog({
       disableBackdropClick={resolveState.isLoading}
       disableEscapeKeyDown={resolveState.isLoading}
       icon="warning"
-      title={
-        confirmation.action === 'finalize' && confirmation.batch.isStale
-          ? 'Return Changed Batch'
-          : actionLabels[confirmation.action]
-      }
+      title={actionLabels[confirmation.action]}
       content={
         <Stack spacing={2}>
           <Typography>
             {confirmation.batch.staffCount} staff
             {showPay && ` · ${formatPayrollCurrency(confirmation.batch.netPay)} net pay`}
           </Typography>
-          {confirmation.action === 'finalize' && !confirmation.batch.isStale && (
+          {confirmation.batch.isStale && confirmation.action !== 'withdraw' && (
+            <Alert severity="warning">
+              Payroll evidence changed. All {confirmation.batch.staffCount} staff in this batch will
+              go back to HR for fresh review.
+            </Alert>
+          )}
+          {confirmation.action === 'finalize' && (
             <Typography>
               Finalization issues payslips for everyone in this batch together.
             </Typography>
@@ -400,9 +430,7 @@ export function DecisionDialog({
           startIcon={<Iconify icon="mdi:check" />}
         >
           {confirmation.action === 'finalize'
-            ? confirmation.batch.isStale
-              ? 'Return changed batch'
-              : 'Confirm finalization'
+            ? 'Confirm finalization'
             : actionLabels[confirmation.action]}
         </Button>
       }
