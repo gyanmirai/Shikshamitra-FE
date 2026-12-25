@@ -1,35 +1,15 @@
 import type {
   PayrollSectionRoute,
-  PayrollApprovalSettings,
+  PayrollSectionOptions,
 } from 'src/redux/runPayroll/payroll-approval-api';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { Label } from 'src/components/label';
+import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
+import CustomSelect from 'src/components/custom-select';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { parseApiProblemDetail } from 'src/utils/api-problem-details';
-import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
-import { normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
-import { Alert, Stack, Button, MenuItem, Skeleton, TextField, Typography } from '@mui/material';
-import {
-  usePayrollSectionOptionsQuery,
-  usePayrollSectionReviewersQuery,
-  useConfigurePayrollSectionsMutation,
-} from 'src/redux/runPayroll/payroll-approval-api';
-
-type Draft = {
-  version: number;
-  routes: PayrollSectionRoute[];
-  reason: string;
-};
-
-type SectionReviewSettingsProps = {
-  settings: PayrollApprovalSettings;
-  reload: () => Promise<unknown>;
-  settingsUnavailable: boolean;
-};
+import { Box, Alert, Stack, Button, Skeleton, Typography } from '@mui/material';
+import { usePayrollSectionReviewersQuery } from 'src/redux/runPayroll/payroll-approval-api';
 
 function SectionReviewers({ route }: { route: PayrollSectionRoute }) {
   const query = usePayrollSectionReviewersQuery(route, {
@@ -51,316 +31,157 @@ function SectionReviewers({ route }: { route: PayrollSectionRoute }) {
     );
   }
   if (!query.currentData?.length) {
-    return <Alert severity="warning">No eligible reviewers for this section and role.</Alert>;
+    return (
+      <Alert severity="warning">
+        No eligible reviewers. Assign an eligible member to this role before submitting payroll.
+      </Alert>
+    );
   }
+  const reviewers = query.currentData;
   return (
-    <Typography variant="body2" color="text.secondary">
-      Eligible reviewers: {query.currentData.map((reviewer) => reviewer.name).join(', ')}
-    </Typography>
+    <Box component="details" sx={{ typography: 'body2', minWidth: 0, overflowWrap: 'anywhere' }}>
+      <Box component="summary" sx={{ cursor: 'pointer', color: 'primary.main' }}>
+        {reviewers.length === 1 ? '1 eligible reviewer' : `${reviewers.length} eligible reviewers`}
+      </Box>
+      <Box component="ul" sx={{ m: 0, pl: 2 }}>
+        {reviewers.map((reviewer) => (
+          <li key={reviewer.id}>{reviewer.name}</li>
+        ))}
+      </Box>
+    </Box>
   );
 }
 
 export function PayrollSectionReviewSettings({
-  settings,
-  reload,
-  settingsUnavailable,
-}: SectionReviewSettingsProps) {
-  const router = useRouter();
-  const options = usePayrollSectionOptionsQuery();
-  const [configure, { isLoading }] = useConfigurePayrollSectionsMutation();
-  const [draft, setDraft] = useState<Draft>();
-  const [lastSaved, setLastSaved] = useState<PayrollApprovalSettings>();
-  const [feedback, setFeedback] = useState<{ error: boolean; text: string }>();
-  const saved = lastSaved && lastSaved.version > settings.version ? lastSaved : settings;
-  const savedRoutes = saved.sectionRoutes ?? [];
-  const current = draft ?? { version: saved.version, routes: savedRoutes, reason: '' };
-  const conflict = Boolean(draft && draft.version !== saved.version);
-  const changed =
-    current.routes.length !== savedRoutes.length ||
-    current.routes.some(
-      (route) =>
-        !savedRoutes.some(
-          (previous) => previous.stageId === route.stageId && previous.roleId === route.roleId
-        )
-    );
-  const navigation = useUnsavedNavigation(changed || Boolean(current.reason.trim()), {
-    push: router.push,
-    blockNavigation: isLoading,
-  });
-  const stages = options.currentData?.stages ?? [];
-  const roles = options.currentData?.roles ?? [];
-  const available = !settingsUnavailable && !options.isError && Boolean(options.currentData);
-  const disabled = !available || conflict || isLoading;
-  const canEditRoutes = !disabled;
-  const canAdd = current.routes.length < stages.length && Boolean(roles.length);
-  const validRoutes =
-    current.routes.every(
-      (route) =>
-        stages.some((stage) => stage.id === route.stageId) &&
-        roles.some((role) => role.id === route.roleId)
-    ) && new Set(current.routes.map((route) => route.stageId)).size === current.routes.length;
-  const canSave = canEditRoutes && changed && validRoutes && Boolean(current.reason.trim());
-  const setCurrent = (updates: Partial<Draft>) => {
-    setFeedback(undefined);
-    setDraft({ ...current, ...updates });
-  };
-  const save = async () => {
-    if (!canSave) return;
-    try {
-      setLastSaved(
-        await configure({
-          expectedVersion: current.version,
-          reason: current.reason.trim(),
-          sectionRoutes: current.routes,
-        }).unwrap()
-      );
-      setDraft(undefined);
-      setFeedback({ error: false, text: 'Payroll workflow updated.' });
-    } catch (error) {
-      if (parseApiProblemDetail(error).errorCode === 'PAYROLL_SETTINGS_VERSION_CONFLICT') {
-        await reload().catch(() => undefined);
-      }
-      const code = parseApiProblemDetail(error).errorCode;
-      setFeedback({
-        error: true,
-        text:
-          code === 'PAYROLL_SECTION_BATCHES_PENDING'
-            ? 'Withdraw or resolve pending section review batches before changing the workflow.'
-            : code === 'PAYROLL_LEGACY_BATCHES_PENDING'
-              ? 'Resolve pending approval batches before switching to section review.'
-              : normalizeHrFailure(error).message,
-      });
-    }
-  };
-  const sectionMode = saved.mode === 'SectionReview';
-
+  options,
+  routes,
+  disabled,
+  onChange,
+  retry,
+}: {
+  options?: PayrollSectionOptions;
+  routes: PayrollSectionRoute[];
+  disabled: boolean;
+  onChange: (routes: PayrollSectionRoute[]) => void;
+  retry?: () => void;
+}) {
+  const stages = options?.stages ?? [];
+  const roles = options?.roles ?? [];
+  const available = Boolean(stages.length && roles.length);
+  const update = (index: number, changes: Partial<PayrollSectionRoute>) =>
+    onChange(routes.map((route, i) => (i === index ? { ...route, ...changes } : route)));
   return (
     <FormSectionCard
-      title="Section Review"
-      icon="mdi:clipboard-check-outline"
-      sx={{ width: '100%', maxWidth: 760 }}
+      title="Section Reviewers"
+      icon={GlobalIcons.family}
+      actionFullWidthOnMobile
+      descriptionTooltip="Choose one role per school section. Only eligible users with access to the submitted staff can review a batch. Viewing salary amounts requires separate permission."
       action={
-        <Label color={sectionMode ? 'success' : 'default'}>
-          {sectionMode ? 'Section review active' : 'Section review inactive'}
-        </Label>
+        <Button
+          size="small"
+          variant="outlined"
+          sx={{ width: { xs: '100%', md: 'auto' } }}
+          startIcon={<Iconify icon={GlobalIcons.addIcon} />}
+          disabled={disabled || !available || Boolean(retry) || routes.length >= stages.length}
+          onClick={() => onChange([...routes, { stageId: '', roleId: '' }])}
+        >
+          Add section
+        </Button>
       }
     >
-      <Stack
-        component="form"
-        spacing={2}
-        noValidate
-        onSubmit={async (event) => {
-          event.preventDefault();
-          await save();
-        }}
-      >
+      {retry ? (
+        <Alert severity="error" action={<Button onClick={retry}>Retry</Button>}>
+          Payroll sections and review roles could not be loaded.
+        </Alert>
+      ) : !options ? (
+        <Skeleton variant="rounded" height={56} aria-label="Loading payroll sections and roles" />
+      ) : !available ? (
+        <Alert severity="info">
+          Set up school sections and review roles before configuring section review.
+        </Alert>
+      ) : !routes.length ? (
         <Typography variant="body2" color="text.secondary">
-          {saved.mode === 'Legacy'
-            ? 'HR finalizes payroll. Assign a review role to each section that should review payroll before HR locks it.'
-            : 'Section reviewers check submitted payroll. HR locks payroll and records a reason when overriding an outstanding or returned review.'}
+          Add at least one section and choose who reviews its payroll.
         </Typography>
-        {(saved.mode === 'Active' || saved.mode === 'Paused') && (
-          <Alert severity="info">
-            Saving section review switches the school from the designated approver workflow after
-            pending approval batches are resolved.
-          </Alert>
-        )}
-        {options.isLoading && (
-          <Skeleton variant="rounded" height={64} aria-label="Loading payroll sections and roles" />
-        )}
-        {options.isError && (
-          <Alert severity="error" action={<Button onClick={() => options.refetch()}>Retry</Button>}>
-            Payroll sections and review roles could not be loaded.
-          </Alert>
-        )}
-        {available && (
-          <>
-            {current.routes.map((route, index) => {
-              const choices = stages.filter(
-                (stage) =>
-                  stage.id === route.stageId ||
-                  !current.routes.some((other) => other.stageId === stage.id)
-              );
-              const stageMissing = Boolean(
-                route.stageId && !choices.some((stage) => stage.id === route.stageId)
-              );
-              const roleMissing = Boolean(
-                route.roleId && !roles.some((role) => role.id === route.roleId)
-              );
-              return (
-                <Stack key={index} spacing={1}>
-                  <Stack
-                    direction={{ xs: 'column', sm: 'row' }}
-                    spacing={2}
-                    alignItems={{ sm: 'flex-start' }}
-                  >
-                    <ShakingTextField>
-                      <TextField
-                        select
-                        required
-                        fullWidth
-                        size="small"
-                        label="School section"
-                        disabled={!canEditRoutes}
-                        value={route.stageId}
-                        error={stageMissing}
-                        helperText={
-                          stageMissing ? 'Select an available school section.' : undefined
-                        }
-                        onChange={(event) =>
-                          setCurrent({
-                            routes: current.routes.map((item, row) =>
-                              row === index ? { ...item, stageId: event.target.value } : item
-                            ),
-                          })
-                        }
-                      >
-                        {stageMissing && (
-                          <MenuItem value={route.stageId} disabled>
-                            Unavailable section
-                          </MenuItem>
-                        )}
-                        {choices.map((stage) => (
-                          <MenuItem key={stage.id} value={stage.id}>
-                            {stage.name}
-                          </MenuItem>
-                        ))}
-                      </TextField>
-                    </ShakingTextField>
-                    <ShakingTextField>
-                      <TextField
-                        select
-                        required
-                        fullWidth
-                        size="small"
-                        label="Review role"
-                        disabled={!canEditRoutes}
-                        value={route.roleId}
-                        error={roleMissing}
-                        helperText={roleMissing ? 'Select an available review role.' : undefined}
-                        onChange={(event) =>
-                          setCurrent({
-                            routes: current.routes.map((item, row) =>
-                              row === index ? { ...item, roleId: event.target.value } : item
-                            ),
-                          })
-                        }
-                      >
-                        {roleMissing && (
-                          <MenuItem value={route.roleId} disabled>
-                            Unavailable role
-                          </MenuItem>
-                        )}
-                        {roles.map((role) => (
-                          <MenuItem key={role.id} value={role.id}>
-                            {role.name}
-                          </MenuItem>
-                        ))}
-                      </TextField>
-                    </ShakingTextField>
-                    <Button
-                      size="small"
-                      sx={{ minHeight: 44, flexShrink: 0 }}
-                      disabled={!canEditRoutes}
-                      aria-label={`Remove ${stages.find((stage) => stage.id === route.stageId)?.name ?? 'section'} route`}
-                      onClick={() =>
-                        setCurrent({ routes: current.routes.filter((_item, row) => row !== index) })
-                      }
-                    >
-                      Remove
-                    </Button>
-                  </Stack>
-                  {route.stageId && route.roleId && !stageMissing && !roleMissing && (
-                    <SectionReviewers route={route} />
-                  )}
-                </Stack>
-              );
-            })}
-            {(!stages.length || !roles.length) && (
-              <Alert severity="info">
-                Set up school sections and review roles to configure section review.
-              </Alert>
-            )}
-            <Button
-              size="small"
-              sx={{ alignSelf: 'flex-start', minHeight: 44 }}
-              startIcon={<Iconify icon="mdi:plus" />}
-              disabled={!canEditRoutes || !canAdd}
-              onClick={() =>
-                setCurrent({ routes: [...current.routes, { stageId: '', roleId: '' }] })
-              }
+      ) : (
+        routes.map((route, index) => {
+          const stage = stages.find((option) => option.id === route.stageId);
+          const role = roles.find((option) => option.id === route.roleId);
+          const stageMissing = Boolean(route.stageId && !stage);
+          const roleMissing = Boolean(route.roleId && !role);
+          return (
+            <Box
+              key={index}
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: {
+                  xs: 'minmax(0, 1fr)',
+                  md: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.8fr) auto',
+                },
+                gap: 1.5,
+                alignItems: 'start',
+                '& + &': { borderTop: 1, borderColor: 'divider', pt: 2 },
+              }}
             >
-              Add section
-            </Button>
-            {sectionMode && !current.routes.length && (
-              <Alert severity="warning">
-                Saving with no sections returns the school to HR finalization.
-              </Alert>
-            )}
-            {changed && (
-              <ShakingTextField>
-                <TextField
+              <ShakingTextField error={stageMissing}>
+                <CustomSelect
+                  label="School section"
+                  size="small"
                   required
                   fullWidth
-                  size="small"
-                  label="Reason for change"
-                  value={current.reason}
-                  disabled={!canEditRoutes}
-                  onChange={(event) => setCurrent({ reason: event.target.value })}
-                  slotProps={{ htmlInput: { maxLength: 500 } }}
+                  value={stage?.id ?? ''}
+                  options={stages}
+                  labelKey="name"
+                  valueKey="id"
+                  disabledValues={routes.filter((_, i) => i !== index).map((item) => item.stageId)}
+                  error={stageMissing}
+                  helperText={
+                    stageMissing ? 'Section unavailable. Choose another section.' : undefined
+                  }
+                  disabled={disabled}
+                  onChange={(id) => update(index, { stageId: String(id) })}
                 />
               </ShakingTextField>
-            )}
-            {conflict ? (
-              <Alert
-                severity="warning"
-                action={
-                  <Button
-                    onClick={() => {
-                      setDraft(undefined);
-                      setFeedback(undefined);
-                    }}
-                  >
-                    Discard draft
-                  </Button>
-                }
-              >
-                Approval settings changed while you were editing. Discard the draft to use the
-                latest settings.
-              </Alert>
-            ) : (
-              feedback && (
-                <Alert severity={feedback.error ? 'error' : 'success'}>{feedback.text}</Alert>
-              )
-            )}
-            {changed && (
-              <Stack direction="row" spacing={1} justifyContent="flex-end">
-                <Button
+              <ShakingTextField error={roleMissing}>
+                <CustomSelect
+                  label="Review role"
                   size="small"
-                  variant="outlined"
-                  disabled={isLoading}
-                  onClick={() => {
-                    setDraft(undefined);
-                    setFeedback(undefined);
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  size="small"
-                  type="submit"
-                  variant="contained"
-                  loading={isLoading}
-                  disabled={!canSave}
-                >
-                  Save section review
-                </Button>
+                  required
+                  fullWidth
+                  value={role?.id ?? ''}
+                  options={roles}
+                  labelKey="name"
+                  valueKey="id"
+                  error={roleMissing}
+                  helperText={roleMissing ? 'Role unavailable. Choose another role.' : undefined}
+                  disabled={disabled}
+                  onChange={(id) => update(index, { roleId: String(id) })}
+                />
+              </ShakingTextField>
+              <Stack sx={{ pt: { md: 1 } }}>
+                {stage && role ? (
+                  <SectionReviewers route={route} />
+                ) : (
+                  <Typography variant="body2" color="text.secondary">
+                    Select a section and role to see reviewers.
+                  </Typography>
+                )}
               </Stack>
-            )}
-          </>
-        )}
-      </Stack>
-      {navigation.confirmation}
+              <Button
+                size="small"
+                color="inherit"
+                startIcon={<Iconify icon={GlobalIcons.delete} />}
+                sx={{ justifySelf: 'start', mt: { md: 0.5 } }}
+                disabled={disabled}
+                aria-label={`Remove ${stage?.name ?? 'section'} route`}
+                onClick={() => onChange(routes.filter((_, i) => i !== index))}
+              >
+                Remove
+              </Button>
+            </Box>
+          );
+        })
+      )}
     </FormSectionCard>
   );
 }

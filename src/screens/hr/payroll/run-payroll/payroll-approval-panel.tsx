@@ -5,32 +5,27 @@ import type {
 } from 'src/redux/runPayroll/payroll-approval-api';
 
 import { useState, useEffect } from 'react';
+import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
 import { fDateTime } from 'src/utils/format-time';
 import { RouterLink } from 'src/routes/components';
+import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import { useLinkedRecord } from 'src/screens/hr/hooks/use-linked-record';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
+import { Alert, Stack, Button, Typography, DialogActions, LinearProgress } from '@mui/material';
 import {
   usePayrollSubmissionQuery,
   usePayrollSubmissionsQuery,
 } from 'src/redux/runPayroll/payroll-approval-api';
-import {
-  Alert,
-  Stack,
-  Button,
-  MenuItem,
-  TextField,
-  Typography,
-  DialogActions,
-  LinearProgress,
-} from '@mui/material';
 
 import { PayrollReviewSheetButtons } from './payroll-review-sheet-buttons';
+import { batchStatus, PayrollApprovalProgress } from './payroll-approval-progress';
 import { HandoffDialog, type Feedback, DecisionDialog } from './payroll-approval-confirmations';
 import {
+  canDecide,
   canHandoff,
   type Handoff,
   actionLabels,
@@ -45,7 +40,8 @@ function useBatchDetails(
   selectedId: string,
   open: boolean,
   visibleBatches: PayrollBatch[],
-  listRefreshing: boolean
+  listRefreshing: boolean,
+  settings?: PayrollApprovalSettings
 ) {
   const detail = usePayrollSubmissionQuery(selectedId, {
     skip: !selectedId || !open,
@@ -58,9 +54,10 @@ function useBatchDetails(
   const consistent = current && matchesBatch(current.submission, summary);
   const actionsAllowed = consistent && !refreshing;
   const actions =
-    actionsAllowed && summary?.state === 'Pending'
-      ? current.submission.allowedActions.filter((action) =>
-          summary.allowedActions.includes(action)
+    actionsAllowed && summary
+      ? current.submission.allowedActions.filter(
+          (action) =>
+            canDecide(summary, action, settings) && canDecide(current.submission, action, settings)
         )
       : [];
 
@@ -81,11 +78,14 @@ function BatchDetails({
   current: { submission, items },
   canExport,
   refreshing,
+  salaryVisible,
 }: {
   current: NonNullable<ReturnType<typeof useBatchDetails>['current']>;
   canExport: boolean;
   refreshing: boolean;
+  salaryVisible: boolean;
 }) {
+  const returned = new Set(submission.returnedEmployeeIds);
   return (
     <>
       {submission.isStale && (
@@ -100,8 +100,16 @@ function BatchDetails({
         </Typography>
       )}
       <Typography variant="subtitle2">
-        {submission.staffCount} staff · {formatPayrollCurrency(submission.netPay)} net pay
+        {submission.staffCount} staff
+        {salaryVisible && ` · ${formatPayrollCurrency(submission.netPay)} net pay`}
       </Typography>
+      {submission.state === 'Waiting' && (
+        <Alert severity={returned.size ? 'warning' : 'info'}>
+          {returned.size
+            ? `Correct and resubmit the ${returned.size} flagged staff from the register. Other reviews remain in place.`
+            : 'Payroll goes to the principal automatically after all required reviews.'}
+        </Alert>
+      )}
       {submission.resolvedByName && (
         <Typography variant="body2" color="text.secondary">
           Decision recorded by {submission.resolvedByName}
@@ -114,25 +122,48 @@ function BatchDetails({
         </Alert>
       )}
       <CustomizableTable
-        key={`${submission.id}:${submission.version}`}
+        key={`${submission.id}:${submission.version}:${salaryVisible}`}
         tableId="payroll-approval-staff"
         isFilter={false}
         tableTitle="Staff in payroll approval batch"
         noDataText="No staff in this approval batch."
-        variant="embedded"
-        isPagination={false}
-        isSearch={false}
+        variant={items.length <= 3 ? 'compact' : 'embedded'}
+        isPagination={items.length > 25}
+        isSearch={items.length > 10}
         isShowedDense={false}
         showColumns={false}
         showExport={false}
         showFullScreen={false}
         data={items.map((row) => ({
-          ...row,
           id: row.employeeId,
           staff: `${row.employeeName} (${row.employeeIdentifier})`,
+          section: row.reviewSectionName,
+          payableDays: row.payableDays,
+          presentDays: row.presentDays,
+          halfWorkingDays: row.halfWorkingDays,
+          totalWorkingDays: row.totalWorkingDays,
+          leave: leaveUnits(row.leaveUnitsByTypeJson),
+          decision: returned.has(row.employeeId) ? 'Returned' : '',
+          ...(salaryVisible && {
+            totalEarnings: row.totalEarnings,
+            totalDeduction: row.totalDeduction,
+            netPay: row.netPay,
+          }),
         }))}
         columns={[
           { id: 'staff', isFilter: false, label: 'Staff', rowHeader: true },
+          ...(items.some((row) => row.reviewSectionName)
+            ? [{ id: 'section', label: 'Section', isFilter: false }]
+            : []),
+          ...(returned.size ? [{ id: 'decision', label: 'Decision', isFilter: false }] : []),
+          ...(submission.stageId
+            ? [
+                { id: 'totalWorkingDays', label: 'Working days', isFilter: false },
+                { id: 'presentDays', label: 'Present', isFilter: false },
+                { id: 'halfWorkingDays', label: 'Half days', isFilter: false },
+                { id: 'leave', label: 'Leave units', isFilter: false },
+              ]
+            : []),
           {
             id: 'payableDays',
             isFilter: false,
@@ -140,12 +171,16 @@ function BatchDetails({
             align: 'right',
             filterType: 'number',
           },
-          moneyColumn('totalEarnings', 'Earnings'),
-          moneyColumn('totalDeduction', 'Deductions'),
-          moneyColumn('netPay', 'Net pay'),
+          ...(salaryVisible
+            ? [
+                moneyColumn('totalEarnings', 'Earnings'),
+                moneyColumn('totalDeduction', 'Deductions'),
+                moneyColumn('netPay', 'Net pay'),
+              ]
+            : []),
         ]}
       />
-      {canExport && submission.state === 'Pending' && !submission.isStale && (
+      {salaryVisible && canExport && submission.state === 'Pending' && !submission.isStale && (
         <PayrollReviewSheetButtons
           key={submission.id}
           disabled={refreshing}
@@ -154,6 +189,22 @@ function BatchDetails({
       )}
     </>
   );
+}
+
+function leaveUnits(raw?: string | null) {
+  if (!raw) return 'Unavailable';
+  try {
+    const units = JSON.parse(raw);
+    if (!units || typeof units !== 'object' || Array.isArray(units)) return 'Unavailable';
+    const values = Object.values(units);
+    if (
+      !values.every((value): value is number => typeof value === 'number' && Number.isFinite(value))
+    )
+      return 'Unavailable';
+    return values.reduce((sum, value) => sum + value, 0);
+  } catch {
+    return 'Unavailable';
+  }
 }
 
 export function PayrollApprovalPanel({
@@ -167,13 +218,13 @@ export function PayrollApprovalPanel({
   approvalSettingsHref,
 }: {
   period: PayrollMonth;
-  settings: PayrollApprovalSettings;
+  settings?: PayrollApprovalSettings;
   canSubmit: boolean;
   canSelfFinalize: boolean;
   canExport: boolean;
   approvalSettingsHref?: string;
   selection: Selection | null;
-  onSubmitted: () => void;
+  onSubmitted?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [selectedId, setSelectedId] = useState('');
@@ -184,14 +235,18 @@ export function PayrollApprovalPanel({
     refetchOnFocus: true,
     refetchOnMountOrArgChange: true,
   });
-  const sectionMode = settings.mode === 'SectionReview';
-  const manualMode = settings.mode === 'Legacy';
-  const [batchLabel, dialogTitle] = sectionMode
-    ? ['Section review batches', 'Section Review Batches']
-    : manualMode
-      ? ['Payroll batches', 'Payroll Batches']
-      : ['Approval batches', 'Payroll Approval Batches'];
-  const visibleBatches = batches.isError ? [] : (batches.currentData ?? []);
+  const combined = settings?.mode === 'Combined';
+  const sectionMode = !settings || settings.mode === 'SectionReview';
+  const manualMode = settings?.mode === 'Legacy';
+  const [batchLabel, dialogTitle] = combined
+    ? ['Approval progress', 'Payroll Approval Progress']
+    : sectionMode
+      ? ['Section review batches', 'Section Review Batches']
+      : manualMode
+        ? ['Payroll batches', 'Payroll Batches']
+        : ['Approval batches', 'Payroll Approval Batches'];
+  const available = batches.isError ? [] : (batches.currentData ?? []);
+  const visibleBatches = settings ? available : available.filter((batch) => batch.stageId);
   const [linkedId, clearLinked] = useLinkedRecord('submission');
   const linkedExists = visibleBatches.some((batch) => batch.id === linkedId);
   const linkReady = Boolean(linkedId) && batches.isSuccess && !batches.isFetching;
@@ -208,16 +263,22 @@ export function PayrollApprovalPanel({
     selectedId,
     open,
     visibleBatches,
-    batches.isFetching
+    batches.isFetching,
+    settings
   );
   const context = { period, settings, canSubmit, canSelfFinalize };
   const beginSend = (selfFinalize: boolean) => {
-    if (!selection || !canHandoff(settings, context, selfFinalize)) return;
+    if (!settings || !selection || !canHandoff(settings, context, selfFinalize)) return;
     setFeedback(undefined);
     setSend({ period, settings, selection, selfFinalize });
   };
-  const paused = settings.mode === 'Paused';
-  const needsApprover = settings.mode === 'Active' && !settings.approverId;
+  const paused = settings?.mode === 'Paused' || settings?.paused;
+  const needsApprover = (combined || settings?.mode === 'Active') && !settings?.approverId;
+  const openBatch = (id: string) => {
+    setFeedback(undefined);
+    setSelectedId(id);
+    setOpen(true);
+  };
   const workflowLink = approvalSettingsHref ? (
     <Button component={RouterLink} size="small" color="inherit" href={approvalSettingsHref}>
       Open approval settings
@@ -235,26 +296,50 @@ export function PayrollApprovalPanel({
 
   return (
     <Stack spacing={1}>
+      {!settings &&
+        !batches.isError &&
+        (batches.isFetching ? (
+          <LinearProgress aria-label="Loading section reviews" />
+        ) : visibleBatches.length ? (
+          <PayrollApprovalProgress
+            batches={visibleBatches}
+            selectedId={selectedId}
+            onOpen={openBatch}
+          />
+        ) : (
+          <Typography>No section reviews assigned to you for this month.</Typography>
+        ))}
       <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap" alignItems="center">
-        <Button
-          size="small"
-          variant={!canSubmit && pending.length ? 'contained' : 'text'}
-          onClick={() => {
-            setFeedback(undefined);
-            setSelectedId((id) =>
-              visibleBatches.some((batch) => batch.id === id)
-                ? id
-                : pending[0]?.id || visibleBatches[0]?.id || ''
-            );
-            setOpen(true);
-          }}
-        >
-          {batchLabel}
-          {pending.length ? ` (${pending.length} pending)` : ''}
-        </Button>
+        {settings && (
+          <Button
+            size="small"
+            variant={!canSubmit && pending.length ? 'contained' : 'text'}
+            onClick={() => {
+              setFeedback(undefined);
+              setSelectedId((id) =>
+                visibleBatches.some((batch) => batch.id === id)
+                  ? id
+                  : pending[0]?.id || visibleBatches[0]?.id || ''
+              );
+              setOpen(true);
+            }}
+          >
+            {batchLabel}
+            {pending.length ? ` (${pending.length} pending)` : ''}
+          </Button>
+        )}
+        {combined && visibleBatches.length > 0 && (
+          <Typography variant="caption" color="text.secondary" aria-live="polite">
+            {pending.filter((batch) => batch.stageId).length} awaiting section review ·{' '}
+            {pending.filter((batch) => !batch.stageId).length} awaiting principal approval
+            {visibleBatches.some(
+              (batch) => batch.state === 'Waiting' && batch.returnedEmployeeIds?.length
+            ) && ' · Corrections needed'}
+          </Typography>
+        )}
         {selection && canHandoff(settings, context, false) && (
           <Button variant="contained" size="small" onClick={() => beginSend(false)}>
-            {sectionMode ? 'Send for section review' : 'Send for approval'}
+            {sectionMode || combined ? 'Send for section review' : 'Send for approval'}
           </Button>
         )}
         {selection && canHandoff(settings, context, true) && (
@@ -305,32 +390,53 @@ export function PayrollApprovalPanel({
             {batches.isError && (
               <Alert severity="error">Approval batches could not be loaded.</Alert>
             )}
-            {visibleBatches.length ? (
-              <TextField
-                select
-                label="Batch"
-                value={summary?.id ?? ''}
-                onChange={(event) => setSelectedId(event.target.value)}
+            {visibleBatches.length === 1 && summary ? (
+              <Label
+                sx={{ alignSelf: 'flex-start' }}
+                color={
+                  summary.state === 'Reviewed' || summary.state === 'Finalized'
+                    ? 'success'
+                    : summary.state === 'Returned'
+                      ? 'error'
+                      : 'info'
+                }
               >
-                {visibleBatches.map((batch) => (
-                  <MenuItem key={batch.id} value={batch.id}>
-                    {batch.stageName && `${batch.stageName} · `}
-                    {batch.state === 'Pending'
-                      ? batch.stageId
-                        ? 'Awaiting section review'
-                        : 'Pending finalization'
-                      : batch.state}
-                    {' · '}
-                    {batch.staffCount} staff{' · '}
-                    {formatPayrollCurrency(batch.netPay)}
-                    {!batch.stageId && ` · ${batch.id.slice(0, 8)}`}
-                  </MenuItem>
-                ))}
-              </TextField>
+                {batchStatus(summary)}
+              </Label>
+            ) : visibleBatches.length ? (
+              <CustomSelect
+                label="Batch"
+                searchPlaceholder="Search batches"
+                options={visibleBatches.map((batch, index) => ({
+                  value: batch.id,
+                  label: [
+                    batch.stageName,
+                    batchStatus(batch),
+                    `${batch.staffCount} staff`,
+                    settings && batch.salaryVisible && formatPayrollCurrency(batch.netPay),
+                    `Batch ${visibleBatches.length - index}`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · '),
+                }))}
+                value={summary?.id ?? ''}
+                onChange={(id) => openBatch(String(id))}
+              />
             ) : (
               !batches.isFetching &&
               !batches.isError && <Typography>No payroll batches for this month.</Typography>
             )}
+            {settings &&
+              summary?.cycleId &&
+              visibleBatches.some(
+                (batch) => batch.cycleId === summary.cycleId && batch.stageId
+              ) && (
+                <PayrollApprovalProgress
+                  batches={visibleBatches.filter((batch) => batch.cycleId === summary.cycleId)}
+                  selectedId={selectedId}
+                  onOpen={openBatch}
+                />
+              )}
             {detail.isError && (
               <Alert severity="error">
                 Batch details could not be loaded.{' '}
@@ -355,7 +461,12 @@ export function PayrollApprovalPanel({
               </Alert>
             )}
             {current && consistent && (
-              <BatchDetails current={current} canExport={canExport} refreshing={refreshing} />
+              <BatchDetails
+                current={current}
+                canExport={canExport}
+                refreshing={refreshing}
+                salaryVisible={Boolean(settings && current.submission.salaryVisible)}
+              />
             )}
           </Stack>
         </DialogScrollContent>
@@ -376,12 +487,20 @@ export function PayrollApprovalPanel({
                 variant={action === 'finalize' || action === 'review' ? 'contained' : 'text'}
                 onClick={() => {
                   setFeedback(undefined);
-                  setConfirmation({ period, settings, action, batch: current.submission });
+                  setConfirmation({
+                    period,
+                    settings,
+                    action,
+                    batch: current.submission,
+                    staff: current.items,
+                  });
                 }}
               >
                 {action === 'finalize' && current.submission.isStale
                   ? 'Return changed batch'
-                  : actionLabels[action]}
+                  : action === 'finalize' && current.submission.cycleId
+                    ? 'Approve and finalize'
+                    : actionLabels[action]}
               </Button>
             ))}
         </DialogActions>
@@ -398,7 +517,7 @@ export function PayrollApprovalPanel({
           onClose={() => setSend(null)}
           onSent={(id) => {
             setSend(null);
-            onSubmitted();
+            onSubmitted?.();
             setSelectedId(id);
             setOpen(true);
           }}

@@ -11,10 +11,10 @@ import { usePayrollPeriod } from './use-payroll-period';
 import { toPayrollRow } from './payroll-register-mapping';
 import { getPayrollChecks } from './payroll-checks-drawer';
 import { usePayrollCommands } from './use-payroll-commands';
-import { usePayrollSelection } from './use-payroll-selection';
 import { isPayrollReviewBlocked } from './payroll-register-row';
 import { usePayrollPreviewRun } from './use-payroll-preview-run';
 import { getRegisterGuidance } from './payroll-register-guidance';
+import { usePayrollSelection, isReadyForSubmission } from './use-payroll-selection';
 
 import type { PayrollRow } from './payroll-register-row';
 
@@ -69,9 +69,13 @@ export function usePayrollWorkbench() {
     refetchOnMountOrArgChange: true,
   });
   const approvalSettings = approval.isError ? undefined : approval.currentData;
-  const usesApproval = approvalSettings?.mode === 'Active' || approvalSettings?.mode === 'Paused';
+  const usesApproval =
+    approvalSettings?.mode === 'Active' ||
+    approvalSettings?.mode === 'Paused' ||
+    approvalSettings?.mode === 'Combined';
   const sectionReview = approvalSettings?.mode === 'SectionReview';
-  const directLockAvailable = approvalSettings?.mode === 'Legacy' || sectionReview;
+  const directLockAvailable =
+    !approvalSettings?.paused && (approvalSettings?.mode === 'Legacy' || sectionReview);
   const openingTableRows = useMemo(
     () =>
       preview.openingRows?.map((row) => ({
@@ -154,10 +158,20 @@ export function usePayrollWorkbench() {
     selectedIds,
     selectedPendingIds,
     otherPendingCount,
+    otherReviewed,
     setSelectedEmployeeIds,
     clearSelection,
     finishReview,
-  } = usePayrollSelection(preview, previewContextKey, canReviewPayroll, tableData, selectableRows);
+  } = usePayrollSelection(
+    preview,
+    previewContextKey,
+    canReviewPayroll,
+    tableData,
+    selectableRows,
+    approvalSettings?.mode === 'Combined' && canSubmitPayroll && !approvalSettings.paused
+      ? approvalSettings.version
+      : undefined
+  );
   const selectedReviewedIds = useMemo(
     () => selectedRows.filter((row) => row.status === 'REVIEWED').map((row) => row.id),
     [selectedRows]
@@ -171,7 +185,9 @@ export function usePayrollWorkbench() {
     (row) => row.status === 'REVIEWED' && !row.hasPendingSectionReview
   );
   const unmarkBlocked = reviewRemovalRows.some((row) => row.payrollAdjustments.length > 0);
-  const sendableRows = lockableRows.filter((row) => !row.hasPendingSectionReview);
+  const sendableRows = schoolDetailsReady
+    ? [...otherReviewed, ...selectedRows.filter(isReadyForSubmission)]
+    : [];
   const activeRowIsCurrent = Boolean(
     activeRow && tableData.includes(activeRow) && preview.isCurrent
   );
@@ -287,25 +303,29 @@ export function usePayrollWorkbench() {
       ? 'Preparing payroll preview'
       : 'Loading payroll rows';
   const registerGuidance =
-    otherPendingCount && preview.isCurrent
-      ? 'Pending selections carry across pages for review. Lock, approval and unmark apply only to this page.'
-      : getRegisterGuidance({
-          preview,
-          registerBusy,
-          isDataForSelectedMonth,
-          selectableRows,
-          tableData,
-          approvalMode: approvalSettings?.mode,
-          canSubmitPayroll,
-          sendableRows,
-          payrollActionBusy,
-          canReviewPayroll,
-          canLockPayroll,
-          selectedRows,
-          lockableIds,
-          selectedPendingIds,
-          selectedReviewedIds,
-        });
+    otherReviewed.length && preview.isCurrent
+      ? `${sendableRows.length} reviewed staff selected across pages. Section review includes all selected reviewed staff. Unmark applies only to this page.`
+      : otherPendingCount && preview.isCurrent
+        ? approvalSettings?.mode === 'Combined'
+          ? 'Selections carry across pages. Mark pending staff reviewed before submitting. Unmark applies only to this page.'
+          : 'Pending selections carry across pages for review. Lock, approval and unmark apply only to this page.'
+        : getRegisterGuidance({
+            preview,
+            registerBusy,
+            isDataForSelectedMonth,
+            selectableRows,
+            tableData,
+            approvalMode: approvalSettings?.paused ? 'Paused' : approvalSettings?.mode,
+            canSubmitPayroll,
+            sendableRows,
+            payrollActionBusy,
+            canReviewPayroll,
+            canLockPayroll,
+            selectedRows,
+            lockableIds,
+            selectedPendingIds,
+            selectedReviewedIds,
+          });
 
   const reloadReviewRows = async () => {
     const requestedContext = previewContext.current;
@@ -332,6 +352,7 @@ export function usePayrollWorkbench() {
     canAdjustPayroll: canAdjustPayroll && !activeRow?.isOwnPayroll,
     canViewPayrollAudit,
     otherPendingCount,
+    otherReviewedCount: otherReviewed.length,
     clearSelection,
     activeRow,
     setActiveRow,

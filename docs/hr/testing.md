@@ -133,6 +133,9 @@ Confirm authenticated flows separately.
 ## Payroll and documents
 
 Run the [payroll workflow](workflows.md#run-payroll-preview-feedback) with the synthetic fixture in `e2e/hr/payroll-overview.config.ts`.
+The combined batch scenario uses HR, a reviewer with no salary access and a principal at desktop, phone and tablet widths.
+Check that the reviewer requests only submissions, HR cannot lock directly and the principal can finalize after review.
+The approval panel component tests cover ambiguous section routing, targeted returns, waiting batches and salary redaction.
 Use a disposable school with synthetic staff for any persisted test.
 Check the [calculation matrix](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/testing.md#final-calculation-audit-matrix) before changing salary behavior.
 

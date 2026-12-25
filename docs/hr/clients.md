@@ -231,7 +231,13 @@ Review, export, and locking continue to use the full register and their existing
 The register cache key uses the actual request criteria, not the discovered preview ID. When a current preview completes and the loaded page belongs to a different generation, the screen refreshes that page once before allowing generation-bound actions.
 Only the requested generation can establish stale rows or complete the operator's calculation feedback.
 `src/redux/runPayroll/payroll-approval-api.ts` reads workflow settings and submissions, reads section, role and eligible reviewer options, sends versioned commands and invalidates the payroll register after a successful mutation.
+Save workflow sends one versioned `PUT /payroll/run/approval-settings/workflow` for the chosen mode, section routes, approvers and reason.
 Section review handoff reuses the selected generation and staff IDs.
+The combined workflow checks `POST /payroll/run/section-options` for staff with multiple routes and sends their chosen section IDs in `sectionAssignments` to `POST /payroll/run/section-reviews`.
+The combined progress table links each section submission to its principal submission by `cycleId`.
+Returning part of a combined batch includes the chosen employee IDs in the decision and retry identity.
+Review-only access mounts the submissions inbox without loading the register, settings or preview clients.
+Salary totals, amount columns and review sheet actions require the server's `salaryVisible` flag and register access.
 The same client reads scoped batch details and uses the server’s allowed actions.
 The existing lock client accepts a section review override reason when an authorized payroll issuer provides it.
 Pending review sheets reuse the HR table export client with an exact selection or submission version.

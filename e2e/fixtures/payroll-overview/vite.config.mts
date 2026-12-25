@@ -10,6 +10,7 @@ const defaultSettings = () => ({
   mode: 'Legacy',
   version: 0,
   approverId: null,
+  alternateApproverId: null,
   allowSelfFinalization: false,
   sectionRoutes: [] as { stageId: string; roleId: string }[],
 });
@@ -23,11 +24,18 @@ let locked = false;
 const section = { id: 'stage-primary', name: 'Primary' };
 const reviewerRole = { id: 'role-primary', name: 'Primary principal' };
 const reviewer = { id: 'section-reviewer', name: 'Test Section Principal' };
-const staffEvidence = {
+const attendanceEvidence = {
   employeeId: 'fixture-staff-1',
   employeeName: 'Asha Rao',
   employeeIdentifier: 'PAY-001',
   payableDays: 22,
+  presentDays: 19,
+  totalWorkingDays: 22,
+  halfWorkingDays: 0,
+  leaveUnitsByTypeJson: '{"leave":3}',
+};
+const staffEvidence = {
+  ...attendanceEvidence,
   totalEarnings: 42000,
   totalDeduction: 3600,
   netPay: 38400,
@@ -40,11 +48,26 @@ const sectionBatchDto = (actor: string) => sectionBatch && ({
   reviewerRoleId: reviewerRole.id,
   reviewerRoleName: reviewerRole.name,
   staffCount: 1,
-  netPay: staffEvidence.netPay,
+  cycleId: approvalSettings.mode === 'Combined' ? 'cycle' : null,
+  netPay: actor === 'review-only' ? 0 : staffEvidence.netPay,
+  salaryVisible: actor !== 'review-only',
   isStale: false,
   resolvedByName: sectionBatch.state === 'Pending' ? null : reviewer.name,
-  allowedActions: actor === reviewer.id && sectionBatch.state === 'Pending' ? ['review', 'return'] : [],
+  allowedActions: [reviewer.id, 'review-only'].includes(actor) && sectionBatch.state === 'Pending' ? ['review', 'return'] : [],
 });
+const parentBatch = (actor: string) => ({
+  id: 'cycle', cycleId: 'cycle', staffCount: 1, salaryVisible: true, netPay: staffEvidence.netPay,
+  version: sectionBatch?.version ?? 1, isStale: false,
+  state: locked ? 'Finalized' : sectionBatch?.state === 'Reviewed' ? 'Pending' : 'Waiting',
+  returnedEmployeeIds: sectionBatch?.state === 'Returned' ? [staffEvidence.employeeId] : [],
+  resolutionReason: sectionBatch?.resolutionReason,
+  allowedActions: actor === 'principal' && sectionBatch?.state === 'Reviewed' && !locked ? ['finalize', 'return'] : [],
+});
+const approvalBatches = (actor: string) => {
+  if (!sectionBatch) return [];
+  if (approvalSettings.mode !== 'Combined' || actor === 'review-only') return [sectionBatchDto(actor)];
+  return actor === 'principal' ? [parentBatch(actor)] : [parentBatch(actor), sectionBatchDto(actor)];
+};
 const months = new Map([['run-1', '2026-09']]);
 const status = (id = 'run-1') => ({
   id,
@@ -102,27 +125,42 @@ export default defineConfig({
           const input = body ? JSON.parse(body) : {};
           const actor = req.headers.cookie?.match(/(?:^|; )payrollFixtureActor=([^;]+)/)?.[1] ?? '';
           const json = (value: unknown) => res.end(JSON.stringify(value));
-          if (path === '/api/payroll/run/approval-settings') return json(approvalSettings);
+          if (path === '/api/payroll/run/approval-settings')
+            return json({ ...approvalSettings, canManage: actor === 'manager' });
           if (path === '/api/payroll/run/approval-settings/section-options')
             return json({ stages: [section], roles: [reviewerRole] });
           if (path === '/api/payroll/run/approval-settings/section-reviewers') return json([reviewer]);
-          if (path === '/api/payroll/run/approval-settings/sections' && req.method === 'PUT') {
+          if (path === '/api/payroll/run/approval-settings/workflow' && req.method === 'PUT') {
             approvalSettings = {
               ...approvalSettings,
-              mode: input.sectionRoutes.length ? 'SectionReview' : 'Legacy',
+              mode: input.mode,
+              approverId: input.approverId,
+              alternateApproverId: input.alternateApproverId,
+              allowSelfFinalization: input.allowSelfFinalization,
               version: approvalSettings.version + 1,
               sectionRoutes: input.sectionRoutes,
             };
-            return json(approvalSettings);
+            return json({ ...approvalSettings, canManage: actor === 'manager' });
           }
+          if (path === '/api/payroll/run/section-options') return json([]);
           if (path === '/api/payroll/run/section-reviews' && req.method === 'POST') {
             sectionBatch = { state: 'Pending', version: 1 };
-            return json([sectionBatchDto(actor)]);
+            return json(approvalBatches(actor));
           }
-          if (path === '/api/payroll/run/submissions') return json(sectionBatch ? [sectionBatchDto(actor)] : []);
+          if (path === '/api/payroll/run/submissions') return json(approvalBatches(actor));
+          if (path === '/api/payroll/run/submissions/cycle' && actor !== 'review-only')
+            return json({ submission: parentBatch(actor), items: [staffEvidence] });
+          if (path === '/api/payroll/run/submissions/cycle/finalize' && actor === 'principal' && sectionBatch?.state === 'Reviewed') {
+            locked = true;
+            return json(parentBatch(actor));
+          }
+          if (path === '/api/payroll/run/submissions/cycle/return' && actor === 'principal' && sectionBatch?.state === 'Reviewed') {
+            sectionBatch = { state: 'Returned', version: sectionBatch.version + 1, resolutionReason: input.reason };
+            return json(parentBatch(actor));
+          }
           if (path === '/api/payroll/run/submissions/section-batch-1')
-            return json({ submission: sectionBatchDto(actor), items: [staffEvidence] });
-          if (sectionBatch && actor === reviewer.id && req.method === 'POST') {
+            return json({ submission: sectionBatchDto(actor), items: [actor === 'review-only' ? attendanceEvidence : staffEvidence] });
+          if (sectionBatch && [reviewer.id, 'review-only'].includes(actor) && req.method === 'POST') {
             if (path === '/api/payroll/run/submissions/section-batch-1/review') {
               sectionBatch = { state: 'Reviewed', version: sectionBatch.version + 1 };
               return json(sectionBatchDto(actor));
@@ -179,6 +217,7 @@ export default defineConfig({
                     previousMonthNetPay: 37800, netPayDelta: 600, netPayDeltaPercent: 1.59,
                     reviewStatus: locked ? 'LOCKED' : 'REVIEWED', isLocked: locked, issueCodes: [],
                     hasPendingSectionReview: !locked && sectionBatch?.state === 'Pending',
+                    isSubmitted: !locked && approvalSettings.mode === 'Combined' && sectionBatch?.state === 'Reviewed',
                   },
                   {
                     employeeId: 'fixture-staff-2', employeeName: 'Vikram Shah',
