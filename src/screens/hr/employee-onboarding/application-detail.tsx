@@ -1,19 +1,16 @@
-import type { RootState } from 'src/redux/store';
 import type { EmployeeApplication } from 'src/redux/hr/employeeOnboardingApi';
 
-import { useSelector } from 'react-redux';
 import { varAlpha } from 'src/theme/styles';
 import { useState, useEffect } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
-import { hrPermissions } from 'src/constants/hr-menus';
 import { shikshaMitraToast } from 'src/components/toast';
-import { hasGrantedPermission } from 'src/utils/permissions';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import {
   Box,
   Card,
   Grid,
+  Alert,
   Paper,
   Stack,
   Button,
@@ -55,6 +52,11 @@ const downloadBlob = (blob: Blob, filename: string) => {
 
 export function EmployeeOnboardingDetailView({
   application,
+  onRetry,
+  mayEdit,
+  mayManageLinks,
+  mayDelete,
+  mayFinalize,
   onBack,
   onFinalize,
   onCopyInviteLink,
@@ -64,6 +66,11 @@ export function EmployeeOnboardingDetailView({
   deleteLoading,
 }: {
   application?: EmployeeApplication;
+  onRetry?: () => void;
+  mayEdit: boolean;
+  mayManageLinks: boolean;
+  mayDelete: boolean;
+  mayFinalize: boolean;
   onBack: () => void;
   onFinalize: (application: EmployeeApplication) => void;
   onCopyInviteLink: (application: EmployeeApplication) => Promise<void>;
@@ -79,14 +86,6 @@ export function EmployeeOnboardingDetailView({
   const [updateStatus, { isLoading: statusLoading }] = useUpdateEmployeeApplicationStatusMutation();
   const [downloadResume] = useLazyGetEmployeeApplicationResumeQuery();
   const [downloadPhoto] = useLazyGetEmployeeApplicationPhotoQuery();
-  const permissions = useSelector((state: RootState) => state.auth.permissions);
-  const mayManageLinks =
-    hasGrantedPermission(permissions, `${hrPermissions.employee.onboarding}.View`) &&
-    hasGrantedPermission(permissions, `${hrPermissions.employee.onboarding}.Edit`);
-  const mayFinalize = hasGrantedPermission(
-    permissions,
-    `${hrPermissions.employee.onboarding}.Finalize`
-  );
   useEffect(() => {
     if (application) {
       setStatus(normalizeEmployeeApplicationStatus(application.status));
@@ -107,17 +106,30 @@ export function EmployeeOnboardingDetailView({
           isBack
           onBack={onBack}
         />
-        <Card sx={{ p: 2 }}>
-          <Typography variant="body2" color="text.secondary">
-            Loading application details...
-          </Typography>
-        </Card>
+        {onRetry ? (
+          <Alert
+            severity="error"
+            action={
+              <Button size="small" onClick={onRetry}>
+                Retry
+              </Button>
+            }
+          >
+            Unable to load this application. Retry or return to Staff Onboarding.
+          </Alert>
+        ) : (
+          <Card sx={{ p: 2 }}>
+            <Typography role="status" variant="body2" color="text.secondary">
+              Loading application details...
+            </Typography>
+          </Card>
+        )}
       </Box>
     );
   }
 
   const normalizedStatus = normalizeEmployeeApplicationStatus(application.status);
-  const canUpdateStatus = !isEmployeeApplicationTerminal(normalizedStatus);
+  const canUpdateStatus = mayEdit && !isEmployeeApplicationTerminal(normalizedStatus);
   const canRegenerateLink =
     canRegenerateEmployeeApplicationLink(normalizedStatus) && !application.submittedAt;
   const canCopyLink = canCopyEmployeeApplicationLink(normalizedStatus);
@@ -134,6 +146,7 @@ export function EmployeeOnboardingDetailView({
   const candidateMobile = submittedPersonal?.mobileNo || application.mobileNo;
 
   const handleStatusUpdate = async (nextStatus = status) => {
+    if (!canUpdateStatus || statusLoading) return;
     const isForwardOrTerminal =
       nextStatus === EmployeeApplicationStatus.Rejected ||
       nextStatus === EmployeeApplicationStatus.Withdrawn ||
@@ -220,27 +233,31 @@ export function EmployeeOnboardingDetailView({
                 Regenerate
               </Button>
             )}
-            <Button
-              size="small"
-              variant="contained"
-              color="success"
-              onClick={() => onFinalize(application)}
-              disabled={!mayFinalize || !canFinalizeEmployeeApplication(application.status)}
-              startIcon={<Iconify icon="mdi:account-check-outline" />}
-              data-testid="employee-onboarding-detail-finalize"
-            >
-              Finalize
-            </Button>
-            <Button
-              size="small"
-              variant="text"
-              color="error"
-              onClick={() => onDelete(application, onBack)}
-              disabled={deleteLoading || !canDelete}
-              startIcon={<Iconify icon="mdi:delete-outline" />}
-            >
-              Delete
-            </Button>
+            {mayFinalize && (
+              <Button
+                size="small"
+                variant="contained"
+                color="success"
+                onClick={() => onFinalize(application)}
+                disabled={!canFinalizeEmployeeApplication(application.status)}
+                startIcon={<Iconify icon="mdi:account-check-outline" />}
+                data-testid="employee-onboarding-detail-finalize"
+              >
+                Finalize
+              </Button>
+            )}
+            {mayDelete && (
+              <Button
+                size="small"
+                variant="text"
+                color="error"
+                onClick={() => onDelete(application, onBack)}
+                disabled={deleteLoading || !canDelete}
+                startIcon={<Iconify icon="mdi:delete-outline" />}
+              >
+                Delete
+              </Button>
+            )}
           </Stack>
         }
       />
@@ -340,67 +357,71 @@ export function EmployeeOnboardingDetailView({
                 </Stack>
               </DetailSection>
 
-              <DetailSection title="Status action">
-                <Stack spacing={2}>
-                  <FormControl size="small" fullWidth>
-                    <InputLabel>Status</InputLabel>
-                    <Select
-                      label="Status"
-                      value={status}
+              {mayEdit && (
+                <DetailSection title="Status action">
+                  <Stack spacing={2}>
+                    <FormControl size="small" fullWidth>
+                      <InputLabel id="application-status-label">Status</InputLabel>
+                      <Select
+                        labelId="application-status-label"
+                        label="Status"
+                        value={status}
+                        disabled={!canUpdateStatus || statusLoading}
+                        onChange={(event) =>
+                          setStatus(Number(event.target.value) as EmployeeApplicationStatus)
+                        }
+                      >
+                        {getValidNextStatuses(normalizedStatus).map((item) => (
+                          <MenuItem key={item} value={item}>
+                            {getEmployeeApplicationStatusLabel(item)}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
+                    <TextField
+                      size="small"
+                      label="Reason"
                       disabled={!canUpdateStatus || statusLoading}
-                      onChange={(event) =>
-                        setStatus(Number(event.target.value) as EmployeeApplicationStatus)
-                      }
-                    >
-                      {getValidNextStatuses(normalizedStatus).map((item) => (
-                        <MenuItem key={item} value={item}>
-                          {getEmployeeApplicationStatusLabel(item)}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-                  <TextField
-                    size="small"
-                    label="Reason"
-                    value={reason}
-                    onChange={(event) => setReason(event.target.value)}
-                    multiline
-                    minRows={3}
-                  />
-                  <Stack direction="row" spacing={1} flexWrap="wrap" pt={0.5}>
-                    <Button
-                      size="small"
-                      variant="contained"
-                      onClick={() => handleStatusUpdate()}
-                      disabled={statusLoading || !canUpdateStatus || !hasStatusChanged}
-                      sx={{ flex: 1 }}
-                      startIcon={<Iconify icon="mdi:check-circle-outline" />}
-                    >
-                      Update
-                    </Button>
-                    <Button
-                      size="small"
-                      color="error"
-                      variant="outlined"
-                      onClick={() => handleStatusUpdate(EmployeeApplicationStatus.Rejected)}
-                      disabled={statusLoading || !canUpdateStatus}
-                      startIcon={<Iconify icon="mdi:close-circle-outline" />}
-                    >
-                      Reject
-                    </Button>
-                    <Button
-                      size="small"
-                      variant="text"
-                      color="inherit"
-                      onClick={() => handleStatusUpdate(EmployeeApplicationStatus.Withdrawn)}
-                      disabled={statusLoading || !canUpdateStatus}
-                      startIcon={<Iconify icon="mdi:minus-circle-outline" />}
-                    >
-                      Withdraw
-                    </Button>
+                      value={reason}
+                      onChange={(event) => setReason(event.target.value)}
+                      multiline
+                      minRows={3}
+                    />
+                    <Stack direction="row" spacing={1} flexWrap="wrap" pt={0.5}>
+                      <Button
+                        size="small"
+                        variant="contained"
+                        onClick={() => handleStatusUpdate()}
+                        disabled={statusLoading || !canUpdateStatus || !hasStatusChanged}
+                        sx={{ flex: 1 }}
+                        startIcon={<Iconify icon="mdi:check-circle-outline" />}
+                      >
+                        Update
+                      </Button>
+                      <Button
+                        size="small"
+                        color="error"
+                        variant="outlined"
+                        onClick={() => handleStatusUpdate(EmployeeApplicationStatus.Rejected)}
+                        disabled={statusLoading || !canUpdateStatus}
+                        startIcon={<Iconify icon="mdi:close-circle-outline" />}
+                      >
+                        Reject
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="text"
+                        color="inherit"
+                        onClick={() => handleStatusUpdate(EmployeeApplicationStatus.Withdrawn)}
+                        disabled={statusLoading || !canUpdateStatus}
+                        startIcon={<Iconify icon="mdi:minus-circle-outline" />}
+                      >
+                        Withdraw
+                      </Button>
+                    </Stack>
                   </Stack>
-                </Stack>
-              </DetailSection>
+                </DetailSection>
+              )}
             </Stack>
           </Grid>
         </Grid>

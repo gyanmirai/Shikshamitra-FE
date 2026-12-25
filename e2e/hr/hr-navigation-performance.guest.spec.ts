@@ -165,6 +165,106 @@ async function mockWorkspace(page: Page, catalogueDelay = 0, grantedPermissions 
   return requests;
 }
 
+const onboardingPermission = 'HR.Employee.EmployeeOnboarding';
+const onboardingView = [
+  'ShikshaMitra.Module.HR',
+  'ShikshaMitra.Module.HR.Employee',
+  `${onboardingPermission}.View`,
+];
+const candidate = {
+  id: 'c6f9d319-9138-43c6-94d3-c8000b8e0001',
+  fullName: 'Demo Candidate',
+  applicationNumber: 'APP-001',
+  status: 1,
+  submittedAt: '2026-12-14T05:00:00Z',
+};
+
+test('directory and onboarding grants do not authorize the other page', async ({ page }) => {
+  const directory = await mockWorkspace(page, 0, [...permissions, 'ShikshaMitra.Module.HR.Employee']);
+  await page.goto('/hr/employee/onboarding');
+  await expect(page.getByRole('heading', { name: 'No permission' })).toBeVisible();
+  expect(directory).not.toContain('/api/employee-applications');
+  const onboarding = await mockWorkspace(page, 0, onboardingView);
+  await page.goto('/hr/employee');
+  await expect(page.getByRole('heading', { name: 'No permission' })).toBeVisible();
+  expect(onboarding).not.toContain('/api/employees');
+});
+
+test('onboarding readers can clear a status with no matches and only view a candidate', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockWorkspace(page, 0, onboardingView);
+  await page.route('**/api/employee-applications?*', (route) => {
+    const filtered = new URL(route.request().url()).searchParams.has('status');
+    return route.fulfill({
+      json: filtered ? { items: [], totalCount: 0 } : { items: [candidate], totalCount: 1 },
+    });
+  });
+  await page.route(`**/api/employee-applications/${candidate.id}`, (route) =>
+    route.fulfill({ json: candidate })
+  );
+  await page.goto('/hr/employee/onboarding?status=8');
+  await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+  await expect(page.getByText(candidate.fullName, { exact: true })).toBeVisible();
+  await expect(page.getByTestId('employee-onboarding-create-invite')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Delete Demo Candidate/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'View Demo Candidate', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Applicant Resume' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(Update|Reject|Withdraw|Delete|Finalize)$/ })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('onboarding detail retries a failed read without fetching the list or exposing actions', async ({
+  page,
+}) => {
+  const requests = await mockWorkspace(page, 0, [
+    ...onboardingView,
+    `${onboardingPermission}.Edit`,
+    `${onboardingPermission}.Delete`,
+  ]);
+  let attempts = 0;
+  await page.route(`**/api/employee-applications/${candidate.id}`, (route) => {
+    attempts += 1;
+    return attempts === 1
+      ? route.fulfill({ status: 503, json: { detail: 'Unavailable' } })
+      : route.fulfill({ json: candidate });
+  });
+  await page.goto(`/hr/employee/onboarding?application=${candidate.id}`);
+  const retry = page.getByRole('button', { name: 'Retry', exact: true });
+  await expect(retry).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
+  await retry.click();
+  await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Reject', exact: true })).toBeEnabled();
+  await expect(page.getByTestId('employee-onboarding-detail-finalize')).toHaveCount(0);
+  expect(attempts).toBe(2);
+  expect(requests).not.toContain('/api/employee-applications');
+});
+
+test('sorted staff directory pagination only requests the active table', async ({ page }) => {
+  await mockWorkspace(page, 0, [...permissions, 'ShikshaMitra.Module.HR.Employee']);
+  const reads: string[] = [];
+  await page.route('**/api/employees?*', (route) => {
+    reads.push('directory');
+    return route.fulfill({ json: { items: [{ id: 'first', fullName: 'First staff' }], totalCount: 11 } });
+  });
+  await page.route('**/api/hr/table-query', (route) => {
+    const { offset } = route.request().postDataJSON();
+    reads.push(`sorted ${offset}`);
+    return route.fulfill({
+      json: { items: [{ id: String(offset), fullName: `Sorted staff ${offset}` }], totalCount: 11 },
+    });
+  });
+  await page.goto('/hr/employee');
+  await expect(page.getByText(/First staff/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Sort by Name', exact: true }).click();
+  await expect(page.getByText(/Sorted staff 0/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Go to next page' }).click();
+  await expect(page.getByText(/Sorted staff 10/).first()).toBeVisible();
+  expect(reads).toEqual(['directory', 'sorted 0', 'sorted 10']);
+});
+
 test('rehire opens a blank linked form from the latest exit', async ({ page }) => {
   const staff = {
     id: '6b5966c3-18dd-4c70-923a-e7ce1a6d41ec',
@@ -219,8 +319,14 @@ test('history deep link does not wait for templates or the design catalogue', as
   expect(requests.filter((url) => /\/(library|catalogue)$/.test(url))).toHaveLength(0);
 });
 
-async function openHistoryForExport(page: Page) {
+async function openHistoryForExport(page: Page, destination: 'blob' | 'stream') {
   await mockWorkspace(page);
+  // Headless Chromium exposes the native picker but cancels it before the export starts.
+  if (destination === 'blob') {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'showSaveFilePicker', { value: undefined });
+    });
+  }
   await page.route('**/api/hr/reports/runs/query', (route) =>
     route.fulfill({
       json: {
@@ -267,7 +373,7 @@ test('HR table export downloads the complete binary file without a second text r
     };
   });
   const bytes = Buffer.alloc(4 * 1024 * 1024, 0xff);
-  await openHistoryForExport(page);
+  await openHistoryForExport(page, 'blob');
   await page.route('**/api/hr/table-exports/export-1/download', (route) =>
     route.fulfill({
       contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -283,12 +389,45 @@ test('HR table export downloads the complete binary file without a second text r
   expect(await page.evaluate(() => document.documentElement.dataset.exportTextLength)).toBeUndefined();
 });
 
+test('Excel export streams the complete workbook into the selected file', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'showSaveFilePicker', {
+      value: async ({ suggestedName }: { suggestedName: string }) => ({
+        createWritable: async () => {
+          const bytes: number[] = [];
+          return new WritableStream<Uint8Array>({
+            write(chunk) {
+              bytes.push(...chunk);
+            },
+            close() {
+              document.documentElement.dataset.savedName = suggestedName;
+              document.documentElement.dataset.savedBytes = bytes.join(',');
+            },
+          });
+        },
+      }),
+    });
+  });
+  const bytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0xff, 0x80, 0x0a]);
+  await openHistoryForExport(page, 'stream');
+  await page.route('**/api/hr/table-exports/export-1/download', (route) =>
+    route.fulfill({
+      contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      body: bytes,
+    })
+  );
+  await exportExcel(page);
+  const documentRoot = page.locator('html');
+  await expect(documentRoot).toHaveAttribute('data-saved-name', 'hr-generated-report-history.xlsx');
+  await expect(documentRoot).toHaveAttribute('data-saved-bytes', bytes.join(','));
+});
+
 test('Cancel export unlocks the table while a completed file is still in transit', async ({ page }) => {
   let release!: () => void;
   const held = new Promise<void>((resolve) => { release = resolve; });
   const downloads: string[] = [];
   page.on('download', (file) => downloads.push(file.suggestedFilename()));
-  await openHistoryForExport(page);
+  await openHistoryForExport(page, 'blob');
   await page.route('**/api/hr/table-exports/export-1/download', async (route) => {
     await held;
     await route.fulfill({ contentType: 'application/octet-stream', body: 'cancelled' });

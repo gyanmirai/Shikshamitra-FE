@@ -1,7 +1,10 @@
 'use client';
 
 import type { RootState } from 'src/redux/store';
-import type { EmployeeApplication } from 'src/redux/hr/employeeOnboardingApi';
+import type {
+  EmployeeApplication,
+  EmployeeApplicationListResponse,
+} from 'src/redux/hr/employeeOnboardingApi';
 
 import { useSelector } from 'react-redux';
 import { useRouter } from 'src/routes/hooks';
@@ -16,8 +19,8 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import { useCustomSearchParams } from 'src/hooks/use-search-param';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useRef, useMemo, useState, useEffect, useCallback } from 'react';
-import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
+import { useHrTableCriteria } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useStaffSessionOwner } from 'src/screens/hr/staff-self-service/use-staff-session-owner';
 import {
   Box,
@@ -70,17 +73,16 @@ export default function EmployeeOnboardingScreen() {
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const owner = useStaffSessionOwner();
   const regenerating = useRef(false);
-  const mayManageLinks =
-    Boolean(owner) &&
-    hasGrantedPermission(permissions, `${hrPermissions.employee.onboarding}.View`) &&
-    hasGrantedPermission(permissions, `${hrPermissions.employee.onboarding}.Edit`);
-  const mayFinalize = hasGrantedPermission(
-    permissions,
-    `${hrPermissions.employee.onboarding}.Finalize`
-  );
+  const { onboarding } = hrPermissions.employee;
+  const mayView = hasGrantedPermission(permissions, `${onboarding}.View`);
+  const mayInvite = mayView && hasGrantedPermission(permissions, `${onboarding}.Add`);
+  const mayEdit = mayView && hasGrantedPermission(permissions, `${onboarding}.Edit`);
+  const mayDelete = mayView && hasGrantedPermission(permissions, `${onboarding}.Delete`);
+  const mayFinalize = mayView && hasGrantedPermission(permissions, `${onboarding}.Finalize`);
+  const mayManageLinks = Boolean(owner) && mayEdit;
   const { getAllParams, setParam, deleteParam } = useCustomSearchParams();
   const searchParams = getAllParams();
-  const applicationId = searchParams.application || '';
+  const applicationId = searchParams.application?.toLowerCase() || '';
   const captureInvitation = useInvitationGuard(mayManageLinks ? owner : undefined, applicationId);
   const [employeeParams, setEmployeeParams] = useState<EmployeeOnboardingListParams>(() =>
     readOnboardingListContext(searchParams)
@@ -113,30 +115,34 @@ export default function EmployeeOnboardingScreen() {
   );
 
   const exportTable = useHrTableExport('employee-onboarding-table', queryArgs);
+  const skipList = !mayView || Boolean(applicationId);
   const {
-    data,
+    active,
+    filtered,
+    tableProps: operationalTableProps,
+  } = useHrTableCriteria({
+    table: 'employee-onboarding-table',
+    query: queryArgs,
+    page: employeeParams.page - 1,
+    size: employeeParams.pageSize,
+    resetPage: () => setEmployeeParams((current) => ({ ...current, page: 1 })),
+    skip: skipList,
+  });
+  const list = useGetEmployeeApplicationsQuery(queryArgs, { skip: skipList || active });
+  const {
+    currentData,
     isFetching,
     error: tableError,
     refetch: retryTable,
-    tableProps: operationalTableProps,
-  } = useHrTableQuery(
-    {
-      table: 'employee-onboarding-table',
-      query: queryArgs,
-      page: employeeParams.page - 1,
-      size: employeeParams.pageSize,
-      resetPage: () => setEmployeeParams((current) => ({ ...current, page: 1 })),
-    },
-    useGetEmployeeApplicationsQuery(queryArgs)
-  );
-  const { currentData: detailData, error: detailError } = useGetEmployeeApplicationQuery(applicationId || '', {
-    skip: !applicationId,
+  } = active ? filtered : list;
+  const data = currentData as EmployeeApplicationListResponse | undefined;
+  const detail = useGetEmployeeApplicationQuery(applicationId, {
+    skip: !mayView || !applicationId,
   });
   const canViewDirectory = hasGrantedPermission(permissions, `${hrPermissions.employee.list}.View`);
   const prefetchDirectory = employeeApi.usePrefetch('getEmployee');
-  const accessDenied = [tableError, applicationId && detailError].some(
-    (error) => error && typeof error === 'object' && 'status' in error && error.status === 403
-  );
+  const readError = applicationId ? detail.error : tableError;
+  const accessDenied = !mayView || (readError && 'status' in readError && readError.status === 403);
   const onboardingListReady = Boolean(data) && !accessDenied;
   useEffect(() => {
     if (!applicationId && onboardingListReady && canViewDirectory) {
@@ -148,11 +154,15 @@ export default function EmployeeOnboardingScreen() {
 
   const applications = data?.items || [];
   const totalCount = data?.totalCount || 0;
-  const selectedApplication = resolveCurrentEmployeeApplication(
-    applicationId,
-    detailData,
-    applications
-  );
+  const selectedApplication = resolveCurrentEmployeeApplication(applicationId, detail.currentData);
+  const clearListCriteria = () => {
+    operationalTableProps.onServerFilter?.([]);
+    const cleared = { ...employeeParams, page: 1, search: '', status: 'All' };
+    setEmployeeParams(cleared);
+    if (searchParams.search || searchParams.status || searchParams.page) {
+      router.replace(onboardingReturnHref(cleared));
+    }
+  };
   const handleOpenFinalize = useCallback(
     (application: EmployeeApplication) => {
       if (!mayFinalize) return;
@@ -223,13 +233,13 @@ export default function EmployeeOnboardingScreen() {
 
   const requestDeleteApplication = useCallback(
     (application: EmployeeApplication, onDeleted?: () => void) => {
-      setPendingDeletion({ application, onDeleted });
+      if (mayDelete) setPendingDeletion({ application, onDeleted });
     },
-    []
+    [mayDelete]
   );
 
   const handleDeleteApplication = useCallback(async () => {
-    if (!pendingDeletion) return;
+    if (!mayDelete || !pendingDeletion || deleteLoading) return;
 
     try {
       await deleteApplication(pendingDeletion.application.id).unwrap();
@@ -242,11 +252,11 @@ export default function EmployeeOnboardingScreen() {
         message: getOnboardingErrorMessage(error, 'Could not delete application'),
       });
     }
-  }, [deleteApplication, pendingDeletion]);
+  }, [deleteApplication, deleteLoading, mayDelete, pendingDeletion]);
 
   const deleteConfirmation = (
     <ConfirmDialog
-      open={Boolean(pendingDeletion)}
+      open={mayDelete && Boolean(pendingDeletion)}
       onClose={() => {
         if (!deleteLoading) setPendingDeletion(undefined);
       }}
@@ -284,6 +294,7 @@ export default function EmployeeOnboardingScreen() {
     requestDeleteApplication,
     handleOpenFinalize,
     mayManageLinks,
+    mayDelete,
     regenerateLoading,
     mayFinalize,
   });
@@ -297,7 +308,8 @@ export default function EmployeeOnboardingScreen() {
           links={[{ name: 'Staff Onboarding' }]}
         />
         <Alert severity="warning">
-          You need school-wide onboarding access to view applications. Contact your school administrator.
+          You need school-wide onboarding access to view applications. Contact your school
+          administrator.
         </Alert>
       </Box>
     );
@@ -316,7 +328,17 @@ export default function EmployeeOnboardingScreen() {
         }}
       >
         <EmployeeOnboardingDetailView
-          application={selectedApplication}
+          key={applicationId}
+          application={detail.isError ? undefined : selectedApplication}
+          onRetry={
+            detail.isError || (!detail.isFetching && !selectedApplication)
+              ? detail.refetch
+              : undefined
+          }
+          mayEdit={mayEdit}
+          mayManageLinks={mayManageLinks}
+          mayDelete={mayDelete}
+          mayFinalize={mayFinalize}
           onBack={handleBackToList}
           onFinalize={handleOpenFinalize}
           onCopyInviteLink={handleCopyInviteLink}
@@ -365,8 +387,9 @@ export default function EmployeeOnboardingScreen() {
             fullWidth
             sx={{ width: { xs: '100%', sm: 280 }, maxWidth: '100%' }}
           >
-            <InputLabel>Status</InputLabel>
+            <InputLabel id="onboarding-status-label">Status</InputLabel>
             <Select
+              labelId="onboarding-status-label"
               label="Status"
               value={employeeParams.status}
               onChange={(event) => {
@@ -385,17 +408,19 @@ export default function EmployeeOnboardingScreen() {
               ))}
             </Select>
           </FormControl>
-          <Button
-            variant="contained"
-            size="small"
-            startIcon={<Iconify icon="mdi:link-plus" />}
-            onClick={() => setInviteOpen(true)}
-            disabled={!owner}
-            data-testid="employee-onboarding-create-invite"
-            sx={{ ml: 'auto' }}
-          >
-            Create Invite
-          </Button>
+          {mayInvite && (
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<Iconify icon="mdi:link-plus" />}
+              onClick={() => setInviteOpen(true)}
+              disabled={!owner}
+              data-testid="employee-onboarding-create-invite"
+              sx={{ ml: 'auto' }}
+            >
+              Create Invite
+            </Button>
+          )}
         </Card>
 
         <CustomizableTable
@@ -409,6 +434,8 @@ export default function EmployeeOnboardingScreen() {
           onExport={exportTable}
           error={tableError}
           onRetry={retryTable}
+          externalFiltersActive={employeeParams.status !== 'All'}
+          onClearCriteria={clearListCriteria}
           columns={columns}
           data={applications}
           isLoading={isFetching}
@@ -430,7 +457,7 @@ export default function EmployeeOnboardingScreen() {
           {...operationalTableProps}
         />
 
-        {owner && (
+        {mayInvite && owner && (
           <InviteDialog
             key={owner}
             owner={owner}
