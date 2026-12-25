@@ -933,6 +933,12 @@ Keep this comparison inside a bounded, keyboard-focusable table container, with 
 Attendance edits disable review and reissue until recalculated.
 For a reviewed paid correction, select a later settlement month and calculate its payroll through the existing preview service.
 Apply settlement requires a current successful target preview and the existing payroll Lock permission.
+Reissue and settlement follow the school's payroll approval setting.
+With an independent approver, only that person can complete the correction, and they must not have started, calculated or reviewed it.
+The approver opens it with **Review correction** and needs payslip View, payroll View and payroll Lock.
+When self-finalization is allowed, someone with preparation, Submit and Lock permissions can also complete it.
+A paused approval workflow blocks completion for everyone.
+The dialog names the approver or explains what is blocking completion, and the server makes the final decision.
 Changing the month or academic year invalidates the selected target run; interrupted requests from another selection cannot enable settlement.
 Successful settlement leaves the paid document unchanged and requires target payroll regeneration, review and locking.
 Failed settlement retains the month and shows the server's actionable error.

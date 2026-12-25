@@ -65,14 +65,20 @@ export default function PaySlipGenerationScreen({
     permissions,
     `${hrPermissions.payroll.generateSalarySlip}.Add`
   );
+  const canViewPayroll = hasGrantedPermission(
+    permissions,
+    `${hrPermissions.payroll.runPayroll}.View`
+  );
   const canCorrect =
     canSend &&
-    hasGrantedPermission(permissions, `${hrPermissions.payroll.runPayroll}.View`) &&
+    canViewPayroll &&
     hasGrantedPermission(permissions, hrPermissions.payroll.runPayrollAdjustments);
   const canReviewCorrection =
     canCorrect && hasGrantedPermission(permissions, `${hrPermissions.payroll.runPayroll}.Add`);
   const canApplyCorrection =
-    canCorrect && hasGrantedPermission(permissions, hrPermissions.payroll.runPayrollLock);
+    canView &&
+    canViewPayroll &&
+    hasGrantedPermission(permissions, hrPermissions.payroll.runPayrollLock);
   const [correctionDocument, setCorrectionDocument] = useState<PayslipDocument | null>(null);
   const fetchEmployees = usePayslipEmployeeSearch();
   const selection = buildPayslipSelection(employee?.id, month);
@@ -168,8 +174,8 @@ export default function PaySlipGenerationScreen({
     actions.pdfUrl,
     renderedPdfUrl,
   ]);
-  const documentActionDisabledReason = (documentId: string) => {
-    if (!canView || !canSend) return 'You do not have permission to change payslips.';
+  const documentActionDisabledReason = (documentId: string, allowed = canSend) => {
+    if (!canView || !allowed) return 'You do not have permission to change payslips.';
     if (versions.isFetching) return 'Refreshing payslip status.';
     if (!documentStatusKnown) return 'Refresh the payslip before saving.';
     if (currentDocument?.id !== documentId)
@@ -308,20 +314,24 @@ export default function PaySlipGenerationScreen({
                 >
                   Replace document details
                 </Button>
-                {canCorrect && ['Finalized', 'Paid'].includes(currentDocument.paymentStatus) && (
-                  <Button
-                    size="small"
-                    disabled={!canMutateCurrent}
-                    onClick={(event) => {
-                      dialogOpener.current = event.currentTarget;
-                      setCorrectionDocument(currentDocument);
-                    }}
-                  >
-                    Correct payroll
-                  </Button>
-                )}
               </>
             )}
+            {canReadDocument &&
+              currentDocument &&
+              displayedDocument?.isCurrent &&
+              (canCorrect || canApplyCorrection) &&
+              ['Finalized', 'Paid'].includes(currentDocument.paymentStatus) && (
+                <Button
+                  size="small"
+                  disabled={!viewingCurrent}
+                  onClick={(event) => {
+                    dialogOpener.current = event.currentTarget;
+                    setCorrectionDocument(currentDocument);
+                  }}
+                >
+                  {canCorrect ? 'Correct payroll' : 'Review correction'}
+                </Button>
+              )}
           </Stack>
           {canReadDocument && displayedDocument && (
             <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
@@ -451,7 +461,10 @@ export default function PaySlipGenerationScreen({
         <PayslipCorrectionDialog
           key={correctionDocument.id}
           document={correctionDocument}
-          disabledReason={documentActionDisabledReason(correctionDocument.id)}
+          disabledReason={documentActionDisabledReason(
+            correctionDocument.id,
+            canCorrect || canApplyCorrection
+          )}
           onRetry={retryDocumentStatus}
           canEdit={canCorrect}
           canReview={canReviewCorrection}

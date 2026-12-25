@@ -32,7 +32,7 @@ const statuses = {
 };
 
 export default function PayslipCorrectionDialog(props: PayslipCorrectionProps) {
-  const { document, canReview, canApply, disabledReason, onRetry, onClose } = props;
+  const { document, canEdit, canReview, disabledReason, onRetry, onClose } = props;
   const {
     previousCorrections,
     history,
@@ -58,6 +58,8 @@ export default function PayslipCorrectionDialog(props: PayslipCorrectionProps) {
     candidate,
     attentionIssues,
     blocked,
+    completionBlocked,
+    approvalMessage,
     addAttendance,
   } = usePayslipCorrection(props);
   return (
@@ -105,6 +107,16 @@ export default function PayslipCorrectionDialog(props: PayslipCorrectionProps) {
                 </Alert>
               )}
               {error && <Alert severity="error">{error}</Alert>}
+              {approvalMessage && (
+                <Typography variant="body2" role="status">
+                  {approvalMessage}
+                </Typography>
+              )}
+              {!canEdit && !correction && history.isSuccess && (
+                <Typography variant="body2" role="status">
+                  No correction is waiting for this payslip.
+                </Typography>
+              )}
               {!blockingHistoryLoad && (!history.isError || saved || form.dirty) && (
                 <>
                   <TextField
@@ -417,7 +429,7 @@ export default function PayslipCorrectionDialog(props: PayslipCorrectionProps) {
                   {paid && correction?.status === 'REVIEWED' && (
                     <PayslipSettlementControls
                       correction={correction}
-                      disabled={blocked || !canApply || form.dirty || pendingAttendance}
+                      disabled={completionBlocked}
                       onSettled={onClose}
                       onBusy={setSettlementBusy}
                       onDirty={setSettlementDirty}
@@ -475,7 +487,7 @@ export default function PayslipCorrectionDialog(props: PayslipCorrectionProps) {
               <Button
                 size="small"
                 variant="contained"
-                disabled={blocked || !canApply || form.dirty || pendingAttendance}
+                disabled={completionBlocked}
                 onClick={() => action('apply')}
               >
                 Reissue payslip

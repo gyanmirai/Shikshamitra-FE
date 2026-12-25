@@ -98,6 +98,12 @@ export type PayslipAttendanceEdit = {
   inPunchEdit: PayslipPunchEdit;
   outPunchEdit: PayslipPunchEdit;
 };
+export type PayslipCorrectionApproval = {
+  required: boolean;
+  approverName: string | null;
+  canComplete: boolean;
+  blockedCode: string | null;
+};
 export type PayslipCorrection = {
   id: string;
   sourceMonth: string;
@@ -126,6 +132,7 @@ export type PayslipCorrection = {
   reviewedAt: string | null;
   resultDocumentId: string | null;
   settlementMonth: string | null;
+  approval?: PayslipCorrectionApproval;
 };
 type CorrectionAction = { id: string; concurrencyStamp: string };
 const tags = [employeeType.salarySlip];

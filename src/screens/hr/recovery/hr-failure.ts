@@ -256,7 +256,7 @@ const known: Record<string, { message: string; setup?: HrSetup }> = {
       'The designated approver needs payroll lock permission and access to every selected staff member. Check the approver and staff selection.',
   },
   PAYROLL_APPROVER_PERMISSION_REQUIRED: {
-    message: 'Choose an active principal or admin with Run Payroll view and lock permissions.',
+    message: 'Choose an active principal or admin with Run Payroll view and lock permissions and permission to view payslips.',
   },
   PAYROLL_WORKFLOW_NOT_ACTIVE: {
     message: 'The school’s payroll approval workflow is paused or awaiting activation.',

@@ -195,6 +195,7 @@ It uses the shared authenticated API service and invalidates salary-slip tags af
 Payment recording also invalidates payroll views.
 Correction application invalidates payroll views as well as document and correction queries.
 Correction controls consume recorded attendance, original totals, candidate components and concurrency stamps from the server.
+An active correction can include `approval` with `required`, `approverName`, `canComplete` and `blockedCode` for the current user.
 The client cannot submit arbitrary monetary figures or a conflicting calculation basis.
 Current selection data, rather than retained previous query data, determines delivery history.
 Delivery responses include `idempotencyKey` so the selected history can acknowledge a previously unconfirmed Send request.

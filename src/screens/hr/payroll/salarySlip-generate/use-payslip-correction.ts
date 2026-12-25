@@ -22,6 +22,7 @@ import {
 } from 'src/redux/hr/payslip-api';
 
 import { payslipActionError } from './payslip-action-error';
+import { correctionApprovalMessage } from './correction-approval-message';
 import {
   correctionAttendanceDraft,
   correctionAttendancePayload,
@@ -77,6 +78,9 @@ export function usePayslipCorrection({
   const focusedSubmit = useRef(0);
   const current = history.currentData?.find((item) => activeStatuses.includes(item.status));
   const correction = saved && (!current || saved.id === current.id) ? saved : current;
+  const approval = correction?.status === 'REVIEWED' ? correction.approval : undefined;
+  // The server decides who completes a correction when the school requires payroll approval.
+  const canComplete = canApply && (approval?.canComplete ?? canEdit);
   const usesFrozenAttendance = correction?.attendanceEvidenceVersion === 2;
   const clockPattern = usesFrozenAttendance
     ? /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?$/
@@ -212,10 +216,9 @@ export function usePayslipCorrection({
     if (
       !correction ||
       saving ||
-      !canEdit ||
       disabledReason ||
-      (mode === 'review' && !canReview) ||
-      (mode === 'apply' && !canApply)
+      (mode === 'apply' ? !canComplete : !canEdit) ||
+      (mode === 'review' && !canReview)
     )
       return;
     setBusy(true);
@@ -236,8 +239,11 @@ export function usePayslipCorrection({
   const candidate = correction?.candidate;
   const attentionIssues =
     candidate?.issueCodes.filter((code) => PAYROLL_ISSUE_LABELS[code]?.severity !== 'INFO') ?? [];
-  const blocked =
-    !canEdit || !!disabledReason || saving || blockingHistoryLoad || (!saved && history.isError);
+  const unavailable =
+    !!disabledReason || saving || blockingHistoryLoad || (!saved && history.isError);
+  const blocked = !canEdit || unavailable;
+  const completionBlocked = unavailable || !canComplete || form.dirty || pendingAttendance;
+  const approvalMessage = approval && correctionApprovalMessage(approval);
   const addAttendance = () => {
     if (!correction || !newDate || newStatus === '' || blocked) return;
     const original = correction.attendance.find((record) => record.date === newDate);
@@ -295,6 +301,8 @@ export function usePayslipCorrection({
     candidate,
     attentionIssues,
     blocked,
+    completionBlocked,
+    approvalMessage,
     addAttendance,
   };
 }
