@@ -14,6 +14,7 @@ Use `RenderRole.test.tsx` and `chnage-status-form.ui.test.tsx` to verify that st
 Run `npx playwright test --config e2e/hr/staff-service-book.config.ts` to verify status-driven exit, read-only access and separate clearance reviews on narrow screens.
 Run the rehire case in `e2e/hr/hr-navigation-performance.guest.spec.ts` with the local Next.js server to verify that a returning employee starts with a blank linked form.
 Use `employee.loading.test.tsx` and `employee-form.photo.test.tsx` for permission, date and multipart checks.
+Run `leave-early-return.test.tsx` to cover ending leave early and reviewing a balance credit.
 Run `leave-approvals.test.tsx` with `leave-policy-form-model.test.ts` to cover year-wide pending requests and preservation of offset calendar dates.
 Check `profile/index.test.tsx` for tab links and `pf-rule-form.test.tsx` for hyphenated PF codes.
 Use `runPayroll.test.tsx` to verify TDS confirmation, the submitted tax inputs, incomplete-month guidance and cancellation before adjustment removal.
