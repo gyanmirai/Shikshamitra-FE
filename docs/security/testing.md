@@ -93,6 +93,11 @@ Retained session props, unknown expiry and tokens within the refresh buffer must
 Changing tenant and role must invalidate the previous query and recheck the new employee and permissions.
 Check the session request count separately from server latency because NextAuth can refresh its provider after a broadcast.
 
+Use `src/redux/auth/authSlice.test.ts` and `load-session-recovery.test.tsx` to verify the two school reads start together and pending permissions never grant early access.
+Check that a host login requests only account context, a mismatched school cannot initialize, and context failures take priority over permission failures.
+When testing in the browser, record start and finish times for account context and the current user's permissions on both sign-in and a fresh protected page load.
+The first protected directory read must still wait for verification.
+
 Run these focused files with one worker on memory-constrained Windows workstations:
 
 ```sh

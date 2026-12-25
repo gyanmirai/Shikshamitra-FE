@@ -30,8 +30,11 @@ A status/detail concurrency error offers an explicit latest-record reload.
 The HR availability query loads when its row dialog opens and does not fetch per-school settings for the tenant table.
 Availability updates send the viewed revision and preserve the reason if a reload is required.
 Identity changes clear school selectors and API caches through ReduxProvider.
-Host initialization uses the four backend-confirmed tenant capabilities and does not request school module grants.
-School sessions retain their effective-permission initialization.
+Sign-in and direct page loads verify account mode through the backend session context.
+With a school identifier in the signed-in profile, the client starts the current user's permission read alongside that verification.
+The client waits for matching school context before applying any grants and cancels the permission read if verification fails.
+Without a school identifier, it waits for account mode before requesting school permissions.
+Host sessions use only the four backend-confirmed tenant capabilities.
 Table pagination converts the shared table's one-based callbacks into the API's zero-based offset.
 The shared API interceptor signs out an inactive school session after a TENANT_INACTIVE response.
 Host password and refresh requests omit an empty tenant header.
