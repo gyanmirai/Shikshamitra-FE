@@ -6,7 +6,7 @@ import type {
 import { Box, Typography } from '@mui/material';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 
-import { SectionCard } from '../../employee/employee-form-fields/InformationFields';
+import { SectionCard } from '../../employee/employee-form-fields/staff-information-card';
 
 const percent = new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 });
 

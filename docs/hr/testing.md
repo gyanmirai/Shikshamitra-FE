@@ -146,6 +146,13 @@ Check the [calculation matrix](https://github.com/gyanmirai/Shikshamitra-BE/blob
 | Delivery | Test missing recipients, partial failures, revoked access and duplicate submissions |
 | Export | Check the saved file, authorized rows, selected columns and order |
 
+### Salary template loading
+
+Run [the editor tests](../../src/screens/hr/payroll/setting/salary-template-editor.test.tsx) to catch accidental imports of employee address data.
+Open the new and edit routes from [Salary Templates](./routes.md) with an empty browser cache against a production build.
+Check the requests through the first editable Template name field and confirm the global city catalog stays unloaded.
+Import `SectionCard` from `staff-information-card` directly to keep address controls out of the editor.
+
 ### Browser settlement regressions
 
 Use the [backend payroll browser fixtures](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/testing.md) with a new disposable loopback database for each run.

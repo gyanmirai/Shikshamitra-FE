@@ -18,7 +18,7 @@ import {
 } from '@mui/material';
 
 import { formulaSummary } from './salary-template-form-model';
-import { SectionCard } from '../../employee/employee-form-fields/InformationFields';
+import { SectionCard } from '../../employee/employee-form-fields/staff-information-card';
 import {
   getRoleOptions,
   formatRuleLabel,
