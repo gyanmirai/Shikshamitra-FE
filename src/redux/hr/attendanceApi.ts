@@ -77,6 +77,7 @@ export interface TakeAttendanceDayResponse {
     hasApprovedShiftRelativeHalfDay?: boolean;
     hasSavedAttendance?: boolean;
     requiresExplicitPunchEdit?: boolean;
+    manualCorrectionBlocked?: boolean;
     captureMode?: 'manual_status' | 'manual_with_time' | 'integrated';
     source?: string;
     [key: string]: unknown;

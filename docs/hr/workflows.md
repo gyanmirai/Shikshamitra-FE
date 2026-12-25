@@ -478,6 +478,8 @@ A holiday closes a row only when that staff member's own calendars have the day 
 To record work on a holiday, choose Present or Half Day and enter the reason.
 The row then shows Worked on holiday, which adds no pay.
 Attendance policy labels its holiday work choice as not applied to pay yet.
+When the policy turns off manual correction, saved marks and their times are read-only with the reason in a tooltip, while remarks stay editable.
+Mark this page as skips those rows.
 Reset on manual attendance restores the last loaded day state, including an approved leave status, instead of inventing a new pending state.
 Changing the selected attendance date clears the prior date's rows and lock state until the new response arrives, and row, save, reset, and lock actions stay disabled during that transition.
 Manual Present and Half Day clock values are retained independently when a user switches between those statuses before saving.
@@ -1366,6 +1368,12 @@ Use **Correct exit date** or **Undo exit** under **Exit corrections** for a wron
 A different person with payroll lock permission opens the same Service Book to approve or decline.
 The requester can withdraw the request.
 After an undone exit, a user administrator chooses **Turn on sign-in** and assigns access scopes again.
+Payroll staff can use **Prepare settlement** under **Final settlement** after the exit.
+It suggests unused leave and shows the notice that was not worked, and other dues or recoveries can be added by name.
+The card shows the payroll month, amounts, net pay and anything that blocks the lock.
+Use **Change settlement** or **Remove** until that payroll is locked.
+Viewing needs Run Payroll View and editing also needs Run Payroll Adjustments.
+See the [backend rules](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/workflows.md#final-settlement) for pricing and later months.
 After the exit, refresh the **Clearance checklist** to see current Library loans and custody.
 Ask Library staff to verify restricted, limited or unavailable counts.
 Use **Record handover review** or **Record settlement review** with a document or paper reference after the corresponding check is complete.
