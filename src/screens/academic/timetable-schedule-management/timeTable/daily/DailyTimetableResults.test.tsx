@@ -81,6 +81,24 @@ describe('daily timetable results', () => {
     expect(screen.queryByText('Mathematics')).not.toBeInTheDocument();
   });
 
+  it('asks for review when the confirmed substitute can no longer take the period', async () => {
+    mswServer.use(
+      http.get('*/api/auth/session', () => HttpResponse.json(null)),
+      http.get('*/api/academics/timetable/management/daily-grid', () =>
+        HttpResponse.json({
+          totalCount: 1,
+          items: [
+            { ...division, dayType: 'workingDay', periods: [{ ...period, coverNeedsReview: true }] },
+          ],
+        })
+      )
+    );
+    renderSchedule();
+    expect(await screen.findByText('Cover needs review')).toBeVisible();
+    expect(screen.queryByText('Confirmed substitute')).not.toBeInTheDocument();
+    expect(screen.getByText('Dev Shah')).toBeVisible();
+  });
+
   it('keeps only the shortened schedule and shows both sides of confirmed cover', async () => {
     let requests = 0;
     mswServer.use(

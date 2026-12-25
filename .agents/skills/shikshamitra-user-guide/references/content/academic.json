@@ -2264,7 +2264,7 @@
             "Select Mark Unavailable, then choose Teacher and Date.",
             "Choose Full day unavailability or enter Start time and End time. Review affected lectures, then set Availability status, Source and Reason as appropriate.",
             "Set Notify admin/principal if the school needs a notification and select Save and Notify.",
-            "Review Teacher Availability or open Create Substitution for any lecture that needs cover."
+            "Review Teacher Availability or open Create Substitution for any lecture that needs cover. Approved leave already blocks a teacher at the approved times, so you do not need to enter it again."
           ],
           "result": "The teacher’s unavailability is saved and can be used to identify affected lessons.",
           "sources": [
@@ -2321,8 +2321,8 @@
           "steps": [
             "Select Create Substitution. Choose By Unavailable Teacher to find affected lectures or By Class & Lecture to choose the timetable entry directly.",
             "Select the school date and exact lecture. In By Class & Lecture, choose Class, Division and Lecture slot, then inspect the Subject and original resources.",
-            "In Substitute Assignment, check the suggested employees for conflicts. Select Substitute teacher and change Assigned room if needed.",
-            "Select Assign & Notify. Check the duty and its acknowledgement status in Substitution Board."
+            "In Substitute Assignment, check the suggested employees for conflicts. Teachers with approved leave at that time are not listed. Select Substitute teacher and change Assigned room if needed.",
+            "Select Assign & Notify. Check the duty and its acknowledgement status in Substitution Board. If the daily timetable later shows Cover needs review, an assigned substitute now has approved leave, so choose another teacher."
           ],
           "result": "A dated substitution duty covers the selected published timetable lecture, subject to availability checks.",
           "sources": [

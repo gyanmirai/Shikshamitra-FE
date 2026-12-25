@@ -192,6 +192,10 @@ Open **Academics → Timetable → Timetable Management** and select **By Class*
 
 Open **Unpublished timetables** above the schedule to see which of the loaded divisions have no published timetable. Open **Calendar notices** when available for division-level calendar details. Use **Load more divisions** to check the rest of the selection when more pages are available.
 
+A period shows as uncovered when its teacher has approved leave at that time and no substitute is confirmed.
+**Cover needs review** means the assigned substitute now has approved leave, so choose another teacher.
+Leave types and reasons are not shown.
+
 ## Log a teaching period
 
 Open **Academics → Lesson Plan / Teacher Diary → Lesson Logs** and choose the date. Select **Log lesson** on a completed period, including any period you covered as a substitute. Choose whether the class was conducted, enter the topic covered or the reason the class was missed, and add notes if needed. Select **Submit**. The period shows **Logged** after the list refreshes.
