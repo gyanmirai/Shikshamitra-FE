@@ -405,7 +405,7 @@
           "steps": [
             "Open the staff row’s Change Status action. Check the current status and select the intended status.",
             "Enter the required remarks. For Left or Retired, check the Library clearance information if it appears and coordinate returns with Library staff.",
-            "Check the effective date before confirming. Left and Retired disable sign-in immediately and cannot be reversed in Staff Status. Check the last working day and follow up on the Clearance checklist in Service Book."
+            "Check the effective date before confirming. For Left or Retired, read the list of attendance, leave and locked pay after that day. Leave after it is cancelled or shortened. Both statuses disable sign-in immediately and cannot be reversed in Staff Status. Check the last working day and follow up on the Clearance checklist in Service Book."
           ],
           "result": "The saved employment status is visible in the directory and can affect attendance and payroll eligibility.",
           "sources": [
@@ -481,12 +481,13 @@
             "After exit, refresh the Clearance checklist and coordinate returns with Library staff. Use Record handover review or Record settlement review after completing each check. These entries do not issue payments or record returns.",
             "Enter the applicable dates and details. If a signed scan is needed, upload it in Staff Documents first and select its record and version in the milestone.",
             "For confidential material held elsewhere or a missing scan, enter an appropriate paper reference. Review and save the milestone.",
-            "If the latest entry needs a correction, use Correct and provide the reason. The final last working day stays fixed."
+            "If the latest entry needs a correction, use Correct and provide the reason. For a wrong last working day or an exit entered by mistake, use Correct exit date or Undo exit with a reason. A different person with payroll lock permission must approve it here. After an undone exit, a user administrator selects Turn on sign-in and assigns access again."
           ],
           "result": "The milestone appears in the chronology. A correction preserves the previous entry. Keep the signed paper service book as the school’s official record.",
           "sources": [
             "src/screens/hr/employee/staff-service-book.tsx",
             "src/screens/hr/employee/staff-exit-checklist.tsx",
+            "src/screens/hr/employee/staff-exit-corrections.tsx",
             "src/screens/hr/employee/staff-service-milestone-dialog.tsx",
             "docs/hr/workflows.md"
           ],

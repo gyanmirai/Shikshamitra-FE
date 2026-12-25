@@ -13,6 +13,7 @@ import { LoadingButton } from 'src/components/loading-button';
 import { DialogScrollContent } from 'src/components/customDialog';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { EmployeeStatusType } from 'src/enums/employee-status-type';
+import { useGetStaffExitImpactQuery } from 'src/redux/hr/staff-exit-api';
 import { useGetEmployeeActivationReadinessQuery } from 'src/redux/hr/compensation-revision-api';
 import {
   useUpdateEmployeeStatusMutation,
@@ -34,6 +35,7 @@ import {
 
 import { HrSetupLink } from '../recovery/hr-setup-controls';
 import { normalizeHrFailure } from '../recovery/hr-failure';
+import { StaffExitImpactNotice } from './staff-exit-impact-notice';
 import { indiaToday } from '../hr-dashboard/operational-dashboard-state';
 import { StaffLibraryClearanceNotice } from './StaffLibraryClearanceNotice';
 import {
@@ -212,7 +214,20 @@ const ChangeStatusForm = ({
     !isCheckingManagerReports &&
     !hasDeactivationCheckError &&
     deactivationCheck?.canDeactivate === false;
+  const exitDay =
+    !exited &&
+    isTerminalEmployeeStatus(selectedStatus) &&
+    formik.values.effectiveDate?.isValid() &&
+    !formik.errors.effectiveDate
+      ? formik.values.effectiveDate.format('YYYY-MM-DD')
+      : undefined;
+  const exitImpact = useGetStaffExitImpactQuery(
+    { employeeId, lastDay: exitDay ?? '' },
+    { skip: !employeeId || !exitDay, refetchOnMountOrArgChange: true }
+  );
+  const exitImpactPending = Boolean(exitDay) && (exitImpact.isFetching || exitImpact.isError);
   const disableStatusUpdate =
+    exitImpactPending ||
     exited || hasActiveReports || isCheckingManagerReports || hasDeactivationCheckError || activationBlocked;
 
   useEffect(() => {
@@ -308,7 +323,7 @@ const ChangeStatusForm = ({
             <Alert severity="warning">
               {exited
                 ? 'This staff member has left or retired. Their employment status is final.'
-                : 'This will disable sign-in immediately and record the last working day in the Service Book. You cannot undo this exit from Staff Status. Complete clearance separately.'}
+                : 'This will disable sign-in immediately and record the last working day in the Service Book. A later correction needs a second person’s approval in the Service Book. Complete clearance separately.'}
             </Alert>
           )}
           {formik.values.status.value !== EmployeeStatusType.Active && (
@@ -333,6 +348,14 @@ const ChangeStatusForm = ({
                       : 'Applies to Inactive, Left and Retired statuses.',
                 },
               }}
+            />
+          )}
+          {exitDay && (
+            <StaffExitImpactNotice
+              impact={exitImpact.currentData}
+              isFetching={exitImpact.isFetching}
+              isError={exitImpact.isError}
+              onRetry={exitImpact.refetch}
             />
           )}
           <TextField

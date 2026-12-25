@@ -1,6 +1,14 @@
 import { test, expect } from '@playwright/test';
 
 const url = '**/api/employees/synthetic-staff/service-book';
+const corrections = '**/api/employees/synthetic-staff/exit-corrections';
+const impact = {
+  attendanceAfterLastDayCount: 2,
+  firstAttendanceAfterLastDay: '2026-12-01',
+  lastAttendanceAfterLastDay: '2026-12-02',
+  leaves: [{ startDate: '2026-11-30', endDate: '2026-12-04', status: 'APPROVED', action: 'SHORTEN' }],
+  paidMonths: [{ month: '2026-11', isPaid: false, paidUntil: '2026-11-30' }],
+};
 const entry = {
   id: 'recorded-exit',
   type: 8,
@@ -34,6 +42,10 @@ test.beforeEach(async ({ page }) => {
     })
   );
   await page.route(`${url}/documents`, (route) => route.fulfill({ json: [] }));
+  await page.route(corrections, (route) => route.fulfill({ json: [] }));
+  await page.route(`${corrections}/impact?*`, (route) =>
+    route.fulfill({ json: { ...impact, lastDay: new URL(route.request().url()).searchParams.get('lastDay') } })
+  );
 });
 
 test('opens staff status before an exit has been recorded', async ({ page }) => {
@@ -66,6 +78,7 @@ test('records the last working day through status and reloads the checklist', as
   await page.getByRole('button', { name: 'Open Staff Status' }).click();
   await page.getByRole('combobox', { name: 'Select Status' }).click();
   await page.getByRole('option', { name: 'Left' }).click();
+  await expect(page.getByText('2 attendance days from 01/12/2026 to 02/12/2026', { exact: false })).toBeVisible();
   await page.getByLabel('Remarks').fill('Approved exit');
   await page.getByRole('button', { name: 'Update' }).click();
   await expect(page.getByText('Saved staff status · Left')).toBeVisible();
@@ -117,8 +130,42 @@ test('shows pending reviews read-only without Edit', async ({ page }) => {
     await expect(page.getByText('Reviewed', { exact: true })).toBeVisible();
     await expect(page.getByText('Pending', { exact: true })).toHaveCount(1);
     await expect(review).toHaveCount(0);
-    await page.getByRole('button', { name: 'Correct' }).click();
+    await page.getByRole('button', { name: 'Correct', exact: true }).click();
     await expect(page.getByLabel('Agreed last working day')).toBeDisabled();
+  });
+});
+
+[1440, 390].forEach((width) => {
+  test(`requests a corrected exit date at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    let sent: Record<string, unknown> | undefined;
+    await page.route(`${url}?*`, (route) => route.fulfill({ json: exited }));
+    await page.route(corrections, (route) => {
+      if (route.request().method() === 'POST') sent = route.request().postDataJSON();
+      return route.fulfill({
+        json: sent
+          ? [{
+              id: 'c1', type: 1, status: 1, previousLastDay: '2026-12-02', newLastDay: '2026-11-30',
+              reason: sent.reason, requestedByMe: true, signInOff: false,
+            }]
+          : [],
+      });
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Correct exit date' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Correct Exit Date' });
+    await dialog.getByRole('group', { name: 'Correct last working day *' }).click();
+    await page.keyboard.type('30112026');
+    await expect(dialog.getByText('November 2026 pay is locked up to 30/11/2026', { exact: false })).toBeVisible();
+    await dialog.getByLabel('Reason *').fill('Wrong date entered');
+    await dialog.screenshot({ path: test.info().outputPath(`exit-correction-${width}.png`) });
+    await dialog.getByRole('button', { name: 'Send for approval' }).click();
+    await expect(page.getByText('Change the last working day from 02/12/2026 to 30/11/2026', { exact: false })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Withdraw request' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Approve correction' })).toHaveCount(0);
+    expect(sent).toEqual({ type: 1, lastDay: '2026-11-30', reason: 'Wrong date entered' });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: test.info().outputPath(`exit-pending-${width}.png`), fullPage: true });
   });
 });
 

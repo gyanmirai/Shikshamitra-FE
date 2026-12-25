@@ -36,7 +36,7 @@ export type LeaveEarlyReturn = {
   reason: string;
   restoredUnits: number;
   creditUnits: number;
-  creditStatus: 'NotRequired' | 'Pending' | 'Approved' | 'Declined';
+  creditStatus: 'NotRequired' | 'Pending' | 'Approved' | 'Declined' | 'Reversed';
   recordedByCurrentUser: boolean;
   decisionRemarks?: string | null;
 };

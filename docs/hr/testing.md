@@ -11,7 +11,8 @@ audience: humans-and-agents
 # Validate HR frontend changes
 
 Use `RenderRole.test.tsx` and `chnage-status-form.ui.test.tsx` to verify that staff cannot change their own role, overwrite a restricted role or reverse a completed exit.
-Run `npx playwright test --config e2e/hr/staff-service-book.config.ts` to verify status-driven exit, read-only access and separate clearance reviews on narrow screens.
+Run `npx playwright test --config e2e/hr/staff-service-book.config.ts` to verify status-driven exit, exit corrections, read-only access and separate clearance reviews on narrow screens.
+Run `staff-exit-corrections.test.tsx` to cover second-person approval and the exit impact list.
 Run the rehire case in `e2e/hr/hr-navigation-performance.guest.spec.ts` with the local Next.js server to verify that a returning employee starts with a blank linked form.
 Use `employee.loading.test.tsx` and `employee-form.photo.test.tsx` for permission, date and multipart checks.
 Run `leave-early-return.test.tsx` to cover ending leave early and reviewing a balance credit.
