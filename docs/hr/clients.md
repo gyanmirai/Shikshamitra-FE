@@ -352,7 +352,12 @@ The frontend does not calculate financial totals or infer eligibility from regis
 
 `src/redux/hr/hrTableExportApi.ts` owns create, status, cancel and authenticated download calls under `/api/hr/table-exports`.
 `use-hr-table-export.ts` captures the current query and ordered data columns, polls a background capture and downloads only a completed file.
-The authenticated binary download reads the response once and passes a nonempty file of the requested type directly to the active table.
+The export waiter checks after 350 ms, 700 ms and 1,400 ms, then every two seconds while pending.
+Where supported, the Excel click asks for a destination before submitting the job.
+Dismissing the picker skips submission.
+The authenticated transfer checks file type, nonempty content and any available unencoded length.
+It writes directly to the selected file with backpressure and closes it only after a final session check.
+Browsers without a usable picker and PDF exports use a Blob download.
 It discards the file if the school, operator or session changes during transfer.
 Neither file bytes nor temporary download URLs enter the Redux cache.
 Cancel export requests cancellation while a job is pending and aborts the browser transfer once a file is ready.

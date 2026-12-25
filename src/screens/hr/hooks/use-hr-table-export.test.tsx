@@ -256,4 +256,50 @@ describe('complete HR table exports', () => {
     expect(rpc.status).not.toHaveBeenCalled();
     expect(rpc.download).not.toHaveBeenCalled();
   });
+
+  it('checks short jobs early, backs off, and stops at completion', async () => {
+    const queued = { ...completed, status: 'Queued' };
+    rpc.create.mockReturnValue(response(queued));
+    rpc.status.mockReturnValueOnce(response(queued)).mockReturnValueOnce(response(completed));
+    const { result } = renderHook(() => useHrTableExport('employee-table', {}));
+    const pending = result.current(request);
+    await vi.advanceTimersByTimeAsync(349);
+    expect(rpc.status).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(rpc.status).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(700);
+    await pending;
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(rpc.status).toHaveBeenCalledTimes(2);
+    expect(rpc.download).toHaveBeenCalledOnce();
+  });
+
+  it('does not queue an export when the user closes the file picker', async () => {
+    vi.stubGlobal('showSaveFilePicker', vi.fn().mockRejectedValue(new DOMException('Cancel', 'AbortError')));
+    vi.stubGlobal('navigator', { userActivation: { isActive: true } });
+    try {
+      const { result } = renderHook(() => useHrTableExport('employee-table', {}));
+      await act(() => result.current(request));
+      expect(rpc.create).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('passes the chosen destination to the transfer without writing before authorization', async () => {
+    const createWritable = vi.fn();
+    vi.stubGlobal('showSaveFilePicker', vi.fn().mockResolvedValue({ createWritable }));
+    vi.stubGlobal('navigator', { userActivation: { isActive: true } });
+    try {
+      const { result } = renderHook(() => useHrTableExport('employee-table', {}));
+      await act(() => result.current(request));
+      expect(rpc.download).toHaveBeenCalledOnce();
+      const transfer = rpc.download.mock.calls[0][0];
+      expect(createWritable).not.toHaveBeenCalled();
+      await transfer.openFile();
+      expect(createWritable).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

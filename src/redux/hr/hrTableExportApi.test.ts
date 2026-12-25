@@ -91,3 +91,29 @@ it.each([
   await expect(download(receive).unwrap()).rejects.toMatchObject({ status: 'CUSTOM_ERROR' });
   expect(receive).not.toHaveBeenCalled();
 });
+
+const workbook = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+it.each(['success', 'changed', 'truncated'])('streams Excel without a Blob and verifies it before close (%s)', async (scenario) => {
+  const change = scenario !== 'success';
+  const response = new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': workbook, 'Content-Length': scenario === 'truncated' ? '8' : '3' } });
+  const materialize = vi.spyOn(response, 'blob');
+  vi.stubGlobal('fetch', async () => response);
+  const close = vi.fn();
+  const abort = vi.fn();
+  const write = vi.fn(() => {
+    if (scenario === 'changed') clearCachedAuthSession();
+  });
+  const openFile = async () => new WritableStream<Uint8Array>({ write, close, abort });
+  const receive = vi.fn();
+  const task = store.dispatch(api.endpoints.downloadHrTableExport.initiate({
+    id: 'stream', format: 'excel', openFile, receive,
+  }));
+  if (change) await expect(task.unwrap()).rejects.toMatchObject({ status: 'CUSTOM_ERROR' });
+  else await expect(task.unwrap()).resolves.toBeUndefined();
+  expect(write).toHaveBeenCalledOnce();
+  expect(close).toHaveBeenCalledTimes(change ? 0 : 1);
+  expect(abort).toHaveBeenCalledTimes(change ? 1 : 0);
+  expect(materialize).not.toHaveBeenCalled();
+  expect(receive).not.toHaveBeenCalled();
+});

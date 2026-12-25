@@ -40,13 +40,13 @@ const rawBaseQuery = fetchBaseQuery(queryConfig);
 // fetchBaseQuery decodes a cloned response as text, even for a binary response handler.
 // Consume successful files once and leave errors on the normal parser and auth path.
 const binaryBaseQuery: typeof rawBaseQuery = async (args, api, options) => {
-  let file: Blob | undefined;
+  let file: Response | undefined;
   const read = fetchBaseQuery({
     ...queryConfig,
     fetchFn: async (input, init) => {
       const response = await fetch(input, init);
       if (!response.ok) return response;
-      file = await response.blob();
+      file = response;
       return new Response(null, { status: response.status, headers: response.headers });
     },
   });
@@ -219,7 +219,9 @@ const baseQueryWithAuth: typeof rawBaseQuery = async (
 
     if (extraOptions?.binaryDownload && !result.error) {
       const owner = `${sessionOwner?.tenantid}:${sessionOwner?.sub}`;
-      if (!isAuthSessionOwnerCurrent(sessionRevision, owner)) {
+      const isCurrent = () => !api.signal.aborted && isAuthSessionOwnerCurrent(sessionRevision, owner);
+      if (!isCurrent()) {
+        await (result.data as Response).body?.cancel();
         return {
           error: {
             status: 'CUSTOM_ERROR',
@@ -227,6 +229,7 @@ const baseQueryWithAuth: typeof rawBaseQuery = async (
           },
         };
       }
+      result.data = { response: result.data, isCurrent };
     }
     return result;
   } catch (error) {
