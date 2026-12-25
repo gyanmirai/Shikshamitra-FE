@@ -38,6 +38,39 @@ describe('manual attendance status mapper', () => {
     expect(buildManualAttendanceSaveEntries([{ ...own, status: absent }])).toEqual([]);
   });
 
+  it('keeps staff on holiday out of bulk marks and withdraws a mistaken holiday mark', () => {
+    const [working, away, saved] = mapManualAttendanceDayResponseToRows({
+      isHoliday: true,
+      holidayName: 'Local festival',
+      captureMode: 'manual_status',
+      items: [
+        { employeeId: 'working', status: TAKE_ATTENDANCE_STATUS.NotMarked },
+        { employeeId: 'away', status: TAKE_ATTENDANCE_STATUS.NotMarked, isHoliday: true },
+        {
+          employeeId: 'saved',
+          status: TAKE_ATTENDANCE_STATUS.Present,
+          isHoliday: true,
+          hasSavedAttendance: true,
+          requiresExplicitPunchEdit: true,
+          holidayWorkReason: 'Exam duty',
+        },
+      ],
+    });
+    const { Present, Absent } = MANUAL_ATTENDANCE_UI_STATUS;
+    expect(working.isHoliday).toBe(false);
+    expect(
+      applyManualAttendanceBulkStatus([working, away, saved], Absent).map((row) => row.status)
+    ).toEqual([Absent, away.status, Present]);
+    expect(applyManualAttendanceRowStatus(away, Absent)).toEqual(away);
+    expect(
+      buildManualAttendanceSaveEntries([applyManualAttendanceRowStatus(saved, Absent)])[0]
+    ).toMatchObject({ statusWire: 'ABSENT', holidayWorkReason: 'Exam duty' });
+    // A mark saved before the day became a holiday sends its status with the first reason.
+    const earlier = { ...saved, savedHolidayWorkReason: '' };
+    expect(buildManualAttendanceSaveEntries([earlier])[0]).toHaveProperty('statusWire', 'PRESENT');
+    expect(buildManualAttendanceSaveEntries([saved])[0]).not.toHaveProperty('statusWire');
+  });
+
   it.each([
     { hasCurrentData: true, isFetching: false, allowed: true },
     { hasCurrentData: false, isFetching: true, allowed: false },

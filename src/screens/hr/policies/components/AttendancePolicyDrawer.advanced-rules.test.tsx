@@ -211,15 +211,15 @@ describe('AttendancePolicyDrawer advanced rules', () => {
       />
     );
 
-    expect(screen.getByText(/Holiday work is paid as regular work/i)).toBeInTheDocument();
+    expect(screen.getByText(/Holiday work: paid as regular work \(not applied to pay yet\)/i)).toBeInTheDocument();
     expect(screen.getByText('Paid')).toBeInTheDocument();
   });
 
   it.each([
-    ['no_benefit', /Holiday work grants No Benefit/i],
-    ['comp_off', /Holiday work grants Comp Off/i],
-    ['ot_payout', /Holiday work grants Overtime Pay/i],
-    ['both', /Holiday work grants Both/i],
+    ['no_benefit', /Holiday work: No Benefit \(not applied to pay yet\)/i],
+    ['comp_off', /Holiday work: Comp Off \(not applied to pay yet\)/i],
+    ['ot_payout', /Holiday work: Overtime Pay \(not applied to pay yet\)/i],
+    ['both', /Holiday work: Both \(not applied to pay yet\)/i],
   ])('summarizes holiday compensation value %s', (holidayWorkBehavior, summaryText) => {
     renderWithProviders(
       <AttendancePolicyDrawerHarness

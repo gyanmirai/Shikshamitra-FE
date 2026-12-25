@@ -106,7 +106,7 @@ vi.mock('src/components/customizabaleTable', () => ({
   default: (props: any) => {
     captured.table = props;
     const visibleColumns = props.columns.filter((column: any) =>
-      ['status', 'timeIn', 'timeOut', 'errors'].includes(column.id)
+      ['status', 'timeIn', 'timeOut', 'remarks', 'errors'].includes(column.id)
     );
     return (
       <div>
@@ -168,6 +168,59 @@ describe('manual attendance endpoint-owned table filters', () => {
           remarks: '',
         }],
       }));
+    } finally {
+      captured.day = original;
+      captured.write.mockReset();
+      captured.refetch.mockReset();
+    }
+  });
+
+  it('marks the group that works a school holiday and asks why others came in', async () => {
+    const original = captured.day;
+    const [staff] = original.items;
+    captured.day = {
+      ...original,
+      isHoliday: true,
+      holidayName: 'Local festival',
+      items: [
+        { ...staff, status: 0 },
+        {
+          ...staff,
+          employeeId: 'synthetic-2',
+          employeeCode: 'SYN-2',
+          status: 0,
+          isHoliday: true,
+          holidayReason: 'Holiday: Local festival',
+        } as (typeof original.items)[number],
+      ],
+    } as typeof original;
+    captured.write.mockClear().mockImplementation(() => ({ unwrap: async () => ({}) }));
+    captured.refetch.mockClear().mockImplementation(() => ({ unwrap: async () => captured.day }));
+    try {
+      show();
+      expect(screen.getByRole('button', { name: 'Lock' })).toBeEnabled();
+      expect(screen.getByText('Holiday: Local festival. Mark only if they worked.')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Mark SYN-2 Absent' })).toHaveAttribute(
+        'aria-disabled',
+        'true'
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Mark SYN-1 Present' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Mark SYN-2 Present' }));
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+      expect(captured.write).not.toHaveBeenCalled();
+
+      fireEvent.change(screen.getByLabelText(/Holiday work reason/), {
+        target: { value: ' Exam duty ' },
+      });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+      const { entries } = captured.write.mock.calls[0][0];
+      expect(entries[0]).toMatchObject({ employeeId: 'synthetic-1', statusWire: 'PRESENT' });
+      expect(entries[0]).not.toHaveProperty('holidayWorkReason');
+      expect(entries[1]).toMatchObject({
+        employeeId: 'synthetic-2',
+        statusWire: 'PRESENT',
+        holidayWorkReason: 'Exam duty',
+      });
     } finally {
       captured.day = original;
       captured.write.mockReset();

@@ -50,8 +50,8 @@ function buildAttendanceSummary(form: HRPolicyWorkspaceContext['attendanceForm']
     : 'Early exit tracking disabled';
   const holidaySummary =
     form.holidayWorkBehavior === 'paid'
-      ? 'Holiday work is paid as regular work'
-      : `Holiday work grants ${holidayLabel}`;
+      ? 'Holiday work: paid as regular work (not applied to pay yet)'
+      : `Holiday work: ${holidayLabel} (not applied to pay yet)`;
   const penaltyAmount = Number(form.penaltyDeductionAmount || 0);
   const penaltySummary =
     form.penaltyType === 'salary_deduction' && penaltyAmount > 0
@@ -249,7 +249,7 @@ export function AttendanceAdvancedRules({ ctx }: { ctx: HRPolicyWorkspaceContext
               <Typography variant="subtitle2">Holiday Rules</Typography>
               <DrawerSelectField
                 label="Holiday Compensation"
-                help="Defines how work on holidays should be compensated."
+                help="Records the school's rule for work on holidays. It is not applied to pay yet, so holiday work adds no amount to a payslip."
                 value={attendanceForm.holidayWorkBehavior}
                 onChange={(event) =>
                   setAttendanceForm((current) => ({

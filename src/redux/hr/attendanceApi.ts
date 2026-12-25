@@ -63,6 +63,7 @@ export interface TakeAttendanceDayResponse {
     isHoliday?: boolean;
     holidayName?: string | null;
     holidayReason?: string | null;
+    holidayWorkReason?: string | null;
     isApprovedLeave?: boolean;
     isOwnAttendance?: boolean;
     canEditOwnAttendance?: boolean;

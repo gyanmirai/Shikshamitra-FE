@@ -20,10 +20,9 @@ import { rowProps, useManualAttendanceColumns } from './use-manual-attendance-co
 
 type AttendanceDay = ReturnType<typeof useManualAttendanceDay>;
 
-function lockHint({ dayReady, isFutureDate, isLocked, isHoliday, holidayReason }: AttendanceDay) {
+function lockHint({ dayReady, isFutureDate, isLocked }: AttendanceDay) {
   if (!dayReady) return 'Wait for attendance to finish loading';
   if (isFutureDate && !isLocked) return 'Future dates cannot be locked';
-  if (isHoliday) return holidayReason || 'Holiday dates cannot be locked';
   return isLocked ? 'Attendance is locked. Click to unlock' : 'Click to lock attendance';
 }
 
@@ -128,7 +127,7 @@ const ManualAttendanceScreen = () => {
           { name: 'Attendance Management', href: hrPaths.attendance.dashboard },
           { name: 'Mark Attendance' },
         ]}
-        description="Choose a date and mark each staff member. Bulk actions apply to this page and skip your own row."
+        description="Choose a date and mark each staff member. Bulk actions apply to this page and skip your own row and staff on holiday."
       />
 
       <Box
@@ -263,7 +262,7 @@ const ManualAttendanceScreen = () => {
           >
             {isHoliday && <Label color="default">{holidayReason || 'Holiday'}</Label>}
 
-            {canMark && !isLocked && !isHoliday && !isFutureDate && !isOutsideAcademicYear && (
+            {canMark && !isLocked && !isFutureDate && !isOutsideAcademicYear && (
               <Button
                 size="small"
                 variant="outlined"
@@ -305,7 +304,6 @@ const ManualAttendanceScreen = () => {
                 startIcon={<Iconify icon={GlobalIcons.submit} sx={{ fontSize: '16px' }} />}
                 onClick={handleSave}
                 disabled={
-                  isHoliday ||
                   !canMutateCurrentDay ||
                   isFutureDate ||
                   isOutsideAcademicYear ||
