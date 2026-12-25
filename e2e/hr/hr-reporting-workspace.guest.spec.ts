@@ -133,7 +133,7 @@ test('all accessible starters execute through the same validated preview pipelin
   expect(response.ok()).toBeTruthy();
   const library: ReportTemplate[] = await response.json();
   const starters = library.filter((item) => item.isBuiltIn);
-  expect(starters).toHaveLength(18);
+  expect(starters).toHaveLength(21);
   expect(starters.map((item) => item.definition.dataSource)).not.toContain('performance');
   for (const template of starters) {
     const choices = await page.request.get(

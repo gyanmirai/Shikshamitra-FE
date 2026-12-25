@@ -2240,6 +2240,7 @@
             "src/screens/hr/reports/workspace/ReportRunResult.tsx",
             "docs/hr/workflows.md"
           ],
+          "help": "For PF contributions, ESI contributions and Professional tax, choose one month and lock its payroll first. Check before filing lists missing numbers, unanswered pension membership and other details to confirm. An amount shown as a dash, or left blank in Excel and PDF, is not known and is left out of the totals, so correct the staff record and check it before filing.",
           "statusGuide": {
             "title": "Report progress and recovery",
             "entries": [
