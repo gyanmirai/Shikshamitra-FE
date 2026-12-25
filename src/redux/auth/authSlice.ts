@@ -75,8 +75,12 @@ async function readFailureCode(response: Response): Promise<string | undefined> 
 export const loadUser = createAsyncThunk(
   'auth/loadUser',
   async (userSession: any, { rejectWithValue, signal }) => {
+    const permissionController = new AbortController();
+    const cancelPermissions = () => permissionController.abort();
+    signal.addEventListener('abort', cancelPermissions, { once: true });
     try {
       const userId = userSession?.profile?.sub;
+      const tenantId = userSession?.profile?.tenantid;
       const accessToken = userSession?.accessToken;
 
       if (!userId || !accessToken || userSession?.error) {
@@ -87,10 +91,25 @@ export const loadUser = createAsyncThunk(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${accessToken}`,
       };
-      const contextResponse = await fetch(
+      const contextRequest = fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/api/host/session-context`,
         { headers, signal }
       );
+      const readPermissions = async () => {
+        try {
+          const response = await fetch(
+            `${process.env.NEXT_PUBLIC_API_URL}/api/permission-management/permissions?providerName=U&providerKey=${encodeURIComponent(userId)}`,
+            { method: 'GET', headers, signal: permissionController.signal }
+          );
+          return { response };
+        } catch (error) {
+          // Account verification takes precedence even if the permission read fails first.
+          return { error };
+        }
+      };
+      const schoolClaim = typeof tenantId === 'string' && tenantId.trim().length > 0;
+      const pendingPermissions = schoolClaim ? readPermissions() : undefined;
+      const contextResponse = await contextRequest;
 
       if (!contextResponse.ok) {
         return rejectWithValue({
@@ -121,10 +140,12 @@ export const loadUser = createAsyncThunk(
         };
       }
 
-      const permissionResponse = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/permission-management/permissions?providerName=U&providerKey=${encodeURIComponent(userId)}`,
-        { method: 'GET', headers, signal }
-      );
+      if (schoolClaim && sessionContext.tenantId?.toLowerCase() !== tenantId.toLowerCase())
+        return rejectWithValue({ status: 'INVALID_RESPONSE', message: 'Invalid account context.' });
+
+      const result = await (pendingPermissions ?? readPermissions());
+      if ('error' in result) throw result.error;
+      const permissionResponse = result.response;
 
       if (!permissionResponse.ok) {
         return rejectWithValue({
@@ -145,6 +166,9 @@ export const loadUser = createAsyncThunk(
       };
     } catch (error) {
       return rejectWithValue({ status: 'FETCH_ERROR', message: String(error) });
+    } finally {
+      signal.removeEventListener('abort', cancelPermissions);
+      cancelPermissions();
     }
   }
 );
