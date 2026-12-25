@@ -82,9 +82,18 @@ vi.mock('src/components/iconify', () => ({ Iconify: () => null }));
 vi.mock('src/components/custom-upload', () => ({ default: () => null }));
 vi.mock('src/hooks/use-formik-error-focus', () => ({ useFormikErrorFocus: vi.fn() }));
 vi.mock('src/components/paginated-search-select', () => ({
-  PaginatedSearchSelect: ({ fetchOptions }: any) => {
+  PaginatedSearchSelect: ({ fetchOptions, onChange }: any) => {
     mocks.fetchStaff = fetchOptions;
-    return null;
+    return (
+      <>
+        <button type="button" onClick={() => onChange(null, { id: 'employee-2', label: 'Riya' })}>
+          Choose another person
+        </button>
+        <button type="button" onClick={() => onChange(null, { id: 'employee-1', label: 'Me' })}>
+          Choose myself
+        </button>
+      </>
+    );
   },
 }));
 vi.mock('src/screens/hr/recovery/hr-setup-controls', () => ({
@@ -330,6 +339,29 @@ describe('Leave request policy-aware validation', () => {
     expect(screen.getByLabelText('Start Date *')).toHaveAttribute('data-min-date', '');
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+  });
+
+  it('lets HR enter past leave for another person but not for themselves', async () => {
+    render(<AddLeaveRequest mode="hr" />);
+    expect(screen.getByLabelText('Start Date *')).toHaveAttribute('data-disable-past', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose another person' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Start Date *')).toHaveAttribute('data-disable-past', 'false')
+    );
+    await fillRequest('2026-11-02', '2026-11-03');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose myself' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(
+      await screen.findByText('Choose today or a later date for your own leave.')
+    ).toBeVisible();
+    expect(mocks.create).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose another person' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+    expect(mocks.create.mock.calls[0][0].body.get('startDate')).toBe('2026-11-02');
   });
 
   it('selects a future zero-notice policy even when today requires five days', async () => {

@@ -59,6 +59,7 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
     leaveBalanceWarning,
     shiftPreviewQuery,
     halfDayPreview,
+    allowsPastDates,
     isLeaveRequestSubmitting,
   } = useLeaveRequestForm(props);
   const {
@@ -249,7 +250,7 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
                   value={values.startDate}
 
             format="DD-MM-YYYY"
-                  disablePast
+                  disablePast={!allowsPastDates}
                   onChange={(value) => {
                     setFieldValue('startDate', value);
                     if (values.halfDay) {
@@ -278,7 +279,7 @@ const AddLeaveRequest = (props: AddLeaveRequestProps) => {
                   value={values.endDate}
                   disabled={values.halfDay}
             format="DD-MM-YYYY"
-                  disablePast
+                  disablePast={!allowsPastDates}
                   minDate={values.startDate || undefined}
                   onChange={(value) => setFieldValue('endDate', value)}
                   slotProps={{

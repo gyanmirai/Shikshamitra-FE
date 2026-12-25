@@ -26,6 +26,19 @@ type LeaveRequestQueryArgs = {
   leavePolicyId?: string;
   paidType?: string;
   employeeId?: string;
+  creditPending?: boolean;
+};
+
+export type LeaveEarlyReturn = {
+  leaveId: string;
+  previousEndDate: string;
+  returnDate: string;
+  reason: string;
+  restoredUnits: number;
+  creditUnits: number;
+  creditStatus: 'NotRequired' | 'Pending' | 'Approved' | 'Declined';
+  recordedByCurrentUser: boolean;
+  decisionRemarks?: string | null;
 };
 
 export type LeaveShiftHalf = 'first' | 'second';
@@ -122,6 +135,7 @@ export const buildLeaveRequestQueryParams = ({
   leavePolicyId,
   paidType,
   employeeId,
+  creditPending,
 }: LeaveRequestQueryArgs = {}) => ({
   academicYearId,
   ...(monthYear != null && monthYear !== '' ? { 'month-year': monthYear } : {}),
@@ -132,6 +146,7 @@ export const buildLeaveRequestQueryParams = ({
   ...(leavePolicyId ? { leavePolicyId } : {}),
   ...(paidType ? { paidType } : {}),
   ...(employeeId ? { employeeId } : {}),
+  ...(creditPending ? { creditPending } : {}),
 });
 
 type LeaveYearEndSettlementRowsQuery = {
@@ -388,6 +403,28 @@ export const leaveApi = api.injectEndpoints({
       }),
       invalidatesTags: [employeeType.employee, employeeType.hrDashboard, employeeType.runPayroll],
     }),
+    endLeaveEarly: builder.mutation<
+      LeaveEarlyReturn,
+      { id: string; body: { returnDate: string; reason: string } }
+    >({
+      query: ({ id, body }) => ({
+        url: `/leave-management/${id}/end-early`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: (_result, error) => (error ? [] : leaveAttendanceInvalidationTags),
+    }),
+    decideLeaveCredit: builder.mutation<
+      LeaveEarlyReturn,
+      { id: string; approve: boolean; remarks: string }
+    >({
+      query: ({ id, approve, remarks }) => ({
+        url: `/leave-management/${id}/credit/${approve ? 'approve' : 'decline'}`,
+        method: 'PATCH',
+        body: { remarks },
+      }),
+      invalidatesTags: (_result, error) => (error ? [] : leaveAttendanceInvalidationTags),
+    }),
 
     getMyLeaveBalance: builder.query({
       query: ({ academicYearId, employeeId }) => ({
@@ -492,6 +529,8 @@ export const {
   useCancelMyLeaveRequestMutation,
   useApproveLeaveRequestMutation,
   useRejectLeaveRequestMutation,
+  useEndLeaveEarlyMutation,
+  useDecideLeaveCreditMutation,
   useGetMyLeaveBalanceQuery,
   useGetSelfLeaveBalanceQuery,
   useGetLeaveYearEndSettlementPageQuery,

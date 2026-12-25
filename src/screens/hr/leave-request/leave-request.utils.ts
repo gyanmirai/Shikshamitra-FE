@@ -7,12 +7,12 @@ import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { formatLeaveCalendarDateForPayload } from './leave-dates';
 
 export {
+  isDateWithinAcademicYear,
+  getAcademicYearStartMonth,
   parseApiDateWithoutTimezoneShift,
   formatLeaveCalendarDateForPayload,
   formatLeaveCalendarDateForDisplay,
   resolveAcademicYearIdForLeaveDate,
-  isDateWithinAcademicYear,
-  getAcademicYearStartMonth,
   shouldDisableMonthBeforeAcademicYearStart,
 } from './leave-dates';
 
@@ -167,6 +167,20 @@ export function shouldEnforceLeaveNoticePeriod(
   }
 
   return !employee?.id || employee.id === SELF_EMPLOYEE_ID;
+}
+
+/** Past dates are for HR entering another person's leave. Everyone's own request starts today or later. */
+export function canEnterPastLeaveDates(
+  mode: LeaveRequestMode,
+  employee: EmployeeOption | null,
+  authEmployeeId?: string
+): boolean {
+  return (
+    mode !== 'self' &&
+    Boolean(employee?.id) &&
+    employee?.id !== SELF_EMPLOYEE_ID &&
+    employee?.id !== authEmployeeId
+  );
 }
 
 export function getActiveLeavePolicyRules(policy: LeavePolicyOption | null | undefined) {

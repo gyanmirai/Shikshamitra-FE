@@ -42,6 +42,7 @@ const TABLE_TITLE = 'Staff settlement details';
 const PAGE_SIZE = 25;
 const ISSUE_LABELS: Record<string, string> = {
   pending_leave: 'Pending leave',
+  pending_leave_credit: 'Leave balance credit needs a decision',
   missing_target_academic_year: 'Set up the next academic year',
   missing_target_paid_rule: 'Set up a paid leave rule for the next year',
   payroll_locked: 'Payroll is locked',

@@ -277,8 +277,14 @@ The staff-profile leave tab retains its existing employee-specific history.
 Leave Center opens Approvals with pending requests across the selected academic year.
 Month narrows the rows and export to a single month.
 Locked payroll prevents leave approval and cancellation for affected dates.
+End leave early is available on another person's approved leave that covers more than one day.
+Enter the first day back at work and a reason.
+Days in a locked payroll month show as Credit pending until a different person chooses Review balance credit and approves or declines them.
+Use the Credit pending status to list those requests.
+The request details show the return date, original end date, returned days and credit decision.
+HR can enter past dates when applying for another person, while everyone's own leave starts today or later.
 
-Apply Leave reads the selected paid-type rule from the current staff/date policy preview for minimum notice, including zero-day and one-day rules. Keep candidate dates selectable: one date's notice requirement must not become a global calendar minimum that hides another date with a different effective policy. Validate the selected date only against its own resolved preview, refresh notice errors when that preview changes, and retain the no-past-date picker rule. Loading or failed previews remain submission prerequisites. Requested days and balance warnings are advisory estimates: the server validates the request-date policy and staff work calendar, including weekends and holidays. A local estimate must not block submission; server notice and balance errors stay attached to the draft.
+Apply Leave reads the selected paid-type rule from the current staff/date policy preview for minimum notice, including zero-day and one-day rules. Keep candidate dates selectable: one date's notice requirement must not become a global calendar minimum that hides another date with a different effective policy. Validate the selected date only against its own resolved preview, refresh notice errors when that preview changes, and retain the no-past-date picker rule for the signed-in person's own leave. Loading or failed previews remain submission prerequisites. Requested days and balance warnings are advisory estimates: the server validates the request-date policy and staff work calendar, including weekends and holidays. A local estimate must not block submission; server notice and balance errors stay attached to the draft.
 
 ## HR setup wizard
 

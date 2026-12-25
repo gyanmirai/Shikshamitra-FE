@@ -32,6 +32,7 @@ import {
   parseApiProblemDetail,
   LEAVE_POLICY_INACTIVE,
   LEAVE_POLICY_NOT_FOUND,
+  canEnterPastLeaveDates,
   LEAVE_MAX_DAYS_EXCEEDED,
   isDateWithinAcademicYear,
   isSelectedPaidTypeVisible,
@@ -139,6 +140,11 @@ export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveReques
           'is-valid-dayjs',
           'Start Date must be a valid date',
           (value) => value && dayjs(value as Dayjs).isValid()
+        )
+        .test('own-leave-not-past', 'Choose today or a later date for your own leave.', (value, context) =>
+          !value ||
+          canEnterPastLeaveDates(mode, (context.parent as FormValues).employee, authEmployeeId) ||
+          !dayjs(value as Dayjs).isBefore(dayjs(), 'day')
         )
         .test('minimum-notice-period', (value, context) => {
           const { employee, paidType } = context.parent as FormValues;
@@ -477,6 +483,7 @@ export function useLeaveRequestForm({ handleClose, mode = 'hr' }: AddLeaveReques
     leaveBalanceWarning,
     shiftPreviewQuery,
     halfDayPreview,
+    allowsPastDates: canEnterPastLeaveDates(mode, values.employee, authEmployeeId),
     isLeaveRequestSubmitting: isSubmitting || isLoading,
   };
 }

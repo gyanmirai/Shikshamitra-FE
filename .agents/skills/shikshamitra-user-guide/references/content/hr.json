@@ -1683,7 +1683,7 @@
             "src/screens/hr/leave-request/leave-approvals.tsx",
             "docs/hr/workflows.md"
           ],
-          "help": "If payroll is locked for the dates, contact payroll staff before changing the leave decision. If an attendance mark conflicts with approved leave, review the leave decision in Leave Center before trying to edit Mark Attendance."
+          "help": "If payroll is locked for the dates, contact payroll staff before changing the leave decision. If an attendance mark conflicts with approved leave, review the leave decision in Leave Center before trying to edit Mark Attendance. If the person returned early, use End leave early on the approved request and enter the first day back and a reason. Days in a locked payroll month show as Credit pending until a different person approves them in Review balance credit."
         }
       ]
     },
