@@ -80,11 +80,13 @@ export function ReportRunResult({ id }: { id: string }) {
         {run.parameters.departments.join(', ') || 'All authorized'}.
       </Typography>
       {(error || run.errorMessage) && <Alert severity="error">{error || run.errorMessage}</Alert>}
-      {run.warnings.map((warning) => (
-        <Alert key={warning} severity="warning">
-          {warning}
+      {!!run.warnings.length && (
+        <Alert severity="warning">
+          {run.warnings.map((warning) => (
+            <Box key={warning}>{warning}</Box>
+          ))}
         </Alert>
-      ))}
+      )}
       {run.isExpired && (
         <HrNotice severity="info">
           This captured result has expired. Generate again to capture current data for the required
@@ -167,7 +169,7 @@ export function ReportRunResult({ id }: { id: string }) {
         </Stack>
       )}
       {run.status === 'Completed' && !run.isExpired && (
-        <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+        <Box sx={{ flex: '1 0 auto', height: 0, minHeight: 360, overflow: 'hidden' }}>
           {rowsError ? (
             <Alert
               severity="error"

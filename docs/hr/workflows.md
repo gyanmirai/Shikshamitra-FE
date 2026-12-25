@@ -1226,6 +1226,10 @@ When activation is rejected, the last server-reported blockers remain available 
 Open Reporting > Reports to generate a report or reopen captured results.
 Choose Generate report, select a published template, then choose the reporting period and applicable staff filters.
 Salary statement templates require exactly one staff member before generation.
+PF contributions, ESI contributions and Professional tax each cover one whole month of issued payslips.
+Their Check before filing column lists missing or unclear details, and unknown pension amounts show as a dash on screen and stay blank in downloads, never as zero.
+Run warnings share one alert so the result table stays in view.
+The [backend contract](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/references/reporting-workspace.md#statutory-contribution-reports) owns the row and amount rules.
 Generation opens the fixed captured result, where downloads, cancellation, retry, and Generate again retain their existing behavior.
 Back from report options restores the template chooser's filters.
 
