@@ -1,6 +1,8 @@
 import { api } from '../service';
 import { employeeType } from '../tagTypes';
+import { saveExport } from './hr-export-download';
 
+import type { ExportTransfer } from './hr-export-download';
 import type {
   HrReportSort,
   HrReportField,
@@ -223,12 +225,17 @@ export const reportingWorkspaceApi = api.injectEndpoints({
       }),
       invalidatesTags: (_result, _error, { id }) => [{ type: employeeType.hrReports, id }],
     }),
-    downloadReportingRun: builder.mutation<Blob, { id: string; format: 'excel' | 'pdf' }>({
-      query: ({ id, format }) => ({
-        url: `${root}/runs/${id}/download`,
-        params: { format },
-        responseHandler: (response) => (response.ok ? response.blob() : response.json()),
-      }),
+    downloadReportingRun: builder.mutation<void, ExportTransfer>({
+      extraOptions: { binaryDownload: true },
+      async queryFn(transfer, { signal }, _options, baseQuery) {
+        const result = await baseQuery({
+          url: `${root}/runs/${encodeURIComponent(transfer.id)}/download`,
+          params: { format: transfer.format },
+          cache: 'no-store',
+        });
+        if (result.error) return { error: result.error };
+        return saveExport(result.data, transfer, signal);
+      },
     }),
   }),
 });

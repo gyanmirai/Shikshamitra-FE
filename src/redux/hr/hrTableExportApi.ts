@@ -1,5 +1,9 @@
 import { api } from 'src/redux/service';
 
+import { saveExport } from './hr-export-download';
+
+import type { ExportTransfer } from './hr-export-download';
+
 export type HrTableExportStatus = {
   id: string;
   name?: string;
@@ -23,28 +27,15 @@ export const hrTableExportApi = api.injectEndpoints({
     hrTableExportStatus: builder.query<HrTableExportStatus, string>({
       query: (id) => `/hr/table-exports/${id}`,
     }),
-    downloadHrTableExport: builder.mutation<
-      void,
-      { id: string; format: 'excel' | 'pdf'; receive: (file: Blob) => void }
-    >({
+    downloadHrTableExport: builder.mutation<void, ExportTransfer>({
       extraOptions: { binaryDownload: true },
-      async queryFn({ id, format, receive }, { signal }, _options, baseQuery) {
+      async queryFn(transfer, { signal }, _options, baseQuery) {
         const result = await baseQuery({
-          url: `/hr/table-exports/${encodeURIComponent(id)}/download`,
+          url: `/hr/table-exports/${encodeURIComponent(transfer.id)}/download`,
           cache: 'no-store',
         });
         if (result.error) return { error: result.error };
-        const type =
-          format === 'pdf'
-            ? 'application/pdf'
-            : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-        const file = result.data;
-        if (!(file instanceof Blob) || !file.size || file.type.split(';')[0] !== type) {
-          return { error: { status: 'CUSTOM_ERROR', error: 'The export file was unavailable.' } };
-        }
-        // Forward private file bytes directly to the active table, outside the Redux cache.
-        if (!signal.aborted) receive(file);
-        return { data: undefined };
+        return saveExport(result.data, transfer, signal);
       },
     }),
     cancelHrTableExport: builder.mutation<void, string>({

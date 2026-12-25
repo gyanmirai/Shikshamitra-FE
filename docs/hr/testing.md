@@ -36,6 +36,11 @@ Run the leave policy case in `e2e/hr/hr-ui-consistency.guest.spec.ts` for inline
 
 Start with the affected area in the coverage map.
 Before merging, run the HR suites and check the changed paths with ESLint.
+For shared table exports, run `hrTableExportApi.test.ts` and `use-hr-table-export.test.tsx`.
+Check that dismissing the Excel picker creates no job and that cancelling mid-transfer aborts the writable file.
+Verify a complete workbook on a browser with the picker and on the Blob fallback.
+Confirm rejected access, changed school or operator, and a truncated file cannot commit a download.
+
 Use the backend [HR test guide](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/testing.md) for contracts and persistence.
 
 ```sh

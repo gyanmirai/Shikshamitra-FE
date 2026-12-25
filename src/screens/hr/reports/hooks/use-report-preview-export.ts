@@ -2,6 +2,7 @@ import type { TableExportRequest } from 'src/components/customizabaleTable/types
 import type { ReportDesign, ReportParameters } from 'src/redux/hr/hrReportingWorkspaceApi';
 
 import { useRef, useCallback } from 'react';
+import { chooseWorkbook } from 'src/screens/hr/hooks/hr-export-destination';
 import { useExportJob, useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import {
   useLazyGetReportingRunQuery,
@@ -16,10 +17,13 @@ export function useReportPreviewExport(definition: ReportDesign, parameters: Rep
   const exportCaptured = useHrTableExport('hr-generated-report', {});
   const current = useRef({ definition, parameters });
   current.current = { definition, parameters };
-  const { waitForJob } = useExportJob();
+  const { active, waitForJob } = useExportJob();
   return useCallback(
     async (request: TableExportRequest) => {
-      const run = await capture(structuredClone(current.current)).unwrap();
+      const snapshot = structuredClone(current.current);
+      const destination = request.format === 'excel' ? await chooseWorkbook('hr-report') : undefined;
+      if (destination === null || !active(request.signal)) return;
+      const run = await capture(snapshot).unwrap();
       const result = await waitForJob(run, {
         signal: request.signal,
         read: (id) => read(id, false).unwrap(),
@@ -27,8 +31,8 @@ export function useReportPreviewExport(definition: ReportDesign, parameters: Rep
         timeout: 'Preview generation is taking too long. Narrow the selection and try again.',
         failure: (failed) => failed.errorMessage || 'Preview generation failed. Try again.',
       });
-      if (result) await exportCaptured(request, { runId: result.id });
+      if (result) await exportCaptured(request, { runId: result.id }, destination);
     },
-    [capture, read, exportCaptured, cancel, waitForJob]
+    [active, capture, read, exportCaptured, cancel, waitForJob]
   );
 }
