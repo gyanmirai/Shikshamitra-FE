@@ -71,6 +71,10 @@ export function useAttendanceDaySave() {
           if (errorCode === 'HR:Attendance:WritesPaused') {
             message = 'Attendance and leave writes are paused for this school.';
           }
+          if (errorCode === 'HR:Attendance:020326') {
+            message =
+              'The attendance policy does not allow changing saved marks by hand. Undo those changes, then save again.';
+          }
           if (errorCode === 'HR:Attendance:AvailabilityUnavailable') {
             message = 'The school’s HR availability could not be verified. Try again shortly.';
           }

@@ -479,7 +479,7 @@
           "access": "Use the Service Book actions available to authorized staff for that profile.",
           "steps": [
             "Open Service Book and review the chronology. Use Open Staff Status for a permanent exit. Choose Record milestone for other entries.",
-            "After exit, refresh the Clearance checklist and coordinate returns with Library staff. Use Record handover review or Record settlement review after completing each check. These entries do not issue payments or record returns.",
+            "After exit, refresh the Clearance checklist and coordinate returns with Library staff. Use Record handover review or Record settlement review after completing each check. These entries do not issue payments or record returns. To pay unused leave, notice or other dues, or recover an amount, use Prepare settlement under Final settlement. It is added to the payroll month shown there.",
             "Enter the applicable dates and details. If a signed scan is needed, upload it in Staff Documents first and select its record and version in the milestone.",
             "For confidential material held elsewhere or a missing scan, enter an appropriate paper reference. Review and save the milestone.",
             "If the latest entry needs a correction, use Correct and provide the reason. For a wrong last working day or an exit entered by mistake, use Correct exit date or Undo exit with a reason. A different person with payroll lock permission must approve it here. After an undone exit, a user administrator selects Turn on sign-in and assigns access again."
@@ -1312,7 +1312,7 @@
           "access": "You need Mark Attendance access. Saving, locking or unlocking require the applicable actions, and staff scope still applies.",
           "steps": [
             "Select Date. If needed, choose Staff group or enter Department contains, then select Apply filters.",
-            "Choose Present, Half Day or Absent for each eligible row. Enter or correct times and remarks where the row and attendance policy allow them. On a staff member's holiday, choose Present or Half Day only if they worked and enter the reason. This records the work and adds no pay.",
+            "Choose Present, Half Day or Absent for each eligible row. Enter or correct times and remarks where the row and attendance policy allow them. If the policy does not allow manual correction, saved marks cannot be changed by hand and staff on device attendance are marked only by the device. On a staff member's holiday, choose Present or Half Day only if they worked and enter the reason. This records the work and adds no pay.",
             "Use Mark this page for a shared status and check exceptions. Bulk actions skip your own record.",
             "Ask another operator to mark your attendance. School administrators can edit their own row individually by entering a reason for the audit history.",
             "Select Save. Check the result before moving dates. Use Reset to return unsaved rows to their last loaded values.",

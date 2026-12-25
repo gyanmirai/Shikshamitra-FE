@@ -147,6 +147,8 @@ describe('staff exit impact', () => {
             { startDate: '2026-12-20', endDate: '2026-12-21', status: 'PENDING', action: 'CANCEL' },
           ],
           paidMonths: [{ month: '2026-12', isPaid: false, paidUntil: '2026-12-31' }],
+          openSettlementMonth: '2027-01',
+          lockedSettlementMonths: ['2026-12'],
         }}
       />
     );
@@ -155,5 +157,7 @@ describe('staff exit impact', () => {
     expect(screen.getByText(/09\/12\/2026 to 12\/12\/2026 will end on the last working day/)).toBeInTheDocument();
     expect(screen.getByText(/20\/12\/2026 to 21\/12\/2026 will be cancelled/)).toBeInTheDocument();
     expect(screen.getByText(/December 2026 pay is locked up to 31\/12\/2026/)).toBeInTheDocument();
+    expect(screen.getByText(/January 2027 payroll will be removed/)).toBeInTheDocument();
+    expect(screen.getByText(/December 2026 payroll is locked and stays/)).toBeInTheDocument();
   });
 });

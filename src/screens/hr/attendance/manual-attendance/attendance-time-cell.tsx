@@ -39,6 +39,11 @@ export function AttendanceTimeCell({
   statusReadOnly: boolean;
   updateRow: (id: string, patch: Partial<Record<'timeIn' | 'timeOut', string>>) => void;
 }) {
+  const canEdit =
+    !statusReadOnly &&
+    canMutateCurrentDay &&
+    !row.manualCorrectionBlocked &&
+    canEditManualAttendanceRow(row);
   if (row.captureMode === 'manual_status') {
     return <Typography variant="body2">-</Typography>;
   }
@@ -130,7 +135,7 @@ export function AttendanceTimeCell({
       }}
     >
       <Typography variant="body2">{displayTime || '\u2014'}</Typography>
-      {!statusReadOnly && canMutateCurrentDay && canEditManualAttendanceRow(row) && (
+      {canEdit && (
         <CustomTooltip
           title={`Edit ${field === 'timeIn' ? 'In-Time' : 'Out-Time'}`}
           arrow

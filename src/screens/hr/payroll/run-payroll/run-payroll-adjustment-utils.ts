@@ -31,6 +31,7 @@ export function getPayrollAdjustmentSourceLabel(
   if (adjustment?.sourceType === 'leave_year_end_encashment') {
     return 'Leave encashment';
   }
+  if (adjustment?.sourceType === 'final_settlement') return 'Final settlement';
 
   return 'System';
 }

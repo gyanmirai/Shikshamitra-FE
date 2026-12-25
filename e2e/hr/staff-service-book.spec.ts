@@ -8,6 +8,8 @@ const impact = {
   lastAttendanceAfterLastDay: '2026-12-02',
   leaves: [{ startDate: '2026-11-30', endDate: '2026-12-04', status: 'APPROVED', action: 'SHORTEN' }],
   paidMonths: [{ month: '2026-11', isPaid: false, paidUntil: '2026-11-30' }],
+  openSettlementMonth: null,
+  lockedSettlementMonths: [],
 };
 const entry = {
   id: 'recorded-exit',
@@ -99,6 +101,50 @@ test('shows pending reviews read-only without Edit', async ({ page }) => {
   await expect(page.getByText('Pending', { exact: true })).toHaveCount(2);
   await expect(page.getByText('Ask a Library administrator to verify returns.')).toBeVisible();
   await expect(page.getByRole('button', { name: /Record|Correct/ })).toHaveCount(0);
+});
+
+[1440, 390].forEach((width) => {
+  test(`adds a final settlement to payroll at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const terms = { leaveDays: 2, leaveComponentId: null, notice: 0, noticeDays: 0, noticeComponentId: null };
+    const lines = [{ name: 'Laptop', amount: 500, isEarning: false, reason: 'Not returned', earningComponentId: null }];
+    let settlement: Record<string, unknown> = {
+      lastDay: book.lastWorkingDay, payMonth: '2026-12', paidAfterExitMonth: false, dailyRate: 1000,
+      leaveDaysAvailable: 2, suggestedLeaveDays: 2, pendingLeaveDays: 0, leaveYearClosed: false,
+      agreedNoticeDays: null, noticeGivenOn: null, noticeDaysShort: null, current: null, payroll: null, locked: [],
+    };
+    await page.route(`${url}?*`, (route) => route.fulfill({ json: exited }));
+    await page.route('**/api/**/earning-options*', (route) => route.fulfill({ json: [] }));
+    await page.route('**/api/employees/synthetic-staff/final-settlement', (route) => {
+      if (route.request().method() === 'PUT') {
+        expect(route.request().postDataJSON()).toEqual({ ...terms, lines, concurrencyStamp: null });
+        settlement = {
+          ...settlement,
+          payroll: { netPay: 1500, blockingIssues: [] },
+          current: {
+            ...terms, lines, id: 's1', lastDay: book.lastWorkingDay, payMonth: '2026-12',
+            leaveAmount: 2000, noticeAmount: 0, total: 1500, concurrencyStamp: 'v1',
+          },
+        };
+      }
+      return route.fulfill({ json: settlement });
+    });
+    await page.goto('/?payroll=1');
+    await page.getByRole('button', { name: 'Prepare settlement' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Final Settlement' });
+    await dialog.getByRole('button', { name: 'Add amount' }).click();
+    await dialog.getByRole('combobox', { name: 'Type' }).click();
+    await page.getByRole('option', { name: 'Recover from staff' }).click();
+    await dialog.getByLabel('Name *').fill('Laptop');
+    await dialog.getByLabel('Amount *').fill('500');
+    await dialog.getByLabel('Reason *').fill('Not returned');
+    await expect(dialog.getByRole('status')).toContainText('₹1,500');
+    await expect(dialog.getByRole('button', { name: 'Add to payroll' })).toBeInViewport();
+    await dialog.getByRole('button', { name: 'Add to payroll' }).click();
+    await expect(page.getByText('Net pay for December 2026 with this settlement')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Remove' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
 });
 
 ([[11, 'handover', 390], [12, 'settlement', 768]] as const).forEach(([type, action, width]) => {

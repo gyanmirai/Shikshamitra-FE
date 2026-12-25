@@ -26,6 +26,8 @@ export const APPROVED_LEAVE_EDIT_REASON =
   'Approved leave cannot be changed here. Update the leave request first.';
 export const HOLIDAY_ABSENT_REASON =
   'Nobody is expected on a holiday. Mark Present or Half Day only for staff who worked.';
+export const MANUAL_CORRECTION_BLOCKED_REASON =
+  'The attendance policy does not allow this mark to be changed by hand.';
 export const OWN_ATTENDANCE_READ_ONLY = 'Ask another authorized staff member to record your attendance.';
 
 type ManualAttendanceTimeStatus =
@@ -49,6 +51,7 @@ export type ManualAttendanceSaveRow = {
   holidayWorkReason?: string;
   savedHolidayWorkReason?: string;
   requiresExplicitPunchEdit?: boolean;
+  manualCorrectionBlocked?: boolean;
   savedTimeIn?: string;
   savedTimeOut?: string;
   savedStatus?: ManualAttendanceUiStatus | string;
@@ -334,9 +337,11 @@ export const reapplyManualAttendanceDraft = <TRow extends ManualAttendanceSaveRo
     if (!original || !draft || !canEditManualAttendanceRow(row)) return row;
     return {
       ...row,
-      ...(draft.status !== original.status && { status: draft.status }),
-      ...(draft.timeIn !== original.timeIn && { timeIn: draft.timeIn }),
-      ...(draft.timeOut !== original.timeOut && { timeOut: draft.timeOut }),
+      ...(!row.manualCorrectionBlocked && {
+        ...(draft.status !== original.status && { status: draft.status }),
+        ...(draft.timeIn !== original.timeIn && { timeIn: draft.timeIn }),
+        ...(draft.timeOut !== original.timeOut && { timeOut: draft.timeOut }),
+      }),
       ...(draft.remarks !== original.remarks && { remarks: draft.remarks }),
       ...(row.isHoliday &&
         draft.holidayWorkReason !== original.holidayWorkReason && {
@@ -355,6 +360,9 @@ export const getManualAttendanceStatusDisabledReason = (
   }
   if (!canEditManualAttendanceRow(row)) {
     return APPROVED_LEAVE_EDIT_REASON;
+  }
+  if (row.manualCorrectionBlocked) {
+    return MANUAL_CORRECTION_BLOCKED_REASON;
   }
 
   if (

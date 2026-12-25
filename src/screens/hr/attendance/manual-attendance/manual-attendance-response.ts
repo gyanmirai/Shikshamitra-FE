@@ -60,6 +60,7 @@ export type ManualAttendanceApiEmployeeRow = {
   hasApprovedShiftRelativeHalfDay?: boolean;
   hasSavedAttendance?: boolean;
   requiresExplicitPunchEdit?: boolean;
+  manualCorrectionBlocked?: boolean;
   captureMode?: 'manual_status' | 'manual_with_time' | 'integrated';
   source?: string | null;
   status?: number;
@@ -138,6 +139,7 @@ export const mapManualAttendanceDayResponseToRows = (
       isApprovedLeave: item.isApprovedLeave || false,
       isOwnAttendance: Boolean(item.isOwnAttendance),
       canEditOwnAttendance: Boolean(item.canEditOwnAttendance),
+      ...(item.manualCorrectionBlocked && { manualCorrectionBlocked: true }),
       approvedLeaveId: item.approvedLeaveId,
       approvedLeaveKind: item.approvedLeaveKind,
       approvedLeaveLabel: item.approvedLeaveLabel,
