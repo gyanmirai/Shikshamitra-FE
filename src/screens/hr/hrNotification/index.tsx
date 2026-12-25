@@ -17,22 +17,22 @@ import AttendanceLeaveNotificationManagement from './Components/AttendanceLeaveN
 
 const TABS = [
   {
-    value: 'employee',
-    label: 'Staff',
-    icon: 'mdi:account-tie-outline',
-    Panel: EmployeeNotificationManagement,
-  },
-  {
-    value: 'attendanceLeave',
-    label: 'Attendance Management',
-    icon: 'mdi:clipboard-list-outline',
-    Panel: AttendanceLeaveNotificationManagement,
-  },
-  {
     value: 'events',
     label: 'HR Events',
     icon: GlobalIcons.bell,
     Panel: HrEventSettings,
+  },
+  {
+    value: 'attendanceLeave',
+    label: 'Attendance',
+    icon: 'mdi:clipboard-list-outline',
+    Panel: AttendanceLeaveNotificationManagement,
+  },
+  {
+    value: 'employee',
+    label: 'Invitations',
+    icon: 'mdi:account-tie-outline',
+    Panel: EmployeeNotificationManagement,
   },
 ];
 
@@ -58,14 +58,16 @@ export default function HRNotificationScreen() {
       />
       <Paper sx={{ flexShrink: 0, mb: 1 }}>
         <CustomTabs
+          density="compact"
           value={value}
           onChange={(_, tab: string) => {
             setIsBackClick(currentIndex > TABS.findIndex((item) => item.value === tab));
           }}
-          sx={{ '& .MuiTabs-flexContainer': { gap: 1.5 }, borderRadius: 2 }}
+          sx={{ borderRadius: 2 }}
           aria-label="Notification settings"
           variant="scrollable"
           scrollButtons="auto"
+          slotProps={{ tab: { px: { xs: 1, sm: 1.5 } } }}
         >
           {TABS.map((tab) => (
             <Tab
@@ -80,7 +82,13 @@ export default function HRNotificationScreen() {
               aria-controls="hr-notification-panel"
               value={tab.value}
               label={tab.label}
-              icon={<Iconify icon={tab.icon} width={20} />}
+              icon={
+                <Iconify
+                  icon={tab.icon}
+                  width={18}
+                  sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
+                />
+              }
               iconPosition="start"
             />
           ))}
@@ -101,7 +109,7 @@ export default function HRNotificationScreen() {
             minHeight: 0,
             minWidth: 0,
             overflowY: 'auto',
-            p: { xs: 1.5, sm: 2 },
+            p: value === 'events' ? 0 : { xs: 1.5, sm: 2 },
           }}
         >
           <Panel />

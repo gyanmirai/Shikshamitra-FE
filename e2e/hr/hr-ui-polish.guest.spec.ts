@@ -72,6 +72,8 @@ async function mockHr(page: Page, grantedPermissions = permissions, role = 'admi
           grantedPolicies: Object.fromEntries(grantedPermissions.map((name) => [name, true])),
         },
       };
+    } else if (url.pathname.endsWith('/hr/notifications/events')) {
+      body = { events: [], isDeliveryAvailable: true, isEmailConfigured: false };
     } else if (url.pathname.includes('/employees/me')) {
       body = employee;
     } else if (url.pathname.includes('academic-year')) {
@@ -330,7 +332,7 @@ test('invitation history hides link management from a view-only operator', async
   await page.route('**/api/hr/notifications/invitation-introduction', (route) =>
     route.fulfill({ json: { introduction: 'Welcome' } })
   );
-  await page.goto('/hr/hr-notification');
+  await page.goto('/hr/hr-notification?tab=employee');
   await expect(page.getByRole('tabpanel')).toContainText('Jamie Morgan');
   await expect(page.getByRole('button', { name: 'Edit introduction' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Review Jamie Morgan' }).click();
@@ -339,12 +341,17 @@ test('invitation history hides link management from a view-only operator', async
   await expect(page.getByTestId('employee-onboarding-copy-link')).toHaveCount(0);
 });
 
-test('HR events save per switch and a leave notice opens its request', async ({ page }) => {
+test('HR events save together after review and a leave notice opens its request', async ({
+  page,
+}) => {
   await mockHr(page);
   const event = (eventKey: string, category: string, supportsEmail = true) => ({
     eventKey,
     category,
     supportsEmail,
+    sampleSubject: 'Sample subject',
+    sampleMessage: 'Alex Patel requested leave for 12 to 14 July.',
+    isRemoved: false,
     enabled: true,
     emailEnabled: false,
     concurrencyStamp: 'first',
@@ -354,23 +361,37 @@ test('HR events save per switch and a leave notice opens its request', async ({ 
     event('HR.Leave.Approved', 'Leave'),
     event('HR.Payslip.Issued', 'Payslips', false),
   ];
+  let writes = 0;
+  let reads = 0;
   await page.route('**/api/hr/notifications/events**', (route) => {
     const request = route.request();
-    if (request.method() !== 'PUT')
-      return route.fulfill({
-        json: { events, isDeliveryAvailable: true, isEmailConfigured: true },
+    if (request.method() === 'PUT') {
+      writes += 1;
+      expect(new URL(request.url()).pathname).toBe('/api/hr/notifications/events');
+      expect(request.postDataJSON()).toEqual({
+        changes: events.slice(0, 2).map(({ eventKey }) => ({
+          eventKey,
+          enabled: true,
+          emailEnabled: true,
+          concurrencyStamp: 'first',
+        })),
       });
-    events[0] = { ...events[0], ...request.postDataJSON(), concurrencyStamp: 'second' };
-    return route.fulfill({ json: events[0] });
+      events[0].emailEnabled = true;
+      events[1].emailEnabled = true;
+    } else reads += 1;
+    return route.fulfill({ json: { events, isDeliveryAvailable: true, isEmailConfigured: true } });
   });
-  await page.goto('/hr/hr-notification?tab=events');
+  await page.goto('/hr/hr-notification');
   const email = page.getByRole('switch', { name: 'Leave request submitted: email' });
   await expect(email).not.toBeChecked();
-  await email.click();
-  await expect(email).toBeChecked();
   await expect(page.getByRole('switch', { name: 'Payslip issued: email' })).toHaveCount(0);
-  for (const width of [1280, 390]) {
-    await page.setViewportSize({ width, height: 900 });
+  for (const [width, height] of [
+    [1440, 900],
+    [768, 1024],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(page.getByRole('button', { name: 'Add email (2)' })).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     ).toBeLessThanOrEqual(0);
@@ -379,6 +400,28 @@ test('HR events save per switch and a leave notice opens its request', async ({ 
       fullPage: true,
     });
   }
+  await page.getByRole('button', { name: 'Preview Leave request submitted' }).click();
+  await expect(page.getByText('Alex Patel requested leave for 12 to 14 July.')).toBeVisible();
+  await page.getByRole('button', { name: 'Delivery channels' }).click();
+  await expect(page.getByRole('dialog')).toContainText('WhatsApp');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Add email (2)' }).click();
+  await expect(email).toBeChecked();
+  const search = page.getByRole('searchbox');
+  await search.pressSequentially('payslip');
+  await expect(page).toHaveURL(/eventSearch=payslip/);
+  await expect(email).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Attendance' }).click();
+  await page.getByRole('button', { name: 'Keep editing' }).click();
+  await page.getByRole('button', { name: 'Review changes' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Leave approved');
+  expect(writes).toBe(0);
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(writes).toBe(1);
+  expect(reads).toBe(1);
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(email).toBeChecked();
   await page.setViewportSize({ width: 1280, height: 900 });
 
   const id = '8c5d8f0e-0c0b-4a63-9a4e-6f2d3b1a7c55';
@@ -718,7 +761,7 @@ test.describe('HR UI polish', () => {
       }
       return route.fulfill({ json: { introduction } });
     });
-    await page.goto('/hr/hr-notification');
+    await page.goto('/hr/hr-notification?tab=employee');
     await page.getByRole('button', { name: 'Edit introduction' }).click();
     const field = page.getByRole('textbox', { name: 'School introduction' });
     await expect(field).toHaveValue('Welcome');
@@ -762,7 +805,7 @@ test.describe('HR UI polish', () => {
     });
     await page.goto('/hr/attendance-notification');
     await expect(page).toHaveURL(/\/hr\/hr-notification\?tab=attendanceLeave$/);
-    await expect(page.getByRole('tab', { name: 'Attendance Management' })).toHaveAttribute(
+    await expect(page.getByRole('tab', { name: 'Attendance' })).toHaveAttribute(
       'aria-selected',
       'true'
     );
@@ -952,9 +995,9 @@ test.describe('HR UI polish', () => {
     await page.goto('/hr/hr-notification');
     await expect(page.locator('html')).toHaveAttribute('data-mui-color-scheme', 'dark');
     await expect(page.getByRole('tablist', { name: 'Notification settings' })).toBeVisible();
-    await page.getByRole('tab', { name: 'Attendance Management' }).click();
+    await page.getByRole('tab', { name: 'Attendance' }).click();
     await expect(page).toHaveURL(/tab=attendanceLeave/);
-    await expect(page.getByRole('tab', { name: 'Attendance Management' })).toHaveAttribute(
+    await expect(page.getByRole('tab', { name: 'Attendance' })).toHaveAttribute(
       'aria-selected',
       'true'
     );

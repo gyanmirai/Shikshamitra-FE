@@ -19,13 +19,14 @@ Use `employee-onboarding/initial-load.test.tsx` for individual action grants and
 Use `employee.loading.test.tsx` and `employee-form.photo.test.tsx` for permission, date and multipart checks.
 Run `leave-early-return.test.tsx` to cover ending leave early and reviewing a balance credit.
 Run `leave-approvals.test.tsx` with `leave-policy-form-model.test.ts` to cover year-wide pending requests and preservation of offset calendar dates.
-Run `hr-event-settings.test.tsx` to cover saving, refused changes, read-only access and the missing email provider.
+Run `hr-event-settings.test.tsx` to cover reviewed batch edits, stale versions, read-only access, removed rules and the missing email provider.
 The leave approvals, payroll approval panel and monthly payslips tests also open a record from a notification link.
 Check `profile/index.test.tsx` for tab links and `pf-rule-form.test.tsx` for hyphenated PF codes.
 Use `runPayroll.test.tsx` to verify TDS confirmation, the submitted tax inputs, incomplete-month guidance and cancellation before adjustment removal.
 
 Use the synthetic directory and tax reader cases in `e2e/hr/hr-ui-polish.guest.spec.ts` to verify that a directory reader makes no payroll request and a tax viewer has no add action.
-The same file checks the HR Events switches and that leave and appraisal notices open their records.
+The same file checks the HR Events layout at three widths, previews, unsaved navigation, filtering and one reviewed write including hidden changes.
+It also checks that leave and appraisal notices open their records.
 Run the same fixture with `-g "attendance notification|attendance email|device events|delivery history filters"` for history recovery, rule opt-in and removal, rejected saves, paging, scope loss and explicit retries.
 The narrow delivery view checks a pending bookmark, oldest-first server ordering, queue age, ten-row pages, an empty refresh, a cleared filter, denied access and browser Back.
 The fixture uses synthetic responses and does not send mail or record punches.

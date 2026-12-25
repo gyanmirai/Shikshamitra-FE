@@ -103,7 +103,7 @@ These routes require source verification before product claims:
 
 | Route                     | Status                                                             |
 | ------------------------- | ------------------------------------------------------------------ |
-| `/hr/attendance-notification` | Redirects to the guarded Attendance Management tab at `/hr/hr-notification?tab=attendanceLeave` for school-wide email rules and delivery history. |
+| `/hr/attendance-notification` | Redirects to the guarded Attendance tab at `/hr/hr-notification?tab=attendanceLeave` for school-wide email rules and delivery history. |
 | `/hr/payroll/setting/tds` | Inactive setup destination with no staff lookup or writes. The register link requires both payslip and report View. |
 | `/hr/training`            | Redirect to School CPD                                             |
 | `/hr/performance`         | Redirect to Performance Management                                 |
