@@ -17,6 +17,7 @@ import {
   useUnlockDayAttendanceMutation,
 } from 'src/redux/hr/attendanceApi';
 import {
+  needsHolidayWorkReason,
   canEditManualAttendanceRow,
   restoreManualAttendanceRows,
   reapplyManualAttendanceDraft,
@@ -228,7 +229,7 @@ export function useManualAttendanceDay() {
     [applyDate, date, discardConfirmDialog, isDirty]
   );
   const updateRow = useCallback(
-    (id: string, patch: Partial<Pick<ManualRows[number], 'remarks' | 'timeIn' | 'timeOut'>>) => {
+    (id: string, patch: Partial<Pick<ManualRows[number], 'remarks' | 'timeIn' | 'timeOut' | 'holidayWorkReason'>>) => {
       setEmployeeData((prev) =>
         prev.map((emp) =>
           emp.id === id && canEditManualAttendanceRow(emp) ? { ...emp, ...patch } : emp
@@ -239,7 +240,7 @@ export function useManualAttendanceDay() {
   );
 
   const statusReadOnly =
-    !canMutateCurrentDay || isLocked || isHoliday || isFutureDate || isOutsideAcademicYear;
+    !canMutateCurrentDay || isLocked || isFutureDate || isOutsideAcademicYear;
   const setRowStatus = useCallback(
     (id: string, status: AttendanceStatusType) => {
       if (statusReadOnly) {
@@ -266,11 +267,10 @@ export function useManualAttendanceDay() {
     (status: AttendanceStatusType) =>
       isManualAttendanceBulkStatusDisabled(employeeData, status, {
         isLocked: isLocked || !canMutateCurrentDay,
-        isHoliday,
         isFutureDate,
         isOutsideAcademicYear,
       }),
-    [canMutateCurrentDay, employeeData, isFutureDate, isHoliday, isLocked, isOutsideAcademicYear]
+    [canMutateCurrentDay, employeeData, isFutureDate, isLocked, isOutsideAcademicYear]
   );
 
   const showTimeColumns = useMemo(
@@ -307,9 +307,9 @@ export function useManualAttendanceDay() {
       return false;
     }
 
-    if (isHoliday) {
+    if (dirtyRows.some(needsHolidayWorkReason)) {
       shikshaMitraToast.error({
-        message: holidayReason || 'Attendance cannot be marked on a holiday.',
+        message: 'Enter why each marked staff member worked on the holiday.',
       });
       return false;
     }
@@ -357,19 +357,12 @@ export function useManualAttendanceDay() {
   };
 
   const missingSelfEditReason = needsSelfEditReason && !selfEditReason.trim();
-  const lockDisabled = !dayReady || isHoliday || (!isLocked && (isFutureDate || missingSelfEditReason));
+  const lockDisabled = !dayReady || (!isLocked && (isFutureDate || missingSelfEditReason));
   const handleLockToggle = async () => {
     if (!canLock || (!isLocked && isFutureDate)) return;
     if (!dayReady) {
       shikshaMitraToast.warning({
         message: 'Wait for attendance to finish loading for the selected date.',
-      });
-      return;
-    }
-
-    if (isHoliday) {
-      shikshaMitraToast.error({
-        message: holidayReason || 'Holiday dates cannot be locked for attendance.',
       });
       return;
     }

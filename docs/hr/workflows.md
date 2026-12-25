@@ -440,6 +440,10 @@ Department matching is defined by the [backend attendance contract](https://gith
 Manual attendance uses the India calendar date for today, matching the HR dashboard regardless of browser time zone.
 Marking requires Add permission and locking or unlocking requires Delete permission.
 Future days cannot be locked.
+A holiday closes a row only when that staff member's own calendars have the day off, so other groups can be marked normally.
+To record work on a holiday, choose Present or Half Day and enter the reason.
+The row then shows Worked on holiday, which adds no pay.
+Attendance policy labels its holiday work choice as not applied to pay yet.
 Reset on manual attendance restores the last loaded day state, including an approved leave status, instead of inventing a new pending state.
 Changing the selected attendance date clears the prior date's rows and lock state until the new response arrives, and row, save, reset, and lock actions stay disabled during that transition.
 Manual Present and Half Day clock values are retained independently when a user switches between those statuses before saving.

@@ -1262,7 +1262,7 @@
           "access": "You need Mark Attendance access. Saving, locking or unlocking require the applicable actions, and staff scope still applies.",
           "steps": [
             "Select Date. If needed, choose Staff group or enter Department contains, then select Apply filters.",
-            "Choose Present, Half Day or Absent for each eligible row. Enter or correct times and remarks where the row and attendance policy allow them.",
+            "Choose Present, Half Day or Absent for each eligible row. Enter or correct times and remarks where the row and attendance policy allow them. On a staff member's holiday, choose Present or Half Day only if they worked and enter the reason. This records the work and adds no pay.",
             "Use Mark this page for a shared status and check exceptions. Bulk actions skip your own record.",
             "Ask another operator to mark your attendance. School administrators can edit their own row individually by entering a reason for the audit history.",
             "Select Save. Check the result before moving dates. Use Reset to return unsaved rows to their last loaded values.",
