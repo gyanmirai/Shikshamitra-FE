@@ -625,7 +625,7 @@
           "location": "HR › Payroll Management › Run Payroll",
           "access": "You need Run Payroll view access and the action permission to generate and mark rows reviewed. The selected month and academic year determine the worklist.",
           "steps": [
-            "Choose Payroll month. Open Payroll checks and review attendance, salary setup, policy and registration blockers.",
+            "Choose Payroll month. Open Payroll checks and review attendance, salary setup, policy and registration blockers. In View registrations, filter Pension member by Needs answer to find staff whose pension membership still has to be recorded.",
             "Use Generate payroll if there is no saved run. Use Recalculate payroll when inputs changed or a saved result is stale.",
             "Review payable days, earnings, deductions, net pay and Issues for each staff member you intend to process.",
             "Resolve blocking issues and recalculate. Select all checks eligible rows on this page. You can select up to 500 pending staff across pages. Check the count and choose Mark Reviewed, or use Clear selection to start again. Lock, approval and Unmark use the current page only."
@@ -768,7 +768,7 @@
           "access": "You need staff salary access and authorization to manage compensation. PF and ESIC actions have additional grants.",
           "steps": [
             "Find the staff member and open the salary editor. In Salary Details, choose the professional tax state or union territory and review the template, salary basis, monthly amount and effective month.",
-            "In Statutory Setup, check the staff member’s applicable PF and ESIC status and required details.",
+            "In Statutory Setup, check the staff member’s applicable PF and ESIC status and required details. When PF applies, answer Pension scheme member (EPS) from the person’s PF record and leave it blank if you are not sure.",
             "In Review & Save, choose Preview salary. Review estimated monthly earnings, staff deductions, employer contributions and net salary, along with any blockers.",
             "After any change, preview again. When the current preview passes, select Save salary and check the saved revision and its effective period."
           ],

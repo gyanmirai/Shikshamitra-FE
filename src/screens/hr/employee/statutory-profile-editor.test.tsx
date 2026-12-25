@@ -1,6 +1,6 @@
 import { createRef } from 'react';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
-import { act, render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, within, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
 import {
   StatutoryProfileEditor,
@@ -79,6 +79,36 @@ describe('shared statutory registration editor', () => {
     expect(state.save).toHaveBeenCalledWith(
       expect.objectContaining({ profile: expect.objectContaining({ pfNumber: '164' }) })
     );
+  });
+
+  it('leaves pension membership unanswered until someone chooses, then saves the answer', async () => {
+    state.save.mockImplementation((input) => ({
+      unwrap: async () => ({ ...state.query.currentData, profile: input.profile }),
+    }));
+    render(<StatutoryProfileEditor employeeId="staff-1" />);
+    const question = screen.getByRole('radiogroup', { name: 'Pension scheme member (EPS)' });
+    const [yes, no] = within(question).getAllByRole('radio');
+    expect(yes).not.toBeChecked();
+    expect(no).not.toBeChecked();
+    expect(screen.getByText(/Not answered yet/)).toBeVisible();
+    fireEvent.click(no);
+    expect(no).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Save registration details' }));
+    await waitFor(() =>
+      expect(state.save).toHaveBeenCalledWith(
+        expect.objectContaining({ profile: expect.objectContaining({ pensionMember: false }) })
+      )
+    );
+  });
+
+  it('hides the pension question when PF is off and locks it without PF permission', () => {
+    state.query.currentData.canManagePf = false;
+    const view = render(<StatutoryProfileEditor employeeId="staff-1" />);
+    screen.getAllByRole('radio').forEach((choice) => expect(choice).toBeDisabled());
+    view.unmount();
+    state.query.currentData.profile.applyPf = false;
+    render(<StatutoryProfileEditor employeeId="staff-1" />);
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   });
 
   it('keeps Staff Edit on the same step when an opt-out reason is missing', async () => {

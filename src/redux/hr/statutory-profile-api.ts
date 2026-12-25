@@ -8,6 +8,8 @@ export type StaffStatutoryProfile = {
   pfNumber: string | null;
   uanNumber: string | null;
   pfDisabledReason: string | null;
+  /** Pension scheme (EPS) membership. Missing or null means nobody has answered yet. */
+  pensionMember?: boolean | null;
   applyEsic: boolean;
   esicInsuranceNumber: string | null;
   esicDisabledReason: string | null;
@@ -27,6 +29,7 @@ export type StaffStatutoryProfileResponse = {
     effectiveMonth: string;
     applyPf: boolean;
     applyEsic: boolean;
+    pensionMember?: boolean | null;
     createdAt: string;
   }>;
 };
@@ -35,6 +38,7 @@ export const emptyStatutoryProfile: StaffStatutoryProfile = {
   pfNumber: '',
   uanNumber: '',
   pfDisabledReason: '',
+  pensionMember: null,
   applyEsic: true,
   esicInsuranceNumber: '',
   esicDisabledReason: '',
@@ -58,6 +62,7 @@ export const statutoryProfileApi = api.injectEndpoints({
           applyPf: boolean;
           pfHandledExternally?: boolean;
           pfNumberPresent: boolean;
+          pensionMember?: boolean | null;
           applyEsic: boolean;
           esicNumberPresent: boolean;
           effectiveMonth: string;
