@@ -77,11 +77,13 @@ const moneyColumn = (id: string, label: string) =>
 function BatchDetails({
   current: { submission, items },
   canExport,
+  canSubmit,
   refreshing,
   salaryVisible,
 }: {
   current: NonNullable<ReturnType<typeof useBatchDetails>['current']>;
   canExport: boolean;
+  canSubmit: boolean;
   refreshing: boolean;
   salaryVisible: boolean;
 }) {
@@ -105,9 +107,11 @@ function BatchDetails({
       </Typography>
       {submission.state === 'Waiting' && (
         <Alert severity={returned.size ? 'warning' : 'info'}>
-          {returned.size
-            ? `Correct and resubmit the ${returned.size} flagged staff from the register. Other reviews remain in place.`
-            : 'Payroll goes to the principal automatically after all required reviews.'}
+          {!returned.size
+            ? 'Payroll goes to the principal automatically after all required reviews.'
+            : canSubmit && submission.allowedActions.includes('withdraw')
+              ? `Correct and resubmit the ${returned.size} flagged staff from the register. Send corrections for this batch separately.`
+              : `Waiting for HR to correct and resubmit ${returned.size} flagged staff.`}
         </Alert>
       )}
       {submission.resolvedByName && (
@@ -259,6 +263,9 @@ export function PayrollApprovalPanel({
     clearLinked();
   }, [linkReady, linkedExists, linkedId, clearLinked]);
   const pending = visibleBatches.filter((batch) => batch.state === 'Pending');
+  const corrections = visibleBatches.find(
+    (batch) => batch.state === 'Waiting' && batch.returnedEmployeeIds?.length
+  );
   const { detail, refreshing, summary, current, consistent, actions } = useBatchDetails(
     selectedId,
     open,
@@ -316,10 +323,12 @@ export function PayrollApprovalPanel({
             variant={!canSubmit && pending.length ? 'contained' : 'text'}
             onClick={() => {
               setFeedback(undefined);
-              setSelectedId((id) =>
-                visibleBatches.some((batch) => batch.id === id)
-                  ? id
-                  : pending[0]?.id || visibleBatches[0]?.id || ''
+              setSelectedId(
+                pending.find((batch) => batch.allowedActions.length)?.id ??
+                  corrections?.id ??
+                  pending[0]?.id ??
+                  visibleBatches[0]?.id ??
+                  ''
               );
               setOpen(true);
             }}
@@ -332,9 +341,7 @@ export function PayrollApprovalPanel({
           <Typography variant="caption" color="text.secondary" aria-live="polite">
             {pending.filter((batch) => batch.stageId).length} awaiting section review ·{' '}
             {pending.filter((batch) => !batch.stageId).length} awaiting principal approval
-            {visibleBatches.some(
-              (batch) => batch.state === 'Waiting' && batch.returnedEmployeeIds?.length
-            ) && ' · Corrections needed'}
+            {corrections && ' · Corrections needed'}
           </Typography>
         )}
         {selection && canHandoff(settings, context, false) && (
@@ -464,6 +471,7 @@ export function PayrollApprovalPanel({
               <BatchDetails
                 current={current}
                 canExport={canExport}
+                canSubmit={canSubmit}
                 refreshing={refreshing}
                 salaryVisible={Boolean(settings && current.submission.salaryVisible)}
               />
@@ -496,11 +504,9 @@ export function PayrollApprovalPanel({
                   });
                 }}
               >
-                {action === 'finalize' && current.submission.isStale
-                  ? 'Return changed batch'
-                  : action === 'finalize' && current.submission.cycleId
-                    ? 'Approve and finalize'
-                    : actionLabels[action]}
+                {action === 'finalize' && current.submission.cycleId
+                  ? 'Approve and finalize'
+                  : actionLabels[action]}
               </Button>
             ))}
         </DialogActions>
@@ -511,7 +517,11 @@ export function PayrollApprovalPanel({
           send={send}
           batches={visibleBatches}
           refreshing={batches.isFetching}
-          warning={handoffWarning(send, context, selection)}
+          warning={
+            combined && batches.isError
+              ? 'Approval batches could not be checked. Close and retry loading them before sending.'
+              : handoffWarning(send, context, selection)
+          }
           feedbackAlert={feedbackAlert}
           setFeedback={setFeedback}
           onClose={() => setSend(null)}

@@ -893,6 +893,32 @@ test('only clears a restored reminder after a missing receipt and fresh register
   expect(posts).toBe(1);
 });
 
+test('fits approval choices and the combined workflow to the available payroll workspace', async ({ page }) => {
+  await page.setViewportSize({ width: 2096, height: 891 });
+  await page.goto('/hr/payroll/setting/approval-workflow?actor=manager&theme=dark');
+  await page.getByRole('radio', { name: /^Section Review \+ Principal Approval/ }).check();
+  await expect(page.getByRole('button', { name: 'Add section' })).toBeEnabled();
+  const group = page.getByRole('radiogroup', { name: 'Approval process' });
+  const preview = page.getByRole('list', { name: 'Workflow preview' });
+  const reviewers = page.getByRole('heading', { name: 'Section Reviewers' });
+  const final = page.getByRole('heading', { name: 'Final Approval' });
+  const rowCount = () => group.getByRole('radio').evaluateAll((options) =>
+    new Set(options.map((option) => Math.round(option.getBoundingClientRect().top))).size
+  );
+  expect(await rowCount()).toBe(1);
+  expect((await group.boundingBox())!.width).toBeGreaterThan(2096 * 0.9);
+  expect((await preview.boundingBox())!.width).toBeGreaterThan(2096 * 0.9);
+  expect((await reviewers.boundingBox())!.y).toBeCloseTo((await final.boundingBox())!.y, 0);
+  await expect(page.getByRole('button', { name: 'Save workflow' })).toBeInViewport();
+
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect.poll(rowCount).toBe(2);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(rowCount).toBe(4);
+  expect((await final.boundingBox())!.y).toBeGreaterThan((await reviewers.boundingBox())!.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
 test('requires school-wide access before showing payroll workflow configuration', async ({ page }) => {
   await page.route('**/api/payroll/run/approval-settings', (route) =>
     route.fulfill({ json: { mode: 'Legacy', canManage: false, version: 0 } })
@@ -971,6 +997,112 @@ test('keeps payroll workflow edits after a conflict until the manager discards t
   await expect(save).toBeDisabled();
   await discard.click();
   await expect(page.getByRole('radio', { name: /^Direct Finalization/ })).toBeChecked();
+});
+
+test('a stale section sends the full batch back without promising a partial review', async ({ page }) => {
+  const items = ['Asha', 'Vikram'].map((employeeName, index) => ({
+    employeeId: `staff-${index}`, employeeName, employeeIdentifier: `PAY-${index}`,
+    presentDays: 22, totalWorkingDays: 22, payableDays: 22, leaveUnitsByTypeJson: '{}',
+  }));
+  let command: Record<string, unknown> | undefined;
+  await page.route('**/api/payroll/run/submissions**', async (route) => {
+    const request = route.request();
+    if (request.method() === 'POST') command = request.postDataJSON();
+    const submission = {
+      id: 'review', stageId: 'primary', stageName: 'Primary', cycleId: 'cycle-1', staffCount: 2,
+      salaryVisible: false, netPay: 0, version: command ? 2 : 1, isStale: !command,
+      state: command ? 'Returned' : 'Pending', allowedActions: command ? [] : ['return', 'review'],
+      returnedEmployeeIds: command ? items.map((row) => row.employeeId) : [],
+    };
+    if (request.method() === 'POST') return route.fulfill({ json: submission });
+    return route.fulfill({ json: request.url().endsWith('/review') ? { submission, items } : [submission] });
+  });
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&actor=review-only');
+  await page.getByRole('button', { name: 'Primary' }).click();
+  await expect(page.getByText(/Payroll evidence changed/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mark section reviewed' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Return to HR' }).click();
+  await expect(page.getByText(/remaining staff will be marked reviewed/)).toHaveCount(0);
+  await expect(page.getByText(/all 2 staff/i)).toBeVisible();
+  await page.getByLabel(/Reason/).fill('Attendance revised');
+  await page.getByRole('button', { name: 'Return to HR' }).click();
+  await expect(page.getByText('Returned to HR for correction.')).toBeVisible();
+  expect(command).toMatchObject({ expectedVersion: 1, reason: 'Attendance revised' });
+  expect(command).not.toHaveProperty('employeeIds');
+});
+
+test('corrected staff must be submitted separately from new staff', async ({ page }) => {
+  const parent = {
+    id: 'cycle-1', cycleId: 'cycle-1', staffCount: 1, isStale: false, version: 4, salaryVisible: true,
+    netPay: 38400, state: 'Waiting', returnedEmployeeIds: ['fixture-staff-1'], allowedActions: ['withdraw'],
+  };
+  await page.route('**/api/payroll/run/approval-settings', (route) => route.fulfill({
+    json: { mode: 'Combined', version: 2, approverId: 'principal', allowSelfFinalization: false },
+  }));
+  const next = { ...parent, id: 'cycle-2', returnedEmployeeIds: [], version: 1 };
+  const child = {
+    ...next, id: 'section-2', state: 'Pending', stageId: 'primary', stageName: 'Primary', allowedActions: [],
+  };
+  let command: Record<string, unknown> | undefined;
+  await page.route('**/api/payroll/run/section-reviews', (route) => {
+    command = route.request().postDataJSON();
+    return route.fulfill({ json: [child, next] });
+  });
+  await page.route('**/api/payroll/run/submissions**', (route) => {
+    if (route.request().url().endsWith('/cycle-2'))
+      return route.fulfill({ json: { submission: next, items: [] } });
+    return route.fulfill({ json: command ? [
+      child, next, { ...parent, state: 'Returned' }, { ...child, id: 'section-1', state: 'Reviewed' },
+    ] : [parent] });
+  });
+  await page.route('**/api/payroll/run/register?*', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    if (json.items) Object.assign(json.items[1], { issueCodes: [], reviewStatus: 'REVIEWED' });
+    return route.fulfill({ response, json });
+  });
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&actor=section-hr');
+  await expect(page.getByText(/Corrections needed/)).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Select payroll for Asha Rao' }).check();
+  await page.getByRole('checkbox', { name: 'Select payroll for Vikram Shah' }).check();
+  await page.getByRole('button', { name: 'Send for section review' }).click();
+  await expect(page.getByText(/2 reviewed staff/)).toBeVisible();
+  await expect(page.getByText(/Send corrections for one batch at a time/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Confirm and send' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('checkbox', { name: 'Select payroll for Vikram Shah' }).uncheck();
+  await page.getByRole('button', { name: 'Send for section review' }).click();
+  await expect(page.getByText(/Resubmitting 1 of 1 returned staff/)).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm and send' }).click();
+  await expect(page.getByText('0 of 1 section review complete · 1 pending')).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Payroll approval progress' })).toContainText('Waiting for sections');
+  expect(command).toMatchObject({ employeeIds: ['fixture-staff-1'] });
+});
+
+test('approval progress reopens the current decision after another actor resubmits', async ({ page }) => {
+  const old = {
+    id: 'cycle-1', cycleId: 'cycle-1', staffCount: 1, isStale: false, version: 2, salaryVisible: true,
+    netPay: 38400, state: 'Waiting', returnedEmployeeIds: ['fixture-staff-1'], allowedActions: [],
+  };
+  let replaced = false;
+  const next = { ...old, id: 'cycle-2', state: 'Pending', returnedEmployeeIds: [], allowedActions: ['return', 'finalize'] };
+  await page.route('**/api/payroll/run/approval-settings', (route) => route.fulfill({
+    json: { mode: 'Combined', version: 2, approverId: 'principal', allowSelfFinalization: false },
+  }));
+  await page.route('**/api/payroll/run/submissions**', (route) => {
+    const previous = replaced ? { ...old, state: 'Returned', version: 3 } : old;
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/submissions')) return route.fulfill({ json: replaced ? [next, previous] : [previous] });
+    return route.fulfill({ json: { submission: path.endsWith('/cycle-2') ? next : previous, items: [] } });
+  });
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&actor=principal');
+  await page.getByRole('button', { name: /Approval progress/ }).click();
+  await expect(page.getByText(/Waiting for HR to correct and resubmit/)).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  replaced = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.getByRole('button', { name: /Approval progress .*1 pending/ }).click();
+  await expect(page.getByRole('button', { name: 'Approve and finalize' })).toBeVisible();
 });
 
 test('routes a combined batch through attendance-only review and then principal approval', async ({ page }) => {

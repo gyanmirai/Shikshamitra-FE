@@ -100,7 +100,14 @@ export function PayrollFinalApprovers({
       icon={GlobalIcons.studentProfile}
       descriptionTooltip="Choose a principal or administrator with payroll lock and payslip access. No one can approve their own salary."
     >
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+      <Stack
+        sx={{
+          '@container (min-width: 620px)': { flexDirection: 'row' },
+          ...(combined && { '@container (min-width: 1160px)': { flexDirection: 'column' } }),
+        }}
+        spacing={2}
+        useFlexGap
+      >
         <ApproverPicker
           label="Final approver"
           value={value.approver}

@@ -695,6 +695,7 @@
             "For Section Review + Principal Approval, select the reviewed staff and choose Send for section review. Choose one section for any staff with several matches, then choose Confirm and send.",
             "Open Approval progress to see which sections still need review. With only Review section access, open an assigned section directly and check attendance, leave and payable days. Choose Mark section reviewed or Return to HR.",
             "To return part of a combined batch, select Staff to return and enter the reason. The principal can choose Add section to return and adjust the selected staff. HR checks the flagged staff, corrects their records and sends them for section review again.",
+            "Resubmit corrections from one batch at a time. Send new staff separately. If payroll has changed since submission, return the whole affected batch to HR for a fresh review.",
             "Once all required sections have reviewed payroll, the principal receives the batch automatically. Check the staff and amounts, then choose Approve and finalize and Confirm finalization to issue payslips. This does not record payment.",
             "Wait for any batch refresh to finish. If the figures, approval settings or available actions change, close the confirmation and check the latest batch before deciding.",
             "Where HR locking applies, select eligible reviewed rows and use Lock Reviewed. Read each blocker before confirming. If you have authority to override an outstanding or returned section review, enter the required reason.",
@@ -1207,6 +1208,7 @@
             "Choose Direct Finalization if HR should issue payroll directly, or Section Review if HR should issue payroll after optional section checks.",
             "Choose Principal Approval for a final approver, or Section Review + Principal Approval to require section reviews before automatic handoff to the final approver. Check the Workflow preview.",
             "For section reviews, choose each School section and its Review role. Check the eligible reviewers. Give reviewers only Review section access if they should see attendance and leave without salary amounts.",
+            "In the combined workflow, reviewer counts exclude the selected final approver. If a section reviewer takes over as final approver, someone else must review the affected staff.",
             "For principal approval, select a Final approver. Select a different Alternate approver for submissions the principal cannot approve, including the principal’s own salary.",
             "Resolve or withdraw pending batches before switching workflows. Enter a Reason for change and choose Save workflow. For a paused workflow, use Resume workflow before switching."
           ],

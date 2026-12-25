@@ -280,6 +280,57 @@ it.each([true, false])(
   }
 );
 
+it('blocks stale principal approval and explains why the whole batch must go back', async () => {
+  mocks.batches = [
+    {
+      ...pending,
+      stageId: undefined,
+      stageName: undefined,
+      cycleId: 'cycle',
+      staffCount: 2,
+      isStale: true,
+      allowedActions: ['return', 'finalize'],
+    },
+  ];
+  render(panel(false, 7, 50_000, true));
+  await userEvent.click(screen.getByRole('button', { name: /Approval progress/ }));
+  expect(screen.getByText('Fresh review needed')).toBeVisible();
+  expect(screen.queryByRole('button', { name: /finalize/i })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Return to HR' }));
+  expect(screen.getByText(/All 2 staff/)).toBeVisible();
+  expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+});
+
+it('reports a full return when the API finds changed evidence during a targeted return', async () => {
+  const parent: PayrollBatch = {
+    ...pending,
+    stageId: undefined,
+    stageName: undefined,
+    cycleId: 'cycle',
+    staffCount: 2,
+    allowedActions: ['return'],
+  };
+  mocks.batches = [parent];
+  mocks.resolve.mockReturnValue({
+    unwrap: () =>
+      Promise.resolve({
+        ...parent,
+        isStale: true,
+        state: 'Waiting',
+        returnedEmployeeIds: ['staff-1', 'staff-2'],
+      }),
+  });
+  render(panel(false, 7, 50_000, true));
+  await userEvent.click(screen.getByRole('button', { name: /Approval progress/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Return to HR' }));
+  await userEvent.click(screen.getByRole('combobox', { name: 'Add section to return' }));
+  await userEvent.click(screen.getByRole('option', { name: 'Primary' }));
+  fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Check hours' } });
+  await userEvent.click(screen.getByRole('button', { name: 'Return to HR' }));
+  expect(mocks.resolve).toHaveBeenCalledWith(expect.objectContaining({ employeeIds: ['staff-1'] }));
+  expect(await screen.findByText(/entire batch was returned/)).toBeVisible();
+});
+
 it('adds an entire section to the principal return without losing individual selections', async () => {
   mocks.batches = [
     {

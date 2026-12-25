@@ -1,5 +1,6 @@
 import type { PayrollWorkflowMode } from 'src/redux/runPayroll/payroll-approval-api';
 
+import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
@@ -13,8 +14,7 @@ const choices = {
   },
   SectionReview: {
     title: 'Section Review',
-    description:
-      'Section heads review payroll. HR can override an outstanding or returned review with a reason.',
+    description: 'Section heads review payroll. HR finalizes and must explain any override.',
   },
   Active: {
     title: 'Principal Approval',
@@ -23,7 +23,7 @@ const choices = {
   Combined: {
     title: 'Section Review + Principal Approval',
     description:
-      'All required sections must review payroll before it goes automatically to the principal. HR cannot override reviews.',
+      'The principal receives payroll automatically after all required reviews. HR cannot override them.',
   },
 } satisfies Record<PayrollWorkflowMode, { title: string; description: string }>;
 
@@ -61,14 +61,20 @@ export function PayrollWorkflowChoice({
     'Payslips issued',
   ];
   return (
-    <FormSectionCard title="Approval Process" icon={GlobalIcons.prerequisites}>
+    <FormSectionCard
+      title="Approval Process"
+      icon={GlobalIcons.prerequisites}
+      descriptionTooltip="Choose who reviews and finalizes payroll for your school. The current workflow stays in effect until you save a change."
+    >
       <RadioGroup
         aria-label="Approval process"
         value={value}
         onChange={(_, mode) => onChange(mode as PayrollWorkflowMode)}
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
+          gridTemplateColumns: 'minmax(0, 1fr)',
+          '@container (min-width: 620px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+          '@container (min-width: 1160px)': { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' },
           gap: 1.5,
         }}
       >
@@ -81,19 +87,16 @@ export function PayrollWorkflowChoice({
             disableTypography
             label={
               <Box component="span" sx={{ py: 1.5, pr: 1.5, minWidth: 0 }}>
-                <Stack
-                  component="span"
-                  direction="row"
-                  alignItems="center"
-                  flexWrap="wrap"
-                  useFlexGap
-                  spacing={1}
-                >
-                  <Typography component="span" variant="subtitle2">
+                <Stack component="span" direction="row" alignItems="center" useFlexGap spacing={1}>
+                  <Typography
+                    component="span"
+                    variant="subtitle2"
+                    sx={{ overflowWrap: 'anywhere' }}
+                  >
                     {choice.title}
                   </Typography>
                   {saved === mode && (
-                    <Label color={paused ? 'warning' : 'success'}>
+                    <Label sx={{ flexShrink: 0 }} color={paused ? 'warning' : 'success'}>
                       {paused ? 'Paused' : 'Current'}
                     </Label>
                   )}
@@ -110,9 +113,12 @@ export function PayrollWorkflowChoice({
               border: 1,
               borderColor: value === mode ? 'primary.main' : 'divider',
               borderRadius: 1.5,
-              bgcolor: value === mode ? 'action.selected' : 'background.paper',
+              bgcolor:
+                value === mode
+                  ? (theme) => varAlpha(theme.vars.palette.primary.mainChannel, 0.08)
+                  : 'background.paper',
               '& .MuiRadio-root': { mt: 0.5 },
-              '&:focus-within': {
+              '&:has(.Mui-focusVisible)': {
                 outline: '2px solid',
                 outlineColor: 'primary.main',
                 outlineOffset: 2,
@@ -121,15 +127,20 @@ export function PayrollWorkflowChoice({
           />
         ))}
       </RadioGroup>
-      <Box aria-live="polite" aria-atomic>
+      <Box aria-live="polite" aria-atomic sx={{ borderTop: 1, borderColor: 'divider', pt: 1.5 }}>
         <Typography variant="subtitle2" component="h3">
           Workflow preview
         </Typography>
         <Stack
           component="ol"
           aria-label="Workflow preview"
-          direction={{ xs: 'column', sm: 'row' }}
-          sx={{ p: 0, m: 0, mt: 1, listStyle: 'none', maxWidth: 920 }}
+          sx={{
+            p: 0,
+            m: 0,
+            mt: 1,
+            listStyle: 'none',
+            '@container (min-width: 720px)': { flexDirection: 'row' },
+          }}
           spacing={1}
           useFlexGap
         >
@@ -140,22 +151,34 @@ export function PayrollWorkflowChoice({
               direction="row"
               alignItems="center"
               spacing={1}
-              sx={{ minWidth: 0 }}
+              sx={{
+                minWidth: 0,
+                '@container (min-width: 720px)': { '&:not(:last-child)': { flexGrow: 1 } },
+              }}
             >
               <Label color="primary">{index + 1}</Label>
               <Typography variant="body2" sx={{ minWidth: 0 }}>
                 {step}
               </Typography>
               {index < steps.length - 1 && (
-                <Iconify
-                  icon={GlobalIcons.arrowRight}
+                <Box
                   aria-hidden
                   sx={{
-                    flexShrink: 0,
+                    display: 'none',
+                    alignItems: 'center',
+                    flex: 1,
                     color: 'text.disabled',
-                    display: { xs: 'none', sm: 'block' },
+                    '@container (min-width: 720px)': { display: 'flex' },
+                    '&::before': {
+                      content: '""',
+                      borderBottom: 1,
+                      borderColor: 'divider',
+                      flexGrow: 1,
+                    },
                   }}
-                />
+                >
+                  <Iconify icon={GlobalIcons.arrowRight} width={18} />
+                </Box>
               )}
             </Stack>
           ))}

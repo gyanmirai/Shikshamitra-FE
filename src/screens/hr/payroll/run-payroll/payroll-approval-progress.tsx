@@ -8,6 +8,7 @@ export function batchStatus(batch: PayrollBatch) {
   if (batch.state === 'Waiting')
     return batch.returnedEmployeeIds?.length ? 'Corrections needed' : 'Waiting for sections';
   if (batch.state === 'Pending') {
+    if (batch.isStale) return 'Fresh review needed';
     if (batch.stageId) return 'Awaiting section review';
     return batch.cycleId ? 'Awaiting principal approval' : 'Pending finalization';
   }
