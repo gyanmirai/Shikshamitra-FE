@@ -152,10 +152,21 @@ afterEach(() => { clearCachedAuthSession(); vi.restoreAllMocks(); });
       try {
         await screen.findByText('export-report');
         await userEvent.click(screen.getByRole('button', { name: 'Download PDF' }));
-        expect(screen.getByRole('button', { name: 'Creating export...' })).toBeDisabled();
+        if (name === 'Curriculum') {
+          expect(await screen.findByText('Creating export...')).toBeInTheDocument();
+          expect(screen.getByRole('button', { name: 'Download PDF' })).toBeDisabled();
+        } else {
+          expect(await screen.findByRole('button', { name: 'Creating export...' })).toBeDisabled();
+        }
         await act(async () => { resolveExport(); await Promise.all(store.dispatch(api.util.getRunningMutationsThunk())); });
-        expect(screen.getByRole('button', { name: 'Generating PDF (Queued)' })).toBeDisabled();
-        await screen.findByRole('button', { name: 'Generating PDF (Processing)' }, { timeout: 4000 });
+        if (name === 'Curriculum') {
+          expect(await screen.findByText('Generating PDF (Queued)')).toBeInTheDocument();
+          expect(screen.getByRole('button', { name: 'Download PDF' })).toBeDisabled();
+          await screen.findByText('Generating PDF (Processing)', {}, { timeout: 4000 });
+        } else {
+          expect(await screen.findByRole('button', { name: 'Generating PDF (Queued)' })).toBeDisabled();
+          await screen.findByRole('button', { name: 'Generating PDF (Processing)' }, { timeout: 4000 });
+        }
         await waitFor(() => expect(click).toHaveBeenCalledOnce(), { timeout: 5000 });
         expect(fileRequests).toBe(name === 'Curriculum' ? 0 : 1);
         expect(screen.getByRole('button', { name: 'Download PDF' })).toBeEnabled();

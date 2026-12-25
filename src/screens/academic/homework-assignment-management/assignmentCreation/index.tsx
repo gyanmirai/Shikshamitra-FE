@@ -16,12 +16,12 @@ import CustomSelect from 'src/components/custom-select';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { academicPermissions } from 'src/constants/academic-menu';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import { AssignmentStatus, AssignmentSubmissionType } from 'src/enums/assignment';
 import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
+import { academicPermissions, academicNotificationPermissions } from 'src/constants/academic-menu';
 import { useGetSubjectAssignmentsQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/subject-assignment-api';
 import {
   useGetAssignmentsQuery,
@@ -346,6 +346,7 @@ const AssignmentCreation = ({ addAssignmentDialog }: any) => {
         canAdd={canAdd}
         canView={canView}
         canDelete={canDelete}
+        canReviewReminders={canView && hasGrantedPermission(permissions, academicNotificationPermissions.view) && hasGrantedPermission(permissions, academicNotificationPermissions.send)}
         onSwitchToggle={(row) => {
           setSelectedAssignment(row);
           publishAssignmentDialog.onTrue();

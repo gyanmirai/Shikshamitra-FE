@@ -4,6 +4,7 @@ import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
+import { sanitizeHtml } from 'src/utils/sanitize-html';
 import { SubmissionType } from 'src/enums/submission_type';
 import DocumentCard from 'src/components/preview-document/DocumentCard';
 import { formatLearningTaskDateTime } from 'src/utils/learning-task-date-time';
@@ -112,7 +113,7 @@ const HomeworkOverview = ({ homework }: { homework: IHomework }) => {
                         '& ul, & ol': { paddingLeft: 2 },
                       }}
                       // eslint-disable-next-line react/no-danger
-                      dangerouslySetInnerHTML={{ __html: homework?.description || '' }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(homework?.description) }}
                     />
                   </Scrollbar>
                 </Box>

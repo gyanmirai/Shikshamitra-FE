@@ -10,7 +10,7 @@ describe('parseChapterImportRows', () => {
       headers,
       [1, 'Numbers', '2026-09-23', '2026-09-30', 'Counting basics'],
       [2, 'Shapes', '2026-10-01', '2026-10-08', ''],
-    ]);
+    ], [], { today: '2026-09-22' });
 
     expect(result.errors).toEqual([]);
     expect(result.entries).toHaveLength(2);
@@ -70,7 +70,7 @@ describe('parseChapterImportRows', () => {
       headers,
       [1, 'OK', 'not-a-date', '2026-09-30', 'Preview this row'],
       [2, 'Shapes', '2026-10-01', '2026-10-08', 'Valid row'],
-    ]);
+    ], [], { today: '2026-09-22' });
 
     expect(result.entries).toEqual([]);
     expect(result.rows).toHaveLength(2);

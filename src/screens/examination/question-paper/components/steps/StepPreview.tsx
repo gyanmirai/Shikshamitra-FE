@@ -1,14 +1,16 @@
 'use client';
 
 import React, { useRef } from 'react';
-import { useReactToPrint } from 'react-to-print';
 import { alpha } from '@mui/material/styles';
+import { useReactToPrint } from 'react-to-print';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
+import { sanitizeHtml } from 'src/utils/sanitize-html';
 import { Box, Stack, Button, Typography, DialogActions } from '@mui/material';
 
 import { QUESTION_TYPE_LABELS } from '../../constants';
-import type { QuestionPaperMetadata, SectionPattern } from '../../types';
+
+import type { SectionPattern, QuestionPaperMetadata } from '../../types';
 
 interface StepPreviewProps {
   paper: QuestionPaperMetadata | null;
@@ -75,7 +77,7 @@ export default function StepPreview({
           {allQuestions.length > 0 ? (
             <RenderedPaper paper={paper} sections={sections} />
           ) : printHtml ? (
-            <Box dangerouslySetInnerHTML={{ __html: printHtml }} />
+            <Box dangerouslySetInnerHTML={{ __html: sanitizeHtml(printHtml) }} />
           ) : isLoading ? (
             <PreviewSkeleton label="Generating official print preview document…" />
           ) : (

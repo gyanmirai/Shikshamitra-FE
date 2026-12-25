@@ -45,6 +45,7 @@ const HomeworkTable: React.FC<IHomeworkTableProps> = ({
   canAdd = true,
   canView = true,
   canDelete = true,
+  canReviewReminders = false,
 }) => (
   <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
     <CustomizableTable
@@ -210,6 +211,10 @@ const HomeworkTable: React.FC<IHomeworkTableProps> = ({
               onPublish: () => handleSwitchChange(row as IHomework),
               onViewSubmissions: () =>
                 onViewSubmission(rowWithDivision as unknown as IHomeworkDetail),
+              onReviewReminders:
+                canReviewReminders && Number(divisionData?.status ?? row.status) === 1
+                  ? () => onViewSubmission(rowWithDivision as unknown as IHomeworkDetail)
+                  : undefined,
               onDelete: () => onDeleteDetails(row as IHomework),
             });
 

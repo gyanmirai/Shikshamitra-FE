@@ -12,11 +12,15 @@ function renderActions(
   allMarksAssigned: boolean,
   canManageMarks = true,
   workflowStatus = GradeEntryWorkflowStatus.Draft,
-  onSaveDraft = vi.fn()
+  onSaveDraft = vi.fn(),
+  grants: { verify?: boolean; publish?: boolean; unlock?: boolean } = {}
 ) {
   return render(
     <GradeEntryToolbarActions
       canManageMarks={canManageMarks}
+      canVerifyMarks={Boolean(grants.verify)}
+      canPublishMarks={Boolean(grants.publish)}
+      canUnlockMarks={Boolean(grants.unlock)}
       canSaveDraft
       workflowStatus={workflowStatus}
       allMarksAssigned={allMarksAssigned}
@@ -46,6 +50,9 @@ describe('GradeEntryToolbarActions', () => {
     rerender(
       <GradeEntryToolbarActions
         canManageMarks
+        canVerifyMarks={false}
+        canPublishMarks={false}
+        canUnlockMarks={false}
         canSaveDraft
         workflowStatus={GradeEntryWorkflowStatus.Draft}
         allMarksAssigned
@@ -83,5 +90,18 @@ describe('GradeEntryToolbarActions', () => {
     renderActions(true, true, GradeEntryWorkflowStatus.Draft, onSaveDraft);
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(onSaveDraft).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [GradeEntryWorkflowStatus.Submitted, 'Verify marks', { verify: true }],
+    [GradeEntryWorkflowStatus.Submitted, 'Request corrections', { verify: true }],
+    [GradeEntryWorkflowStatus.Verified, 'Publish marks', { publish: true }],
+    [GradeEntryWorkflowStatus.Published, 'Unlock marks', { unlock: true }],
+  ] as const)('exposes the action for status %s only with its specific grant', (status, label, grants) => {
+    const { unmount } = renderActions(true, true, status);
+    expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument();
+    unmount();
+    renderActions(true, false, status, vi.fn(), grants);
+    expect(screen.getByRole('button', { name: label })).toBeEnabled();
   });
 });

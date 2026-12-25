@@ -60,7 +60,8 @@ const HomeworkAssignmentCards = ({
   }, [homeworkData]);
 
   const assignmentTableData = useMemo(() => {
-    const raw: any[] = assignmentData?.items ?? [];
+    const legacyItems = assignmentData && 'data' in assignmentData ? assignmentData.data : undefined;
+    const raw: any[] = assignmentData?.items ?? (Array.isArray(legacyItems) ? legacyItems : []);
     return raw.map((i: any) => ({
       assignmentTitle: i.title ?? i.name ?? '',
       publishedDate: i.startDate ?? i.createdAt ?? '',

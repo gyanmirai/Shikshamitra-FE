@@ -8,7 +8,7 @@ describe('ChapterNumberField', () => {
   it('exposes the chapter number bounds to the browser', () => {
     render(<ChapterNumberField value="" onChange={vi.fn()} onBlur={vi.fn()} />);
 
-    const input = screen.getByRole('spinbutton', { name: /Chapter Number/ });
+    const input = screen.getByRole('spinbutton', { name: /Chapter number/i });
     expect(input).toHaveAttribute('min', '1');
     expect(input).toHaveAttribute('max', '1000');
     expect(input).toHaveAttribute('step', '1');

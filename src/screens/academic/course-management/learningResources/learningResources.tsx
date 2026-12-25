@@ -10,16 +10,19 @@ import { useBoolean } from 'src/hooks/use-boolean';
 import { useSelector, useDispatch } from 'react-redux';
 import CustomDialog from 'src/components/customDialog';
 import { shikshaMitraToast } from 'src/components/toast';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
+import { academicPermissions } from 'src/constants/academic-menu';
+import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
-import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { useUploadCurriculumFileMutation } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/subject-assignment-api';
 import {
   type LearningResourceDto,
   useGetLearningResourcesQuery,
   useAddLearningResourceMutation,
   useUpdateLearningResourceMutation,
+  useSubmitLearningResourceMutation,
   usePublishLearningResourceMutation,
   useArchiveLearningResourceMutation,
 } from 'src/redux/academicAPI/CurriculumManagementApi/LearningResourcesApi/learning-resources-api';
@@ -34,6 +37,10 @@ const LearningResources = (props: TabComponentType) => {
   const [selectedEntry, setSelectedEntry] = useState<IResourceData | null>(null);
   const [isEdit, setIsEdit] = useState(false);
   const { isChanges } = useSelector((state: RootState) => state.confirmPopup);
+  const { permissions, user } = useSelector((state: RootState) => state.auth);
+  const resourcePermission = academicPermissions.curriculum.resources;
+  const canAdd = hasGrantedPermission(permissions, `${resourcePermission}.Add`);
+  const canArchive = hasGrantedPermission(permissions, `${resourcePermission}.Delete`);
   const dispatch = useDispatch();
   const deleteDialog = useBoolean();
   const editResourceDialog = useBoolean();
@@ -41,6 +48,7 @@ const LearningResources = (props: TabComponentType) => {
   const [addLearningResource, { isLoading: isAdding }] = useAddLearningResourceMutation();
   const [updateLearningResource, { isLoading: isUpdating }] = useUpdateLearningResourceMutation();
   const [publishLearningResource] = usePublishLearningResourceMutation();
+  const [submitLearningResource] = useSubmitLearningResourceMutation();
   const [archiveLearningResource] = useArchiveLearningResourceMutation();
   const [uploadFile, { isLoading: isUploading }] = useQueryAndMutation({
     type: 'mutation',
@@ -90,6 +98,7 @@ const LearningResources = (props: TabComponentType) => {
         }
         links={links}
         action={
+          canAdd &&
           !addLearningResourceDialog.value && (
             <Button
               size="small"
@@ -142,17 +151,31 @@ const LearningResources = (props: TabComponentType) => {
       <HierarchyTree
         resources={resources}
         isLoading={isFetching}
+        canAdd={canAdd}
+        canArchive={canArchive}
+        currentUserId={user?.sub}
         onEdit={(resource: LearningResourceDto) => {
           setSelectedEntry(toFormResource(resource));
           setIsEdit(true);
           editResourceDialog.onTrue();
         }}
+        onSubmitForReview={async (resource) => {
+          try {
+            await submitLearningResource(resource.id).unwrap();
+            shikshaMitraToast.success({ message: 'Resource submitted for review.' });
+          } catch {
+            shikshaMitraToast.error({ message: 'Could not submit the resource for review.' });
+          }
+        }}
         onPublish={async (resource) => {
           try {
             await publishLearningResource({ id: resource.id }).unwrap();
             shikshaMitraToast.success({ message: 'Learning resource published successfully.' });
-          } catch (error) {
-            console.error('Failed to publish learning resource', error);
+          } catch {
+            shikshaMitraToast.error({
+              message:
+                'Could not publish the resource. Another authorized reviewer must publish it.',
+            });
           }
         }}
         onArchive={async (resource) => {

@@ -16,10 +16,10 @@ import { shikshaMitraToast } from 'src/components/toast';
 import React, { useMemo, useState, useEffect } from 'react';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { academicPermissions } from 'src/constants/academic-menu';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
 import { AcademicDatePicker as DatePicker } from 'src/components/academic-date-picker';
+import { academicPermissions, academicNotificationPermissions } from 'src/constants/academic-menu';
 import { SubjectAssignmentStatus } from 'src/screens/academic/curriculum-management/subjectAssignment/enum/subjectType';
 import { useGetSubjectAssignmentsQuery } from 'src/redux/academicAPI/CurriculumManagementApi/Subject-AssignmentApi.ts/subject-assignment-api';
 import {
@@ -369,6 +369,7 @@ const HomeworkCreation = ({ addHomeworkDialog }: any) => {
         canAdd={canAdd}
         canView={canView}
         canDelete={canDelete}
+        canReviewReminders={canView && hasGrantedPermission(permissions, academicNotificationPermissions.view) && hasGrantedPermission(permissions, academicNotificationPermissions.send)}
         handleSwitchChange={(row) => {
           setSelectedHomework(row);
           publishHomeworkDialog.onTrue();

@@ -4,9 +4,9 @@ import type { RootState } from 'src/redux/store';
 import type { RubricEvaluationPanelRef } from 'src/screens/academic/homework-assignment-management/marksAndFeedback/rubricEvaluationPanel';
 
 import React, { useState } from 'react';
-import { Box, Typography } from '@mui/material';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useSelector, useDispatch } from 'react-redux';
+import { Box, Button, Typography } from '@mui/material';
 import { shikshaMitraToast } from 'src/components/toast';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { academicPermissions } from 'src/constants/academic-menu';
@@ -35,7 +35,7 @@ import {
 import AssignGrade from './assignMarksForm';
 import AssignmentRubricEvaluationContent from './assignmentRubricEvaluationContent';
 import EvaluationSubmissionDetail from '../../marksAndFeedback/evaluationSubmissionDetail';
-import { useLearningTaskReminder } from '../../marksAndFeedback/use-learning-task-reminder';
+import { useLearningTaskReminder, getPendingReminderRecipients } from '../../marksAndFeedback/use-learning-task-reminder';
 import {
   saveAssignmentRubricAndFeedback,
   submitAssignmentRubricEvaluation,
@@ -144,6 +144,7 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
       })),
     [filteredData]
   );
+  const pendingReminderCount = getPendingReminderRecipients(tableData).length;
 
   const selectedIndex = React.useMemo(
     () => filteredData.findIndex((row: any) => row.studentId === selectedStudent?.studentId),
@@ -360,6 +361,18 @@ export const StudentSubmissions: React.FC<IStudentSubmissionsProps> = ({
         <CustomizableTable
           tableId="assignment-evaluation-submissions"
           tableTitle="Assignment Submissions"
+          headerContent={reminder.onNotifyPending && pendingReminderCount > 0 && (
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={isFetching}
+                onClick={() => reminder.onNotifyPending?.(tableData)}
+              >
+                Review pending reminders ({pendingReminderCount})
+              </Button>
+            </Box>
+          )}
           noDataText="No student submissions match the selected task."
           error={submissionsError}
           onRetry={() => refetchSubmissions()}
