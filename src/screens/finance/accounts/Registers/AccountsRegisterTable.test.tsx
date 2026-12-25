@@ -341,9 +341,11 @@ describe('Accounts register table', () => {
       expect(state.table.columns.find((column: any) => column.id === 'amount').render(400)).toBe(
         '₹ 400'
       );
-      expect(state.table.columns.find((column: any) => column.id === 'occurredAt')).toMatchObject({
-        filterType: 'date',
-      });
+      const transactionDateColumn = state.table.columns.find(
+        (column: any) => column.id === 'occurredAt'
+      );
+      expect(transactionDateColumn).toMatchObject({ filterType: 'date' });
+      expect(transactionDateColumn.render('2026-12-01T16:25:00')).toBe('01 Dec 2026');
       expect(state.table.columns.at(-1)).toMatchObject({
         id: 'sourceStatus',
         stickyPosition: 'right',

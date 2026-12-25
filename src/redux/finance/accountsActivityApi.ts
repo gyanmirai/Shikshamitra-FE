@@ -18,7 +18,7 @@ export type AccountsActivityRow = {
   categoryName: string;
   bankAccountId?: string;
   bankLabel: string;
-  source: 'Collection' | 'Refund' | 'Income' | 'Expense' | 'Cash deposit';
+  source: 'Collection' | 'Refund' | 'Income' | 'Expense' | 'Cash deposit' | 'Payroll';
   reference: string;
   sourceStatus: string;
   accountingStatus: string;

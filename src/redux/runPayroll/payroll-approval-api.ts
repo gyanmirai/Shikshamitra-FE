@@ -1,4 +1,4 @@
-import { employeeType } from 'src/redux/tagTypes';
+import { employeeType, financeModuleType } from 'src/redux/tagTypes';
 
 import { employeeApi } from '../hr/employeeApi';
 
@@ -135,6 +135,7 @@ export const payrollApprovalApi = employeeApi.injectEndpoints({
         expectedVersion: number;
         commandKey: string;
         reason?: string;
+        bankAccountId?: string;
       }
     >({
       query: ({ id, action, ...body }) => ({
@@ -142,7 +143,7 @@ export const payrollApprovalApi = employeeApi.injectEndpoints({
         method: 'POST',
         body,
       }),
-      invalidatesTags: (_result, error) => (error ? [] : approvalTags),
+      invalidatesTags: (_result, error) => (error ? [] : [...approvalTags, financeModuleType.bankAccount, financeModuleType.expenseDetails, employeeType.salarySlip]),
     }),
   }),
 });

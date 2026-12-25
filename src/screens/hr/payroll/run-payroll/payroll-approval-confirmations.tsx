@@ -23,6 +23,7 @@ import {
   useSubmitPayrollSectionReviewsMutation,
 } from 'src/redux/runPayroll/payroll-approval-api';
 
+import { PayrollFundingFields, usePayrollFunding } from './payroll-funding';
 import { actionLabels, type Handoff, type Decision } from './payroll-approval-guards';
 
 export type Feedback = {
@@ -36,7 +37,11 @@ function approvalError(error: unknown): Feedback {
   return {
     kind: 'error',
     text:
-      code === 'PAYROLL_SECTION_ROUTE_MISSING'
+      code === 'Finance:PayrollInsufficientBalance'
+        ? 'Insufficient bank balance. Please select another bank account with sufficient funds.'
+        : code === 'Finance:PayrollOpeningBalanceRequired'
+          ? 'Configure the bank opening balance in Finance settings or choose another account.'
+          : code === 'PAYROLL_SECTION_ROUTE_MISSING'
         ? 'Some selected staff have no configured school section. Check their assignments or ask a workflow manager to add the section.'
         : code === 'PAYROLL_SECTION_ROUTE_AMBIGUOUS'
           ? 'Some selected staff match several configured school sections. Resolve their assignments before sending them for review.'
@@ -214,17 +219,20 @@ export function DecisionDialog({
   const [resolve, resolveState] = useResolvePayrollSubmissionMutation();
   const reasonsRequired = confirmation.action === 'withdraw' || confirmation.action === 'return';
   const trimmed = reason.trim();
-  const blocked = Boolean(warning) || (reasonsRequired && !trimmed);
+  const requiresFunding = confirmation.action === 'finalize' && !confirmation.batch.isStale;
+  const funding = usePayrollFunding(confirmation.period.academicYearId, confirmation.batch.netPay, requiresFunding);
+  const blocked = Boolean(warning) || (reasonsRequired && !trimmed) || (requiresFunding && !funding.canConfirm);
   const run = useApprovalCommand(setFeedback);
   const resolveBatch = () => {
     if (blocked || resolveState.isLoading) return;
-    run(trimmed, async (commandKey) => {
+    run(JSON.stringify([trimmed, requiresFunding ? funding.selectedId : null]), async (commandKey) => {
       const result = await resolve({
         id: confirmation.batch.id,
         action: confirmation.action,
         expectedVersion: confirmation.batch.version,
         commandKey,
         reason: trimmed || undefined,
+        bankAccountId: requiresFunding ? funding.selectedId : undefined,
       }).unwrap();
       onClose();
       setFeedback(
@@ -265,6 +273,7 @@ export function DecisionDialog({
               Finalization issues payslips for everyone in this batch together.
             </Typography>
           )}
+          {requiresFunding && <PayrollFundingFields funding={funding} disabled={resolveState.isLoading} />}
           {confirmation.action === 'review' && (
             <Typography>
               Mark this section’s payroll figures and payable days reviewed. HR will lock payroll.

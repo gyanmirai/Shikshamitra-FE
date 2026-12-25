@@ -131,8 +131,9 @@ export default function ScheduleDateField({
         <TimePicker
           key="time"
           {...props}
-          ampm={false}
-          format="HH:mm"
+          ampm
+          ampmInClock
+          format="h:mm A"
           minTime={minimumValue}
           viewRenderers={timeViewRenderers}
         />
@@ -150,8 +151,9 @@ export default function ScheduleDateField({
               ? minimumValue
               : dateLimits.minDate
           }
-          ampm={false}
-          format="DD/MM/YYYY HH:mm"
+          ampm
+          ampmInClock
+          format="DD/MM/YYYY h:mm A"
           slots={{ openPickerIcon: PickerClockIcon }}
           viewRenderers={timeViewRenderers}
         />

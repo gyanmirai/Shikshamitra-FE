@@ -1,3 +1,4 @@
+import { formatNumber } from 'src/utils/formate_number';
 import { useAccountSettingHistoryPage } from 'src/screens/finance/settings/components/useAccountSettingHistoryPage';
 import type { IColumn } from 'src/components/customizabaleTable/types';
 
@@ -96,6 +97,14 @@ const BankAccountTable: React.FC<IBankAccountTableProps> = ({
             )}
           </Stack>
         ),
+      },
+      {
+        id: 'openingBalance',
+        label: 'Opening balance',
+        isSort: false,
+        isFilter: false,
+        align: 'right',
+        render: (value) => value == null ? 'Not configured' : formatNumber(value, 'INR'),
       },
       {
         id: 'branchName',

@@ -8,7 +8,8 @@ import { api } from '../service';
 import { communicationType, meetingTypeOptionsType } from '../tagTypes';
 
 export type ScheduleKind = 'Meeting' | 'Event';
-export type ScheduleState = 'Draft' | 'Scheduled' | 'Sending' | 'Ongoing' | 'Failed' | 'Completed' | 'Cancelled';
+export type ScheduleState = 'Draft' | 'Scheduled' | 'Ongoing' | 'Completed' | 'Cancelled';
+export type ScheduleDeliveryStatus = 'Sending' | 'Sent' | 'Failed';
 export type ScheduleScope = 'Occurrence' | 'Following' | 'Series';
 export type Frequency = 'Daily' | 'Weekdays' | 'Weekly' | 'Monthly' | 'Yearly';
 
@@ -97,6 +98,41 @@ export interface ScheduleListItem {
   location: string | null;
   timeZone: string;
   allDay: boolean;
+  deliveryOccurrenceKey?: string | null;
+  sendingCount?: number | null;
+  sentCount?: number | null;
+  failedCount?: number | null;
+}
+
+export interface ScheduleDeliveryRow {
+  id: string;
+  recipientName: string;
+  recipientType: string;
+  grNumber?: string | null;
+  className?: string | null;
+  divisionName?: string | null;
+  channel: number;
+  notificationType: string;
+  status: ScheduleDeliveryStatus;
+  sentAt?: string | null;
+  lastAttemptAt?: string | null;
+  failureReason?: string | null;
+  canRetry: boolean;
+}
+
+export interface ScheduleDeliverySelection {
+  schedule: ScheduleListItem;
+  status: ScheduleDeliveryStatus;
+}
+
+interface ScheduleDeliveryQuery {
+  id: string;
+  academicYearId: string;
+  occurrenceKey?: string;
+  status: ScheduleDeliveryStatus;
+  search?: string;
+  skipCount: number;
+  maxResultCount: number;
 }
 
 export type ScheduleCalendarItem = ScheduleListItem & { date: ScheduleSlot };
@@ -215,6 +251,7 @@ const scheduleApi = api
           items: ScheduleListItem[];
           totalCount: number;
           counts: Partial<Record<ScheduleState | 'All', number>>;
+          hasSendingDeliveries?: boolean;
         },
         ScheduleListQuery
       >({
@@ -251,6 +288,25 @@ const scheduleApi = api
       getScheduleDeliverySummary: builder.query<ScheduleDeliverySummary, string>({
         query: (id) => ({ url: `${baseUrl}/${id}/delivery-summary` }),
         providesTags: ['SchoolSchedule'],
+      }),
+      getScheduleDeliveries: builder.query<
+        { items: ScheduleDeliveryRow[]; totalCount: number; retryableCount: number },
+        ScheduleDeliveryQuery
+      >({
+        query: ({ id, ...params }) => ({ url: `${baseUrl}/${id}/deliveries`, params }),
+        providesTags: ['SchoolSchedule'],
+      }),
+      retryScheduleDeliveries: builder.mutation<
+        number,
+        { id: string; academicYearId: string; occurrenceKey?: string; attemptId?: string }
+      >({
+        query: ({ id, ...body }) => ({
+          url: `${baseUrl}/${id}/deliveries/retry`,
+          method: 'POST',
+          body,
+        }),
+        invalidatesTags: (_result, error) =>
+          error ? [] : ['SchoolSchedule', 'PersonalNotificationInbox'],
       }),
       previewSchoolSchedule: builder.mutation<SchedulePreview, ScheduleInput>({
         query: (body) => ({ url: `${baseUrl}/preview`, method: 'POST', body }),
@@ -333,6 +389,8 @@ export const {
   useSuggestSchoolScheduleMutation,
   useGetSchoolScheduleQuery,
   useGetScheduleDeliverySummaryQuery,
+  useGetScheduleDeliveriesQuery,
+  useRetryScheduleDeliveriesMutation,
   useLazyGetSchoolScheduleQuery,
   usePreviewSchoolScheduleMutation,
   useSaveSchoolScheduleMutation,

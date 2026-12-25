@@ -13,6 +13,7 @@ export const communicationPaths = {
   schedules: '/communication/meetings',
   personalSchedule: '/school-schedule',
   groupManagement: '/communication/group-management',
+  appointments: '/communication/appointments',
   reports: '/communication/reports',
   notification: {
     root: '',
@@ -41,6 +42,8 @@ export const communicationPermissions = {
   announcementSend: 'Communication.Announcements.Send',
   announcementDelete: 'Communication.Announcements.Delete',
   groupManagement: calendarPermissions.groupManagement,
+  appointmentsView: 'Communication.Appointments.View',
+  appointmentsApprove: 'Communication.Appointments.Approve',
   notification: {
     root: `${defaultModulePermissionName}${defaultCommunicationPermissionName}Notification`,
     sent: `${defaultCommunicationPermissionName}Notification.SentNotification`,
@@ -121,6 +124,14 @@ const createCommunicationModule = (includeProviderSettings: boolean) => ({
           permissionName: communicationPermissions.groupManagement,
           requiredAllPermissions: [communicationPermissions.root],
           icon: menuIconView('mdi:account-group-outline'),
+        },
+        {
+          title: 'Appointments',
+          path: communicationPaths.appointments,
+          _action: 'appointments',
+          permissionName: communicationPermissions.appointmentsView,
+          requiredAllPermissions: [communicationPermissions.root],
+          icon: menuIconView('mdi:calendar-account-outline'),
         },
         {
           title: 'Reports',

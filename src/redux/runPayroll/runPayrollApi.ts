@@ -1,4 +1,4 @@
-import { employeeType } from 'src/redux/tagTypes';
+import { employeeType, financeModuleType } from 'src/redux/tagTypes';
 
 import { employeeApi } from '../hr/employeeApi';
 
@@ -12,6 +12,7 @@ type PayrollReviewRequest = {
 
 export type PayrollLockRequest = PayrollReviewRequest & {
   sectionReviewOverrideReason?: string;
+  bankAccountId?: string;
 };
 
 export type PayrollLockResponse = {
@@ -21,17 +22,32 @@ export type PayrollLockResponse = {
   employeesFailed: number;
 };
 
+export type PayrollFundingOption = {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  openingBalance: number | null;
+  credits: number;
+  debits: number;
+  availableBalance: number | null;
+};
+
 type PayrollReviewResponse = { message: string; employeesProcessed: number };
 
 export const runPayrollApi = employeeApi.injectEndpoints({
   endpoints: (builder) => ({
+    getPayrollFundingOptions: builder.query<PayrollFundingOption[], string>({
+      query: (academicYearId) => ({ url: '/payroll/run/funding-options', params: { academicYearId } }),
+      keepUnusedDataFor: 0,
+      providesTags: [financeModuleType.bankAccount, financeModuleType.expenseDetails],
+    }),
     generateAndLockPayroll: builder.mutation<PayrollLockResponse, PayrollLockRequest>({
       query: (body) => ({
         url: `/payroll/run`,
         method: 'POST',
         body,
       }),
-      invalidatesTags: [employeeType.runPayroll, employeeType.salarySlip],
+      invalidatesTags: (_result, error) => error ? [] : [employeeType.runPayroll, employeeType.salarySlip, financeModuleType.bankAccount, financeModuleType.expenseDetails],
     }),
     getPayrollLockResult: builder.query<PayrollLockResponse, string>({
       query: (operationId) => `/payroll/run/locks/${operationId}`,
@@ -143,6 +159,7 @@ export const runPayrollApi = employeeApi.injectEndpoints({
 });
 
 export const {
+  useGetPayrollFundingOptionsQuery,
   useGenerateAndLockPayrollMutation,
   useLazyGetPayrollLockResultQuery,
   useMarkPayrollReviewedMutation,

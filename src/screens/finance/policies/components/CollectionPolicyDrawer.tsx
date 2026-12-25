@@ -143,7 +143,6 @@ function CollectionPolicyDrawerSession({
               <Label color={formik.values.status === 'Active' ? 'success' : 'warning'}>
                 {formik.values.status}
               </Label>
-              {editData?.policyCode && <Label color="default">{editData.policyCode}</Label>}
               {editData?.version && <Label color="default">v{editData.version}</Label>}
             </>
           }

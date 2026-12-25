@@ -30,7 +30,7 @@ import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions
 import { useAccountSettingPermissions } from 'src/hooks/useAccountSettingPermissions';
 import { serializeFinanceTableFilters } from 'src/screens/finance/components/financeTableQuery';
 import { CustomDateRangePicker } from 'src/components/custom-date-range-picker/custom-date-range-picker';
-import { Box, Tab, Alert, Stack, Button, Tooltip, Collapse, IconButton } from '@mui/material';
+import { Box, Tab, Alert, Stack, Button, Tooltip, Collapse, IconButton, Typography } from '@mui/material';
 import {
   useGetBankAccountActivityQuery,
   useExportBankAccountActivityMutation,
@@ -488,6 +488,15 @@ function BankActivityContent({
                   This account is inactive. Historical activity is available; new bank movements are
                   disabled.
                 </Alert>
+              )}
+              {data?.bankBalance && (
+                <Stack spacing={0.5}>
+                  <Typography variant="subtitle2">Bank balance</Typography>
+                  <Typography variant="body2">Opening balance: {data.bankBalance.openingBalance == null ? 'Not configured' : formatNumber(data.bankBalance.openingBalance, 'INR')}</Typography>
+                  <Typography variant="body2">Recorded credits: {formatNumber(data.bankBalance.credits, 'INR')}</Typography>
+                  <Typography variant="body2">Recorded debits: {formatNumber(data.bankBalance.debits, 'INR')}</Typography>
+                  <Typography variant="body2" fontWeight={600}>Available balance: {data.bankBalance.availableBalance == null ? 'Not configured' : formatNumber(data.bankBalance.availableBalance, 'INR')}</Typography>
+                </Stack>
               )}
               <FormSectionHeader
                 title="Transactions"

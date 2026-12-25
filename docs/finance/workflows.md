@@ -877,6 +877,7 @@ actions. General information pairs name/status and description/default controls.
 Drawer and section guidance is available through accessible information tooltips.
 Status uses the shared dropdown with option help; late-fee selectors have associated
 labels and consistent sentence-case field names.
+The escalation slab section allows up to 10 slabs and disables Add Slab when the limit is reached.
 The collection policy table omits Online Pay, and the create/edit form has no online-payment toggle.
 The late-fee switch supports keyboard interaction. The selected
 status still determines whether submission saves a draft or activates the policy.
@@ -1172,7 +1173,7 @@ Policy-fixed concessions keep their existing automatic calculation.
 
 ## Review Finance setup
 
-Open Finance > Setup guide to follow Accounts Setup, Fee Settings, Policies & Rules, Fee Structures, Student Fee Assignment, Finance Workflows and Review & Finish.
+Open Finance > Setup guide to follow Accounts Setup, Fee Settings, Policies & Rules, Fee Structures, Finance Workflows and Review & Finish.
 Accounts starts with Income Categories, then Expense Categories and Bank Accounts.
 Fee Category forms own the fee-head creation and income mappings; the guide does not expose a separate retired Fee Head menu item.
 Each configuration setting embeds its existing Finance management screen, including the native table and authorized add/edit dialogs or drawers. The active stage lists its permitted settings in the shared setup navigation on desktop. On smaller screens, use the Setup step selector and settings tabs.
@@ -1184,7 +1185,7 @@ The native form retains ownership of drafts, validation, exact action permission
 
 Active configuration available means relevant active records were found; it does not prove every class, mapping or payment method is ready.
 Do this later saves a deferred item without marking its configuration complete.
-Assignment and operational steps explain prerequisites and provide authorized links without requiring financial transactions.
+Finance Workflows explains prerequisites and provides authorized links. Staff can finish the guide before performing financial transactions.
 Finish review records the review separately from configuration presence; pending and inaccessible settings remain explicit.
 Saving progress does not change policy versions, assign fees, generate dues or approve requests.
 Changing the selected year remounts the guide, loads its own saved progress and discards stale year results.

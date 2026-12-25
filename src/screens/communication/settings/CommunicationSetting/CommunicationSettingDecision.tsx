@@ -114,7 +114,7 @@ export function CommunicationSettingDecision({
       onClose={onClose}
       actionLabel={actionLabels[action]}
       actionIcon={actionIcon}
-      actionColor={action === 'restore' || action === 'default' ? 'inherit' : undefined}
+      actionColor={action === 'delete' ? undefined : 'inherit'}
       busy={isLoading}
       confirmDisabled={
         (action === 'archive' && archiveReasonTooLong) ||

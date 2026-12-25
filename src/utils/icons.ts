@@ -43,6 +43,7 @@ export const GlobalIcons = {
   bell: 'mdi:bell-outline',
   announcement: 'mdi:bullhorn-outline',
   meetings: 'mdi:calendar-clock-outline',
+  repeat: 'mdi:repeat',
   notificationPreferences: 'mdi:cog-outline',
   libraryBooks: 'mdi:book-open-outline',
   hostelRoom: 'mdi:bed-outline',

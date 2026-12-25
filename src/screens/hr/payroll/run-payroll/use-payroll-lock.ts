@@ -15,6 +15,8 @@ import {
 import { getPayrollMutationErrorMessage } from './run-payroll-error-utils';
 import { receiptKey, receiptFor, readReceiptKey, saveReceiptKey } from './payroll-lock-receipt';
 
+import { usePayrollFunding } from './payroll-funding';
+
 import type { LockReceipt } from './payroll-lock-receipt';
 import type { usePayrollPreviewRun } from './use-payroll-preview-run';
 
@@ -34,6 +36,7 @@ export type PayrollLockOptions = {
   approvalMode: string | undefined;
   sectionReview: boolean;
   lockableIds: string[];
+  netPay: number;
   hasPendingSectionReview: boolean;
   clearSelection: () => void;
 };
@@ -67,6 +70,7 @@ export function usePayrollLock({
   approvalMode,
   sectionReview,
   lockableIds,
+  netPay,
   hasPendingSectionReview,
   clearSelection,
   otherActionBusy,
@@ -82,6 +86,7 @@ export function usePayrollLock({
   const [checkedMissing, setCheckedMissing] = useState<string | null>(null);
   const [readLockResult] = useLazyGetPayrollLockResultQuery();
   const [lockConfirmOpen, setLockConfirmOpen] = useState(false);
+  const funding = usePayrollFunding(academicYearId, netPay, lockConfirmOpen);
   const [sectionOverrideReason, setSectionOverrideReason] = useState('');
   const [sectionOverrideRequired, setSectionOverrideRequired] = useState(false);
   const [lockFeedback, setLockFeedback] = useState<{
@@ -135,6 +140,7 @@ export function usePayrollLock({
   const canConfirm =
     lockConfirmOpen &&
     canOpen &&
+    funding.canConfirm &&
     (!requiresSectionOverride || Boolean(sectionOverrideReason.trim()));
 
   const openLockConfirmation = () => {
@@ -194,6 +200,7 @@ export function usePayrollLock({
   const handleRejection = (error: unknown) => {
     rememberLock(null);
     if (!inScope()) return;
+    if (parseApiProblemDetail(error).errorCode === 'Finance:PayrollInsufficientBalance') void funding.refetch();
     if (
       sectionReview &&
       parseApiProblemDetail(error).errorCode === 'PAYROLL_SECTION_REVIEW_OVERRIDE_REQUIRED'
@@ -262,6 +269,7 @@ export function usePayrollLock({
       month: selectedMonthKey,
       academicYearId,
       employeeIds: lockableIds,
+      bankAccountId: funding.selectedId,
       previewRunId: preview.runId,
       sectionReviewOverrideReason: sectionReview
         ? sectionOverrideReason.trim() || undefined
@@ -278,6 +286,7 @@ export function usePayrollLock({
     dismissReminder,
     sectionReview,
     count: lockableIds.length,
+    funding,
     canOpen,
     canConfirm,
     checkLockResult,

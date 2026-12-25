@@ -5,7 +5,6 @@ export const financeSetupStages = [
   { key: 'fees', title: 'Fee Settings' },
   { key: 'policies', title: 'Policies & Rules' },
   { key: 'structures', title: 'Fee Structures' },
-  { key: 'assignment', title: 'Student Fee Assignment' },
   { key: 'operations', title: 'Finance Workflows' },
   { key: 'review', title: 'Review & Finish' },
 ] as const;

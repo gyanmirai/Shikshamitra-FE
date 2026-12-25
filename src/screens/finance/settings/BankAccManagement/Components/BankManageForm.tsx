@@ -1,5 +1,6 @@
 'use client';
 
+import NumericFormatCustom from 'src/components/custom-numeric-format';
 import type { RootState } from 'src/redux/store';
 import type { BankAccountExistingUsesUpdate } from 'src/redux/finance/BankAccountManage/bankAccountApi';
 
@@ -80,6 +81,7 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
       // Transform form data to API format
       const payload = {
         bankName: values.bankName.trim(),
+        openingBalance: values.openingBalance === '' ? null : Number(values.openingBalance),
         branchName: values.branchName.trim(),
         branchAddress: values.branchAddress || '',
         accountHolderName: values.accountHolderName.trim(),
@@ -348,6 +350,25 @@ const BankAccountForm: React.FC<IBankAccountFormProps> = ({ open, onClose, editD
             </Grid>
           </FormSectionCard>
 
+          <FormSectionCard title="Opening balance" icon={GlobalIcons.bankAccount} descriptionTooltip="Balance at the beginning of the academic year, before recorded credits and debits.">
+            <NumericFormatCustom
+              name="openingBalance"
+              label="Opening balance"
+              fullWidth
+              size="small"
+              value={formik.values.openingBalance}
+              valueIsNumericString
+              decimalScale={2}
+              roundToWholeRupees={false}
+              isAllowed={({ floatValue }) => floatValue === undefined || (floatValue >= 0 && floatValue <= 999999999999.99)}
+              onValueChange={(values, source) => {
+                if (source.source === 'event') formik.setFieldValue('openingBalance', values.value);
+              }}
+              onBlur={formik.handleBlur}
+              error={Boolean(formik.touched.openingBalance && formik.errors.openingBalance)}
+              helperText={formik.errors.openingBalance || 'Enter 0 explicitly when there is no opening balance.'}
+            />
+          </FormSectionCard>
           {/* Section: Payment Info */}
           <FormSectionCard
             descriptionTooltip="Add the routing codes used to identify this bank account for payments."
