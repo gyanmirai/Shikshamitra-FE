@@ -2,7 +2,7 @@
 import * as XLSX from 'xlsx';
 import { test, expect, type Page } from '@playwright/test';
 
-import { hrPermissions } from '../../src/constants/hr-menus';
+import { hrPermissions, hrAppraisalPermissions } from '../../src/constants/hr-menus';
 
 const permissionNames = (value: unknown): string[] =>
   typeof value === 'string'
@@ -338,6 +338,119 @@ test('invitation history hides link management from a view-only operator', async
   await expect(page.getByTestId('employee-onboarding-regenerate-link')).toHaveCount(0);
   await expect(page.getByTestId('employee-onboarding-copy-link')).toHaveCount(0);
 });
+
+test('HR events save per switch and a leave notice opens its request', async ({ page }) => {
+  await mockHr(page);
+  const event = (eventKey: string, category: string, supportsEmail = true) => ({
+    eventKey,
+    category,
+    supportsEmail,
+    enabled: true,
+    emailEnabled: false,
+    concurrencyStamp: 'first',
+  });
+  const events = [
+    event('HR.Leave.Submitted', 'Leave'),
+    event('HR.Leave.Approved', 'Leave'),
+    event('HR.Payslip.Issued', 'Payslips', false),
+  ];
+  await page.route('**/api/hr/notifications/events**', (route) => {
+    const request = route.request();
+    if (request.method() !== 'PUT')
+      return route.fulfill({
+        json: { events, isDeliveryAvailable: true, isEmailConfigured: true },
+      });
+    events[0] = { ...events[0], ...request.postDataJSON(), concurrencyStamp: 'second' };
+    return route.fulfill({ json: events[0] });
+  });
+  await page.goto('/hr/hr-notification?tab=events');
+  const email = page.getByRole('switch', { name: 'Leave request submitted: email' });
+  await expect(email).not.toBeChecked();
+  await email.click();
+  await expect(email).toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Payslip issued: email' })).toHaveCount(0);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    ).toBeLessThanOrEqual(0);
+    await page.screenshot({
+      path: test.info().outputPath(`hr-events-${width}.png`),
+      fullPage: true,
+    });
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  const id = '8c5d8f0e-0c0b-4a63-9a4e-6f2d3b1a7c55';
+  await page.route(`**/api/leave-management/${id}**`, (route) =>
+    route.fulfill({
+      json: {
+        id,
+        employeeId: 'other-staff',
+        employeeName: 'Jamie Morgan',
+        status: 'Pending',
+        startDate: '2026-12-28',
+        endDate: '2026-12-29',
+      },
+    })
+  );
+  await page.goto(`/hr/leave-center?tab=approvals&leave=${id}`);
+  const request = page.getByRole('dialog');
+  await expect(request.getByRole('button', { name: 'Approve' })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('leave-link.png') });
+  await request.getByRole('button', { name: 'Approve' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Approve Leave Request');
+  await expect(page).toHaveURL(/leave-center\?tab=approvals$/);
+});
+
+test('an appraisal notice opens its review', async ({ page }) => {
+  await mockHr(page, [...permissions, ...Object.values(hrAppraisalPermissions)]);
+  const root = '**/api/hr/professional-management/appraisals';
+  const id = '8c5d8f0e-0c0b-4a63-9a4e-6f2d3b1a7c55';
+  await page.route(`${root}/deadlines`, (route) => route.fulfill({ json: [] }));
+  await page.route(`${root}/years`, (route) =>
+    route.fulfill({
+      json: [{ id: year.id, name: year.name, startsOn: '2026-06-01', endsOn: '2027-05-31' }],
+    })
+  );
+  await page.route(`${root}/reviews/${id}`, (route) => route.fulfill({ status: 404, json: {} }));
+  await page.goto(`/hr/professional-management/appraisals?review=${id}`);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+});
+
+for (const { role, path } of [
+  { role: 'teacher', path: '/dashboard/my-leave' },
+  { role: 'admin', path: '/hr/leave-center' },
+]) {
+  test(`a leave decision notice opens the request for a ${role}`, async ({ page }) => {
+    await mockHr(page, permissions, role);
+    await page.route('**/user-scope-hierarchy**', (route) =>
+      route.fulfill({ json: { userId: employee.id, isAdmin: true, accessibleHierarchy: [] } })
+    );
+    const id = '8c5d8f0e-0c0b-4a63-9a4e-6f2d3b1a7c55';
+    await page.route(`**/api/leave-management/**${id}**`, (route) =>
+      route.fulfill({
+        json: {
+          id,
+          employeeId: employee.id,
+          employeeName: employee.fullName,
+          status: 'Approved',
+          startDate: '2026-12-28',
+          endDate: '2026-12-29',
+        },
+      })
+    );
+    await page.goto(`${path}?tab=my-requests&leave=${id}`);
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('View Leave Request');
+    await expect(dialog).toContainText('28 Dec 2026');
+    await dialog.getByRole('button', { name: /close/i }).first().click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`${path}\\?tab=my-requests$`));
+  });
+}
 
 test('read-only attendance email and device events do not expose actions', async ({ page }) => {
   await mockHr(

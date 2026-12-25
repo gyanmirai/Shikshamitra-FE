@@ -4,12 +4,14 @@ import type {
   PayrollApprovalSettings,
 } from 'src/redux/runPayroll/payroll-approval-api';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Iconify } from 'src/components/iconify';
 import { fDateTime } from 'src/utils/format-time';
 import { RouterLink } from 'src/routes/components';
+import { shikshaMitraToast } from 'src/components/toast';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
+import { useLinkedRecord } from 'src/screens/hr/hooks/use-linked-record';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import {
   usePayrollSubmissionQuery,
@@ -190,6 +192,17 @@ export function PayrollApprovalPanel({
       ? ['Payroll batches', 'Payroll Batches']
       : ['Approval batches', 'Payroll Approval Batches'];
   const visibleBatches = batches.isError ? [] : (batches.currentData ?? []);
+  const [linkedId, clearLinked] = useLinkedRecord('submission');
+  const linkedExists = visibleBatches.some((batch) => batch.id === linkedId);
+  const linkReady = Boolean(linkedId) && batches.isSuccess && !batches.isFetching;
+  useEffect(() => {
+    if (!linkReady) return;
+    if (linkedExists) {
+      setSelectedId(linkedId);
+      setOpen(true);
+    } else shikshaMitraToast.info({ message: 'This payroll batch is no longer available.' });
+    clearLinked();
+  }, [linkReady, linkedExists, linkedId, clearLinked]);
   const pending = visibleBatches.filter((batch) => batch.state === 'Pending');
   const { detail, refreshing, summary, current, consistent, actions } = useBatchDetails(
     selectedId,

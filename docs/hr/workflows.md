@@ -3,7 +3,7 @@ module: hr
 domain: workflows
 content_type: Reference
 status: canonical
-updated_on: 2026-12-24
+updated_on: 2026-12-25
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -85,6 +85,22 @@ Choose **Refresh** to check the current page or **First page** if the queue has 
 All other views show the newest messages first.
 Provider acceptance does not confirm receipt.
 Ask the mail administrator to check provider records for uncertain outcomes before contacting the employee again.
+
+## HR event notifications
+
+Open **Notification** then **HR Events** with school-wide Notification View access.
+Each event shows who receives it, an **In app** switch and, where supported, an **Email** switch.
+Notification Add permission is required to turn an event on or off.
+Every event starts on in the app with email off, and each switch saves immediately for the whole school.
+Turning an event off also turns off its email.
+Issued and corrected payslips have no email switch because payslip delivery sends that email.
+A refused save keeps the stored setting and reads the list again.
+
+Notices open the exact record from the bell or inbox.
+A leave notice opens the request in Leave Center approvals with **Approve**, **Reject** or **Review balance credit** when the viewer may act.
+The employee's own notice opens the request in My Leave.
+Payroll notices open the batch, payslip correction notices open the employee's payslip for that month, and appraisal notices open the review.
+Closing the record removes only its own value from the address, so the current filters remain.
 
 ## Staff profile replacements
 

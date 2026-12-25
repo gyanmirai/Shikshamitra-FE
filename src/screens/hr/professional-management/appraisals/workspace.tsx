@@ -29,6 +29,7 @@ import {
 
 import { AppraisalInsights } from './insights';
 import { statuses, statusLabel } from './fields';
+import { useLinkedRecord } from '../../hooks/use-linked-record';
 import { useStaffSessionOwner } from '../../staff-self-service/use-staff-session-owner';
 import { firstPilotPage, PilotQueryError, freshPilotQuery } from '../pilot/teacher-pilot-ui';
 
@@ -75,6 +76,8 @@ function Reviews({ owner, year }: { owner: string; year: Year }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [selected, setSelected] = useState('');
+  const [linkedId, clearLinked] = useLinkedRecord('review');
+  const openId = selected || linkedId;
   useDebounceEffect(
     () => {
       if (search !== input.trim()) {
@@ -174,8 +177,17 @@ function Reviews({ owner, year }: { owner: string; year: Year }) {
             onClick: () => setSelected((row as Review).id),
           })}
         />
-        {selected && !records.isError && (
-          <ReviewDialog owner={owner} year={year} id={selected} close={() => setSelected('')} />
+        {openId && !records.isError && (
+          <ReviewDialog
+            key={openId}
+            owner={owner}
+            year={year}
+            id={openId}
+            close={() => {
+              setSelected('');
+              clearLinked();
+            }}
+          />
         )}
       </Box>
     </>

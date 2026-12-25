@@ -2358,6 +2358,23 @@
             "src/screens/hr/hrNotification/",
             "docs/hr/workflows.md"
           ]
+        },
+        {
+          "id": "choose-hr-event-notifications",
+          "title": "Choose which HR events notify people",
+          "location": "HR › Notification",
+          "access": "You need school-wide notification viewing access. Changing a setting also requires permission to add notifications.",
+          "steps": [
+            "Open Notification and choose HR Events.",
+            "Check who receives each event under its name.",
+            "Use In app to turn the event on or off for the school.",
+            "Use Email to also send an email. A school email provider must be set up first."
+          ],
+          "result": "The setting is saved immediately and applies to new events. Payslip emails keep their own delivery settings.",
+          "sources": [
+            "src/screens/hr/hrNotification/",
+            "docs/hr/workflows.md"
+          ]
         }
       ]
     },

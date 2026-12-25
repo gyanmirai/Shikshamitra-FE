@@ -19,6 +19,7 @@ import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
+import { useLinkedRecord } from 'src/screens/hr/hooks/use-linked-record';
 import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
 import SendInstantNotificationDialog from 'src/components/send-instant-notification-dialog';
@@ -196,6 +197,13 @@ const ApplyLeave = ({
   const cancelConfirmation = useBoolean();
   const viewCalendarView = useBoolean();
   const [editData, setEditData] = useState<LeaveSelection | null>(null);
+  const [linkedLeaveId, clearLinkedLeave] = useLinkedRecord('leave');
+  const { onTrue: openRequestDialog } = addLeaveRequestDialog;
+  useEffect(() => {
+    if (!linkedLeaveId) return;
+    setEditData({ id: linkedLeaveId });
+    openRequestDialog();
+  }, [linkedLeaveId, openRequestDialog]);
 
   const tableData = useMemo(() => {
     const apiData =
@@ -436,6 +444,7 @@ const ApplyLeave = ({
         handleClose={() => {
           addLeaveRequestDialog?.onFalse?.();
           setEditData(null);
+          clearLinkedLeave();
         }}
         title={editData ? 'View Leave Request' : 'Add Leave Request'}
         titleInfo={

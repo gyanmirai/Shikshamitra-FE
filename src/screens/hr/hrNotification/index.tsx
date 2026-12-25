@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { GlobalIcons } from 'src/utils/icons';
 import { Box, Tab, Paper } from '@mui/material';
 import { hrPaths } from 'src/constants/hr-menus';
 import { useSearchParams } from 'next/navigation';
@@ -10,6 +11,7 @@ import { FormSlider } from 'src/components/form-slider';
 import { Iconify } from 'src/components/iconify/iconify';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 
+import HrEventSettings from './Components/hr-event-settings';
 import EmployeeNotificationManagement from './Components/EmployeeNoticationManagement';
 import AttendanceLeaveNotificationManagement from './Components/AttendanceLeaveNotificationManagement';
 
@@ -25,6 +27,12 @@ const TABS = [
     label: 'Attendance Management',
     icon: 'mdi:clipboard-list-outline',
     Panel: AttendanceLeaveNotificationManagement,
+  },
+  {
+    value: 'events',
+    label: 'HR Events',
+    icon: GlobalIcons.bell,
+    Panel: HrEventSettings,
   },
 ];
 
@@ -43,7 +51,7 @@ export default function HRNotificationScreen() {
     >
       <CustomBreadcrumbs
         heading="Notification"
-        description="Review staff invitations, manage attendance emails and check delivery history."
+        description="Review staff invitations, manage attendance emails and choose which HR events notify people."
         hideRedundantLink
         links={[{ name: 'Notification' }]}
         sx={{ px: 1 }}
