@@ -164,6 +164,7 @@
     "employeeCode",
     "employeeName",
     "applyPf",
+    "pensionMember",
     "applyEsic",
     "effectiveMonth"
   ],

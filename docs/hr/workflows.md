@@ -714,6 +714,9 @@ The action reuses the enrollment drawer and requires Statutory Schemes View; its
 The onboarding drawer omits unavailable contribution totals and the settings-only override history.
 Saving registration refreshes activation readiness and clears the previous salary calculation without resetting salary inputs.
 Pending PF/ESIC registration appears as a warning and a direct staff-editor action; valid salary setup remains activatable.
+While PF applies, the PF card asks whether the person is a pension scheme (EPS) member.
+The question starts unanswered and never defaults to Yes or No.
+The PF and ESIC registration list shows the answer, and filtering Pension member by Needs answer lists everyone still to review.
 Enrollment failures and background refreshes preserve the open draft.
 Salary templates pair PF and ESIC under Statutory defaults.
 Choose Calculate in ShikshaMitra with a named policy, or Handled outside ShikshaMitra with a required reason.

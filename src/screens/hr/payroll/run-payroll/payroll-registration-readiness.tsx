@@ -44,6 +44,16 @@ export function PayrollRegistrationReadiness({ month }: { month: string | null }
       {!apply ? 'Turned off' : registered ? 'Number recorded' : 'Number missing'}
     </Label>
   );
+  const pension = (applies: boolean, member?: boolean | null) => {
+    if (!applies) return <Label variant="soft">Not applicable</Label>;
+    if (member == null)
+      return (
+        <Label variant="soft" color="warning">
+          Needs answer
+        </Label>
+      );
+    return <Label variant="soft">{member ? 'Yes' : 'No'}</Label>;
+  };
   return (
     <>
       <Stack direction="row" flexWrap="wrap" useFlexGap gap={1} alignItems="center">
@@ -87,7 +97,8 @@ export function PayrollRegistrationReadiness({ month }: { month: string | null }
         <Stack spacing={1.5} sx={{ minHeight: 0, flex: 1, overflow: 'auto', p: 2 }}>
           <Typography variant="body2" color="text.secondary">
             Missing numbers can be added later. Contributions still apply when eligible. A scheme
-            that is turned off has no contributions.
+            that is turned off has no contributions. Filter Pension member by Needs answer to find
+            staff whose pension membership is not recorded.
           </Typography>
           <Box sx={{ height: 2 }}>
             {query.isFetching && !query.isLoading && (
@@ -122,6 +133,17 @@ export function PayrollRegistrationReadiness({ month }: { month: string | null }
                   ) : (
                     status(row.applyPf, row.pfNumberPresent)
                   ),
+              },
+              {
+                id: 'pensionMember',
+                filterType: 'enum',
+                enumOptions: ['Needs answer', 'Yes', 'No', 'Not applicable'].map((value) => ({
+                  value,
+                  label: value,
+                })),
+                label: 'Pension member',
+                render: (_, row) =>
+                  pension(row.applyPf && !row.pfHandledExternally, row.pensionMember),
               },
               {
                 id: 'applyEsic',
