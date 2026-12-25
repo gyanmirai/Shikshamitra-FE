@@ -24,8 +24,8 @@ Approval applies only to the specific pull requests and scope the user approved.
 ## GitHub Actions policy
 
 GitHub Actions jobs must run only for `refs/heads/main` to conserve credits.
-Pushes to `main` build and automatically deploy the app to staging.
-Staging deployment can also be run manually using `.github/workflows/deploy.yml` on `main`.
+Pushes to `main` only build the app.
+Staging deployment requires a manual run of `.github/workflows/deploy.yml` on `main`.
 Do not add pull-request, feature-branch, tag, scheduled, or other manual-dispatch triggers.
 Every job, including reusable workflow callers and called jobs, must have `if: github.ref == 'refs/heads/main'` to reject calls from every other ref.
 Keep optional validation workflows reusable-only; do not add standalone triggers.
