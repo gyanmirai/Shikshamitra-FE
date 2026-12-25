@@ -16,6 +16,7 @@ import { useGetIssuedPayslipsQuery } from 'src/redux/hr/payslip-api';
 import { useLinkedRecord } from 'src/screens/hr/hooks/use-linked-record';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 
+import SalaryPaymentsWorkspace from '../salary-payments';
 import PayslipViewer from '../salarySlip-generate/salarySlipGenerate';
 import { formatPayslipIssueDate } from '../salarySlip-generate/payslip-issue-date';
 
@@ -49,6 +50,12 @@ export default function MonthlyPayslipsWorkspace() {
     const next = new URLSearchParams(params.toString());
     if (value) next.set('month', value.format('YYYY-MM'));
     else next.delete('month');
+    router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
+  };
+  const setPaymentsView = (open: boolean) => {
+    const next = new URLSearchParams(params.toString());
+    if (open) next.set('view', 'payments');
+    else next.delete('view');
     router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
   };
   const columns = useMemo<IColumn[]>(
@@ -123,6 +130,9 @@ export default function MonthlyPayslipsWorkspace() {
           monthYear,
         }
       : null;
+  if (params.get('view') === 'payments' && !linked) {
+    return <SalaryPaymentsWorkspace onBack={() => setPaymentsView(false)} />;
+  }
   if (detail || linked) {
     const selection = detail === 'lookup' ? undefined : (detail ?? linked ?? undefined);
     return (
@@ -182,15 +192,24 @@ export default function MonthlyPayslipsWorkspace() {
               </Typography>
             )}
           </Stack>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<Iconify icon="mdi:account-search-outline" />}
-            onClick={() => setDetail('lookup')}
-            sx={{ alignSelf: { xs: 'flex-start', sm: 'center' }, flexShrink: 0 }}
-          >
-            Find by employee
-          </Button>
+          <Stack direction="row" flexWrap="wrap" gap={1} sx={{ flexShrink: 0 }}>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<Iconify icon="mdi:account-search-outline" />}
+              onClick={() => setDetail('lookup')}
+            >
+              Find by employee
+            </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<Iconify icon="mdi:bank-outline" />}
+              onClick={() => setPaymentsView(true)}
+            >
+              Salary payments
+            </Button>
+          </Stack>
         </Stack>
       }
       columns={columns}
