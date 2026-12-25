@@ -46,7 +46,7 @@
     {
       "id": "notification",
       "title": "Notification",
-      "description": "Check which HR notification settings are available."
+      "description": "Choose alerts for staff and approvers, review invitations and check attendance email history."
     },
     {
       "id": "self-service",
@@ -2393,7 +2393,7 @@
           "location": "HR › Notification",
           "access": "You need school-wide notification viewing access. Enabling and disabling require separate permissions.",
           "steps": [
-            "Open Notification and choose Attendance Management.",
+            "Open Notification and choose Attendance.",
             "Choose Enable for a status and confirm to start emails across the school. Only the marked employee receives email through their active school login.",
             "To stop new messages for a status, choose Disable and confirm. Messages already being sent cannot be recalled.",
             "Check Delivery History for the attendance date, queue time and latest outcome. Choose Pending under Delivery status to see the longest waits first.",
@@ -2414,12 +2414,15 @@
           "location": "HR › Notification",
           "access": "You need school-wide notification viewing access. Changing a setting also requires permission to add notifications.",
           "steps": [
-            "Open Notification and choose HR Events.",
-            "Check who receives each event under its name.",
-            "Use In app to turn the event on or off for the school.",
-            "Use Email to also send an email. A school email provider must be set up first."
+            "Open Notification. HR Events shows the school’s settings.",
+            "Search for an event or recipient group. Use Preview to see an example without sending anything.",
+            "Open Channels to check email setup. WhatsApp and SMS are planned and cannot send HR alerts.",
+            "Turn on In app before adding Email. Turning off In app also stops email for that event.",
+            "Use a group action to change the matching events in a section. The number on each action shows how many settings will change.",
+            "Choose Review changes to check all edits, even those hidden by filters. Choose Save changes to apply them together or Keep editing to return.",
+            "If someone else saved first, compare the latest settings and choose Use saved or Keep draft for each conflict."
           ],
-          "result": "The setting is saved immediately and applies to new events. Payslip emails keep their own delivery settings.",
+          "result": "The school’s saved choices apply to new events. Payslip delivery handles its own email. If delivery is paused, contact the platform administrator.",
           "sources": [
             "src/screens/hr/hrNotification/",
             "docs/hr/workflows.md"

@@ -154,7 +154,10 @@ The client sends only known statuses to the API and resets paging when the filte
 Pending requests use `NotificationTime asc` and display waiting times estimated at the completion of the request.
 Other requests sort by descending queue time and ID.
 The [HR event client](../../src/redux/hr/hr-notification-events-api.ts) reads and saves `/api/hr/notifications/events` with the concurrency stamp from the last read.
-It reads the list again after every save, including a refused one.
+The collection PUT sends only changed events and replaces the matching session's cached settings with the response.
+A failed write refreshes the server versions without replaying the draft.
+The bounded catalogue is filtered locally using `eventSearch` and `eventState`.
+The URL retains the existing `events`, `attendanceLeave` and `employee` tab keys.
 Record links use [useLinkedRecord](../../src/screens/hr/hooks/use-linked-record.ts), which accepts only a record ID and clears itself when the record closes.
 All three clients check the expected tenant and user at request time, use separate cache keys per session owner and release unused data immediately.
 The batch detail workspace owns its row queries, edit draft, and discard confirmation, and mounts only when an operator opens a batch.

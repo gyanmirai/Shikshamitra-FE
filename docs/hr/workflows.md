@@ -73,7 +73,7 @@ If the response is interrupted, check the refreshed status before retrying.
 
 ## Attendance email
 
-Open **Notification** then **Attendance Management** with school-wide Notification View access.
+Open **Notification** then **Attendance** with school-wide Notification View access.
 Enable each desired status with Notification Add permission or disable it with Notification Delete permission.
 Only future attendance changes can queue a message for the marked employee through their current active school login.
 One employee can receive at most one message per attendance date and status.
@@ -88,13 +88,24 @@ Ask the mail administrator to check provider records for uncertain outcomes befo
 
 ## HR event notifications
 
-Open **Notification** then **HR Events** with school-wide Notification View access.
-Each event shows who receives it, an **In app** switch and, where supported, an **Email** switch.
-Notification Add permission is required to turn an event on or off.
-Every event starts on in the app with email off, and each switch saves immediately for the whole school.
-Turning an event off also turns off its email.
-Issued and corrected payslips have no email switch because payslip delivery sends that email.
-A refused save keeps the stored setting and reads the list again.
+**Notification** opens on **HR Events** for staff with school-wide Notification View access.
+Search by event, category or recipient group and filter by the saved delivery choice.
+**Preview** shows an example with fictional values and sends nothing.
+**Channels** explains delivery availability, email setup and the planned WhatsApp and SMS channels.
+See the [channel checklist](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/references/notification-channels.md).
+
+Notification Add permission is required to change events.
+Start with **In app** and add **Email** where supported and configured.
+Turning off **In app** also stops that event's email.
+Issued and corrected payslips use their own email process.
+Group actions apply only to the eligible matching events in that section.
+**In app only** turns on matching events and clears event emails.
+The footer counts all unsaved changes, including hidden events.
+Choose **Review changes** to compare saved and proposed delivery, then **Save changes** to update the school in one operation.
+Only new events use the changes.
+**Discard** clears the draft after confirmation.
+If settings change during editing, compare the latest values and choose **Use saved** or **Keep draft** before trying again.
+Removed rules cannot be reactivated here.
 
 Notices open the exact record from the bell or inbox.
 A leave notice opens the request in Leave Center approvals with **Approve**, **Reject** or **Review balance credit** when the viewer may act.
@@ -385,7 +396,7 @@ Backend authorization and error contracts remain owned by the [HR API documentat
 
 Before submission, onboarding editors with view access can copy an unexpired invitation or replace it while its status is Invitation sent.
 Leaving the page or changing the signed-in school or account cancels any pending clipboard action.
-The Staff tab in HR Notifications lists pending invitations.
+The Invitations tab in HR Notifications lists pending invitations.
 Pending status does not confirm delivery.
 Authorized school-wide editors can customize the plain-text introduction while the application supplies the mandatory link and expiry.
 Workflow statuses move forward, while Finalized, Rejected, and Withdrawn applications are terminal and their status selector is disabled.
