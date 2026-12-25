@@ -18,6 +18,7 @@ import {
 
 import ChangeStatusForm from './chnage-status-form';
 import { StaffExitChecklist } from './staff-exit-checklist';
+import { StaffExitCorrections } from './staff-exit-corrections';
 import { isTerminalEmployeeStatus } from './change-status-utils';
 import StaffServiceMilestoneDialog from './staff-service-milestone-dialog';
 
@@ -144,6 +145,13 @@ function StaffServiceRecord({ employeeId }: { employeeId: string }) {
           onReview={canEdit && lastWorkingDay && lastWorkingDay === book.statusEffectiveDate ? setDialog : undefined}
         />
       )}
+      <StaffExitCorrections
+        employeeId={employeeId}
+        employeeName={book.employeeName}
+        exited={exited}
+        lastDay={book.statusEffectiveDate}
+        today={book.today}
+      />
       {!book.entries.length && (
         <Alert severity="info">No service milestones have been recorded yet.</Alert>
       )}
@@ -241,7 +249,7 @@ function StaffServiceRecord({ employeeId }: { employeeId: string }) {
                     {entry.type === 10 ? 'Download issued document' : 'Download linked version'}
                   </Button>
                 )}
-                {canEdit && !entry.superseded && (
+                {canEdit && !entry.superseded && entry.type !== 13 && (
                   <Button size="small" onClick={() => setDialog(entry)}>
                     Correct
                   </Button>

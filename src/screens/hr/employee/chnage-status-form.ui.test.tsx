@@ -15,6 +15,7 @@ import { indiaToday } from '../hr-dashboard/operational-dashboard-state';
 const mocks = vi.hoisted(() => ({
   updateStatus: vi.fn(),
   getEmployeeStatusDeactivationCheck: vi.fn(),
+  exitImpact: vi.fn(),
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
   readiness: {
@@ -65,6 +66,10 @@ vi.mock('src/redux/customQueryAndMutation', () => ({
   default: () => [mocks.updateStatus, { isLoading: false }],
 }));
 
+vi.mock('src/redux/hr/staff-exit-api', () => ({
+  useGetStaffExitImpactQuery: (...args: unknown[]) => mocks.exitImpact(...args),
+}));
+
 vi.mock('src/redux/hr/employeeApi', () => ({
   useUpdateEmployeeStatusMutation: vi.fn(),
   useGetEmployeeStatusDeactivationCheckQuery: (...args: unknown[]) =>
@@ -99,6 +104,7 @@ describe('ChangeStatusForm manager deactivation warning', () => {
       isError: false,
       refetch: vi.fn(),
     };
+    mocks.exitImpact.mockReturnValue({ isFetching: false, isError: false, refetch: vi.fn() });
     mocks.updateStatus.mockReturnValue({
       unwrap: vi.fn().mockResolvedValue({}),
     });
@@ -488,5 +494,25 @@ describe('ChangeStatusForm manager deactivation warning', () => {
       await screen.findByTestId('hr-employee-manager-deactivation-warning-dialog')
     ).toBeVisible();
     expect(mocks.toastError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ isFetching: true, isError: false }, 'Checking records after the last working day…'],
+    [{ isFetching: false, isError: true }, 'Unable to check records after the last working day.'],
+  ])('waits for the exit check before an exit can be saved', async (impact, message) => {
+    const user = userEvent.setup();
+    mocks.exitImpact.mockReturnValue({ ...impact, refetch: vi.fn() });
+    mocks.getEmployeeStatusDeactivationCheck.mockReturnValue({
+      data: { canDeactivate: true, activeDirectReportCount: 0 },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    });
+    await renderForm(EmployeeStatusType.Active);
+    await user.click(screen.getByRole('combobox', { name: 'Select Status' }));
+    await user.click(screen.getByRole('option', { name: /^Left/ }));
+    await user.type(screen.getByLabelText('Remarks'), 'Contract ended');
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.getByTestId('hr-employee-status-update-button')).toBeDisabled();
   });
 });

@@ -14,6 +14,7 @@ export const serviceMilestoneLabels = {
   10: 'Issued document',
   11: 'Equipment handover reviewed',
   12: 'Settlement reviewed',
+  13: 'Exit reversed',
 } as const;
 
 export type ServiceMilestoneType = keyof typeof serviceMilestoneLabels;

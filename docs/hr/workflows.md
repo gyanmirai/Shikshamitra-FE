@@ -112,8 +112,9 @@ Lookups support retries and ignore responses from a previous session.
 Large work-calendar catalogs support remote search while a linked calendar outside the first page is fetched by ID for the current year.
 Review the assignment impact before confirming an override.
 
-Left and Retired are final statuses and immediately disable sign-in for the linked account.
+Left and Retired immediately disable sign-in for the linked account and cannot be reversed from Change Status.
 Check the effective date and remarks before saving.
+The dialog lists attendance, leave and locked pay after the chosen day, and Update stays disabled until that check finishes.
 The directory and service book omit Change Status for completed exits.
 The employee status dialog shows advisory Library clearance when Left or Retired is selected.
 Saving the exit records the final Service Book milestone with the effective date as the last working day.
@@ -1295,7 +1296,11 @@ The inspection summary contains one employee and one part of the timeline; origi
 
 Use **Open Staff Status** for a permanent exit on or after the agreed last working day.
 A separate exit entry is available only for history.
-Correcting an operational exit preserves the last working day.
+Correcting an operational exit milestone preserves the last working day.
+Use **Correct exit date** or **Undo exit** under **Exit corrections** for a wrong date or an exit entered by mistake.
+A different person with payroll lock permission opens the same Service Book to approve or decline.
+The requester can withdraw the request.
+After an undone exit, a user administrator chooses **Turn on sign-in** and assigns access scopes again.
 After the exit, refresh the **Clearance checklist** to see current Library loans and custody.
 Ask Library staff to verify restricted, limited or unavailable counts.
 Use **Record handover review** or **Record settlement review** with a document or paper reference after the corresponding check is complete.

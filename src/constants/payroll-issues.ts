@@ -210,6 +210,20 @@ export const PAYROLL_ISSUE_LABELS: Record<
     severity: 'CRITICAL',
     color: 'error',
   },
+  PREVIOUS_EMPLOYMENT_PAY_OVERLAP: {
+    label: 'Earlier employment is already paid for some of these days',
+    guidance:
+      'Correct the payslip from the earlier employment record so it stops at the last working day, then calculate again.',
+    severity: 'CRITICAL',
+    color: 'error',
+  },
+  SAME_MONTH_REHIRE_REVIEW: {
+    label: 'Left and returned in the same month',
+    guidance:
+      'Review PF and professional tax by hand. Both employment records could apply the monthly limits.',
+    severity: 'WARNING',
+    color: 'warning',
+  },
   NO_WORKING_DAYS: {
     label: 'No working days configured',
     guidance: 'Review the work calendar and payroll basis for the selected month.',
