@@ -939,6 +939,28 @@
           }
         },
         {
+          "id": "pay-monthly-salaries",
+          "title": "Prepare the salary bank sheet and record payments",
+          "location": "HR › Payroll Management › Payslips & Reports › Monthly Payslips › Salary payments",
+          "access": "You need permission to issue payslips. The bank sheet shows full account numbers, so it also needs salary structure Add and Staff Edit access.",
+          "steps": [
+            "Open Salary payments and choose the pay period. Payslips must already be issued.",
+            "Select the staff to pay. Check the Bank sheet column for missing details, pending corrections or bank details changed after the payslip was issued.",
+            "Choose Download bank sheet, check the total, then download the file. Read the Check before paying sheet and confirm any changed account with the staff member.",
+            "Pay through your bank. ShikshaMitra does not send money.",
+            "After the bank completes the payments, select the same staff and choose Record payments. Enter the payment date and the bank reference, then submit.",
+            "If some payments are not recorded, read the reason shown for each person and handle them separately."
+          ],
+          "result": "Each recorded payslip shows as paid with the same date and reference. The issued PDF does not change.",
+          "sources": [
+            "src/screens/hr/payroll/salary-payments/index.tsx",
+            "src/screens/hr/payroll/salary-payments/bank-sheet-dialog.tsx",
+            "src/screens/hr/payroll/salary-payments/record-payments-dialog.tsx",
+            "docs/hr/workflows.md"
+          ],
+          "help": "A recorded payment cannot be removed, so check the bank result first. Another person must record your own salary payment. Staff paid by cash or cheque can be recorded without bank details."
+        },
+        {
           "id": "correct-issued-payroll",
           "title": "Correct payroll after a payslip has been issued",
           "location": "HR › Payroll Management › Payslips & Reports › Monthly Payslips",

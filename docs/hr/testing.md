@@ -145,6 +145,7 @@ Check the [calculation matrix](https://github.com/gyanmirai/Shikshamitra-BE/blob
 | --- | --- |
 | Salary setup | Switching templates invalidates stale previews and keeps protected fields read-only |
 | Open an existing month | Loading the register does not recalculate payroll |
+| Record many salary payments | An unanswered request retries with the same key, and anyone not recorded is listed with a reason |
 | Change staff or month during a request | Late responses cannot replace the current register, payslip or recipient |
 | Review and handoff | Missing attendance and stale results block review, and only eligible rows reach the named batch |
 | Lock and retry | Confirm the exact batch, recover its receipt and verify a single issuance |

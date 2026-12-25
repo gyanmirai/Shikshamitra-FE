@@ -1140,6 +1140,11 @@ Payroll Management > Payslips & Reports opens a sidebar group with separate page
 Monthly Payslips opens with a searchable history of issued payslips, newest pay period first.
 Filter by pay period, search by employee name or code, or open a row to view the issued document.
 Find by employee opens the staff and pay-period selectors to check availability, including for payslips that have yet to be issued.
+Salary payments opens the month's unpaid and paid payslips at `?view=payments`.
+Select staff to download a bank sheet or record one payment date and reference for all of them.
+The button counts show how many of the selected staff each action covers, and the Bank sheet column explains who is left off.
+Select all covers every staff member matching the current search and column filters, across pages.
+Neither action moves money, and a recorded payment cannot be removed.
 The Settings action opens the shared payslip and statement settings when permitted.
 The centered PDF starts at Fit width in a bounded keyboard-scrollable viewport, with zoom controls outside the PDF scroll area.
 The surrounding workspace scrolls independently to delivery history and document versions.
