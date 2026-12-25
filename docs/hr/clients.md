@@ -153,7 +153,10 @@ The bookmark stores the optional `deliveryStatus` and one-based `deliveryPage`.
 The client sends only known statuses to the API and resets paging when the filter changes.
 Pending requests use `NotificationTime asc` and display waiting times estimated at the completion of the request.
 Other requests sort by descending queue time and ID.
-Both clients check the expected tenant and user at request time, use separate cache keys per session owner and release unused data immediately.
+The [HR event client](../../src/redux/hr/hr-notification-events-api.ts) reads and saves `/api/hr/notifications/events` with the concurrency stamp from the last read.
+It reads the list again after every save, including a refused one.
+Record links use [useLinkedRecord](../../src/screens/hr/hooks/use-linked-record.ts), which accepts only a record ID and clears itself when the record closes.
+All three clients check the expected tenant and user at request time, use separate cache keys per session owner and release unused data immediately.
 The batch detail workspace owns its row queries, edit draft, and discard confirmation, and mounts only when an operator opens a batch.
 The remarks input is a draft editor and is excluded from sorting, filtering and export.
 

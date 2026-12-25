@@ -21,6 +21,7 @@ vi.mock('src/components/form-slider', () => ({
 vi.mock('./Components/EmployeeNoticationManagement', () => ({
   default: () => <div>Staff notifications</div>,
 }));
+vi.mock('./Components/hr-event-settings', () => ({ default: () => <div>HR events</div> }));
 vi.mock('./Components/AttendanceLeaveNotificationManagement', () => ({
   default: () => <div>Attendance notifications</div>,
 }));
@@ -33,6 +34,10 @@ it('opens the default staff panel when a notification bookmark has an unknown ta
   expect(screen.getByRole('tab', { name: 'Attendance Management' })).toHaveAttribute(
     'href',
     '/hr/hr-notification?tab=attendanceLeave&deliveryStatus=PENDING'
+  );
+  expect(screen.getByRole('tab', { name: 'HR Events' })).toHaveAttribute(
+    'href',
+    '/hr/hr-notification?tab=events&deliveryStatus=PENDING'
   );
 });
 

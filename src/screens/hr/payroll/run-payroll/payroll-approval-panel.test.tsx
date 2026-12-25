@@ -19,11 +19,18 @@ const mocks = vi.hoisted(() => ({
   submit: vi.fn(),
   resolve: vi.fn(),
   onSubmitted: vi.fn(),
+  selected: vi.fn(),
+}));
+
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 vi.mock('src/redux/runPayroll/payroll-approval-api', () => ({
-  usePayrollSubmissionsQuery: () => ({ currentData: mocks.batches }),
+  usePayrollSubmissionsQuery: () => ({ currentData: mocks.batches, isSuccess: true }),
   usePayrollSubmissionQuery: (id: string) => {
+    mocks.selected(id);
     const submission = mocks.detail ?? mocks.batches.find((batch) => batch.id === id);
     return {
       isFetching: mocks.refreshing,
@@ -114,6 +121,16 @@ beforeEach(() => {
   mocks.resolve.mockReturnValue({
     unwrap: () => Promise.resolve({ ...pending, state: 'Reviewed' }),
   });
+});
+
+it('opens the batch a notification links to and then drops it from the address', async () => {
+  const id = '3f0b7c1e-5a52-4a2e-9d0c-1f2e3d4c5b6a';
+  mocks.batches = [pending, { ...pending, id }];
+  window.history.replaceState(null, '', `/hr/payroll/run-payroll?month=2026-08&submission=${id}`);
+  view();
+  expect(await screen.findByRole('dialog', { name: 'Section Review Batches' })).toBeVisible();
+  expect(mocks.selected).toHaveBeenLastCalledWith(id);
+  expect(window.location.search).toBe('?month=2026-08');
 });
 
 it('hands the current selection to section review using the saved settings version', async () => {
