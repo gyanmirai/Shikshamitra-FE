@@ -200,6 +200,9 @@ Dependent write actions stay disabled during a refresh so the next dialog opens 
 It uses the shared authenticated API service and invalidates salary-slip tags after mutations.
 Payment recording also invalidates payroll views.
 Correction application invalidates payroll views as well as document and correction queries.
+`src/redux/hr/salary-payments-api.ts` owns the monthly salary payment list, bank sheet download and bulk payment recording.
+The bank sheet is passed straight to the browser download, so full account numbers never enter the Redux store.
+Recording invalidates salary-slip and payroll views.
 Correction controls consume recorded attendance, original totals, candidate components and concurrency stamps from the server.
 An active correction can include `approval` with `required`, `approverName`, `canComplete` and `blockedCode` for the current user.
 The client cannot submit arbitrary monetary figures or a conflicting calculation basis.
