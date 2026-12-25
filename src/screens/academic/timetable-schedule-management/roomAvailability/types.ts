@@ -98,7 +98,7 @@ export interface RoomAvailabilityItem {
   conflictSeverity?: ConflictSeverity;
   source?: string;
   nextAvailableAt?: string;
-  utilizationPercentage?: number;
+  utilizationPercentage?: number | null;
   lastUpdatedAt?: string;
 }
 
@@ -286,15 +286,15 @@ export interface UsageReportData {
   buildingName: string;
   type: string;
   capacity: number;
-  totalPeriods: number;
-  occupiedPeriods: number;
-  freePeriods: number;
-  utilizationPercentage: number;
+  totalPeriods: number | null;
+  occupiedPeriods: number | null;
+  freePeriods: number | null;
+  utilizationPercentage: number | null;
   reservationCount: number;
   maintenanceCount: number;
-  conflictCount: number;
+  conflictCount: number | null;
   cancellationCount: number;
-  mainUsageType: string;
+  mainUsageType: string | null;
 }
 
 export interface RoomAvailabilityFilters {

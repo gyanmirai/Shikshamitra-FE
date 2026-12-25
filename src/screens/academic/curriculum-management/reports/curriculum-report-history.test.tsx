@@ -43,7 +43,10 @@ beforeEach(() => {
   clearCachedAuthSession();
   mswServer.use(
     ...iconApiHandlers,
-    http.get('*/api/auth/session', () => HttpResponse.json(null)),
+    http.get('*/api/auth/session', () => HttpResponse.json({
+      accessToken: 'report-history-test-token',
+      profile: { sub: 'user-A', tenantid: 'school-A' },
+    })),
     http.get('*/api/app/academic-report/exports', () => HttpResponse.json([summary]))
   );
 });

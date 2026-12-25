@@ -43,6 +43,7 @@ export type LearningResourceDto = {
   size: number;
   status: LearningResourceStatus;
   visibility: LearningResourceVisibility;
+  creatorId?: string | null;
   submittedBy?: string | null;
   submittedAt?: string | null;
   reviewedBy?: string | null;

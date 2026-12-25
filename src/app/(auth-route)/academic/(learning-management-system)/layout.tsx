@@ -1,12 +1,6 @@
-'use client';
+import { notFound } from 'next/navigation';
 
-import { academicPermissions } from 'src/constants/academic-menu';
-import StudentPermissionGuard from 'src/components/student-permission-guard';
-
-const LmsGroupLayout = ({ children }: { children: React.ReactNode }) => (
-  <StudentPermissionGuard permissionKey={academicPermissions.lms.root}>
-    {children}
-  </StudentPermissionGuard>
-);
-
-export default LmsGroupLayout;
+export default function LmsGroupLayout() {
+  // Deferred until the LMS uses real school data and its permission guard is enabled.
+  notFound();
+}

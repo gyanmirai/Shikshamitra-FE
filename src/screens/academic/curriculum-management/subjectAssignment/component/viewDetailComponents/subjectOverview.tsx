@@ -2,6 +2,7 @@
 
 import { GlobalIcons } from 'src/utils/icons';
 import { Scrollbar } from 'src/components/scrollbar';
+import { sanitizeHtml } from 'src/utils/sanitize-html';
 import { Box, Grid, Stack, Typography } from '@mui/material';
 import { FormSectionCard } from 'src/components/form-section-card';
 
@@ -84,7 +85,7 @@ export default function SubjectOverview({
                           '& ul, & ol': { pl: 2.5 },
                           '& img': { maxWidth: '100%', height: 'auto' },
                         }}
-                        dangerouslySetInnerHTML={{ __html: content! }}
+                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(content) }}
                       />
                     ) : (
                       <Typography variant="body2" color="text.secondary">

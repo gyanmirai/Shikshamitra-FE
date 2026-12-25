@@ -2,6 +2,7 @@ import type { LabelColor } from 'src/components/label';
 
 import { Label } from 'src/components/label';
 import { Scrollbar } from 'src/components/scrollbar';
+import { sanitizeHtml } from 'src/utils/sanitize-html';
 import DocumentCard from 'src/components/preview-document/DocumentCard';
 import { formatLearningTaskDateTime } from 'src/utils/learning-task-date-time';
 import { AssignmentStatus, ASSIGNMENT_STATUS_LABELS } from 'src/enums/assignment';
@@ -111,7 +112,7 @@ const AssignmentOverview = ({ assignment }: { assignment: IAssignment }) => {
                         '& ul, & ol': { paddingLeft: 2 },
                       }}
                       // eslint-disable-next-line react/no-danger
-                      dangerouslySetInnerHTML={{ __html: assignment?.description || '' }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(assignment?.description) }}
                     />
                   </Scrollbar>
                 </Box>

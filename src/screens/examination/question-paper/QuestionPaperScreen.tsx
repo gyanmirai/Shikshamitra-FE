@@ -11,18 +11,19 @@ import { GlobalIcons } from 'src/utils/icons';
 import { useReactToPrint } from 'react-to-print';
 import { Iconify } from 'src/components/iconify';
 import { Scrollbar } from 'src/components/scrollbar';
+import { sanitizeHtml } from 'src/utils/sanitize-html';
 import React, { useRef, useMemo, useState } from 'react';
 import { shikshaMitraToast } from 'src/components/toast';
 import CustomTooltip from 'src/components/custom-tooltip';
 import { academicPaths } from 'src/constants/academic-menu';
 import { EmptyContent } from 'src/components/empty-content';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
-import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import CustomizableTable from 'src/components/customizabaleTable';
 import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
+import { AcademicArchiveDialog } from 'src/screens/academic/components/AcademicArchiveDialog';
 import {
   Box,
   Alert,
@@ -1013,7 +1014,7 @@ export default function QuestionPaperScreen() {
                 minHeight: 520,
                 boxShadow: (t) => `0 4px 20px 0 ${alpha(t.palette.grey[500], 0.1)}`,
               }}
-              dangerouslySetInnerHTML={{ __html: preview.printHtml }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(preview.printHtml) }}
             />
           </Scrollbar>
           ) : (

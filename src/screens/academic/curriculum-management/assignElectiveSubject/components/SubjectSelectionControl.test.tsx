@@ -38,9 +38,9 @@ describe('SubjectSelectionControl', () => {
 
     expect(selected).toHaveAttribute('aria-pressed', 'true');
     expect(unselected).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByText('Choose one subject')).toBeVisible();
-    expect(screen.getByText('Selected')).toBeVisible();
-    expect(screen.getByText('Choose')).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Elective subject assignment for Mira Chauhan' })).toBeVisible();
+    expect(screen.getByText('Computer Science')).toBeVisible();
+    expect(screen.getByText('Philosophy')).toBeVisible();
 
     fireEvent.click(selected);
     fireEvent.click(unselected);

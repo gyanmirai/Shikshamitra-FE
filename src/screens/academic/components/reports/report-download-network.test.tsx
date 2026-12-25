@@ -11,7 +11,10 @@ vi.hoisted(() => { process.env.NEXT_PUBLIC_API_URL = 'http://localhost:5000'; })
 
 beforeEach(() => {
   clearCachedAuthSession();
-  mswServer.use(http.get('*/api/auth/session', () => HttpResponse.json(null)));
+  mswServer.use(http.get('*/api/auth/session', () => HttpResponse.json({
+    accessToken: 'report-test-token',
+    profile: { sub: 'user-1', tenantid: 'tenant-1' },
+  })));
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 });
 afterEach(() => {

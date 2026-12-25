@@ -1163,7 +1163,7 @@ export default function CreatePaperWizard({
   const handleReject = async (feedback: string, done: () => void) => {
     if (!selectedPaperId) return;
     try {
-      await rejectPaper({ id: selectedPaperId, body: { feedback } }).unwrap();
+      await rejectPaper({ id: selectedPaperId, body: { comment: feedback } }).unwrap();
       shikshaMitraToast.success({ message: 'Paper rejected with feedback.' });
       done();
       onClose();
