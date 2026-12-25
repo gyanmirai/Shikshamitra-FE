@@ -3,7 +3,7 @@ module: hr
 domain: routes
 content_type: Reference
 status: canonical
-updated_on: 2026-12-24
+updated_on: 2026-12-25
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -27,7 +27,8 @@ The route map is frontend integration truth, not backend product truth:
 | ------------------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | Dashboard                 | `/hr/dashboard`                                                                                         | `HR.Dashboard.View`                                                             |
 | Staff Directory           | `/hr/employee`                                                                                          | `HR.Employee.EmployeeList`                                                 |
-| Staff finalization | `/hr/employee/onboarding/{applicationId}/finalize` | Inherits HR/Staff Directory navigation guards; application reads require `HR.Employee.EmployeeOnboarding.View`, and the page requires the existing `.Finalize` action. Salary/statutory write gates remain independent. |
+| Staff Onboarding | `/hr/employee/onboarding` | HR and Staff visibility plus `HR.Employee.EmployeeOnboarding.View`. Invitations use Add, status and link changes use Edit, and deletion uses Delete. Directory access is independent. |
+| Staff finalization | `/hr/employee/onboarding/{applicationId}/finalize` | Inherits the Staff Onboarding guard and requires `HR.Employee.EmployeeOnboarding.Finalize`. Salary and statutory write permissions remain independent. |
 | Public staff application | `/employee-application#token=...` | The invitation authorizes the public form. Keep the fragment private. |
 | I-card                    | `/hr/i-card`                                                                                            | `HR.Employee.ICard.View`                                                   |
 | Events and holidays | `/hr/events-holidays` redirects to `/calendar/view` | Calendar and Calendar View visibility apply at the destination. The calendar API enforces `HR.Calendar.View`. |

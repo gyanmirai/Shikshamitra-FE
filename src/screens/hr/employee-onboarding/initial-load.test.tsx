@@ -154,8 +154,9 @@ afterEach(() => {
   store.dispatch(api.util.resetApiState());
   clearCachedAuthSession();
 });
-const mount = (permissions: Parameters<typeof createTestStore>[0] = []) => {
-  store = createTestStore(permissions);
+const viewAccess = { name: `${hrPermissions.employee.onboarding}.View`, isGranted: true };
+const mount = (permissions: Parameters<typeof createTestStore>[0] = [], withView = true) => {
+  store = createTestStore(withView ? [viewAccess, ...permissions] : permissions);
   return render(
     <Provider store={store}>
       <SessionProvider session={session} refetchOnWindowFocus={false}>
@@ -165,8 +166,42 @@ const mount = (permissions: Parameters<typeof createTestStore>[0] = []) => {
   );
 };
 
+it('does not request applications with only a parent or write grant', () => {
+  mount(
+    [hrPermissions.employee.onboarding, `${hrPermissions.employee.onboarding}.Add`].map((name) => ({
+      name,
+      isGranted: true,
+    })),
+    false
+  );
+  expect(screen.getByRole('alert')).toHaveTextContent(/school-wide onboarding access/i);
+  expect(screen.queryByTestId('employee-onboarding-create-invite')).not.toBeInTheDocument();
+  expect(store.dispatch(api.util.getRunningQueriesThunk())).toHaveLength(0);
+});
+
+it.each(['Add', 'Delete', 'Edit', 'Finalize'])(
+  'only offers the granted %s action',
+  async (action) => {
+    mount([{ name: `${hrPermissions.employee.onboarding}.${action}`, isGranted: true }]);
+    await screen.findByText('Page 0');
+    expect(Boolean(screen.queryByTestId('employee-onboarding-create-invite'))).toBe(
+      action === 'Add'
+    );
+    expect(Boolean(screen.queryByRole('button', { name: 'Delete' }))).toBe(action === 'Delete');
+    expect(Boolean(screen.queryByRole('button', { name: 'Regenerate link' }))).toBe(
+      action === 'Edit'
+    );
+    expect(screen.queryByRole('button', { name: 'Finalize' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Filter status' }));
+    await screen.findByText('Filtered application');
+    expect(Boolean(screen.queryByRole('button', { name: 'Finalize' }))).toBe(action === 'Finalize');
+  }
+);
+
 it('hides onboarding actions and explains missing school-wide access', async () => {
-  mswServer.use(http.get('*/api/employee-applications', () => HttpResponse.json({}, { status: 403 })));
+  mswServer.use(
+    http.get('*/api/employee-applications', () => HttpResponse.json({}, { status: 403 }))
+  );
   mount();
   expect(await screen.findByText(/school-wide onboarding access/i)).toBeVisible();
   expect(screen.queryByTestId('employee-onboarding-filters')).not.toBeInTheDocument();
@@ -239,6 +274,9 @@ it('uses accurate operational filter results, retries that query, and returns to
   await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   expect(screen.getByText('Filtered application')).toBeInTheDocument();
   expect(filterBodies).toHaveLength(3);
+  fireEvent.click(screen.getByRole('button', { name: 'Page two' }));
+  await waitFor(() => expect(filterBodies[3]).toMatchObject({ offset: 20, size: 20 }));
+  expect(requests).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
   expect(await screen.findByText('Page 0')).toBeInTheDocument();
   expect(screen.getByText('Count: 41')).toBeInTheDocument();
@@ -256,12 +294,7 @@ it.each(['unmount', 'session change', 'current'])(
         return HttpResponse.json({ publicPath: '/synthetic', emailDeliverySucceeded: true });
       })
     );
-    const view = mount(
-      ['View', 'Edit'].map((action) => ({
-        name: `${hrPermissions.employee.onboarding  }.${  action}`,
-        isGranted: true,
-      }))
-    );
+    const view = mount([{ name: `${hrPermissions.employee.onboarding}.Edit`, isGranted: true }]);
     fireEvent.click(await screen.findByRole('button', { name: 'Regenerate link' }));
     await started.promise;
     const requestsInFlight = store.dispatch(api.util.getRunningMutationsThunk());

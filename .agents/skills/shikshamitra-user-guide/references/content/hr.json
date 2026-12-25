@@ -209,13 +209,14 @@
           "id": "review-application",
           "title": "Track and update an onboarding application",
           "location": "HR › Staff › Staff Onboarding",
-          "access": "Viewing, changing status and finalizing an application require their respective HR permissions.",
+          "access": "You need school-wide access and Staff Onboarding View. Staff Directory access is separate. Edit lets you change status, while Delete and Finalize each require their own permission.",
           "steps": [
             "Find the candidate in Staff Onboarding and open the application.",
             "Review application details, attachments, the current status and the work assignment.",
             "Use the status selector to record the next available stage when the school has made its decision. Use Finalize for the separate staff-creation workflow."
           ],
           "result": "The application list shows the saved status. Finalized, Rejected and Withdrawn applications are terminal.",
+          "help": "If a status filter returns no matches, select Clear filters. If the application fails to load, select Retry or return to Staff Onboarding.",
           "sources": [
             "src/screens/hr/employee-onboarding/index.tsx",
             "src/screens/hr/employee-onboarding/status.ts",

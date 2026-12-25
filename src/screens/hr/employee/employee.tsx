@@ -18,8 +18,8 @@ import useQueryAndMutation from 'src/redux/customQueryAndMutation';
 import { useCustomSearchParams } from 'src/hooks/use-search-param';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { setIsChanges } from 'src/redux/confirmPopup/confirmPopupSlice';
-import { useHrTableQuery } from 'src/screens/hr/hooks/use-hr-table-query';
 import { useHrTableExport } from 'src/screens/hr/hooks/use-hr-table-export';
+import { useHrTableCriteria } from 'src/screens/hr/hooks/use-hr-table-query';
 import { Box, Card, Alert, Button, Typography, LinearProgress } from '@mui/material';
 import { hasGrantedPermission, hasNavigationPermission } from 'src/utils/permissions';
 import { useGetEmployeeQuery, useGetEmployeeByIdQuery } from 'src/redux/hr/employeeApi';
@@ -145,31 +145,30 @@ const HrEmployee = () => {
     [employeeParams]
   );
 
+  const skipDirectory = open || Boolean(searchParams.employee);
+  const { active, filtered, tableProps: operationalTableProps } = useHrTableCriteria({
+    table: 'employee-table',
+    query: processedEmployeeParams,
+    page: employeeParams.page - 1,
+    size: employeeParams.pageSize,
+    resetPage: () => setEmployeeParams((current) => ({ ...current, page: 1 })),
+    skip: skipDirectory,
+  });
+  const directory = useQueryAndMutation({
+    type: 'query',
+    currentQueryAndMutation: useGetEmployeeQuery,
+    params: processedEmployeeParams,
+    options: {
+      skip: skipDirectory || active,
+      refetchOnMountOrArgChange: staffDirectoryCacheFreshnessSeconds,
+    },
+  });
   const {
     currentData: employee,
     error: tableError,
     refetch,
     isFetching,
-    tableProps: operationalTableProps,
-  } = useHrTableQuery(
-    {
-      table: 'employee-table',
-      query: processedEmployeeParams,
-      page: employeeParams.page - 1,
-      size: employeeParams.pageSize,
-      resetPage: () => setEmployeeParams((current) => ({ ...current, page: 1 })),
-      skip: open || Boolean(searchParams.employee),
-    },
-    useQueryAndMutation({
-      type: 'query',
-      currentQueryAndMutation: useGetEmployeeQuery,
-      params: processedEmployeeParams,
-      options: {
-        skip: open || Boolean(searchParams.employee),
-        refetchOnMountOrArgChange: staffDirectoryCacheFreshnessSeconds,
-      },
-    })
-  );
+  } = active ? filtered : directory;
   const hasDirectoryFilters =
     employeeParams.mediumStageId !== 'All' ||
     employeeParams.isTeaching !== 'All' ||

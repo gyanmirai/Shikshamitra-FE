@@ -3,7 +3,7 @@ module: hr
 domain: testing
 content_type: Reference
 status: canonical
-updated_on: 2026-12-24
+updated_on: 2026-12-25
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -14,6 +14,8 @@ Use `RenderRole.test.tsx` and `chnage-status-form.ui.test.tsx` to verify that st
 Run `npx playwright test --config e2e/hr/staff-service-book.config.ts` to verify status-driven exit, exit corrections, read-only access and separate clearance reviews on narrow screens.
 Run `staff-exit-corrections.test.tsx` to cover second-person approval and the exit impact list.
 Run the rehire case in `e2e/hr/hr-navigation-performance.guest.spec.ts` with the local Next.js server to verify that a returning employee starts with a blank linked form.
+The same suite covers independent Staff Directory and Staff Onboarding access, read-only actions on phones, empty status filters, retrying failed candidate reads and a single request for a sorted directory page.
+Use `employee-onboarding/initial-load.test.tsx` for individual action grants and filtered paging.
 Use `employee.loading.test.tsx` and `employee-form.photo.test.tsx` for permission, date and multipart checks.
 Run `leave-early-return.test.tsx` to cover ending leave early and reviewing a balance credit.
 Run `leave-approvals.test.tsx` with `leave-policy-form-model.test.ts` to cover year-wide pending requests and preservation of offset calendar dates.
@@ -32,6 +34,8 @@ These checks use simulated API responses.
 Run the local production build with `E2E_BASE_URL` pointing to its loopback origin.
 Run `npx playwright test e2e/hr/hr-navigation-performance.guest.spec.ts e2e/hr/hr-attendance-import.guest.spec.ts --project=chromium-guest --workers=1` with synthetic API responses.
 The browser checks the file bytes and absence of a second text read, cancellation during transfer and renewed access checks when returning to a report page.
+The download and cancellation scenarios simulate a browser without a file picker.
+The streaming scenario uses a synthetic file handle and verifies the workbook bytes after the writable stream closes.
 The old import bookmark must open Device Integration and return to batch history after confirmation.
 Use `hrTableExportApi.test.ts` and `use-hr-table-export.test.tsx` for authentication, session changes, cache behavior, unavailable files and retries.
 Run the leave policy case in `e2e/hr/hr-ui-consistency.guest.spec.ts` for inline errors, keyboard focus, the status label and preservation of unsaved values.

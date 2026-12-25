@@ -3,7 +3,7 @@ module: hr
 domain: clients
 content_type: Reference
 status: canonical
-updated_on: 2026-12-24
+updated_on: 2026-12-25
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -42,7 +42,10 @@ The [backend readiness contract](https://github.com/gyanmirai/Shikshamitra-BE/bl
 `employeeOnboardingApi.ts` carries structured `workAssignment` in invite/detail/public/finalization data. `work-assignment-field.tsx` reads `academicOrganizationOptionsApi` directly, using `currentData` and refetch-on-mount to avoid validating with a previous year's response. Summary labels are supplied by the backend. Finalization sends the reviewed assignment and `workAssignmentConfirmed`; role and Academic Permission payloads retain their independent contracts.
 
 The onboarding list (`src/screens/hr/employee-onboarding/index.tsx`) starts with the paged application list.
-Detail reads require a selected application, and operational column filters and sorts use the existing table-query reader.
+Staff Directory and Staff Onboarding suspend the ordinary list query while server-side column criteria use the table-query reader.
+Opening a candidate suspends both lists on the onboarding screen.
+Only a matching detail response can populate the candidate view.
+Failed reads offer Retry without using a list row as a substitute.
 `finalize-page.tsx` imports the separate `finalize-workflow.tsx` module so the initial list does not load the salary/statutory wizard and its address/stepper dependencies.
 Keep the wizard out of list-module re-exports since its route owns those imports and lookup requests.
 
