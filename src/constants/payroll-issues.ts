@@ -110,6 +110,18 @@ export const PAYROLL_ISSUE_LABELS: Record<
     severity: 'CRITICAL',
     color: 'error',
   },
+  TDS_REVIEW_REQUIRED: {
+    label: 'TDS review required.',
+    guidance:
+      'Estimated salary for this tax year may need TDS. Add a TDS deduction or record why none is due.',
+    severity: 'CRITICAL',
+    color: 'error',
+  },
+  TDS_RULES_UNAVAILABLE: {
+    label: 'TDS is not checked for this tax year. Review it manually.',
+    severity: 'WARNING',
+    color: 'warning',
+  },
   PF_RULE_REVIEW_REQUIRED: {
     label: 'Review the PF rule for this month.',
     guidance:

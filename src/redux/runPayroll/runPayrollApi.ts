@@ -99,6 +99,18 @@ export const runPayrollApi = employeeApi.injectEndpoints({
       invalidatesTags: [employeeType.runPayroll],
     }),
 
+    recordNoTdsDue: builder.mutation<
+      void,
+      { month: string; academicYearId: string; employeeId: string; reason: string }
+    >({
+      query: (body) => ({
+        url: '/payroll/run/tds-decisions',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: [employeeType.runPayroll],
+    }),
+
     getEmployeeSalarySlip: builder.query({
       query: (params) => ({
         url: '/payroll/salary-slips',
@@ -139,6 +151,7 @@ export const {
   useGetPayrollAdjustmentEarningOptionsQuery,
   useUpdatePayrollAdjustmentMutation,
   useDeletePayrollAdjustmentMutation,
+  useRecordNoTdsDueMutation,
   useGetEmployeeSalarySlipQuery,
   useLazyGetEmployeeSalarySlipQuery,
   useLazyGetEmployeeSalarySlipPdfQuery,

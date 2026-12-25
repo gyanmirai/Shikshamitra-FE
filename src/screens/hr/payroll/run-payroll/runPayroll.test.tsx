@@ -39,6 +39,7 @@ const mocks = vi.hoisted(() => ({
   confirmLock: null as null | (() => Promise<void>),
   reviewHandler: null as null | (() => Promise<void>),
   adjustment: vi.fn(),
+  tdsDecision: vi.fn(),
   approvalUnavailable: false,
   approvalMode: 'Legacy',
   retryApproval: vi.fn(),
@@ -168,6 +169,7 @@ vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
   useGetPayrollAdjustmentEarningOptionsQuery: () => ({ data: [{ id: 'qa-bonus-component', name: 'Bonus' }], isFetching: false, isError: false }),
   useUpdatePayrollAdjustmentMutation: () => mocks.adjustment,
   useDeletePayrollAdjustmentMutation: () => mocks.adjustment,
+  useRecordNoTdsDueMutation: () => mocks.tdsDecision,
 }));
 vi.mock('src/redux/customQueryAndMutation', () => ({
   default: ({ currentQueryAndMutation }: any) => [currentQueryAndMutation(), { isLoading: false }],
@@ -827,6 +829,56 @@ describe('Run Payroll preview feedback', () => {
     expect(screen.queryByText(/private/)).not.toBeInTheDocument();
     expect(within(screen.getByRole('alert')).queryByRole('link')).not.toBeInTheDocument();
     expect(mocks.load).not.toHaveBeenCalled();
+  });
+
+  it('records why no TDS is due for a blocked row and recalculates payroll', async () => {
+    mocks.tdsDecision.mockReturnValue({ unwrap: () => Promise.resolve() });
+    mocks.preview.data.items[0].reviewStatus = 'PENDING';
+    mocks.preview.data.items[0].issueCodes = ['TDS_REVIEW_REQUIRED'];
+    render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
+    const drawer = screen.getByLabelText('Staff Payroll Details');
+    expect(within(drawer).getByText('TDS review required.')).toBeVisible();
+    const save = within(drawer).getByRole('button', { name: 'Record no TDS due' });
+    expect(save).toBeDisabled();
+    await userEvent.type(within(drawer).getByLabelText('Reason no TDS is due'), ' Certificate checked ');
+    await userEvent.click(save);
+    expect(mocks.tdsDecision).toHaveBeenCalledExactlyOnceWith({
+      month: '2026-08', academicYearId: 'year-1', employeeId: 'employee-1', reason: 'Certificate checked',
+    });
+    await waitFor(() => expect(mocks.load).toHaveBeenCalledWith(true));
+  });
+
+  it('keeps the entered reason when recording fails', async () => {
+    mocks.tdsDecision.mockReturnValue({ unwrap: () => Promise.reject(new Error('offline')) });
+    mocks.preview.data.items[0].issueCodes = ['TDS_REVIEW_REQUIRED'];
+    render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
+    await userEvent.type(screen.getByLabelText('Reason no TDS is due'), 'Certificate checked');
+    await userEvent.click(screen.getByRole('button', { name: 'Record no TDS due' }));
+    await waitFor(() => expect(mocks.tdsDecision).toHaveBeenCalled());
+    expect(screen.getByLabelText('Reason no TDS is due')).toHaveValue('Certificate checked');
+    expect(mocks.load).not.toHaveBeenCalled();
+  });
+
+  it('hides the TDS reason form on your own payroll row', async () => {
+    mocks.preview.data.items[0].issueCodes = ['TDS_REVIEW_REQUIRED'];
+    mocks.state.auth.employee = { id: 'employee-1' };
+    render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
+    expect(screen.getByText('TDS review required.')).toBeVisible();
+    expect(screen.queryByLabelText('Reason no TDS is due')).not.toBeInTheDocument();
+  });
+
+  it('hides the TDS reason form without adjustment permission', async () => {
+    mocks.state.auth.permissions = mocks.state.auth.permissions.filter(
+      (grant: { name: string }) => grant.name !== hrPermissions.payroll.runPayrollAdjustments
+    );
+    mocks.preview.data.items[0].issueCodes = ['TDS_REVIEW_REQUIRED'];
+    render(view());
+    await userEvent.click(screen.getByRole('button', { name: 'View employee' }));
+    expect(screen.getByText('TDS review required.')).toBeVisible();
+    expect(screen.queryByLabelText('Reason no TDS is due')).not.toBeInTheDocument();
   });
 
   it('posts a confirmed TDS calculation for this reviewed employee and month', async () => {

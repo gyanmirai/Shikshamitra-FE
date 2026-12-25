@@ -203,6 +203,7 @@ export function usePayrollWorkbench() {
     payrollActionBusy,
     lock,
     adjustments,
+    tdsDecision,
   } = commands;
   const requestPreview = useCallback(async () => {
     if (explicitRequest.current || previewBusy || mutationPending.current) return;
@@ -359,6 +360,7 @@ export function usePayrollWorkbench() {
     payrollActionBusy,
     lock,
     adjustments,
+    tdsDecision,
     requestPreview,
     previewButtonLabel,
     retryGeneration,
