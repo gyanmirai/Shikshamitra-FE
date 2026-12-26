@@ -241,6 +241,10 @@ Only the requested generation can establish stale rows or complete the operator'
 Save workflow sends one versioned `PUT /payroll/run/approval-settings/workflow` for the chosen mode, section routes, approvers and reason.
 The authorized Payroll Settings link prefetches the same approval settings query on hover or focus.
 Opening the editor within ten seconds reuses that response, and successful workflow writes invalidate it.
+On direct entry the server hints that the browser can connect to the API while scripts load.
+The page still waits for the school session and the existing payroll grants before requesting approval settings.
+The workspace defers the logo, academic selector and notification reads until the first settings result, an access decision, navigation away or a two-second deadline.
+Opening the editor from another screen leaves the mounted header alone.
 The section menu groups the complete options by `academicYearId` using the global year, without filtering saved routes or parsing labels.
 Section review handoff reuses the selected generation and staff IDs.
 The combined workflow checks `POST /payroll/run/section-options` for staff with multiple routes and sends their chosen section IDs in `sectionAssignments` to `POST /payroll/run/section-reviews`.

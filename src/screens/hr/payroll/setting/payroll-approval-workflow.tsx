@@ -25,6 +25,7 @@ import { parseApiProblemDetail } from 'src/utils/api-problem-details';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import { normalizeHrFailure } from 'src/screens/hr/recovery/hr-failure';
 import { Box, Alert, Stack, Paper, Button, Skeleton, TextField, Typography } from '@mui/material';
+import { useReleaseWorkspaceReads } from 'src/components/auth-route-layout/initial-workspace-reads';
 import {
   approvalSettingsFreshSeconds,
   usePayrollSectionOptionsQuery,
@@ -330,6 +331,7 @@ export default function PayrollApprovalWorkflow() {
     skip: !ready || !canManage,
     refetchOnMountOrArgChange: approvalSettingsFreshSeconds,
   });
+  useReleaseWorkspaceReads(ready && (!canManage || Boolean(query.currentData) || query.isError));
   return (
     <Stack
       spacing={{ xs: 1.5, md: 0 }}
