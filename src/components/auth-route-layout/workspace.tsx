@@ -9,6 +9,8 @@ import { DashboardLayout } from 'src/layouts/dashboard';
 import PageTransition from 'src/components/page-transition';
 import OnboardingProvider from 'src/components/onboarding/onboarding-provider';
 
+import { InitialWorkspaceReads } from './initial-workspace-reads';
+
 export default function AuthenticatedWorkspace({ children }: { children: ReactNode }) {
   const isHost = useSelector(
     (state: RootState) => state.auth.sessionContext?.accountMode === 'host'
@@ -21,11 +23,13 @@ export default function AuthenticatedWorkspace({ children }: { children: ReactNo
     );
   return (
     <OnboardingProvider>
-      <DashboardLayout>
-        <SubLayout>
-          <PageTransition>{children}</PageTransition>
-        </SubLayout>
-      </DashboardLayout>
+      <InitialWorkspaceReads>
+        <DashboardLayout>
+          <SubLayout>
+            <PageTransition>{children}</PageTransition>
+          </SubLayout>
+        </DashboardLayout>
+      </InitialWorkspaceReads>
     </OnboardingProvider>
   );
 }

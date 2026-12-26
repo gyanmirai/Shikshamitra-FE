@@ -125,6 +125,8 @@ export default defineConfig({
           const input = body ? JSON.parse(body) : {};
           const actor = req.headers.cookie?.match(/(?:^|; )payrollFixtureActor=([^;]+)/)?.[1] ?? '';
           const json = (value: unknown) => res.end(JSON.stringify(value));
+          if (req.method === 'GET' && /^\/api\/payroll\/run\/(previews|submissions)\/[^/]+\/undecided-leave$/.test(path))
+            return json([]);
           if (path === '/api/payroll/run/approval-settings')
             return json({ ...approvalSettings, canManage: actor === 'manager' });
           if (path === '/api/payroll/run/approval-settings/section-options')
