@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({ remove: vi.fn(), success: vi.fn() }));
 const row = { id: 'type-1', title: 'Offer Letter', documentSize: 5, documentTypes: [0] };
 
 vi.mock('react-redux', () => ({
-  useSelector: (select: any) => 
+  useSelector: (select: any) =>
     select({ globalState: { currentYear: { id: 'year' } }, confirmPopup: { isChanges: false } }),
   useDispatch: () => vi.fn(),
 }));
