@@ -108,7 +108,6 @@ export const PAYROLL_SATURDAY_POLICY_OPTIONS = [
 ];
 
 export const ATTENDANCE_ADVANCED_KEYS: AttendanceAdvancedKey[] = [
-  'absentThresholdPercentage',
   'graceTime',
   'maxLateAllowedPerMonth',
   'penaltyType',

@@ -17,6 +17,7 @@ import {
   useSubmitPayrollSectionReviewsMutation,
 } from 'src/redux/runPayroll/payroll-approval-api';
 
+import { useUndecidedLeave } from './use-undecided-leave';
 import { actionLabels, type Handoff, type Decision } from './payroll-approval-guards';
 
 export type Feedback = {
@@ -135,9 +136,14 @@ export function HandoffDialog({
     (combined && refreshing && 'Checking current approval batches.') ||
     (mixed && correctionWarning) ||
     (previousUnavailable && 'Check the previous batch or select New batch.');
+  const undecidedLeave = useUndecidedLeave({
+    source: 'previews',
+    id: send.selection.previewRunId,
+    employeeIds: send.selection.employeeIds,
+  });
   const run = useApprovalCommand(setFeedback);
   const sendSelected = () => {
-    if (blocked || submitting || incomplete) return;
+    if (blocked || submitting || incomplete || undecidedLeave.checking) return;
     const sectionAssignments = choices.length
       ? Object.fromEntries(choices.map(({ employeeId }) => [employeeId, assignments[employeeId]]))
       : undefined;
@@ -257,6 +263,7 @@ export function HandoffDialog({
               onChange={(id) => setPreviousSubmissionId(String(id))}
             />
           )}
+          {undecidedLeave.notice}
           {blocked && <Alert severity="warning">{blocked}</Alert>}
           {feedbackAlert}
         </Stack>
@@ -270,7 +277,7 @@ export function HandoffDialog({
           startIcon={<Iconify icon="mdi:send-outline" />}
           onClick={sendSelected}
           loading={submitting}
-          disabled={Boolean(blocked) || incomplete}
+          disabled={Boolean(blocked) || incomplete || undecidedLeave.checking}
         >
           {send.selfFinalize ? 'Create batch for myself' : 'Confirm and send'}
         </Button>
@@ -304,8 +311,16 @@ export function DecisionDialog({
   const [resolve, resolveState] = useResolvePayrollSubmissionMutation();
   const reasonsRequired = confirmation.action === 'withdraw' || confirmation.action === 'return';
   const trimmed = reason.trim();
+  const undecidedLeave = useUndecidedLeave(
+    confirmation.action === 'finalize' || confirmation.action === 'review'
+      ? { source: 'submissions', id: confirmation.batch.id }
+      : undefined
+  );
   const blocked =
-    Boolean(warning) || (reasonsRequired && !trimmed) || (targeted && !returned.length);
+    Boolean(warning) ||
+    (reasonsRequired && !trimmed) ||
+    (targeted && !returned.length) ||
+    undecidedLeave.checking;
   const run = useApprovalCommand(setFeedback);
   const resolveBatch = () => {
     if (blocked || resolveState.isLoading) return;
@@ -370,6 +385,7 @@ export function DecisionDialog({
               {combined && ' The principal receives payroll after all required reviews.'}
             </Typography>
           )}
+          {undecidedLeave.notice}
           {sections.size > 0 && (
             <CustomSelect
               label="Add section to return"

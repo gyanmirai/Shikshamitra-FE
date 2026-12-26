@@ -116,7 +116,11 @@ export function usePolicyDrafts({
       captureMode: formToSave.captureMode,
       fullDayThresholdPercentage: Number(formToSave.fullDayThresholdPercentage),
       halfDayThresholdPercentage: Number(formToSave.halfDayThresholdPercentage),
-      absentThresholdPercentage: Number(formToSave.absentThresholdPercentage),
+      // Not editable: the half-day threshold decides absence. The server requires it to stay at or below that value.
+      absentThresholdPercentage: Math.min(
+        Number(formToSave.absentThresholdPercentage),
+        Number(formToSave.halfDayThresholdPercentage)
+      ),
       missingPunchBehavior: formToSave.missingPunchBehavior,
       manualCorrectionAllowed: formToSave.manualCorrectionAllowed,
       graceTime: Number(formToSave.graceTime || 0),
@@ -241,30 +245,17 @@ export function usePolicyDrafts({
 
       if (
         !baseError &&
-        (field === 'fullDayThresholdPercentage' ||
-          field === 'halfDayThresholdPercentage' ||
-          field === 'absentThresholdPercentage')
+        (field === 'fullDayThresholdPercentage' || field === 'halfDayThresholdPercentage')
       ) {
         const full = Number(attendanceForm.fullDayThresholdPercentage || 0);
         const half = Number(attendanceForm.halfDayThresholdPercentage || 0);
-        const absent = Number(attendanceForm.absentThresholdPercentage || 0);
 
-        if (!isAttendanceThresholdOrderValid(full, half, absent)) {
-          if (field === 'fullDayThresholdPercentage' && full <= half) {
-            hasError = true;
-            helperText = `Must be greater than half day threshold (${half}%)`;
-          } else if (field === 'halfDayThresholdPercentage') {
-            if (half >= full) {
-              hasError = true;
-              helperText = `Must be less than full day threshold (${full}%)`;
-            } else if (half < absent) {
-              hasError = true;
-              helperText = `Must be \u2265 absent threshold (${absent}%)`;
-            }
-          } else if (field === 'absentThresholdPercentage' && absent > half) {
-            hasError = true;
-            helperText = `Must be \u2264 half day threshold (${half}%)`;
-          }
+        if (!isAttendanceThresholdOrderValid(full, half)) {
+          hasError = true;
+          helperText =
+            field === 'fullDayThresholdPercentage'
+              ? `Must be greater than half day threshold (${half}%)`
+              : `Must be less than full day threshold (${full}%)`;
         }
       }
 

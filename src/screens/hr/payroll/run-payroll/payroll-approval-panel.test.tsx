@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   sectionSubmit: vi.fn(),
   submit: vi.fn(),
   resolve: vi.fn(),
+  undecidedLeave: vi.fn(),
   onSubmitted: vi.fn(),
   selected: vi.fn(),
 }));
@@ -72,6 +73,8 @@ vi.mock('src/redux/runPayroll/payroll-approval-api', () => ({
       },
     };
   },
+  usePayrollUndecidedLeaveQuery: (input: unknown, options: { skip: boolean }) =>
+    options.skip ? {} : (mocks.undecidedLeave(input) ?? { currentData: [] }),
   useSubmitPayrollMutation: () => [mocks.submit, { isLoading: false }],
   useSubmitPayrollSectionReviewsMutation: () => [mocks.sectionSubmit, { isLoading: false }],
   useResolvePayrollSubmissionMutation: () => [mocks.resolve, { isLoading: mocks.resolving }],
@@ -388,8 +391,20 @@ it('allows a scoped reviewer to record a review without an issue-payroll action'
   expect(batch.queryByRole('button', { name: /^Filter/ })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Export/ })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Finalize batch' })).not.toBeInTheDocument();
+  mocks.undecidedLeave.mockReturnValue({
+    currentData: [
+      {
+        employeeId: 'staff-1',
+        employeeName: 'Test Staff',
+        startDate: '2026-08-03',
+        endDate: '2026-08-04',
+      },
+    ],
+  });
   await userEvent.click(screen.getByRole('button', { name: 'Mark section reviewed' }));
   const confirmation = within(screen.getByRole('dialog'));
+  expect(confirmation.getByText(/1 leave request is still undecided: Test Staff/)).toBeVisible();
+  expect(mocks.undecidedLeave).toHaveBeenLastCalledWith({ source: 'submissions', id: pending.id });
   await userEvent.click(confirmation.getByRole('button', { name: 'Mark section reviewed' }));
 
   expect(mocks.resolve).toHaveBeenCalledExactlyOnceWith(

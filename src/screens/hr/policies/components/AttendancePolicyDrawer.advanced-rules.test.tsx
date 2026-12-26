@@ -144,6 +144,7 @@ describe('AttendancePolicyDrawer advanced rules', () => {
     expect(screen.getByText('Early Exit Policy')).toBeInTheDocument();
     expect(screen.getByText('Overtime Policy')).toBeInTheDocument();
     expect(screen.getByText('Holiday Rules')).toBeInTheDocument();
+    expect(screen.queryByText('Absence Conversion Threshold')).not.toBeInTheDocument();
     expect(screen.queryByText('Apply Penalty After')).not.toBeInTheDocument();
     expect(screen.queryByText('Deduction Amount')).not.toBeInTheDocument();
     expect(screen.queryByText('Minimum Overtime Minutes')).not.toBeInTheDocument();

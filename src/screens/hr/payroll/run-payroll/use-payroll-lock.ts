@@ -278,6 +278,8 @@ export function usePayrollLock({
     dismissReminder,
     sectionReview,
     count: lockableIds.length,
+    lockableIds,
+    previewRunId: preview.runId,
     canOpen,
     canConfirm,
     checkLockResult,
