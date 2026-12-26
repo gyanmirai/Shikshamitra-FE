@@ -6,11 +6,11 @@ import { useSelector } from 'react-redux';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { RouterLink } from 'src/routes/components';
-import { hasGrantedPermission } from 'src/utils/permissions';
 import { hrPaths, hrPermissions } from 'src/constants/hr-menus';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { Box, Alert, Stack, Button, Typography } from '@mui/material';
 import { HrSetupLink } from 'src/screens/hr/recovery/hr-setup-controls';
+import { hasGrantedPermission, hasNavigationPermission } from 'src/utils/permissions';
 
 import { PayrollActivity } from './payroll-activity';
 import { usePayrollPeriod } from './use-payroll-period';
@@ -39,14 +39,38 @@ const RunPayroll = () => {
   return reviewOnly ? <SectionReviewInbox key={scope} /> : <PayrollWorkbench key={scope} />;
 };
 
+function RunPayrollBreadcrumbs({
+  selectedMonthKey,
+  description,
+}: {
+  selectedMonthKey: string;
+  description: string;
+}) {
+  const canOpenOverview = useSelector(({ auth }: RootState) =>
+    hasNavigationPermission(auth.permissions, hrPermissions.payroll.overview)
+  );
+  return (
+    <CustomBreadcrumbs
+      heading="Run Payroll"
+      hideRedundantLink
+      links={[
+        ...(canOpenOverview
+          ? [{ name: 'Payroll Management', href: `${hrPaths.payroll.root}?month=${selectedMonthKey}` }]
+          : []),
+        { name: 'Run Payroll' },
+      ]}
+      description={description}
+    />
+  );
+}
+
 // Reviewers without salary access must never mount register, export or preview queries.
 function SectionReviewInbox() {
   const period = usePayrollPeriod();
   return (
     <Stack spacing={2} sx={{ minWidth: 0 }}>
-      <CustomBreadcrumbs
-        heading="Run Payroll"
-        links={[{ name: 'Payroll Management' }, { name: 'Run Payroll' }]}
+      <RunPayrollBreadcrumbs
+        selectedMonthKey={period.selectedMonthKey}
         description="Review attendance, leave and payable days for your assigned sections."
       />
       <DatePicker
@@ -120,12 +144,8 @@ function PayrollWorkbench() {
         '& > *': { flexShrink: 0 },
       }}
     >
-      <CustomBreadcrumbs
-        heading="Run Payroll"
-        links={[
-          { name: 'Payroll Management', href: `${hrPaths.payroll.root}?month=${selectedMonthKey}` },
-          { name: 'Run Payroll' },
-        ]}
+      <RunPayrollBreadcrumbs
+        selectedMonthKey={selectedMonthKey}
         description={
           approvalSettings?.mode === 'Combined'
             ? 'Send reviewed staff for section review. Once all required reviews are complete, the principal receives payroll for final approval.'
@@ -135,7 +155,6 @@ function PayrollWorkbench() {
                 ? 'Generate payroll, review staff, then send ready rows for finalization.'
                 : 'Generate, review, and lock monthly payroll from one workbench.'
         }
-        sx={{ flexWrap: 'wrap', mb: 1 }}
       />
 
       <Stack
