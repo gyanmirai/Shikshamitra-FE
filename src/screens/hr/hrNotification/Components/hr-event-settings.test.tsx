@@ -191,6 +191,7 @@ it('lets a viewer read the settings without changing them', async () => {
     await screen.findByRole('switch', { name: 'Leave request submitted: in app' })
   ).toBeDisabled();
   expect(screen.getByRole('switch', { name: 'Leave request submitted: email' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Send test email' })).not.toBeInTheDocument();
 });
 
 it('offers email only after the school has an email provider', async () => {
@@ -200,6 +201,7 @@ it('offers email only after the school has an email provider', async () => {
     await screen.findByRole('switch', { name: 'Leave request submitted: email' })
   ).toBeDisabled();
   expect(screen.getByText(/Set up a school email provider/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Send test email' })).not.toBeInTheDocument();
   await click('Delivery channels');
   expect(screen.getByRole('dialog')).toHaveTextContent('configure the school sender');
 });
@@ -208,3 +210,45 @@ it('requests nothing without notification access', () => {
   open([]);
   expect(screen.getByText(/Sign in with notification access/)).toBeVisible();
 });
+
+it('sends a confirmed test to self using only a request ID and distinguishes provider acceptance', async () => {
+  const messages = vi.fn();
+  mswServer.use(
+    http.post('*/api/hr/notifications/test-email', async ({ request }) => {
+      messages(await request.json());
+      return HttpResponse.json({ status: 'accepted' });
+    })
+  );
+  open([view, add]);
+  await userEvent.click(await screen.findByRole('button', { name: 'Send test email' }));
+  expect(screen.getByRole('dialog')).toHaveTextContent('verified email address');
+  expect(messages).not.toHaveBeenCalled();
+  await click('Send to me');
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledWith({
+      message: expect.stringContaining('Provider accepted'),
+    })
+  );
+  expect(messages).toHaveBeenCalledExactlyOnceWith({
+    requestId: expect.stringMatching(/^[0-9a-f-]{36}$/i),
+  });
+});
+
+it.each(['uncertain', 'rateLimited', 'emailUnverified'])(
+  'does not resend or claim success on %s',
+  async (status) => {
+    const send = vi.fn();
+    mswServer.use(
+      http.post('*/api/hr/notifications/test-email', () => {
+        send();
+        return HttpResponse.json({ status });
+      })
+    );
+    open([view, add]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Send test email' }));
+    await click('Send to me');
+    await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
+    expect(send).toHaveBeenCalledOnce();
+    expect(toast.success).not.toHaveBeenCalled();
+  }
+);

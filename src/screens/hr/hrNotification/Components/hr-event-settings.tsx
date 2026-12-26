@@ -115,7 +115,11 @@ function EventList({ owner, canManage }: { owner: string; canManage: boolean }) 
         sx={{ overflowY: 'auto', minHeight: 0, flex: 1, p: { xs: 1.5, sm: 2 } }}
         aria-busy={busy}
       >
-        <NotificationChannels settings={settings} />
+        <NotificationChannels
+          settings={settings}
+          testOwner={canManage ? owner : undefined}
+          busy={busy}
+        />
         <EventFilters {...filters} />
         <Typography variant="body2" color="text.secondary">
           {canManage

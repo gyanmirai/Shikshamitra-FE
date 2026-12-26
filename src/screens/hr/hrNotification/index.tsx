@@ -11,6 +11,7 @@ import { FormSlider } from 'src/components/form-slider';
 import { Iconify } from 'src/components/iconify/iconify';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 
+import DeliveryHistory from './Components/delivery-history';
 import HrEventSettings from './Components/hr-event-settings';
 import EmployeeNotificationManagement from './Components/EmployeeNoticationManagement';
 import AttendanceLeaveNotificationManagement from './Components/AttendanceLeaveNotificationManagement';
@@ -21,6 +22,12 @@ const TABS = [
     label: 'HR Events',
     icon: GlobalIcons.bell,
     Panel: HrEventSettings,
+  },
+  {
+    value: 'deliveries',
+    label: 'Delivery History',
+    icon: 'mdi:history',
+    Panel: DeliveryHistory,
   },
   {
     value: 'attendanceLeave',
@@ -51,7 +58,7 @@ export default function HRNotificationScreen() {
     >
       <CustomBreadcrumbs
         heading="Notification"
-        description="Review staff invitations, manage attendance emails and choose which HR events notify people."
+        description="Choose HR alerts, check delivery and review staff invitations."
         hideRedundantLink
         links={[{ name: 'Notification' }]}
         sx={{ px: 1 }}

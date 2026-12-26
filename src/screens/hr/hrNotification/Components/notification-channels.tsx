@@ -7,7 +7,11 @@ import { Iconify } from 'src/components/iconify';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import { Box, Alert, Stack, Button, Divider, Typography, DialogActions } from '@mui/material';
 
-export function NotificationChannels({ settings }: { settings: HrNotificationSettings }) {
+import { TestEmail } from './test-email';
+
+type Props = { settings: HrNotificationSettings; testOwner?: string; busy: boolean };
+
+export function NotificationChannels({ settings, testOwner, busy }: Props) {
   const [open, setOpen] = useState(false);
   const { events, isDeliveryAvailable, isEmailConfigured } = settings;
   const available = events.filter((event) => !event.isRemoved);
@@ -71,15 +75,20 @@ export function NotificationChannels({ settings }: { settings: HrNotificationSet
             </Typography>
           </Stack>
         </Stack>
-        <Button
-          color="inherit"
-          size="small"
-          variant="outlined"
-          onClick={() => setOpen(true)}
-          aria-label="Delivery channels"
-        >
-          Channels
-        </Button>
+        <Stack direction="row" gap={1} flexWrap="wrap">
+          {testOwner && isEmailConfigured && isDeliveryAvailable && (
+            <TestEmail owner={testOwner} disabled={busy} />
+          )}
+          <Button
+            color="inherit"
+            size="small"
+            variant="outlined"
+            onClick={() => setOpen(true)}
+            aria-label="Delivery channels"
+          >
+            Channels
+          </Button>
+        </Stack>
       </Stack>
       {!isDeliveryAvailable && (
         <Alert severity="warning">Delivery is paused. Contact your platform administrator.</Alert>
@@ -92,8 +101,7 @@ export function NotificationChannels({ settings }: { settings: HrNotificationSet
       )}
       {pending && (
         <Alert severity="info">
-          Setup is pending for new events. Defaults are shown until the first save or background
-          setup. Earlier events won’t be sent.
+          The first HR event, a settings change or background setup activates these defaults.
         </Alert>
       )}
       {open && (

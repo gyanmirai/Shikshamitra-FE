@@ -341,6 +341,100 @@ test('invitation history hides link management from a view-only operator', async
   await expect(page.getByTestId('employee-onboarding-copy-link')).toHaveCount(0);
 });
 
+for (const width of [390, 1440]) {
+  test(`HR delivery review confirms a safe retry and test email at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await mockHr(page);
+    const api = '**/api/hr/notifications';
+    await page.route(`${api}/events`, (route) =>
+      route.fulfill({
+        json: {
+          events: [
+            {
+              eventKey: 'HR.Leave.Approved',
+              category: 'Leave',
+              supportsEmail: true,
+              enabled: true,
+              emailEnabled: true,
+              sampleSubject: 'Leave approved',
+              sampleMessage: 'Your leave has been approved.',
+              concurrencyStamp: 'saved',
+              isRemoved: false,
+            },
+          ],
+          isDeliveryAvailable: true,
+          isEmailConfigured: true,
+        },
+      })
+    );
+    let tests = 0;
+    await page.route(`${api}/test-email`, (route) => {
+      expect(route.request().postDataJSON()).toEqual({ requestId: expect.any(String) });
+      tests += 1;
+      return route.fulfill({ json: { status: 'accepted' } });
+    });
+    let retries = 0;
+    const sent = {
+      source: 'attendance',
+      channel: 'email',
+      eventKey: 'Attendance.Absent',
+      queuedAt: '2026-12-26T08:01:01Z',
+      attempts: 1,
+      recipient: 'Alex Patel',
+    };
+    await page.route(`${api}/deliveries?*`, (route) => {
+      const items = [
+        { ...sent, id: 'check-me', status: 'uncertain', detail: 'Check provider records.' },
+        {
+          ...sent,
+          id: 'rejected',
+          status: retries ? 'pending' : 'failed',
+          retryToken: retries ? null : 'version',
+          detail: retries ? 'Waiting for processing.' : 'Check sender settings.',
+        },
+      ];
+      return route.fulfill({
+        json: {
+          totalCount: items.length,
+          items,
+          health: {
+            pending: retries,
+            processing: 0,
+            failed: 1 - retries,
+            uncertain: 1,
+            oldestPendingAt: retries ? sent.queuedAt : null,
+            eventsEnabled: true,
+            attendanceEnabled: true,
+          },
+        },
+      });
+    });
+    await page.route(`${api}/deliveries/rejected/retry`, (route) => {
+      expect(route.request().postDataJSON()).toEqual({ source: 'attendance', retryToken: 'version' });
+      retries += 1;
+      return route.fulfill({ status: 204 });
+    });
+    await page.goto('/hr/hr-notification');
+    await page.getByRole('button', { name: 'Send test email' }).click();
+    expect(tests).toBe(0);
+    await page.getByRole('button', { name: 'Send to me' }).click();
+    await expect.poll(() => tests).toBe(1);
+    await expect(page.getByText(/Provider accepted the test email/)).toBeVisible();
+    await page.getByRole('button', { name: /^OK$/i }).click();
+    await page.getByRole('tab', { name: 'Delivery History' }).click();
+    await expect(page.getByText('Check provider records.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Retry / })).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect(page.getByRole('button', { name: /^Retry / })).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: test.info().outputPath('delivery-history.png'), animations: 'disabled' });
+    await page.getByRole('button', { name: /^Retry / }).click();
+    expect(retries).toBe(0);
+    await page.getByRole('button', { name: 'Retry delivery', exact: true }).click();
+    await expect(page.getByText('Waiting for processing.')).toBeVisible();
+    expect(retries).toBe(1);
+  });
+}
+
 test('HR events save together after review and a leave notice opens its request', async ({
   page,
 }) => {

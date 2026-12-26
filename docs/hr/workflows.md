@@ -86,6 +86,21 @@ All other views show the newest messages first.
 Provider acceptance does not confirm receipt.
 Ask the mail administrator to check provider records for uncertain outcomes before contacting the employee again.
 
+## Check HR delivery
+
+Open **Notification** then **Delivery History** with school-wide Notification View permission.
+Choose a school total to see that status across HR events and attendance emails.
+Use **Delivery status**, **Source** and **Channel** to narrow the list.
+Pending shows the oldest queued records first.
+**Accepted by provider** does not prove mailbox receipt.
+For **Uncertain**, check provider records before contacting the employee again.
+For **Failed**, correct the cause first and use **Retry** only if available.
+Refresh after a retry to check progress.
+
+With Notification Add permission you can also use **Send test email** on **HR Events** when delivery and email are configured.
+Choose **Send to me** and check your verified school login mailbox.
+The test does not send staff data or apply draft settings.
+
 ## HR event notifications
 
 **Notification** opens on **HR Events** for staff with school-wide Notification View access.
