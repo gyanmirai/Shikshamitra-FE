@@ -56,7 +56,7 @@ export function getLeaveRequestSessionLabel(halfDay?: boolean, session?: number 
 }
 
 export type LeaveCenterContext = 'hr' | 'self';
-export type LeaveCenterTab = 'my-requests' | 'approvals' | 'balance';
+export type LeaveCenterTab = 'team' | 'my-requests' | 'approvals' | 'balance';
 export type LeaveAttachmentMode = 'hr' | 'self';
 export type LeaveRequestMode = 'hr' | 'self';
 export type EmployeeOption = {
@@ -446,7 +446,7 @@ export function getLeaveCenterVisibleTabs(
   canReviewLeaves: boolean
 ): LeaveCenterTab[] {
   if (context === 'hr' && canReviewLeaves) {
-    return ['balance', 'my-requests', 'approvals'];
+    return ['team', 'approvals', 'balance', 'my-requests'];
   }
   return ['balance', 'my-requests'];
 }

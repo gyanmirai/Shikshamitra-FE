@@ -13,29 +13,35 @@ test('opens saved and empty months without generating payroll', async ({ page })
   await page.goto('/hr/payroll?month=2026-09');
   await expect(page.getByText(/Review how earning components count toward ESIC wages/)).toBeVisible();
   await page.goto('/hr/payroll?month=2026-08');
-  await expect(page.getByText(/No payroll has been generated for this month/)).toBeVisible();
+  await expect(page.getByText('Payroll has not been calculated for this month.')).toBeVisible();
   expect(starts).toHaveLength(0);
 });
 
-test('overview access alone never fetches payroll previews, even with a saved run in the URL', async ({ page }) => {
-  const previewRequests: string[] = [];
+test('overview access alone reads no payroll, and payslip access reads issued amounts only', async ({
+  page,
+}) => {
+  const reads: string[] = [];
   page.on('request', (request) => {
-    if (new URL(request.url()).pathname.startsWith('/api/payroll/run/'))
-      previewRequests.push(request.url());
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith('/api/payroll/run/')) reads.push(pathname);
   });
 
   await page.goto('/hr/payroll?month=2026-09&actor=overview-only');
-  await expect(page.getByRole('status')).toContainText('requires Run Payroll access');
+  await expect(page.getByRole('status')).toContainText('requires Run Payroll or Payslip access');
   await expect(page.getByRole('link', { name: 'Open payroll' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Refresh status' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toHaveCount(0);
+  expect(reads).toEqual([]);
 
   await page.goto('/hr/payroll?month=2026-09&previewRunId=run-1&actor=overview-payslips');
-  await expect(page.getByRole('status')).toContainText('requires Run Payroll access');
+  await expect(page.getByRole('heading', { name: 'Net Pay', exact: true })).toBeVisible();
+  await expect(page.getByText('No payslips are issued for this month.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Payroll Progress' })).toHaveCount(0);
+  await expect(page.getByText('Latest calculation, all staff')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Open payslips' }).first()).toHaveAttribute(
     'href',
     '/hr/payroll/payslip-generation?month=2026-09'
   );
-  expect(previewRequests).toEqual([]);
+  expect(new Set(reads)).toEqual(new Set(['/api/payroll/run/overview']));
 });
 
 test('a direct Overview visit requires the separate Overview grant', async ({ page }) => {
@@ -176,55 +182,47 @@ test('overview navigation retains the selected month', async ({ page }) => {
   await expect(page.getByRole('group', { name: 'Pay period' })).toContainText('September');
 });
 
-test('refresh reads the same preview without starting another calculation', async ({ page }) => {
+test('refresh rereads the overview without starting a calculation', async ({ page }) => {
   const starts: string[] = [];
   page.on('request', (request) => {
-    if (request.method() === 'POST' && request.url().endsWith('/api/payroll/run/previews'))
+    if (request.method() !== 'GET' && new URL(request.url()).pathname.startsWith('/api/'))
       starts.push(request.url());
   });
   await page.goto('/hr/payroll?month=2026-09&previewRunId=run-1');
-  await expect(page.getByText('ESI_WAGE_CLASSIFICATION_REQUIRED')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Refresh status' }).click();
-  await expect(page.getByRole('button', { name: 'Refresh status' })).toBeEnabled();
+  const refresh = page.getByRole('button', { name: 'Refresh', exact: true });
+  await expect(refresh).toBeEnabled();
+  const reread = page.waitForResponse('**/api/payroll/run/overview?*');
+  await refresh.click();
+  await reread;
+  await expect(refresh).toBeEnabled();
   expect(starts).toHaveLength(0);
   await expect(page).toHaveURL(/previewRunId=run-1/);
 });
 
 test('blockers explain the action and hide unknown internal codes', async ({ page }) => {
-  await page.goto('/hr/payroll?month=2026-09&previewRunId=run-1');
+  await page.goto('/hr/payroll?month=2026-09');
   await expect(
-    page.getByText(/Review how earning components count toward ESIC wages/)
-  ).toBeVisible();
+    page.getByRole('link', { name: 'ESI wage classification required' })
+  ).toHaveAttribute('href', /registerIssueCode=ESI_WAGE_CLASSIFICATION_REQUIRED/);
   await expect(page.getByText('NEW_UNKNOWN_BLOCKER')).toHaveCount(0);
-  await expect(
-    page.getByText(/Open payroll to review the affected staff/)
-  ).toBeVisible();
+  await expect(page.getByText('Open the register to see the affected staff.')).toBeVisible();
 });
 
-test('status refresh can recover from a read error without recalculating', async ({ page }) => {
-  const starts: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() === 'POST' && request.url().endsWith('/api/payroll/run/previews'))
-      starts.push(request.url());
-  });
-  await page.goto('/hr/payroll?month=2026-09&previewRunId=run-1');
-  await expect(
-    page.getByText(/Review how earning components count toward ESIC wages/)
-  ).toBeVisible();
-  await page.route('**/api/payroll/run/previews/run-1', (route) =>
+test('a failed refresh keeps the last figures, marks them stale and recovers', async ({ page }) => {
+  await page.goto('/hr/payroll?month=2026-09');
+  await expect(page.getByText('0 of 2')).toBeVisible();
+  await page.route('**/api/payroll/run/overview?*', (route) =>
     route.fulfill({ status: 503, json: { message: 'Synthetic read outage' } })
   );
-  await page.getByRole('button', { name: 'Refresh status' }).click();
-  await expect(
-    page.getByRole('alert').filter({ hasText: 'Could not load payroll readiness' })
-  ).toBeVisible();
-  await page.unroute('**/api/payroll/run/previews/run-1');
-  await page.getByRole('button', { name: 'Refresh status' }).click();
-  await expect(
-    page.getByRole('alert').filter({ hasText: 'Could not load payroll readiness' })
-  ).toHaveCount(0);
-  expect(starts).toHaveLength(0);
-  await expect(page).toHaveURL(/previewRunId=run-1/);
+  const refresh = page.getByRole('button', { name: 'Refresh', exact: true });
+  const warning = page.getByRole('alert').filter({ hasText: 'Payroll could not be updated' });
+  await refresh.click();
+  await expect(warning).toBeVisible();
+  await expect(page.getByText(/Stale · Updated/)).toBeVisible();
+  await expect(page.getByText('0 of 2')).toBeVisible();
+  await page.unroute('**/api/payroll/run/overview?*');
+  await refresh.click();
+  await expect(warning).toHaveCount(0);
 });
 
 test('the register keeps payroll checks and server criteria in their standard controls', async ({
@@ -682,7 +680,7 @@ test('HR sends only ready rows and the principal confirms the exact batch', asyn
       await expect(
         page.getByText(/Review how earning components count toward ESIC wages/)
       ).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Refresh status' })).toBeEnabled();
+      await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeEnabled();
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
       ).toBe(true);

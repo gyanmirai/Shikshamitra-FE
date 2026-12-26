@@ -304,7 +304,9 @@ If a request's detail read fails, its dialog stays open and offers Retry for tem
 Unavailable requests show the access or availability message in place of the detail fields.
 The staff-profile leave tab retains its existing employee-specific history.
 
-Leave Center opens Approvals with pending requests across the selected academic year.
+Leave Center opens Team for leave reviewers and My Balance for everyone else.
+Team lists requests to decide and approved absences for the next 14 days, without leave reasons.
+Approvals shows pending requests across the selected academic year.
 Month narrows the rows and export to a single month.
 Locked payroll prevents leave approval and cancellation for affected dates.
 End leave early is available on another person's approved leave that covers more than one day.
@@ -707,36 +709,59 @@ Scheduling, delivery, AI planning, and result sharing are excluded.
 ## HR leadership dashboard behavior
 
 The English-only `/hr/dashboard` requires the exact `HR.Dashboard.View` grant for every role.
-The shared HR heading and breadcrumbs remain visible during loading, empty results, failed reads, and refreshes.
-Workforce, Pending leave, Onboarding, and Appraisals form the primary module grid, followed by one seven-day attendance chart and saved payroll progress.
-Pending leave counts visible requests, while Leave Center determines which requests the viewer can review.
-The grid fills the desktop row with the visible summaries, uses up to two columns on tablet, and uses one column on mobile.
-Module details use aligned labels and values without workflow buttons or footer links.
-The attendance date field sits beside the section heading, above a single Present-count chart and compact read-only daily counts.
-The field also spells out the selected date to disambiguate the browser's numeric date format.
-When the weekly series contains no present staff, the chart area distinguishes no recorded presence from an empty staff scope.
-Staff Directory and existing module workflows own detailed tables and decisions.
-Current scope, current IST date, and the backend generation timestamp appear above the grid.
-Only attendance changes through the date field, with the selected date retained in the URL.
-All other module summaries remain current even when attendance shows a historical date.
-During a date change, the current-work summaries stay visible and the attendance chart waits for the selected date.
-If that date fails to load, the current-work summaries are marked stale and the date field stays available for recovery.
-When the overview succeeds but attendance is unavailable, the dashboard announces that state after the date changes.
-Obsolete staff-filter and chart-view URL keys are removed with a dismissible explanation.
-Scoped onboarding shows Unavailable with its backend explanation and no shortcut.
-Unavailable and failed summaries do not display zero, while real empty results do.
-The selected date shows the full status breakdown, and a screen-reader list exposes present/total counts for all seven days.
-Attendance counts stay neutral, and overlapping review flags remain separate from status totals.
-Payroll progress uses saved counts, and its complete saved timestamp converts to IST before formatting.
-Months with no saved staff show the month and the empty-state message.
-Refresh performs a read, reserves progress space, and announces explicit results without announcing each background poll.
-Operational reads refresh every 60 seconds while focused, on focus return, and after relevant cache invalidations.
-Failed refreshes retain the last successful data with a stale label, while access denial clears displayed data.
-Identity, tenant, or grant changes remount the dashboard with a separate cache identity and zero unused cache retention.
-The dashboard is read-only and does not expose module shortcuts, Mark Attendance, Open Payroll, Add Staff, or HR Reports actions.
-Appraisal list, detail, and evidence queries use the same access identity and clear results after failed reads.
+The screen answers what needs action today before it shows totals.
+One read of `GET /api/hr/dashboard/overview` supplies every section.
+
+| Section | Shows | Needs |
+| --- | --- | --- |
+| Needs Your Attention | Ranked work with a count, a reason and a link | Any of attendance, leave, payroll, onboarding or appraisals |
+| Attendance Today | Attendance rate, status split and the last seven days | Attendance dashboard access |
+| Payroll | Issued payslips and the current step of the month | Payroll dashboard access |
+| Who's Away | Staff away today and approved leave for the next seven days | Leave access |
+| People | Active staff, onboarding and appraisals | Any of those three grants |
+
+Attention items follow one order: people affected today, then this month's payroll and overdue appraisals, then open queues.
+Phones show six items and a control for the rest, and wider screens show them all.
+An item links only when the destination's own module and page guards would admit the viewer.
+When a section fails or the account cannot read it, the list names that check and never reports all clear.
+Payroll adds the one step that moves the month forward, such as recalculating, reviewing, locking or recording payments, and lists blocked staff separately.
+Leave items open the Team tab because Approvals lists one month of the selected academic year.
+Staff without a work calendar appear as a setup task and are not counted as conflicting records.
+The attendance rate is present plus half-day staff divided by the staff expected that day.
+Expected staff excludes approved leave, days off and staff without a work calendar.
+The rate states how many of them are not marked yet, and a day with nobody expected says why instead of showing 0%.
+Selecting an earlier day in the seven-day strip previews it from loaded data without another request.
+Use the attendance dashboard for older dates.
+Retired filter and date keys are removed from the URL with a dismissible explanation.
+
+Forbidden sections are omitted.
+Unavailable and failed sections say so in words and never display zero, while real empty results do.
 Role names never substitute for a permission, and backend capabilities and section states constrain displayed content.
+Refresh performs a read and announces its result without announcing each background poll.
+Reads repeat every 60 seconds while focused, on focus return and after relevant cache invalidations.
+Failed refreshes retain the last successful data with a stale label, while access denial clears displayed data.
+Identity, tenant or grant changes remount the dashboard with a separate cache identity.
 Backend rules remain canonical in [HR API documentation](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/api.md#operational-hr-dashboard).
+
+### Submodule dashboards
+
+| Screen | Read | Purpose |
+| --- | --- | --- |
+| Attendance Dashboard | `GET /api/hr/dashboard/attendance` | Daily status, names to follow up and departments ordered by missing staff |
+| Payroll Overview | `GET /api/payroll/run/overview` | Progress through the month, what blocks payslips, net pay and the six-month trend |
+| Leave Center, Team | `GET /api/leave-management/team-overview` | Requests to decide and staff away over the next 14 days |
+
+`/hr/payroll/dashboard` keeps its own guard and renders the same Payroll Overview screen.
+Department and staff names on the attendance dashboard require Attendance Tracking View.
+Payroll Overview requires an academic year and keeps the month inside it.
+Payroll steps are exclusive and add up to the staff count.
+Net pay on issued payslips includes payslips already paid.
+Run Payroll View adds the latest calculated total, and Payslip View alone shows issued amounts without progress.
+Amounts use the shared payroll currency format and come from the server without client arithmetic beyond the unpaid remainder.
+Shortened lists say how many records they show out of the total, and day charts have a text list of their counts.
+Departments with nothing marked show the unmarked count instead of 0% present.
+Shared sections, bars, lists and wording live in `src/screens/hr/components/dashboard/`.
+Bars are plain elements, so these screens load without a chart library.
 
 ## Integration rules
 
@@ -891,18 +916,22 @@ Run Payroll and payslips distinguish Full-month gross, attendance-adjusted Gross
 Gross Salary is a read-only summary, separate from the regular earning lines that allocate it.
 The backend calculation contract and policy behavior are documented in [HR backend workflows](https://github.com/gyanmirai/Shikshamitra-BE/blob/main/docs/modules/hr/workflows.md#built-in-gross-salary).
 
-## Payroll overview navigation and status refresh
+## Payroll overview navigation and refresh
 
 The payroll overview, monthly payslips and salary-document periods read the selected `month=YYYY-MM` from the URL.
 Overview links into Run Payroll and Payslips, salary setup recovery and payroll breadcrumbs retain that month.
 Changing month drops the previous preview generation and page while preserving unrelated query fields.
 Reload and browser navigation restore the URL month; invalid month values fall back to the current month.
 
-Payroll Overview opens with its own navigation grant, and only the separate Run Payroll View grant enables monthly readiness reads and Refresh status.
+Payroll Overview opens with its own navigation grant.
+Run Payroll View or Payroll Dashboard View adds progress and blockers, and Run Payroll View or Payslip View adds amounts.
+Without any of these grants the screen makes no payroll request.
 The overview links to payroll tasks and blocker recovery destinations only when the user can open them.
+Issue links open the register filtered to that issue.
+Attendance, salary structure and policy problems link to their staff from the cause itself, and the list below it holds only the remaining issues.
 
-Refresh status repeats the month lookup or reads the existing preview status and employee results without starting a calculation or replacing its review generation.
-The action remains unavailable while an initial lookup or generation is in progress.
+Refresh rereads the overview without starting a calculation.
+A failed refresh keeps the last figures with a stale label.
 Open Run Payroll to generate or recalculate the selected month.
 Known overview blockers use the shared payroll issue labels and recovery guidance, and unknown codes use a safe readable message rather than internal identifiers.
 
@@ -1213,21 +1242,6 @@ Identity, totals and all nonzero deductions remain mandatory.
 Staff Edit Payroll saves its statutory draft before bank changes through Save and Save & Next.
 Its navigation guard and busy state include both editors.
 
-## Operational dashboard decision cues
-
-The active `/hr/dashboard` screen consumes `hrOperationalDashboardApi.ts` and uses exact permissions and backend scope to determine visible cards and actions.
-Pending leave requests use an informational Awaiting decision label, while positive overdue appraisal counts use a warning label.
-Attendance uses one read-only seven-day Present chart, a selected-day present/total count, and a compact status summary.
-The date input sits beside the section heading; the dashboard has no day navigation buttons, chart selectors, highlighted attendance tiles, legend, or expandable details.
-A screen-reader list exposes each day's present and total counts without extra interactive controls.
-Needs review remains a separate count because it can overlap attendance statuses.
-Payroll guidance describes saved records only and distinguishes absent records, pending reviews, fully locked records, and reviewed records that remain unlocked.
-The guidance does not imply payroll readiness, payment completion, or authority to lock records.
-Refresh and the attendance date input are viewing controls only.
-Date, scope, and freshness use a compact caption row grouped with the standard breadcrumb header.
-The dashboard uses the shared inline CustomBreadcrumbs defaults without local colour or action-alignment overrides.
-Loading uses matching placeholders, while failed, unavailable, and forbidden summaries do not display actionable counts or completion messages.
-
 ## Payroll structure salary overview
 
 The Payroll Structure route stores employeeId and month in the URL and reads the employee-scoped salary summary endpoint.
@@ -1317,7 +1331,7 @@ The HR audit intentionally retains these exceptions:
 | Surface | Reason |
 | --- | --- |
 | `hrNotification/Components/*`, `events-holidays/request.tsx` | Prominent disclosures that integrations are unavailable or records are demonstrations, rather than routine guidance |
-| `employee/employee-dashboard.tsx` data notice; `hr-dashboard/components/OperationalDashboardSecondary.tsx`; report designer server warnings | Data completeness/unavailability or server warning disclosures retain their existing emphasis and alert announcements |
+| `employee/employee-dashboard.tsx` data notice; report designer server warnings | Data completeness/unavailability or server warning disclosures retain their existing emphasis and alert announcements |
 | ESIC settings draft impact and staff-review summaries | Existing neutral outlined treatment already follows the feedback guide; preserve issue counts and review actions |
 | Dashboard alert categories, audit-event badges, attendance/leave states, metrics, charts, selected controls, and small help icons | Colors identify domain states or affordances; they are not equivalent informational/loading banners |
 | Shared toast, confirmation, validation recovery, warning/error/success, and table loading components | Preserve their established semantic and recovery behavior; this change is scoped to HR inline context |
