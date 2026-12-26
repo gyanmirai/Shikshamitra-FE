@@ -2410,7 +2410,24 @@
           ]
         },
         {
-          "id": "choose-hr-event-notifications",
+            "id": "check-hr-delivery",
+            "title": "Check HR delivery and test your email",
+            "location": "HR › Notification › Delivery History",
+            "access": "You need school-wide notification viewing access. Retry and test email also require permission to add notifications.",
+            "steps": [
+              "Choose a school total to see matching HR events and attendance emails. Pending lists the oldest items first.",
+              "Filter by Delivery status, Source or Channel. Read the guidance beside the result.",
+              "For Failed, correct the cause before choosing Retry if offered. For Uncertain, ask your mail administrator to check the provider record first.",
+              "To check your own mailbox, open HR Events. Choose Send test email, then Send to me."
+            ],
+            "result": "Refresh to check progress. Accepted by provider means the mail service accepted the message. Check your inbox separately.",
+            "sources": [
+              "src/screens/hr/hrNotification/",
+              "docs/hr/workflows.md"
+            ]
+          },
+          {
+            "id": "choose-hr-event-notifications",
           "title": "Choose which HR events notify people",
           "location": "HR › Notification",
           "access": "You need school-wide notification viewing access. Changing a setting also requires permission to add notifications.",

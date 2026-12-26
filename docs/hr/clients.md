@@ -155,6 +155,10 @@ The client sends only known statuses to the API and resets paging when the filte
 Pending requests use `NotificationTime asc` and display waiting times estimated at the completion of the request.
 Other requests sort by descending queue time and ID.
 The [HR event client](../../src/redux/hr/hr-notification-events-api.ts) reads and saves `/api/hr/notifications/events` with the concurrency stamp from the last read.
+The [delivery client](../../src/redux/hr/hr-delivery-api.ts) requests ten rows from `GET /api/hr/notifications/deliveries` and keeps the user's filters and page in the URL.
+School totals stay independent of the selected filters.
+Retry posts the source and current token to `/api/hr/notifications/deliveries/{id}/retry` and invalidates the owner's history even after an unconfirmed response.
+Test email posts only a request ID to `/api/hr/notifications/test-email`.
 The collection PUT sends only changed events and replaces the matching session's cached settings with the response.
 A failed write refreshes the server versions without replaying the draft.
 The bounded catalogue is filtered locally using `eventSearch` and `eventState`.

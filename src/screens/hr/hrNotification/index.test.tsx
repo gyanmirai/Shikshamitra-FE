@@ -31,6 +31,10 @@ it('opens the default events panel when a notification bookmark has an unknown t
   expect(screen.getByRole('tabpanel')).toHaveTextContent('HR events');
   expect(screen.getByRole('tab', { name: 'HR Events' })).toHaveAttribute('aria-selected', 'true');
   expect(screen.getByRole('tabpanel')).toHaveAccessibleName('HR Events');
+  expect(screen.getByRole('tab', { name: 'Delivery History' })).toHaveAttribute(
+    'href',
+    '/hr/hr-notification?tab=deliveries&deliveryStatus=PENDING'
+  );
   expect(screen.getByRole('tab', { name: 'Attendance' })).toHaveAttribute(
     'href',
     '/hr/hr-notification?tab=attendanceLeave&deliveryStatus=PENDING'
