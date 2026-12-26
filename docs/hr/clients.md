@@ -239,6 +239,9 @@ The register cache key uses the actual request criteria, not the discovered prev
 Only the requested generation can establish stale rows or complete the operator's calculation feedback.
 `src/redux/runPayroll/payroll-approval-api.ts` reads workflow settings and submissions, reads section, role and eligible reviewer options, sends versioned commands and invalidates the payroll register after a successful mutation.
 Save workflow sends one versioned `PUT /payroll/run/approval-settings/workflow` for the chosen mode, section routes, approvers and reason.
+The authorized Payroll Settings link prefetches the same approval settings query on hover or focus.
+Opening the editor within ten seconds reuses that response, and successful workflow writes invalidate it.
+The section menu groups the complete options by `academicYearId` using the global year, without filtering saved routes or parsing labels.
 Section review handoff reuses the selected generation and staff IDs.
 The combined workflow checks `POST /payroll/run/section-options` for staff with multiple routes and sends their chosen section IDs in `sectionAssignments` to `POST /payroll/run/section-reviews`.
 The combined progress table links each section submission to its principal submission by `cycleId`.

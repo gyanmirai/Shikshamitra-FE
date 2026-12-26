@@ -615,6 +615,8 @@ Review sheet Excel and Review sheet PDF use the exact ready selection or pending
 ### Run Payroll section review
 
 In Payroll Settings → Approval Workflow, a school-wide workflow manager can assign one review role per school section and see the currently eligible reviewers.
+When sections span academic years, School section lists matches for the selected academic year first.
+Other years remain searchable because the workflow covers the school and saving replaces the complete set of routes.
 HR marks payable rows reviewed in the register and uses Send for section review to hand off the selected staff.
 Section review batches shows each available section, its role, the payroll and payable-day evidence, and any recorded decision.
 An eligible reviewer can mark the batch reviewed or return it to HR with a reason.
