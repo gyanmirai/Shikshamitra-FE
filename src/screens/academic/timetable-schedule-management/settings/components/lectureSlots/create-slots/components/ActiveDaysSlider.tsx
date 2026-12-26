@@ -4,9 +4,9 @@ import { Box, Typography } from '@mui/material';
 import CustomSelect from 'src/components/custom-select';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionHeader } from 'src/components/form-section-card';
+import WeekdayToggle, { weekdayNames } from 'src/components/weekday-toggle';
 
 import { dayMarks } from '../utils/dayMarks';
-import ActiveDayButton from './ActiveDayButton';
 
 interface IActiveDaysSliderProps {
   value: number[];
@@ -110,9 +110,9 @@ const ActiveDaysSlider: React.FC<IActiveDaysSliderProps> = ({
           }}
         >
           {dayMarks.map((day) => (
-            <ActiveDayButton
+            <WeekdayToggle
               key={day.value}
-              label={day.label}
+              dayName={weekdayNames[day.value + 1]}
               selected={selectedDays.includes(day.value)}
               disabled={disabled}
               error={Boolean(error)}

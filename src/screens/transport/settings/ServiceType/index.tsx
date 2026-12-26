@@ -29,7 +29,9 @@ export default function ServiceTypeSettingScreen(props: VehicleSettingsCatalogPr
       onUpdate={(servicingTypeId, body) =>
         update({ servicingTypeId, academicYearId, body }).unwrap()
       }
-      onDelete={(servicingTypeId) => remove({ servicingTypeId, academicYearId }).unwrap()}
+      onDelete={(servicingTypeId, concurrencyStamp) =>
+        remove({ servicingTypeId, academicYearId, concurrencyStamp }).unwrap()
+      }
     />
   );
 }

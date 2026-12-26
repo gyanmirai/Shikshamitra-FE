@@ -121,7 +121,7 @@ it('opens Rules for an inactive field condition issue and focuses its actual rep
   fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Fix error' }));
   expect(screen.getByRole('tab', { name: 'Rules' })).toHaveAttribute('aria-selected', 'true');
-  const rule = screen.getByRole('textbox', { name: 'Compatibility Rule' });
+  const rule = screen.getByRole('textbox', { name: 'Compatibility rule' });
   expect(rule).toBeVisible();
   await waitFor(() => expect(rule).toHaveFocus());
   expect(JSON.parse(screen.getByTestId('saved-form').textContent!).sections[1].fields[0]).toEqual(

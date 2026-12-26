@@ -326,7 +326,7 @@ scenarios:
   - id: ACM-LECTURE-UI-001
     module: Academic
     submodule: Lecture Slots
-    title: Lecture slot form uses schedule presets and a Time Slots counter with accessible validation and responsive scrolling
+    title: Lecture slot form uses schedule presets, accessible circular weekday controls, and a Time Slots counter with responsive scrolling
     risk: high
     priority: P1
     type: [functional, regression, responsive, accessibility]

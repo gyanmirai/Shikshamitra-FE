@@ -1,3 +1,6 @@
+const numberingSchoolDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' });
+const getNumberingSchoolToday = () => numberingSchoolDate.format(new Date());
+
 export type AssignmentModePolicy = 'automatic' | 'manual' | 'both';
 
 export type ReadinessCheckKey = 'admission' | 'placement' | 'identifier' | 'documents' | 'accounts';
@@ -647,7 +650,7 @@ export const getAcademicApplicabilityValidationError = (configuration: AcademicA
 export const isGrConfigurationApplicable = (
   configuration: GrNumberConfiguration,
   _profileId?: string,
-  effectiveDate = new Date().toISOString().slice(0, 10),
+  effectiveDate = getNumberingSchoolToday(),
   context: AcademicPathContext = {}
 ) =>
   configuration.isActive &&
@@ -658,7 +661,7 @@ export const isGrConfigurationApplicable = (
 export const findRollNumberConfiguration = (
   configurations: RollNumberConfiguration[],
   context: AcademicPathContext = {},
-  effectiveDate = new Date().toISOString().slice(0, 10)
+  effectiveDate = getNumberingSchoolToday()
 ) =>
   [...configurations]
     .filter(
@@ -673,7 +676,7 @@ export const findRollNumberConfiguration = (
 export const findDivisionChangeConfiguration = (
   configurations: DivisionChangeConfiguration[],
   context: AcademicPathContext = {},
-  effectiveDate = new Date().toISOString().slice(0, 10)
+  effectiveDate = getNumberingSchoolToday()
 ) =>
   [...configurations]
     .filter(

@@ -301,7 +301,7 @@ it.each([
     await continueToStep(2);
     await confirmFirstVersionPublication();
     await waitFor(() => expect(screen.getByLabelText('Revision')).toHaveTextContent('after-save'));
-    expect(screen.getByRole('textbox', { name: 'Form name' })).toHaveValue('Preserved Inquiry');
+    expect(await screen.findByRole('textbox', { name: 'Form name' })).toHaveValue('Preserved Inquiry');
     expect(screen.getByLabelText('Current step')).toHaveTextContent('2');
     expect(close).not.toHaveBeenCalled();
     if (action === 'Publish now') {

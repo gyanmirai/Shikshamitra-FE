@@ -1,7 +1,7 @@
 import userEvent from '@testing-library/user-event';
 import { shikshaMitraToast } from 'src/components/toast';
 import { vi, it, expect, describe, afterEach, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 import PublicAdmissionInquiryScreen from './index';
 
@@ -121,6 +121,66 @@ describe('public admission availability gate', () => {
     );
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it('requires security verification, renews it after a failed submit, and retains the inquiry draft', async () => {
+    const widget = vi.fn(
+      (_container: HTMLElement, _options: { callback: (token: string) => void }) => 'widget'
+    );
+    vi.stubGlobal('turnstile', { render: widget, remove: vi.fn() });
+    const posts: RequestInit[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, options?: RequestInit) => {
+        if (options?.method === 'POST') {
+          posts.push(options);
+          return posts.length === 1
+            ? {
+                ok: false,
+                json: async () => ({ errorCode: 'Admissions.PublicInquiry.CaptchaInvalid' }),
+              }
+            : { ok: true, json: async () => ({ inquiryNumber: 'INQ-TEST' }) };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            ...context,
+            captchaRequired: true,
+            captchaSiteKey: 'test-site',
+            ...(url.includes('?offeringId=') && { form }),
+          }),
+        };
+      })
+    );
+    render(<PublicAdmissionInquiryScreen token="public-token" />);
+    await screen.findByRole('combobox', { name: 'Board' });
+    await select('CBSE', 'Board');
+    await select('English', 'Medium');
+    await select('Class 1', 'Class');
+    await screen.findByRole('textbox', { name: 'Student name' });
+    [
+      ['Student name', 'Riya'],
+      ['Guardian name', 'Meera'],
+      ['Mobile', '9876543210'],
+    ].forEach(([name, value]) =>
+      fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } })
+    );
+    fireEvent.click(screen.getByRole('checkbox'));
+    const submit = screen.getByRole('button', { name: 'Submit' });
+    expect(submit).toBeDisabled();
+    await waitFor(() => expect(widget).toHaveBeenCalled());
+    act(() => widget.mock.lastCall![1].callback('first-test-token'));
+    fireEvent.click(submit);
+    expect(await screen.findByText('Complete the security check again and retry.')).toBeVisible();
+    expect(submit).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Student name' })).toHaveValue('Riya');
+    await waitFor(() => expect(widget).toHaveBeenCalledTimes(2));
+    act(() => widget.mock.lastCall![1].callback('second-test-token'));
+    fireEvent.click(submit);
+    await screen.findByText('INQ-TEST');
+    expect(posts[0].headers).toMatchObject({ 'X-Turnstile-Token': 'first-test-token' });
+    expect(posts[1].headers).toMatchObject({ 'X-Turnstile-Token': 'second-test-token' });
+    expect(posts[1].body).toBe(posts[0].body);
+  });
   it('keeps public Guardian pending school confirmation and never relabels a previous parent', async () => {
     const roleForm = {
       ...form,

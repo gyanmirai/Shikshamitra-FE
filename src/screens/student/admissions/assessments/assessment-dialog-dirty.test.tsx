@@ -165,8 +165,8 @@ describe('assessment dialog dirty-state interactions', { timeout: 15000 }, () =>
     const pending = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(pending);
     expect(pending.defaultPrevented).toBe(true);
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
     const closed = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(closed);
     expect(closed.defaultPrevented).toBe(false);

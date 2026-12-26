@@ -70,7 +70,7 @@ export type Academic360Attendance = {
   presentDays?: number;
   absentDays?: number;
   pendingDays?: number;
-  percentage?: number;
+  percentage?: number | null;
   recentHistory?: Academic360Record[];
 };
 

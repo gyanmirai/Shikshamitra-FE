@@ -52,7 +52,7 @@ it.each([{ hints: undefined }, { hints: [] }, { hints: ['GENERIC'] }])(
   }
 );
 
-it('updates the saved form from the PATCH while refreshing only the affected application detail', async () => {
+it('updates the saved form from the PATCH while refreshing the affected application detail and workflow', async () => {
   const store = createDocumentTestStore();
   const { endpoints } = admissionApplicationsApi;
   const path = '*/api/student/enrollment/admissions/applications';
@@ -97,7 +97,7 @@ it('updates the saved form from the PATCH while refreshing only the affected app
 
     await waitFor(() => expect(readApplication).toHaveBeenCalledTimes(2));
     expect(readForm).toHaveBeenCalledOnce();
-    expect(readWorkflow).toHaveBeenCalledOnce();
+    await waitFor(() => expect(readWorkflow).toHaveBeenCalledTimes(2));
     expect(readOtherApplication).toHaveBeenCalledOnce();
     await waitFor(() =>
       expect(

@@ -130,6 +130,20 @@ describe('Transition command permissions', () => {
     });
     expect(screen.getByRole('button', { name: 'History & actions' })).toBeVisible();
   });
+  it('opens a stale school exit in history so the requester can cancel it', () => {
+    mocks.row.outcome = 'Withdraw';
+    mocks.row.canCancel = true;
+    mocks.row.readinessIssues = [{
+      code: 'Students:Records:InvalidTransitionYear',
+      message: 'This School Exit belongs to a previous academic year.',
+    }];
+    render(<StudentRecordTransitions />);
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(screen.queryByRole('dialog', { name: 'School Exit' })).not.toBeInTheDocument();
+    expect(screen.getByText('This School Exit belongs to a previous academic year.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Cancel transition' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Approve stage' })).not.toBeInTheDocument();
+  });
   it.each([
     { grant: 'Add', canCancel: true, canApprove: true },
     { grant: 'Delete', canCancel: false, canApprove: false },
@@ -154,6 +168,16 @@ describe('Transition command permissions', () => {
       screen.queryByRole('button', { name: 'Apply or retry transition' })
     ).not.toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Awaiting Renewal' })).toBeInTheDocument();
+  });
+  it('shows the Held status filter and explains why a promotion is waiting', () => {
+    mocks.row.status = 'Held';
+    mocks.row.outcome = 'Promote';
+    mocks.row.lastError = 'Students:Records:BatchHeld';
+    render(<StudentRecordTransitions />);
+    expect(screen.getByRole('option', { name: 'Held' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(screen.getByText('This transition is held until the other requests in its batch are ready.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Approve stage' })).not.toBeInTheDocument();
   });
   it('sends the displayed concurrency stamp and keeps the reason on a stale decision', async () => {
     mocks.row.canApprove = true;

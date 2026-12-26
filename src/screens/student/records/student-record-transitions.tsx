@@ -282,6 +282,7 @@ export default function StudentRecordTransitions() {
                       'Submitted',
                       'Approved',
                       'Scheduled',
+                      'Held',
                       'AwaitingRenewal',
                       'AwaitingAdmission',
                       'Applied',
@@ -426,7 +427,9 @@ export default function StudentRecordTransitions() {
                             ? 'success'
                             : value === 'Exception'
                               ? 'error'
-                              : 'default'
+                              : value === 'Held'
+                                ? 'warning'
+                                : 'default'
                         }
                       >
                         {value}
@@ -462,7 +465,9 @@ export default function StudentRecordTransitions() {
                         <Stack direction="row" spacing={0.5}>
                           <Button
                             onClick={() =>
-                              pendingExit ? setExitReview(row as StudentTransition) : openHistory()
+                              pendingExit && !row.readinessIssues?.length
+                                ? setExitReview(row as StudentTransition)
+                                : openHistory()
                             }
                           >
                             Review
@@ -535,14 +540,17 @@ export default function StudentRecordTransitions() {
                     Open admission application
                   </Button>
                 )}
-                {selected.lastError && (
+                  {(selected.lastError || Boolean(selected.readinessIssues?.length)) && (
                   <StudentFeedback
                     notificationKey="STU-0913"
                     presentation="persistent"
                     severity="warning"
                   >
-                    This transition needs attention before application. Review its required checks
-                    and dependent records.
+                    {selected.readinessIssues?.length
+                      ? selected.readinessIssues.map((issue) => issue.message).join(' ')
+                      : selected.status === 'Held'
+                      ? 'This transition is held until the other requests in its batch are ready.'
+                      : 'This transition needs attention before application. Review its required checks and dependent records.'}
                   </StudentFeedback>
                 )}
                 {selected.history.map((event, index) => (
@@ -629,15 +637,17 @@ export default function StudentRecordTransitions() {
             <>
               {selected?.canApprove &&
                 canApprove &&
-                !(
+                (Boolean(selected.readinessIssues?.length) || !(
                   selected.status === 'Submitted' &&
                   ['Withdraw', 'Transfer', 'Graduate'].includes(selected.outcome)
-                ) && (
+                )) && (
                   <>
                     <Button onClick={() => setCommand('reject')} color="error">
                       Reject
                     </Button>
-                    <Button onClick={() => setCommand('approve')}>Approve stage</Button>
+                    {!selected.readinessIssues?.length && (
+                      <Button onClick={() => setCommand('approve')}>Approve stage</Button>
+                    )}
                   </>
                 )}
               {selected?.canCancel && canCancel && (

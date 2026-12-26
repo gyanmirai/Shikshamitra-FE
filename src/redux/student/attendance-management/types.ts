@@ -46,6 +46,7 @@ export type AttendanceCorrection = {
   date: string;
   reason: string;
   status: 'Pending' | 'Approved' | 'Rejected' | 'Applied';
+  canReview?: boolean;
   beforeStatus: number;
   requestedStatus: number;
   revision: string;

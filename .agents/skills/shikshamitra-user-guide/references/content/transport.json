@@ -388,8 +388,9 @@
           "access": "The available tabs and actions depend on your permissions for the selected academic year.",
           "steps": [
             "Open Vehicle Setup and choose Vehicle Types, Vehicle Documents, or Servicing Types as available.",
-            "On Vehicle Types or Servicing Types, open the relevant entry or use the add control for that catalogue if you can edit it.",
-            "Review the saved setting before using it in a vehicle or maintenance record."
+            "On Vehicle Types or Servicing Types, open the relevant entry or use the add control for that catalogue if you can edit it. Enter the type name and optional description. Set actual seating capacity on the vehicle itself.",
+            "Review the saved setting before using it in a vehicle or maintenance record.",
+            "To delete a setting, choose Delete on its row and review the dependency result. Delete is available only when the dependency review permits it. Keep a setting that is in use."
           ],
           "result": "The selected tab shows its own settings and the actions available for your access.",
           "sources": [
@@ -447,9 +448,10 @@
           "location": "Transport › Settings › Zone/Area",
           "access": "You need permission to create or update the zone or area.",
           "steps": [
-            "Choose Add Zone/Area, or edit the relevant row.",
+            "Choose Zone/Area with the plus icon, or edit the relevant row.",
             "Enter Zone/Area name and add a Description if it helps staff identify the area.",
-            "Choose Submit for a new record or Update for an existing one. Return to the list and verify the saved name."
+            "Choose Submit for a new record or Update for an existing one. Return to the list and verify the saved name.",
+            "To delete a zone or area, choose Delete on its row and review whether stops use the setting before confirming."
           ],
           "result": "The zone or area appears in the configuration list with the saved details.",
           "sources": [

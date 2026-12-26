@@ -25,7 +25,6 @@ import {
 import {
   settingName,
   settingCopy,
-  formatSeatRange,
   isSettingConflict,
   settingStatusBody,
   settingErrorMessage,
@@ -66,7 +65,7 @@ type Props = VehicleSettingsCatalogProps & {
   };
   onAdd: (body: VehicleSettingBody) => Promise<unknown>;
   onUpdate: (id: string, body: VehicleSettingBody) => Promise<unknown>;
-  onDelete: (id: string) => Promise<unknown>;
+  onDelete: (id: string, concurrencyStamp: string) => Promise<unknown>;
 };
 
 export default function VehicleSettingsScreen({
@@ -137,16 +136,6 @@ export default function VehicleSettingsScreen({
         minWidth: 145,
         cellSx: cellTextSx,
       },
-      ...(kind === 'vehicle'
-        ? [
-            {
-              id: 'approxSittingRange',
-              label: 'Approximate seat range',
-              minWidth: 150,
-              render: formatSeatRange,
-            },
-          ]
-        : []),
       ...(kind === 'servicing'
         ? [
             {
@@ -419,14 +408,19 @@ export default function VehicleSettingsScreen({
           onReload={reloadRow}
         />
       )}
-      {canDelete && deleteRow && (
+      {canDelete && yearId && deleteRow && (
         <SettingDeleteDialog
           label={copy.title}
-          name={settingName(deleteRow)}
-          onDelete={async () => {
-            await onDelete(deleteRow.id);
+          target={{
+            id: deleteRow.id,
+            kind: kind === 'vehicle' ? 'vehicle-type' : 'servicing-type',
+            academicYearId: yearId,
+          }}
+          onDelete={async (concurrencyStamp) => {
+            await onDelete(deleteRow.id, concurrencyStamp);
             pendingFocus.current = { id: deleteRow.id, action: 'edit' };
           }}
+          onListRefresh={query.refetch}
           onClose={() => setDeleteRow(null)}
         />
       )}

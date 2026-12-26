@@ -1,6 +1,7 @@
-import React from 'react';
-import StudentRecordSettingScreen from 'src/screens/student/setting';
+import { redirect } from 'next/navigation';
 
-const StudentRecordSetting = () => <StudentRecordSettingScreen />;
+import { studentPaths } from 'src/constants/student-menu';
 
-export default StudentRecordSetting;
+export default function StudentRecordSetting() {
+  redirect(studentPaths.records.settingsWorkspace);
+}
