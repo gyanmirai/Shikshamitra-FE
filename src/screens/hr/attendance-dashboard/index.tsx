@@ -13,8 +13,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useHRAccessKey } from 'src/hooks/use-hr-access-key';
 import { hasGrantedPermission } from 'src/utils/permissions';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { Box, Alert, Stack, Button, Typography, LinearProgress } from '@mui/material';
 import { useGetHRAttendanceDashboardQuery } from 'src/redux/hr/hrOperationalDashboardApi';
-import { Box, Alert, Stack, Button, Skeleton, Typography, LinearProgress } from '@mui/material';
 import {
   indiaToday,
   formatUpdatedAt,
@@ -24,7 +24,10 @@ import {
   isDashboardAccessError,
 } from 'src/screens/hr/hr-dashboard/operational-dashboard-state';
 
-import { AttendanceDashboardContent } from './components/attendance-dashboard-content';
+import {
+  AttendanceDashboardContent,
+  AttendanceDashboardSkeleton,
+} from './components/attendance-dashboard-content';
 
 function AttendanceDashboardScreen() {
   const accessKey = useHRAccessKey();
@@ -53,7 +56,7 @@ function AttendanceDashboardScreen() {
     }
   );
   const denied = !canView || isDashboardAccessError(query.error);
-  const data = denied || query.isError ? undefined : query.currentData;
+  const data = denied ? undefined : query.currentData;
   const activeDate = data?.summary.date ?? date;
   const withinCurrentYear =
     Boolean(currentYear?.startDate && currentYear.endDate) &&
@@ -83,7 +86,6 @@ function AttendanceDashboardScreen() {
                 onClick={() => query.refetch()}
                 disabled={query.isFetching}
                 startIcon={<Iconify icon="mdi:refresh" aria-hidden />}
-                sx={{ minHeight: { xs: 44, md: 30 } }}
               >
                 Refresh
               </Button>
@@ -97,7 +99,6 @@ function AttendanceDashboardScreen() {
                     size="small"
                     variant="contained"
                     startIcon={<Iconify icon="mdi:calendar-check-outline" aria-hidden />}
-                    sx={{ minHeight: { xs: 44, md: 30 } }}
                   >
                     Mark attendance
                   </Button>
@@ -142,7 +143,7 @@ function AttendanceDashboardScreen() {
             </Box>
             <DatePicker
               label="Attendance date"
-            format="DD-MM-YYYY"
+              format="DD-MM-YYYY"
               value={dayjs(activeDate)}
               maxDate={dayjs(data?.asOfDate ?? today)}
               onError={(error) => setDateError(Boolean(error))}
@@ -179,27 +180,13 @@ function AttendanceDashboardScreen() {
             )}
           </Box>
           {query.isError && (
-            <Alert severity="error">
-              Attendance data could not be loaded. Select Refresh to retry.
+            <Alert severity={data ? 'warning' : 'error'}>
+              {data
+                ? 'Attendance could not be updated. The figures below may be out of date.'
+                : 'Attendance data could not be loaded. Select Refresh to retry.'}
             </Alert>
           )}
-          {loading && (
-            <Box aria-busy="true">
-              <Box
-                sx={{
-                  display: 'grid',
-                  gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' },
-                  gap: 2,
-                  mb: 2,
-                }}
-              >
-                {['present', 'unmarked', 'leave', 'absent'].map((metric) => (
-                  <Skeleton key={metric} variant="rounded" height={118} />
-                ))}
-              </Box>
-              <Skeleton variant="rounded" height={310} />
-            </Box>
-          )}
+          {loading && <AttendanceDashboardSkeleton />}
           {data && (
             <AttendanceDashboardContent
               data={data}

@@ -107,8 +107,7 @@ Use this table before searching `src/redux`:
 
 | Client                             | Endpoint families                                                                             | Backend owner                   |
 | ---------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------- |
-| `hrOperationalDashboardApi.ts`     | Live HR overview, separate server-paged staff reads, and the scoped attendance dashboard                | HR operational dashboard        |
-| `hrDashboardApi.ts`                | Stored payroll preview and refresh                                                                   | HR dashboard previews           |
+| `hrOperationalDashboardApi.ts`     | HR overview, attendance dashboard, payroll overview, team leave overview and server-paged staff reads | HR operational dashboard, payroll and leave |
 | `employeeApi.ts`                   | Employees, profile tabs, status, documents, reporting, search                                 | HR employees                    |
 | `employee-icard-template-api.ts`   | I-card templates, assets, and PDF download                                                    | HR employees and I-card         |
 | `employee-payroll-api.ts`          | Earning and deduction lists, options, changes, and impact previews                            | HR payroll settings             |
@@ -171,10 +170,11 @@ The table pages the loaded interval locally and enables export only when the ret
 ## Cache and invalidation rules
 
 Operational overview queries use existing HR dashboard, employee, attendance, leave-policy, onboarding-application, professional-review, and payroll tags.
-The dashboard consumes only the overview endpoint, while the separate staff endpoint remains available.
+Each dashboard screen consumes one endpoint, while the separate staff endpoint remains available.
 Appraisal list, detail, and evidence queries include a client-only access identity, refetch on entry, and discard unused data immediately.
 The client-only access key isolates identity and grants in RTK Query without sending that key to the API.
-Operational queries retain unused data for zero seconds and use `currentData` to avoid displaying a previous date or scope.
+Dashboard queries keep unused data for 300 seconds so a return visit paints at once, and refetch on every mount.
+The API client clears its cache on identity changes, and `currentData` prevents showing a previous date or scope.
 The retired combined summary and Main preview are not used by the main HR dashboard.
 
 Staff Salaries keeps staff and month in the URL and updates those client-side query inputs without a route request.
@@ -258,7 +258,7 @@ Salary totals, amount columns and review sheet actions require the server's `sal
 The same client reads scoped batch details and uses the server’s allowed actions.
 The existing lock client accepts a section review override reason when an authorized payroll issuer provides it.
 Pending review sheets reuse the HR table export client with an exact selection or submission version.
-The monthly workbench and Payroll Overview consume the same background-run contract instead of invoking synchronous readiness calculations. Payroll Checks treats zero-count placeholders without a calculated preview as unavailable.
+The monthly workbench consumes the background-run contract instead of invoking synchronous readiness calculations, and Payroll Overview reads `GET /api/payroll/run/overview`. Payroll Checks treats zero-count placeholders without a calculated preview as unavailable.
 
 Staff attendance history maps the employee-wise lifecycle and approved half-day statuses from the backend contract and displays stored punch values as wall-clock times. The Leave Center staff selector includes the employee code in its searchable option label.
 Only the requested employee page is fetched, and the backend summary remains unfiltered.

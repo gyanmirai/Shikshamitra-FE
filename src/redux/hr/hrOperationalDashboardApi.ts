@@ -41,6 +41,60 @@ export type DashboardStaff = {
     message: string;
   }[];
 };
+export type DashboardPerson = { employeeId: string; name: string; department?: string | null };
+export type AttendanceGroup = Omit<DashboardCounts, 'date' | 'needsReview'> & {
+  name?: string | null;
+};
+export type DashboardLeave = DashboardPerson & {
+  leaveId: string;
+  from: string;
+  to: string;
+  halfDay: boolean;
+};
+export type LeaveTeamOverview = {
+  asOfDate: string;
+  generatedAt: string;
+  staffCount: number;
+  pendingCount: number;
+  oldestPendingDays?: number | null;
+  pendingStartingSoon: number;
+  awayToday: number;
+  pending: DashboardLeave[];
+  /** Every approved leave in the window. The list itself stops at a few rows. */
+  upcomingCount: number;
+  upcoming: DashboardLeave[];
+  days: { date: string; away: number; halfDay: number }[];
+};
+export type PayrollRunState = 'NotStarted' | 'Calculating' | 'Current' | 'OutOfDate' | 'Failed';
+/** The six step counts are exclusive and add up to staffCount. */
+export type PayrollCycle = {
+  staffCount: number;
+  notCalculated: number;
+  toReview: number;
+  reviewed: number;
+  submitted: number;
+  issued: number;
+  paid: number;
+  blockedCount: number;
+  missingAttendanceCount: number;
+  missingSalaryStructureCount: number;
+  policyConfigurationIssueCount: number;
+  blockingIssues: { code: string; count: number }[];
+  runState: PayrollRunState;
+  lastCalculatedAt?: string | null;
+};
+export type PayrollOverview = {
+  month: string;
+  generatedAt: string;
+  capabilities: {
+    canViewCycle: boolean;
+    canViewWorkingAmounts: boolean;
+    canViewIssuedAmounts: boolean;
+  };
+  cycle?: PayrollCycle | null;
+  amounts?: { workingNetPay?: number | null; issuedNetPay: number; paidNetPay: number } | null;
+  trend?: { month: string; staffCount: number; netPay: number }[] | null;
+};
 export type AttendanceDashboard = {
   asOfDate: string;
   generatedAt: string;
@@ -51,6 +105,9 @@ export type AttendanceDashboard = {
   review?: (Pick<DashboardStaff, 'employeeId' | 'name' | 'status'> & {
     flags: DashboardStaff['reviewFlags'];
   })[];
+  groups?: AttendanceGroup[];
+  absent?: DashboardPerson[];
+  notMarked?: DashboardPerson[];
 };
 export type DashboardCapabilities = {
   canViewAttendance: boolean;
@@ -85,31 +142,31 @@ export type OperationalOverview = {
     nonTeaching: number;
     joinedThisMonth: number;
   } | null;
-  leave?: { pendingRequests: number } | null;
+  leave?: {
+    pendingRequests: number;
+    oldestPendingDays?: number | null;
+    pendingStartingSoon: number;
+    awayToday: number;
+    upcomingCount: number;
+    upcoming: DashboardLeave[];
+  } | null;
   onboarding?: { readyCount: number; inProgressCount: number } | null;
   appraisal?: { pendingCount: number; overdueCount: number; nextDeadline?: string | null } | null;
   summary?: DashboardCounts | null;
   trend?: DashboardCounts[] | null;
-  payroll?: {
-    month: string;
-    savedStaffCount: number;
-    reviewedCount: number;
-    lockedCount: number;
-    pendingCount: number;
-    lastUpdatedAt?: string | null;
-  } | null;
+  payroll?: (PayrollCycle & { month: string }) | null;
 };
 export type OverviewQuery = {
-  date: string;
   setupAcademicYearId?: string;
-  isTeaching?: boolean;
-  educationMediumStageId?: string;
-  department?: string;
-  shiftId?: string;
   // Cache identity only. Never sent to the server or trusted for authorization.
   accessKey: string;
 };
 export type StaffQuery = OverviewQuery & {
+  date: string;
+  isTeaching?: boolean;
+  educationMediumStageId?: string;
+  department?: string;
+  shiftId?: string;
   search?: string;
   status?: DailyStaffStatus | 'Review';
   sorting: string;
@@ -122,6 +179,9 @@ export type OperationalStaffPage = {
   totalCount: number;
   items: DashboardStaff[];
 };
+
+/** Shows the last result at once on return. Every mount still refetches, and accessKey isolates users. */
+const RETURN_VISIT_SECONDS = 300;
 
 export const operationalDashboardApi = api.injectEndpoints({
   endpoints: (builder) => ({
@@ -140,10 +200,14 @@ export const operationalDashboardApi = api.injectEndpoints({
         employeeType.attendance,
         employeeType.employeeLeavePolicy,
       ],
-      keepUnusedDataFor: 0,
+      keepUnusedDataFor: RETURN_VISIT_SECONDS,
     }),
     getHROperationalOverview: builder.query<OperationalOverview, OverviewQuery>({
-      query: ({ accessKey, ...params }) => ({ url: '/hr/dashboard/overview', params }),
+      query: ({ accessKey, ...params }) => ({
+        url: '/hr/dashboard/overview',
+        params,
+        cache: 'no-store',
+      }),
       providesTags: [
         employeeType.hrDashboard,
         employeeType.employee,
@@ -153,7 +217,34 @@ export const operationalDashboardApi = api.injectEndpoints({
         employeeType.employeeApplication,
         employeeType.professionalReview,
       ],
-      keepUnusedDataFor: 0,
+      keepUnusedDataFor: RETURN_VISIT_SECONDS,
+    }),
+    getHRPayrollOverview: builder.query<
+      PayrollOverview,
+      { month: string; academicYearId?: string; accessKey: string }
+    >({
+      query: ({ accessKey, ...params }) => ({
+        url: '/payroll/run/overview',
+        params,
+        cache: 'no-store',
+      }),
+      providesTags: [
+        employeeType.employee,
+        employeeType.runPayroll,
+        employeeType.salarySlip,
+        employeeType.hrDashboard,
+        employeeType.attendanceRule,
+      ],
+      keepUnusedDataFor: RETURN_VISIT_SECONDS,
+    }),
+    getHRLeaveTeamOverview: builder.query<LeaveTeamOverview, { accessKey: string }>({
+      query: () => ({ url: '/leave-management/team-overview', cache: 'no-store' }),
+      providesTags: [
+        employeeType.hrDashboard,
+        employeeType.employee,
+        employeeType.employeeLeavePolicy,
+      ],
+      keepUnusedDataFor: RETURN_VISIT_SECONDS,
     }),
     getHROperationalStaff: builder.query<OperationalStaffPage, StaffQuery>({
       query: ({ accessKey, ...params }) => ({ url: '/hr/dashboard/staff', params }),
@@ -164,6 +255,8 @@ export const operationalDashboardApi = api.injectEndpoints({
 });
 
 export const {
+  useGetHRPayrollOverviewQuery,
+  useGetHRLeaveTeamOverviewQuery,
   useGetHRAttendanceDashboardQuery,
   useGetHROperationalOverviewQuery,
   useGetHROperationalStaffQuery,
