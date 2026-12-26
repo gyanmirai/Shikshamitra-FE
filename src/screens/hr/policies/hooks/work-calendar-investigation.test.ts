@@ -1,11 +1,11 @@
 import { it, expect } from 'vitest';
 
+import { holidayRowKey } from '../hr-policy-workspace-utils';
 import { defaultCalendarForm } from '../hr-policy-workspace.constants';
 import { mergeNonOverlappingHolidayRows } from '../holiday-overlap-utils';
-import { holidayRowKey } from '../hr-policy-workspace-utils';
 import { buildCalendarPayload, getCalendarValidationError } from './work-calendar-draft';
 
-it('reproduces the linked holiday calendar being submitted as a snapshot during a rename', () => {
+it('keeps a calendar linked to the school holidays during a rename', () => {
   const draft = {
     ...defaultCalendarForm('2026-04-01'),
     name: 'Starter School Calendar renamed',
@@ -14,7 +14,7 @@ it('reproduces the linked holiday calendar being submitted as a snapshot during 
   };
 
   expect(buildCalendarPayload(draft, 'year-1')).toMatchObject({
-    holidaySyncMode: 'snapshot',
+    holidaySyncMode: 'linked_with_overrides',
     holidays: [],
   });
 });

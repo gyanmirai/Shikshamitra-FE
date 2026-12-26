@@ -61,6 +61,52 @@ it.each([
   }
 });
 
+it('names the worked days before unpaid leave removes their pay and approves only after confirming', async () => {
+  const bodies: unknown[] = [];
+  mswServer.use(
+    http.get('*/api/auth/session', () => HttpResponse.json(null)),
+    http.patch('*/api/leave-management/worked-leave/approve', async ({ request }) => {
+      bodies.push(await request.json());
+      return bodies.length === 1
+        ? HttpResponse.json(
+            {
+              errorCode: 'HR:Leave:WorkedDaysConfirmationRequired',
+              data: { workedDates: ['2026-10-05', '2026-10-06'] },
+            },
+            { status: 409 }
+          )
+        : HttpResponse.json({ id: 'worked-leave' });
+    })
+  );
+  const store = configureStore({
+    reducer: { [api.reducerPath]: api.reducer },
+    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(api.middleware),
+  });
+  const handleClose = vi.fn();
+  const screen = render(
+    <Provider store={store}>
+      <ApproveRejectForm
+        editData={{ id: 'worked-leave', type: EmployeeLeaveStatusType.Approved }}
+        handleClose={handleClose}
+      />
+    </Provider>
+  );
+  try {
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('05-10-2026, 06-10-2026');
+    expect(handleClose).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Approve anyway' }));
+    await waitFor(() => expect(handleClose).toHaveBeenCalledWith(null, true));
+    expect(bodies).toEqual([
+      { remarks: '' },
+      { remarks: '', confirmedWorkedDates: ['2026-10-05', '2026-10-06'] },
+    ]);
+  } finally {
+    screen.unmount();
+    store.dispatch(api.util.resetApiState());
+  }
+});
+
 vi.mock('src/components/customizabaleTable', () => ({
   default: (props: unknown) => {
     captureLeaveTable(props);

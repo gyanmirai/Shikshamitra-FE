@@ -6,6 +6,7 @@ import {
   Box,
   Chip,
   Alert,
+  Radio,
   Paper,
   Stack,
   Table,
@@ -18,12 +19,14 @@ import {
   TableCell,
   TableHead,
   TextField,
+  RadioGroup,
   IconButton,
   Typography,
   FormControl,
   InputAdornment,
   LinearProgress,
   TableContainer,
+  FormControlLabel,
 } from '@mui/material';
 
 import { getHolidayFromDate } from '../holiday-overlap-utils';
@@ -35,12 +38,12 @@ import {
   formatHolidayDateRange,
 } from '../hr-policy-workspace-utils';
 
+import type { CalendarHolidayRow } from '../hooks/work-calendar-draft';
 import type { HolidayReviewFilter } from '../types/hr-policy-workspace.types';
 import type { HRPolicyWorkspaceContext } from '../hooks/useHRPolicyWorkspace';
 
 export function CalendarHolidayReview({ ctx }: { ctx: HRPolicyWorkspaceContext }) {
   const {
-    calendarForm,
     academicYearId,
     centralHolidayPreviewRows,
     holidayReviewFilters,
@@ -52,9 +55,14 @@ export function CalendarHolidayReview({ ctx }: { ctx: HRPolicyWorkspaceContext }
     importCentralHolidays,
     openManualHolidayDialog,
     removeManualHoliday,
-    updateCalendarHoliday,
+    calendarHolidayRows,
+    centralHolidaysLoaded,
+    followsSchoolCalendar,
+    changeHolidaySource,
+    toggleCalendarHoliday,
+    activePolicyOperation,
   } = ctx;
-  const holidaySummary = getHolidaySummary(calendarForm.holidays);
+  const holidaySummary = getHolidaySummary(calendarHolidayRows.map((row) => row.holiday));
 
   const filtersActive = Boolean(
     holidayReviewFilters.search ||
@@ -63,15 +71,19 @@ export function CalendarHolidayReview({ ctx }: { ctx: HRPolicyWorkspaceContext }
   );
 
   const hasCentralPreview = centralHolidayPreviewRows.length > 0;
-  const hasFinalizedHolidays = calendarForm.holidays.length > 0;
-  const reviewHolidayRows = hasFinalizedHolidays
-    ? calendarForm.holidays
-    : centralHolidayPreviewRows;
+  const hasFinalizedHolidays = followsSchoolCalendar || calendarHolidayRows.length > 0;
+  const reviewHolidayRows: CalendarHolidayRow[] = hasFinalizedHolidays
+    ? [...calendarHolidayRows].sort((left, right) =>
+        toDateOnly(getHolidayFromDate(left.holiday)).localeCompare(
+          toDateOnly(getHolidayFromDate(right.holiday))
+        )
+      )
+    : centralHolidayPreviewRows.map((holiday) => ({ holiday, savedIndex: null }));
 
-  const holidayMonthOptions = getHolidayMonthOptions(reviewHolidayRows);
+  const holidayMonthOptions = getHolidayMonthOptions(reviewHolidayRows.map((row) => row.holiday));
 
   const search = holidayReviewFilters.search.trim().toLowerCase();
-  const filteredHolidays = reviewHolidayRows.flatMap((holiday, originalIndex) => {
+  const filteredHolidays = reviewHolidayRows.filter(({ holiday }) => {
     const matchesSearch = !search || holiday.holidayName.toLowerCase().includes(search);
     const matchesMonth =
       !holidayReviewFilters.month ||
@@ -81,15 +93,54 @@ export function CalendarHolidayReview({ ctx }: { ctx: HRPolicyWorkspaceContext }
       (holidayReviewFilters.source === 'included' && holiday.isIncluded) ||
       (holidayReviewFilters.source === 'removed' && !holiday.isIncluded) ||
       holiday.source === holidayReviewFilters.source;
-    return matchesSearch && matchesMonth && matchesSource ? [{ holiday, originalIndex }] : [];
+    return matchesSearch && matchesMonth && matchesSource;
   });
   return (
     <PolicySection
       title="Holiday Review"
-      help="Review central and manual holidays stored in this work calendar before saving it."
-      description="These holidays belong to this work calendar. Payroll and Attendance policies decide how each holiday is treated."
+      help="Review the school and manual holidays this work calendar uses before saving it."
+      description="Payroll and Attendance policies decide how each holiday is treated."
     >
       <Stack spacing={2}>
+        <RadioGroup
+          aria-label="Holiday source"
+          name="calendarHolidaySource"
+          value={followsSchoolCalendar ? 'school' : 'fixed'}
+          onChange={(_, value) => changeHolidaySource(value === 'school')}
+        >
+          {[
+            {
+              value: 'school',
+              label: 'Follow the school calendar',
+              description:
+                'Holidays added, moved or deleted in the school Calendar apply here automatically. You can still remove some or add your own.',
+              disabled: false,
+            },
+            {
+              value: 'fixed',
+              label: 'Use only the holidays listed here',
+              description: 'Later changes in the school Calendar do not reach this work calendar.',
+              // The current school holidays are copied, so they must be known first.
+              disabled: followsSchoolCalendar && !centralHolidaysLoaded,
+            },
+          ].map((option) => (
+            <FormControlLabel
+              key={option.value}
+              value={option.value}
+              disabled={option.disabled || Boolean(activePolicyOperation)}
+              sx={{ alignItems: 'flex-start' }}
+              control={<Radio size="small" inputProps={{ 'aria-label': option.label }} />}
+              label={
+                <Box sx={{ pt: 0.75, pb: 0.5 }}>
+                  <Typography variant="subtitle2">{option.label}</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {option.description}
+                  </Typography>
+                </Box>
+              }
+            />
+          ))}
+        </RadioGroup>
         <Stack
           direction={{ xs: 'column', md: 'row' }}
           spacing={1.5}
@@ -110,16 +161,18 @@ export function CalendarHolidayReview({ ctx }: { ctx: HRPolicyWorkspaceContext }
             />
             <HolidayMetricCard label="Manual" value={holidaySummary.manual} color="info.main" />
           </Stack>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<Iconify icon="mdi:calendar-import" />}
-            disabled={!academicYearId}
-            loading={loadHolidayImportPreviewState.isFetching}
-            onClick={importCentralHolidays}
-          >
-            {hasFinalizedHolidays ? 'Import from central Calendar' : 'Add all to calendar'}
-          </Button>
+          {followsSchoolCalendar ? null : (
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<Iconify icon="mdi:calendar-import" />}
+              disabled={!academicYearId}
+              loading={loadHolidayImportPreviewState.isFetching}
+              onClick={importCentralHolidays}
+            >
+              {hasFinalizedHolidays ? 'Import from central Calendar' : 'Add all to calendar'}
+            </Button>
+          )}
         </Stack>
         {holidayReviewError ? <Alert severity="error">{holidayReviewError}</Alert> : null}
         {holidayReviewInfo ? <HrNotice severity="info">{holidayReviewInfo}</HrNotice> : null}
@@ -262,9 +315,11 @@ export function CalendarHolidayReview({ ctx }: { ctx: HRPolicyWorkspaceContext }
             </TableHead>
             <TableBody>
               {filteredHolidays.length ? (
-                filteredHolidays.map(({ holiday, originalIndex }) => (
+                filteredHolidays.map((row) => {
+                  const { holiday, savedIndex } = row;
+                  return (
                     <TableRow
-                      key={`${holiday.calendarHolidayId || holiday.holidayName}-${getHolidayFromDate(holiday)}-${originalIndex}`}
+                      key={`${holiday.calendarHolidayId || holiday.holidayName}-${getHolidayFromDate(holiday)}-${savedIndex ?? 'school'}`}
                       hover
                       sx={{ opacity: holiday.isIncluded ? 1 : 0.55 }}
                     >
@@ -314,13 +369,13 @@ export function CalendarHolidayReview({ ctx }: { ctx: HRPolicyWorkspaceContext }
                           <Typography variant="caption" color="text.secondary">
                             Add all first
                           </Typography>
-                        ) : holiday.source === 'manual' ? (
+                        ) : holiday.source === 'manual' && savedIndex !== null ? (
                           <Stack direction="row" spacing={0.5} justifyContent="flex-end">
                             <Tooltip title="Edit manual holiday">
                               <IconButton
                                 aria-label={`Edit ${holiday.holidayName}`}
                                 size="small"
-                                onClick={() => openManualHolidayDialog(originalIndex)}
+                                onClick={() => openManualHolidayDialog(savedIndex)}
                               >
                                 <Iconify icon="mdi:pencil-outline" />
                               </IconButton>
@@ -330,7 +385,7 @@ export function CalendarHolidayReview({ ctx }: { ctx: HRPolicyWorkspaceContext }
                                 aria-label={`Delete ${holiday.holidayName}`}
                                 size="small"
                                 color="error"
-                                onClick={() => removeManualHoliday(originalIndex)}
+                                onClick={() => removeManualHoliday(savedIndex)}
                               >
                                 <Iconify icon="mdi:delete-outline" />
                               </IconButton>
@@ -350,11 +405,8 @@ export function CalendarHolidayReview({ ctx }: { ctx: HRPolicyWorkspaceContext }
                             <IconButton
                               size="small"
                               color={holiday.isIncluded ? 'error' : 'primary'}
-                              onClick={() =>
-                                updateCalendarHoliday(originalIndex, {
-                                  isIncluded: !holiday.isIncluded,
-                                })
-                              }
+                              aria-label={`${holiday.isIncluded ? 'Remove' : 'Restore'} ${holiday.holidayName}`}
+                              onClick={() => toggleCalendarHoliday(row)}
                             >
                               <Iconify
                                 icon={holiday.isIncluded ? 'mdi:trash-can-outline' : 'mdi:restore'}
@@ -364,7 +416,8 @@ export function CalendarHolidayReview({ ctx }: { ctx: HRPolicyWorkspaceContext }
                         )}
                       </TableCell>
                     </TableRow>
-                  ))
+                  );
+                })
               ) : (
                 <EmptyRows
                   colSpan={7}
@@ -383,9 +436,11 @@ export function CalendarHolidayReview({ ctx }: { ctx: HRPolicyWorkspaceContext }
             Save summary
           </Typography>
           <Typography variant="body2">
-            This calendar will store {holidaySummary.included} included holidays,{' '}
-            {holidaySummary.removed} removed central holidays, and {holidaySummary.manual} manual
-            holidays.
+            {followsSchoolCalendar
+              ? 'This calendar will follow the school Calendar. It now has'
+              : 'This calendar will store'}{' '}
+            {holidaySummary.included} included holidays, {holidaySummary.removed} removed central
+            holidays, and {holidaySummary.manual} manual holidays.
           </Typography>
         </Paper>
       </Stack>

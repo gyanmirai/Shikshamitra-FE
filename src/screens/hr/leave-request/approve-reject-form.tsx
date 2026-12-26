@@ -1,6 +1,7 @@
 'use client';
 
 import * as Yup from 'yup';
+import { useState } from 'react';
 import { useFormik } from 'formik';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
@@ -18,7 +19,12 @@ import {
 } from 'src/redux/hr/leaveApi';
 
 import { leaveRemarksSchema } from './leave-decision-validation';
-import { parseApiProblemDetail, buildHalfDayConfirmation } from './leave-request.utils';
+import { LeaveWorkedDaysAlert } from './leave-worked-days-alert';
+import {
+  parseApiProblemDetail,
+  getWorkedDatesToConfirm,
+  buildHalfDayConfirmation,
+} from './leave-request.utils';
 
 import type { LeaveSelection } from './leave-request-row';
 
@@ -32,7 +38,9 @@ export const ApproveRejectForm = ({
   const [approveLeaveRequest, { isLoading: isApproveLeaveRequestLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useApproveLeaveRequestMutation,
+    popupConfig: { handlesError: (error) => getWorkedDatesToConfirm(error).length > 0 },
   });
+  const [workedDates, setWorkedDates] = useState<string[]>([]);
   const [rejectLeaveRequest, { isLoading: isRejectLeaveRequestLoading }] = useQueryAndMutation({
     type: 'mutation',
     currentQueryAndMutation: useRejectLeaveRequestMutation,
@@ -82,6 +90,7 @@ export const ApproveRejectForm = ({
             body: {
               remarks: formikValues.rejectionReason.trim(),
               ...(requiresShiftConfirmation && preview ? buildHalfDayConfirmation(preview) : {}),
+              ...(workedDates.length ? { confirmedWorkedDates: workedDates } : {}),
             },
           }).unwrap();
         } else if (editData.type === EmployeeLeaveStatusType.Rejected) {
@@ -94,6 +103,7 @@ export const ApproveRejectForm = ({
         }
         handleClose(null, true);
       } catch (error) {
+        setWorkedDates(getWorkedDatesToConfirm(error));
         if (
           requiresShiftConfirmation &&
           parseApiProblemDetail(error).errorCode === 'HR:Leave:HalfDayPreviewStale'
@@ -131,6 +141,7 @@ export const ApproveRejectForm = ({
               {preview.expectedWorkStart} to {preview.expectedWorkEnd} ({preview.schoolTimeZoneId}).
             </Typography>
           ))}
+        <LeaveWorkedDaysAlert dates={workedDates} action="Approve anyway" />
         <TextField
           fullWidth
           multiline
@@ -169,7 +180,11 @@ export const ApproveRejectForm = ({
             />
           }
         >
-          {editData.type === EmployeeLeaveStatusType.Rejected ? 'Reject' : 'Approve'}
+          {editData.type === EmployeeLeaveStatusType.Rejected
+            ? 'Reject'
+            : workedDates.length
+              ? 'Approve anyway'
+              : 'Approve'}
         </LoadingButton>
       </DialogActions>
     </>
