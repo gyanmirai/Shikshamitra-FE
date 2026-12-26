@@ -1,8 +1,11 @@
+import type { RootState } from 'src/redux/store';
 import type {
   PayrollSectionRoute,
   PayrollSectionOptions,
 } from 'src/redux/runPayroll/payroll-approval-api';
 
+import { useMemo } from 'react';
+import { useSelector } from 'react-redux';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import CustomSelect from 'src/components/custom-select';
@@ -77,7 +80,20 @@ export function PayrollSectionReviewSettings({
   onChange: (routes: PayrollSectionRoute[]) => void;
   retry?: () => void;
 }) {
-  const stages = options?.stages ?? [];
+  const yearId = useSelector((state: RootState) => state.globalState.currentYear?.id);
+  const { stages, grouped } = useMemo(() => {
+    const choices = options?.stages ?? [];
+    // Routes are school-wide. Reorder the menu only, keeping every saved ID selectable.
+    const selected = choices.filter((stage) => yearId && stage.academicYearId === yearId);
+    const other = choices.filter((stage) => !yearId || stage.academicYearId !== yearId);
+    return {
+      stages: [
+        ...selected.map((stage) => ({ ...stage, yearGroup: 'Selected academic year' })),
+        ...other.map((stage) => ({ ...stage, yearGroup: 'Other academic years' })),
+      ],
+      grouped: selected.length > 0 && other.length > 0,
+    };
+  }, [options?.stages, yearId]);
   const roles = options?.roles ?? [];
   const available = Boolean(stages.length && roles.length);
   const update = (index: number, changes: Partial<PayrollSectionRoute>) =>
@@ -183,6 +199,7 @@ export function PayrollSectionReviewSettings({
                     </Box>
                   )}
                   options={stages}
+                  groupKey={grouped ? 'yearGroup' : undefined}
                   labelKey="name"
                   valueKey="id"
                   disabledValues={routes.filter((_, i) => i !== index).map((item) => item.stageId)}

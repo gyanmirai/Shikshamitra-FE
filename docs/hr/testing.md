@@ -137,6 +137,8 @@ Confirm authenticated flows separately.
 Run the [payroll workflow](workflows.md#run-payroll-preview-feedback) with the synthetic fixture in `e2e/hr/payroll-overview.config.ts`.
 The combined batch scenario uses HR, a reviewer with no salary access and a principal at desktop, phone and tablet widths.
 The workflow layout regression checks wide, tablet and phone layouts, including the section and final approver controls.
+Use two routes inside a height-constrained workspace to check the entire Settings breadcrumb and the save action at 390 x 844 and 768 x 1024.
+Verify that an existing route for a different academic year stays selected and cannot be duplicated when the selected year is listed first.
 The monthly regressions cover stale batches, mixed resubmissions and opening the current decision after a return.
 Check that the reviewer requests only submissions, HR cannot lock directly and the principal can finalize after review.
 The approval panel component tests cover ambiguous section routing, targeted returns, waiting batches and salary redaction.
