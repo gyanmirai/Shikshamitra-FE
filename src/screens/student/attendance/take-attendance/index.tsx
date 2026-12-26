@@ -3,17 +3,24 @@
 import type { Dayjs } from 'dayjs';
 import type { RootState } from 'src/redux/store';
 import type { AcademicYear } from 'src/types/school';
+import type { IColumn } from 'src/components/customizabaleTable/types';
+import type {
+  AttendanceScope,
+  AttendanceStudent,
+  AttendancePolicySummary,
+} from 'src/redux/student/take-attendance/attendance-types';
 
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import { useState, useEffect } from 'react';
-import { DatePicker } from '@mui/x-date-pickers';
 import { GlobalIcons } from 'src/utils/icons';
+import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { formatStr } from 'src/utils/format-time';
 import { useSearchParams } from 'next/navigation';
 import { studentPaths } from 'src/constants/student-menu';
 import CustomTooltip from 'src/components/custom-tooltip';
+import { hasGrantedPermission } from 'src/utils/permissions';
 import { useGetYearByIdQuery } from 'src/redux/year/yearApi';
 import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { toDateOnly, formatDateOnly } from 'src/utils/date-only';
@@ -22,10 +29,12 @@ import { StudentFeedback } from 'src/components/student-feedback';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { Box, Card, Stack, Button, TextField, Typography } from '@mui/material';
+import AdaptiveThreeDotsActions from 'src/components/adaptive-three-dots-actions';
 import StudentDirectoryFilterFields from 'src/screens/student/records/student-directory-filter-fields';
 
 import { useDailyAttendance } from './use-daily-attendance';
 import AttendanceLoadingSkeleton from './attendance-loading-skeleton';
+import AttendanceCorrectionDialog from './attendance-correction-dialog';
 
 const links = [
   { name: 'Student', href: studentPaths.dashboard },
@@ -40,6 +49,65 @@ function DailyAttendanceWorkspace({
 }) {
   const v = useDailyAttendance(academicYearOverride);
   const { snapshot } = v;
+  const permissions = useSelector((state: RootState) => state.auth.permissions);
+  const [correction, setCorrection] = useState<{
+    student: AttendanceStudent;
+    policy: AttendancePolicySummary;
+    scope: AttendanceScope;
+    revision: string;
+  } | null>(null);
+  const canRequestCorrection = Boolean(
+    v.classRegister &&
+    v.year?.id &&
+    snapshot?.revision &&
+    snapshot.attendanceDayId &&
+    !v.busy &&
+    !v.stale &&
+    !v.blockingError &&
+    !v.rosterQuery.isFetching &&
+    hasGrantedPermission(permissions, 'Students.Attendance.LeaveAndAbsent.Add')
+  );
+  const columns: IColumn[] = canRequestCorrection
+    ? [
+        ...v.columns,
+        {
+          id: 'actions',
+          label: 'Actions',
+          isFilter: false,
+          excludeFromExport: true,
+          minWidth: 72,
+          render: (_value, item) => {
+            const row = item as AttendanceStudent;
+            if (!row.isExpected || (!row.requiresCorrectionApproval && !row.needsCreditCorrection))
+              return null;
+            return (
+              <AdaptiveThreeDotsActions
+                actions={[
+                  {
+                    id: 'request-correction',
+                    label: 'Request correction',
+                    ariaLabel: 'Request correction',
+                    icon: 'mdi:pencil-outline',
+                    onClick: () =>
+                      setCorrection({
+                        student: row,
+                        policy: snapshot!.policy,
+                        revision: snapshot!.revision!,
+                        scope: {
+                          academicYearId: v.year!.id,
+                          standardId: v.selection.standard,
+                          divisionId: v.selection.division,
+                          date: v.selection.date,
+                        },
+                      }),
+                  },
+                ]}
+              />
+            );
+          },
+        },
+      ]
+    : v.columns;
   const showRegisterStatus =
     v.classRegister && snapshot && !v.busy && !v.blockingError && !v.contextQuery.isFetching;
   let registerNotice = '';
@@ -303,7 +371,7 @@ function DailyAttendanceWorkspace({
         <CustomizableTable
           tableId="student-daily-attendance-aligned"
           tableTitle="Daily attendance students"
-          columns={v.columns}
+          columns={columns}
           data={v.classRegister ? v.classTable.rows : v.tableRows}
           totalCount={
             v.classRegister
@@ -413,6 +481,9 @@ function DailyAttendanceWorkspace({
           }
         />
       </Box>
+      {correction && (
+        <AttendanceCorrectionDialog {...correction} onClose={() => setCorrection(null)} />
+      )}
       <ConfirmDialog
         open={v.decision !== null}
         icon="info"

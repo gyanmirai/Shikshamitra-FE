@@ -1,6 +1,7 @@
-import React from 'react';
-import StudentSiblingScreen from 'src/screens/student/student-sibling';
+import { redirect } from 'next/navigation';
 
-const StudentSibling = () => <StudentSiblingScreen />;
+import { studentPaths } from 'src/constants/student-menu';
 
-export default StudentSibling;
+export default function StudentSibling() {
+  redirect(studentPaths.records.studentList);
+}

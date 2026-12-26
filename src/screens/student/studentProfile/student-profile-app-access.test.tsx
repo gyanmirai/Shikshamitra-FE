@@ -1,8 +1,9 @@
-import { it, vi, expect } from 'vitest';
+import { afterEach, it, vi, expect } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
 import userEvent from '@testing-library/user-event';
 import { screen, within, waitFor, fireEvent } from '@testing-library/react';
+import { resetSessionRecovery } from 'src/redux/auth/session-recovery';
 import { studentRecordAppAccessApi } from 'src/redux/student/records/student-record-app-access-api';
 
 import {
@@ -19,6 +20,8 @@ vi.mock('next-auth/react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next-auth/react')>()),
   signOut: vi.fn().mockResolvedValue(undefined),
 }));
+
+afterEach(resetSessionRecovery);
 
 const accessPath = '*/api/students/records/:studentId/app-access';
 const viewPermission = 'Students.Records.AppAccess.View';

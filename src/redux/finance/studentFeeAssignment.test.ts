@@ -67,6 +67,7 @@ it('routes restart by student and refreshes assignment and collection data only 
   expect(save.invalidatesTags(undefined, { status: 409 }, { studentId, ...commit })).toEqual([]);
   expect(save.invalidatesTags({}, undefined, { studentId, ...commit })).toEqual([
     { type: financeModuleType.studentFeeAssignment, id: 'year:student:student' },
+    { type: financeModuleType.studentFeeAssignment, id: 'year:students' },
     financeModuleType.feeCollection,
     financeModuleType.feeDetails,
   ]);

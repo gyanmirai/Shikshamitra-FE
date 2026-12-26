@@ -143,7 +143,7 @@ The heading is Student List and its description uses the shared information tool
 | ----------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
 | Student List            | `population`, `board`, `medium`, `class`, `division`, `search`, `sort`, `page`, `pageSize` | Server query and table controls restore their list context               |
 | Student Profile         | `student=<id>`                                                                             | Protected identity read precedes Overview-first profile rendering        |
-| Primary profile views   | `view=overview`, `details`, `documents`, `attendance`, `academic`, `finance`, `history`   | Real tab links retain the Student and list context                       |
+| Primary profile views   | `view=overview`, `details`, `documents`, `attendance`, `academic`, `finance`, `transportation`, `history` | Real tab links retain the Student and list context                       |
 | Legacy admission view   | `view=admission`                                                                           | Resolves to Details; there is no separate Admission & Onboarding tab     |
 | Legacy detail bookmarks | `view=details&section=<section>`, `tab=general` and existing structured-section values     | Resolve to the retained Registration form in Details                     |
 | School exit             | Contextual drawer on `/student/profile`; pending exit review from `/student/records/transitions` | Uses exact Transitions View/Add and server stage capabilities             |
@@ -151,6 +151,7 @@ The heading is Student List and its description uses the shared information tool
 Student-name and View actions are native profile links, so modifier-click and opening another tab work.
 Back to Student List clears profile tabs, editing state, and request links while keeping the list filters.
 Other existing service views remain accessible through the profile's Related menu.
+The permission-gated Transport tab accepts `view=transportation` and the `view=transport` alias. It uses the selected student and the global academic year.
 Division changes are available from **Onboarding → Student Setup → Division** for eligible students. Record requests and decisions can be opened from the student's **History** tab. **Details Pending** opens the student's **Details** with `pendingDetails=1` and retains the list filters.
 The former `/student/records/changes` page returns 404. Student Profile actions use the existing Records requests and permissions.
 The list's authorized historical-entry action and Finance-owned fee-structure assignment remain available with their existing guards.
@@ -205,6 +206,8 @@ Do not describe an Admissions page as visible navigation unless its route and pe
 The Applicant 360 and application detail pages are deep-linked detail surfaces and should be reached from the corresponding Applicant or Application list.
 
 The legacy `/student/admissions/settings/intake-assignment` route redirects to Public Inquiry Links. Intake setup editors, assignment controls and Onboarding Case owner are no longer mounted by active routes.
+
+The legacy `/student/student-sibling` and `/student/setting` routes redirect to Student List and Records Settings respectively. Their existing destination permission guards apply.
 
 ## Public parent Registration
 

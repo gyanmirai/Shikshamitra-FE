@@ -2069,7 +2069,7 @@
           "access": "You need permission to view the selected report type in your academic scope.",
           "steps": [
             "Open Generate report or Preview report, whichever appears for your access.",
-            "Choose Admission Activity Overview, Inquiry Register and Follow-ups, Application Register and Pending Actions, Document Verification, or Admission Decisions and Finalization.",
+            "Choose Admissions Overview, Inquiries & Follow-ups, Applications & Pending Actions, Documents & Verification, or Decisions & Finalization.",
             "Set the Report Scope and Report Filters, then choose Preview.",
             "Review the scope and dates. Use search or sorting in the preview where available."
           ],
@@ -2095,7 +2095,7 @@
                 "label": "Admission period, Board, Medium, Class",
                 "purpose": "Narrows the permitted school scope.",
                 "requirement": "Optional within your access",
-                "details": "The All permitted options keep the scope as broad as your access allows. A changed parent choice clears dependent filters."
+                "details": "Leave a scope dropdown on All for the widest permitted selection. Search a scope dropdown and tick each value to include."
               },
               {
                 "label": "Admission type and Offering",
@@ -2113,13 +2113,13 @@
                 "label": "Filter dates by",
                 "purpose": "Sets whether date filters use one event or another.",
                 "requirement": "Available for application and decision reports",
-                "details": "Application dates default to Application started and can use Application submitted. Decision dates default to Decision date and can use Finalized date."
+                "details": "For applications, All includes cases started or submitted in the date range. For Decisions & Finalization, All includes cases with a decision or finalization in the date range."
               },
               {
                 "label": "Report-specific filters",
                 "purpose": "Finds the queue or event you need.",
                 "requirement": "Conditional",
-                "details": "For example, choose Follow-up and Overdue for inquiries, Pending with and Parent for applications, or Requirement and Required for documents."
+                "details": "In Admissions Overview, Group By defaults to Week and can be set to Day or Month. Current Pending Work shows the queues for the selected scope, while activity uses the selected dates. For inquiries, tick Overdue under Follow-up Status. For applications, tick Stage, Status, and Pending With options. In Decisions & Finalization, pick a queue in the preview before exporting it. In Documents & Verification, choose the permitted Section and tick Document Type, Verification Status, or Requirement options. Use the pending document totals and Next Step to identify follow-up work."
               }
             ]
           },
@@ -2127,9 +2127,10 @@
             "title": "Find overdue inquiry follow-ups",
             "scenario": "A demo admissions office needs its current Class 2 follow-up queue.",
             "steps": [
-              "Choose Inquiry Register and Follow-ups.",
-              "Select the permitted Class 2 scope and choose Overdue under Follow-up.",
-              "Choose Preview and review the matching rows. Use Queue Excel export if a file is needed and available."
+              "Choose Inquiries & Follow-ups.",
+              "In Class, search for Class 2 and tick its checkbox. Choose All to clear a dropdown filter.",
+              "Tick Overdue under Follow-up Status. Choose Preview and review Student, Last Handled By, and Latest Follow-up By.",
+              "Choose PDF or Excel and select Queue export if you need a copy and have access."
             ],
             "result": "The preview shows matching overdue follow-ups within the selected scope."
           }
@@ -5233,6 +5234,39 @@
             "src/screens/student/studentProfile/student-profile-overview.tsx",
             "src/screens/student/onboarding/student-setup/"
           ]
+        },
+        {
+          "id": "review-student-transport",
+          "title": "Review and manage a student's transport service",
+          "location": "Student › Student Records › Student List › Student Profile › Transport",
+          "access": "Full unmasked Student Records access and Transport Requests View are required. Request and assignment actions require Transport Requests Add. Attendance and Finance details require their own permissions.",
+          "steps": [
+            "Select the academic year, open the student from Student List and select Transport.",
+            "Check Transport Service and any saved request. If no service or pending request exists, use New transport request when available.",
+            "For Pending or On hold, use Review request when available to continue the existing request approval workflow.",
+            "For an active service, review the pickup and drop journey details. Use Transfer route or the more-actions menu for eligible stop and service changes.",
+            "To end an eligible active service, open Discontinue transport in the more-actions menu (requires Transport write and Finance optional-service-stop access). Enter the last day of service and reason, select Preview discontinuation, review the seat release date and Finance impact, then confirm when available. Paid receipts and any retained installments remain for Finance review.",
+            "Open Assignments, Attendance or Requests under Transport History to review the available records for the selected student. Open View fee details when available to review the Finance tab."
+          ],
+          "result": "The profile shows the student's authorized saved transport details for the selected academic year. The existing Transport workflow governs changes and approvals.",
+          "statusGuide": {
+            "title": "Transport service and request status",
+            "entries": [
+              { "label": "Not assigned", "meaning": "No transport assignment is currently in effect.", "next": "Create a request if eligible, or review an existing pending request." },
+              { "label": "Pending", "meaning": "A transport request is waiting for review.", "next": "Open Review request if authorized." },
+              { "label": "On hold", "meaning": "An existing request has been put on hold.", "next": "Open the request and review the outstanding requirements." },
+              { "label": "Scheduled", "meaning": "A transport assignment starts on a future effective date.", "next": "Review the effective date and upcoming service." },
+              { "label": "Active", "meaning": "A transport assignment is currently in effect.", "next": "Review journey details or use an eligible change action when needed." },
+              { "label": "End scheduled", "meaning": "Discontinuation is recorded and the transport service remains active through the last service date.", "next": "Review the last service date. Finance handles any retained installments requiring review." }
+            ]
+          },
+          "sources": [
+            "src/screens/student/studentProfile/transport.tsx",
+            "src/screens/student/studentProfile/transport-profile/",
+            "src/screens/transport/ApplicationManagement/Components/student-transport-workflow.tsx",
+            "src/screens/transport/ApplicationManagement/Components/discontinue-student-transport-dialog.tsx",
+            "src/redux/transport/student-transport-profile-api.ts"
+          ]
         }
       ]
     },
@@ -5720,29 +5754,113 @@
       "area": "records",
       "actions": [
         {
+          "id": "generate-student-list-report",
+          "title": "Preview or generate a Student Lists report",
+          "location": "Student › Student Records › Reports › Generate report › Student Lists",
+          "access": "You need Reports and Student List view access. New Student Admissions additionally requires Admission Applications and Student Onboarding view access. Generating files requires Reports generation access.",
+          "steps": [
+            "Choose Address Labels, Student Contact List, Student Information, Students by Division, Students by GR Number, Student Register, Student Register with Address, or New Student Admissions.",
+            "Select Board, Medium, Class and Division using searchable checkboxes. Leave each dropdown on All to include all permitted choices.",
+            "Choose the report-specific criteria. Student Information requires one student, and New Student Admissions requires the activation dates.",
+            "Select Preview to check the report columns and available totals. Choose PDF or Excel and select Queue export to generate the complete matching data."
+          ],
+          "result": "The preview and files contain the same ordered fields. The report is available from Generated Reports after generation.",
+          "help": "Address Labels defaults to printable addresses. Select Missing Address to review missing records. Restricted fields and identifiers follow the existing Records visibility rules.",
+          "sources": [
+            "src/screens/student/reports/student-report-catalog.tsx",
+            "src/screens/student/reports/components/ScopedStudentReportForm.tsx",
+            "src/screens/student/reports/components/StudentReportScopeFields.tsx",
+            "src/screens/student/reports/components/ScopedStudentReportPreview.tsx",
+            "src/screens/student/reports/utils/student-list-report-model.ts",
+            "src/redux/student/records/student-record-reports-api.ts"
+          ]
+        },
+        {
+          "id": "generate-student-demographic-distribution",
+          "title": "Review student demographic distributions",
+          "location": "Student › Student Records › Reports › Generate report › Demographics",
+          "access": "You need Reports and Student List view access. The relevant student profile or medical field must be visible. Generating files requires Reports generation access.",
+          "steps": [
+            "Choose Religion Distribution, Caste Category Distribution, Blood Group Distribution or Mother Tongue Distribution.",
+            "Select Board, Medium, Class and Division using searchable checkboxes, or leave the scope on All. Choose one or more demographic values, including Not Recorded when needed.",
+            "Select Show Class & Division Breakdown to see counts and percentages for individual placements. Leave it unchecked for the overall distribution.",
+            "Select Preview to check counts, percentages and missing values. Blood Group Distribution also shows Rh-positive and Rh-negative totals. Choose PDF or Excel and queue the report."
+          ],
+          "result": "The preview and generated files contain the same columns, filters, breakdown and full-scope totals. Existing demographic field visibility rules apply.",
+          "sources": [
+            "src/screens/student/reports/student-report-catalog.tsx",
+            "src/screens/student/reports/components/ScopedStudentReportForm.tsx",
+            "src/screens/student/reports/components/StudentReportScopeFields.tsx",
+            "src/screens/student/reports/components/ScopedStudentReportPreview.tsx",
+            "src/screens/student/reports/utils/student-list-report-model.ts",
+            "src/redux/student/records/student-record-reports-api.ts"
+          ]
+        },
+        {
+          "id": "generate-student-summary-report",
+          "title": "Review student summaries and data quality",
+          "location": "Student › Student Records › Reports › Generate report › Summaries",
+          "access": "You need Reports and Student List view access. Students by Admission Type additionally requires Admission Applications view access. Generating files requires Reports generation access.",
+          "steps": [
+            "Choose Class & Division Strength, Age Distribution, Student Age List, Gender by Class & Division, Gender Distribution, Students by Admission Type or Student Data Quality.",
+            "Narrow Board, Medium, Class or Division using searchable checkboxes, or leave each on All.",
+            "Choose report-specific criteria, including capacity status, age and DOB availability, gender, admission type or missing details as applicable. Age reports default to the current school calendar date.",
+            "Select Preview to review the rows and full-scope totals. Choose PDF or Excel and queue the report."
+          ],
+          "result": "The preview and exported files use the same columns and saved filters. Student Data Quality shows visible missing details and issue counts, and the class strength report shows division seat occupancy.",
+          "sources": [
+            "src/screens/student/reports/student-report-catalog.tsx",
+            "src/screens/student/reports/components/ScopedStudentReportForm.tsx",
+            "src/screens/student/reports/components/StudentReportScopeFields.tsx",
+            "src/screens/student/reports/components/ScopedStudentReportPreview.tsx",
+            "src/screens/student/reports/utils/student-list-report-model.ts",
+            "src/redux/student/records/student-record-reports-api.ts"
+          ]
+        },
+        {
+          "id": "generate-student-birthday-exit-report",
+          "title": "Preview Student Birthdays or Student Exits",
+          "location": "Student › Student Records › Reports › Generate report › Birthday & Dates",
+          "access": "You need Reports view and the relevant Birthdays or Student List and Transitions view access. Generating files requires Reports generation access. Birthday ages require readable student profiles.",
+          "steps": [
+            "Choose Student Birthdays or Student Exits. Select the academic scope using searchable Board, Medium, Class and Division checkboxes, or leave each on All.",
+            "For Student Birthdays, select the birthday date range using a shortcut or custom dates. Age is calculated in years, months and days on the captured school date.",
+            "For Student Exits, choose a date range and select one or more exit types, or leave them on All.",
+            "Select Preview to review the filtered rows and totals. Select PDF or Excel and queue the export."
+          ],
+          "result": "Preview and both file formats use the same columns and filters. The generated files are available in Generated Reports.",
+          "sources": [
+            "src/screens/student/reports/components/ScopedStudentReportForm.tsx",
+            "src/screens/student/reports/components/StudentReportScopeFields.tsx",
+            "src/screens/student/reports/utils/student-list-report-model.ts",
+            "src/screens/student/reports/hooks/use-scoped-student-report-form.ts"
+          ]
+        },
+        {
           "id": "generate-compliance-report",
-          "title": "Generate a compliance Excel report",
+          "title": "Preview or generate a compliance report",
           "location": "Student › Student Records › Reports › Generate report › Compliance",
-          "access": "You need permission to view Records reports, the Student List and identity compliance. Generating an Excel file also requires permission to generate Records reports.",
+          "access": "You need permission to view Records reports, the Student List and identity compliance. Generating a PDF or Excel file also requires permission to generate Records reports.",
           "steps": [
             "Select Generate report and open Compliance.",
-            "Choose Generic UDISE+ Student Export, Gujarat/GSEB Student Compliance Report, Aadhaar/APAAR Exception Report or RTE/Scholarship/Caste Certificate Tracking Report.",
-            "Check the academic year, use the available academic filters and review Report Columns. Select Preview at the bottom of the configuration.",
-            "Select Queue export after choosing Excel. In Generated Reports, wait for the job to complete and use Download Excel when available."
+            "Choose UDISE+ Student Status, GSEB Compliance, Aadhaar & APAAR Issues or Benefits & Certificates.",
+            "Check the academic year and select Board, Medium, Class and Division using searchable checkboxes or leave each on All. GSEB Compliance only includes applicable GSEB boards.",
+            "Select the report-specific verification, consent, sync, issue, identity availability or benefit filters. For UDISE+ Student Status, optionally narrow the last UDISE export date range.",
+            "Select Preview to review the matching students, status totals and visible masked details. Choose PDF or Excel and select Queue export. Download the file from Generated Reports when available."
           ],
-          "result": "Excel generation uses the complete selected scope across preview pages. The saved file is available from the report history when ready.",
+          "result": "Preview, PDF and Excel use the same columns, selected criteria and matching totals. Identifiers stay masked and all status values remain as recorded.",
           "sources": [
             "src/constants/student-menu.ts",
             "src/screens/student/reports/index.tsx",
             "src/screens/student/reports/student-compliance-report-catalog.tsx",
-            "src/screens/student/reports/components/ComplianceReportForm.tsx",
-            "src/screens/student/reports/components/ComplianceReportPreview.tsx",
+            "src/screens/student/reports/components/ScopedStudentReportForm.tsx",
+            "src/screens/student/reports/components/ScopedStudentReportPreview.tsx",
             "src/screens/student/reports/utils/compliance-report-model.ts",
-            "src/screens/student/reports/hooks/use-compliance-report-form.ts",
+            "src/screens/student/reports/hooks/use-scoped-student-report-form.ts",
             "src/screens/student/reports/student-report-catalog.tsx",
-            "src/screens/student/reports/components/ComplianceReportScopeFields.tsx"
+            "src/screens/student/reports/components/StudentReportScopeFields.tsx"
           ],
-          "help": "These are review reports based on recorded school data. Use the official process for statutory submissions. The other built-in categories may show generation as unavailable.",
+          "help": "These are internal review reports based on recorded school data. Use the official process for statutory submissions. Field restrictions also apply to filters and status totals.",
           "fieldGuide": {
             "title": "Compliance report scope fields",
             "entries": [
@@ -5756,7 +5874,7 @@
                 "label": "Board / Medium / Class / Division",
                 "purpose": "Limit the report to part of your accessible academic scope.",
                 "requirement": "Optional",
-                "details": "Use the All available options to include accessible choices. Changing a higher-level filter clears the lower-level selections."
+                "details": "Use searchable checkboxes and leave All selected to include accessible choices. Changing a higher-level filter removes lower-level selections that are outside that scope."
               }
             ]
           },
@@ -5764,8 +5882,8 @@
             "title": "Review identity exceptions for a class",
             "scenario": "The office needs a copy of recorded Aadhaar and APAAR exceptions for Class 8.",
             "steps": [
-              "Choose Aadhaar/APAAR Exception Report under Compliance and check Report academic year.",
-              "Select the Board, Medium and Class 8. Leave Division set to all available divisions.",
+              "Choose Aadhaar & APAAR Issues under Compliance and check Report academic year.",
+              "Select the Board, Medium and Class 8. Leave Division set to All and choose the relevant issue types.",
               "Choose Preview, then Queue export. Download it when Generated Reports shows the file name and download action."
             ],
             "result": "The Excel file contains the exception records you can access in the selected class."
@@ -5825,24 +5943,6 @@
               }
             ]
           }
-        },
-        {
-          "id": "generate-report-with-ai",
-          "title": "Generate a custom report with AI",
-          "location": "Student › Student Records › Reports › Generate with AI",
-          "access": "You need permission to view and generate Records reports. Select the academic year, Board and Medium in the header.",
-          "steps": [
-            "Select Generate with AI. Enter the information you need in What report would you like? and choose Create report plan.",
-            "If asked for clarification, select your answers and choose Continue planning.",
-            "Review the scope, fields and output format. Use Edit request to revise the prompt, or choose Approve & generate for the selected format.",
-            "Use Download for the completed report."
-          ],
-          "result": "The report is generated from the approved plan and can be downloaded when ready.",
-          "sources": [
-            "src/screens/student/reports/components/StudentRecordsAiReportButton.tsx",
-            "src/screens/academic/curriculum-management/reports/ShikshaMitraAiReportDrawer.tsx",
-            "src/screens/academic/curriculum-management/reports/AiReportDrawerActions.tsx"
-          ]
         },
         {
           "id": "generate-scoped-records-report",
@@ -6720,7 +6820,7 @@
           "steps": [
             "Select the Academic Year. Check the Date, then select one Board, Medium, Class and Division.",
             "To find a student, search by name, roll no. or GR no.",
-            "In the Attendance column, mark each eligible student Present, Absent or Half-day when available. Use Pending to clear a draft mark. Enter optional remarks under Details for an absent student.",
+            "In the Attendance column, mark each eligible student Present, Absent or Half-day when available. Use Pending to clear a draft mark. Enter optional remarks under Details for an absent student. Read the parent reason in Details when one has been submitted.",
             "To apply a mark to the register in bulk, use the matching icon under the class counts in the Attendance header. Check individual exceptions before saving.",
             "Select Save draft to keep your marks and finish the register later."
           ],
@@ -7297,14 +7397,14 @@
           "location": "Student › Attendance › Reports",
           "access": "You need Attendance Reports access and access to the selected academic scope.",
           "steps": [
-            "From Reports, select Generate report (or Preview report if you have view-only access). Select Attendance Registers and then Eligible Attendance Register.",
-            "Select the Academic Year, Board and Medium. Narrow the report by Class or Division if needed.",
-            "Set From and To to select the report period.",
+            "From Reports, select Generate report (or Preview report if you have view-only access). Select Attendance Registers and then Student Attendance Register.",
+            "Choose the academic year, then use the searchable Board, Medium, Class and Division checkboxes. Leave All selected to include every available option.",
+            "Set From and To to select the report period. Choose Gender, Attendance Status and Recording Status as needed.",
             "Select Preview to open the report with the chosen filters.",
-            "Compare Attendance with Completion and State. Use Expected days, Recorded days and Unmarked days to see what is still missing."
+            "Compare Attendance % with Recording Status and Attendance Status. Use Expected Days, Present Days, Absent Days, Recorded Days and Unmarked Days to see what is still missing."
           ],
           "result": "The report shows attendance credit and recording completeness for eligible students in the selected period.",
-          "help": "A Provisional percentage uses recorded attendance and excludes unmarked days. A dash in Attendance means there is no percentage to calculate.",
+          "help": "A Provisional percentage uses recorded attendance and excludes unmarked days. Not Available means there is no percentage to calculate.",
           "sources": [
             "src/constants/student-menu.ts",
             "docs/student/workflows.md",
@@ -7318,20 +7418,20 @@
               {
                 "label": "Complete",
                 "meaning": "There are expected school days and the report has the information it needs for the period.",
-                "next": "Use Attendance and Completion together when reviewing the school target."
+                "next": "Use Attendance % and Attendance Status when reviewing the school target."
               },
               {
                 "label": "Provisional",
                 "meaning": "Some expected marks or attendance inputs are missing or unconfirmed. The percentage uses recorded eligible credit.",
-                "next": "Review Unmarked days and the register. Ask your attendance administrator to check the school calendar or student record if marks are complete."
+                "next": "Review Unmarked Days and the register. Ask your attendance administrator to check the school calendar or student record if marks are complete."
               },
               {
-                "label": "Not expected",
+                "label": "Not Expected",
                 "meaning": "The student has no expected attendance days in the selected period.",
                 "next": "Check From, To and the academic filters if you expected attendance."
               },
               {
-                "label": "—",
+                "label": "Not Available",
                 "meaning": "No percentage could be calculated for this row, so the report shows no school target comparison.",
                 "next": "Check the expected and recorded days before interpreting the row."
               }
@@ -7342,27 +7442,27 @@
             "entries": [
               {
                 "label": "Board",
-                "purpose": "Chooses the board for a report opened from the menu.",
-                "requirement": "Required for the standard view",
+                "purpose": "Chooses one or more boards, or All.",
+                "requirement": "Optional",
                 "details": "Reports opened from the teacher dashboard may already have an assigned-class scope."
               },
               {
                 "label": "Medium",
-                "purpose": "Chooses the report’s teaching medium.",
-                "requirement": "Required for the standard view",
-                "details": "Choose a medium under the selected Board."
+                "purpose": "Chooses one or more teaching mediums, or All.",
+                "requirement": "Optional",
+                "details": "Choose mediums under the selected boards."
               },
               {
                 "label": "Class",
-                "purpose": "Narrows the report to one class.",
+                "purpose": "Narrows the report to selected classes.",
                 "requirement": "Optional",
-                "details": "Choose a class before selecting Division."
+                "details": "Select one or more classes or leave All selected."
               },
               {
                 "label": "Division",
-                "purpose": "Narrows the report to one division.",
+                "purpose": "Narrows the report to selected divisions.",
                 "requirement": "Optional",
-                "details": "Choose from the selected Class."
+                "details": "Choose from available divisions within the selected scope."
               },
               {
                 "label": "From",
@@ -7377,10 +7477,10 @@
                 "details": "Defaults to the current date when the link has no dates. May match From or fall after it."
               },
               {
-                "label": "Completion",
-                "purpose": "Shows recorded out of expected days.",
+                "label": "Recording Status",
+                "purpose": "Identifies complete, provisional or not expected attendance records.",
                 "requirement": "Read-only",
-                "details": "Use Completion with State to see how much of the period has been marked."
+                "details": "Use Recorded Days and Expected Days to see how much of the period has been marked."
               }
             ]
           },
@@ -7388,10 +7488,10 @@
             "title": "Read a provisional attendance percentage",
             "scenario": "A synthetic row shows 17 days Present, one day Absent and two expected days still unmarked.",
             "steps": [
-              "Compare Attendance with Completion and Unmarked days.",
+              "Compare Attendance % with Recorded Days and Unmarked Days.",
               "Use Daily Attendance to review the two dates where marks are missing."
             ],
-            "result": "Attendance is 17 out of 18 recorded days, or 94.44%. The row shows Completion 18/20 and State Provisional."
+            "result": "Attendance is 17 out of 18 recorded days, or 94.44%. The row shows 18 Recorded Days, 20 Expected Days and Recording Status Provisional."
           }
         },
         {
@@ -7401,11 +7501,11 @@
           "access": "You need permission to generate attendance reports for the selected academic scope and to download the generated report.",
           "steps": [
             "Select Generate report and choose an attendance report from Attendance Registers, Daily Summaries or Monthly Summaries.",
-            "Set the academic filters and the date or period required by that report. Choose PDF or Excel under Export Format.",
+            "Set searchable academic and report filters, and the date or period required by that report. Choose PDF or Excel under Export Format.",
             "Select Preview to review the records, then Queue export to request the file.",
             "Return to Generated Reports. When the report is Completed, select Open PDF or Download Excel."
           ],
-          "result": "The generated file contains the permitted records for the selected report and filters. It is available from report history.",
+          "result": "The generated file uses the same columns as the preview for the selected report and filters. It is available from report history.",
           "sources": [
             "src/constants/student-menu.ts",
             "src/screens/student/attendance/reports/",

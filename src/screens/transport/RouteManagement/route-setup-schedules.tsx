@@ -1,15 +1,15 @@
 import type { FormikProps } from 'formik';
 
 import { getIn } from 'formik';
-import { varAlpha } from 'src/theme/styles';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { useRef, useState, useEffect } from 'react';
 import CustomSelect from 'src/components/custom-select';
+import { useId, useRef, useState, useEffect } from 'react';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
 import NumericFormatCustom from 'src/components/custom-numeric-format';
+import WeekdayToggle, { weekdayNames } from 'src/components/weekday-toggle';
 import { focusFirstFormikError } from 'src/components/custom-stepper/formik-validation';
 import {
   Box,
@@ -20,7 +20,6 @@ import {
   FormLabel,
   Typography,
   FormControl,
-  ToggleButton,
   FormHelperText,
 } from '@mui/material';
 
@@ -28,12 +27,7 @@ import { withTripVehicle } from './route-planning-model';
 import { StopTimetableDialog } from './stop-timetable-dialog';
 import { formatScheduleTimes, formatOperatingDays } from './route-summary';
 import { setupTripKey, getSetupDirections, setupOperatingDays } from './route-setup-model';
-import {
-  TripTimeField,
-  operatingDays,
-  useTripDriverOptions,
-  useTripVehicleOptions,
-} from './route-timing-fields';
+import { TripTimeField, useTripDriverOptions, useTripVehicleOptions } from './route-timing-fields';
 
 import type { SetupDirection, RouteSetupValues } from './route-setup-model';
 import type { ScheduledTrip, TripVehicleOption } from './route-planning-model';
@@ -69,6 +63,7 @@ function ScheduleFields({
   const tripKey = setupTripKey(direction);
   const trip = form.values[tripKey];
   const daysError = fieldError(form, `${tripKey}.operatingDays`);
+  const daysErrorId = useId();
   const timetableError =
     getIn(form.touched, `${tripKey}.stops`) && getIn(form.errors, `${tripKey}.stops`);
   const count = trip.stops.filter((stop) => stop.selected).length;
@@ -209,50 +204,44 @@ function ScheduleFields({
           <TripTimeField form={form} name={`${tripKey}.endTime`} label="End time" required ampm />
         </Grid>
         <Grid size={12}>
-          <FormControl component="fieldset" required error={Boolean(daysError)}>
-            <FormLabel component="legend">Operating days</FormLabel>
-            <Stack direction="row" flexWrap="wrap" gap={1} sx={{ mt: 0.75 }}>
-              {setupOperatingDays.map((day) => {
-                const selected = trip.operatingDays.includes(day);
-                return (
-                  <ToggleButton
-                    key={day}
-                    value={day}
-                    selected={selected}
-                    aria-pressed={selected}
-                    onClick={() =>
-                      form.setFieldValue(
-                        `${tripKey}.operatingDays`,
-                        selected
-                          ? trip.operatingDays.filter((item) => item !== day)
-                          : [...trip.operatingDays, day]
-                      )
-                    }
-                    sx={(theme) => ({
-                      minHeight: 44,
-                      minWidth: 60,
-                      px: 1,
-                      gap: 0.5,
-                      textTransform: 'none',
-                      '&.Mui-selected, &.Mui-selected:hover': {
-                        borderColor: 'primary.main',
-                        bgcolor: 'primary.lighter',
-                        color: 'primary.darker',
-                        ...theme.applyStyles('dark', {
-                          bgcolor: varAlpha(theme.vars.palette.primary.mainChannel, 0.16),
-                          color: 'primary.light',
-                        }),
-                      },
-                    })}
-                  >
-                    {selected && <Iconify icon={GlobalIcons.approvedIcon} width={16} aria-hidden />}
-                    {operatingDays[day]}
-                  </ToggleButton>
-                );
-              })}
-            </Stack>
-            {daysError && <FormHelperText>{daysError}</FormHelperText>}
-          </FormControl>
+          <ShakingTextField error={Boolean(daysError)}>
+            <FormControl
+              component="fieldset"
+              name={`${tripKey}.operatingDays`}
+              tabIndex={-1}
+              required
+              error={Boolean(daysError)}
+              aria-describedby={daysError ? daysErrorId : undefined}
+              sx={{
+                minWidth: 0,
+                '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
+              }}
+            >
+              <FormLabel component="legend">Operating days</FormLabel>
+              <Stack direction="row" flexWrap="wrap" gap={1.25} sx={{ mt: 0.75 }}>
+                {setupOperatingDays.map((day) => {
+                  const selected = trip.operatingDays.includes(day);
+                  return (
+                    <WeekdayToggle
+                      key={day}
+                      dayName={weekdayNames[day]}
+                      selected={selected}
+                      error={Boolean(daysError)}
+                      onClick={() =>
+                        form.setFieldValue(
+                          `${tripKey}.operatingDays`,
+                          selected
+                            ? trip.operatingDays.filter((item) => item !== day)
+                            : [...trip.operatingDays, day]
+                        )
+                      }
+                    />
+                  );
+                })}
+              </Stack>
+              {daysError && <FormHelperText id={daysErrorId}>{daysError}</FormHelperText>}
+            </FormControl>
+          </ShakingTextField>
         </Grid>
       </Grid>
       <Divider />

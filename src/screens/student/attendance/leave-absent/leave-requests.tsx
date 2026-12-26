@@ -75,6 +75,7 @@ import {
 } from 'src/redux/student/student-leave/student-leave-api';
 
 import { LeaveRequestActions } from './leave-request-actions';
+import AttendanceCorrectionsDialog from './attendance-corrections-dialog';
 import { SavedLeaveAttachment } from './saved-leave-attachment';
 import { useAttendanceContext } from '../setting/attendance-context';
 import {
@@ -85,6 +86,10 @@ import {
 import type { IFormValues, LeaveDecisionContext } from './type';
 
 const overlappingLeaveCode = 'StudentAttendance:OverlappingApprovedLeave';
+const STUDENT_PICKER_PAGE_SIZE = 10;
+type LeaveStudent = Pick<IInquiryData, 'firstName' | 'middleName' | 'lastName'> & {
+  studentId: string;
+};
 const overlapMessage = (detail: string) =>
   detail && !isGenericApiProblemMessage(detail)
     ? detail
@@ -119,6 +124,7 @@ const LeaveAndAbsentScreen = ({
 }) => {
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const canWrite = hasGrantedPermission(permissions, 'Students.Attendance.LeaveAndAbsent.Add');
+  const [correctionsOpen, setCorrectionsOpen] = useState(false);
   // State to control the dialog visibility
   // Dialog control for add/edit form
   const dialog = useBoolean();
@@ -460,13 +466,22 @@ const LeaveAndAbsentScreen = ({
               />
             ))}
           </Tabs>
+          <Button
+            size="small"
+            variant="outlined"
+            sx={{ ml: 'auto' }}
+            disabled={!scope.academicYearId}
+            onClick={() => setCorrectionsOpen(true)}
+            startIcon={<Iconify icon="mdi:clipboard-check-outline" />}
+          >
+            Attendance corrections
+          </Button>
           {canWrite && (
             <Button
               size="small"
               variant="contained"
               disabled={requiresMediumSelection}
               startIcon={<Iconify icon="mdi:plus" />}
-              sx={{ ml: 'auto' }}
               onClick={() => {
                 setEditingLeave(null);
                 dialog.onTrue();
@@ -597,6 +612,16 @@ const LeaveAndAbsentScreen = ({
           isError ? <Box role="region" aria-label="Leave requests unavailable" /> : undefined
         }
       />{' '}
+      {correctionsOpen && scope.academicYearId && (
+        <AttendanceCorrectionsDialog
+          scope={{
+            academicYearId: scope.academicYearId,
+            standardId: scope.standardId,
+            divisionId: scope.divisionId,
+          }}
+          onClose={() => setCorrectionsOpen(false)}
+        />
+      )}
       <CustomDialog
         maxWidth="md"
         open={dialog.value}
@@ -699,7 +724,7 @@ const LeaveRequestForm = ({
   // State to store the selected division
   const [division, setDivision] = useState<string>('');
   // State to store the selected student
-  const [student, setStudent] = useState<IInquiryData | null>(null);
+  const [student, setStudent] = useState<LeaveStudent | null>(null);
   const [overlapError, setOverlapError] = useState('');
   // Selector to get the current board from Redux store
   const medium = selectedMedium;
@@ -972,10 +997,10 @@ const LeaveRequestForm = ({
                   <CustomTooltip
                     placement="top"
                     title={
-                      student ? formatStudentName(student.firstName, student.lastName) : undefined
+                      student ? formatStudentName(student.firstName, student.middleName, student.lastName) : undefined
                     }
                   >
-                    <PaginatedSearchSelect
+                    <PaginatedSearchSelect<LeaveStudent>
                       key={`${organization}-${classes}-${division}`}
                       label="Student"
                       isLoading={isStudentsLoading}
@@ -983,49 +1008,30 @@ const LeaveRequestForm = ({
                       disabled={!division}
                       fetchOptions={async (query: string, page: number) => {
                         if (!division) return { data: [], hasMore: false };
-                        try {
-                          const res = await getStudents(division).unwrap();
+                        const skipCount = (page - 1) * STUDENT_PICKER_PAGE_SIZE;
+                        const res = await getStudents({
+                          divisionId: division,
+                          skipCount,
+                          maxResultCount: STUDENT_PICKER_PAGE_SIZE,
+                          searchTerm: query.trim(),
+                        }).unwrap();
+                        const items: LeaveStudent[] = res?.items ?? [];
 
-                          let filteredItems = res?.items || [];
-                          if (query) {
-                            const lowerQuery = query.toLowerCase();
-                            filteredItems = filteredItems.filter((item: any) =>
-                              formatStudentName(item.firstName, item.lastName, item.middleName)
-                                .toLowerCase()
-                                .includes(lowerQuery)
-                            );
-                          }
-
-                          return {
-                            data: filteredItems?.map((item: any) => ({
-                              label: formatStudentName(item.firstName, item.lastName),
-                              id: item.studentId,
-                              originalData: item,
-                            })),
-                            hasMore: false,
-                          };
-                        } catch {
-                          return { data: [], hasMore: false };
-                        }
+                        return {
+                          data: items,
+                          hasMore: items.length > 0 && skipCount + items.length < res.totalCount,
+                        };
                       }}
-                      value={
-                        student
-                          ? {
-                              label: formatStudentName(student.firstName, student.lastName),
-                              id: student.studentId as string,
-                            }
-                          : null
-                      }
-                      isOptionEqualToValue={(option, value) => option.id === value?.id}
-                      getOptionLabel={(option: any) => option?.label || ''}
-                      renderOption={(prop, option: any) => (
-                        <li {...prop} key={option.id}>
-                          {option.label}
-                        </li>
-                      )}
+                      value={student}
+                      isOptionEqualToValue={(option, value) => option.studentId === value.studentId}
+                      getOptionKey={(option) => option.studentId}
+                      getOptionLabel={(option) => formatStudentName(option.firstName, option.middleName, option.lastName)}
+                      filterOptions={(options) => options}
                       minChars={0}
-                      onChange={(_, value: any) => {
-                        setStudent(value?.originalData || null);
+                      clearSearchOnOpen
+                      searchOnValueReset={false}
+                      onChange={(_, value) => {
+                        setStudent(value);
                         setOverlapError('');
                       }}
                       fullWidth

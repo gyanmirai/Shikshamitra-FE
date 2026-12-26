@@ -137,6 +137,10 @@ Confirm authenticated flows separately.
 Run the [payroll workflow](workflows.md#run-payroll-preview-feedback) with the synthetic fixture in `e2e/hr/payroll-overview.config.ts`.
 The combined batch scenario uses HR, a reviewer with no salary access and a principal at desktop, phone and tablet widths.
 The workflow layout regression checks wide, tablet and phone layouts, including the section and final approver controls.
+Run the direct approval entry cases in `e2e/hr/hr-navigation-performance.guest.spec.ts` against a local production build with the `chromium-guest` project.
+Check that the settings request precedes secondary workspace reads and that the header recovers from failure, denial and stalled settings.
+Measure direct visits separately from in-app navigation and record both the page heading and the Approval Process controls.
+Use staging request timings to separate server latency from browser queuing.
 Use two routes inside a height-constrained workspace to check the entire Settings breadcrumb and the save action at 390 x 844 and 768 x 1024.
 Verify that an existing route for a different academic year stays selected and cannot be duplicated when the selected year is listed first.
 The monthly regressions cover stale batches, mixed resubmissions and opening the current decision after a return.

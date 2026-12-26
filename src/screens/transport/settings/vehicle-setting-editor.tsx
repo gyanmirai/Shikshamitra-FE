@@ -7,13 +7,11 @@ import { shikshaMitraToast } from 'src/components/toast';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { FormSectionCard } from 'src/components/form-section-card';
 import { useFormikErrorFocus } from 'src/hooks/use-formik-error-focus';
-import NumericFormatCustom from 'src/components/custom-numeric-format';
 import { useUnsavedNavigation } from 'src/hooks/use-unsaved-navigation';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import {
   Box,
   Stack,
-  Alert,
   Button,
   TextField,
   Typography,
@@ -27,7 +25,6 @@ import {
   settingDraft,
   settingValidation,
   isSettingConflict,
-  hasLegacySeatRange,
   settingFieldErrors,
   settingErrorMessage,
 } from './vehicle-settings-model';
@@ -124,7 +121,7 @@ export default function VehicleSettingEditor({
     }
   };
 
-  const field = (name: Exclude<keyof VehicleSettingDraft, 'clearLegacyRange'>) => {
+  const field = (name: keyof VehicleSettingDraft) => {
     const message = form.touched[name] ? form.errors[name] : undefined;
     return {
       id: `${fieldId}-${name}`,
@@ -140,21 +137,7 @@ export default function VehicleSettingEditor({
     };
   };
   const nameField = field('name');
-  const numericField = (name: 'minSeats' | 'maxSeats' | 'defaultServiceIntervalDays') => ({
-    ...field(name),
-    onChange: undefined,
-    valueIsNumericString: true,
-    roundToWholeRupees: false,
-    prefix: '',
-    thousandSeparator: false,
-    allowNegative: true,
-    isAllowed: () => true,
-    onValueChange: ({ value }: { value: string }, { source }: { source: string }) => {
-      if (source === 'event') form.setFieldValue(name, value);
-    },
-  });
   const intervalField = field('defaultServiceIntervalDays');
-  const legacyRange = hasLegacySeatRange(row);
   const handleSubmit = (event: React.FormEvent) => {
     if (busy || locked.current || conflict) {
       event.preventDefault();
@@ -186,56 +169,6 @@ export default function VehicleSettingEditor({
               <ShakingTextField error={nameField.error} animateOnError={false}>
                 <TextField {...nameField} required label={`${copy.nameLabel} name`} />
               </ShakingTextField>
-              {kind === 'vehicle' && (
-                <Box component="fieldset" sx={{ m: 0, p: 0, minWidth: 0, border: 0 }}>
-                  <Typography component="legend" variant="subtitle2" sx={{ p: 0, mb: 1 }}>
-                    Approximate seat range (optional)
-                  </Typography>
-                  {legacyRange && (
-                    <Alert
-                      severity="info"
-                      sx={{ mb: 2 }}
-                      action={
-                        <Button
-                          size="small"
-                          color="inherit"
-                          disabled={busy}
-                          onClick={() =>
-                            form.setFieldValue('clearLegacyRange', !form.values.clearLegacyRange)
-                          }
-                        >
-                          {form.values.clearLegacyRange ? 'Keep saved range' : 'Clear saved range'}
-                        </Button>
-                      }
-                    >
-                      {form.values.clearLegacyRange
-                        ? 'The saved range will be cleared unless you enter a new one.'
-                        : `Saved range: ${row?.approxSittingRange}. Leave both fields blank to keep it.`}
-                    </Alert>
-                  )}
-                  <Box
-                    sx={{
-                      display: 'grid',
-                      gridTemplateColumns: {
-                        xs: 'minmax(0, 1fr)',
-                        sm: 'repeat(2, minmax(0, 1fr))',
-                      },
-                      gap: 2,
-                    }}
-                  >
-                    <NumericFormatCustom
-                      {...numericField('minSeats')}
-                      label="Min seats"
-                      slotProps={{ htmlInput: { inputMode: 'numeric' } }}
-                    />
-                    <NumericFormatCustom
-                      {...numericField('maxSeats')}
-                      label="Max seats"
-                      slotProps={{ htmlInput: { inputMode: 'numeric' } }}
-                    />
-                  </Box>
-                </Box>
-              )}
               {kind === 'servicing' && (
                 <Box>
                   <TextField

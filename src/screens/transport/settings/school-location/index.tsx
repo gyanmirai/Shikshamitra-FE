@@ -7,7 +7,6 @@ import * as yup from 'yup';
 import { useState } from 'react';
 import { useFormik } from 'formik';
 import { useSelector } from 'react-redux';
-import { CONFIG } from 'src/config-global';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
 import { skipToken } from '@reduxjs/toolkit/query';
@@ -50,8 +49,7 @@ const workspaceGrid = {
   display: 'grid',
   gap: 2,
   gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 2fr)' },
-  gridTemplateAreas: { xs: '"address" "map" "distance"', md: '"address map" "distance map"' },
-  gridTemplateRows: { md: 'auto 1fr' },
+  gridTemplateAreas: { xs: '"address" "map"', md: '"address map"' },
   alignItems: 'start',
 };
 
@@ -322,29 +320,6 @@ function SchoolLocationForm({
             </Typography>
           )}
         </FormSectionCard>
-
-        <FormSectionCard
-          title="Transport Distance"
-          icon={GlobalIcons.transportRoute}
-          sx={{ gridArea: 'distance', alignSelf: { md: 'stretch' }, display: 'flex' }}
-          contentSx={{ flex: 1 }}
-        >
-          <Typography variant="body2" color="text.secondary">
-            Distances to stops use the saved bus gate.
-          </Typography>
-          <Box sx={{ flex: 1, display: 'grid', placeItems: 'center' }}>
-            <Box
-              component="img"
-              src={`${CONFIG.site.basePath}/assets/illustrations/school-bus-gate.webp`}
-              alt=""
-              width={720}
-              height={240}
-              loading="lazy"
-              decoding="async"
-              sx={{ display: 'block', width: 1, height: 'auto' }}
-            />
-          </Box>
-        </FormSectionCard>
       </Box>
       {confirmation}
     </Card>
@@ -404,7 +379,6 @@ export default function SchoolLocationSettings() {
           <Box sx={workspaceGrid}>
             <Skeleton variant="rounded" height={140} sx={{ gridArea: 'address' }} />
             <Skeleton variant="rounded" height={185} sx={{ gridArea: 'map' }} />
-            <Skeleton variant="rounded" height={120} sx={{ gridArea: 'distance' }} />
           </Box>
         </Card>
       )}

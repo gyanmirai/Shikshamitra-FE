@@ -165,6 +165,78 @@ async function mockWorkspace(page: Page, catalogueDelay = 0, grantedPermissions 
   return requests;
 }
 
+const workflowPermissions = [
+  'ShikshaMitra.Module.HR',
+  'ShikshaMitra.Module.HR.Payroll',
+  'ShikshaMitra.Module.HR.Payroll.Settings',
+  'HR.PayrollManagement.RunPayroll.View',
+  'HR.PayrollManagement.RunPayroll.ManageWorkflow',
+];
+
+const approvalPath = '/hr/payroll/setting/approval-workflow';
+const approvalSettings = '/api/payroll/run/approval-settings';
+const secondaryReads = [
+  '/api/institute-setup/school-identity/branding/logo',
+  '/api/app/academic-year',
+  '/api/app/education-board',
+  '/api/app/user-scope/user-scope-hierarchy',
+  '/api/communication/notifications/me/unread-count',
+];
+
+test('direct approval entry prioritizes settings and restores the header on failure', async ({ page }) => {
+  const calls = await mockWorkspace(page, 0, workflowPermissions);
+  let attempts = 0;
+  await page.route(`**${approvalSettings}`, async (route) => {
+    calls.push(approvalSettings);
+    attempts += 1;
+    if (attempts === 1) await route.fulfill({ status: 503, json: {} });
+    else await route.fulfill({ json: { mode: 'Legacy', version: 1, canManage: true } });
+  });
+
+  await page.goto(approvalPath);
+  await expect(page.getByText('Approval settings could not be loaded.')).toBeVisible();
+  await expect.poll(() => secondaryReads.every((path) => calls.includes(path))).toBe(true);
+  const first = calls.indexOf(approvalSettings);
+  expect(calls.slice(0, first)).toEqual(expect.arrayContaining([
+    '/api/host/session-context',
+    '/api/permission-management/permissions',
+  ]));
+  expect(calls.slice(0, first).filter((path) => secondaryReads.includes(path))).toEqual([]);
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Approval Process' })).toBeVisible();
+  expect(attempts).toBe(2);
+});
+
+test('direct approval entry releases the header even while settings are stalled', async ({ page }) => {
+  const calls = await mockWorkspace(page, 0, workflowPermissions);
+  let release!: () => void;
+  const stalled = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(`**${approvalSettings}`, async (route) => {
+    calls.push(approvalSettings);
+    await stalled;
+    await route.fulfill({ json: { mode: 'Legacy', version: 1, canManage: true } });
+  });
+  try {
+    await page.goto(approvalPath);
+    await expect.poll(() => calls.includes(approvalSettings)).toBe(true);
+    await expect(page.getByRole('button', { name: 'Open notifications' })).toBeVisible();
+    await expect.poll(() => calls.includes('/api/app/academic-year')).toBe(true);
+    await expect(page.getByRole('heading', { name: 'Approval Process' })).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(page.getByRole('heading', { name: 'Approval Process' })).toBeVisible();
+  expect(calls.filter((path) => path === approvalSettings)).toHaveLength(1);
+});
+
+test('direct approval entry never reads settings without the management grant', async ({ page }) => {
+  const calls = await mockWorkspace(page, 0, workflowPermissions.slice(0, -1));
+  await page.goto(approvalPath);
+  await expect(page.getByText(/do not have access to manage the payroll approval workflow/)).toBeVisible();
+  await expect.poll(() => calls.includes('/api/app/academic-year')).toBe(true);
+  expect(calls).not.toContain(approvalSettings);
+});
+
 const onboardingPermission = 'HR.Employee.EmployeeOnboarding';
 const onboardingView = [
   'ShikshaMitra.Module.HR',
