@@ -3,7 +3,7 @@ module: frontend-docs
 domain: standard
 content_type: Reference
 status: canonical
-updated_on: 2026-07-08
+updated_on: 2026-12-26
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -94,6 +94,10 @@ Write for an engineer or agent joining mid-task:
 - Remove old plans instead of keeping them in `docs/`
 
 ## Validator expectations
+
+The [shared testing handbook](testing/TEST_STRATEGY.md) covers multiple modules and includes generated inventory files.
+The validator requires its own set of policies, guides and inventory files, with a title on each Markdown page.
+The same link, source path and stale text checks apply to the handbook and module pages.
 
 The frontend docs validator checks this structure.
 

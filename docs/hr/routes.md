@@ -3,7 +3,7 @@ module: hr
 domain: routes
 content_type: Reference
 status: canonical
-updated_on: 2026-12-25
+updated_on: 2026-12-26
 owner: frontend-team
 audience: humans-and-agents
 ---
@@ -78,6 +78,7 @@ unsaved forms; never expose record IDs, raw route segments, or duplicate destina
 | I-card template editor | Staff I-Card → Create Staff I-Card / Update Staff I-Card (existing Back callback) |
 | Onboarding application | Staff Onboarding → Candidate application |
 | Payroll | Payroll Management (`/hr/payroll`) → Current page |
+| Run Payroll register and section inbox | Payroll Management returns to the selected month when the user has Payroll Overview access. Otherwise the header shows only Run Payroll. |
 | Salary template editor | Payroll Management → Salary Templates → Create / View / Edit |
 | Salary editor | Payroll Management → Staff Salaries (staff query retained) → Set Up Salary |
 | Attendance | Attendance Management (`/hr/attendance-dashboard`) → Current page |

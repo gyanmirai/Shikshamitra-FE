@@ -4,6 +4,22 @@ test.beforeEach(async ({ request }) => {
   await request.post('/fixture/state');
 });
 
+['review-only', 'run-only'].forEach((actor) => {
+  test(`Run Payroll breadcrumb omits the unavailable overview for ${actor}`, async ({ page }) => {
+    await page.goto(`/hr/payroll/run-payroll?month=2026-09&actor=${actor}`);
+    await expect(page.getByRole('heading', { name: 'Run Payroll', exact: true })).toBeVisible();
+    await expect(page.getByText('Payroll Management', { exact: true })).toHaveCount(0);
+  });
+});
+
+test('Run Payroll breadcrumb returns to the selected month with overview access', async ({ page }) => {
+  await page.goto('/hr/payroll/run-payroll?month=2026-09&actor=hr');
+  const overview = page.getByRole('link', { name: 'Payroll Management' });
+  await expect(overview).toHaveAttribute('href', '/hr/payroll?month=2026-09');
+  await overview.click();
+  await expect(page).toHaveURL('/hr/payroll?month=2026-09');
+});
+
 test('opens saved and empty months without generating payroll', async ({ page }) => {
   const starts: string[] = [];
   page.on('request', (request) => {

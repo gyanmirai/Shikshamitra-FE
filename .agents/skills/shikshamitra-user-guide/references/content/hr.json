@@ -624,7 +624,7 @@
           "id": "calculate-and-review-payroll",
           "title": "Generate payroll and review staff rows",
           "location": "HR › Payroll Management › Run Payroll",
-          "access": "You need Run Payroll view access and the action permission to generate and mark rows reviewed. The selected month and academic year determine the worklist.",
+          "access": "You need Run Payroll view access and the action permission to generate and mark rows reviewed. The selected month and academic year determine the worklist. If you have Payroll Overview access, select Payroll Management in the header to return to the same month.",
           "steps": [
             "Choose Payroll month. Open Payroll checks and review attendance, salary setup, policy and registration blockers. In View registrations, filter Pension member by Needs answer to find staff whose pension membership still has to be recorded.",
             "Use Generate payroll if there is no saved run. Use Recalculate payroll when inputs changed or a saved result is stale.",
