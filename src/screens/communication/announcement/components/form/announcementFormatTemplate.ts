@@ -126,9 +126,9 @@ export function samplePersonalization(recipient: string): Partial<Record<FormatF
 }
 
 export function defaultFormatBody(channel: string) {
-  if (channel === 'Email') return 'Hello {{recipient_name}},\n\n{{message}}\n\n{{action_link}}';
+  if (channel === 'Email') return 'Hello {{recipient_name}},\n\n{{message}}\n\n{{document_link}}';
   if (channel === 'SMS') return '{{title}}\n{{message}}\n{{action_link}}';
-  return '{{message}}\n{{action_link}}';
+  return channel === 'In-App' ? '{{message}}\n{{document_link}}' : '{{message}}\n{{action_link}}';
 }
 
 export function plainAnnouncementMessage(html: string) {

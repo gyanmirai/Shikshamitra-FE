@@ -149,6 +149,18 @@ export default defineConfig({
             return json({ ...approvalSettings, canManage: actor === 'manager' });
           }
           if (path === '/api/payroll/run/section-options') return json([]);
+          if (path === '/api/payroll/run/funding-options')
+            return json([
+              {
+                id: 'fixture-payroll-bank',
+                name: 'School payroll bank',
+                isDefault: true,
+                openingBalance: 1_000_000,
+                credits: 0,
+                debits: 0,
+                availableBalance: 1_000_000,
+              },
+            ]);
           if (path === '/api/payroll/run/section-reviews' && req.method === 'POST') {
             sectionBatch = { state: 'Pending', version: 1 };
             return json(approvalBatches(actor));

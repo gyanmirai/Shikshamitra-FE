@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import { BankAccountType, type IBankAccount } from './type';
 
 export const getBankAccountInitialValues = (editData?: IBankAccount | null) => ({
+  openingBalance: editData?.openingBalance == null ? '' : String(editData.openingBalance),
   bankName: editData?.bankName || '',
   branchName: editData?.branchName || '',
   branchAddress: editData?.branchAddress || '',

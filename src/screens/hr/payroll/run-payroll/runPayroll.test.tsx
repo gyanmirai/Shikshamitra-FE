@@ -161,6 +161,7 @@ vi.mock('src/redux/hr/hr-policy-api', () => ({
   useGetHrAuditEventsQuery: (...args: unknown[]) => mocks.audit(...args),
 }));
 vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
+  useGetPayrollFundingOptionsQuery: () => ({ currentData: [{ id: 'default-bank', name: 'Default bank', isDefault: true, openingBalance: 1000000, credits: 0, debits: 0, availableBalance: 1000000 }], isFetching: false, isLoading: false, isError: false, refetch: vi.fn() }),
   useMarkPayrollReviewedMutation: () => mocks.mark,
   useUnmarkPayrollReviewedMutation: () => mocks.unmark,
   useGenerateAndLockPayrollMutation: () => mocks.lock,

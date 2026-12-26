@@ -190,7 +190,7 @@ export default function FinanceSetupWorkspace({
   const saveExit = () => {
     if (!disabled) progress.persist(position, progress.deferred, false, returnTo);
   };
-  const isGuidance = position.stage === 'assignment' || position.stage === 'operations';
+  const isGuidance = position.stage === 'operations';
   const tableStage = !isGuidance && position.stage !== 'review';
 
   return (
@@ -366,11 +366,7 @@ export default function FinanceSetupWorkspace({
             onOpen={move}
           />
         ) : isGuidance ? (
-          <FinanceSetupGuidance
-            assignment={position.stage === 'assignment'}
-            permissions={permissions}
-            disabled={disabled}
-          />
+          <FinanceSetupGuidance permissions={permissions} disabled={disabled} />
         ) : (
           <Box
             inert={progress.saving || progress.conflict || reloading}

@@ -669,7 +669,7 @@ test('HR sends only ready rows and the principal confirms the exact batch', asyn
   await page.getByRole('button', { name: 'Finalize batch' }).click();
   await page.getByRole('button', { name: 'Confirm finalization' }).click();
   await expect(page.getByText('1 staff finalized.')).toBeVisible();
-  expect(confirmation).toMatchObject({ expectedVersion: 1 });
+  expect(confirmation).toMatchObject({ expectedVersion: 1, bankAccountId: 'fixture-payroll-bank' });
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByText('Partially finalized', { exact: true })).toBeVisible();
 });

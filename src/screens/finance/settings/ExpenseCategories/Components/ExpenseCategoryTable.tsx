@@ -71,10 +71,11 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
         align: 'left',
         sticky: true,
         stickyPosition: 'left',
-        render: (value) => (
-          <Typography variant="caption" fontSize="13px">
-            {value}
-          </Typography>
+        render: (value, row) => (
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Typography variant="caption" fontSize="13px">{value}</Typography>
+            {(row as IExpenseCategory).isSystemCategory && <Chip size="small" label="System category" variant="soft" />}
+          </Stack>
         ),
       },
       {
@@ -169,7 +170,7 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
                   },
                   disabled: !access.canEdit || (row as IExpenseCategory).isSystemCategory,
                   tooltip: (row as IExpenseCategory).isSystemCategory
-                    ? 'None is a built-in category and cannot be changed.'
+                    ? 'This is a system category and cannot be changed.'
                     : undefined,
                 },
                 {
@@ -183,7 +184,7 @@ const ExpenseCategoryTable: React.FC<IExpenseCategoryTableProps> = ({
                   tooltip: (row as IExpenseCategory).canDelete
                     ? undefined
                     : (row as IExpenseCategory).isSystemCategory
-                      ? 'None is a built-in category and cannot be deleted.'
+                      ? 'This is a system category and cannot be deleted.'
                       : (row as IExpenseCategory).isActive
                         ? 'Deactivate this record before deleting it.'
                         : 'This record is referenced by other Finance records and cannot be deleted.',

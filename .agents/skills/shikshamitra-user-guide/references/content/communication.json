@@ -4,6 +4,16 @@
   "description": "Configure announcements, meetings, events, delivery channels and audience groups.",
   "areas": [
     {
+      "id": "announcements",
+      "title": "Announcements",
+      "description": "Track announcement delivery and retry failed channel deliveries."
+    },
+    {
+      "id": "appointments",
+      "title": "Appointments",
+      "description": "Review appointment requests submitted from the family mobile app."
+    },
+    {
       "id": "meetings-events",
       "title": "Meetings & Events",
       "description": "Find school meetings and events by status or date, including recurring schedules."
@@ -15,6 +25,84 @@
     }
   ],
   "submodules": [
+    {
+      "id": "announcements",
+      "area": "announcements",
+      "title": "Announcements",
+      "actions": [
+        {
+          "id": "track-announcement-delivery",
+          "title": "Track announcement delivery",
+          "location": "Communication › Announcements",
+          "access": "Announcement View access and full audience scope are required to review individual delivery details. Announcement Send access is required to retry.",
+          "steps": [
+            "Open Announcements and select the academic year. Use the academic filters and search to find an announcement.",
+            "Select Delivered to see Sending, Sent and Failed counts. Select Completed after the due time. Sending appears there while any deliveries remain pending.",
+            "Select a nonzero count to view the matching recipients and delivery channels. Search the audience or change pages as needed.",
+            "In Failed Audience, review the failure reason. Select Retry for one eligible delivery or Retry all for all eligible failed deliveries, including deliveries outside the current search.",
+            "Review the refreshed count and delivery details. A retry may remain Sending until the channel reports an outcome."
+          ],
+          "result": "Announcement status follows its publish and due times. The counts track individual recipient-channel delivery records, including retries of failed records.",
+          "help": "If a delivery cannot be retried, review recipient availability, channel configuration and the failure reason. Unconfirmed provider acceptance is ineligible for retry because it could duplicate delivery.",
+          "statusGuide": {
+            "title": "Announcement statuses",
+            "entries": [
+              {
+                "label": "Draft",
+                "meaning": "The announcement has been saved without publication.",
+                "next": "Edit or publish it when ready."
+              },
+              {
+                "label": "Scheduled",
+                "meaning": "The publish time is in the future.",
+                "next": "Review the audience and publish time."
+              },
+              {
+                "label": "Delivered",
+                "meaning": "The publish time has arrived.",
+                "next": "Review the Sending, Sent and Failed counts."
+              },
+              {
+                "label": "Completed",
+                "meaning": "The due time has arrived.",
+                "next": "Review delivery details or retry eligible failed deliveries."
+              },
+              {
+                "label": "Deleted",
+                "meaning": "The announcement was removed.",
+                "next": "Review the removed announcement if needed."
+              }
+            ]
+          },
+          "sources": [
+            "src/screens/communication/announcement/",
+            "src/redux/communication/announcement/schoolWiseAnnouncement.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "appointments",
+      "area": "appointments",
+      "title": "Appointments",
+      "actions": [
+        {
+          "id": "review-appointments",
+          "title": "Review appointment requests",
+          "location": "Communication › Appointments",
+          "access": "Appointment View permission and academic access are required. Appointment Approve permission is required for decisions.",
+          "steps": [
+            "Open Appointments after Group Management.",
+            "Use Board, Medium, Class and Division to narrow requests.",
+            "Review the Pending tab, including the student, teacher, requested date, duration and reason.",
+            "Choose Approve or Reject, enter a note if needed and confirm the decision.",
+            "Open Approved or Rejected to review the updated request and note. Cancelled shows requests cancelled by the family."
+          ],
+          "result": "The appointment status and note are saved and the request moves to the corresponding status tab.",
+          "help": "If the action fails, review the message and retry when appropriate."
+        }
+      ]
+    },
     {
       "id": "meetings-events",
       "area": "meetings-events",
@@ -108,7 +196,8 @@
             "In Communication Settings, choose Announcement Type, Event Type and Meeting Type under the active stage. On smaller screens, use the Setup step selector and settings tabs. Add or update the types your school uses and select a default where appropriate.",
             "Open Notification Channels, select the available channels and choose Save.",
             "Use Save & continue to advance, or Do this later to record a deferred setting.",
-            "In Group Management, create or review audience groups for the selected year.",
+            "In Group Management, create or review audience groups for the selected year. On Audience Builder, choose Students or Employees, select the academic filters or roles, and use Add new clause to add a Field, Operator and Value.",
+            "Use the green plus to insert a clause below a rule and the red cross to remove it. Choose And to require both conditions or Or to allow either condition. And conditions are evaluated before Or conditions. Complete every clause, review matching members, then use Next and Submit to save the group.",
             "Open Review & Finish, review settings needing attention and choose Finish review. Use Save & exit to return to Communication."
           ],
           "result": "Settings are saved through their existing forms. The guide remembers progress for the selected year. The review shows configuration presence for the settings you can view.",

@@ -26,7 +26,12 @@ import {
 import { collectionPolicyPrerequisites } from '../utils/policy-prerequisites';
 import { willBecomeDefaultAutomatically } from '../utils/policy-default';
 import { computeSlabIssues } from '../components/collection/CollectionCommon';
-import { acceptsNumericDraft, validCollectionNumber } from '../collectionNumericLimits';
+import {
+  acceptsNumericDraft,
+  COLLECTION_MAX_SLABS,
+  validCollectionNumber,
+  COLLECTION_SLAB_LIMIT_MESSAGE,
+} from '../collectionNumericLimits';
 import { useRefreshFinancePrerequisites } from '../../hooks/useRefreshFinancePrerequisites';
 import {
   normalizePolicyName,
@@ -194,6 +199,7 @@ const validationSchema = Yup.object().shape({
       then: (schema) =>
         schema
           .min(1, 'Add at least one late-fee slab')
+          .max(COLLECTION_MAX_SLABS, COLLECTION_SLAB_LIMIT_MESSAGE)
           .test(
             'continuous-non-overlapping-ranges',
             'Use valid contiguous slabs from day 1, within the charging cutoff',
@@ -342,6 +348,7 @@ export function useCollectionPolicyForm({
       v.lateFeeType !== 'Slab' ||
       !v.enableLateFee ||
       (v.escalationRules.length > 0 &&
+        v.escalationRules.length <= COLLECTION_MAX_SLABS &&
         !computeSlabIssues(v.escalationRules, v.maximumChargingDays).hasIssues);
 
     const capsValid =
@@ -462,6 +469,7 @@ export function useCollectionPolicyForm({
 
   const addSlab = () => {
     if (
+      formik.values.escalationRules.length >= COLLECTION_MAX_SLABS ||
       formik.values.escalationRules.some(
         (rule) => rule.endDay === null || rule.endDay >= (formik.values.maximumChargingDays ?? 365)
       )

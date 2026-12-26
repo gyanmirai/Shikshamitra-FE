@@ -15,7 +15,7 @@ import { Scrollbar } from 'src/components/scrollbar';
 import { shikshaMitraToast } from 'src/components/toast';
 import { FormBusyRegion } from 'src/components/form-busy-region';
 import { FormSectionCard } from 'src/components/form-section-card';
-import { ConfirmDialog } from 'src/components/confirm-dialog';
+import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import ShakingTextField from 'src/components/shaking-text-field';
 import { BackPopUpChecked } from 'src/components/back-popup-check/BackPopUpCheck';
 import { useGetAdjustmentEligibilityQuery } from 'src/redux/finance/adjustments/adjustmentApi';
@@ -296,46 +296,127 @@ export default function AdjustmentForm({
         </LoadingButton>
       </DialogActions>
       {reviewOpen && (
-        <ConfirmDialog
+        <CustomDialog
           open
           title="Submit Adjustment?"
-          compactBody
-          cancelText="Keep editing"
-          onClose={() => setReviewOpen(false)}
-          icon="info"
-          content={
-            <Stack spacing={1.25}>
-              <Typography variant="subtitle2">{formik.values.studentName || 'Selected student'}</Typography>
-              <Typography variant="body2">
-                Total adjustment {formatNumber(totalAmount, 'INR', { fractionDigits: 2 })}
-              </Typography>
-              <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
-                {formik.values.feeHeadRefunds.flatMap((selection) => {
-                  const head = eligibility.currentData?.feeHeads.find(
-                    (entry) => entry.feeHeadId === selection.feeHeadId
-                  );
-                  return selection.months.map((month) => {
-                    const entry = head?.months.find((item) => item.dueFeeId === month.dueFeeId);
-                    const amount = Number(month.amount);
-                    const remaining = entry?.kind === AdjustmentKind.InstallmentReduction &&
-                      entry.outstandingAmount != null
-                        ? Math.max(0, entry.outstandingAmount - amount)
-                        : undefined;
-                    return (
-                      <Typography key={month.dueFeeId} component="li" variant="body2">
-                        {[head?.feeHeadName, month.month, formatNumber(amount, 'INR', { fractionDigits: 2 })].filter(Boolean).join(' · ')}
-                        {remaining != null && ` · ${formatNumber(remaining, 'INR', { fractionDigits: 2 })} pending after approval`}
-                      </Typography>
+          maxWidth="sm"
+          bodyId="adjustment-review"
+          hasForm={false}
+          guardUnsavedChanges={false}
+          disableClose={reviewSaving}
+          closeButtonLabel="Close adjustment review"
+          handleClose={() => setReviewOpen(false)}
+        >
+          <DialogScrollContent>
+            <Stack spacing={2}>
+              <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                justifyContent="space-between"
+                spacing={1.5}
+                sx={{
+                  p: 2,
+                  bgcolor: 'background.neutral',
+                  borderRadius: 1,
+                  overflowWrap: 'anywhere',
+                }}
+              >
+                <Box>
+                  <Typography variant="caption" color="text.secondary">
+                    Student
+                  </Typography>
+                  <Typography variant="subtitle1">
+                    {formik.values.studentName || 'Selected student'}
+                  </Typography>
+                </Box>
+                <Box sx={{ textAlign: { sm: 'right' }, flexShrink: 0 }}>
+                  <Typography variant="caption" color="text.secondary">
+                    Total adjustment
+                  </Typography>
+                  <Typography variant="h5" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                    {formatNumber(totalAmount, 'INR', { fractionDigits: 2 })}
+                  </Typography>
+                </Box>
+              </Stack>
+              <Box>
+                <Typography variant="subtitle2" component="h3" sx={{ mb: 0.75 }}>
+                  Affected installments
+                </Typography>
+                <Box
+                  component="ul"
+                  sx={{
+                    m: 0,
+                    p: 0,
+                    listStyle: 'none',
+                    borderTop: 1,
+                    borderColor: 'divider',
+                  }}
+                >
+                  {formik.values.feeHeadRefunds.flatMap((selection) => {
+                    const head = eligibility.currentData?.feeHeads.find(
+                      (entry) => entry.feeHeadId === selection.feeHeadId
                     );
-                  });
-                })}
+                    return selection.months.map((month) => {
+                      const entry = head?.months.find((item) => item.dueFeeId === month.dueFeeId);
+                      const amount = Number(month.amount);
+                      const remaining =
+                        entry?.kind === AdjustmentKind.InstallmentReduction &&
+                        entry.outstandingAmount != null
+                          ? Math.max(0, entry.outstandingAmount - amount)
+                          : undefined;
+                      return (
+                        <Stack
+                          key={month.dueFeeId}
+                          component="li"
+                          direction={{ xs: 'column', sm: 'row' }}
+                          justifyContent="space-between"
+                          spacing={{ xs: 0.5, sm: 2 }}
+                          sx={{ py: 1.25, borderBottom: 1, borderColor: 'divider' }}
+                        >
+                          <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                            <Typography variant="subtitle2">
+                              {head?.feeHeadName || 'Fee installment'}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                              {month.month}
+                            </Typography>
+                          </Box>
+                          <Box
+                            sx={{ textAlign: { sm: 'right' }, fontVariantNumeric: 'tabular-nums' }}
+                          >
+                            <Typography variant="subtitle2">
+                              {formatNumber(amount, 'INR', { fractionDigits: 2 })}
+                            </Typography>
+                            {remaining != null && (
+                              <Typography variant="caption" color="text.secondary">
+                                {formatNumber(remaining, 'INR', { fractionDigits: 2 })} pending
+                                after approval
+                              </Typography>
+                            )}
+                          </Box>
+                        </Stack>
+                      );
+                    });
+                  })}
+                </Box>
               </Box>
               <Typography variant="body2" color="text.secondary">
                 If approved, the adjustment updates the student’s fee balance.
               </Typography>
             </Stack>
-          }
-          action={
+          </DialogScrollContent>
+          <DialogActions sx={{ borderTop: 1, borderColor: 'divider', flexWrap: 'wrap', rowGap: 1 }}>
+            <Button
+              type="button"
+              color="inherit"
+              variant="outlined"
+              size="small"
+              autoFocus
+              disabled={reviewSaving}
+              startIcon={<Iconify icon={GlobalIcons.cancel} />}
+              onClick={() => setReviewOpen(false)}
+            >
+              Keep editing
+            </Button>
             <LoadingButton
               type="button"
               color="inherit"
@@ -348,8 +429,8 @@ export default function AdjustmentForm({
             >
               Confirm adjustment
             </LoadingButton>
-          }
-        />
+          </DialogActions>
+        </CustomDialog>
       )}
     </Box>
   );

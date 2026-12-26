@@ -1,3 +1,5 @@
+import type { RuleConjunction } from 'src/enums/rule-conjunction';
+
 export interface TreeNodeData {
   id: string;
   name: string;
@@ -19,6 +21,7 @@ export interface IFilter {
   field: number;
   operator: number;
   value: string;
+  conjunction?: RuleConjunction;
 }
 
 export interface ISelectedMember {

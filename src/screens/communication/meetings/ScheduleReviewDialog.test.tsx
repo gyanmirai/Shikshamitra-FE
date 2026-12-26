@@ -114,7 +114,7 @@ it('reviews schedule details in form order and expands the bounded occurrence li
   expect(within(dialog).getByText('A reminder is outside the academic year.')).toBeVisible();
   const table = within(dialog).getByRole('table', { name: 'Occurrence dates and times' });
   expect(within(table).getAllByRole('row')).toHaveLength(6);
-  expect(within(dialog).getByText(/Occurs every day/)).toBeVisible();
+  expect(within(dialog).getByText(/Repeats every day/)).toBeVisible();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Show all 40 listed dates' }));
   expect(within(table).getAllByRole('row')).toHaveLength(41);
   expect(within(dialog).getByText('Showing the first 40 of 165 occurrences.')).toBeVisible();

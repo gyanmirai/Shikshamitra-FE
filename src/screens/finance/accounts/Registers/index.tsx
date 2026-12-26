@@ -9,7 +9,7 @@ import { useSelector } from 'react-redux';
 import { Label } from 'src/components/label';
 import { GlobalIcons } from 'src/utils/icons';
 import { Iconify } from 'src/components/iconify';
-import { fDateTime } from 'src/utils/format-time';
+import { fDate } from 'src/utils/format-time';
 import { useBoolean } from 'src/hooks/use-boolean';
 import { useRef, useState, useEffect } from 'react';
 import { formatNumber } from 'src/utils/formate_number';
@@ -242,7 +242,7 @@ function RegisterContent({
         label: 'Transaction Date',
         filterType: 'date',
         minWidth: 210,
-        render: (value: string) => fDateTime(value),
+        render: (value: string) => fDate(value),
       },
       {
         id: 'sourceStatus',

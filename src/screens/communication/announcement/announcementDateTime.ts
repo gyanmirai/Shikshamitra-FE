@@ -49,8 +49,10 @@ export function getAnnouncementDueMinimum(
   return publish.startOf('minute').add(1, 'minute');
 }
 
-export const formatAnnouncementDateTime = (value: Dayjs | string | null) =>
-  value ? dayjs(value).tz(ANNOUNCEMENT_TIME_ZONE).format(formatStr.split.dateTime) : '—';
+export function formatAnnouncementDateTime(value: Dayjs | string | null) {
+  const time = value ? dayjs(value) : null;
+  return time?.isValid() ? time.tz(ANNOUNCEMENT_TIME_ZONE).format(formatStr.split.dateTime) : '—';
+}
 
 export function announcementInstant(value: Dayjs | string | null) {
   const time = value ? dayjs(value) : null;

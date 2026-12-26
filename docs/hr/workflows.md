@@ -1381,3 +1381,7 @@ Ask Library staff to verify restricted, limited or unavailable counts.
 Use **Record handover review** or **Record settlement review** with a document or paper reference after the corresponding check is complete.
 Choose a review date between the last working day and today.
 These checks do not record Library returns, issue payments or change staff access.
+
+## Payroll bank funding
+
+The Lock Reviewed Payroll dialog and final approval dialog select an active school bank account for the academic year. The default account is preselected when configured. The dialog shows net salary payable, available and remaining recorded balances. An unconfigured opening balance, unavailable bank or insufficient balance blocks confirmation. Successful locking refreshes the payroll register, bank activity and Finance Expenses. Payroll expense rows are source-owned and appear with the Payroll category.

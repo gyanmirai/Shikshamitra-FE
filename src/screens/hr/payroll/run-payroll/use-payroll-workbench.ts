@@ -208,6 +208,7 @@ export function usePayrollWorkbench() {
     approvalMode: approvalSettings?.mode,
     sectionReview,
     lockableIds,
+    netPay: lockableRows.reduce((total, row) => total + row.netSalary, 0),
     hasPendingSectionReview: lockableRows.some((row) => row.hasPendingSectionReview),
     clearSelection,
     finishReview,

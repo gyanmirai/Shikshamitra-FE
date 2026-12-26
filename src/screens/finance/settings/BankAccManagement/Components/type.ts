@@ -30,6 +30,7 @@ export interface IBankAccount {
   deactivationBlockers?: string[];
   isActive: boolean;
   isDefault?: boolean;
+  openingBalance?: number | null;
   deactivationReason?: string | null;
 }
 

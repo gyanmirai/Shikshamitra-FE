@@ -2,6 +2,8 @@ import { ConfirmDialog } from 'src/components/confirm-dialog';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { Box, Stack, Button, TextField, Typography } from '@mui/material';
 
+import { PayrollFundingFields } from './payroll-funding';
+
 import type { usePayrollLock } from './use-payroll-lock';
 
 type Props = { lock: ReturnType<typeof usePayrollLock> };
@@ -85,6 +87,7 @@ export function PayrollLockDialog({ lock, monthLabel }: Props & { monthLabel: st
           <HrNotice severity="warning">
             Verify TDS for this month. Review exceptions and any manual deductions before locking payroll.
           </HrNotice>
+          <PayrollFundingFields funding={lock.funding} disabled={lockLoading} />
           {sectionReview && (
             <TextField
               label="Section review override reason"
