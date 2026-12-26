@@ -35,7 +35,7 @@ The route map is frontend integration truth, not backend product truth:
 | Staff holidays | `/hr/holiday` redirects to `/hr/calendars` | The bookmark uses the same `HR.Policies.Calendars` guard as Work Calendars. |
 | Document settings         | `/hr/setting`                                                                                           | `HR.Employee.Setting.DocumentTypes`                                        |
 | Payroll overview          | `/hr/payroll`                                                                                           | `HR.PayrollManagement.Overview`                                            |
-| Payroll dashboard | `/hr/payroll/dashboard` | In addition to payroll module visibility, both `HR.Dashboard.View` and `HR.PayrollManagement.Dashboard.View` are required before loading the preview. |
+| Payroll dashboard | `/hr/payroll/dashboard` | In addition to payroll module visibility, both `HR.Dashboard.View` and `HR.PayrollManagement.Dashboard.View` are required. Renders the Payroll Overview screen. |
 | Run payroll | `/hr/payroll/run-payroll` | `HR.PayrollManagement.RunPayroll.View` for the register or `.ReviewSection` for the assigned section inbox only. Submission, lock, audit and adjustment actions have separate grants. |
 | Payslip & statement settings | `/hr/payroll/setting/payslip-statement-settings` | Payroll Settings visibility plus `HR.PayrollManagement.GenerateSalarySlip.View`; editing uses `.Add` and server HR-wide scope. |
 | Monthly Payslips          | `/hr/payroll/payslip-generation`      | `HR.PayrollManagement.GenerateSalarySlip.View` |

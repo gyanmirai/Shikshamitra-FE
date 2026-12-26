@@ -6,383 +6,273 @@ import { useSelector } from 'react-redux';
 import { DatePicker } from '@mui/x-date-pickers';
 import { Iconify } from 'src/components/iconify';
 import { RouterLink } from 'src/routes/components';
+import { useHRAccessKey } from 'src/hooks/use-hr-access-key';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
-import { PAYROLL_ISSUE_LABELS } from 'src/constants/payroll-issues';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { Box, Stack, Alert, Button, Typography, LinearProgress } from '@mui/material';
+import { useGetHRPayrollOverviewQuery } from 'src/redux/hr/hrOperationalDashboardApi';
 import { hasGrantedPermission, hasNavigationPermission } from 'src/utils/permissions';
-import { hrPaths, hrPermissions, payslipViewPermission } from 'src/constants/hr-menus';
 import {
-  Box,
-  Card,
-  Grid,
-  Stack,
-  Alert,
-  Button,
-  Divider,
-  Skeleton,
-  Typography,
-} from '@mui/material';
+  formatUpdatedAt,
+  isDashboardAccessError,
+} from 'src/screens/hr/hr-dashboard/operational-dashboard-state';
+import {
+  hrPaths,
+  hrPermissions,
+  payslipViewPermission,
+  runPayrollEntryPermissions,
+} from 'src/constants/hr-menus';
+import {
+  issuedPayslips,
+  PayrollProgress,
+  SectionSkeleton,
+  DashboardSection,
+} from 'src/screens/hr/components/dashboard';
 
-import { usePayrollMonth } from '../payroll-cycle/use-payroll-month';
-import { usePayrollPreviewRun } from '../run-payroll/use-payroll-preview-run';
+import { usePayrollPeriod } from '../run-payroll/use-payroll-period';
+import { PayrollTrendCard, PayrollAmountsCard } from './payroll-amount-cards';
+import { PayrollIssuesCard, type PayrollFixLinks } from './payroll-issues-card';
 
-function payrollActions({
-  forMonth,
-  canViewReadiness,
-  canViewPayslips,
-  canViewTemplates,
-  fullyLocked,
-}: {
-  forMonth: (path: string) => string;
-  canViewReadiness: boolean;
-  canViewPayslips: boolean;
-  canViewTemplates: boolean;
-  fullyLocked: boolean;
-}) {
-  const workbenchAction = {
-    href: forMonth(hrPaths.payroll.runPayroll),
-    label: 'Open payroll',
-    icon: 'solar:play-circle-bold',
-  };
-  const payslipsAction = {
-    href: forMonth(hrPaths.payroll.payslipGeneration),
-    label: 'Open payslips',
-    icon: 'solar:file-send-linear',
-  };
-  const nextAction =
-    canViewPayslips && (fullyLocked || !canViewReadiness)
-      ? payslipsAction
-      : canViewReadiness
-        ? workbenchAction
-        : undefined;
-  const quickActions = [
-    ...(canViewReadiness ? [workbenchAction] : []),
-    ...(canViewPayslips ? [payslipsAction] : []),
-    ...(canViewTemplates
-      ? [
-          {
-            href: hrPaths.payroll.settings.salaryTemplates,
-            label: 'Review salary templates',
-            icon: 'solar:wallet-money-linear',
-          },
-        ]
-      : []),
-  ].filter((action) => action !== nextAction);
-
-  return { nextAction, quickActions };
-}
+const twoColumns = {
+  gap: 2,
+  display: 'grid',
+  gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 7fr) minmax(0, 5fr)' },
+};
 
 const PayrollHome = () => {
-  const [month, setMonth] = usePayrollMonth();
-  const monthKey = month?.isValid() ? month.format('YYYY-MM') : '';
-  const { currentYear } = useSelector((state: RootState) => state.globalState);
+  const period = usePayrollPeriod();
+  const { academicYearId, selectedMonthKey: monthKey, canInspectPayroll } = period;
+  const accessKey = useHRAccessKey();
   const permissions = useSelector((state: RootState) => state.auth.permissions);
   const { payroll, attendance, policies, policyActions } = hrPermissions;
-  const canViewReadiness = hasGrantedPermission(permissions, `${payroll.runPayroll}.View`);
+  const canOpenRegister = hasNavigationPermission(permissions, runPayrollEntryPermissions);
+  const canViewRun = hasGrantedPermission(permissions, `${payroll.runPayroll}.View`);
   const canViewPayslips = hasGrantedPermission(permissions, payslipViewPermission);
+  const canViewCycle = canViewRun || hasGrantedPermission(permissions, payroll.dashboardView);
+  const canViewAmounts = canViewRun || canViewPayslips;
+  const canViewOverview = canViewCycle || canViewAmounts;
   const canViewTemplates =
     hasNavigationPermission(permissions, payroll.settings.root) &&
     hasGrantedPermission(permissions, payroll.settings.salaryTemplateActions.view);
-  const academicYearId = canViewReadiness ? currentYear?.id || '' : '';
-  const preview = usePayrollPreviewRun(monthKey, academicYearId);
-  const data = canViewReadiness ? preview.data?.readiness : undefined;
-  const canLoad = Boolean(monthKey && academicYearId);
-  const forMonth = (path: string) => (monthKey ? `${path}?month=${monthKey}` : path);
-  const isLoading =
-    canLoad && !data && !preview.error && (preview.isLookingUp || preview.isPreparing);
-  const isFetching = preview.busy || preview.fetching || preview.refreshingStatus;
-  const hasCurrentReadiness = Boolean(data && preview.isCurrent);
-  const issues = [
+  const query = useGetHRPayrollOverviewQuery(
+    { month: monthKey, academicYearId, accessKey },
     {
-      count: data?.missingAttendanceCount ?? 0,
-      label: 'Missing attendance',
-      description: 'Review attendance records for the selected month.',
-      href: hrPaths.attendance.biometricAttendance,
-      action: 'Review attendance',
-      icon: 'solar:calendar-minimalistic-bold-duotone',
-      canOpen:
-        hasNavigationPermission(permissions, attendance.root) &&
-        hasGrantedPermission(permissions, `${attendance.biometricAttendance}.View`),
-    },
-    {
-      count: data?.missingSalaryStructureCount ?? 0,
-      label: 'Missing salary structure',
-      description: 'Complete salary setup for the affected staff.',
-      href: forMonth(hrPaths.payroll.structure),
-      action: 'Review salary setup',
-      icon: 'solar:wallet-money-linear',
-      canOpen:
-        hasNavigationPermission(permissions, payroll.payrollStructure) &&
-        hasGrantedPermission(permissions, [
-          payroll.compensationRevisionActions.view,
-          payroll.compensationRevisionActions.manage,
-        ]),
-    },
-    {
-      count: data?.policyConfigurationIssueCount ?? 0,
-      label: 'Payroll policy issues',
-      description: 'Review payroll policies and staff assignments.',
-      href: hrPaths.policies.payroll,
-      action: 'Review payroll policies',
-      icon: 'solar:settings-linear',
-      canOpen:
-        hasNavigationPermission(permissions, policies.root) &&
-        hasNavigationPermission(permissions, policies.payroll) &&
-        hasGrantedPermission(permissions, policyActions.view),
-    },
-  ].filter((issue) => issue.count > 0);
-  const hasBlockers = issues.length > 0 || Boolean(data?.blockingIssues.length);
-  const fullyLocked =
-    hasCurrentReadiness && data?.employeeCount && data.lockedCount === data.employeeCount;
-  const { nextAction, quickActions } = payrollActions({
-    forMonth,
-    canViewReadiness,
-    canViewPayslips,
-    canViewTemplates,
-    fullyLocked: Boolean(fullyLocked),
-  });
-  const blockerMessages = [
-    ...new Set(
-      (data?.blockingIssues ?? []).map((code) => {
-        const issue = Object.hasOwn(PAYROLL_ISSUE_LABELS, code)
-          ? PAYROLL_ISSUE_LABELS[code]
-          : undefined;
-        if (!issue)
-          return 'A payroll setup issue needs attention. Open payroll to review the affected staff.';
-        return `${issue.label.replace(/[.!?]$/, '')}. ${issue.guidance ?? 'Open payroll to review the affected staff.'}`;
-      })
-    ),
-  ];
-  const metrics = [
-    { label: 'Staff', value: data?.employeeCount },
-    {
-      label: 'Pending lock',
-      value: data ? Math.max(0, data.employeeCount - data.lockedCount) : undefined,
-    },
-    { label: 'Locked', value: data?.lockedCount },
-    { label: 'Preview rows', value: data?.snapshotCount },
-  ];
+      skip: !canViewOverview || !canInspectPayroll,
+      refetchOnFocus: true,
+      refetchOnReconnect: true,
+      refetchOnMountOrArgChange: true,
+      pollingInterval: 60_000,
+      skipPollingIfUnfocused: true,
+    }
+  );
+  const denied = isDashboardAccessError(query.error);
+  const canRead = canViewOverview && canInspectPayroll && !denied;
+  const data = canRead ? query.currentData : undefined;
+  const { cycle, amounts, trend } = data ?? {};
+  const loading = canRead && !query.isError && !data;
+
+  const forMonth = (path: string, extra: Record<string, string> = {}) =>
+    `${path}?${new URLSearchParams({ month: monthKey, ...extra })}`;
+  const openRegister = canOpenRegister && {
+    href: forMonth(hrPaths.payroll.runPayroll),
+    label: 'Open payroll',
+  };
+  const openPayslips = canViewPayslips && {
+    href: forMonth(hrPaths.payroll.payslipGeneration),
+    label: 'Open payslips',
+  };
+  const allIssued = Boolean(cycle?.staffCount && issuedPayslips(cycle) === cycle.staffCount);
+  const [nextAction, otherAction] = (
+    allIssued ? [openPayslips, openRegister] : [openRegister, openPayslips]
+  ).filter((action) => action !== false);
+  const fixLinks: PayrollFixLinks = {
+    attendance:
+      hasNavigationPermission(permissions, attendance.root) &&
+      hasGrantedPermission(permissions, `${attendance.biometricAttendance}.View`)
+        ? hrPaths.attendance.biometricAttendance
+        : undefined,
+    salaryStructure:
+      hasNavigationPermission(permissions, payroll.payrollStructure) &&
+      hasGrantedPermission(permissions, [
+        payroll.compensationRevisionActions.view,
+        payroll.compensationRevisionActions.manage,
+      ])
+        ? forMonth(hrPaths.payroll.structure)
+        : undefined,
+    policies:
+      hasNavigationPermission(permissions, policies.root) &&
+      hasNavigationPermission(permissions, policies.payroll) &&
+      hasGrantedPermission(permissions, policyActions.view)
+        ? hrPaths.policies.payroll
+        : undefined,
+    registerForIssue: canViewRun
+      ? (code) => forMonth(hrPaths.payroll.runPayroll, { registerIssueCode: code })
+      : undefined,
+  };
 
   return (
-    <Box sx={{ minWidth: 0, pb: 2 }}>
+    <Box sx={{ gap: 1, pb: 2, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
       <CustomBreadcrumbs
+        layout="inline"
         heading="Payroll Overview"
+        headingComponent="h1"
         hideRedundantLink
         links={[{ name: 'Payroll Overview' }]}
-        description={
-          canViewReadiness
-            ? 'Check monthly payroll readiness, resolve setup issues, and open the next action.'
-            : undefined
-        }
+        description="See how far this month’s payroll is and what is holding it up."
         action={
-          nextAction && (
-            <Button
-              component={RouterLink}
-              href={nextAction.href}
-              variant="contained"
-              size="small"
-              startIcon={<Iconify icon="solar:arrow-right-up-bold" />}
-            >
-              {nextAction.label}
-            </Button>
-          )
-        }
-      />
-
-      {(canViewReadiness || canViewPayslips) && (
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          spacing={1}
-          alignItems={{ xs: 'flex-start', sm: 'center' }}
-          sx={{
-            mb: 1,
-            p: 1,
-            border: 1,
-            borderColor: 'divider',
-            borderRadius: 1.5,
-            bgcolor: 'background.paper',
-          }}
-        >
-          <DatePicker
-            label="Payroll month"
-            views={['month', 'year']}
-            format="MMMM YYYY"
-            value={month}
-            onChange={setMonth}
-            slotProps={{ textField: { size: 'small', fullWidth: true } }}
-            sx={{ width: { xs: '100%', sm: 260 } }}
-          />
-          {canViewReadiness && (
-            <>
+          <Stack direction="row" gap={1} useFlexGap flexWrap="wrap">
+            {canViewOverview && !denied && (
               <Button
                 size="small"
                 variant="outlined"
-                sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
-                loading={isFetching}
-                disabled={
-                  !canLoad || preview.isLookingUp || preview.busy || preview.refreshingStatus
-                }
-                onClick={() => preview.refreshStatus()}
-                startIcon={<Iconify icon="solar:refresh-bold" />}
+                disabled={query.isFetching || !canInspectPayroll}
+                onClick={() => query.refetch()}
+                startIcon={<Iconify icon="mdi:refresh" aria-hidden />}
               >
-                Refresh status
+                Refresh
               </Button>
-              <Typography variant="body2" color="text.secondary">
-                Refresh checks saved results without recalculating payroll or clearing reviews.
-              </Typography>
-            </>
-          )}
-        </Stack>
-      )}
-
-      {!canViewReadiness && (
-        <HrNotice severity="info" sx={{ mb: 1 }}>
-          Viewing monthly payroll readiness requires Run Payroll access.
-        </HrNotice>
-      )}
-      {canViewReadiness && !canLoad && (
-        <HrNotice severity="info" sx={{ mb: 1 }}>
-          Select an academic year and a valid payroll month to check readiness.
-        </HrNotice>
-      )}
-      {canViewReadiness && preview.error && (
-        <Alert severity="error" sx={{ mb: 1 }}>
-          Could not load payroll readiness for this month. Use Refresh status to check saved
-          payroll, or open Run Payroll for calculation and recovery actions.
-        </Alert>
-      )}
-      {canLoad && !isLoading && !preview.error && !preview.requestedRunId && (
-        <HrNotice severity="info" sx={{ mb: 1 }}>
-          No payroll has been generated for this month. Open payroll to generate it.
-        </HrNotice>
-      )}
-      {!preview.isCurrent && data && (
-        <HrNotice severity="info" sx={{ mb: 1 }}>
-          These are the last completed results. Calculate and review the current month before
-          locking.
-        </HrNotice>
-      )}
-
-      <Grid container spacing={2}>
-        {canViewReadiness && (
-          <>
-            <Grid size={{ xs: 12, md: quickActions.length ? 4 : 6 }}>
-              <Card variant="outlined" sx={{ height: '100%', p: 2, boxShadow: 'none' }}>
-                <Typography variant="subtitle1">Current cycle</Typography>
-                <Typography variant="h5" sx={{ mt: 0.5 }}>
-                  {monthKey ? month!.format('MMMM YYYY') : 'Select a month'}
-                </Typography>
-                <Divider sx={{ my: 2 }} />
-                <Stack spacing={1} sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                  {metrics.map((metric) => (
-                    <Stack
-                      key={metric.label}
-                      direction="row"
-                      spacing={1}
-                      justifyContent="space-between"
-                      alignItems="center"
-                    >
-                      <Typography variant="body2" color="text.secondary">
-                        {metric.label}
-                      </Typography>
-                      {isLoading ? (
-                        <Skeleton width={48} />
-                      ) : (
-                        <Typography variant="subtitle2">{metric.value ?? 'Unavailable'}</Typography>
-                      )}
-                    </Stack>
-                  ))}
-                </Stack>
-              </Card>
-            </Grid>
-            <Grid size={{ xs: 12, md: quickActions.length ? 4 : 6 }}>
-              <Card
-                variant="outlined"
-                sx={{
-                  height: '100%',
-                  p: 2,
-                  boxShadow: 'none',
-                  borderColor: hasBlockers ? 'warning.main' : 'divider',
-                }}
+            )}
+            {nextAction && (
+              <Button
+                component={RouterLink}
+                href={nextAction.href}
+                size="small"
+                variant="contained"
               >
-                <Typography variant="subtitle1">Needs attention</Typography>
-                <Stack spacing={2} sx={{ mt: 1.5 }}>
-                  {isLoading ? (
-                    <Skeleton variant="rounded" height={100} />
-                  ) : !data ? (
-                    <Typography variant="body2" color="text.secondary">
-                      Readiness is unavailable. Load this month before reviewing payroll.
-                    </Typography>
-                  ) : hasBlockers ? (
-                    <>
-                      {issues.map((issue) => (
-                        <Box key={issue.label}>
-                          <Stack direction="row" spacing={1} alignItems="center">
-                            <Iconify icon={issue.icon} width={20} color="warning.main" />
-                            <Typography variant="subtitle2">
-                              {issue.label} ({issue.count})
-                            </Typography>
-                          </Stack>
-                          <Typography
-                            variant="body2"
-                            color="text.secondary"
-                            sx={{ mt: 0.5, mb: 1 }}
-                          >
-                            {issue.description}
-                          </Typography>
-                          {issue.canOpen && (
-                            <Button
-                              component={RouterLink}
-                              href={issue.href}
-                              size="small"
-                              variant="outlined"
-                              startIcon={<Iconify icon="solar:arrow-right-up-bold" />}
-                            >
-                              {issue.action}
-                            </Button>
-                          )}
-                        </Box>
-                      ))}
-                      {blockerMessages.map((issue) => (
-                        <Typography key={issue} variant="body2" color="text.secondary">
-                          {issue}
-                        </Typography>
-                      ))}
-                    </>
-                  ) : (
-                    <Typography variant="body2" color="text.secondary">
-                      {hasCurrentReadiness
-                        ? 'No readiness blockers detected. Review the payroll register before locking.'
-                        : 'Open payroll to calculate and review the updated payroll.'}
-                    </Typography>
-                  )}
-                </Stack>
-              </Card>
-            </Grid>
-          </>
-        )}
-        {quickActions.length > 0 && (
-          <Grid size={{ xs: 12, md: canViewReadiness ? 4 : 12 }}>
-            <Card variant="outlined" sx={{ height: '100%', p: 2, boxShadow: 'none' }}>
-              <Typography variant="subtitle1">Quick actions</Typography>
-              <Stack spacing={1} alignItems="flex-start" sx={{ mt: 1.5 }}>
-                {quickActions.map((action) => (
-                  <Button
-                    key={action.href}
-                    component={RouterLink}
-                    href={action.href}
-                    size="small"
-                    variant="outlined"
-                    startIcon={<Iconify icon={action.icon} />}
-                  >
-                    {action.label}
-                  </Button>
-                ))}
-              </Stack>
-            </Card>
-          </Grid>
-        )}
-      </Grid>
+                {nextAction.label}
+              </Button>
+            )}
+          </Stack>
+        }
+      />
+      {!canViewOverview ? (
+        <HrNotice severity="info">
+          Viewing payroll figures requires Run Payroll or Payslip access.
+        </HrNotice>
+      ) : denied ? (
+        <Alert severity="warning">
+          Payroll access is unavailable. Ask your administrator to review your permissions and staff
+          scope.
+        </Alert>
+      ) : (
+        <>
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            gap={1.5}
+            alignItems={{ sm: 'center' }}
+            justifyContent="space-between"
+            sx={{ px: 1 }}
+          >
+            <Typography variant="caption" color="text.secondary" role="status">
+              {data
+                ? `${query.isError ? 'Stale · ' : ''}Updated ${formatUpdatedAt(data.generatedAt)} IST`
+                : loading
+                  ? 'Loading payroll…'
+                  : canInspectPayroll
+                    ? 'Update time unavailable'
+                    : ''}
+            </Typography>
+            <DatePicker
+              label="Payroll month"
+              views={['year', 'month']}
+              openTo="month"
+              format="MMMM YYYY"
+              closeOnSelect
+              value={period.month}
+              minDate={period.academicYearStart ?? undefined}
+              maxDate={period.academicYearEnd ?? undefined}
+              disabled={!academicYearId}
+              onChange={(next, { validationError }) => {
+                if (!validationError) period.setMonth(next);
+              }}
+              slotProps={{
+                textField: { size: 'small', sx: { width: { xs: 1, sm: 220 } } },
+              }}
+            />
+          </Stack>
+          <Box sx={{ height: 2 }}>
+            {query.isFetching && (
+              <LinearProgress
+                aria-label="Loading payroll overview"
+                sx={{
+                  height: 2,
+                  '@media (prefers-reduced-motion: reduce)': {
+                    '& .MuiLinearProgress-bar': { animation: 'none' },
+                  },
+                }}
+              />
+            )}
+          </Box>
+          {!canInspectPayroll && (
+            <HrNotice severity="info">
+              {academicYearId
+                ? 'Select a payroll month in the current academic year.'
+                : 'Select an academic year to see its payroll.'}
+            </HrNotice>
+          )}
+          {canInspectPayroll && query.isError && (
+            <Alert severity={data ? 'warning' : 'error'}>
+              {data
+                ? 'Payroll could not be updated. The figures below may be out of date.'
+                : 'Payroll could not be loaded for this month. Select Refresh to retry.'}
+            </Alert>
+          )}
+          {loading && (
+            <Box aria-busy="true" sx={twoColumns}>
+              {canViewCycle && (
+                <DashboardSection title="Payroll Progress">
+                  <SectionSkeleton rows={4} />
+                </DashboardSection>
+              )}
+              {canViewAmounts && (
+                <DashboardSection title="Net Pay">
+                  <SectionSkeleton rows={4} />
+                </DashboardSection>
+              )}
+            </Box>
+          )}
+          {data && (
+            <Box sx={twoColumns}>
+              {cycle && (
+                <DashboardSection
+                  title="Payroll Progress"
+                  description={
+                    cycle.lastCalculatedAt
+                      ? `Last calculated ${formatUpdatedAt(cycle.lastCalculatedAt)} IST`
+                      : undefined
+                  }
+                  link={otherAction}
+                >
+                  <PayrollProgress cycle={cycle} />
+                </DashboardSection>
+              )}
+              {amounts && <PayrollAmountsCard amounts={amounts} />}
+              {cycle && <PayrollIssuesCard cycle={cycle} links={fixLinks} />}
+              {trend && <PayrollTrendCard trend={trend} />}
+            </Box>
+          )}
+          {!cycle && data && otherAction && (
+            <Box>
+              <Button component={RouterLink} href={otherAction.href} size="small" color="inherit">
+                {otherAction.label}
+              </Button>
+            </Box>
+          )}
+        </>
+      )}
+      {canViewTemplates && (
+        <Box>
+          <Button
+            component={RouterLink}
+            href={hrPaths.payroll.settings.salaryTemplates}
+            size="small"
+            color="inherit"
+            startIcon={<Iconify icon="mdi:file-tree-outline" aria-hidden />}
+          >
+            Review salary templates
+          </Button>
+        </Box>
+      )}
     </Box>
   );
 };

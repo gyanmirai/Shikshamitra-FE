@@ -207,6 +207,50 @@ export default defineConfig({
           }
           if (path === '/api/payroll/run/approval-settings/approvers')
             return res.end(JSON.stringify([{ id: 'principal', name: 'Test Principal' }]));
+          if (path === '/api/payroll/run/overview') {
+            const { searchParams } = new URL(req.url!, 'http://127.0.0.1');
+            const month = searchParams.get('month')!;
+            const calculated = Array.from(months.values()).includes(month);
+            const canViewCycle = actor !== 'overview-payslips';
+            return json({
+              month,
+              generatedAt: '2026-09-30T05:30:00Z',
+              capabilities: {
+                canViewCycle,
+                canViewWorkingAmounts: canViewCycle,
+                canViewIssuedAmounts: true,
+              },
+              cycle: canViewCycle
+                ? {
+                    staffCount: 2,
+                    notCalculated: calculated ? 0 : 2,
+                    toReview: calculated ? 1 : 0,
+                    reviewed: calculated && !locked ? 1 : 0,
+                    submitted: 0,
+                    issued: calculated && locked ? 1 : 0,
+                    paid: 0,
+                    blockedCount: calculated ? 1 : 0,
+                    missingAttendanceCount: 0,
+                    missingSalaryStructureCount: 0,
+                    policyConfigurationIssueCount: 0,
+                    blockingIssues: calculated
+                      ? [
+                          { code: 'ESI_WAGE_CLASSIFICATION_REQUIRED', count: 1 },
+                          { code: 'NEW_UNKNOWN_BLOCKER', count: 1 },
+                        ]
+                      : [],
+                    runState: calculated ? 'Current' : 'NotStarted',
+                    lastCalculatedAt: calculated ? '2026-09-29T05:30:00Z' : null,
+                  }
+                : null,
+              amounts: {
+                workingNetPay: canViewCycle && calculated ? 70400 : null,
+                issuedNetPay: calculated && locked ? 38400 : 0,
+                paidNetPay: 0,
+              },
+              trend: [{ month, staffCount: calculated && locked ? 1 : 0, netPay: calculated && locked ? 38400 : 0 }],
+            });
+          }
           if (path === '/api/payroll/run/previews/current') {
             const { searchParams } = new URL(req.url!, 'http://127.0.0.1');
             const month = searchParams.get('month');

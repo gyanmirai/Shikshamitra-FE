@@ -181,18 +181,39 @@ async function mockPayroll(
     else if (path.endsWith('/hr/setup-readiness')) body = { isReady: true, checks: [] };
     else if (path.includes('user-scope-hierarchy'))
       body = { userId: 'payroll-ui-reviewer', isAdmin: true, accessibleHierarchy: [] };
-    else if (path.includes('/hr/dashboard/previews')) {
+    else if (path.endsWith('/payroll/run/overview')) {
       if (options.delayDashboard) await new Promise((resolve) => setTimeout(resolve, 1500));
-      body = {
-        dashboardKey: 'Payroll',
-        status: 'Ready',
-        payloadVersion: 1,
-        payloadJson: JSON.stringify({
-          ...readiness,
-          pendingCount: readiness.employeeCount - readiness.reviewedCount - readiness.lockedCount,
-        }),
-        lastSuccessfulRefreshAt: '2026-10-09T04:00:00Z',
-      };
+      if (options.failReadiness) status = 500;
+      const month = new URL(route.request().url()).searchParams.get('month');
+      body = options.failReadiness
+        ? { error: { message: 'Payroll could not be loaded.' } }
+        : {
+            month,
+            generatedAt: '2026-10-09T04:00:00Z',
+            capabilities: {
+              canViewCycle: true,
+              canViewWorkingAmounts: true,
+              canViewIssuedAmounts: true,
+            },
+            cycle: {
+              staffCount: 3,
+              notCalculated: 0,
+              toReview: 2,
+              reviewed: 1,
+              submitted: 0,
+              issued: 0,
+              paid: 0,
+              blockedCount: 3,
+              missingAttendanceCount: 0,
+              missingSalaryStructureCount: readiness.missingSalaryStructureCount,
+              policyConfigurationIssueCount: readiness.policyConfigurationIssueCount,
+              blockingIssues: [],
+              runState: 'Current',
+              lastCalculatedAt: '2026-10-09T03:30:00Z',
+            },
+            amounts: { workingNetPay: readiness.netPayTotal, issuedNetPay: 0, paidNetPay: 0 },
+            trend: [{ month, staffCount: 0, netPay: 0 }],
+          };
     } else if (path.endsWith('/payroll/run/adjustments/earning-options')) {
       body = [{ id: 'bonus', name: 'Performance bonus' }];
     } else if (path.endsWith('/payroll/run/reviews')) {
@@ -632,7 +653,7 @@ test.describe('Payroll interface consistency', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
   const screens = [
     ['/hr/payroll', 'Payroll Overview'],
-    ['/hr/payroll/dashboard', 'Payroll Dashboard'],
+    ['/hr/payroll/dashboard', 'Payroll Overview'],
     ['/hr/payroll/run-payroll', 'Run Payroll'],
     ['/hr/payroll/payslip-generation', 'Monthly Payslips'],
     ['/hr/payroll/structure', 'Staff Salaries'],
@@ -657,10 +678,8 @@ test.describe('Payroll interface consistency', () => {
         for (const [path, heading] of screens) {
           await page.goto(path);
           await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
-          if (path === '/hr/payroll')
-            await expect(page.getByText('Missing salary structure (2)')).toBeVisible();
-          if (path === '/hr/payroll/dashboard')
-            await expect(page.getByText('Missing salary structure', { exact: true })).toBeVisible();
+          if (path === '/hr/payroll' || path === '/hr/payroll/dashboard')
+            await expect(page.getByText('No salary structure (2)')).toBeVisible();
           if (path.endsWith('/professional-tax'))
             await expect(page.getByText('No upper limit', { exact: true })).toBeVisible();
           await expectCompactActions(page, 'main', !path.endsWith('/structure'));
@@ -681,9 +700,9 @@ test.describe('Payroll interface consistency', () => {
     await mockPayroll(page);
     await page.goto('/hr/payroll');
     const main = page.getByRole('main');
-    await expect(main.getByText('Missing salary structure (2)')).toBeVisible();
+    await expect(main.getByText('No salary structure (2)')).toBeVisible();
     await expect(main.getByRole('link', { name: 'Open payroll', exact: true })).toHaveCount(1);
-    const refresh = main.getByRole('button', { name: 'Refresh status' });
+    const refresh = main.getByRole('button', { name: 'Refresh', exact: true });
     await expect(refresh).toBeVisible();
     expect(await refresh.evaluate((button) => button.scrollHeight <= button.clientHeight)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath('overview-1280.png'), animations: 'disabled' });
@@ -692,8 +711,8 @@ test.describe('Payroll interface consistency', () => {
   test('readiness blockers lead to salary setup and payroll policy workflows', async ({ page }) => {
     await mockPayroll(page);
     await page.goto(`/hr/payroll?month=${readiness.month}`);
-    await expect(page.getByText('Missing salary structure (2)')).toBeVisible();
-    await expect(page.getByText('Payroll policy issues (1)')).toBeVisible();
+    await expect(page.getByText('No salary structure (2)')).toBeVisible();
+    await expect(page.getByText('Payroll policy needs setup (1)')).toBeVisible();
     const salarySetup = page.getByRole('link', { name: 'Review salary setup' });
     await expect(salarySetup).toHaveAttribute('href', `/hr/payroll/structure?month=${readiness.month}`);
     await expect(page.getByRole('link', { name: 'Review payroll policies' })).toHaveAttribute(
@@ -1002,9 +1021,9 @@ test.describe('Payroll interface consistency', () => {
   test('failed readiness does not show zero counts or a clear cycle', async ({ page }) => {
     await mockPayroll(page, { failReadiness: true });
     await page.goto('/hr/payroll');
-    await expect(page.getByText(/Could not load payroll readiness/)).toBeVisible();
-    await expect(page.getByText('Unavailable', { exact: true })).toHaveCount(4);
-    await expect(page.getByText(/No readiness blockers/)).toHaveCount(0);
+    await expect(page.getByText(/Payroll could not be loaded for this month/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Payroll Progress' })).toHaveCount(0);
+    await expect(page.getByText('Nothing is blocking this month.')).toHaveCount(0);
   });
 
   test('dashboard retains one header while loading and after readiness arrives', async ({
@@ -1012,11 +1031,11 @@ test.describe('Payroll interface consistency', () => {
   }) => {
     await mockPayroll(page, { delayDashboard: true });
     await page.goto('/hr/payroll/dashboard');
-    await expect(page.getByRole('heading', { name: 'Payroll Dashboard', exact: true })).toHaveCount(
+    await expect(page.getByRole('heading', { name: 'Payroll Overview', exact: true })).toHaveCount(
       1
     );
     await expect(page.locator('main [data-layout="inline"]')).toHaveCount(1);
-    await expect(page.getByText('Missing salary structure', { exact: true })).toBeVisible();
+    await expect(page.getByText('No salary structure (2)')).toBeVisible();
     await expect(page.locator('main [data-layout="inline"]')).toHaveCount(1);
   });
 

@@ -71,17 +71,18 @@
           "location": "HR › Dashboard",
           "access": "You need HR Dashboard view access. Your scope determines which summaries appear.",
           "steps": [
-            "Review the scope and last updated time above Workforce, Pending leave, Onboarding and Appraisals.",
-            "Change Attendance date to see that date’s breakdown and the seven-day Present trend. The other summaries continue to show current work.",
-            "Review saved payroll progress for the displayed month. Use Refresh if you need a current reading."
+            "Start with Needs Your Attention. Items marked Today affect staff today. Choose an item to open the screen where you can handle it. On a phone, choose Show more for the rest of the list.",
+            "Check Attendance Today for the attendance rate. Select an earlier day in the seven-day strip to see its breakdown.",
+            "Review payroll progress for the month, Who’s Away for the next seven days, and People for staff, onboarding and appraisals. Use Refresh if you need a current reading."
           ],
-          "result": "The dashboard gives you a read-only snapshot. Take action in Staff Directory, Leave Center, Staff Onboarding or Run Payroll as appropriate.",
+          "result": "You know what to handle first. The dashboard itself changes no records.",
           "sources": [
             "src/constants/hr-menus.ts",
             "src/screens/hr/hr-dashboard/",
+            "src/screens/hr/components/dashboard/",
             "docs/hr/workflows.md"
           ],
-          "help": "If a section shows Unavailable or stale data, check its explanation. Use Refresh after a failed read. A zero count means the system returned an empty result for that scope."
+          "help": "If a section shows Unavailable or stale data, check its explanation. Use Refresh after a failed read. If the list says it could not check an area, open that module to confirm. Items appear without a link when you do not have access to the related screen."
         },
         {
           "id": "check-school-hr-setup",
@@ -599,16 +600,16 @@
           "id": "choose-payroll-workspace",
           "title": "Review progress for a payroll month",
           "location": "HR › Payroll Management › Overview",
-          "access": "You need Payroll Overview access. Opening other payroll screens or actions depends on your grants.",
+          "access": "You need Payroll Overview access. Progress needs Run Payroll or Payroll Dashboard access, and amounts need Run Payroll or Payslip access.",
           "steps": [
             "Confirm the academic year and select the payroll month.",
-            "Review the saved progress and readiness messages for the month. Use the available link to Run Payroll for calculations and review, or to the payroll documents for issued records.",
-            "Return to Overview or refresh it after work in another payroll screen."
+            "Read Payroll Progress to see how many payslips are issued and which step the rest are in. In What’s Blocking Payslips, use the button beside a cause to fix it, or choose an issue to open the affected staff in Run Payroll.",
+            "Check Net Pay for paid and unpaid amounts and Net Pay by Month for the last six months. Refresh after work in another payroll screen."
           ],
           "result": "You can see the saved status and choose the next workspace for the selected month.",
           "sources": [
             "src/constants/hr-menus.ts",
-            "src/screens/hr/payroll/dashboard/",
+            "src/screens/hr/payroll/payroll-home/",
             "docs/hr/workflows.md"
           ]
         }
@@ -1264,8 +1265,8 @@
           "access": "You need Attendance Dashboard view access. Staff names and register links require the appropriate scope and permissions.",
           "steps": [
             "Choose Attendance date and review the totals for the day.",
-            "Read Needs Review. If staff names are visible, open the relevant person or choose Open register.",
-            "Read the flagged record in Attendance Register before changing attendance or policy."
+            "In Follow Up, check staff who need review, are not marked or are absent. If names are visible, open the relevant person or choose Open register.",
+            "Use By Department to find where most staff are absent or unmarked. Read the flagged record in Attendance Register before changing attendance or policy."
           ],
           "result": "You can see which recorded dates and staff need follow-up in the attendance workspace.",
           "sources": [
@@ -1715,6 +1716,24 @@
           "sources": [
             "src/screens/hr/leave-request/apply-leave.tsx",
             "src/screens/hr/leave-request/leave-calender.tsx",
+            "docs/hr/workflows.md"
+          ]
+        },
+        {
+          "id": "check-team-availability",
+          "title": "See who is away before deciding leave",
+          "location": "HR › Leave Management › Leave Center › Team",
+          "access": "The Team tab requires leave review access. It includes staff in your scope.",
+          "steps": [
+            "Open Leave Center. Team is the first tab for leave reviewers.",
+            "Check Requests to Decide. Requests that start soonest appear first.",
+            "Compare the dates with Team Availability, which shows approved leave for the next 14 days. Choose View daily counts to read the numbers for each day.",
+            "Choose a staff name to open that request in Approvals."
+          ],
+          "result": "You can see which days are short of staff before you approve more leave.",
+          "sources": [
+            "src/screens/hr/leave-request/leave-center.tsx",
+            "src/screens/hr/leave-request/leave-team-overview.tsx",
             "docs/hr/workflows.md"
           ]
         },

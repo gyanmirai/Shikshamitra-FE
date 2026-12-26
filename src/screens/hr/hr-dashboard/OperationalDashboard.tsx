@@ -5,9 +5,9 @@ import type { RootState } from 'src/redux/store';
 import { useSelector } from 'react-redux';
 import { hrPaths } from 'src/constants/hr-menus';
 import { Iconify } from 'src/components/iconify';
+import { useRef, useMemo, useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { hasGrantedPermission } from 'src/utils/permissions';
-import { useRef, useMemo, useState, useEffect } from 'react';
 import { HrNotice } from 'src/screens/hr/components/hr-notice';
 import { hrSetupOperatorPermissions } from 'src/constants/hr-setup';
 import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
@@ -15,13 +15,14 @@ import { HrSetupCoordinator } from 'src/screens/hr/setup/hr-setup-coordinator';
 import { Box, Stack, Alert, Button, Typography, LinearProgress } from '@mui/material';
 import { useGetHROperationalOverviewQuery } from 'src/redux/hr/hrOperationalDashboardApi';
 
-import OperationalDashboardModules from './components/OperationalDashboardModules';
-import OperationalDashboardSecondary from './components/OperationalDashboardSecondary';
+import { getDashboardLinks } from './dashboard-links';
+import { AttentionCard } from './components/AttentionCard';
+import { AttendanceTodayCard } from './components/AttendanceTodayCard';
+import { AwayCard, PeopleCard, PayrollCard } from './components/OverviewCards';
 import {
   indiaToday,
   formatUpdatedAt,
   formatSchoolDate,
-  parseDashboardState,
   dashboardPermissions,
   obsoleteDashboardKeys,
   isDashboardAccessError,
@@ -37,14 +38,12 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
   const setupAcademicYearId = hasGrantedPermission(permissions, hrSetupOperatorPermissions)
     ? academicYearId
     : undefined;
-  const state = parseDashboardState(new URLSearchParams(params.toString()));
   const [announcement, setAnnouncement] = useState('');
   const [legacyNotice, setLegacyNotice] = useState(false);
-  const [pendingDate, setPendingDate] = useState<string | null>(null);
   const noticedLegacy = useRef(false);
   const args = useMemo(
-    () => ({ date: state.date, accessKey: cacheIdentity, setupAcademicYearId }),
-    [state.date, cacheIdentity, setupAcademicYearId]
+    () => ({ accessKey: cacheIdentity, setupAcademicYearId }),
+    [cacheIdentity, setupAcademicYearId]
   );
   const overview = useGetHROperationalOverviewQuery(args, {
     skip: !canView,
@@ -54,25 +53,30 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
     refetchOnMountOrArgChange: true,
   });
   const accessDenied = isDashboardAccessError(overview.error);
-  const currentData = canView && !accessDenied ? overview.currentData : undefined;
-  const data = canView && !accessDenied ? (currentData ?? overview.data) : undefined;
+  const data = canView && !accessDenied ? (overview.currentData ?? overview.data) : undefined;
+  const links = useMemo(() => getDashboardLinks(permissions), [permissions]);
   const visible = {
-    workforce: granted(dashboardPermissions.employees) && data?.workforceState !== 'Forbidden',
+    attendance: granted(dashboardPermissions.attendance) && data?.attendanceState !== 'Forbidden',
+    payroll: granted(dashboardPermissions.payroll) && data?.payrollState !== 'Forbidden',
     leave: granted(dashboardPermissions.leave) && data?.leaveState !== 'Forbidden',
+    workforce: granted(dashboardPermissions.employees) && data?.workforceState !== 'Forbidden',
     onboarding: granted(dashboardPermissions.onboarding) && data?.onboardingState !== 'Forbidden',
-    appraisal:
-      granted(dashboardPermissions.appraisals) &&
-      data?.appraisalState !== 'Forbidden',
+    appraisal: granted(dashboardPermissions.appraisals) && data?.appraisalState !== 'Forbidden',
   };
-  const canViewAttendance =
-    granted(dashboardPermissions.attendance) && data?.attendanceState !== 'Forbidden';
-  const canViewPayroll =
-    granted(dashboardPermissions.payroll) && data?.payrollState !== 'Forbidden';
+  const showPeople = visible.workforce || visible.onboarding || visible.appraisal;
+  const showStatus = visible.attendance || visible.payroll;
+  const anyVisible = Object.values(visible).some(Boolean);
+  // Workforce alone has no work queue, so the attention list needs at least one checked area.
+  const showAttention =
+    visible.attendance ||
+    visible.leave ||
+    visible.payroll ||
+    visible.onboarding ||
+    visible.appraisal;
 
   useEffect(() => {
     const next = new URLSearchParams(params.toString());
-    const obsolete = obsoleteDashboardKeys.some((key) => next.has(key));
-    if (!obsolete) return;
+    if (!obsoleteDashboardKeys.some((key) => next.has(key))) return;
     obsoleteDashboardKeys.forEach((key) => next.delete(key));
     if (!noticedLegacy.current) {
       setLegacyNotice(true);
@@ -81,29 +85,6 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
     router.replace(`${hrPaths.dashboard}${next.size ? `?${next}` : ''}`, { scroll: false });
   }, [params, router]);
 
-  useEffect(() => {
-    if (pendingDate !== state.date || overview.isFetching) return;
-    setAnnouncement(
-      overview.isError || currentData?.attendanceState !== 'Available'
-        ? 'Attendance date updated. Data is unavailable.'
-        : `Attendance updated for ${formatSchoolDate(state.date)}.`
-    );
-    setPendingDate(null);
-  }, [
-    pendingDate,
-    state.date,
-    overview.isFetching,
-    overview.isError,
-    currentData?.attendanceState,
-  ]);
-
-  const selectDate = (date: string) => {
-    const next = new URLSearchParams(params.toString());
-    next.set('date', date);
-    router.replace(`${hrPaths.dashboard}?${next}`, { scroll: false });
-    setAnnouncement('');
-    setPendingDate(date);
-  };
   const refresh = async () => {
     setAnnouncement('');
     const result = await overview.refetch();
@@ -112,22 +93,18 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
     );
   };
   const loading = !data && overview.isFetching;
-  const attendanceLoading = !currentData && overview.isFetching;
-  const showPayroll = canViewPayroll && (loading || Boolean(data));
-  const availableModules =
-    Object.values(visible).some(Boolean) || canViewAttendance || canViewPayroll;
 
   return (
     <Box
       data-testid="hr-dashboard-shell"
-      sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0, pb: 2 }}
+      sx={{ gap: 1, pb: 2, minWidth: 0, display: 'flex', flexDirection: 'column' }}
     >
       <Box data-testid="hr-dashboard-header">
         <CustomBreadcrumbs
           layout="inline"
           heading="HR Dashboard"
           headingComponent="h1"
-          description="Workforce, leave, onboarding and appraisals within your permitted scope."
+          description="See what needs attention today and where each HR area stands."
           hideRedundantLink
           links={[{ name: 'HR Dashboard' }]}
           action={
@@ -168,7 +145,7 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
               </Typography>
             </Stack>
             <Box sx={{ height: 2 }}>
-              {overview.isFetching && canView && (
+              {overview.isFetching && (
                 <LinearProgress
                   aria-label={loading ? 'Loading dashboard data' : 'Refreshing dashboard data'}
                   sx={{
@@ -185,8 +162,8 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
       </Box>
       {canView && !accessDenied && (
         <HrSetupCoordinator
-          savedReady={currentData?.hrSetupReady}
-          checkingSavedStatus={attendanceLoading}
+          savedReady={overview.currentData?.hrSetupReady}
+          checkingSavedStatus={!overview.currentData && overview.isFetching}
           onChecked={overview.refetch}
         />
       )}
@@ -196,8 +173,8 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
         <>
           {legacyNotice && (
             <HrNotice severity="info" onClose={() => setLegacyNotice(false)}>
-              Staff filters are no longer used on this dashboard. Find and filter records in Staff
-              Directory or Attendance.
+              This dashboard always shows today. Use Staff Directory or Attendance to filter staff
+              or open an earlier date.
             </HrNotice>
           )}
           {overview.isError && (
@@ -207,28 +184,59 @@ export default function OperationalDashboard({ cacheIdentity }: { cacheIdentity:
                 : 'Dashboard data could not be loaded. Refresh to retry.'}
             </Alert>
           )}
-          {!loading && !data ? null : (
-            <>
-              <OperationalDashboardModules data={data} visible={visible} />
-              {data && !availableModules && (
-                <HrNotice role="alert" severity="info">
-                  No HR summaries are available with your current permissions.
-                </HrNotice>
-              )}
-            </>
+          {data && !anyVisible && (
+            <HrNotice role="alert" severity="info">
+              No HR summaries are available with your current permissions.
+            </HrNotice>
           )}
-          {(canViewAttendance || showPayroll) && (
-            <OperationalDashboardSecondary
-              attendanceData={currentData}
-              attendanceLoading={attendanceLoading}
-              payroll={data?.payroll}
-              payrollState={data?.payrollState}
-              payrollLoading={loading}
-              date={state.date}
-              onDate={selectDate}
-              canViewAttendance={canViewAttendance}
-              canViewPayroll={showPayroll}
-            />
+          {(loading || data) && anyVisible && (
+            <Stack spacing={2} aria-busy={loading}>
+              {showAttention && (
+                <Box
+                  sx={{
+                    gap: 2,
+                    display: 'grid',
+                    gridTemplateColumns: {
+                      xs: 'minmax(0, 1fr)',
+                      lg: showStatus ? 'minmax(0, 7fr) minmax(0, 5fr)' : 'minmax(0, 1fr)',
+                    },
+                  }}
+                >
+                  {/* Phones read the queue first. Desktop keeps today's figures on the left. */}
+                  <Box sx={{ minWidth: 0, order: { lg: 1 } }}>
+                    <AttentionCard data={data} links={links} />
+                  </Box>
+                  {showStatus && (
+                    <Stack
+                      spacing={2}
+                      sx={{
+                        minWidth: 0,
+                        '& > section': { height: 'auto', flexShrink: 0 },
+                        '& > section:last-of-type': { flexGrow: 1 },
+                      }}
+                    >
+                      {visible.attendance && <AttendanceTodayCard data={data} links={links} />}
+                      {visible.payroll && <PayrollCard data={data} links={links} />}
+                    </Stack>
+                  )}
+                </Box>
+              )}
+              {(visible.leave || showPeople) && (
+                <Box
+                  sx={{
+                    gap: 2,
+                    display: 'grid',
+                    gridTemplateColumns: {
+                      xs: 'minmax(0, 1fr)',
+                      md: 'repeat(auto-fit, minmax(300px, 1fr))',
+                    },
+                  }}
+                >
+                  {visible.leave && <AwayCard data={data} links={links} />}
+                  {showPeople && <PeopleCard data={data} links={links} visible={visible} />}
+                </Box>
+              )}
+            </Stack>
           )}
         </>
       )}

@@ -1,40 +1,37 @@
 import type { RootState } from 'src/redux/store';
-import type { PayrollPreviewPage } from 'src/redux/runPayroll/payroll-preview-run-api';
+import type { PayrollCycle, PayrollOverview } from 'src/redux/hr/hrOperationalDashboardApi';
 
 import dayjs from 'dayjs';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { it, vi, expect, describe, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
 import { defaultSettings } from 'src/components/settings/config-settings';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 import { hrPermissions, payslipViewPermission } from 'src/constants/hr-menus';
 
 import PayrollHome from './payroll-home';
 
 const mocks = vi.hoisted(() => ({
-  yearId: 'year-1',
-  data: undefined as PayrollPreviewPage | undefined,
-  error: null as { message: string } | null,
-  isCurrent: true,
-  loadPreview: vi.fn(),
-  refreshStatus: vi.fn(),
-  requestedRunId: 'run-1',
-  refreshingStatus: false,
+  query: vi.fn(),
+  refetch: vi.fn(),
   permissions: [] as string[],
-  params: new URLSearchParams('month=2026-09'),
-  replace: vi.fn(),
+  currentYear: { id: 'year-1' } as { id?: string },
 }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: mocks.replace }),
+  useRouter: () => ({ replace: vi.fn() }),
   usePathname: () => '/hr/payroll',
-  useSearchParams: () => mocks.params,
+  useSearchParams: () => new URLSearchParams('month=2026-09'),
 }));
 vi.mock('react-redux', () => ({
   useSelector: (selector: (state: RootState) => unknown) =>
     selector({
       auth: { permissions: mocks.permissions.map((name) => ({ name, isGranted: true })) },
-      globalState: { currentYear: { id: mocks.yearId } },
+      globalState: { currentYear: mocks.currentYear },
     } as RootState),
+}));
+vi.mock('src/hooks/use-hr-access-key', () => ({ useHRAccessKey: () => 'access-key' }));
+vi.mock('src/redux/hr/hrOperationalDashboardApi', () => ({
+  useGetHRPayrollOverviewQuery: mocks.query,
 }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => <span aria-hidden /> }));
 vi.mock('@mui/x-date-pickers', () => ({
@@ -42,40 +39,38 @@ vi.mock('@mui/x-date-pickers', () => ({
     <input
       aria-label="Payroll month"
       value={value.format('YYYY-MM')}
-      onChange={(event) => onChange(dayjs(`${event.target.value}-01`))}
+      onChange={(event) => onChange(dayjs(`${event.target.value}-01`), { validationError: null })}
     />
   ),
 }));
-vi.mock('../run-payroll/use-payroll-preview-run', () => ({
-  usePayrollPreviewRun: () => ({ ...mocks, busy: false, fetching: false }),
-}));
 
-const page = (overrides = {}): PayrollPreviewPage => ({
-  previewRunId: 'run-1',
-  isCurrent: true,
-  isGenerated: true,
-  totalCount: 3,
-  currentPage: 0,
-  pageSize: 25,
-  items: [],
-  readiness: {
-    netPayTotal: 45000,
-    month: '2026-10',
-    canPreview: true,
-    canLock: false,
-    employeeCount: 3,
-    snapshotCount: 3,
-    reviewedCount: 0,
-    lockedCount: 0,
-    attendanceFoundCount: 3,
-    missingAttendanceCount: 0,
-    missingSalaryStructureCount: 2,
-    policyConfigurationIssueCount: 1,
-    blockingIssues: [],
-    recommendedActions: [],
-    ...overrides,
-  },
+const { payroll, policies, policyActions } = hrPermissions;
+const cycle = (overrides: Partial<PayrollCycle> = {}): PayrollCycle => ({
+  staffCount: 3,
+  notCalculated: 0,
+  toReview: 3,
+  reviewed: 0,
+  submitted: 0,
+  issued: 0,
+  paid: 0,
+  blockedCount: 0,
+  missingAttendanceCount: 0,
+  missingSalaryStructureCount: 0,
+  policyConfigurationIssueCount: 0,
+  blockingIssues: [],
+  runState: 'Current',
+  lastCalculatedAt: '2026-09-28T10:00:00Z',
+  ...overrides,
 });
+const overview = (overrides: Partial<PayrollOverview> = {}): PayrollOverview => ({
+  month: '2026-09',
+  generatedAt: '2026-09-28T10:00:00Z',
+  capabilities: { canViewCycle: true, canViewWorkingAmounts: true, canViewIssuedAmounts: true },
+  cycle: cycle(),
+  ...overrides,
+});
+const show = (data?: PayrollOverview, state = {}) =>
+  mocks.query.mockReturnValue({ currentData: data, refetch: mocks.refetch, ...state });
 const renderHome = () =>
   render(
     <ThemeProvider theme={createTheme(defaultSettings)}>
@@ -83,32 +78,36 @@ const renderHome = () =>
     </ThemeProvider>
   );
 
-describe('Payroll overview readiness', () => {
+describe('Payroll overview', () => {
   beforeEach(() => {
-    mocks.data = undefined;
-    mocks.error = null;
-    mocks.isCurrent = true;
-    mocks.yearId = 'year-1';
-    mocks.params = new URLSearchParams('month=2026-09');
-    mocks.requestedRunId = 'run-1';
-    mocks.refreshingStatus = false;
-    mocks.permissions = [
-      `${hrPermissions.payroll.runPayroll}.View`,
-      payslipViewPermission,
-      hrPermissions.payroll.payrollStructure,
-      hrPermissions.payroll.compensationRevisionActions.view,
-      hrPermissions.policies.root,
-      hrPermissions.policies.payroll,
-      hrPermissions.policyActions.view,
-    ];
     vi.clearAllMocks();
+    show(overview());
+    mocks.currentYear = { id: 'year-1' };
+    mocks.permissions = [
+      `${payroll.runPayroll}.View`,
+      payslipViewPermission,
+      payroll.payrollStructure,
+      payroll.compensationRevisionActions.view,
+      policies.root,
+      policies.payroll,
+      policyActions.view,
+    ];
   });
 
-  it('explains salary and policy blockers and links to their owning workflows', () => {
-    mocks.data = page();
+  it('groups blockers by cause and links only to screens the user can open', () => {
+    show(
+      overview({
+        cycle: cycle({
+          blockedCount: 3,
+          missingAttendanceCount: 1,
+          missingSalaryStructureCount: 2,
+          policyConfigurationIssueCount: 1,
+        }),
+      })
+    );
     renderHome();
-    expect(screen.getByText('Missing salary structure (2)')).toBeVisible();
-    expect(screen.getByText('Payroll policy issues (1)')).toBeVisible();
+    expect(screen.getByText('No salary structure (2)')).toBeVisible();
+    expect(screen.getByText('Payroll policy needs setup (1)')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Review salary setup' })).toHaveAttribute(
       'href',
       '/hr/payroll/structure?month=2026-09'
@@ -117,86 +116,177 @@ describe('Payroll overview readiness', () => {
       'href',
       '/hr/payrollPolicies'
     );
+    expect(screen.getByText('Attendance is incomplete (1)')).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Review attendance' })).not.toBeInTheDocument();
   });
 
-  it('does not claim a clear cycle while readiness is loading or failed', () => {
+  it('explains known issue codes, opens their staff and never prints an unknown code', () => {
+    show(
+      overview({
+        cycle: cycle({
+          blockedCount: 2,
+          blockingIssues: [
+            { code: 'ESI_WAGE_CLASSIFICATION_REQUIRED', count: 2 },
+            { code: 'INTERNAL_CODE_A', count: 1 },
+          ],
+        }),
+      })
+    );
+    renderHome();
+    const issues = within(screen.getByRole('list', { name: 'Other issues' }));
+    expect(issues.getAllByRole('link')[0]).toHaveAttribute(
+      'href',
+      '/hr/payroll/run-payroll?month=2026-09&registerIssueCode=ESI_WAGE_CLASSIFICATION_REQUIRED'
+    );
+    expect(issues.getByText('Another payroll setup issue')).toBeVisible();
+    expect(screen.queryByText(/INTERNAL_CODE_A|ESI_WAGE_CLASSIFICATION/)).not.toBeInTheDocument();
+  });
+
+  it('states each problem once and links the cause to its staff', () => {
+    show(
+      overview({
+        cycle: cycle({
+          blockedCount: 3,
+          missingAttendanceCount: 3,
+          missingSalaryStructureCount: 1,
+          blockingIssues: [
+            { code: 'NO_ATTENDANCE', count: 2 },
+            { code: 'PAYROLL_DAY_COVERAGE_REQUIRED', count: 1 },
+            { code: 'MISSING_SALARY_STRUCTURE', count: 1 },
+          ],
+        }),
+      })
+    );
+    renderHome();
+    expect(screen.queryByRole('list', { name: 'Other issues' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Salary structure missing')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'No attendance recorded (2)' })).toHaveAttribute(
+      'href',
+      '/hr/payroll/run-payroll?month=2026-09&registerIssueCode=NO_ATTENDANCE'
+    );
+    expect(screen.getByRole('link', { name: 'See staff: No salary structure' })).toHaveAttribute(
+      'href',
+      '/hr/payroll/run-payroll?month=2026-09&registerIssueCode=MISSING_SALARY_STRUCTURE'
+    );
+  });
+
+  it('claims a clear month only for current figures', () => {
     const view = renderHome();
-    expect(screen.queryByText(/No readiness blockers/)).not.toBeInTheDocument();
-    mocks.error = { message: 'Request failed' };
+    expect(screen.getByText('Nothing is blocking this month.')).toBeVisible();
+    show(overview({ cycle: cycle({ runState: 'OutOfDate' }) }));
     view.rerender(
       <ThemeProvider theme={createTheme(defaultSettings)}>
         <PayrollHome />
       </ThemeProvider>
     );
-    expect(screen.getByRole('alert')).toHaveTextContent('Could not load payroll readiness');
-    expect(screen.getAllByText('Unavailable')).toHaveLength(4);
-    expect(screen.queryByText(/No readiness blockers/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Nothing is blocking this month.')).not.toBeInTheDocument();
+    expect(screen.getByText(/Recalculate before reviewing or locking/)).toBeVisible();
   });
 
-  it('shows server blockers even when category counts are zero', () => {
-    mocks.data = page({
-      missingSalaryStructureCount: 0,
-      policyConfigurationIssueCount: 0,
-      blockingIssues: ['A payroll exception requires review.'],
-    });
+  it('does not wait for a recalculation once every payslip is paid', () => {
+    show(overview({ cycle: cycle({ toReview: 0, paid: 3, runState: 'OutOfDate' }) }));
     renderHome();
-    expect(screen.getByText(/A payroll setup issue needs attention/)).toBeVisible();
-    expect(screen.queryByText('A payroll exception requires review.')).not.toBeInTheDocument();
-    expect(screen.queryByText(/No readiness blockers/)).not.toBeInTheDocument();
+    expect(screen.getByText('Nothing is blocking this month.')).toBeVisible();
   });
 
-  it('opens payslips only after current payroll is fully locked', () => {
-    mocks.data = page({
-      lockedCount: 3,
-      missingSalaryStructureCount: 0,
-      policyConfigurationIssueCount: 0,
-    });
+  it('asks for an academic year instead of reporting an uncalculated month', () => {
+    mocks.currentYear = {};
+    show(undefined);
     renderHome();
-    expect(screen.getAllByRole('link', { name: 'Open payslips' })[0]).toHaveAttribute(
-      'href',
-      '/hr/payroll/payslip-generation?month=2026-09'
+    expect(screen.getByText('Select an academic year to see its payroll.')).toBeVisible();
+    expect(screen.queryByText(/has not been calculated|Loading payroll/)).not.toBeInTheDocument();
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ skip: true })
     );
   });
 
-  it('keeps locked payroll on the permitted workbench when payslips are unavailable', () => {
-    mocks.permissions = [
-      `${hrPermissions.payroll.runPayroll}.View`,
-      hrPermissions.payroll.compensationRevisionActions.view,
-    ];
-    mocks.data = page({ lockedCount: 3 });
-    renderHome();
-    expect(screen.getAllByRole('link', { name: 'Open payroll' })[0]).toHaveAttribute(
-      'href',
-      '/hr/payroll/run-payroll?month=2026-09'
+  it('shows neither figures nor an all-clear while loading or after a failure', () => {
+    show(undefined, { isFetching: true });
+    const view = renderHome();
+    expect(screen.getByText('Loading payroll…')).toBeVisible();
+    expect(screen.queryByText(/payslips issued/)).not.toBeInTheDocument();
+    show(undefined, { isError: true, error: { status: 500 } });
+    view.rerender(
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <PayrollHome />
+      </ThemeProvider>
     );
+    expect(screen.getByRole('alert')).toHaveTextContent('Payroll could not be loaded');
+    expect(screen.queryByText(/Nothing is blocking/)).not.toBeInTheDocument();
+  });
+
+  it('leads with payslips once everything is issued', () => {
+    show(overview({ cycle: cycle({ toReview: 0, issued: 2, paid: 1 }) }));
+    renderHome();
+    expect(screen.getByText('3 of 3')).toBeVisible();
+    const [first, second] = screen.getAllByRole('link', { name: /^Open pay/ });
+    expect(first).toHaveAttribute('href', '/hr/payroll/payslip-generation?month=2026-09');
+    expect(second).toHaveAttribute('href', '/hr/payroll/run-payroll?month=2026-09');
+  });
+
+  it('stays on payroll when the user cannot open payslips', () => {
+    mocks.permissions = [`${payroll.runPayroll}.View`];
+    show(overview({ cycle: cycle({ toReview: 0, issued: 3 }) }));
+    renderHome();
+    expect(screen.getByRole('link', { name: 'Open payroll' })).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Open payslips' })).not.toBeInTheDocument();
-    expect(screen.getByText('Missing salary structure (2)')).toBeVisible();
-    expect(screen.queryByRole('link', { name: 'Review salary setup' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Review payroll policies' })).not.toBeInTheDocument();
   });
 
-  it('keeps issued payslips accessible without displaying cached readiness or a refresh action', () => {
-    mocks.permissions = [payslipViewPermission, hrPermissions.payroll.runPayroll];
-    mocks.data = page();
-    mocks.error = { message: 'Previous readiness error' };
-    renderHome();
-    expect(screen.getByRole('status')).toHaveTextContent('requires Run Payroll access');
-    expect(screen.getAllByRole('link', { name: 'Open payslips' })[0]).toHaveAttribute(
-      'href',
-      '/hr/payroll/payslip-generation?month=2026-09'
+  it('shows exact amounts and what is left to pay', () => {
+    show(
+      overview({
+        amounts: { workingNetPay: 1290000.5, issuedNetPay: 60000.25, paidNetPay: 20000 },
+        trend: [
+          { month: '2026-08', staffCount: 0, netPay: 0 },
+          { month: '2026-09', staffCount: 2, netPay: 60000.25 },
+        ],
+      })
     );
-    expect(screen.queryByRole('button', { name: 'Refresh status' })).not.toBeInTheDocument();
-    expect(screen.queryByText('Current cycle')).not.toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    renderHome();
+    const amounts = screen.getByRole('region', { name: 'Net Pay' });
+    expect(amounts).toHaveTextContent('Left to pay₹40,000.25');
+    expect(amounts).toHaveTextContent('Latest calculation, all staff₹12,90,000.5');
+    const trend = screen.getByRole('region', { name: 'Net Pay by Month' });
+    expect(trend).toHaveTextContent('August 2026None issued');
+    expect(trend).toHaveTextContent('for 2 staff members');
+  });
+
+  it('shows a payslip viewer only the sections the server returned', () => {
+    mocks.permissions = [payslipViewPermission, payroll.generateSalarySlip];
+    show(
+      overview({ cycle: null, amounts: { workingNetPay: null, issuedNetPay: 0, paidNetPay: 0 } })
+    );
+    renderHome();
+    expect(screen.queryByRole('region', { name: 'Payroll Progress' })).not.toBeInTheDocument();
+    expect(screen.getByText('No payslips are issued for this month.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Open payslips' })).toBeVisible();
+  });
+
+  it('hides figures and skips the request without a payroll grant or after a denial', () => {
+    mocks.permissions = [payroll.overview];
+    const view = renderHome();
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ skip: true })
+    );
+    expect(screen.queryByText(/payslips issued/)).not.toBeInTheDocument();
+    mocks.permissions = [`${payroll.runPayroll}.View`];
+    show(overview(), { isError: true, error: { status: 403 } });
+    view.rerender(
+      <ThemeProvider theme={createTheme(defaultSettings)}>
+        <PayrollHome />
+      </ThemeProvider>
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Payroll access is unavailable');
+    expect(screen.queryByText(/payslips issued/)).not.toBeInTheDocument();
   });
 
   it('requires settings access and exact salary template View for the templates link', () => {
-    const { settings } = hrPermissions.payroll;
+    const { settings } = payroll;
     mocks.permissions = [settings.root, settings.salaryTemplates];
     const view = renderHome();
     expect(screen.queryByRole('link', { name: 'Review salary templates' })).not.toBeInTheDocument();
-
     mocks.permissions.push(settings.salaryTemplateActions.view);
     view.rerender(
       <ThemeProvider theme={createTheme(defaultSettings)}>
@@ -209,68 +299,13 @@ describe('Payroll overview readiness', () => {
     );
   });
 
-  it('keeps stale results from reporting confirmed readiness or recommending payslips', () => {
-    mocks.data = page({
-      lockedCount: 3,
-      missingSalaryStructureCount: 0,
-      policyConfigurationIssueCount: 0,
-    });
-    mocks.isCurrent = false;
+  it('refreshes saved figures for the selected month and academic year', () => {
     renderHome();
-    expect(
-      screen.getByText('Open payroll to calculate and review the updated payroll.')
-    ).toBeVisible();
-    expect(screen.getAllByRole('link', { name: 'Open payroll' })[0]).toHaveAttribute(
-      'href',
-      '/hr/payroll/run-payroll?month=2026-09'
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      { month: '2026-09', academicYearId: 'year-1', accessKey: 'access-key' },
+      expect.objectContaining({ skip: false })
     );
-  });
-
-  it('explains missing academic-year context and disables refresh', () => {
-    mocks.yearId = '';
-    renderHome();
-    expect(screen.getByRole('status')).toHaveTextContent('Select an academic year');
-    expect(screen.getByRole('button', { name: 'Refresh status' })).toBeDisabled();
-  });
-
-  it('refetches status without requesting a new calculation', () => {
-    mocks.data = page();
-    renderHome();
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh status' }));
-    expect(mocks.refreshStatus).toHaveBeenCalledOnce();
-    expect(mocks.loadPreview).not.toHaveBeenCalled();
-  });
-
-  it('preserves the selected month in both overview navigation actions', () => {
-    renderHome();
-    expect(screen.getByRole('link', { name: 'Open payroll' })).toHaveAttribute(
-      'href',
-      '/hr/payroll/run-payroll?month=2026-09'
-    );
-    expect(screen.getByRole('link', { name: 'Open payslips' })).toHaveAttribute(
-      'href',
-      '/hr/payroll/payslip-generation?month=2026-09'
-    );
-  });
-
-  it('uses actionable known blocker messages and safely groups unknown codes', () => {
-    mocks.data = page({
-      missingSalaryStructureCount: 0,
-      policyConfigurationIssueCount: 0,
-      blockingIssues: ['ESI_WAGE_CLASSIFICATION_REQUIRED', 'INTERNAL_CODE_A', 'INTERNAL_CODE_B'],
-    });
-    renderHome();
-    expect(screen.getByText(/Review how earning components count toward ESIC wages/)).toBeVisible();
-    expect(screen.getAllByText(/A payroll setup issue needs attention/)).toHaveLength(1);
-    expect(screen.queryByText('ESI_WAGE_CLASSIFICATION_REQUIRED')).not.toBeInTheDocument();
-    expect(screen.queryByText('INTERNAL_CODE_A')).not.toBeInTheDocument();
-  });
-
-  it('can check for a saved run without starting generation', () => {
-    mocks.requestedRunId = '';
-    renderHome();
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh status' }));
-    expect(mocks.refreshStatus).toHaveBeenCalledOnce();
-    expect(mocks.loadPreview).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(mocks.refetch).toHaveBeenCalledOnce();
   });
 });

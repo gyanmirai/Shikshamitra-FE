@@ -93,9 +93,16 @@ Track opt-in suites, untested roles and external delivery separately from passin
 
 ## Coverage map
 
-For the module overview dashboard, run `OperationalDashboard.test.tsx`, `operational-dashboard-state.test.ts`, professional-management utilities, permission catalogue tests, and `e2e/hr/hr-dashboard-standard-design.spec.ts`.
-The browser suite covers four primary modules, exact partial grants, scoped onboarding, absence of workflow shortcuts, date changes and reload, retired URL keys, complete IST payroll timestamps, empty and failed sections, read-only refresh, and revoked access.
-Verify the actual active light or dark theme at 390, 768, 1366, and 1440 pixels, with keyboard date input, accessible trend counts, reduced motion, and no page overflow.
+For the HR dashboards, run the tests in `src/screens/hr/hr-dashboard`, `src/screens/hr/components/dashboard`, `src/screens/hr/attendance-dashboard`, `src/screens/hr/payroll/payroll-home` and `src/screens/hr/leave-request`.
+Then run the browser suite against synthetic data:
+
+```sh
+npx playwright test -c e2e/hr/hr-dashboards.config.ts
+```
+
+It covers all four screens at 390, 768 and 1440 pixels in both themes with accessibility checks.
+It also covers one read per screen, no writes, partial grants, failed areas, stale refreshes, revoked access, retired URL keys and stable headings while loading.
+Open the fixture with `?scenario=quiet`, `empty` or `failed`, `?theme=dark` or `?grants=` to inspect a state by hand.
 Module counts come from overview data and must not request or depend on a staff page.
 Backend tests prove counts beyond 100 records, distinct appraisal deadlines, tenant isolation, and review drill-down scope.
 Finish with signed-in local Codex browser checks against the real backend for existing authorized HR, principal, and supervisor accounts.
