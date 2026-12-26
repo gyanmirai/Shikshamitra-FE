@@ -23,12 +23,14 @@ import {
 
 import { payslipActionError } from './payslip-action-error';
 import { correctionApprovalMessage } from './correction-approval-message';
+import { correctionLineDrafts, correctionLinesPayload } from './payslip-correction-lines';
 import {
   correctionAttendanceDraft,
   correctionAttendancePayload,
   frozenCorrectionAttendanceEdits,
 } from './payslip-correction-attendance';
 
+import type { CorrectionLineDraft } from './payslip-correction-lines';
 import type { CorrectionAttendanceDraft } from './payslip-correction-attendance';
 
 export type PayslipCorrectionProps = {
@@ -40,8 +42,13 @@ export type PayslipCorrectionProps = {
   onRetry?: () => void;
   onClose: () => void;
 };
-type Values = { reason: string; attendance: CorrectionAttendanceDraft[] };
-const empty: Values = { reason: '', attendance: [] };
+type Values = { reason: string; attendance: CorrectionAttendanceDraft[]; lines: CorrectionLineDraft[] };
+const empty: Values = { reason: '', attendance: [], lines: [] };
+const savedValues = (correction: PayslipCorrection): Values => ({
+  reason: correction.reason,
+  attendance: correctionAttendanceDraft(correction.attendance),
+  lines: correctionLineDrafts(correction.adjustments),
+});
 const activeStatuses = ['DRAFT', 'CALCULATED', 'REVIEWED'];
 export function usePayslipCorrection({
   document,
@@ -66,6 +73,8 @@ export function usePayslipCorrection({
   const paid = document.paymentStatus === 'Paid';
   const [newDate, setNewDate] = useState('');
   const [newStatus, setNewStatus] = useState<'' | PayslipCorrectionAttendance['status']>('');
+  const [tab, setTab] = useState<'attendance' | 'amounts'>('attendance');
+  const [pendingLine, setPendingLine] = useState(false);
   const [saved, setSaved] = useState<PayslipCorrection | null>(null);
   const observed = useRef<PayslipCorrection[] | undefined>(undefined);
   const latestHistory = useRef(history.currentData);
@@ -121,12 +130,17 @@ export function usePayslipCorrection({
         setError('Add or clear the new attendance entry before recalculating.');
         return;
       }
+      if (pendingLine) {
+        setError('Save or cancel the open amount before recalculating.');
+        return;
+      }
       try {
         let result: PayslipCorrection;
         if (correction)
           result = await calculate({
             id: correction.id,
             concurrencyStamp: correction.concurrencyStamp,
+            ...correctionLinesPayload(values.lines, correction.adjustments),
             ...(usesFrozenAttendance
               ? {
                   attendanceEdits: frozenCorrectionAttendanceEdits(
@@ -158,20 +172,22 @@ export function usePayslipCorrection({
     setSaved(result);
     observed.current = latestHistory.current;
     ignoredReadRequestId.current = latestReadRequestId.current;
-    baseline.current = {
-      reason: result.reason,
-      attendance: correctionAttendanceDraft(result.attendance),
-    };
+    baseline.current = savedValues(result);
     form.resetForm({ values: baseline.current });
   }
   const { isSubmitting, dirty, resetForm } = form;
   useEffect(() => {
     if (!form.submitCount) focusedSubmit.current = 0;
     else if (!isSubmitting && !form.isValidating && form.submitCount > focusedSubmit.current) {
+      // A hidden field cannot take focus.
+      if (form.errors.attendance && tab !== 'attendance') {
+        setTab('attendance');
+        return;
+      }
       focusedSubmit.current = form.submitCount;
       focusFirstFormikError(form.errors);
     }
-  }, [form.submitCount, form.isValidating, form.errors, isSubmitting]);
+  }, [form.submitCount, form.isValidating, form.errors, isSubmitting, tab]);
   useEffect(() => {
     if (
       !history.currentData ||
@@ -184,9 +200,7 @@ export function usePayslipCorrection({
       return;
     observed.current = history.currentData;
     if (history.requestId && history.requestId === ignoredReadRequestId.current) return;
-    baseline.current = current
-      ? { reason: current.reason, attendance: correctionAttendanceDraft(current.attendance) }
-      : empty;
+    baseline.current = current ? savedValues(current) : empty;
     if (!dirty) {
       setSaved(current ?? null);
       resetForm({ values: baseline.current });
@@ -206,7 +220,7 @@ export function usePayslipCorrection({
   const pendingAttendance = !!newDate || newStatus !== '';
   const blockingHistoryLoad = history.isLoading || (!saved && history.isFetching && !form.dirty);
   const { requestNavigation, confirmation } = useUnsavedNavigation(
-    form.dirty || pendingAttendance || settlementDirty,
+    form.dirty || pendingAttendance || pendingLine || settlementDirty,
     { push: router.push }
   );
   const close = () => {
@@ -242,7 +256,7 @@ export function usePayslipCorrection({
   const unavailable =
     !!disabledReason || saving || blockingHistoryLoad || (!saved && history.isError);
   const blocked = !canEdit || unavailable;
-  const completionBlocked = unavailable || !canComplete || form.dirty || pendingAttendance;
+  const completionBlocked = unavailable || !canComplete || form.dirty || pendingAttendance || pendingLine;
   const approvalMessage = approval && correctionApprovalMessage(approval);
   const addAttendance = () => {
     if (!correction || !newDate || newStatus === '' || blocked) return;
@@ -304,5 +318,9 @@ export function usePayslipCorrection({
     completionBlocked,
     approvalMessage,
     addAttendance,
+    tab,
+    setTab,
+    pendingLine,
+    setPendingLine,
   };
 }

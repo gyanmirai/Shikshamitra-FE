@@ -1,5 +1,7 @@
 import type { PayslipDocument, PayslipCorrection } from 'src/redux/hr/payslip-api';
 
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from 'src/theme/create-theme';
 import { it, vi, expect, describe, afterEach, beforeEach } from 'vitest';
@@ -20,6 +22,14 @@ const state = vi.hoisted(() => ({
   cancel: vi.fn(),
   apply: vi.fn(),
   refetch: vi.fn(),
+}));
+const store = configureStore({ reducer: { confirmPopup: () => ({ isChanges: false }) } });
+vi.mock('src/redux/runPayroll/runPayrollApi', () => ({
+  useGetPayrollAdjustmentEarningOptionsQuery: () => ({
+    data: [{ id: 'component-a', name: 'Overtime' }],
+    isFetching: false,
+    isError: false,
+  }),
 }));
 vi.mock('@mui/icons-material', () => ({
   Close: () => null,
@@ -53,6 +63,10 @@ const draft: PayslipCorrection = {
   status: 'DRAFT',
   concurrencyStamp: 'first',
   attendance: [{ date: '2026-10-01', status: 0, timeIn: null, timeOut: null }],
+  adjustments: [],
+  originalAdjustments: [],
+  originalEarningComponents: [],
+  originalDeductionComponents: [],
   originalEarnings: 10000,
   originalDeductions: 75,
   originalNetPay: 9925,
@@ -158,6 +172,7 @@ describe('payroll correction controls', () => {
           employerContributions: [],
           deductionComponents: [{ name: 'Recorded exemption', amount: 0 }],
         },
+        originalDeductionComponents: [{ name: 'Recorded exemption', amount: 0 }],
       },
     ];
     renderDialog();
@@ -205,6 +220,7 @@ describe('payroll correction controls', () => {
           employerCost: 9809.45,
           earningComponents: [{ name: 'Basic', amount: 9500.45 }],
         },
+        originalEarningComponents: [{ name: 'Basic', amount: 10000 }],
       },
     ];
     renderDialog();
@@ -218,7 +234,7 @@ describe('payroll correction controls', () => {
     expect(
       within(comparison).getByRole('row', { name: 'School cost ₹10,325 ₹9,809.45' })
     ).toBeInTheDocument();
-    expect(screen.getByText('Basic: ₹9,500.45')).toBeInTheDocument();
+    expect(screen.getByText('Basic: ₹10,000 to ₹9,500.45')).toBeInTheDocument();
   });
 
   it('preserves edited attendance on a failed calculation and background refresh', async () => {
@@ -399,7 +415,7 @@ describe('payroll correction controls', () => {
     fireEvent.change(screen.getByLabelText('Attendance date'), { target: { value: '2026-10-02' } });
     expect(add).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Recalculate' })).toBeDisabled();
-    fireEvent.mouseDown(screen.getByLabelText('Attendance', { exact: true }));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Attendance' }));
     fireEvent.click(screen.getByRole('option', { name: 'Full-day leave' }));
     fireEvent.click(add);
     fireEvent.click(screen.getByRole('button', { name: 'Recalculate' }));
@@ -556,7 +572,9 @@ describe('payroll correction controls', () => {
 function renderThemed(ui: React.ReactElement) {
   return render(ui, {
     wrapper: ({ children }) => (
-      <ThemeProvider theme={createTheme(defaultSettings)}>{children}</ThemeProvider>
+      <Provider store={store}>
+        <ThemeProvider theme={createTheme(defaultSettings)}>{children}</ThemeProvider>
+      </Provider>
     ),
   });
 }
