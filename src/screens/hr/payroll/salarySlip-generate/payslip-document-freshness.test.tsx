@@ -5,10 +5,13 @@ import { Provider } from 'react-redux';
 import { http, HttpResponse } from 'msw';
 import { mswServer } from 'src/test/mswServer';
 import { configureStore } from '@reduxjs/toolkit';
+import { ThemeProvider } from '@mui/material/styles';
+import { createTheme } from 'src/theme/create-theme';
 import { payslipApi } from 'src/redux/hr/payslip-api';
 import { hrPermissions } from 'src/constants/hr-menus';
 import { runPayrollApi } from 'src/redux/runPayroll/runPayrollApi';
 import { it, vi, expect, afterAll, afterEach, beforeEach } from 'vitest';
+import { defaultSettings } from 'src/components/settings/config-settings';
 import { act, render, screen, within, waitFor, cleanup, fireEvent } from '@testing-library/react';
 
 import PaySlipGenerationScreen from './salarySlipGenerate';
@@ -76,6 +79,7 @@ const permissionNames = [
 function makeStore() {
   return configureStore({ reducer: {
     [payslipApi.reducerPath]: payslipApi.reducer,
+    confirmPopup: () => ({ isChanges: false }),
     auth: (state: { permissions: { name: string; isGranted: boolean }[] } | undefined, action: { type: string }) => {
       const current = state ?? { permissions: permissionNames.map((name) => ({ name, isGranted: true })) };
       const revoked = action.type === 'test/revoke-edit' ? `${hrPermissions.payroll.generateSalarySlip}.Add`
@@ -175,6 +179,7 @@ function fixture(requestedByDisplayName: string | null = 'Synthetic HR', request
       { id: '55555555-5555-5555-5555-555555555555', sourceDocumentId: first.id, sourceMonth: selection.monthYear,
         reason: 'Correct attendance', status: 'DRAFT', concurrencyStamp: 'correction-version-1',
         attendance: [{ date: `${selection.monthYear}-01`, status: 0, timeIn: null, timeOut: null }],
+        adjustments: [], originalAdjustments: [], originalEarningComponents: [], originalDeductionComponents: [],
         originalEarnings: 10000, originalDeductions: 75, originalNetPay: 9925, originalEmployerCost: 10325,
         candidate: null, reviewedBy: null, reviewedAt: null, resultDocumentId: null, settlementMonth: null },
     ])),
@@ -186,7 +191,7 @@ function fixture(requestedByDisplayName: string | null = 'Synthetic HR', request
     }),
     http.post('http://payslip-document.test/api/payroll/payslip-deliveries', () => { writes += 1; return HttpResponse.json({}); }),
   );
-  render(<Provider store={store}><PaySlipGenerationScreen /></Provider>);
+  render(<Provider store={store}><ThemeProvider theme={createTheme(defaultSettings)}><PaySlipGenerationScreen /></ThemeProvider></Provider>);
   return {
     store, reads: () => reads, writes: () => writes,
     hold: () => { holdRead = true; pending = new Promise<void>((resolve) => { release = resolve; }); },

@@ -209,7 +209,10 @@ The bank sheet is passed straight to the browser download, so full account numbe
 Recording invalidates salary-slip and payroll views.
 Correction controls consume recorded attendance, original totals, candidate components and concurrency stamps from the server.
 An active correction can include `approval` with `required`, `approverName`, `canComplete` and `blockedCode` for the current user.
-The client cannot submit arbitrary monetary figures or a conflicting calculation basis.
+Calculate sends `adjustments` only when one-off amounts changed, as the complete list of editable lines.
+Lines posted by other HR features are read-only and are never sent.
+For a paid payslip the dialog offers earnings and deduction refunds only, and the API enforces the same limits.
+The client cannot submit statutory amounts, totals or a conflicting calculation basis.
 Current selection data, rather than retained previous query data, determines delivery history.
 Delivery responses include `idempotencyKey` so the selected history can acknowledge a previously unconfirmed Send request.
 An unconfirmed retry reuses its document-specific key; an explicit Resend after acknowledgment uses a new key.

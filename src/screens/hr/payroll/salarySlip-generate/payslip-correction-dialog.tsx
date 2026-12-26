@@ -1,26 +1,27 @@
 'use client';
 
-import type { PayslipPunchOperation, PayslipCorrectionAttendance } from 'src/redux/hr/payslip-api';
-
 import dayjs from 'dayjs';
-import { getIn } from 'formik';
+import { CustomTabs } from 'src/components/custom-tabs';
 import CustomizableTable from 'src/components/customizabaleTable';
 import { formatPayrollCurrency } from 'src/utils/payroll-currency';
 import { PAYROLL_ISSUE_LABELS } from 'src/constants/payroll-issues';
 import CustomDialog, { DialogScrollContent } from 'src/components/customDialog';
 import {
   Box,
+  Tab,
   Alert,
   Stack,
   Button,
   Skeleton,
-  MenuItem,
   TextField,
   Typography,
   DialogActions,
 } from '@mui/material';
 
+import { compareComponents } from './payslip-correction-lines';
 import PayslipSettlementControls from './payslip-settlement-controls';
+import { PayslipCorrectionLines } from './payslip-correction-line-fields';
+import { PayslipCorrectionAttendanceFields } from './payslip-correction-attendance-fields';
 import { usePayslipCorrection, type PayslipCorrectionProps } from './use-payslip-correction';
 
 const statuses = {
@@ -61,6 +62,10 @@ export default function PayslipCorrectionDialog(props: PayslipCorrectionProps) {
     completionBlocked,
     approvalMessage,
     addAttendance,
+    tab,
+    setTab,
+    pendingLine,
+    setPendingLine,
   } = usePayslipCorrection(props);
   return (
     <>
@@ -138,176 +143,42 @@ export default function PayslipCorrectionDialog(props: PayslipCorrectionProps) {
                         {statuses[correction.status]} · Original revision {document.revision}{' '}
                         {paid ? 'remains paid and unchanged.' : 'remains issued until reissue.'}
                       </Typography>
-                      <Stack spacing={1}>
-                        {form.values.attendance.map((record, index) => (
-                          <Stack
-                            key={record.date}
-                            direction={{ xs: 'column', sm: 'row' }}
-                            spacing={1}
-                          >
-                            <TextField
-                              select
-                              size="small"
-                              label={dayjs(record.date).format('DD MMM')}
-                              value={record.status}
-                              disabled={blocked || record.attendanceReadOnly}
-                              sx={{ flex: 1, minWidth: 0 }}
-                              onChange={(event) =>
-                                form.setFieldValue(
-                                  `attendance.${index}.status`,
-                                  Number(event.target.value)
-                                )
-                              }
-                            >
-                              <MenuItem value={0}>Present</MenuItem>
-                              <MenuItem value={1}>Half-day leave</MenuItem>
-                              <MenuItem value={2}>Full-day leave</MenuItem>
-                            </TextField>
-                            <Stack direction="row" spacing={1} sx={{ flex: 2, minWidth: 0 }}>
-                              {record.attendanceReadOnly && (
-                                <Typography variant="body2" color="text.secondary">
-                                  {record.hasApprovedHalfDay
-                                    ? `Approved leave ${record.approvedPaidUnits ?? 0} paid, ${record.approvedUnpaidUnits ?? 0} unpaid units`
-                                    : 'Attendance unavailable for editing'}
-                                </Typography>
-                              )}
-                              {usesFrozenAttendance &&
-                                !record.attendanceReadOnly &&
-                                record.canEditPunches !== false &&
-                                (['timeIn', 'timeOut'] as const).map((field) => {
-                                  const operation =
-                                    field === 'timeIn' ? 'inOperation' : 'outOperation';
-                                  const label = field === 'timeIn' ? 'Time in' : 'Time out';
-                                  const name = `attendance[${index}].${field}`;
-                                  const fieldError =
-                                    getIn(form.touched, name) && getIn(form.errors, name);
-                                  return (
-                                    <Stack key={field} spacing={1} sx={{ flex: 1 }}>
-                                      <TextField
-                                        select
-                                        size="small"
-                                        fullWidth
-                                        label={label}
-                                        disabled={blocked}
-                                        value={record[operation] ?? 'keep'}
-                                        onChange={(event) =>
-                                          form.setFieldValue(
-                                            `attendance[${index}].${operation}`,
-                                            event.target.value as PayslipPunchOperation
-                                          )
-                                        }
-                                      >
-                                        <MenuItem value="keep">
-                                          {record[field] ? `Keep ${record[field]}` : 'Keep empty'}
-                                        </MenuItem>
-                                        {record.canReplacePunches !== false && (
-                                          <MenuItem value="replace">Replace punch</MenuItem>
-                                        )}
-                                        <MenuItem value="clear">Clear punch</MenuItem>
-                                        {record.canRestoreOriginalPunches && (
-                                          <MenuItem value="restoreOriginal">
-                                            Restore original punch
-                                          </MenuItem>
-                                        )}
-                                      </TextField>
-                                      {record[operation] === 'replace' && (
-                                        <TextField
-                                          size="small"
-                                          fullWidth
-                                          label={`${label} school time`}
-                                          placeholder="HH:mm:ss"
-                                          name={name}
-                                          value={record[field]}
-                                          disabled={blocked}
-                                          onChange={form.handleChange}
-                                          onBlur={form.handleBlur}
-                                          error={!!fieldError}
-                                          helperText={fieldError || undefined}
-                                        />
-                                      )}
-                                    </Stack>
-                                  );
-                                })}
-                              {!usesFrozenAttendance &&
-                                (['timeIn', 'timeOut'] as const).map((field) => {
-                                  const name = `attendance[${index}].${field}`;
-                                  const fieldError =
-                                    getIn(form.touched, name) && getIn(form.errors, name);
-                                  return (
-                                    <TextField
-                                      key={field}
-                                      type="time"
-                                      size="small"
-                                      fullWidth
-                                      label={`${field === 'timeIn' ? 'Time in' : 'Time out'} (${dayjs(record.date).format('DD MMM')})`}
-                                      name={name}
-                                      value={record[field]}
-                                      disabled={blocked}
-                                      onChange={form.handleChange}
-                                      onBlur={form.handleBlur}
-                                      error={!!fieldError}
-                                      helperText={fieldError || undefined}
-                                      sx={{ minWidth: 0 }}
-                                      slotProps={{ inputLabel: { shrink: true } }}
-                                    />
-                                  );
-                                })}
-                            </Stack>
-                          </Stack>
-                        ))}
-                      </Stack>
-                      {!form.values.attendance.length && (
-                        <Typography variant="body2">
-                          No recorded attendance. Recalculation uses the existing payroll rules for
-                          missing attendance.
-                        </Typography>
-                      )}
-                      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-                        <TextField
-                          label="Attendance date"
-                          type="date"
-                          size="small"
-                          value={newDate}
-                          disabled={blocked}
-                          onChange={(event) => setNewDate(event.target.value)}
-                          slotProps={{
-                            inputLabel: { shrink: true },
-                            htmlInput: {
-                              min: `${correction.sourceMonth}-01`,
-                              max: dayjs(`${correction.sourceMonth}-01`)
-                                .endOf('month')
-                                .format('YYYY-MM-DD'),
-                            },
-                          }}
+                      <CustomTabs
+                        density="compact"
+                        value={tab}
+                        onChange={(_, value: typeof tab) => setTab(value)}
+                        aria-label="Correction details"
+                        slotProps={{ flexContainer: { gap: 1 } }}
+                        sx={{ borderRadius: 1 }}
+                      >
+                        <Tab value="attendance" label="Attendance" id="correction-tab-attendance" aria-controls="correction-panel-attendance" />
+                        <Tab value="amounts" label="One-off amounts" id="correction-tab-amounts" aria-controls="correction-panel-amounts" />
+                      </CustomTabs>
+                      <Box role="tabpanel" id="correction-panel-attendance" aria-labelledby="correction-tab-attendance" hidden={tab !== 'attendance'}>
+                        <PayslipCorrectionAttendanceFields
+                          correction={correction}
+                          form={form}
+                          blocked={blocked}
+                          usesFrozenAttendance={usesFrozenAttendance}
+                          newDate={newDate}
+                          setNewDate={setNewDate}
+                          newStatus={newStatus}
+                          setNewStatus={setNewStatus}
+                          addAttendance={addAttendance}
                         />
-                        <TextField
-                          label="Attendance"
-                          select
-                          size="small"
-                          value={newStatus}
+                      </Box>
+                      <Box role="tabpanel" id="correction-panel-amounts" aria-labelledby="correction-tab-amounts" hidden={tab !== 'amounts'}>
+                        <PayslipCorrectionLines
+                          key={correction.concurrencyStamp}
+                          lines={form.values.lines}
+                          original={correction.originalAdjustments}
+                          sourceMonth={correction.sourceMonth}
+                          paid={paid}
                           disabled={blocked}
-                          sx={{ minWidth: 170 }}
-                          onChange={(event) =>
-                            setNewStatus(
-                              Number(event.target.value) as PayslipCorrectionAttendance['status']
-                            )
-                          }
-                        >
-                          <MenuItem value="" disabled>
-                            Select attendance
-                          </MenuItem>
-                          <MenuItem value={0}>Present</MenuItem>
-                          <MenuItem value={1}>Half-day leave</MenuItem>
-                          <MenuItem value={2}>Full-day leave</MenuItem>
-                        </TextField>
-                        <Button
-                          size="small"
-                          disabled={blocked || !newDate || newStatus === ''}
-                          onClick={addAttendance}
-                        >
-                          Add attendance
-                        </Button>
-                      </Stack>
+                          onChange={(lines) => form.setFieldValue('lines', lines)}
+                          onPending={setPendingLine}
+                        />
+                      </Box>
                       {candidate && (
                         <>
                           <Box
@@ -329,7 +200,7 @@ export default function PayslipCorrectionDialog(props: PayslipCorrectionProps) {
                               isFilter={false}
                               isPagination={false}
                               isShowedDense={false}
-                              exportDisabled={form.dirty || blocked}
+                              exportDisabled={form.dirty || pendingLine || blocked}
                               columns={[
                                 { id: 'label', label: 'Amount', minWidth: 180 },
                                 {
@@ -379,7 +250,7 @@ export default function PayslipCorrectionDialog(props: PayslipCorrectionProps) {
                           </Box>
                           {form.dirty && (
                             <Typography variant="body2">
-                              Recalculate to include your attendance changes.
+                              Recalculate to include your changes.
                             </Typography>
                           )}
                           {!!attentionIssues.length && (
@@ -400,28 +271,32 @@ export default function PayslipCorrectionDialog(props: PayslipCorrectionProps) {
                             </Alert>
                           )}
                           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                            {[
-                              ['Earnings', candidate.earningComponents],
-                              ['Employee deductions', candidate.deductionComponents],
-                              ['Employer contributions', candidate.employerContributions],
-                            ]
-                              .filter(
-                                ([, components]) =>
-                                  (components as { name: string; amount: number }[]).length > 0
-                              )
+                            {(
+                              [
+                                ['Earnings', compareComponents(correction.originalEarningComponents, candidate.earningComponents)],
+                                ['Employee deductions', compareComponents(correction.originalDeductionComponents, candidate.deductionComponents)],
+                                ['Employer contributions', compareComponents(null, candidate.employerContributions)],
+                              ] as const
+                            )
+                              .filter(([, components]) => components.length > 0)
                               .map(([label, components]) => (
-                                <Stack key={label as string} spacing={0.5} flex={1}>
-                                  <Typography variant="subtitle2">{label as string}</Typography>
-                                  {(components as { name: string; amount: number }[]).map(
-                                    (item, index) => (
-                                      <Typography key={`${item.name}-${index}`} variant="body2">
-                                        {item.name}: {formatPayrollCurrency(item.amount)}
-                                      </Typography>
-                                    )
-                                  )}
+                                <Stack key={label} spacing={0.5} flex={1}>
+                                  <Typography variant="subtitle2">{label}</Typography>
+                                  {components.map((item) => (
+                                    <Typography key={item.name} variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                                      {item.name}: {item.text}
+                                    </Typography>
+                                  ))}
                                 </Stack>
                               ))}
                           </Stack>
+                          {!paid && (
+                            <Typography variant="body2">
+                              Reissuing changes this month&apos;s PF, ESI, professional tax and TDS reports. If you have
+                              already filed returns for {dayjs(`${correction.sourceMonth}-01`).format('MMM YYYY')}, check
+                              whether they need revising.
+                            </Typography>
+                          )}
                         </>
                       )}
                     </>
@@ -470,14 +345,14 @@ export default function PayslipCorrectionDialog(props: PayslipCorrectionProps) {
               size="small"
               variant="outlined"
               type="submit"
-              disabled={blocked || pendingAttendance}
+              disabled={blocked || pendingAttendance || pendingLine}
             >
               {correction ? 'Recalculate' : 'Start correction'}
             </Button>
             {correction?.status === 'CALCULATED' && (
               <Button
                 size="small"
-                disabled={blocked || !canReview || form.dirty || pendingAttendance}
+                disabled={blocked || !canReview || form.dirty || pendingAttendance || pendingLine}
                 onClick={() => action('review')}
               >
                 Mark reviewed
