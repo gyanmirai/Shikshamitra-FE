@@ -5,7 +5,6 @@ import { formatHrAuditValue, getHrAuditValueText } from 'src/utils/hr-audit-form
 export type AttendanceNumericField =
   | 'fullDayThresholdPercentage'
   | 'halfDayThresholdPercentage'
-  | 'absentThresholdPercentage'
   | 'graceTime'
   | 'maxLateAllowedPerMonth'
   | 'penaltyCountThreshold'
@@ -24,12 +23,6 @@ export type AttendanceNumericRule = {
 export const attendanceNumericRules: Record<AttendanceNumericField, AttendanceNumericRule> = {
   fullDayThresholdPercentage: { min: 0, max: 100, maxLength: 3, label: 'Full day threshold' },
   halfDayThresholdPercentage: { min: 0, max: 100, maxLength: 3, label: 'Half day threshold' },
-  absentThresholdPercentage: {
-    min: 0,
-    max: 100,
-    maxLength: 3,
-    label: 'Absence Conversion Threshold',
-  },
   graceTime: { min: 0, max: 240, maxLength: 3, label: 'Grace Period' },
   maxLateAllowedPerMonth: {
     min: 0,
@@ -79,8 +72,8 @@ export function getNumericPolicyInputError(value: string, rule: AttendanceNumeri
   return '';
 }
 
-export function isAttendanceThresholdOrderValid(full: number, half: number, absent: number) {
-  return full > half && half >= absent;
+export function isAttendanceThresholdOrderValid(full: number, half: number) {
+  return full > half;
 }
 
 export function normalizeEditableDefault(status?: string, isDefault?: boolean) {

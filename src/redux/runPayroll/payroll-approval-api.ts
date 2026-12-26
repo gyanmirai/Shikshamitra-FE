@@ -68,6 +68,13 @@ export type PayrollBatchRow = {
   netPay: number;
 };
 
+export type PayrollUndecidedLeave = {
+  employeeId: string;
+  employeeName: string;
+  startDate: string;
+  endDate: string;
+};
+
 type SettingCommand = { expectedVersion: number; reason: string };
 
 export type PayrollWorkflow = {
@@ -136,6 +143,12 @@ export const payrollApprovalApi = employeeApi.injectEndpoints({
       query: (id) => `/payroll/run/submissions/${id}`,
       providesTags: approvalTags,
     }),
+    payrollUndecidedLeave: builder.query<
+      PayrollUndecidedLeave[],
+      { source: 'previews' | 'submissions'; id: string }
+    >({
+      query: ({ source, id }) => `/payroll/run/${source}/${id}/undecided-leave`,
+    }),
     submitPayroll: builder.mutation<
       PayrollBatch,
       SubmitPayrollRequest & { selfFinalize: boolean; previousSubmissionId?: string }
@@ -188,6 +201,7 @@ export const {
   useChangePayrollApprovalModeMutation,
   usePayrollSubmissionsQuery,
   usePayrollSubmissionQuery,
+  usePayrollUndecidedLeaveQuery,
   useSubmitPayrollMutation,
   usePayrollReviewRoutesQuery,
   useSubmitPayrollSectionReviewsMutation,

@@ -267,15 +267,6 @@ export function AttendanceAdvancedRules({ ctx }: { ctx: HRPolicyWorkspaceContext
             </Stack>
           </Paper>
         </DrawerFormGrid>
-
-        <DrawerFormGrid columns={2}>
-          <DrawerField
-            label="Absence Conversion Threshold"
-            help="Worked time percentage at or below this value is treated as absent."
-          >
-            <TextField {...getAttendanceNumericFieldProps('absentThresholdPercentage')} />
-          </DrawerField>
-        </DrawerFormGrid>
       </Stack>
     </PolicySection>
   );

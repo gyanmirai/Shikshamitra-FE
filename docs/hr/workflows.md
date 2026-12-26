@@ -478,6 +478,8 @@ A holiday closes a row only when that staff member's own calendars have the day 
 To record work on a holiday, choose Present or Half Day and enter the reason.
 The row then shows Worked on holiday, which adds no pay.
 Attendance policy labels its holiday work choice as not applied to pay yet.
+Worked time below the policy's half-day threshold counts as absent.
+Saved marks keep their status until they are saved, imported or recalculated again.
 When the policy turns off manual correction, saved marks and their times are read-only with the reason in a tooltip, while remarks stay editable.
 Mark this page as skips those rows.
 Reset on manual attendance restores the last loaded day state, including an approved leave status, instead of inventing a new pending state.
@@ -527,6 +529,10 @@ Review and unreview require the existing RunPayroll Add action, independently of
 Review, adjustment, lock and preview completions belong to the month/year and mounted session that submitted them.
 Navigating away and back does not authorize an earlier completion to reload payroll, clear a new selection or replace a later adjustment draft.
 Ignoring an obsolete UI completion does not cancel an already submitted server operation; reopening reads current server state.
+
+The lock, send and approval dialogs warn about selected staff with undecided leave in the payroll month.
+The warning does not stop payroll, but locked payroll prevents later approval of that leave.
+If the check fails, the dialog says so and still allows the decision.
 
 Before locking reviewed rows, the workbench records the operation ID and selected row count in tab storage for the operator, school, year and month.
 It does not persist employee IDs, amounts or override reasons.
@@ -754,6 +760,8 @@ Staff set their first password from the expiring setup link in their welcome ema
 The reset page removes the fragment after reading it.
 The separate sign-in link prefills the editable school code.
 Professional tax rules require the applicable state or union territory, effective start and salary range.
+Paise between whole-rupee ranges belong to the lower range, and a wider gap still blocks payroll.
+When tax starts just above a limit, start the next range one paisa higher, such as 12,000.01.
 New staff salary setup and onboarding also require an explicit state or union territory.
 The staff editor starts with the saved revision’s state when available.
 Changing the state invalidates a previous calculation.

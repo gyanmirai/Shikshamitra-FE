@@ -43,6 +43,15 @@ const mocks = vi.hoisted(() => ({
   approvalUnavailable: false,
   approvalMode: 'Legacy',
   retryApproval: vi.fn(),
+  undecidedLeave: vi.fn(),
+  leaveRequests: [
+    {
+      employeeId: 'employee-1',
+      employeeName: 'Test Staff',
+      startDate: '2026-08-03',
+      endDate: '2026-08-03',
+    },
+  ],
 }));
 vi.mock('./payroll-approval-panel', () => ({ PayrollApprovalPanel: () => null }));
 vi.mock('./payroll-registration-readiness', () => ({ PayrollRegistrationReadiness: () => null }));
@@ -88,6 +97,10 @@ vi.mock('src/redux/runPayroll/payroll-approval-api', () => ({
     isError: mocks.approvalUnavailable,
     refetch: mocks.retryApproval,
   }),
+  usePayrollUndecidedLeaveQuery: (input: unknown, options: { skip: boolean }) => {
+    if (!options.skip) mocks.undecidedLeave(input);
+    return { currentData: options.skip ? undefined : mocks.leaveRequests };
+  },
 }));
 vi.mock('src/components/iconify', () => ({ Iconify: () => <span /> }));
 vi.mock('src/routes/components', () => ({
@@ -585,6 +598,11 @@ describe('Run Payroll preview feedback', () => {
     else {
       await userEvent.click(screen.getByRole('button', { name: 'Lock Reviewed' }));
       expect(screen.getByText(/Verify TDS for this month/i)).toBeVisible();
+      expect(screen.getByText(/1 leave request is still undecided: Test Staff/)).toBeVisible();
+      expect(mocks.undecidedLeave).toHaveBeenLastCalledWith({
+        source: 'previews',
+        id: mocks.preview.runId,
+      });
       await userEvent.click(screen.getByRole('button', { name: 'Yes, lock reviewed' }));
     }
     if (change === 'unmount') ui.unmount();

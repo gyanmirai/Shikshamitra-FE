@@ -114,7 +114,6 @@ export type PayrollForm = {
 };
 
 export type AttendanceAdvancedKey =
-  | 'absentThresholdPercentage'
   | 'graceTime'
   | 'maxLateAllowedPerMonth'
   | 'penaltyType'

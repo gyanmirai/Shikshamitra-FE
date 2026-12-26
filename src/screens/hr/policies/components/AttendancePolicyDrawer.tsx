@@ -251,7 +251,7 @@ export function AttendancePolicyDrawer({ ctx }: { ctx: HRPolicyWorkspaceContext 
             </DrawerField>
             <DrawerField
               label="Half day threshold"
-              help="Minimum worked time percentage required to count the day as a half day."
+              help="Minimum worked time percentage required to count the day as a half day. Less than this counts as absent."
             >
               <TextField {...getAttendanceNumericFieldProps('halfDayThresholdPercentage')} />
             </DrawerField>
